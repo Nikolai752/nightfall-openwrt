@@ -4854,6 +4854,28 @@ html[data-darkmode="false"] select option, html[data-darkmode="false"] select op
 	html .tabs > li.active::after, html .cbi-tabmenu > li.cbi-tab::after { display: none; }
 }
 
+
+/* ======== wireless client list: keep the network/AP badge column readable ======== */
+@media screen and (min-width: 601px) {
+	#wifi_assoclist_table .th:first-child,
+	#wifi_assoclist_table .td:first-child,
+	#wifi_assoclist_table th:first-child,
+	#wifi_assoclist_table td:first-child {
+		width: 148px;
+		min-width: 148px;
+	}
+	#wifi_assoclist_table .td:first-child .ifacebadge,
+	#wifi_assoclist_table td:first-child .ifacebadge {
+		box-sizing: border-box;
+		width: 124px;
+		min-width: 124px;
+		max-width: 100%;
+		padding: 8px 10px;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+}
+
 /* ======== v20261103f: без дёрганий при опросе, таблица Wi-Fi клиентов, длинные значения на телефоне ======== */
 /* собственная анимация LuCI (.fade-in) тоже проигрывалась заново при каждом обновлении блока */
 html[data-nf-settled] .fade-in { animation: none; }

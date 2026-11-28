@@ -142,6 +142,36 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 	const lg = await lp.evaluate(() => { const m = document.querySelector('.modal.login').getBoundingClientRect(); return { w: m.width, cx: m.left + m.width / 2 }; });
 	if (lg.w > 381) bad('окно входа растянуто: ' + Math.round(lg.w) + ' px, должно быть 380');
 	if (Math.abs(lg.cx - 700) > 4) bad('окно входа не по центру экрана (сдвиг ' + Math.round(lg.cx - 700) + ' px)');
+
+	// Wi-Fi association list: the network/AP badge must not collapse into a narrow column.
+	const ap = await b.newPage({ viewport: { width: 1340, height: 900 } });
+	await ap.setContent('<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>' + CSS + '</style></head>' +
+		'<body data-page="admin-status-overview"><div id="maincontent"><div id="view"><div class="cbi-section">' +
+		'<h3>Подключённые клиенты</h3><div class="table assoclist" id="wifi_assoclist_table">' +
+		'<div class="tr table-titles"><div class="th">Сеть</div><div class="th">MAC-адрес</div><div class="th">Хост</div><div class="th">Сигнал / шум</div><div class="th">Скорость приёма / отправки</div><div class="th"></div></div>' +
+		'<div class="tr"><div class="td"><span class="ifacebadge"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><span>Точка доступа "2.4 GHz" (phy0-ap0)</span></span></div>' +
+		'<div class="td">D2:0D:AB:73:AA:8E</div><div class="td">AppleWahNik...lan (192.168.1.144, fd61:bde8:2d8d:0:76d7:b229:21bb:1259)</div>' +
+		'<div class="td">-50/-89 дБм</div><div class="td">172 Мбит/с, 20 МГц, HE-MCS 7, HE-NSS 2</div><div class="td"><button>Отключить</button></div></div></div>' +
+		'</div></div></div></body></html>');
+	await ap.waitForTimeout(150);
+	const apLayout = await ap.evaluate(() => {
+		const table = document.getElementById('wifi_assoclist_table');
+		const cell = table.querySelector('.tr:not(.table-titles) .td:first-child');
+		const badge = cell.querySelector('.ifacebadge');
+		const firstHeader = table.querySelector('.table-titles .th:first-child');
+		const rect = el => { const r = el.getBoundingClientRect(); return { width: r.width, left: r.left, right: r.right }; };
+		return {
+			viewport: document.documentElement.clientWidth,
+			table: rect(table), cell: rect(cell), badge: rect(badge), header: rect(firstHeader),
+			scrollWidth: table.scrollWidth, clientWidth: table.clientWidth
+		};
+	});
+	if (apLayout.cell.width < 148 || apLayout.header.width < 148 || apLayout.badge.width < 124)
+		bad('таблица Wi-Fi клиентов: колонка «Сеть» или бейдж точки доступа слишком узкие: ' + JSON.stringify(apLayout));
+	if (apLayout.table.right > apLayout.viewport + 2 || apLayout.scrollWidth > apLayout.clientWidth + 2)
+		bad('таблица Wi-Fi клиентов: после расширения колонки появилась горизонтальная прокрутка: ' + JSON.stringify(apLayout));
+	await ap.close();
+
 	await lp.close();
 	// телефон (как в шапке темы: mobile.css подключается только на узком экране): пустая строка и сканирование по центру
 	const mctx = await b.newContext({ viewport: { width: 390, height: 800 }, screen: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
