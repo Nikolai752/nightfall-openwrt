@@ -163,10 +163,13 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 		return {
 			viewport: document.documentElement.clientWidth,
 			table: rect(table), cell: rect(cell), badge: rect(badge), header: rect(firstHeader),
+			action: rect(table.querySelector('.tr:not(.table-titles) .td:last-child')),
 			scrollWidth: table.scrollWidth, clientWidth: table.clientWidth
 		};
 	});
 	if (apLayout.cell.width < 190 || apLayout.header.width < 190 || apLayout.badge.width < 170)
+	if (apLayout.action.right > apLayout.table.right + 2 || apLayout.action.width < 100)
+		bad('таблица Wi-Fi клиентов: кнопка отключения выходит за границы или слишком узкая: ' + JSON.stringify(apLayout));
 		bad('таблица Wi-Fi клиентов: ожидаются колонка 190 px и бейдж 170 px, фактические размеры: ' + JSON.stringify(apLayout));
 	if (apLayout.table.right > apLayout.viewport + 2 || apLayout.scrollWidth > apLayout.clientWidth + 2)
 		bad('таблица Wi-Fi клиентов: после расширения колонки появилась горизонтальная прокрутка: ' + JSON.stringify(apLayout));

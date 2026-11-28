@@ -4895,6 +4895,50 @@ html[data-darkmode="false"] select option, html[data-darkmode="false"] select op
 	}
 }
 
+
+/* Wi-Fi clients: keep the Disconnect action inside the table at desktop widths.
+ * The AP badge has a deliberate fixed width; remaining columns must share the
+ * available row width instead of expanding past the panel. */
+@media screen and (min-width: 900px) {
+	#wifi_assoclist_table {
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	#wifi_assoclist_table > .tr {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+	}
+	#wifi_assoclist_table > .tr > .th,
+	#wifi_assoclist_table > .tr > .td,
+	#wifi_assoclist_table > .tr > th,
+	#wifi_assoclist_table > .tr > td {
+		box-sizing: border-box;
+		min-width: 0;
+	}
+	#wifi_assoclist_table > .tr > :nth-child(2) { flex: 0 0 130px; width: 130px; }
+	#wifi_assoclist_table > .tr > :nth-child(3) { flex: 1 1 260px; min-width: 120px; overflow-wrap: anywhere; }
+	#wifi_assoclist_table > .tr > :nth-child(4) { flex: 0 0 90px; width: 90px; }
+	#wifi_assoclist_table > .tr > :nth-child(5) { flex: 1 1 260px; min-width: 150px; overflow-wrap: anywhere; }
+	#wifi_assoclist_table > .tr > :last-child {
+		flex: 0 0 112px;
+		width: 112px;
+		min-width: 112px;
+		max-width: 112px;
+		margin-left: auto;
+	}
+	#wifi_assoclist_table > .tr > :last-child .cbi-button,
+	#wifi_assoclist_table > .tr > :last-child button,
+	#wifi_assoclist_table > .tr > :last-child .btn {
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		white-space: nowrap;
+	}
+}
+
 /* ======== v20261103f: без дёрганий при опросе, таблица Wi-Fi клиентов, длинные значения на телефоне ======== */
 /* собственная анимация LuCI (.fade-in) тоже проигрывалась заново при каждом обновлении блока */
 html[data-nf-settled] .fade-in { animation: none; }
