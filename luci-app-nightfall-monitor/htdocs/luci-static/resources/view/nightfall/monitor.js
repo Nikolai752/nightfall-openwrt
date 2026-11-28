@@ -859,9 +859,41 @@ const CSS = `
   flex: 0 0 13px; width: 13px; height: 13px; margin-right: 0;
 }
 @media (max-width: 1100px) {
-  /* Keep every destination visible on compact screens; full names remain in the tooltip and accessibility tree. */
-  .nfm-top .nfm-tabs .nfm-tab { font-size: 0; gap: 0; }
-  .nfm-top .nfm-tabs .nfm-ti::before { flex-basis: 15px; width: 15px; height: 15px; }
+  /* Compact navigation: show all destinations as evenly sized icon tabs.
+     Full labels remain available through title and aria-label. */
+  .nfm-top > .nfm-tabs {
+    display: flex !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box;
+  }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    justify-content: center;
+    align-items: center;
+    gap: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    text-indent: 0 !important;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti::before {
+    display: block !important;
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+  }
 }
 @media (max-width: 640px) {
   .nfm-top .nfm-tabs { gap: 1px; padding: 2px; }
