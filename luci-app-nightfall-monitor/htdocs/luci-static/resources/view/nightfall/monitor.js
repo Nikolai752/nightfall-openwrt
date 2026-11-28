@@ -264,6 +264,32 @@ const XCSS = `
  .nfm-history .nfm-cmp-t > div { padding:7px 4px; }
 
 }
+
+/* Responsive monitor fixes: never let data tables force the viewport wider. */
+.nfm, .nfm-top, .nfm-grid, .nfm-card, .nfm-table { min-width:0; max-width:100%; box-sizing:border-box; }
+.nfm .nfm-table { table-layout:fixed; }
+.nfm .nfm-table td, .nfm .nfm-table th { min-width:0; overflow-wrap:anywhere; }
+.nfm .nfm-ports-table { table-layout:auto; }
+@media (max-width:640px) {
+  .nfm .nfm-ports-table tr { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:10px 2px; }
+  .nfm .nfm-ports-table td, .nfm .nfm-ports-table td:first-child {
+    grid-column:1; display:grid; grid-template-columns:minmax(78px, .34fr) minmax(0,1fr);
+    gap:8px; align-items:start; text-align:left; padding:5px 2px; font-size:12px;
+  }
+  .nfm .nfm-ports-table td::before, .nfm .nfm-ports-table td:first-child::before {
+    content:attr(data-l); display:block; color:var(--nfm-dim); font-size:11px; font-weight:600;
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  .nfm .nfm-ports-table td:first-child { font-size:12px; }
+  .nfm .nfm-ports-table td:first-child::before { content:attr(data-l); }
+  .nfm .nfm-top .nfm-tabs { display:flex; flex-wrap:nowrap; width:100%; max-width:100%; min-width:0;
+    overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .nfm .nfm-top .nfm-tabs::-webkit-scrollbar { display:none; }
+  .nfm .nfm-top .nfm-tabs .nfm-tab { flex:0 0 38px; width:38px; min-width:38px; padding:6px 2px;
+    display:inline-flex; align-items:center; justify-content:center; font-size:0; }
+  .nfm .nfm-top .nfm-tabs .nfm-tab::before { width:16px; height:16px; margin:0; }
+}
+
 `;
 
 function SVG(tag, attrs, children) {
@@ -684,7 +710,7 @@ const CSS = `
 .nfm-ti[data-ic='sec'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='log'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='tg'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M21.55 3.15 18.3 20.3c-.25 1.2-.95 1.5-1.95.95l-5.4-3.98-2.6 2.5c-.28.28-.52.52-1.06.52l.38-5.5 10-9.03c.44-.38-.1-.6-.68-.22L4.63 12.9l-5.2-1.63c-1.13-.35-1.15-1.13.24-1.68L20 2.1c.92-.34 1.73.22 1.55 1.05z' transform='translate(2 0) scale(.9 1)'/%3E%3C/svg%3E"); }
-.nfm-ti[data-ic='settings'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3Cpath d='M8 4v4M15 10v4M11 16v4'/%3E%3C/svg%3E"); }
+.nfm-ti[data-ic='settings'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'/%3E%3Cpath d='m19.4 15 .1.1 1.1.9-1.5 2.6-1.4-.6a8 8 0 0 1-1.5.9l-.2 1.5h-3l-.2-1.5a8 8 0 0 1-1.5-.9l-1.4.6-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.5-2.6 1.4.6a8 8 0 0 1 1.5-.9l.2-1.5h3l.2 1.5a8 8 0 0 1 1.5.9l1.4-.6 1.5 2.6-1.1.9a7 7 0 0 1 0 1.7z'/%3E%3C/svg%3E"); }
 .nfm-hint.sec-ok { border-color: color-mix(in srgb, #2fb36a 45%, transparent); }
 .nfm-hint.sec-warn { border-color: color-mix(in srgb, #f7a21b 55%, transparent); }
 .nfm-hint.sec-bad { border-color: color-mix(in srgb, #ef4444 60%, transparent); background: color-mix(in srgb, #ef4444 10%, transparent); }
@@ -4324,7 +4350,10 @@ return view.extend({
 				rlBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Не удалось получить журнал. Выйдите из LuCI и войдите снова после обновления.')));
 				rlStatus.textContent = _('Нет данных'); rlMore.hidden = true; return;
 			}
-			const rows = R.rows.filter(x => Array.isArray(x) && x.length >= 4);
+			// Routine BusyBox su success notices are expected for the isolated Telegram UID.
+			// Keep them in the system log, but omit this exact noise from the monitor view.
+			const rows = R.rows.filter(x => Array.isArray(x) && x.length >= 4 &&
+				!(String(x[2] || '') === 'su' && /^Successful su for nightfall-tg by root$/.test(String(x[3] || '').trim())));
 			const levels = rows.map(x => routerLogLevel(x));
 			const counts = { all: rows.length, err: 0, warn: 0, info: 0, debug: 0 };
 			rows.forEach((x, i) => { const l = levels[i]; if (l === 'err') counts.err++; else if (l === 'warn') counts.warn++; else if (l === 'debug') counts.debug++; else counts.info++; });
@@ -4469,9 +4498,9 @@ return view.extend({
 					E('span', {}, (x[1] === 'ssh' ? 'SSH' : 'LuCI') + (x[2] ? _(': вход ') : _(': неудачная попытка ')) + x[3] + _(' с ') + x[4]) ])) : [ E('div', { class: 'nfm-empty' }, _('Попыток входа в журнале нет.')) ]));
 			secPorts.replaceChildren(
 				E('div', { class: 'nfm-note-s', style: 'margin-bottom:8px' }, _('Порты, которые слушает сам роутер. «Для сети» — доступен с других устройств; из интернета его закрывает межсетевой экран') + (fw.wan_input ? _(' (входящее на WAN: ') + fw.wan_input + ')' : '') + '.'),
-				E('table', { class: 'nfm-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Порт')), E('th', {}, _('Программа')), E('th', {}, _('Кто может подключиться')) ])),
-					E('tbody', {}, ports.map(p => E('tr', {}, [ E('td', {}, p[0].toUpperCase() + ' ' + p[1]), E('td', {}, p[3] === '-' ? E('i', {}, _('не определена')) : p[3]),
-						E('td', {}, [ p[2] === 'all' ? _('для сети') : _('только сам роутер'), RISKY[p[1]] ? E('span', { class: 'nfm-chip', style: 'margin-left:6px' }, RISKY[p[1]]) : '' ]) ]))) ]),
+				E('table', { class: 'nfm-table nfm-ports-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Порт')), E('th', {}, _('Программа')), E('th', {}, _('Кто может подключиться')) ])),
+					E('tbody', {}, ports.map(p => E('tr', {}, [ E('td', { 'data-l': _('Порт') }, p[0].toUpperCase() + ' ' + p[1]), E('td', { 'data-l': _('Программа') }, p[3] === '-' ? E('i', {}, _('не определена')) : p[3]),
+						E('td', { 'data-l': _('Доступ') }, [ p[2] === 'all' ? _('для сети') : _('только сам роутер'), RISKY[p[1]] ? E('span', { class: 'nfm-chip', style: 'margin-left:6px' }, RISKY[p[1]]) : '' ]) ]))) ]),
 				reds.length ? E('div', { style: 'margin-top:12px' }, [ E('div', { class: 'nfm-k' }, _('Проброс портов из интернета')), ...reds.map(x => E('div', { class: 'nfm-host' }, [ E('span', {}, (x[0] || _('без имени')) + ': ' + (x[1] || 'tcp').toUpperCase() + ' ' + x[2] + ' → ' + x[3] + ':' + (x[4] || x[2])) ])) ]) : '');
 			secDev.replaceChildren(...(nd.length ? nd.map(d => E('div', { class: 'nfm-host' }, [ E('span', {}, [ d[1] || _('без имени'), E('small', {}, d[0]) ]), E('b', {}, d[2] ? fmtTs(d[2]) : '') ])) : [ E('div', { class: 'nfm-empty' }, _('Сборщик ещё не видел новых устройств.')) ]));
 			const BN = S.bans;
