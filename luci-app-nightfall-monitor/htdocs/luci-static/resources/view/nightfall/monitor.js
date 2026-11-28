@@ -265,30 +265,64 @@ const XCSS = `
 
 }
 
-/* Responsive monitor fixes: never let data tables force the viewport wider. */
+/* Responsive monitor fixes: keep tables and navigation within the viewport. */
 .nfm, .nfm-top, .nfm-grid, .nfm-card, .nfm-table { min-width:0; max-width:100%; box-sizing:border-box; }
 .nfm .nfm-table { table-layout:fixed; }
 .nfm .nfm-table td, .nfm .nfm-table th { min-width:0; overflow-wrap:anywhere; }
 .nfm .nfm-ports-table { table-layout:auto; }
 @media (max-width:640px) {
-  .nfm .nfm-ports-table tr { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:10px 2px; }
-  .nfm .nfm-ports-table td, .nfm .nfm-ports-table td:first-child {
-    grid-column:1; display:grid; grid-template-columns:minmax(78px, .34fr) minmax(0,1fr);
-    gap:8px; align-items:start; text-align:left; padding:5px 2px; font-size:12px;
+  .nfm .nfm-ports-table thead { display:none; }
+  .nfm .nfm-ports-table tbody tr { display:block !important; width:100%; padding:9px 2px; border-bottom:1px solid var(--nfm-border); }
+  .nfm .nfm-ports-table tbody td, .nfm .nfm-ports-table tbody td:first-child {
+    display:flex !important; width:100%; min-width:0; box-sizing:border-box; align-items:flex-start;
+    justify-content:flex-start; gap:10px; padding:5px 2px; text-align:left; font-size:12px;
+    font-weight:400; border:0; overflow-wrap:anywhere; word-break:normal;
   }
-  .nfm .nfm-ports-table td::before, .nfm .nfm-ports-table td:first-child::before {
-    content:attr(data-l); display:block; color:var(--nfm-dim); font-size:11px; font-weight:600;
-    white-space:normal; overflow-wrap:anywhere;
-  }
-  .nfm .nfm-ports-table td:first-child { font-size:12px; }
-  .nfm .nfm-ports-table td:first-child::before { content:attr(data-l); }
-  .nfm .nfm-top .nfm-tabs { display:flex; flex-wrap:nowrap; width:100%; max-width:100%; min-width:0;
-    overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
-  .nfm .nfm-top .nfm-tabs::-webkit-scrollbar { display:none; }
-  .nfm .nfm-top .nfm-tabs .nfm-tab { flex:0 0 38px; width:38px; min-width:38px; padding:6px 2px;
-    display:inline-flex; align-items:center; justify-content:center; font-size:0; }
-  .nfm .nfm-top .nfm-tabs .nfm-tab::before { width:16px; height:16px; margin:0; }
+  .nfm .nfm-ports-table tbody td::before { content:attr(data-l); display:block; flex:0 0 92px; width:92px;
+    color:var(--nfm-dim); font-size:11px; font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+  .nfm .nfm-ports-table tbody td:first-child { font-weight:700; }
+  .nfm-top > .nfm-tabs { display:flex !important; flex-wrap:nowrap !important; justify-content:flex-start !important;
+    width:100% !important; max-width:100% !important; min-width:0 !important; overflow-x:auto !important;
+    overflow-y:hidden !important; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .nfm-top > .nfm-tabs::-webkit-scrollbar { display:none; }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti { flex:0 0 38px !important; width:38px !important; min-width:38px !important;
+    max-width:38px !important; padding:6px 2px !important; display:inline-flex !important; align-items:center;
+    justify-content:center; font-size:0 !important; line-height:0 !important; }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti::before { flex:0 0 16px !important; width:16px !important; height:16px !important; margin:0 !important; }
+  html body.nf-app { padding-bottom:calc(124px + env(safe-area-inset-bottom, 0px)) !important; }
+  html #view { padding-bottom:28px !important; }
 }
+
+/* Live Wi-Fi clients: one readable label/value row per field on phones.
+ * Keep this separate from the device-traffic history table. */
+.nfm .nfm-clients-table { width:100%; table-layout:fixed; }
+.nfm .nfm-clients-table th, .nfm .nfm-clients-table td { min-width:0; overflow-wrap:anywhere; }
+@media (max-width:640px) {
+  .nfm .nfm-clients-table thead { display:none; }
+  .nfm .nfm-clients-table tbody tr { display:grid !important; grid-template-columns:minmax(0,1fr);
+    gap:3px; width:100%; min-width:0; padding:11px 5px; border-bottom:1px solid var(--nfm-border); }
+  .nfm .nfm-clients-table tbody td, .nfm .nfm-clients-table tbody td:first-child {
+    display:grid !important; grid-template-columns:minmax(78px,92px) minmax(0,1fr); align-items:start;
+    gap:8px; width:100%; min-width:0; max-width:100%; padding:4px 0; text-align:left;
+    font-size:12px; font-weight:400; overflow-wrap:anywhere; white-space:normal; box-sizing:border-box;
+  }
+  .nfm .nfm-clients-table tbody td:first-child { display:block !important; padding:3px 0 7px;
+    font-size:14px; font-weight:700; }
+  .nfm .nfm-clients-table tbody td:first-child::before { content:none; }
+  .nfm .nfm-clients-table tbody td::before { content:attr(data-l); display:block; min-width:0;
+    color:var(--nfm-dim); font-size:11px; line-height:1.35; font-weight:600; text-align:left; }
+  .nfm .nfm-clients-table .nfm-chip { display:inline-block; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+}
+@media (min-width:641px) {
+  .nfm .nfm-clients-table { width:100%; table-layout:fixed; }
+  .nfm .nfm-clients-table th:nth-child(1), .nfm .nfm-clients-table td:nth-child(1) { width:28%; }
+  .nfm .nfm-clients-table th:nth-child(2), .nfm .nfm-clients-table td:nth-child(2) { width:22%; }
+  .nfm .nfm-clients-table th:nth-child(3), .nfm .nfm-clients-table td:nth-child(3) { width:12%; }
+  .nfm .nfm-clients-table th:nth-child(4), .nfm .nfm-clients-table td:nth-child(4),
+  .nfm .nfm-clients-table th:nth-child(5), .nfm .nfm-clients-table td:nth-child(5) { width:12%; }
+  .nfm .nfm-clients-table th:nth-child(6), .nfm .nfm-clients-table td:nth-child(6) { width:14%; }
+}
+
 
 `;
 
@@ -698,11 +732,10 @@ const CSS = `
 .nfm-btn:hover { background: var(--nfm-card2); }
 .nfm-ti::before { content:''; display:inline-block; width:14px; height:14px; margin-right:6px; vertical-align:-2px; background:currentColor; -webkit-mask:var(--ic) center/contain no-repeat; mask:var(--ic) center/contain no-repeat; opacity:.85; }
 .nfm-ti[data-ic='overview'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E"); }
-.nfm-ti[data-ic='net'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.3a5 5 0 0 1 7 0'/%3E%3Ccircle cx='12' cy='19' r='1'/%3E%3C/svg%3E"); }
+.nfm-ti[data-ic='net'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='2.5' width='6' height='6' rx='1.5'/%3E%3Crect x='2.5' y='15.5' width='6' height='6' rx='1.5'/%3E%3Crect x='15.5' y='15.5' width='6' height='6' rx='1.5'/%3E%3Cpath d='M12 8.5v3M5.5 15.5v-4h13v4M18.5 15.5v-4'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='procs'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='svcs'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v10'/%3E%3Cpath d='M18.4 6.6a9 9 0 1 1-12.8 0'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='hist'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5M12 7v5l3 2'/%3E%3C/svg%3E"); }
-.nfm-ti[data-ic='settings'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='wifi'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14 14 0 0 1 20 0'/%3E%3Cpath d='M12 19.5h.01'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='devs'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='11' rx='2'/%3E%3Cpath d='M8 20h8M12 16v4'/%3E%3C/svg%3E"); }
 .nfm-ti[data-ic='apps'] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18'/%3E%3Cpath d='M8 16V9M13 16V5M18 16v-4'/%3E%3C/svg%3E"); }
@@ -2629,7 +2662,7 @@ return view.extend({
 					E('div', {}, [ E('span', {}, _('↑ отправлено')), E('b', {}, fmtBytes(trafficBytes(wan[2]))) ]) ]));
 				if (!list.length) kids.push(E('div', { class: 'nfm-hint' }, _('По устройствам за этот день данных нет. Подробные итоги по устройствам копятся с версии 1.15 (в архив уходят сутки, закончившиеся после обновления), а почасовых данных хватает примерно на две недели. Чтобы они переживали перезагрузку, подключите накопитель (История → «Накопители»).')));
 				else {
-					kids.push(E('table', { class: 'nfm-table' }, [
+					kids.push(E('table', { class: 'nfm-table nfm-device-traffic-table' }, [
 						E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', { class: 'r' }, _('↓ скачано')), E('th', { class: 'r' }, _('↑ отдано')), E('th', { class: 'r' }, _('Всего')) ])),
 						E('tbody', {}, list.slice(0, 40).map(e => {
 							const h = e.mac ? (hints[e.mac] || {}) : {}, id = e.mac ? devId(e.mac, h.name) : null;
@@ -2805,7 +2838,7 @@ return view.extend({
 		/* ---- единый журнал: события, обрывы и перезагрузки, блокировки; поиск и фильтр ---- */
 		const LOGK = [ [ 'all', _('Все') ], [ 'ev', _('События') ], [ 'jr', _('Обрывы и перезагрузки') ], [ 'bl', _('Блокировки') ], [ 'pin', _('Закреплённые') ] ];
 		const logQ = E('input', { class: 'nfm-search', type: 'search', placeholder: _('Поиск по журналу…'), 'aria-label': _('Поиск по журналу'), input: () => renderLogTools() });
-		const logChips = E('div', { class: 'nfm-tabs', style: 'margin-bottom:10px' }, LOGK.map(([ k, l ]) => E('button', { type: 'button', class: 'nfm-tab' + (k === 'all' ? ' on' : ''), 'data-k': k,
+		const logChips = E('div', { class: 'nfm-tabs nfm-log-event-tabs', style: 'margin-bottom:10px' }, LOGK.map(([ k, l ]) => E('button', { type: 'button', class: 'nfm-tab' + (k === 'all' ? ' on' : ''), 'data-k': k,
 			click: () => { S.logK = k; renderLogTools(); } }, l)));
 		const logBox = E('div', { class: 'nfm-evlist' });
 		const LOGP = [ [ 0, _('За всё время') ], [ 86400, _('За 24 часа') ], [ 604800, _('За 7 дней') ], [ 2592000, _('За 30 дней') ] ];
@@ -2849,7 +2882,7 @@ return view.extend({
 		const wifiTab = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid' }, [
 				card([ _('Wi-Fi клиенты'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('нажмите на строку — график сигнала · скорость — согласованная, не текущий трафик')) ],
-					E('table', { class: 'nfm-table' }, [
+					E('table', { class: 'nfm-table nfm-clients-table' }, [
 						E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', {}, _('Сеть')), E('th', {}, _('Сигнал')),
 							E('th', { class: 'r' }, _('↓ линк')), E('th', { class: 'r' }, _('↑ линк')), E('th', { class: 'r' }, _('В сети')) ])), wifiBody ]))
 			]),
@@ -4681,11 +4714,11 @@ return view.extend({
 					const lvl = c.proxy ? 0 : c.signal >= -55 ? 4 : c.signal >= -65 ? 3 : c.signal >= -75 ? 2 : 1;
 					const link = x => x && x.rate ? nf0.format(x.rate / 1000) + '\u00a0' + _('Мбит/с') : '–';
 					return E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), click: () => { if (!c.proxy) wifiDialog(mac, deviceName, c); } }, [
-						E('td', {}, [ deviceName, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, mac) : '' ]),
-						E('td', {}, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ]),
-						E('td', {}, c.proxy ? '—' : [ E('span', { class: 'nfm-sig' + (lvl <= 2 ? ' weak' : '') }, [ 1, 2, 3, 4 ].map(n => E('i', { class: n <= lvl ? 'on' : '' }))), c.signal + _(' дБм') ]),
-						E('td', { class: 'r' }, c.proxy ? '—' : link(c.tx)), E('td', { class: 'r' }, c.proxy ? '—' : link(c.rx)),
-						E('td', { class: 'r' }, c.proxy ? ((c.proxyState === 'REACHABLE' || c.proxyState === 'DELAY' || c.proxyState === 'PROBE') ? _('через ретранслятор · доступен') : _('через ретранслятор · не подтверждён')) : c.connected_time != null ? fmtDur(c.connected_time) : '–') ]);
+						E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ deviceName, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, mac) : '' ])),
+						E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
+						E('td', { 'data-l': _('Сигнал') }, E('span', { class: 'nfm-client-value nfm-client-signal-value' }, c.proxy ? '—' : [ E('span', { class: 'nfm-sig' + (lvl <= 2 ? ' weak' : '') }, [ 1, 2, 3, 4 ].map(n => E('i', { class: n <= lvl ? 'on' : '' }))), c.signal + _(' дБм') ])),
+						E('td', { class: 'r', 'data-l': _('↓ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.tx))), E('td', { class: 'r', 'data-l': _('↑ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.rx))),
+						E('td', { class: 'r', 'data-l': _('В сети') }, E('span', { class: 'nfm-client-value' }, c.proxy ? ((c.proxyState === 'REACHABLE' || c.proxyState === 'DELAY' || c.proxyState === 'PROBE') ? _('через ретранслятор · доступен') : _('через ретранслятор · не подтверждён')) : c.connected_time != null ? fmtDur(c.connected_time) : '–')) ]);
 				});
 				wifiBody.replaceChildren(...(rows.length ? rows : [ E('tr', {}, E('td', { colspan: 6, class: 'nfm-empty' },
 					S.wifi ? _('Подключённых Wi-Fi клиентов нет') : _('Данные о Wi-Fi недоступны') + (wifiErr ? ' (' + wifiErr + ')' : ''))) ]));
