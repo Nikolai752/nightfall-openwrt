@@ -11,13 +11,14 @@ on:
       - test/router-issues-bundle-v1.30.1-alpha.1
       - test/combined-v1.30.2-alpha.1-issues-211-200-83-telegram
       - fix/mobile-layout-and-monitor-nav
+      - release/v1.30.2-alpha8
   workflow_dispatch:
     inputs:
       version:
         description: "Версия тестового архива"
         required: true
         type: string
-        default: "v1.30.2-alpha.2-mobile-fixes"
+        default: "v1.30.2-alpha.8-mobile-fixes"
 
 permissions:
   contents: read
@@ -37,7 +38,7 @@ jobs:
 
       - name: Build archive
         env:
-          VERSION: ${{ inputs.version || 'v1.30.2-alpha.2-mobile-fixes' }}
+          VERSION: ${{ inputs.version || 'v1.30.2-alpha.8-mobile-fixes' }}
         run: sh ./build-release.sh
 
       - name: Verify archive and checksum
@@ -51,7 +52,7 @@ jobs:
       - name: Upload installable archive
         uses: actions/upload-artifact@v7
         with:
-          name: nightfall-test-v1.30.2-alpha.2-mobile-fixes
+          name: nightfall-test-v1.30.2-alpha.8-mobile-fixes
           path: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
