@@ -166,8 +166,8 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 			scrollWidth: table.scrollWidth, clientWidth: table.clientWidth
 		};
 	});
-	if (apLayout.cell.width < 148 || apLayout.header.width < 148 || apLayout.badge.width < 124)
-		bad('таблица Wi-Fi клиентов: колонка «Сеть» или бейдж точки доступа слишком узкие: ' + JSON.stringify(apLayout));
+	if (apLayout.cell.width < 190 || apLayout.header.width < 190 || apLayout.badge.width < 170)
+		bad('таблица Wi-Fi клиентов: ожидаются колонка 190 px и бейдж 170 px, фактические размеры: ' + JSON.stringify(apLayout));
 	if (apLayout.table.right > apLayout.viewport + 2 || apLayout.scrollWidth > apLayout.clientWidth + 2)
 		bad('таблица Wi-Fi клиентов: после расширения колонки появилась горизонтальная прокрутка: ' + JSON.stringify(apLayout));
 	await ap.close();
