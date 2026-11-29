@@ -1,3 +1,21 @@
+## v1.30.2 · Центр управления Telegram и улучшения монитора ресурсов
+- [Улучшено] **Центр управления Telegram**: компактный интерфейс выбора VPN-выхода и отображения состояния маршрутизации.
+- [Исправлено] **Маршрутизация Telegram**: усилена изоляция исходящего маршрута и защита от утечки трафика через неподходящий интерфейс; сохранена проверенная конфигурация `steer:zm_vpn2`.
+- [Улучшено] **Монитор ресурсов**: доработана мобильная навигация по вкладкам с поддержкой горизонтальной прокрутки и свайпа.
+- [Исправлено] **Адаптивная компоновка**: уточнены проверки мобильного и настольного отображения, устранены выявленные проблемы переполнения.
+- [Тесты] Полный CI успешно проверил монитор, Telegram, изоляцию маршрутов Steer и обычного VPN, резервное копирование и восстановление, установку и обновление.
+- [Проверка сборки] Установочный архив собран из `main`; SHA-256 проверен.
+
+### English
+
+## v1.30.2 · Telegram Control Center and Resource Monitor improvements
+- [Improved] **Telegram Control Center**: compact VPN output selection and routing status display.
+- [Fixed] **Telegram routing**: strengthened egress isolation and protection against traffic leaving through an unintended interface; preserved the verified `steer:zm_vpn2` configuration.
+- [Improved] **Resource Monitor**: refined mobile tab navigation with horizontal scrolling and swipe support.
+- [Fixed] **Responsive layout**: improved mobile and desktop layout checks and addressed identified overflow issues.
+- [Tests] Full CI passed for the monitor, Telegram, Steer and ordinary VPN route isolation, backup and restore, installation, and update.
+- [Build verification] The installable archive was built from `main`; its SHA-256 checksum was verified.
+
 ## v1.30.1 · Расширенная китайская локализация сообщений интерфейса
 - [Добавлено] **Переводы backend-сообщений zh_Hans**: локализация сообщений, формируемых скриптами Nightfall и отображаемых в LuCI, включая обновление, резервное копирование и восстановление, сетевую диагностику, ошибки конфигурации и настроек, сообщения Telegram, причины блокировки доступа и ошибки Wake-on-LAN.
 - [Исправлено] **Многострочный вывод резервного копирования**: сообщения создания, проверки и восстановления обрабатываются построчно в теме и мониторе; машинные поля манифеста `key=value` остаются без изменений.
