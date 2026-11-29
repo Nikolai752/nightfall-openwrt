@@ -1088,9 +1088,13 @@ new MutationObserver(() => {
 function decorateHosts(view) {
 	view.querySelectorAll('#wifi_assoclist_table').forEach(tb => {
 		let any = false;
+		const headings = tb.querySelector('.table-titles');
+		const headerCells = headings && headings.querySelectorAll(':scope > .th, :scope > th');
+		if (headerCells && headerCells[1]) headerCells[1].classList.add('nf-wifi-mac-cell');
 		tb.querySelectorAll('tr.tr, .tr').forEach(r => {
 			if (r.classList.contains('table-titles') || r.querySelector(':scope > .th, :scope > th')) return;
 			const c = r.querySelectorAll(':scope > .td, :scope > td');
+			if (c.length >= 3) c[1].classList.add('nf-wifi-mac-cell');
 			if (c.length < 3 || c[2].querySelector('.nf-host')) { if (c.length >= 3) any = true; return; }
 			const mac = (c[1].textContent || '').trim(), raw = (c[2].textContent || '').trim();
 			const m = /^(.+?)\s*\(([^)]*)\)\s*$/.exec(raw);

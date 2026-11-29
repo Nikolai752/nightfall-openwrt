@@ -335,6 +335,21 @@ function SVG(tag, attrs, children) {
 	return el;
 }
 
+function tgPageIcon(name) {
+	const shapes = {
+		send: [ [ 'path', { d: 'M22 2 11 13' } ], [ 'path', { d: 'm22 2-7 20-4-9-9-4 20-7Z' } ] ],
+		bell: [ [ 'path', { d: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4' } ] ],
+		bot: [ [ 'rect', { x: 3, y: 7, width: 18, height: 13, rx: 3 } ], [ 'path', { d: 'M12 3v4M8 13h.01M16 13h.01M9 17h6' } ] ],
+		route: [ [ 'circle', { cx: 6, cy: 18, r: 2 } ], [ 'circle', { cx: 18, cy: 6, r: 2 } ], [ 'path', { d: 'M8 18h3a4 4 0 0 0 4-4V10a4 4 0 0 1 4-4' } ] ],
+		proxy: [ [ 'path', { d: 'M4 7h15l-3-3M20 17H5l3 3' } ] ],
+		shield: [ [ 'path', { d: 'M12 3 20 6v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z' } ], [ 'path', { d: 'm9 12 2 2 4-4' } ] ],
+		settings: [ [ 'circle', { cx: 12, cy: 12, r: 3 } ], [ 'path', { d: 'm19.4 15 .1.1 1.1.9-1.5 2.6-1.4-.6a8 8 0 0 1-1.5.9l-.2 1.5h-3l-.2-1.5a8 8 0 0 1-1.5-.9l-1.4.6-1.5-2.6 1.1-.9a7 7 0 0 1 0-1.8l-1.1-.9 1.5-2.6 1.4.6a8 8 0 0 1 1.5-.9l.2-1.5h3l.2 1.5a8 8 0 0 1 1.5.9l1.4-.6 1.5 2.6-1.1.9a7 7 0 0 1 0 1.7z' } ] ]
+	};
+	const svg = SVG('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' });
+	(shapes[name] || shapes.send).forEach(([tag, attrs]) => svg.appendChild(SVG(tag, attrs)));
+	return svg;
+}
+
 function groupOf(name) {
 	for (const g of GROUPS)
 		if (g[0].test(name)) return { label: g[1], cls: g[2] };
@@ -643,6 +658,8 @@ function monitorDeviceOwnsHistoricalRow(deviceMac, deviceIps, rowIp, rowMac) {
 /* ---------- widgets ---------- */
 
 const CARD_ICONS = [
+	[ /Данные подключения|Обнаруженная интеграция/i, 'network' ], [ /Маршрут Telegram|Статус маршрута/i, 'net' ],
+	[ /Адреса Telegram/i, 'telegram' ], [ /Сохранение настроек/i, 'settings' ],
 	[ /^Wi.Fi:|сигнал Wi.Fi|Wi-Fi 信号/i, 'wifi' ], [ /журнал|日志|更新/i, 'events' ], [ /хранен|износ|存储|闪存|损耗/i, 'disk' ], [ /канал|信道|带宽|频段/i, 'net' ], [ /служб|服务/i, 'quick' ],
 	[ /сводка|汇总|概览/i, 'events' ], [ /процессор|программ|ядр|处理ить|CPU|核心|进程/i, 'system' ], [ /памят|内存/i, 'mem' ], [ /температур|温度/i, 'temp' ], [ /хранилищ|флеш|flash|存储/i, 'disk' ],
 	[ /wi-?fi/i, 'wifi' ], [ /устройств|клиент|кто держит|设备|客户端/i, 'top' ], [ /интерфейс|скорост|трафик|интернет|сеть|связ|接口|速率|流量|互联网|网络|链路|连接|断开|地址|查询/i, 'net' ],
@@ -1869,8 +1886,10 @@ return view.extend({
 		function tgModeChoice(mode, title, description) {
 			const radio = E('input', { type: 'radio', name: 'nfm-tg-route-mode', value: mode, change: () => setTgMode(mode) });
 			tgModeRadios[mode] = radio;
+			const icon = mode === 'system' ? 'route' : mode === 'proxy' ? 'proxy' : 'shield';
 			return E('label', { class: 'nfm-tg-mode-choice', 'data-mode': mode }, [
 				radio,
+				E('span', { class: 'nfm-tg-mode-icon', 'aria-hidden': 'true' }, tgPageIcon(icon)),
 				E('span', { class: 'nfm-tg-mode-copy' }, [
 					E('b', {}, title),
 					E('small', {}, description)
@@ -1896,7 +1915,7 @@ return view.extend({
 		const tgMasterField = cfgField('TG');
 		const tgHero = E('div', { class: 'nfm-tg-hero' }, [
 			E('div', { class: 'nfm-tg-brand' }, [
-				E('div', { class: 'nfm-tg-logo', 'aria-hidden': 'true' }, '➤'),
+				E('div', { class: 'nfm-tg-logo', 'aria-hidden': 'true' }, tgPageIcon('send')),
 				E('div', {}, [
 					E('h2', {}, _('Telegram-бот')),
 					E('div', { class: 'nfm-sub' }, _('Управление роутером и получение уведомлений через Telegram'))
@@ -1911,8 +1930,8 @@ return view.extend({
 		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools ]));
 		const tgNotifyGroup = cfgGroup(_('Уведомления'), [ 'TG_ALERTS', 'TG_UPDATES', 'TG_SEC', 'TG_REPORT' ]);
 		const tgBotGroup = cfgGroup(_('Управление ботом'), [ 'TG_BOT', 'TG_CLEAN', 'TG_WIDGETS' ]);
-		const tgNotifyDisclosure = E('details', { class: 'nfm-tg-disclosure' }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, '◉'), _('Уведомления'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('События и отчёты')) ]), tgNotifyGroup ]);
-		const tgBotDisclosure = E('details', { class: 'nfm-tg-disclosure' }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, '⌘'), _('Управление ботом'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('Команды и меню')) ]), tgBotGroup ]);
+		const tgNotifyDisclosure = E('details', { class: 'nfm-tg-disclosure', open: true }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, tgPageIcon('bell')), _('Уведомления'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('События и отчёты')) ]), tgNotifyGroup ]);
+		const tgBotDisclosure = E('details', { class: 'nfm-tg-disclosure' }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, tgPageIcon('bot')), _('Управление ботом'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('Команды и меню')) ]), tgBotGroup ]);
 		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', {}, [
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('VPN-менеджер')), tgSteerValue ]),
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Доступные выходы')), tgOutputCount ]),
@@ -1929,7 +1948,7 @@ return view.extend({
 		]));
 		const tgAdvanced = E('details', { class: 'nfm-cfg-g nfm-tg-advanced' }, [
 			E('summary', { class: 'nfm-cfg-head' }, [
-				E('span', { class: 'nfm-cfg-icon' }, '⚙'),
+				E('span', { class: 'nfm-cfg-icon' }, tgPageIcon('settings')),
 				E('span', { class: 'nfm-cfg-heading' }, _('Расширенные настройки')),
 				E('span', { class: 'nfm-cfg-chevron' }, '⌄')
 			]),
@@ -1949,15 +1968,21 @@ return view.extend({
 			}) }, _('Сохранить настройки')),
 			tgSettingsMsg
 		]));
+		const tgFooterStack = E('div', { class: 'nfm-tg-footer-stack' }, [ tgOptionsGrid, tgAdvanced, tgSaveCard ]);
 		const tgTab = E('div', { hidden: true, class: 'nfm-tg-page' }, [
-			E('style', {}, [ `.nfm-tg-page{--tg-cyan:#19bfff;--tg-blue:#087cf0;--tg-green:#20cf83;min-width:0;display:block}
+			E('style', {}, [ `.nfm-tg-page{--tg-cyan:#19bfff;--tg-blue:#087cf0;--tg-green:#20cf83;min-width:0;display:block;font-family:inherit;font-size:13px;line-height:1.45}
+.nfm-tg-page :where(button,input,select,textarea){font-family:inherit}
 .nfm-tg-page .nfm-card{min-width:0;padding:17px 18px;border:1px solid color-mix(in srgb,var(--nfm-accent) 18%,var(--nfm-border));border-radius:16px;background:linear-gradient(145deg,color-mix(in srgb,var(--nfm-card) 96%,#10294a),var(--nfm-card) 72%);box-shadow:0 10px 28px rgba(0,0,0,.10);overflow:hidden}
 .nfm-tg-page .nfm-card::after{height:54px;opacity:.35;pointer-events:none}
 .nfm-tg-page .nfm-card:hover{transform:none;box-shadow:0 10px 28px rgba(0,0,0,.12)}
-.nfm-tg-page .nfm-card-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:15px;font-weight:750;letter-spacing:-.01em}
+.nfm-tg-page .nfm-card-title{display:flex;align-items:center;gap:10px;min-height:24px;margin:0 0 14px;font-size:15px;font-weight:750;letter-spacing:-.01em}
+.nfm-tg-page .nfm-card-title .nf-ci{display:block;width:20px!important;height:20px!important;flex:0 0 20px;margin:0!important;vertical-align:0}
+.nfm-tg-page .nfm-tg-note,.nfm-tg-page .nfm-note-s,.nfm-tg-page .nfm-tg-mode-copy small,.nfm-tg-page .nfm-tg-output-detail,.nfm-tg-page .nfm-tg-output-help,.nfm-tg-page .nfm-tg-disclosure-hint{font-size:11px;line-height:1.45}
+.nfm-tg-page .nfm-tg-output-state,.nfm-tg-page .nfm-tg-output-count{font-size:10px}
 .nfm-tg-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:16px 20px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--tg-cyan) 36%,var(--nfm-border));border-radius:20px;background:radial-gradient(ellipse at 45% -70%,color-mix(in srgb,var(--tg-cyan) 20%,transparent),transparent 65%),linear-gradient(110deg,color-mix(in srgb,#087cf0 13%,var(--nfm-card)),color-mix(in srgb,var(--nfm-card) 96%,#10294a) 62%);box-shadow:0 10px 34px rgba(0,90,190,.12)}
 .nfm-tg-brand{display:flex;align-items:center;gap:16px;min-width:0}
 .nfm-tg-logo{width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;border-radius:17px;background:linear-gradient(145deg,#23c5ff,#0877ed);color:white;font-size:29px;font-weight:800;box-shadow:0 7px 22px #168fd244}
+.nfm-tg-logo svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nfm-tg-brand h2{margin:0 0 4px;font-size:22px;letter-spacing:-.025em}
 .nfm-tg-brand .nfm-sub{font-size:12px;opacity:.75}
 .nfm-tg-master{display:flex;align-items:center;gap:14px;padding:9px 14px;border:1px solid var(--nfm-border);border-radius:999px;background:color-mix(in srgb,var(--nfm-card) 88%,transparent);font-size:12px;font-weight:650}
@@ -1978,7 +2003,8 @@ return view.extend({
 .nfm-tg-main-grid{display:grid;grid-template-columns:minmax(340px,.78fr) minmax(0,1.22fr);align-items:start;gap:14px;margin-bottom:14px}
 .nfm-tg-left-column{display:grid;gap:14px;min-width:0}
 .nfm-tg-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:14px;margin-bottom:14px}
-.nfm-tg-options-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+.nfm-tg-options-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0}
+.nfm-tg-footer-stack{display:grid;gap:12px;min-width:0}
 .nfm-tg-page .nfm-card-title:before{content:"";width:4px;height:19px;flex:0 0 4px;border-radius:4px;background:linear-gradient(180deg,var(--tg-cyan),var(--tg-blue));box-shadow:0 0 12px color-mix(in srgb,var(--tg-cyan) 45%,transparent)}
 .nfm-tg-connection-body{display:grid;gap:10px}
 .nfm-tg-connection-tools{padding-top:2px}
@@ -1994,10 +2020,8 @@ return view.extend({
 .nfm-tg-test-button:disabled{opacity:.4;cursor:not-allowed}
 .nfm-tg-mode-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .nfm-tg-mode-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:0;min-height:100px;padding:13px;border:1px solid var(--nfm-border);border-radius:13px;background:linear-gradient(145deg,color-mix(in srgb,var(--nfm-card2) 76%,transparent),var(--nfm-card));cursor:pointer;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
-.nfm-tg-mode-choice:before{content:"";position:absolute;right:13px;top:12px;width:23px;height:23px;border-radius:7px;display:grid;place-items:center;color:var(--tg-cyan);font-size:18px;font-weight:800}
-.nfm-tg-mode-choice[data-mode=system]:before{content:"▣"}
-.nfm-tg-mode-choice[data-mode=proxy]:before{content:"▱"}
-.nfm-tg-mode-choice[data-mode=vpn]:before{content:"⬡"}
+.nfm-tg-mode-icon{position:absolute;right:13px;top:12px;width:23px;height:23px;display:grid;place-items:center;color:var(--tg-cyan)}
+.nfm-tg-mode-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nfm-tg-mode-choice:hover{border-color:var(--tg-cyan);box-shadow:0 5px 18px color-mix(in srgb,var(--tg-cyan) 10%,transparent)}
 .nfm-tg-mode-choice:has(input:checked){border-color:var(--tg-cyan);background:linear-gradient(145deg,color-mix(in srgb,var(--tg-blue) 18%,var(--nfm-card)),var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tg-cyan) 58%,transparent),0 7px 22px color-mix(in srgb,var(--tg-blue) 13%,transparent)}
 .nfm-tg-mode-choice input{margin:0;width:17px;height:17px;accent-color:var(--tg-blue)}
@@ -2042,13 +2066,14 @@ return view.extend({
 .nfm-tg-disclosure>summary::-webkit-details-marker{display:none}
 .nfm-tg-disclosure>summary:after{content:"+";margin-left:auto;color:var(--tg-cyan);font-size:20px}
 .nfm-tg-disclosure[open]>summary:after{content:"−"}
-.nfm-tg-disclosure-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:color-mix(in srgb,var(--tg-blue) 16%,var(--nfm-card2));color:var(--tg-cyan);font-size:16px}
+.nfm-tg-disclosure-icon{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:color-mix(in srgb,var(--tg-blue) 16%,var(--nfm-card2));color:var(--tg-cyan)}
+.nfm-tg-disclosure-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nfm-tg-disclosure-hint{margin-left:auto;color:var(--nfm-dim);font-size:10px;font-weight:400}
 .nfm-tg-disclosure[open] .nfm-tg-disclosure-hint{display:none}
 .nfm-tg-disclosure .nfm-cfg-g{border:0;padding:0 0 12px;background:transparent;box-shadow:none}
 .nfm-tg-disclosure .nfm-cfg-head{display:none}
 .nfm-tg-disclosure .nfm-cfg-body{padding:0}
-.nfm-tg-advanced{margin:0 0 12px;border:1px solid var(--nfm-border);border-radius:14px;overflow:hidden}
+.nfm-tg-advanced{margin:0;border:1px solid var(--nfm-border);border-radius:14px;overflow:hidden}
 .nfm-tg-advanced .nfm-cfg-head{min-height:52px;padding:0 16px}
 .nfm-tg-advanced .nfm-cfg-body{padding:12px 16px}
 .nfm-tg-save-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
@@ -2066,9 +2091,7 @@ return view.extend({
 			tgHero,
 			tgMainGrid,
 			tgStatusGrid,
-			tgOptionsGrid,
-			tgAdvanced,
-			tgSaveCard
+			tgFooterStack
 		]);
 
 		function setTgHeroRoute(state, title, detail, icon) {

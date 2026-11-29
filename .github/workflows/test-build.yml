@@ -12,13 +12,14 @@ on:
       - test/combined-v1.30.2-alpha.1-issues-211-200-83-telegram
       - fix/mobile-layout-and-monitor-nav
       - release/v1.30.2-alpha8
+      - feat/telegram-bot-ui
   workflow_dispatch:
     inputs:
       version:
         description: "Версия тестового архива"
         required: true
         type: string
-        default: "v1.30.2-alpha.8-mobile-fixes"
+        default: "v1.30.4-test.1"
 
 permissions:
   contents: read
@@ -38,7 +39,7 @@ jobs:
 
       - name: Build archive
         env:
-          VERSION: ${{ inputs.version || 'v1.30.2-alpha.8-mobile-fixes' }}
+          VERSION: ${{ inputs.version || 'v1.30.4-test.1' }}
         run: sh ./build-release.sh
 
       - name: Verify archive and checksum
@@ -52,7 +53,7 @@ jobs:
       - name: Upload installable archive
         uses: actions/upload-artifact@v7
         with:
-          name: nightfall-test-v1.30.2-alpha.8-mobile-fixes
+          name: nightfall-test-${{ inputs.version || 'v1.30.4-test.1' }}
           path: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
