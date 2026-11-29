@@ -581,7 +581,7 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const inferred = [];
 	for (const upstream of Object.keys(byUpstream)) {
 		for (const row of Object.values(byUpstream[upstream])) inferred.push({
-			mac: row.mac, ip: row.ip, displayName: dhcp.ipName[row.ip] || endpointName(row.mac), ssid: _('За ретранслятором'), band: 'proxy', proxy: true,
+			mac: row.mac, ip: row.ip, displayName: dhcp.ipName[row.ip] || row.ip, ssid: _('За ретранслятором'), band: 'proxy', proxy: true,
 			upstream: row.upstream, proxyState: row.state, signal: null, rx: null, tx: null,
 			connected_time: null
 		});
