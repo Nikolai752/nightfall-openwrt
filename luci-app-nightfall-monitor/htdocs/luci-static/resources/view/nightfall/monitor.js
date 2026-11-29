@@ -2074,7 +2074,7 @@ return view.extend({
 .nfm-tg-disclosure .nfm-cfg-head{display:none}
 .nfm-tg-disclosure .nfm-cfg-body{padding:0}
 .nfm-tg-advanced{margin:0;border:1px solid var(--nfm-border);border-radius:14px;overflow:hidden}
-.nfm-tg-advanced .nfm-cfg-head{min-height:52px;padding:0 16px}
+.nfm-tg-advanced .nfm-cfg-head{min-height:52px;padding:0 16px 0 0}
 .nfm-tg-advanced .nfm-cfg-body{padding:12px 16px}
 .nfm-tg-save-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .nfm-tg-save-row>div:first-child{flex:1;min-width:220px}
