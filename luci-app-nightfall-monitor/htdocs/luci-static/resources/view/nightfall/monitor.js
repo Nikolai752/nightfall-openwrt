@@ -1749,6 +1749,12 @@ return view.extend({
 		const tgRouteState = E('div', { class: 'nfm-tg-state' }, _('Загрузка данных маршрутизации…'));
 		const tgApiState = E('div', { class: 'nfm-tg-state' }, _('Проверка ещё не выполнялась'));
 		const tgRouteStatus = E('div', { class: 'nfm-tg-state' }, _('Маршрут ещё не применён.'));
+		const tgHeroRouteValue = E('b', {}, _('Загружаю состояние…'));
+		const tgHeroRouteMeta = E('small', {}, _('Проверяю маршрут ядра'));
+		const tgHeroRoute = E('div', { class: 'nfm-tg-hero-route is-pending', role: 'status', 'aria-live': 'polite' }, [
+			E('span', { class: 'nfm-tg-hero-route-mark', 'aria-hidden': 'true' }, '↗'),
+			E('span', { class: 'nfm-tg-hero-route-copy' }, [ E('small', {}, _('СЕЙЧАС ДЛЯ TELEGRAM')), tgHeroRouteValue, tgHeroRouteMeta ])
+		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });
 		const tgOutputSelection = E('div', { class: 'nfm-tg-output-selection' }, _('Выберите VPN-выход для проверки.'));
@@ -1842,7 +1848,7 @@ return view.extend({
 			E('div', { class: 'nfm-tg-output-heading' }, [ E('b', {}, _('VPN-выход для Telegram')), tgOutputListCount ]),
 			tgOutputList,
 			tgOutputSelection,
-			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Выбор не меняет текущий маршрут. Сначала проверьте кандидат; применение доступно только после успешной проверки.'))
+			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Ядро подтверждает только активный выход. Остальные сначала только обнаружены: проверьте кандидата отдельно. Проверка не переключает маршрут; применение выполняется отдельным действием.'))
 		]);
 		const tgModeDescription = E('div', { class: 'nfm-note-s', style: 'margin-top:10px' });
 		const tgApplyRouteButton = E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => applyTelegramRoute() }, _('Применить выбранный выход'));
@@ -1886,6 +1892,7 @@ return view.extend({
 					E('div', { class: 'nfm-sub' }, _('Управление роутером и получение уведомлений через Telegram'))
 				])
 			]),
+			tgHeroRoute,
 			E('div', { class: 'nfm-tg-master' }, [
 				E('span', {}, _('Бот и уведомления')),
 				tgMasterField
@@ -1938,12 +1945,26 @@ return view.extend({
 .nfm-tg-page .nfm-card::after{height:54px;opacity:.35;pointer-events:none}
 .nfm-tg-page .nfm-card:hover{transform:none;box-shadow:0 10px 28px rgba(0,0,0,.12)}
 .nfm-tg-page .nfm-card-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:15px;font-weight:750;letter-spacing:-.01em}
-.nfm-tg-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:17px 24px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--tg-cyan) 36%,var(--nfm-border));border-radius:18px;background:linear-gradient(110deg,color-mix(in srgb,#087cf0 13%,var(--nfm-card)),color-mix(in srgb,var(--nfm-card) 96%,#10294a) 62%);box-shadow:0 8px 30px rgba(0,90,190,.10)}
+.nfm-tg-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:16px 20px;margin:0 0 14px;border:1px solid color-mix(in srgb,var(--tg-cyan) 36%,var(--nfm-border));border-radius:20px;background:radial-gradient(ellipse at 45% -70%,color-mix(in srgb,var(--tg-cyan) 20%,transparent),transparent 65%),linear-gradient(110deg,color-mix(in srgb,#087cf0 13%,var(--nfm-card)),color-mix(in srgb,var(--nfm-card) 96%,#10294a) 62%);box-shadow:0 10px 34px rgba(0,90,190,.12)}
 .nfm-tg-brand{display:flex;align-items:center;gap:16px;min-width:0}
 .nfm-tg-logo{width:54px;height:54px;display:grid;place-items:center;flex:0 0 54px;border-radius:17px;background:linear-gradient(145deg,#23c5ff,#0877ed);color:white;font-size:29px;font-weight:800;box-shadow:0 7px 22px #168fd244}
 .nfm-tg-brand h2{margin:0 0 4px;font-size:22px;letter-spacing:-.025em}
 .nfm-tg-brand .nfm-sub{font-size:12px;opacity:.75}
 .nfm-tg-master{display:flex;align-items:center;gap:14px;padding:9px 14px;border:1px solid var(--nfm-border);border-radius:999px;background:color-mix(in srgb,var(--nfm-card) 88%,transparent);font-size:12px;font-weight:650}
+.nfm-tg-hero-route{display:flex;align-items:center;gap:11px;flex:1 1 260px;min-width:220px;max-width:440px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--tg-green) 34%,var(--nfm-border));border-radius:15px;background:color-mix(in srgb,var(--tg-green) 7%,var(--nfm-card));box-shadow:inset 0 1px rgba(255,255,255,.08)}
+.nfm-tg-hero-route-mark{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:12px;background:color-mix(in srgb,var(--tg-green) 16%,var(--nfm-card));color:var(--tg-green);font-size:19px;font-weight:850}
+.nfm-tg-hero-route-copy{display:grid;gap:2px;min-width:0}
+.nfm-tg-hero-route-copy>small:first-child{font-size:8px;line-height:1.2;font-weight:850;letter-spacing:.11em;color:var(--nfm-dim)}
+.nfm-tg-hero-route-copy>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:1.3;font-weight:800}
+.nfm-tg-hero-route-copy>small:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-hero-route.is-pending{border-color:var(--nfm-border);background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
+.nfm-tg-hero-route.is-pending .nfm-tg-hero-route-mark{background:color-mix(in srgb,var(--tg-cyan) 13%,var(--nfm-card));color:var(--tg-cyan)}
+.nfm-tg-hero-route.is-active{border-color:color-mix(in srgb,var(--tg-green) 46%,var(--nfm-border));background:linear-gradient(100deg,color-mix(in srgb,var(--tg-green) 11%,var(--nfm-card)),var(--nfm-card) 82%)}
+.nfm-tg-hero-route.is-active .nfm-tg-hero-route-mark{background:color-mix(in srgb,var(--tg-green) 17%,var(--nfm-card));color:var(--tg-green)}
+.nfm-tg-hero-route.is-blocked{border-color:color-mix(in srgb,#e05252 54%,var(--nfm-border));background:color-mix(in srgb,#e05252 8%,var(--nfm-card))}
+.nfm-tg-hero-route.is-blocked .nfm-tg-hero-route-mark{background:color-mix(in srgb,#e05252 16%,var(--nfm-card));color:#e05252}
+.nfm-tg-hero-route.is-system{border-color:color-mix(in srgb,var(--tg-cyan) 30%,var(--nfm-border));background:color-mix(in srgb,var(--tg-cyan) 6%,var(--nfm-card))}
+.nfm-tg-hero-route.is-system .nfm-tg-hero-route-mark{background:color-mix(in srgb,var(--tg-cyan) 14%,var(--nfm-card));color:var(--tg-cyan)}
 .nfm-tg-main-grid{display:grid;grid-template-columns:minmax(340px,.78fr) minmax(0,1.22fr);align-items:start;gap:14px;margin-bottom:14px}
 .nfm-tg-left-column{display:grid;gap:14px;min-width:0}
 .nfm-tg-status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:14px;margin-bottom:14px}
@@ -1977,12 +1998,12 @@ return view.extend({
 .nfm-tg-vpn-pane{display:grid;gap:10px}
 .nfm-tg-output-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;font-size:13px}
 .nfm-tg-output-count{padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--tg-blue) 13%,var(--nfm-card));font-size:10px;font-weight:750;color:var(--nfm-text)}
-.nfm-tg-output-list{display:grid;grid-template-columns:1fr;gap:6px;max-height:330px;overflow:auto;padding:1px 3px 1px 1px}
-.nfm-tg-output-choice{display:flex;align-items:center;gap:11px;width:100%;min-width:0;min-height:50px;padding:9px 12px;border:1px solid var(--nfm-border);border-radius:11px;background:color-mix(in srgb,var(--nfm-card) 94%,transparent);color:var(--nfm-text);font:inherit;font-size:12px;line-height:1.3;text-align:left;cursor:pointer!important;pointer-events:auto;touch-action:manipulation;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
-.nfm-tg-output-choice:hover{border-color:var(--tg-cyan);background:color-mix(in srgb,var(--tg-blue) 8%,var(--nfm-card))}
+.nfm-tg-output-list{display:grid;grid-template-columns:1fr;gap:7px;max-height:330px;overflow:auto;padding:2px 4px 2px 2px;scrollbar-gutter:stable}
+.nfm-tg-output-choice{display:flex;align-items:center;gap:11px;width:100%;min-width:0;min-height:54px;padding:10px 13px;border:1px solid var(--nfm-border);border-radius:13px;background:color-mix(in srgb,var(--nfm-card) 94%,transparent);color:var(--nfm-text);font:inherit;font-size:12px;line-height:1.3;text-align:left;cursor:pointer!important;pointer-events:auto;touch-action:manipulation;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease}
+.nfm-tg-output-choice:hover{border-color:var(--tg-cyan);background:color-mix(in srgb,var(--tg-blue) 8%,var(--nfm-card));transform:translateY(-1px)}
 .nfm-tg-output-choice:focus-visible{outline:2px solid var(--tg-cyan);outline-offset:2px}
 .nfm-tg-output-choice.selected{border-color:var(--tg-cyan);background:linear-gradient(100deg,color-mix(in srgb,var(--tg-blue) 17%,var(--nfm-card)),var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tg-cyan) 48%,transparent)}
-.nfm-tg-output-choice.is-active{border-left:3px solid var(--tg-green)}
+.nfm-tg-output-choice.is-active{border-color:color-mix(in srgb,var(--tg-green) 45%,var(--nfm-border));border-left:3px solid var(--tg-green);background:linear-gradient(100deg,color-mix(in srgb,var(--tg-green) 10%,var(--nfm-card)),var(--nfm-card) 72%)}
 .nfm-tg-output-radio{width:18px;height:18px;flex:0 0 18px;border:1.7px solid var(--nfm-dim);border-radius:50%;display:grid;place-items:center}
 .nfm-tg-output-choice.selected .nfm-tg-output-radio{border-color:var(--tg-cyan)}
 .nfm-tg-output-choice.selected .nfm-tg-output-radio:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--tg-cyan);box-shadow:0 0 9px var(--tg-cyan)}
@@ -2030,7 +2051,7 @@ return view.extend({
 .nfm-tg-page .nfm-grid{margin-bottom:0}
 @media(max-width:1100px){.nfm-tg-main-grid{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr)}.nfm-tg-status-grid{gap:10px}}
 @media(max-width:820px){.nfm-tg-main-grid{grid-template-columns:1fr}.nfm-tg-left-column{grid-template-columns:1fr 1fr;align-items:start}.nfm-tg-status-grid{grid-template-columns:1fr 1fr}.nfm-tg-status-grid .nfm-card:last-child{grid-column:1/-1}}
-@media(max-width:600px){.nfm-tg-left-column,.nfm-tg-status-grid{grid-template-columns:1fr}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}.nfm-tg-mode-list{grid-template-columns:1fr}.nfm-tg-mode-choice{min-height:0;flex-direction:row;align-items:center}.nfm-tg-output-choice{min-height:54px}.nfm-tg-output-state{max-width:104px;font-size:8px}.nfm-tg-hero{padding:13px 15px}.nfm-tg-brand{gap:11px}.nfm-tg-logo{width:46px;height:46px;flex-basis:46px}.nfm-tg-brand h2{font-size:18px}.nfm-tg-master{width:100%;justify-content:space-between}.nfm-tg-connect-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act-primary{margin-left:0}}
+@media(max-width:600px){.nfm-tg-left-column,.nfm-tg-status-grid{grid-template-columns:1fr}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}.nfm-tg-mode-list{grid-template-columns:1fr}.nfm-tg-mode-choice{min-height:0;flex-direction:row;align-items:center}.nfm-tg-output-choice{min-height:54px}.nfm-tg-output-state{max-width:104px;font-size:8px}.nfm-tg-hero{padding:13px 15px}.nfm-tg-brand{gap:11px}.nfm-tg-logo{width:46px;height:46px;flex-basis:46px}.nfm-tg-brand h2{font-size:18px}.nfm-tg-hero-route{flex-basis:100%;max-width:none;order:3}.nfm-tg-master{width:100%;justify-content:space-between}.nfm-tg-connect-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act-primary{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.nfm-tg-page *{transition:none!important;animation:none!important}}` ]),
 			tgHero,
 			tgMainGrid,
@@ -2040,9 +2061,17 @@ return view.extend({
 			tgSaveCard
 		]);
 
+		function setTgHeroRoute(state, title, detail, icon) {
+			tgHeroRoute.className = 'nfm-tg-hero-route is-' + state;
+			tgHeroRouteValue.textContent = title;
+			tgHeroRouteMeta.textContent = detail;
+			tgHeroRoute.querySelector('.nfm-tg-hero-route-mark').textContent = icon;
+		}
+
 		function renderTelegramRuntime(mode) {
 			const status = S.tgRouteRuntime;
 			if (!status || !status.ok) {
+				setTgHeroRoute('pending', _('Проверка маршрута'), status && status.error ? _('Не удалось прочитать статус ядра') : _('Ожидаю подтверждение от OpenWrt'), '…');
 				tgRouteStatus.textContent = status && status.error
 					? _('Не удалось получить состояние маршрута: ') + status.error
 					: _('Проверяю, установлен ли отдельный маршрут Telegram…');
@@ -2050,12 +2079,16 @@ return view.extend({
 				return;
 			}
 			if (status.blocked) {
+				setTgHeroRoute('blocked', _('Защитная блокировка'), _('Telegram не отправляется напрямую'), '⛨');
 				tgRouteStatus.textContent = _('Защитная блокировка активна: Telegram не уйдёт напрямую. Выход: ') + (status.output || cfgInputs.TG_ROUTE_OUTPUT.value || 'VPN');
 				tgRouteStatus.classList.add('is-bad');
 				tgRouteStatus.classList.remove('is-good');
 				return;
 			}
 			if (status.active) {
+				const routeName = String(status.device || status.output || '').replace(/^(steer:|iface:)/, '');
+				const routeDetails = [ status.source === 'steer' ? 'Steer' : _('VPN'), status.table ? _('таблица ') + status.table : '' ].filter(Boolean).join(' · ');
+				setTgHeroRoute('active', routeName || _('VPN-выход активен'), routeDetails || _('Изолированный маршрут Telegram подтверждён'), '✓');
 				tgRouteStatus.textContent = _('Маршрут ядра активен: ') +
 					(status.source === 'steer' ? 'Steer' : _('VPN-интерфейс')) +
 					' · ' + (status.device || status.output || '') +
@@ -2064,6 +2097,9 @@ return view.extend({
 				tgRouteStatus.classList.remove('is-bad');
 				return;
 			}
+			if (mode === 'system') setTgHeroRoute('system', _('Системный маршрут'), _('Telegram использует маршрут OpenWrt'), '↗');
+			else if (mode === 'proxy') setTgHeroRoute('pending', _('Прокси выбран'), _('Проверьте соединение с Telegram API'), '⇄');
+			else setTgHeroRoute('pending', _('VPN не применён'), _('Проверенный выход ещё не активирован'), '↗');
 			tgRouteStatus.textContent = mode === 'system'
 				? _('Отдельные правила не установлены. Telegram использует системный маршрут OpenWrt.')
 				: mode === 'proxy'
@@ -2075,6 +2111,7 @@ return view.extend({
 		function renderTelegram() {
 			/* Do not paint a fake default route while the saved UCI configuration is still loading. */
 			if (S.cfg === undefined || S.cfg === null) {
+				setTgHeroRoute('pending', _('Загружаю состояние…'), _('Проверяю маршрут ядра'), '…');
 				for (const key of Object.keys(tgModeRadios)) tgModeRadios[key].checked = false;
 				tgProxyPane.hidden = true;
 				tgVpnPane.hidden = true;
@@ -2115,17 +2152,19 @@ return view.extend({
 			const outputs = allTgOutputs();
 			const readyCount = outputs.filter(item => item.ready !== false).length;
 			tgOutputCount.textContent = _('%d обнаружено · %d доступны для проверки').format(outputs.length, readyCount);
-			tgOutputListCount.textContent = _('%d найдено').format(outputs.length);
 			const runtime = S.tgRouteRuntime || {};
 			const activeOutput = runtime.active && runtime.output ? runtime.output : '';
 			const savedOutput = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
 			const current = tgPendingOutput || activeOutput || savedOutput;
 			const selectedItem = outputs.find(item => item.id === current);
 			const selectedVerified = !!(selectedItem && (selectedItem.verified || (activeOutput && activeOutput === current)));
-			const outputSignature = JSON.stringify(outputs.map(item => [ item.id, item.label || '', item.ready !== false, !!item.verified, item.device || '', item.table || '', item.mark || '' ]));
+			/* Keep the route confirmed by the kernel visible first; discovered alternatives remain explicitly unverified. */
+			const displayOutputs = outputs.slice().sort((a, b) => Number(b.id === activeOutput) - Number(a.id === activeOutput) || Number(b.id === current) - Number(a.id === current));
+			tgOutputListCount.textContent = activeOutput ? _('Активен · %d выходов').format(outputs.length) : _('%d найдено').format(outputs.length);
+			const outputSignature = JSON.stringify(displayOutputs.map(item => [ item.id, item.label || '', item.ready !== false, !!item.verified, item.device || '', item.table || '', item.mark || '' ]));
 			/* Build the compact choice cards only when discovery changes; clicks update state in place. */
 			if (outputSignature !== tgOutputSignature) {
-				const choices = outputs.map(item => E('button', {
+				const choices = displayOutputs.map(item => E('button', {
 					type: 'button', class: 'nfm-tg-output-choice', 'data-output': item.id,
 					'aria-pressed': 'false', 'aria-disabled': 'false'
 				}, [
