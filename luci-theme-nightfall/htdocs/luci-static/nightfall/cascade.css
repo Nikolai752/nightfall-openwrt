@@ -4315,6 +4315,8 @@ html[data-nf-radius="round"] .cbi-section .cbi-progressbar, .cbi-progressbar { o
 .nfm-card-title:has(.nf-ci)::before { display: none; } .nfm-card-title:has(.nf-ci) { padding-left: 0; }
 .nf-ci[data-i="net"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='9'/%3E%3Cpath%20d='M3%2012h18M12%203c3%203%203%2015%200%2018M12%203c-3%203-3%2015%200%2018'/%3E%3C/svg%3E"); --c1: #0a84ff; --c2: #06b6d4; }
 .nf-ci[data-i="network"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='6'%20cy='12'%20r='2.5'/%3E%3Ccircle%20cx='18'%20cy='6'%20r='2.5'/%3E%3Ccircle%20cx='18'%20cy='18'%20r='2.5'/%3E%3Cpath%20d='M8.2%2011l7.6-4M8.2%2013l7.6%204'/%3E%3C/svg%3E"); --c1: #3b82f6; --c2: #6366f1; }
+.nf-ci[data-i="telegram"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M22%202%2011%2013M22%202l-7%2020-4-9-9-4%2020-7Z'/%3E%3C/svg%3E"); --c1: #20b8f4; --c2: #087cf0; }
+.nf-ci[data-i="settings"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Ccircle%20cx='12'%20cy='12'%20r='3'/%3E%3Cpath%20d='m19.4%2015%201.1.9-1.5%202.6-1.4-.6a8%208%200%200%201-1.5.9l-.2%201.5h-3l-.2-1.5a8%208%200%200%201-1.5-.9l-1.4.6-1.5-2.6%201.1-.9a7%207%200%200%201%200-1.8l-1.1-.9%201.5-2.6%201.4.6a8%208%200%200%201%201.5-.9l.2-1.5h3l.2%201.5a8%208%200%200%201%201.5.9l1.4-.6%201.5%202.6-1.1.9a7%207%200%200%201%200%201.8Z'/%3E%3C/svg%3E"); --c1: #0a84ff; --c2: #6366f1; }
 .nf-ci[data-i="ports"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='7'%20width='18'%20height='10'%20rx='2'/%3E%3Cpath%20d='M7%2011v2M11%2011v2M15%2011v2'/%3E%3C/svg%3E"); --c1: #0ea5a4; --c2: #22c55e; }
 .nf-ci[data-i="wifi"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M2%209a15%2015%200%200%201%2020%200M5%2012.5a10%2010%200%200%201%2014%200M8.5%2016a5%205%200%200%201%207%200'/%3E%3Ccircle%20cx='12'%20cy='19.5'%20r='1'/%3E%3C/svg%3E"); --c1: #0a84ff; --c2: #8b5cf6; }
 .nf-ci[data-i="top"] { --m: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23000'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M5%2020V11M12%2020V5M19%2020v-7'/%3E%3C/svg%3E"); --c1: #f59e0b; --c2: #ef4444; }
@@ -4330,6 +4332,8 @@ html[data-nf-radius="round"] .cbi-section .cbi-progressbar, .cbi-progressbar { o
 :root[data-darkmode="true"] .nf-ci { --d: 1; }
 :root[data-darkmode="true"] .nf-ci[data-i="net"] { --c1: #5ac8fa; --c2: #64d2ff; }
 :root[data-darkmode="true"] .nf-ci[data-i="network"] { --c1: #7aa7ff; --c2: #a5b4fc; }
+:root[data-darkmode="true"] .nf-ci[data-i="telegram"] { --c1: #62d4ff; --c2: #3b9cff; }
+:root[data-darkmode="true"] .nf-ci[data-i="settings"] { --c1: #62d4ff; --c2: #5e9cff; }
 :root[data-darkmode="true"] .nf-ci[data-i="ports"] { --c1: #5eead4; --c2: #86efac; }
 :root[data-darkmode="true"] .nf-ci[data-i="wifi"] { --c1: #64b5ff; --c2: #c4a5ff; }
 :root[data-darkmode="true"] .nf-ci[data-i="top"] { --c1: #fbbf24; --c2: #ff8a80; }
@@ -5416,7 +5420,7 @@ html[data-nf-style="mac"] body.nf-blank .modal.login .cbi-value { background: tr
 html[data-nf-style="mac"] .modal.login .cbi-section::before, html[data-nf-style="mac"] .modal.login .cbi-section::after, html[data-nf-style="mac"] .modal.login .cbi-map::before { display: none !important; }
 
 /* Подключённые клиенты: «Хост» в две строки (имя / IP · MAC), отдельный столбец MAC скрыт */
-.nf-hostmerged .th:nth-of-type(2), .nf-hostmerged th:nth-of-type(2), .nf-hostmerged .td:nth-of-type(2), .nf-hostmerged td:nth-of-type(2) { display: none !important; }
+.nf-wifi-mac-cell { display: none !important; }
 .nf-host { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nf-h1 { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
 .nf-h1ip { font-weight: 500; }
@@ -7330,6 +7334,7 @@ html[data-nf-style="mac"] .cbi-tooltip.error {
   html #wifi_assoclist_table > .tr > :nth-child(5) { flex:1.8 1 220px; }
   html #wifi_assoclist_table > .tr > :nth-child(6) { flex:.85 1 100px; }
   html #wifi_assoclist_table > .tr > :nth-child(4) { justify-content:center !important; }
+  html #wifi_assoclist_table > .tr.table-titles > :nth-child(4) { text-align:center !important; }
   html #wifi_assoclist_table > .tr:not(:first-child) { padding:8px 6px !important;
     border-bottom:1px solid var(--nf-stroke) !important; }
   html #wifi_assoclist_table > .tr:not(:first-child):nth-child(even) { background:color-mix(in srgb, var(--nf-card) 55%, transparent) !important; }
@@ -7393,6 +7398,13 @@ html[data-nf-style="mac"] .cbi-tooltip.error {
   html #wifi_assoclist_table > .tr:not(:first-child) {
     border-bottom:1px solid var(--nf-stroke) !important;
   }
+
+}
+
+/* Hide the redundant standalone MAC column at every viewport size. This selector
+ * outranks LuCI's !important cell-layout rules, which otherwise expose it again. */
+html #wifi_assoclist_table.nf-hostmerged > .tr > .nf-wifi-mac-cell {
+  display:none !important; flex:0 0 0 !important; width:0 !important; padding:0 !important;
 }
 
 /* Alpha.7: remove LuCI's per-cell separator bars and row-style blocks from

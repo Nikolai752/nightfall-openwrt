@@ -1,3 +1,15 @@
+## v1.30.4 · Отчёты Telegram и выравнивание интерфейса
+- [Исправлено] **Трафик в Telegram**: приложения объединяются по сервису и выводятся по убыванию; сумма включает входящий и исходящий трафик, маршруты показываются отдельными долями VPN / напрямую / неизвестно.
+- [Исправлено] **Сортировка больших объёмов**: устранено переполнение числового поля при ранжировании свыше 2 ГБ.
+- [Улучшено] **Вкладка Telegram**: выровнены настройки и значки, приведены к общей шкале размеры текста, уведомления открыты по умолчанию.
+- [Исправлено] **Wi‑Fi клиенты**: выровнен заголовок сигнала и шума, убран повторный MAC в таблице подключённых клиентов.
+
+### English
+- [Fixed] **Telegram traffic**: services are grouped and sorted by descending total; totals include both directions and show VPN / direct / unknown route breakdowns.
+- [Fixed] **Large traffic sorting**: prevent numeric overflow when ranking totals above 2 GB.
+- [Improved] **Telegram tab**: align settings and icons, normalize typography, and expand notifications by default.
+- [Fixed] **Wi‑Fi clients**: align the signal/noise header and remove the duplicated MAC column.
+
 ## v1.30.3 · Точность учёта трафика и устройств
 - [Исправлено] **Сводка трафика**: дневная сводка и календарь используют согласованный источник данных; fallback применяется только при отсутствии канонической суточной записи.
 - [Исправлено] **Трафик устройств**: убран предел в 40 000 строк conntrack, из-за которого терялись соединения при большой таблице.
