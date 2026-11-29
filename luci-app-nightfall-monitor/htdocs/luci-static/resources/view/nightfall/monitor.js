@@ -491,6 +491,16 @@ function monitorBuildDhcpIdentity(leases) {
 	return { ipMac, ipName, ambiguous };
 }
 
+function monitorDeviceDisplayName(ip, mac, hints, leases, fallbackName) {
+	const address = normalizeMonitorIp(ip), dhcp = monitorBuildDhcpIdentity(leases);
+	if (dhcp.ipName[address]) return dhcp.ipName[address];
+	const key = String(mac || '').toUpperCase(), hint = key && (hints[key] || hints[key.toLowerCase()]);
+	if (hint && hint.name) return hint.name;
+	/* A current lease with no hostname must not inherit a stale name from a reused IP. */
+	if (dhcp.ipMac[address]) return ip;
+	return fallbackName || ip;
+}
+
 function monitorSharedNeighbourMacs(neighbours) {
 	const ips = {};
 	for (const row of neighbours || []) {
@@ -2611,7 +2621,7 @@ return view.extend({
 				const from = base.getFullYear() * 10000 + (base.getMonth() + 1) * 100 + base.getDate();
 				const top = sumMonitorAppDeviceTraffic(A, from, hints, S.devs && S.devs.neigh, S.wifi, routerIps, S.devs && S.devs.leases).filter(row => row.key !== 'router');
 				if (top.length) {
-					const name = row => row.mac ? ((hints[row.mac] || hints[row.mac.toLowerCase()] || {}).name || row.ip) : names[row.ip] || row.ip;
+					const name = row => monitorDeviceDisplayName(row.ip, row.mac, hints, S.devs && S.devs.leases, names[row.ip]);
 					heavy = [ name(top[0]), fmtBytes(top[0].total) + _(' за неделю') + (top[1] ? _(' · дальше ') + fmtBytes(top[1].total) : '') ];
 				}
 			}
@@ -3732,7 +3742,8 @@ return view.extend({
 				/* Для активной станции не используем имя, найденное только по IP:
 				 * оно может принадлежать старой аренде другого MAC. */
 				const ipName = r.mac && activeWifiMacs.has(String(r.mac).toUpperCase()) ? '' : names[r.ip];
-				const label = r.k === 'v6' ? _('Другие адреса IPv6') : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : (ipName || h.name || (id && id.known ? (id.label || _('Устройство')) : '') || r.ip);
+				const displayName = monitorDeviceDisplayName(r.ip, r.mac, hints, dv.leases, ipName);
+				const label = r.k === 'v6' ? _('Другие адреса IPv6') : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : displayName !== r.ip ? displayName : id && id.known ? (id.label || _('Устройство')) : r.ip;
 				const sub = r.k === 'v6' || r.k === 'router' ? '' : ((h.ipaddrs || [])[0] || r.ip);
 				return E('tr', { class: 'nfm-rowlink', tabindex: r.k === 'v6' || r.k === 'router' ? null : '0', title: r.k === 'v6' || r.k === 'router' ? null : _('Нажмите: карточка устройства'),
 					click: () => { if (r.k !== 'v6' && r.k !== 'router') openDevCard(r); }, keydown: ev => { if (ev.key === 'Enter' && r.k !== 'v6' && r.k !== 'router') openDevCard(r); } }, [
@@ -3863,7 +3874,7 @@ return view.extend({
 					tile(_('Пик памяти'), pk(max(col(2)), v => nf0.format(v) + '%'), pk(avg(col(2)), v => _('в среднем ') + nf0.format(v) + '%'))
 				]),
 				list.length ? E('div', { class: 'nfm-day-top' }, [ E('div', { class: 'nfm-k' }, _('Больше всего трафика сегодня') + (topAll.length > list.length ? _(' · показаны ') + list.length + _(' из ') + topAll.length + _(' устройств') : '')) ].concat(list.map(row => {
-					const hint = row.mac ? hints[row.mac] || hints[row.mac.toLowerCase()] || {} : {}, label = names[row.ip] || hint.name || row.ip;
+					const label = monitorDeviceDisplayName(row.ip, row.mac, hints, D.d && D.d.leases, names[row.ip]);
 					return E('div', { class: 'nfm-host' }, [ E('span', {}, [ label, label !== row.ip ? E('small', {}, row.ip) : '' ]), E('b', {}, fmtBytes(row.total)),
 						E('div', { class: 'nfm-bar' }, E('div', { class: 'nfm-bar-fill c-down', style: `width:${100 * row.total / mx}%` })) ]);
 				}))) : '',
