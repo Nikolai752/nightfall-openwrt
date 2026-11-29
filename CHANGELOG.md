@@ -1,3 +1,17 @@
+## v1.30.3 · Точность учёта трафика и устройств
+- [Исправлено] **Сводка трафика**: дневная сводка и календарь используют согласованный источник данных; fallback применяется только при отсутствии канонической суточной записи.
+- [Исправлено] **Трафик устройств**: убран предел в 40 000 строк conntrack, из-за которого терялись соединения при большой таблице.
+- [Улучшено] **Распознавание приложений**: добавлены домены популярных российских и международных сервисов, включая видеосервисы, магазины приложений, банки, игры и сервисы разработки.
+- [Исправлено] **Клиенты за RE3000 и другими мостами**: DHCP MAC сохраняется как идентификатор клиента при общем proxy MAC; безымянные устройства показываются по IP вместо устаревших host hints.
+
+### English
+
+## v1.30.3 · More accurate traffic and device accounting
+- [Fixed] **Traffic summaries**: daily summary and calendar use consistent data sources; fallback applies only when a canonical daily record is unavailable.
+- [Fixed] **Device traffic**: removed the 40,000-line conntrack limit that dropped connections on large tables.
+- [Improved] **Application recognition**: added domains for popular Russian and international services, including streaming, app stores, banks, games, and developer tools.
+- [Fixed] **Clients behind RE3000 and other bridges**: DHCP MAC remains the client identity when neighbors share a proxy MAC; unnamed clients use their IP instead of stale host hints.
+
 ## v1.30.2 · Центр управления Telegram и улучшения монитора ресурсов
 - [Улучшено] **Центр управления Telegram**: компактный интерфейс выбора VPN-выхода и отображения состояния маршрутизации.
 - [Исправлено] **Маршрутизация Telegram**: усилена изоляция исходящего маршрута и защита от утечки трафика через неподходящий интерфейс; сохранена проверенная конфигурация `steer:zm_vpn2`.
