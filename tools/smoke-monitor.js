@@ -164,12 +164,22 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				count: buttons.length,
 				clientWidth: el.clientWidth,
 				scrollWidth: el.scrollWidth,
+				overflowX: getComputedStyle(el).overflowX,
 				rows: new Set(rects.map(r => Math.round(r.top))).size,
 				rightOverflow: rects.length ? Math.max(...rects.map(r => r.right)) - el.getBoundingClientRect().right : 0
 			};
 		});
-		if (navLayout.count !== 13 || navLayout.rows !== 1 || navLayout.scrollWidth > navLayout.clientWidth + 1 || navLayout.rightOverflow > 1)
-			bad(vn + ': верхняя панель должна содержать 13 вкладок в одной строке без переполнения: ' + JSON.stringify(navLayout));
+		/* На телефонах все 13 вкладок не должны сжиматься до нечитаемого размера:
+		 * они остаются в одной строке и доступны горизонтальным свайпом.
+		 * На десктопе сохраняем проверку отсутствия переполнения. */
+		if (navLayout.count !== 13 || navLayout.rows !== 1)
+			bad(vn + ': верхняя панель должна содержать 13 вкладок в одной строке: ' + JSON.stringify(navLayout));
+		if (mobile) {
+			if (!['auto', 'scroll'].includes(navLayout.overflowX) || navLayout.scrollWidth <= navLayout.clientWidth + 1)
+				bad(vn + ': мобильные вкладки должны прокручиваться по горизонтали: ' + JSON.stringify(navLayout));
+		} else if (navLayout.scrollWidth > navLayout.clientWidth + 1 || navLayout.rightOverflow > 1) {
+			bad(vn + ': верхняя панель на десктопе не должна переполнять контейнер: ' + JSON.stringify(navLayout));
+		}
 		for (const k of [ 'overview', 'procs', 'wifi', 'devs', 'apps', 'diag', 'sec', 'log', 'net', 'hist', 'tg', 'settings' ]) {
 			await p.click(`.nfm-tab.nfm-ti[data-ic="${k}"]`); await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(k === 'sec' || k === 'log' ? 3000 : 1500);
 			const vis = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm > div[hidden], .nfm > div:not([hidden])')).filter(x => !x.hasAttribute('hidden') && x.className === '').map(x => x.textContent.slice(0, 4000)).join('\n'));
