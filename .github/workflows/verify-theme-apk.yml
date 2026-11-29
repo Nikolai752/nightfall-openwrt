@@ -30,6 +30,12 @@ jobs:
           mkdir -p /tmp/openwrt-sdk/package/luci-theme-nightfall
           cp -a luci-theme-nightfall/. /tmp/openwrt-sdk/package/luci-theme-nightfall/
 
+      - name: Prepare LuCI feed
+        working-directory: /tmp/openwrt-sdk
+        run: |
+          ./scripts/feeds update luci
+          ./scripts/feeds install -a -p luci
+
       - name: Build APK
         working-directory: /tmp/openwrt-sdk
         run: |
