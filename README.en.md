@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Current stable release: [Nightfall v1.30.1](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.1).** This release extends `zh_Hans` localization to backend-generated messages displayed in the UI: updater progress, backup and restore output, network diagnostics, configuration and settings errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. Multiline backup output is translated line by line, while machine-generated manifest fields remain unchanged. Translations are compiled into LuCI `.lmo` catalogs; installation registers `zh_cn` without changing the user's selected language.
+**Current stable release: [Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3).** This release aligns traffic summaries, removes a conntrack read limit, expands recognition for popular Russian and global services, and improves device naming and identity behind Wi‑Fi bridges.
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 

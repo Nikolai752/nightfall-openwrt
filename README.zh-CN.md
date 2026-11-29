@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![许可证：MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**当前稳定版本：[Nightfall v1.30.1](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.1)。** 本版本将 `zh_Hans` 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置与设置错误、Telegram 消息、访问屏蔽原因以及 Wake-on-LAN 错误。多行备份输出会逐行翻译，机器生成的清单字段保持原样。翻译会编译为 LuCI `.lmo` 文件；安装时注册 `zh_cn`，但不会自动更改用户当前选择的界面语言。
+**当前稳定版本：[Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3)。** 本版本统一了流量汇总口径，移除了 conntrack 读取数量限制，扩展了常用俄罗斯及国际服务识别，并改进了 Wi‑Fi 桥接设备的身份和名称显示。
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 

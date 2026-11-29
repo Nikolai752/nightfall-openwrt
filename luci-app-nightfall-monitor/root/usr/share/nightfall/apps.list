@@ -16,11 +16,20 @@ Zoom|zoom.us zoom.com zoomgov.com|
 Steam|steampowered.com steamcontent.com steamstatic.com steamcdn-a.akamaihd.net valvesoftware.com|
 ВКонтакте|vk.com vk.ru vkontakte.ru userapi.com mycdn.me vk-cdn.net cdn-vk.ru cdn-vk.com vk-portal.net vk-cdn.me vkcache.com vkcdnservice.com vkcloud-static.ru vktech-static.ru vkusercdn.ru vkuserphoto.ru vkuseraudio.net vkuseraudio.com vkuseraudio.ru vkuserlive.net vkuserlive.com|
 Одноклассники|ok.ru odnoklassniki.ru|
-Яндекс|yandex.ru yandex.net yandex.com ya.ru yastatic.net yandexcloud.net kinopoisk.ru|
-Google|google.com googleapis.com gstatic.com googleusercontent.com gvt1.com gvt2.com gvt1-cn.com google.ru withgoogle.com|
+Яндекс|yandex.ru yandex.net yandex.com ya.ru yastatic.net yandexcloud.net kinopoisk.ru naydex.net|
+Google Play|play.google.com play.googleapis.com android.clients.google.com|
+OpenAI|openai.com chatgpt.com|
+Reddit|reddit.com redditmedia.com redditstatic.com redd.it|
+Pinterest|pinterest.com pinimg.com|
+LinkedIn|linkedin.com licdn.com|
+Canva|canva.com|
+Figma|figma.com|
+Notion|notion.so notion.site|
+Google|google.com googleapis.com gstatic.com googleusercontent.com gvt1.com gvt2.com gvt1-cn.com google.ru withgoogle.com googlezip.net|
 Apple iCloud|icloud.com me.com|
 Apple|apple.com mzstatic.com cdn-apple.com apple-dns.net aaplimg.com|
-Microsoft|microsoft.com windowsupdate.com windows.com windows.net live.com office.com office365.com msftconnecttest.com azureedge.net bing.com|
+Microsoft|microsoft.com windowsupdate.com windows.com windows.net live.com office.com office365.com msftconnecttest.com azureedge.net bing.com msn.com msedge.net|
+NVIDIA|nvidia.com|
 Amazon|amazon.com amazonaws.com primevideo.com media-amazon.com|
 X (Twitter)|twitter.com twimg.com x.com t.co|
 Cloudflare|cloudflare.com cloudflare-dns.com|
@@ -31,13 +40,35 @@ RuStore|rustore.ru rustore.com|
 Kaspersky|kaspersky.com kaspersky.ru kaspersky-labs.com|
 Lesta|lesta.ru lesta.games|
 Playrix|playrix.com|
+Epic Games|epicgames.com epicgames.dev epicgamescdn.com|
+Rockstar Games|rockstargames.com|
+Outfit7|outfit7.com|
+VK Play|vkplay.ru|
 Skype|skype.com|
 RuTube|rutube.ru rutube.com rtcdn.ru|
 VK Видео|vkvideo.ru vkuservideo.net vkuserlive.net|
 MAX|max.ru oneme.ru calls.okcdn.ru videowebrtc.okcdn.ru videostun*.okcdn.ru call*-*.vkuser.net|
 Ozon|ozon.ru ozonusercontent.com ozone.ru ozoncdn.com|
 AliExpress|aliexpress.com alicdn.com|
-Xbox|xbox.com xboxlive.com|
+Xbox|xbox.com xboxlive.com gamepass.com xboxservices.com|
+IVI|ivi.ru ivi.tv|
+Okko|okko.tv|
+KION|kion.ru|
+PREMIER|premier.one|
+Start|start.ru|
+Wink|wink.ru|
+Смотрим|smotrim.ru|
+4PDA|4pda.to|
+TVIP|tvip.media|
+Сбер|sber.ru sberbank.ru|
+Альфа-Банк|alfabank.ru|
+ВТБ|vtb.ru|
+2ГИС|2gis.ru|
+Пикабу|pikabu.ru|
+HeadHunter|hh.ru|
+Хабр|habr.com|
+СДЭК|cdek.ru|
+Авто.ру|auto.ru|
 PlayStation|playstation.com playstation.net playstation.net|
 Riot Games|riotgames.com leagueoflegends.com|
 EA|ea.com origin.com|
