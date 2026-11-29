@@ -1,0 +1,66 @@
+name: Verify Nightfall theme APK
+
+on:
+  push:
+    branches:
+      - test/changelog-apk-sdk-25.12.6
+
+permissions:
+  contents: read
+
+jobs:
+  build-theme-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          ref: test/changelog-apk-sdk-25.12.6
+
+      - name: Download OpenWrt 25.12.6 mediatek/filogic SDK
+        run: |
+          SDK_URL="https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          curl -fL "$SDK_URL" -o /tmp/openwrt-sdk.tar.zst
+          echo "1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e  /tmp/openwrt-sdk.tar.zst" | sha256sum -c -
+
+      - name: Extract SDK and install Nightfall theme source
+        run: |
+          mkdir -p /tmp/openwrt-sdk
+          tar --zstd -xf /tmp/openwrt-sdk.tar.zst -C /tmp/openwrt-sdk --strip-components=1
+          mkdir -p /tmp/openwrt-sdk/package/luci-theme-nightfall
+          cp -a luci-theme-nightfall/. /tmp/openwrt-sdk/package/luci-theme-nightfall/
+
+      - name: Build APK
+        working-directory: /tmp/openwrt-sdk
+        run: |
+          make defconfig
+          make package/luci-theme-nightfall/compile V=s
+          find bin/packages -type f -name 'luci-theme-nightfall*.apk' -print -quit > /tmp/theme-apk-path
+          test -s /tmp/theme-apk-path
+          APK="$(cat /tmp/theme-apk-path)"
+          echo "Built package: $APK"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/"
+
+      - name: Verify CHANGELOG inside APK payload
+        run: |
+          APK="$(find dist -type f -name 'luci-theme-nightfall*.apk' -print -quit)"
+          test -n "$APK"
+          tar -tf "$APK" > /tmp/apk-outer-list.txt
+          DATA_MEMBER="$(grep -E '^data\.tar\.(gz|xz|zst)$' /tmp/apk-outer-list.txt | head -n 1)"
+          test -n "$DATA_MEMBER"
+          case "$DATA_MEMBER" in
+            data.tar.gz) tar -xOf "$APK" "$DATA_MEMBER" | tar -tzf - > /tmp/apk-payload-list.txt ;;
+            data.tar.xz) tar -xOf "$APK" "$DATA_MEMBER" | tar -tJf - > /tmp/apk-payload-list.txt ;;
+            data.tar.zst) tar -xOf "$APK" "$DATA_MEMBER" | tar --zstd -tf - > /tmp/apk-payload-list.txt ;;
+          esac
+          grep -Fx 'www/luci-static/nightfall/CHANGELOG.md' /tmp/apk-payload-list.txt
+          echo "APK payload contains www/luci-static/nightfall/CHANGELOG.md"
+
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightfall-theme-apk-openwrt-25.12.6-mediatek-filogic
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
