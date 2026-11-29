@@ -494,10 +494,10 @@ function monitorBuildDhcpIdentity(leases) {
 function monitorDeviceDisplayName(ip, mac, hints, leases, fallbackName) {
 	const address = normalizeMonitorIp(ip), dhcp = monitorBuildDhcpIdentity(leases);
 	if (dhcp.ipName[address]) return dhcp.ipName[address];
+	/* Do not reuse a possibly stale host-hint name when this lease has no hostname. */
+	if (dhcp.ipMac[address]) return ip;
 	const key = String(mac || '').toUpperCase(), hint = key && (hints[key] || hints[key.toLowerCase()]);
 	if (hint && hint.name) return hint.name;
-	/* A current lease with no hostname must not inherit a stale name from a reused IP. */
-	if (dhcp.ipMac[address]) return ip;
 	return fallbackName || ip;
 }
 
