@@ -13,6 +13,9 @@ on:
       - fix/mobile-layout-and-monitor-nav
       - release/v1.30.2-alpha8
       - feat/telegram-bot-ui
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       version:
