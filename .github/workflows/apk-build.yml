@@ -47,6 +47,9 @@ jobs:
           test -n "$SDK_DIR"
           echo "SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
 
+      - name: Validate APK build script syntax
+        run: sh -n tools/build-apk-sdk.sh
+
       - name: Build Nightfall APK packages
         run: OUTPUT_DIR="$GITHUB_WORKSPACE/dist/apk" sh tools/build-apk-sdk.sh
 
