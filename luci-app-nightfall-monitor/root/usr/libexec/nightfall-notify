@@ -223,24 +223,25 @@ health)
 	case "$mode" in
 		vpn)
 			expected=$(cfg TG_ROUTE_OUTPUT)
-			[ -n "$expected" ] || { printf '{"ok":false,"description":"Не выбран VPN-выход Telegram"}\\n'; exit 0; }
+			[ -n "$expected" ] || { printf '{"ok":false,"description":"Не выбран VPN-выход Telegram"}\n'; exit 0; }
 			route_status=$("$ROUTE_BIN" status 2>/dev/null)
 			printf '%s' "$route_status" | grep -Fq '"active":true' &&
 				printf '%s' "$route_status" | grep -Fq "\"output\":\"$expected\"" || {
-					printf '{"ok":false,"description":"Активный маршрут Telegram не подтверждён; проверка API не отправлена"}\\n'; exit 0;
+					printf '{"ok":false,"description":"Активный маршрут Telegram не подтверждён; проверка API не отправлена"}\n'; exit 0;
 				}
-			id "$TG_USER" >/dev/null 2>&1 || { printf '{"ok":false,"description":"Не найден системный пользователь Telegram"}\\n'; exit 0; }
+			id "$TG_USER" >/dev/null 2>&1 || { printf '{"ok":false,"description":"Не найден системный пользователь Telegram"}\n'; exit 0; }
 			TG_UID=$(id -u "$TG_USER" 2>/dev/null)
-			case "$TG_UID" in ''|*[!0-9]*|0|65534) printf '{"ok":false,"description":"Недопустимый UID пользователя Telegram"}\\n'; exit 0 ;; esac
+			case "$TG_UID" in ''|*[!0-9]*|0|65534) printf '{"ok":false,"description":"Недопустимый UID пользователя Telegram"}\n'; exit 0 ;; esac
+			command -v su >/dev/null 2>&1 || { printf '{"ok":false,"description":"Не найдена команда su"}\n'; exit 0; }
 			TG_USE_UID=1; PROXY=; IFACE= ;;
 		proxy)
-			[ -n "$proxy" ] || { printf '{"ok":false,"description":"Не указан адрес прокси Telegram"}\\n'; exit 0; }
+			[ -n "$proxy" ] || { printf '{"ok":false,"description":"Не указан адрес прокси Telegram"}\n'; exit 0; }
 			PROXY=$proxy; IFACE=; TG_USE_UID=0 ;;
 		legacy)
 			PROXY=$proxy; IFACE=$legacy_iface; TG_USE_UID=0 ;;
 		system)
 			PROXY=; IFACE=; TG_USE_UID=0 ;;
-		*) printf '{"ok":false,"description":"Неизвестный режим маршрутизации Telegram"}\\n'; exit 0 ;;
+		*) printf '{"ok":false,"description":"Неизвестный режим маршрутизации Telegram"}\n'; exit 0 ;;
 	esac
 	TG_ROUTE_READY=1
 	api getMe
