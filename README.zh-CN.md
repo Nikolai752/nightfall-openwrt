@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![许可证：MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**当前稳定版本：[Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3)。** 本版本统一了流量汇总口径，移除了 conntrack 读取数量限制，扩展了常用俄罗斯及国际服务识别，并改进了 Wi‑Fi 桥接设备的身份和名称显示。
+**当前稳定版本：[Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6)。** 本版本修复了采集器中的 conntrack 数据输入问题：现在会将连接数据明确传递给 AWK，避免后台采集器因 stdin 为空而漏记设备和应用流量。新增回归测试，覆盖大型 conntrack 表、多个 LAN 客户端以及 Direct/VPN 路由。
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 
@@ -158,6 +158,29 @@ ssh root@192.168.1.1 "cd /tmp && sh install-update.sh --activate"
 
 安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。iPhone 用户请关闭主屏幕上的 Nightfall 应用后重新打开。
 
+## APK 包：测试安装
+
+APK 是 OpenWrt 25.12+ 的一种额外安装方式，但目前仅支持手动测试安装。现在还没有公开 APK 仓库，也没有自动 APK 更新器。**请勿将 APK 安装到此前通过 TAR.GZ 安装的 Nightfall 上。** 已有安装请继续使用带签名的 TAR.GZ 更新程序。
+
+1. 打开 [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml)。
+2. 选择状态为成功的运行，下载 artifact：`nightfall-apk-openwrt-25.12.6-mediatek-filogic`。
+3. 在电脑上解压 ZIP，并检查 `SHA256SUMS`。
+4. 将 APK 文件复制到一台全新的测试路由器：
+
+~~~sh
+ssh root@192.168.1.1 'mkdir -p /tmp/nightfall-apk'
+scp ./*.apk SHA256SUMS root@192.168.1.1:/tmp/nightfall-apk/
+ssh root@192.168.1.1
+cd /tmp/nightfall-apk
+sha256sum -c SHA256SUMS
+apk update
+apk add --allow-untrusted ./*.apk
+~~~
+
+更新此 APK 安装时，请下载新的成功构建 artifact，并在存放新文件的目录中执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。
+
+完整步骤、校验、卸载方法及迁移限制请参阅 [APK 安装指南](docs/apk-packages.md) 和 [TAR.GZ 到 APK 迁移计划](docs/apk-migration.md)。
+
 ## 更新
 
 更新时使用与安装相同的命令。现有设置会保留。如果已经是最新版本，脚本会提示无需更新；使用 `--force` 可重新安装。
@@ -198,7 +221,7 @@ uci commit luci
 
 ## 系统要求与兼容性
 
-- **目标平台：OpenWrt 25.12 + LuCI。** v1.30.1 已通过 CI 功能测试和浏览器 smoke 测试。项目主要硬件测试参考为 **Cudy WR3000U-256MB 1.0（WR3000U v1）+ OpenWrt 25.12.6**；列出的硬件场景是在此前测试版本中使用该设备验证的，这不代表 v1.30.1 的每项功能都已在实体路由器上单独认证。OpenWrt 23.05 和 24.10 的 LuCI 模板及菜单可能不同，尚未确认兼容性；OpenWrt 21.02 及更早版本不受支持。
+- **目标平台：OpenWrt 25.12 + LuCI。** CI 包含功能、回归和浏览器 smoke 测试；这并不代表每项功能都已在所有型号上完成硬件验证。项目主要硬件测试参考为 **Cudy WR3000U-256MB 1.0（WR3000U v1）+ OpenWrt 25.12.6**；列出的硬件场景是在此前测试版本中使用该设备验证的，这不代表 v1.30.1 的每项功能都已在实体路由器上单独认证。OpenWrt 23.05 和 24.10 的 LuCI 模板及菜单可能不同，尚未确认兼容性；OpenWrt 21.02 及更早版本不受支持。
 - **CPU 架构不受限制：** 主题不包含编译后的程序，主要由 CSS、JavaScript、模板和 Shell 脚本组成。
 - **存储空间：** 安装后的主题约占 1.4 MB。对于只有 4–8 MB 闪存的路由器，这可能较多；16 MB 及以上通常更合适。如空间不足，可删除 iPhone 启动画面目录 `/www/luci-static/nightfall/splash`。
 - **RAM：** 历史数据保存在 `/tmp`。对于 RAM 不超过 64 MB 的路由器，占用可能比较明显。
