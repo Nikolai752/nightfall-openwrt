@@ -4,7 +4,7 @@
 
 本页面汇总了用户在 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 中反馈的问题及其解决方法。如果列表中没有你的问题，请参阅[如何报告问题](#如何报告问题)。
 
-> 项目的主要硬件测试配置为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**。此前的测试版本曾在该设备上检查数据采集器、Telegram 机器人和通知、设备及应用流量统计、USB 历史记录持久化，以及备份创建和恢复。这并不代表 v1.30.0 的所有组件都已通过完整的硬件认证。Nightfall 并不局限于 Cudy 设备，但目前尚未确认其他型号的硬件兼容性。
+> 项目的主要硬件测试配置为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**。此前的测试版本曾在该设备上检查数据采集器、Telegram 机器人和通知、设备及应用流量统计、USB 历史记录持久化，以及备份创建和恢复。这并不代表 Nightfall 的所有功能或所有路由器型号都已通过完整的硬件认证。Nightfall 并不局限于 Cudy 设备，但目前尚未确认其他型号的硬件兼容性。
 
 ## 目录
 
@@ -21,9 +21,10 @@
 ## 安装与更新
 
 ### 当前 Nightfall 版本是什么？哪些内容经过了测试？
-当前稳定版本为 **Nightfall v1.30.1**。该版本的 CI 已通过静态检查和回归测试、服务与存储功能测试、备份测试、流量统计测试、安装/更新/卸载测试，以及 LuCI 浏览器 smoke 测试。对于 PR #208，我们还检查了可安装归档、两个 LuCI 中文语言目录的编译，以及在 Cudy WR3000U v1 上安装测试版本。CI 和这项设备检查不能替代对实体路由器上每项功能的完整测试。项目主要硬件测试配置为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**；此前的测试版本曾在该设备上检查数据采集器、Telegram 机器人、通知、设备和应用统计、USB 历史记录持久化以及备份功能。这并不保证 v1.30.1 的每项功能都已在该设备上测试，也不代表所有 OpenWrt 路由器都兼容。Nightfall 并不局限于 Cudy 设备，但其他型号的硬件测试结果尚未确认。
+当前稳定版本为 **Nightfall v1.30.6**。该版本修复了 conntrack 数据传入采集器 AWK 进程的方式，解决了 stdin 为空时设备和应用流量统计无法更新的问题。回归测试覆盖多个 LAN 客户端、Direct/VPN 路由、超过 45,000 行的 conntrack 表以及本地流量排除。项目主要硬件测试参考设备为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**。此前的测试版本也在该设备上检查了采集器、Telegram 机器人、通知、设备和应用统计、USB 历史记录持久化及备份功能。这些检查并不代表所有功能或所有路由器型号都已通过完整硬件认证。Nightfall 并不局限于 Cudy 设备。
 
 ### 如何安装或更新主题？
+
 最简单的方法是在主题中点击**“有新版本可用”**按钮（安装前会检查归档文件的 SHA-256 校验和及签名；发生错误时会恢复之前的文件）。也可以通过 SSH 在路由器命令行中执行：
 
 ~~~sh
@@ -31,6 +32,43 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 ~~~
 
 脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和样式**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
+
+### 如何尝试 APK 安装？
+
+这仅适用于**全新安装的 OpenWrt 25.12+（使用 APK v3）测试系统**。目前还没有公开 APK 仓库，也没有自动 APK 更新器。请勿将 APK 安装到此前通过 TAR.GZ 安装的 Nightfall 上。
+
+1. 打开 [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml)。
+2. 仅从成功的运行中下载 `nightfall-apk-openwrt-25.12.6-mediatek-filogic` artifact。
+3. 在电脑上解压 ZIP，并运行 `sha256sum -c SHA256SUMS` 检查校验和。
+4. 将文件复制到全新的测试路由器并安装软件包：
+
+~~~sh
+ssh root@192.168.1.1 'mkdir -p /tmp/nightfall-apk'
+scp ./*.apk SHA256SUMS root@192.168.1.1:/tmp/nightfall-apk/
+ssh root@192.168.1.1
+cd /tmp/nightfall-apk
+sha256sum -c SHA256SUMS
+apk update
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+更新此测试 APK 安装时，请下载新的成功构建 artifact，进入存放四个 APK 文件的目录，然后执行：
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
+
+如果 Nightfall 已通过 TAR.GZ 安装，请继续使用现有的签名更新程序：`wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`。请勿在 TAR.GZ 安装上运行 APK 命令；TAR.GZ 到 APK 的迁移工具尚未实现。
 
 ### 如何启用简体中文界面？
 Nightfall v1.30.1 将主题和资源监视器的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。

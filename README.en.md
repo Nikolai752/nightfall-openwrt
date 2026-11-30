@@ -6,11 +6,11 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Current stable release: [Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3).** This release aligns traffic summaries, removes a conntrack read limit, expands recognition for popular Russian and global services, and improves device naming and identity behind Wi‑Fi bridges.
+**Current stable release: [Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6).** This release fixes conntrack input in the collector: connection data is explicitly passed to AWK, so the background collector no longer loses device and application statistics because of empty stdin. Regression coverage includes a large conntrack table, multiple LAN clients and Direct/VPN routes.
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
-> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installing v1.30.1; installation registers `zh_cn` but does not change the selected language automatically.
+> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
 ## Screenshots
 
@@ -168,7 +168,7 @@ Options go after `sh -s --`, for example `... | sh -s -- --activate`:
 | `--check` | only show the installed and the latest version |
 | `--force` | reinstall even if the version is already the latest |
 | `--list` | list the latest versions to pick one |
-| `--version v1.16.2` | install a specific version (older ones too) |
+| `--version vX.Y.Z` | install a specific version (older ones too) |
 | `--file PATH` | install from a local archive |
 
 **Manually, without internet on the router:** download `nightfall-root.tar.gz` from [Releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) and `install-update.sh`, put them in one folder and run:
@@ -179,6 +179,46 @@ ssh root@192.168.1.1 "cd /tmp && sh install-update.sh --activate"
 Without `--activate`, select the theme under System → System → Language and Style. Old archives left in `/tmp` are never used when installing from the internet.
 
 After installing, log out of LuCI and log in again, then press `Ctrl+F5`. On iPhone, close the home-screen app and reopen it.
+
+## APK packages: test installation
+
+APK is an additional installation method for OpenWrt 25.12+, but it is currently a manual test flow. There is no public APK repository or automatic APK updater yet. **Do not install APKs over Nightfall previously installed from TAR.GZ.** Existing installations should continue using the signed TAR.GZ updater.
+
+1. Open [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml).
+2. Select a successful run and download the `nightfall-apk-openwrt-25.12.6-mediatek-filogic` artifact.
+3. Extract the ZIP on your computer and run `sha256sum -c SHA256SUMS`.
+4. Copy the APK files to a clean test router:
+
+~~~sh
+ssh root@192.168.1.1 'mkdir -p /tmp/nightfall-apk'
+scp ./*.apk SHA256SUMS root@192.168.1.1:/tmp/nightfall-apk/
+ssh root@192.168.1.1
+cd /tmp/nightfall-apk
+sha256sum -c SHA256SUMS
+apk update
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+To update this APK installation, download a new successful artifact, copy the four new APK files to the router, change to their directory and run:
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+Do not use a system-wide `apk upgrade` to update Nightfall.
+
+To remove an APK installation, make a backup first, switch LuCI to Bootstrap, then use `apk del` for the four packages; the full command is in the [APK guide](docs/apk-packages.en.md). Do not run `uninstall.sh` for an APK installation.
+
+For full steps, verification, removal and migration restrictions, see the [APK guide](docs/apk-packages.en.md) and the [TAR.GZ-to-APK migration plan](docs/apk-migration.en.md).
+
 
 ## Updating
 
@@ -215,7 +255,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Requirements and compatibility
 
-- **Target platform: OpenWrt 25.12 with LuCI.** v1.30.1 passed CI, including functional and browser smoke tests. The project's primary hardware-test reference is a Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6; the listed hardware scenarios were exercised on this model during earlier test builds, which is not a full on-router certification of every v1.30.1 feature. LuCI templates and menus may differ on 23.05 and 24.10; compatibility there is not confirmed. OpenWrt 21.02 and older are unsupported.
+- **Target platform: OpenWrt 25.12 with LuCI.** CI includes functional, regression and browser smoke tests; this does not imply hardware validation of every feature on every model. The project's primary hardware-test reference is a Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6; the listed hardware scenarios were exercised on this model during earlier test builds, which is not a full on-router certification of every v1.30.6 feature. LuCI templates and menus may differ on 23.05 and 24.10; compatibility there is not confirmed. OpenWrt 21.02 and older are unsupported.
 - **CPU architecture does not matter:** there are no compiled programs, only CSS, JS, templates and shell scripts.
 - **Storage:** the installed theme takes about 1.4 MB. That can be a lot on routers with 4–8 MB of flash; 16 MB and more is fine. If space is tight, you can delete the iPhone splash images (`/www/luci-static/nightfall/splash`).
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
@@ -224,7 +264,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Status
 
-**Primary hardware-test reference:** Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6. During earlier test builds, the collector and Telegram bot, notifications, device and application statistics, USB history persistence, and backup creation and restore were exercised on this device. This does not mean every v1.30.1 feature, third-party LuCI page, or add-on package (such as adblock or sqm) received a separate on-router test. Nightfall is not limited to Cudy devices, but hardware results for other router models are not yet confirmed.
+**Primary hardware-test reference:** Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6. During earlier test builds, the collector and Telegram bot, notifications, device and application statistics, USB history persistence, and backup creation and restore were exercised on this device. This does not mean every v1.30.6 feature, third-party LuCI page, or add-on package (such as adblock or sqm) received a separate on-router test. Nightfall is not limited to Cudy devices, but hardware results for other router models are not yet confirmed.
 
 If you installed the theme on another router, please tell us in [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) how it went: model, OpenWrt version, what works and what does not. That helps build a list of tested devices. Found a bug or want an improvement? Same place.
 
@@ -232,9 +272,10 @@ If you installed the theme on another router, please tell us in [Issues](https:/
 
 - `luci-theme-nightfall/`: the theme (CSS, JS, templates).
 - `luci-app-nightfall-monitor/`: the monitor, history collector, per-application accounting, Telegram bot, updater, menu and access rights.
-- `CHANGELOG.md` — release notes (shown after an update).
+- `CHANGELOG.md` — release notes (shown after an update); `FAQ.en.md` — common issues; `docs/backup-restore.md` — backup guide; `docs/apk-packages.en.md` and `docs/apk-migration.en.md` — test APK install and migration plan.
 - `install-update.sh` (install and update), `install.sh` (wrapper), `uninstall.sh`: install, update, uninstall.
 - `build-release.sh`: builds `dist/nightfall-root.tar.gz`.
+- `.github/workflows/apk-build.yml` and `tools/build-apk-sdk.sh`: experimental APK build with the OpenWrt SDK (no feed publication yet).
 
 ## Making a release
 

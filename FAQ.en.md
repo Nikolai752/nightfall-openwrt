@@ -4,7 +4,7 @@
 
 This page collects questions reported in [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) and their solutions. If your problem is not listed, see [How to report an issue](#how-to-report-an-issue).
 
-> The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Previous test builds were used on this device to check the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backup creation and restoration. This does not constitute full hardware certification of every v1.30.0 component. Nightfall is not limited to Cudy devices, but hardware compatibility with other models has not yet been confirmed.
+> The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Previous test builds were used on this device to check the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backup creation and restoration. This does not constitute full hardware certification of every Nightfall feature or router model. Nightfall is not limited to Cudy devices, but hardware compatibility with other models has not yet been confirmed.
 
 ## Contents
 
@@ -21,9 +21,10 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ## Installation and updates
 
 ### What is the current Nightfall version, and what has been tested?
-The current stable release is **Nightfall v1.30.1**. Its CI passed static and regression checks, functional tests for services, storage, backups, traffic accounting, installation/update/removal, and LuCI browser smoke tests. For PR #208, we additionally checked the installable archive, compilation of both LuCI Chinese catalogs, and installation of the test build on a Cudy WR3000U v1. CI and this selected device check do not replace full testing of every feature on physical hardware. The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; previous test builds on it covered the collector, Telegram bot, notifications, device and application statistics, USB history persistence, and backups. This does not guarantee every v1.30.1 feature works on this device or on every OpenWrt router. Nightfall is not limited to Cudy devices, but hardware test results for other models have not yet been confirmed.
+The current stable release is **Nightfall v1.30.6**. It fixes how conntrack data is passed into the collector's AWK process, addressing the case where empty stdin prevented device and application statistics from updating. Regression tests cover multiple LAN clients, Direct/VPN routes, more than 45,000 conntrack lines and local-traffic exclusions. The project's main hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Earlier test builds on this device also exercised the collector, Telegram bot, notifications, device and application statistics, USB history persistence and backups. These checks are not full hardware certification of every feature or every router model. Nightfall is not limited to Cudy devices.
 
 ### How do I install or update the theme?
+
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
 
 ~~~sh
@@ -31,6 +32,43 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 ~~~
 
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
+
+### How can I try the APK installation?
+
+This is a test procedure for a **clean OpenWrt 25.12+ system with APK v3 only**. There is no public APK repository or automatic APK updater yet. Do not install APKs over Nightfall previously installed from TAR.GZ.
+
+1. Open [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml).
+2. Download `nightfall-apk-openwrt-25.12.6-mediatek-filogic` only from a successful run.
+3. Extract the ZIP on your computer and verify `sha256sum -c SHA256SUMS`.
+4. Copy the files and install the packages on a clean test router:
+
+~~~sh
+ssh root@192.168.1.1 'mkdir -p /tmp/nightfall-apk'
+scp ./*.apk SHA256SUMS root@192.168.1.1:/tmp/nightfall-apk/
+ssh root@192.168.1.1
+cd /tmp/nightfall-apk
+sha256sum -c SHA256SUMS
+apk update
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+To update this test APK installation, download a new successful artifact, change to the directory containing its four APK files, and run:
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
+
+If Nightfall is already installed from TAR.GZ, keep using the normal signed updater: `wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`. Do not run APK commands over a TAR.GZ installation; the TAR.GZ-to-APK migration tool has not been implemented.
 
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
