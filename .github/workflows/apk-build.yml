@@ -48,7 +48,7 @@ jobs:
 
           # Use the exact package feed revisions published for this SDK release.
           FEEDS_URL="https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/feeds.buildinfo"
-          FEEDS_SHA256="037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2677f40b"
+          FEEDS_SHA256="037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2676f40b"
           curl -fL --retry 3 --connect-timeout 20 "$FEEDS_URL" -o "$RUNNER_TEMP/feeds.buildinfo"
           echo "$FEEDS_SHA256  $RUNNER_TEMP/feeds.buildinfo" | sha256sum -c -
           cp "$RUNNER_TEMP/feeds.buildinfo" "$SDK_DIR/feeds.conf"
