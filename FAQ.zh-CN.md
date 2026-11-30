@@ -52,7 +52,7 @@ apk update
 apk add --allow-untrusted ./*.apk
 ~~~
 
-更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.md)。
+更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
 
 如果 Nightfall 已通过 TAR.GZ 安装，请继续使用上面的 TAR.GZ 更新命令。TAR.GZ 到 APK 的迁移工具尚未实现。
 
