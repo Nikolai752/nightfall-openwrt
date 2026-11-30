@@ -94,6 +94,8 @@ V=${VERSION#v}
 H="$STAGE/usr/share/ucode/luci/template/themes/nightfall/header.ut"
 [ -n "$V" ] && [ -f "$H" ] && sed -i -E "s/[0-9]{8}[a-z]/$V/g" "$H"
 # История изменений: тема показывает её после обновления.
+# Синхронизируем копию в htdocs: OpenWrt/APK упаковывает её напрямую через luci.mk.
+[ -f CHANGELOG.md ] && cp CHANGELOG.md luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md
 [ -f CHANGELOG.md ] && cp CHANGELOG.md "$STAGE/www/luci-static/nightfall/CHANGELOG.md"
 # Права на исполнение (в git на Windows они теряются).
 chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
