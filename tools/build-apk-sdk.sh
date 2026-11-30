@@ -4,9 +4,9 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-SDK_DIR=\${SDK_DIR:-}
-OUTPUT_DIR=\${OUTPUT_DIR:-"$ROOT/dist/apk"}
-JOBS=\${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
+SDK_DIR=${SDK_DIR:-}
+OUTPUT_DIR=${OUTPUT_DIR:-"$ROOT/dist/apk"}
+JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 
 die() {
 	echo "ERROR: $*" >&2
