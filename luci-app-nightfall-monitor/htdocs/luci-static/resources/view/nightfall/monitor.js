@@ -2087,6 +2087,61 @@ return view.extend({
 @media(max-width:1100px){.nfm-tg-main-grid{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr)}.nfm-tg-status-grid{gap:10px}}
 @media(max-width:820px){.nfm-tg-main-grid{grid-template-columns:1fr}.nfm-tg-left-column{grid-template-columns:1fr 1fr;align-items:start}.nfm-tg-status-grid{grid-template-columns:1fr 1fr}.nfm-tg-status-grid .nfm-card:last-child{grid-column:1/-1}}
 @media(max-width:600px){.nfm-tg-left-column,.nfm-tg-status-grid{grid-template-columns:1fr}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}.nfm-tg-mode-list{grid-template-columns:1fr}.nfm-tg-mode-choice{min-height:0;flex-direction:row;align-items:center}.nfm-tg-output-choice{min-height:54px}.nfm-tg-output-state{max-width:104px;font-size:8px}.nfm-tg-hero{padding:13px 15px}.nfm-tg-brand{gap:11px}.nfm-tg-logo{width:46px;height:46px;flex-basis:46px}.nfm-tg-brand h2{font-size:18px}.nfm-tg-hero-route{flex-basis:100%;max-width:none;order:3}.nfm-tg-master{width:100%;justify-content:space-between}.nfm-tg-connect-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act{flex:1 1 100%}.nfm-tg-route-actions .nfm-act-primary{margin-left:0}}
+
+/* TG Bot layout polish: clearer hierarchy, denser route choices, and predictable breakpoints. */
+.nfm-tg-hero{display:grid;grid-template-columns:minmax(220px,1fr) minmax(250px,1.12fr) auto;align-items:center;gap:14px;padding:15px 18px}
+.nfm-tg-brand{gap:13px}
+.nfm-tg-hero-route{width:100%;max-width:none;min-width:0;flex:initial}
+.nfm-tg-master{white-space:nowrap}
+.nfm-tg-main-grid{grid-template-columns:minmax(310px,.9fr) minmax(0,1.1fr);gap:16px}
+.nfm-tg-page .nfm-card{padding:16px}
+.nfm-tg-page .nfm-card-title{margin-bottom:12px}
+.nfm-tg-mode-choice{min-height:88px;padding:11px}
+.nfm-tg-output-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:360px}
+.nfm-tg-output-choice{min-height:68px;align-items:flex-start;padding:10px;gap:9px}
+.nfm-tg-output-radio{margin-top:2px}
+.nfm-tg-output-copy{gap:4px}
+.nfm-tg-output-name{font-size:11.5px;line-height:1.35}
+.nfm-tg-output-detail{font-size:9px;line-height:1.35}
+.nfm-tg-output-state{max-width:105px;padding:5px 7px;font-size:8px;white-space:normal}
+.nfm-tg-route-actions{padding-top:11px;border-top:1px solid var(--nfm-border)}
+.nfm-tg-route-actions .nfm-act{min-height:40px}
+.nfm-tg-route-actions .nfm-act-primary{min-width:190px}
+.nfm-tg-status-grid{gap:12px}
+.nfm-tg-status-grid .nfm-card{height:100%;display:flex;flex-direction:column}
+.nfm-tg-status-grid .nfm-card> :last-child{flex:1}
+.nfm-tg-disclosure>summary{min-height:50px}
+.nfm-tg-save-row{gap:12px}
+.nfm-tg-page :where(button,input,select):focus-visible{outline:2px solid var(--tg-cyan);outline-offset:2px}
+@media(max-width:1100px){
+ .nfm-tg-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .nfm-tg-hero-route{grid-column:1/-1;grid-row:2}
+ .nfm-tg-main-grid{grid-template-columns:minmax(0,1fr)}
+ .nfm-tg-left-column{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .nfm-tg-output-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .nfm-tg-left-column{grid-template-columns:minmax(0,1fr)}
+ .nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nfm-tg-status-grid .nfm-card:last-child{grid-column:1/-1}
+}
+@media(max-width:600px){
+ .nfm-tg-hero{grid-template-columns:minmax(0,1fr);gap:11px;padding:13px}
+ .nfm-tg-hero-route{grid-column:auto;grid-row:auto}
+ .nfm-tg-master{width:100%;justify-content:space-between;white-space:normal}
+ .nfm-tg-main-grid{gap:12px}
+ .nfm-tg-status-grid,.nfm-tg-output-list{grid-template-columns:minmax(0,1fr)}
+ .nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}
+ .nfm-tg-output-choice{min-height:58px;align-items:center}
+ .nfm-tg-output-radio{margin-top:0}
+ .nfm-tg-output-state{max-width:110px}
+ .nfm-tg-route-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .nfm-tg-route-actions .nfm-act,.nfm-tg-route-actions .nfm-act-primary{width:100%;min-width:0;margin:0}
+ .nfm-tg-save-row{align-items:stretch}
+ .nfm-tg-save-row>div:first-child{min-width:0}
+ .nfm-tg-save-row .nfm-act{width:100%}
+}
+
 @media(prefers-reduced-motion:reduce){.nfm-tg-page *{transition:none!important;animation:none!important}}` ]),
 			tgHero,
 			tgMainGrid,
