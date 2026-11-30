@@ -180,6 +180,13 @@ Without `--activate`, select the theme under System → System → Language and 
 
 After installing, log out of LuCI and log in again, then press `Ctrl+F5`. On iPhone, close the home-screen app and reopen it.
 
+## APK packages (experimental build)
+
+For OpenWrt 25.12+, an additional automated APK package build is being prepared with the official SDK. At this stage, the workflow uploads test artifacts only; there is no public APK repository and no migration for existing TAR.GZ installations. **Do not install these APKs over a Nightfall installation deployed from the archive.** The signed TAR.GZ installer and updater remain unchanged and are still the primary supported path.
+
+- [Build and test APK packages](docs/apk-packages.en.md)
+- [Safe TAR.GZ-to-APK migration plan](docs/apk-migration.en.md)
+
 ## Updating
 
 Use the same command as for installation. Your settings are kept. If the version is already the latest, the script says so (`--force` reinstalls).
