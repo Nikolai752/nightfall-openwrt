@@ -69,7 +69,23 @@ cat >/dev/null
 echo '{"ok":true,"result":{"id":123,"is_bot":true}}'
 SH
 chmod 700 "$ROUTE" "$TMP/curl"
-NF_CONF="$CONF" NF_TG_ROUTE_BIN="$ROUTE" NF_TG_USER="$(id -un)" NF_CURL="$TMP/curl" \
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/id" <<'SH'
+#!/bin/sh
+case "$1:$2" in
+  healthtest:) exit 0 ;;
+  -u:healthtest) echo 123 ;;
+  *) exec /usr/bin/id "$@" ;;
+esac
+SH
+cat > "$TMP/bin/su" <<'SH'
+#!/bin/sh
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done
+[ "$#" -gt 0 ] && shift
+exec "$@"
+SH
+chmod 700 "$TMP/bin/id" "$TMP/bin/su"
+NF_CONF="$CONF" NF_TG_ROUTE_BIN="$ROUTE" NF_TG_USER=healthtest NF_CURL="$TMP/curl" PATH="$TMP/bin:$PATH" \
   ROUTE_CALLS="$ROUTE_CALLS" CURL_CALLS="$CURL_CALLS" \
   sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" health > "$TMP/notifier.json"
 grep -Fq '"ok":true' "$TMP/notifier.json" || { echo "FAIL: read-only notifier health probe failed"; exit 1; }
