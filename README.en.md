@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Current stable release: [Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3).** This release aligns traffic summaries, removes a conntrack read limit, expands recognition for popular Russian and global services, and improves device naming and identity behind Wi‑Fi bridges.
+**Current stable release: [Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6).** This release fixes conntrack input in the collector: connection data is explicitly passed to AWK, so the background collector no longer loses device and application statistics because of empty stdin. Regression coverage includes a large conntrack table, multiple LAN clients and Direct/VPN routes.
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
@@ -180,12 +180,29 @@ Without `--activate`, select the theme under System → System → Language and 
 
 After installing, log out of LuCI and log in again, then press `Ctrl+F5`. On iPhone, close the home-screen app and reopen it.
 
-## APK packages (experimental build)
+## APK packages: test installation
 
-For OpenWrt 25.12+, an additional automated APK package build is being prepared with the official SDK. At this stage, the workflow uploads test artifacts only; there is no public APK repository and no migration for existing TAR.GZ installations. **Do not install these APKs over a Nightfall installation deployed from the archive.** The signed TAR.GZ installer and updater remain unchanged and are still the primary supported path.
+APK is an additional installation method for OpenWrt 25.12+, but it is currently a manual test flow. There is no public APK repository or automatic APK updater yet. **Do not install APKs over Nightfall previously installed from TAR.GZ.** Existing installations should continue using the signed TAR.GZ updater.
 
-- [Build and test APK packages](docs/apk-packages.en.md)
-- [Safe TAR.GZ-to-APK migration plan](docs/apk-migration.en.md)
+1. Open [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml).
+2. Select a successful run and download the `nightfall-apk-openwrt-25.12.6-mediatek-filogic` artifact.
+3. Extract the ZIP on your computer and verify `SHA256SUMS`.
+4. Copy the APK files to a clean test router:
+
+~~~sh
+ssh root@192.168.1.1 'mkdir -p /tmp/nightfall-apk'
+scp ./*.apk SHA256SUMS root@192.168.1.1:/tmp/nightfall-apk/
+ssh root@192.168.1.1
+cd /tmp/nightfall-apk
+sha256sum -c SHA256SUMS
+apk update
+apk add --allow-untrusted ./*.apk
+~~~
+
+To update this APK installation, download a new successful artifact and run `apk add --allow-untrusted --upgrade ./*.apk` from the directory containing the new files. Do not use a system-wide `apk upgrade` to update Nightfall.
+
+For full steps, verification, removal and migration restrictions, see the [APK guide](docs/apk-packages.en.md) and the [TAR.GZ-to-APK migration plan](docs/apk-migration.en.md).
+
 
 ## Updating
 
@@ -222,7 +239,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Requirements and compatibility
 
-- **Target platform: OpenWrt 25.12 with LuCI.** v1.30.1 passed CI, including functional and browser smoke tests. The project's primary hardware-test reference is a Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6; the listed hardware scenarios were exercised on this model during earlier test builds, which is not a full on-router certification of every v1.30.1 feature. LuCI templates and menus may differ on 23.05 and 24.10; compatibility there is not confirmed. OpenWrt 21.02 and older are unsupported.
+- **Target platform: OpenWrt 25.12 with LuCI.** CI includes functional, regression and browser smoke tests; this does not imply hardware validation of every feature on every model. The project's primary hardware-test reference is a Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6; the listed hardware scenarios were exercised on this model during earlier test builds, which is not a full on-router certification of every v1.30.1 feature. LuCI templates and menus may differ on 23.05 and 24.10; compatibility there is not confirmed. OpenWrt 21.02 and older are unsupported.
 - **CPU architecture does not matter:** there are no compiled programs, only CSS, JS, templates and shell scripts.
 - **Storage:** the installed theme takes about 1.4 MB. That can be a lot on routers with 4–8 MB of flash; 16 MB and more is fine. If space is tight, you can delete the iPhone splash images (`/www/luci-static/nightfall/splash`).
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
