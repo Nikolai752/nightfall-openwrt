@@ -2004,7 +2004,7 @@ return view.extend({
 			]),
 			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), tgHealthChart.el ]),
 			E('div', { class: 'nfm-tg-health-events-wrap' }, [ E('b', {}, _('Последние проверки')), tgHealthEvents ]),
-			E('div', { class: 'nfm-note-s' }, _('Показатели накапливаются, пока открыт раздел TG Bot. Проверка API использует getMe и не отправляет сообщения в чат. История хранится в каталоге постоянного хранилища Nightfall, если он настроен и доступен для записи; иначе используется /tmp и история очищается при перезагрузке.'))
+			E('div', { class: 'nfm-note-s' }, _('Фоновая проверка выполняется раз в минуту, пока включены уведомления Telegram и задан токен. Используется getMe — сообщения в чат не отправляются. История хранится в постоянном каталоге Nightfall, если он настроен и доступен для записи; иначе используется /tmp и история очищается при перезагрузке.'))
 		]));
 		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid' }, [ tgBotDisclosure ]);
 		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
@@ -3810,13 +3810,19 @@ return view.extend({
 			}) : [ E('div', { class: 'nfm-empty' }, _('История появится после первой проверки.')) ]));
 		}
 		function loadTelegramHealth() {
-			return fs.exec('/usr/libexec/nightfall-telegram-health', [ 'check' ]).then(res => {
+			const helper = '/usr/libexec/nightfall-telegram-health';
+			return fs.exec(helper, [ 'status' ]).then(res => {
 				let data = null;
 				try { data = JSON.parse(res.stdout || '{}'); } catch (e) {}
+				if (data && data.ok) return data;
+				return fs.exec(helper, [ 'check' ]).then(check => {
+					try { return JSON.parse(check.stdout || '{}'); } catch (e) { return data; }
+				});
+			}).then(data => {
 				S.tgHealth = data;
 				renderTelegramHealth(data);
 			}).catch(err => {
-				renderTelegramHealth({ ok: false, error: (err && err.message) || _('Не удалось выполнить проверку') });
+				renderTelegramHealth({ ok: false, error: (err && err.message) || _('Не удалось получить состояние Telegram') });
 			});
 		}
 
