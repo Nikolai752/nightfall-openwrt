@@ -146,9 +146,12 @@ sh -n "$COLLECTOR"
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
 # Регрессионный тест обязан упасть на этой версии, иначе он не ловит исходную ошибку.
 if [ "${NF_TEST_SKIP_NEGATIVE:-0}" != 1 ]; then
-  awk -v target="}' \"\$CT\"" '
-    BEGIN { target = "\t" target }
-    $0 == target { print "\t}'"; changed = 1; next }
+  awk -v apos="$(printf '\\047')" '
+    index($0, apos) && $0 ~ /"\\$CT"$/ {
+      print substr($0, 1, index($0, apos))
+      changed = 1
+      next
+    }
     { print }
     END { if (!changed) exit 2 }
   ' "$COLLECTOR" > "$TMP/collector-with-regression" || fail "не удалось подготовить контрольную старую версию"
