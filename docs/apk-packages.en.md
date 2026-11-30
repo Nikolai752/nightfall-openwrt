@@ -14,7 +14,9 @@ This document describes the automated test build of Nightfall APK packages. It d
 
 `.github/workflows/apk-build.yml` uses the official OpenWrt 25.12.6 SDK for `mediatek/filogic`, the target platform used by the reference Cudy WR3000U v1.
 
-It builds four packages:
+It builds four packages:The SDK download is SHA256-verified. For the `packages` and `luci` feeds, the workflow uses the official `feeds.buildinfo` from the same OpenWrt 25.12.6 build and verifies its SHA256. This pins feed revisions and avoids mixing the SDK with incompatible moving feed heads.
+
+
 
 1. `luci-theme-nightfall`
 2. `luci-app-nightfall-monitor`
