@@ -49,12 +49,20 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-Для обновления тестовой APK-установки используйте новый успешный artifact и `apk add --allow-untrusted --upgrade ./*.apk`. Не запускайте общий `apk upgrade` ради Nightfall. Полная процедура установки, проверки и удаления описана в [инструкции APK](docs/apk-packages.md).
+Для обновления тестовой APK-установки используйте новый успешный artifact и `apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk`. Не запускайте общий `apk upgrade` ради Nightfall. Полная процедура установки, проверки и удаления описана в [инструкции APK](docs/apk-packages.md).
 
-Если Nightfall уже установлен через TAR.GZ, продолжайте обновляться командой из раздела выше. Мигратор TAR.GZ → APK пока не реализован.
+Если Nightfall уже установлен через TAR.GZ, продолжайте использовать штатный подписанный обновлятор: `wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`. Не выполняйте APK-команды поверх TAR.GZ-установки: мигратор TAR.GZ → APK пока не реализован.
 
 ### Как включить упрощённый китайский интерфейс?
 В Nightfall v1.30.1 переводы `zh_Hans` для темы и монитора ресурсов расширены на backend-сообщения, которые отображаются в интерфейсе: обновление, резервное копирование и восстановление, диагностику сети, ошибки конфигурации, уведомления Telegram, причины блокировки и ошибки Wake-on-LAN. После установки или обновления откройте «Система → Система → Язык и стиль» и выберите **简体中文 (Simplified Chinese)**. Установка регистрирует `zh_cn` как доступный язык, но не переключает интерфейс автоматически. Переводы стандартных страниц LuCI зависят от установленных языковых пакетов LuCI.
