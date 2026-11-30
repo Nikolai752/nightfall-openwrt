@@ -148,7 +148,7 @@ delivery_record() {
 	persist=$(cfg PERSIST_DIR)
 	[ -n "$persist" ] && [ -d "$persist" ] && [ -w "$persist" ] && log_dir=$persist
 	mkdir -p "$log_dir" 2>/dev/null || return 0
-	printf '%s %s\\n' "$(date +%s)" "$1" >> "$log_dir/tg-delivery.log"
+	printf '%s %s\n' "$(date +%s)" "$1" >> "$log_dir/tg-delivery.log"
 	tail -n 1440 "$log_dir/tg-delivery.log" > "$log_dir/tg-delivery.log.tmp" 2>/dev/null &&
 		mv "$log_dir/tg-delivery.log.tmp" "$log_dir/tg-delivery.log"
 	chmod 600 "$log_dir/tg-delivery.log" 2>/dev/null
