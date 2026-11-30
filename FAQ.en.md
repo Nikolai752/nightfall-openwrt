@@ -4,7 +4,7 @@
 
 This page collects questions reported in [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) and their solutions. If your problem is not listed, see [How to report an issue](#how-to-report-an-issue).
 
-> The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Previous test builds were used on this device to check the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backup creation and restoration. This does not constitute full hardware certification of every v1.30.0 component. Nightfall is not limited to Cudy devices, but hardware compatibility with other models has not yet been confirmed.
+> The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Previous test builds were used on this device to check the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backup creation and restoration. This does not constitute full hardware certification of every Nightfall feature or router model. Nightfall is not limited to Cudy devices, but hardware compatibility with other models has not yet been confirmed.
 
 ## Contents
 
