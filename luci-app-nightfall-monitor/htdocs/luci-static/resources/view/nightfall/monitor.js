@@ -1959,7 +1959,7 @@ return view.extend({
 		const tgNotifyGroup = cfgGroup(_('Уведомления'), [ 'TG_ALERTS', 'TG_UPDATES', 'TG_SEC', 'TG_REPORT' ]);
 		const tgBotGroup = cfgGroup(_('Управление ботом'), [ 'TG_BOT', 'TG_CLEAN', 'TG_WIDGETS' ]);
 		const tgNotifyDisclosure = E('details', { class: 'nfm-tg-disclosure', open: true }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, tgPageIcon('bell')), _('Уведомления'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('События и отчёты')) ]), tgNotifyGroup ]);
-		const tgBotDisclosure = E('details', { class: 'nfm-tg-disclosure' }, [ E('summary', {}, [ E('span', { class: 'nfm-tg-disclosure-icon' }, tgPageIcon('bot')), _('Управление ботом'), E('span', { class: 'nfm-tg-disclosure-hint' }, _('Команды и меню')) ]), tgBotGroup ]);
+		const tgBotDisclosure = E('details', { class: 'nfm-tg-disclosure' }, [ E('summary', { class: 'nfm-cfg-head' }, [ E('span', { class: 'nfm-cfg-icon' }, tgPageIcon('bot')), E('span', { class: 'nfm-cfg-heading' }, _('Управление ботом')), E('span', { class: 'nfm-cfg-chevron' }, '⌄') ]), tgBotGroup ]);
 		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', {}, [
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('VPN-менеджер')), tgSteerValue ]),
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Доступные выходы')), tgOutputCount ]),
@@ -2216,14 +2216,10 @@ return view.extend({
 .nfm-tg-options-grid .nfm-tg-disclosure,.nfm-tg-advanced{display:block;overflow:hidden;min-width:0;border:1px solid color-mix(in srgb,var(--tg-blue) 18%,var(--nfm-border));border-radius:14px;background:var(--nfm-card);box-shadow:0 5px 16px rgba(12,35,70,.055)}
 .nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-advanced>summary{display:flex;align-items:center;gap:12px;height:60px;min-height:60px;padding:10px 15px;margin:0;box-sizing:border-box;cursor:pointer;list-style:none;background:linear-gradient(100deg,color-mix(in srgb,var(--tg-blue) 6%,var(--nfm-card)),var(--nfm-card));font-weight:750}
 .nfm-tg-options-grid .nfm-tg-disclosure>summary::-webkit-details-marker,.nfm-tg-advanced>summary::-webkit-details-marker{display:none}
-.nfm-tg-options-grid .nfm-tg-disclosure>summary:after{content:'+';margin-left:auto;color:var(--tg-blue);font-size:20px;font-weight:500}
-.nfm-tg-options-grid .nfm-tg-disclosure[open]>summary:after{content:'−'}
-.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-icon,.nfm-tg-advanced .nfm-cfg-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));color:var(--tg-blue)}
-.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-hint{flex:0 0 auto;margin-left:0;margin-right:0;text-align:right;color:var(--nfm-dim);font-size:11px;font-weight:500}
-.nfm-tg-advanced>summary{min-height:60px}
-.nfm-tg-advanced .nfm-cfg-heading{font-weight:750}
-.nfm-tg-advanced .nfm-cfg-chevron{margin-left:auto;color:var(--tg-blue);font-size:17px}
-.nfm-tg-advanced[open]>summary{border-bottom:1px solid var(--nfm-border)}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-icon,.nfm-tg-advanced .nfm-cfg-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));color:var(--tg-blue)}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-heading,.nfm-tg-advanced .nfm-cfg-heading{font-weight:750}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-chevron,.nfm-tg-advanced .nfm-cfg-chevron{margin-left:auto;color:var(--tg-blue);font-size:17px}
+.nfm-tg-options-grid .nfm-tg-disclosure[open]>summary,.nfm-tg-advanced[open]>summary{border-bottom:1px solid var(--nfm-border)}
 .nfm-tg-advanced .nfm-cfg-body{padding:14px 16px;background:var(--nfm-card)}
 .nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-g,.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-group{padding:14px 16px}
 .nfm-tg-detail-row span{color:var(--nfm-dim)}
