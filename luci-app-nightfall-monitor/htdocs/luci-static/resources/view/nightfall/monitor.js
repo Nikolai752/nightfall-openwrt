@@ -2223,6 +2223,13 @@ return view.extend({
 .nfm-tg-options-grid .nfm-tg-disclosure[open]>summary,.nfm-tg-advanced[open]>summary{border-bottom:1px solid var(--nfm-border)}
 .nfm-tg-advanced .nfm-cfg-body{padding:14px 16px;background:var(--nfm-card)}
 .nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-g,.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-group{padding:14px 16px}
+.nfm-tg-options-grid .nfm-tg-disclosure{padding:0}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary:after{content:none!important;display:none!important}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-advanced>summary{padding:10px 15px;height:60px;min-height:60px}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-chevron,.nfm-tg-advanced .nfm-cfg-chevron{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;transition:transform .18s ease}
+.nfm-tg-options-grid .nfm-tg-disclosure:not([open]) .nfm-cfg-chevron,.nfm-tg-advanced:not([open]) .nfm-cfg-chevron{transform:rotate(-90deg)}
+.nfm-tg-options-grid .nfm-tg-disclosure[open] .nfm-cfg-chevron,.nfm-tg-advanced[open] .nfm-cfg-chevron{transform:rotate(0deg)}
+
 .nfm-tg-detail-row span{color:var(--nfm-dim)}
 .nfm-tg-detail-row b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .nfm-tg-output-selection,.nfm-tg-route-state{border-radius:10px;background:var(--nfm-card);border:1px solid var(--nfm-border)}
