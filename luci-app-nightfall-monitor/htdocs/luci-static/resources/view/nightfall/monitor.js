@@ -1803,7 +1803,7 @@ return view.extend({
 				E('div', {}, [ E('span', {}, _('Потери пакетов')), tgPingLoss ])
 			]),
 			tgPingEmpty,
-			tgPingChart,
+			tgPingChart.el,
 			E('div', { class: 'nfm-tg-ping-footnote' }, _('Это общая проверка доступности интернета и шлюза, а не отдельное измерение задержки VPN-выхода.'))
 		]);
 		const tgOutputDetail = E('aside', { class: 'nfm-tg-output-detail-panel', 'aria-live': 'polite' }, [
@@ -2219,7 +2219,7 @@ return view.extend({
 .nfm-tg-options-grid .nfm-tg-disclosure>summary:after{content:'+';margin-left:auto;color:var(--tg-blue);font-size:20px;font-weight:500}
 .nfm-tg-options-grid .nfm-tg-disclosure[open]>summary:after{content:'−'}
 .nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-icon,.nfm-tg-advanced .nfm-cfg-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));color:var(--tg-blue)}
-.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-hint{margin-left:auto;color:var(--nfm-dim);font-size:11px;font-weight:500}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-hint{flex:0 0 auto;margin-left:0;margin-right:0;text-align:right;color:var(--nfm-dim);font-size:11px;font-weight:500}
 .nfm-tg-advanced>summary{min-height:60px}
 .nfm-tg-advanced .nfm-cfg-heading{font-weight:750}
 .nfm-tg-advanced .nfm-cfg-chevron{margin-left:auto;color:var(--tg-blue);font-size:17px}
@@ -2308,14 +2308,14 @@ return view.extend({
 				tgPingAvg.textContent = validNet.length ? nf0.format(validNet.reduce((a, b) => a + b, 0) / validNet.length) + _(' мс') : '—';
 				tgPingLoss.textContent = loss.length ? nf1.format(loss.reduce((a, b) => a + b, 0) / loss.length) + '%' : '—';
 				tgPingEmpty.hidden = times.length >= 2;
-				tgPingChart.hidden = times.length < 2;
+				tgPingChart.el.hidden = times.length < 2;
 				if (times.length >= 2)
 					tgPingChart.update(times, { gw, net }, { left: niceCeil(Math.max(20, ...gw.filter(v => v != null), ...validNet)) }, { win, end, labels: xLabels(end, win) });
 			} else {
 				tgPingAvg.textContent = '—';
 				tgPingLoss.textContent = '—';
 				tgPingEmpty.hidden = false;
-				tgPingChart.hidden = true;
+				tgPingChart.el.hidden = true;
 			}
 			/* Do not paint a fake default route while the saved UCI configuration is still loading. */
 			if (S.cfg === undefined || S.cfg === null) {
