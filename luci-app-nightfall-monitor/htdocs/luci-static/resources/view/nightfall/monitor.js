@@ -1991,16 +1991,20 @@ return view.extend({
 		const tgHealthApi = E('b', {}, '—'), tgHealthLatency = E('b', {}, '—');
 		const tgHealthBot = E('b', {}, _('Нет данных')), tgHealthRoute = E('b', {}, _('Нет данных'));
 		const tgHealthAvailability = E('b', {}, '—'), tgHealthUpdated = E('span', {}, _('Проверка ещё не выполнялась'));
+		const tgHealthSent = E('b', {}, '—'), tgHealthFailed = E('b', {}, '—'), tgHealthDeliveryRate = E('b', {}, '—');
 		const tgHealthEvents = E('div', { class: 'nfm-tg-health-events' }, E('div', { class: 'nfm-empty' }, _('История появится после первой проверки.')));
 		const tgHealthChart = chart({ height: 138, series: [
 			{ key: 'latency', cls: 'c-down', fill: .14, gaps: true, label: _('Telegram API'), fmt: v => nf0.format(v) + _(' мс') }
 		], fmtLeft: v => nf0.format(v) + _(' мс'), fmtRight: () => '' });
 		const tgHealthCard = card(_('Мониторинг Telegram · история проверок'), E('div', { class: 'nfm-tg-health' }, [
 			E('div', { class: 'nfm-tg-health-metrics' }, [
-				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Доступность API')), tgHealthApi ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Доступность API · 24 ч')), tgHealthApi ]),
 				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Средний отклик')), tgHealthLatency ]),
 				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Процесс бота')), tgHealthBot ]),
-				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Маршрут VPN')), tgHealthRoute ])
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Маршрут VPN')), tgHealthRoute ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Отправлено · 24 ч')), tgHealthSent ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Ошибки доставки · 24 ч')), tgHealthFailed ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Успешная доставка')), tgHealthDeliveryRate ])
 			]),
 			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), tgHealthChart.el ]),
 			E('div', { class: 'nfm-tg-health-events-wrap' }, [ E('b', {}, _('Последние проверки')), tgHealthEvents ]),
@@ -3776,6 +3780,7 @@ return view.extend({
 				tgHealthLatency.textContent = '—';
 				tgHealthBot.textContent = _('Нет данных');
 				tgHealthRoute.textContent = _('Нет данных');
+				tgHealthSent.textContent = '—'; tgHealthFailed.textContent = '—'; tgHealthDeliveryRate.textContent = '—';
 				tgHealthAvailability.textContent = '—';
 				tgHealthEvents.replaceChildren(E('div', { class: 'nfm-empty' }, data && data.error ? data.error : _('Проверка ещё не выполнялась.')));
 				return;
@@ -3789,6 +3794,9 @@ return view.extend({
 			tgHealthLatency.textContent = avg == null ? '—' : nf0.format(avg) + _(' мс');
 			tgHealthBot.textContent = data.bot_running === true ? _('Запущен') : _('Не обнаружен');
 			tgHealthRoute.textContent = data.route_ok === true ? _('Подтверждён') : data.route_ok === false ? _('Не подтверждён') : _('Не применяется');
+			tgHealthSent.textContent = Number.isFinite(Number(data.messages_sent_24h)) ? String(Number(data.messages_sent_24h)) : '—';
+			tgHealthFailed.textContent = Number.isFinite(Number(data.messages_failed_24h)) ? String(Number(data.messages_failed_24h)) : '—';
+			tgHealthDeliveryRate.textContent = data.delivery_rate == null ? '—' : nf1.format(Number(data.delivery_rate)) + '%';
 			tgHealthAvailability.classList.toggle('is-good', data.api_ok === true);
 			tgHealthAvailability.classList.toggle('is-bad', data.api_ok === false);
 			tgHealthUpdated.textContent = data.checked_at ? _('Обновлено ') + new Date(data.checked_at * 1000).toLocaleTimeString() : _('Нет времени проверки');
