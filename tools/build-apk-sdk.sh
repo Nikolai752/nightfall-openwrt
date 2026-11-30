@@ -21,9 +21,8 @@ command -v find >/dev/null 2>&1 || die "find is required."
 
 echo "== Prepare LuCI feed =="
 cd "$SDK_DIR"
-if [ ! -f feeds/luci/luci.mk ]; then
-	./scripts/feeds update luci
-fi
+./scripts/feeds update packages luci
+./scripts/feeds install -a -p packages
 ./scripts/feeds install -a -p luci
 [ -f feeds/luci/luci.mk ] || die "LuCI feed did not provide feeds/luci/luci.mk."
 
