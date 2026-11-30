@@ -3819,14 +3819,27 @@ return view.extend({
 		}
 		function loadTelegramHealth() {
 			const helper = '/usr/libexec/nightfall-telegram-health';
-			return fs.exec(helper, [ 'status' ]).then(res => {
-				let data = null;
-				try { data = JSON.parse(res.stdout || '{}'); } catch (e) {}
-				if (data && data.ok) return data;
-				return fs.exec(helper, [ 'check' ]).then(check => {
-					try { return JSON.parse(check.stdout || '{}'); } catch (e) { return data; }
+			const config = S.cfg && S.cfg.values ? Promise.resolve(S.cfg) : callCfg([ 'get' ]).then(c => {
+				if (c) S.cfg = c;
+				return c;
+			});
+			return config.then(c => {
+				const values = c && c.values || {};
+				if (String(values.TG) !== '1' || !values.TG_TOKEN) {
+					const message = String(values.TG) !== '1' ? _('Мониторинг выключен в настройках Telegram.') : _('Для мониторинга укажите токен бота.');
+					renderTelegramHealth({ ok: false, error: message });
+					return null;
+				}
+				return fs.exec(helper, [ 'status' ]).then(res => {
+					let data = null;
+					try { data = JSON.parse(res.stdout || '{}'); } catch (e) {}
+					if (data && data.ok) return data;
+					return fs.exec(helper, [ 'check' ]).then(check => {
+						try { return JSON.parse(check.stdout || '{}'); } catch (e) { return data; }
+					});
 				});
 			}).then(data => {
+				if (!data) return;
 				S.tgHealth = data;
 				renderTelegramHealth(data);
 			}).catch(err => {
