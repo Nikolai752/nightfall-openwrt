@@ -37,7 +37,7 @@ fi
 ./scripts/feeds install -a -p luci
 
 [ -f feeds/luci/luci.mk ] || die "LuCI feed did not provide feeds/luci/luci.mk."
-[ -f package/feeds/base/utils/ucode/Makefile ] || die "Pinned OpenWrt base feed did not provide the ucode package."
+[ -f package/feeds/base/ucode/Makefile ] || die "Pinned OpenWrt base feed did not provide the ucode package."
 
 echo "== Copy Nightfall package sources =="
 rm -rf package/luci-theme-nightfall package/luci-app-nightfall-monitor
