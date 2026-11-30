@@ -2214,7 +2214,7 @@ return view.extend({
 .nfm-tg-ping-empty{padding:18px 8px;text-align:center;border:1px dashed var(--nfm-border);border-radius:9px;color:var(--nfm-dim);font-size:11px}
 .nfm-tg-ping-footnote{line-height:1.4}
 .nfm-tg-options-grid .nfm-tg-disclosure,.nfm-tg-advanced{display:block;overflow:hidden;min-width:0;border:1px solid color-mix(in srgb,var(--tg-blue) 18%,var(--nfm-border));border-radius:14px;background:var(--nfm-card);box-shadow:0 5px 16px rgba(12,35,70,.055)}
-.nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-advanced>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 15px;box-sizing:border-box;cursor:pointer;list-style:none;background:linear-gradient(100deg,color-mix(in srgb,var(--tg-blue) 6%,var(--nfm-card)),var(--nfm-card));font-weight:750}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-advanced>summary{display:flex;align-items:center;gap:12px;height:60px;min-height:60px;padding:10px 15px;margin:0;box-sizing:border-box;cursor:pointer;list-style:none;background:linear-gradient(100deg,color-mix(in srgb,var(--tg-blue) 6%,var(--nfm-card)),var(--nfm-card));font-weight:750}
 .nfm-tg-options-grid .nfm-tg-disclosure>summary::-webkit-details-marker,.nfm-tg-advanced>summary::-webkit-details-marker{display:none}
 .nfm-tg-options-grid .nfm-tg-disclosure>summary:after{content:'+';margin-left:auto;color:var(--tg-blue);font-size:20px;font-weight:500}
 .nfm-tg-options-grid .nfm-tg-disclosure[open]>summary:after{content:'−'}
@@ -3740,7 +3740,7 @@ return view.extend({
 			if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
 			if (onTab('net', 'devs', 'overview', 'wifi') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); }));
 			if (due('mode', 60)) jobs.push(callHistory([ 'mode' ]).then(setMode));
-			if (onTab('hist', 'log', 'tg') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', RANGES[S.range][0] ]).then(r => { S.hist = r; if (S.tab === 'tg') renderTelegram(); }));
+			if (onTab('hist', 'log', 'tg') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', S.tab === 'tg' ? 'fine' : RANGES[S.range][0] ]).then(r => { S.hist = r; if (S.tab === 'tg') renderTelegram(); }));
 			if (S.tab === 'hist' && due('tr', 300)) jobs.push(callHistory([ 'traffic' ]).then(r => { S.tr = r; }));
 			if (S.tab === 'hist' && due('day', 60)) jobs.push(Promise.all([ callHistory([ 'series', 'coarse' ]), callHistory([ 'devices' ]) ]).then(r => { S.day = { h: r[0], d: r[1] }; }));
 			if (S.tab === 'hist' && due('wkA', 300)) jobs.push(callHistory([ 'apps' ]).then(r => { S.wkA = r || null; }));
