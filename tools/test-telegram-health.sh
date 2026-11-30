@@ -49,7 +49,7 @@ grep -Fq '"error":"timeout"' "$TMP/fail.json" || { echo "FAIL: API error detail 
 run_health status > "$TMP/status.json"
 grep -Fq '"api_ok":false' "$TMP/status.json" || { echo "FAIL: status does not return last result"; exit 1; }
 NOW=$(date +%s)
-printf '%s 1\\n%s 0\\n' "$((NOW - 100))" "$((NOW - 50))" > "$TMP/tg-delivery.log"
+printf '%s 1\n%s 0\n' "$((NOW - 100))" "$((NOW - 50))" > "$TMP/tg-delivery.log"
 run_health status > "$TMP/analytics.json"
 grep -Fq '"messages_sent_24h":1' "$TMP/analytics.json" || { echo "FAIL: successful delivery count missing"; exit 1; }
 grep -Fq '"messages_failed_24h":1' "$TMP/analytics.json" || { echo "FAIL: failed delivery count missing"; exit 1; }
