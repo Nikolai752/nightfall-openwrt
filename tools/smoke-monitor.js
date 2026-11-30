@@ -2,7 +2,8 @@
 // (nightfall-stats, nightfall-sec, nightfall-diag) на заглушках; открывает каждую вкладку и проверяет, что она рисуется без ошибок.
 const { chromium } = require('playwright'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
 const THEME_SRC = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js'), 'utf8');
-const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('\n\t];', PRESET_START) + 4;
+const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('
+	];', PRESET_START) + 4;
 if (PRESET_START < 0 || PRESET_END <= PRESET_START) throw new Error('Nightfall theme presets not found');
 const PRESETS = vm.runInNewContext(THEME_SRC.slice(PRESET_START, PRESET_END) + '\nPRESETS');
 const ROOT = path.join(__dirname, '..');
@@ -323,7 +324,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					const page = document.querySelector('.nfm-tg-page'), list = document.querySelector('.nfm-tg-output-list');
 					return {
 						horizontalOverflow: page.scrollWidth > page.clientWidth + 1,
-						listColumns: getComputedStyle(list).gridTemplateColumns.split(' ').length,\n\t\t\t\t\tworkspaceColumns: getComputedStyle(document.querySelector('.nfm-tg-output-workspace')).gridTemplateColumns.split(' ').length,
+						listColumns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+	\t\t\t\tworkspaceColumns: getComputedStyle(document.querySelector('.nfm-tg-output-workspace')).gridTemplateColumns.split(' ').length,
 						listWidth: list.getBoundingClientRect().width,
 						pageWidth: page.clientWidth,
 						hero: ['.nfm-tg-brand','.nfm-tg-hero-route','.nfm-tg-master'].map(rect),
@@ -333,7 +335,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (tgGeometry.horizontalOverflow) bad(vn + ': TG Bot создаёт горизонтальное переполнение');
 				if (tgGeometry.hero.some(r => !r || r.w < 80 || r.h < 20)) bad(vn + ': один из блоков шапки TG Bot сжат или не отображается');
 				if (mobile && tgGeometry.listColumns !== 1) bad(vn + ': на телефоне список VPN-выходов должен быть в одну колонку');
-				if (!mobile && tgGeometry.workspaceColumns < 2) bad(vn + ': на широком экране список VPN-выходов и панель деталей должны располагаться рядом');\n\t\t\t\tif (mobile && tgGeometry.workspaceColumns !== 1) bad(vn + ': на телефоне список и панель деталей должны располагаться вертикально');
+				if (!mobile && tgGeometry.workspaceColumns < 2) bad(vn + ': на широком экране список VPN-выходов и панель деталей должны располагаться рядом');
+	\t\t\tif (mobile && tgGeometry.workspaceColumns !== 1) bad(vn + ': на телефоне список и панель деталей должны располагаться вертикально');
 				if (tgGeometry.actions && tgGeometry.actions.right > vp.width + 1) bad(vn + ': кнопки маршрута выходят за ширину экрана');
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
