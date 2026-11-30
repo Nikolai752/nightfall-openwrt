@@ -342,6 +342,10 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (await outputRows.count() !== 3) bad(vn + ': selector cards должны показать все три тестовых выхода');
 				const outputText = await outputList.textContent();
 				if (!outputText.includes('АКТИВЕН') || !outputText.includes('ПРОВЕРИТЬ') || !outputText.includes('НЕДОСТУПЕН')) bad(vn + ': selector cards не различают активный, найденный и недоступный выходы');
+				const detailText = await p.locator('.nfm-tg-output-detail-panel').textContent();
+				if (!detailText.includes('Пинг и стабильность сети') || !detailText.includes('Средний пинг интернета')) bad(vn + ': в панели выбранного выхода нет блока истории пинга');
+				const pingChart = await p.locator('.nfm-tg-ping-panel .nfm-chart').evaluate(el => !el.hidden);
+				if (!pingChart) bad(vn + ': график истории пинга не отобразился на тестовых данных');
 				const firstRowLocator = p.locator('.nfm-tg-output-choice[data-output="steer:groupvpn"]');
 				await firstRowLocator.scrollIntoViewIfNeeded();
 				const firstRow = await firstRowLocator.evaluate(el => { const r=el.getBoundingClientRect(), s=getComputedStyle(el), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return {w:r.width,h:r.height,pointer:s.pointerEvents,cursor:s.cursor,display:s.display,disabled:el.disabled,ariaDisabled:el.getAttribute('aria-disabled'),hit:!!hit && (hit===el || el.contains(hit)),hitTag:hit&&hit.tagName,hitClass:hit&&hit.className}; });
