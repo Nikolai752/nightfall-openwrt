@@ -1785,6 +1785,17 @@ return view.extend({
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });
 		const tgOutputSelection = E('div', { class: 'nfm-tg-output-selection' }, _('Выберите VPN-выход для проверки.'));
+		const tgOutputDetailTitle = E('b', {}, _('Выход не выбран'));
+		const tgOutputDetailStatus = E('span', { class: 'nfm-tg-detail-status' }, _('Ожидает выбора'));
+		const tgOutputDetailDevice = E('b', {}, '—');
+		const tgOutputDetailTable = E('b', {}, '—');
+		const tgOutputDetailMark = E('b', {}, '—');
+		const tgOutputDetail = E('aside', { class: 'nfm-tg-output-detail-panel', 'aria-live': 'polite' }, [
+			E('div', { class: 'nfm-tg-detail-head' }, [ E('span', { class: 'nfm-tg-detail-pulse' }, '●'), tgOutputDetailTitle, tgOutputDetailStatus ]),
+			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Интерфейс')), tgOutputDetailDevice ]),
+			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Таблица маршрутизации')), tgOutputDetailTable ]),
+			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Марка (fwmark)')), tgOutputDetailMark ])
+		]);
 		let tgPendingOutput = null, tgProbeBusy = false, tgApplyBusy = false;
 		const tgProbeButton = E('button', { type: 'button', class: 'nfm-act', click: () => probeTgOutput() }, _('Проверить выбранный выход'));
 		tgOutputList.addEventListener('click', ev => {
@@ -1873,7 +1884,7 @@ return view.extend({
 		]);
 		const tgVpnPane = E('div', { class: 'nfm-tg-mode-pane nfm-tg-vpn-pane' }, [
 			E('div', { class: 'nfm-tg-output-heading' }, [ E('b', {}, _('VPN-выход для Telegram')), tgOutputListCount ]),
-			tgOutputList,
+			E('div', { class: 'nfm-tg-output-workspace' }, [ tgOutputList, tgOutputDetail ]),
 			tgOutputSelection,
 			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Ядро подтверждает только активный выход. Остальные сначала только обнаружены: проверьте кандидата отдельно. Проверка не переключает маршрут; применение выполняется отдельным действием.'))
 		]);
@@ -2143,7 +2154,51 @@ return view.extend({
 }
 
 
-/* TG Bot composition refinement: one control surface, balanced sections, no dead column. */
+/* TG Bot Control Center — premium visual layer. Layout and data only; routing actions remain unchanged. */
+.nfm-tg-page .nfm-card{border:1px solid color-mix(in srgb,var(--tg-blue) 18%,var(--nfm-border));border-radius:15px;background:linear-gradient(155deg,color-mix(in srgb,var(--nfm-card) 96%,#10294a),var(--nfm-card) 82%);box-shadow:0 8px 22px rgba(12,35,70,.08);padding:16px}
+.nfm-tg-page .nfm-card::after{display:none}
+.nfm-tg-page .nfm-card-title{font-size:14px;font-weight:750;margin-bottom:13px}
+.nfm-tg-page .nfm-card-title:before{width:4px;height:18px;border-radius:4px}
+.nfm-tg-hero{display:grid;grid-template-columns:minmax(220px,1fr) minmax(260px,1.05fr) auto;align-items:center;gap:16px;padding:15px 18px;border:1px solid color-mix(in srgb,var(--tg-blue) 24%,var(--nfm-border));border-radius:16px;background:linear-gradient(110deg,color-mix(in srgb,var(--tg-blue) 8%,var(--nfm-card)),var(--nfm-card) 58%);box-shadow:0 8px 22px rgba(12,35,70,.07);margin-bottom:14px}
+.nfm-tg-logo{width:48px;height:48px;flex-basis:48px;border-radius:14px;box-shadow:0 5px 16px color-mix(in srgb,var(--tg-blue) 28%,transparent)}
+.nfm-tg-brand h2{font-size:20px;letter-spacing:-.025em}
+.nfm-tg-hero-route{min-width:0;border-radius:13px;border:1px solid color-mix(in srgb,var(--tg-green) 55%,var(--nfm-border));box-shadow:0 0 0 3px color-mix(in srgb,var(--tg-green) 7%,transparent)}
+.nfm-tg-master{border:1px solid var(--nfm-border);border-radius:13px;padding:10px 12px;background:var(--nfm-card)}
+.nfm-tg-main-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:14px}
+.nfm-tg-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px;margin-bottom:14px}
+.nfm-tg-settings-grid>.nfm-card,.nfm-tg-settings-grid>.nfm-tg-disclosure{height:100%;box-sizing:border-box}
+.nfm-tg-status-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.nfm-tg-mode-list{gap:10px}
+.nfm-tg-mode-choice{min-height:76px;border-radius:13px;background:color-mix(in srgb,var(--nfm-card2) 86%,var(--tg-blue) 4%);border:1px solid var(--nfm-border);transition:border-color .16s,box-shadow .16s,transform .16s}
+.nfm-tg-mode-choice:has(input:checked){border-color:var(--tg-blue);background:color-mix(in srgb,var(--tg-blue) 9%,var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tg-blue) 55%,transparent),0 5px 16px color-mix(in srgb,var(--tg-blue) 12%,transparent)}
+.nfm-tg-mode-icon{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));color:var(--tg-blue)}
+.nfm-tg-mode-pane{margin-top:13px;padding:14px;border:1px solid color-mix(in srgb,var(--tg-blue) 20%,var(--nfm-border));border-radius:14px;background:color-mix(in srgb,var(--nfm-card2) 60%,var(--nfm-card))}
+.nfm-tg-output-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.92fr);gap:12px;align-items:stretch}
+.nfm-tg-output-list{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;max-height:340px;overflow:auto;padding-right:3px}
+.nfm-tg-output-choice{min-height:68px;border-radius:12px;padding:11px 13px;background:var(--nfm-card);border:1px solid var(--nfm-border);transition:border-color .16s,background .16s,box-shadow .16s}
+.nfm-tg-output-choice:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--tg-blue) 55%,var(--nfm-border))}
+.nfm-tg-output-choice.selected{border-color:var(--tg-blue);background:color-mix(in srgb,var(--tg-blue) 7%,var(--nfm-card));box-shadow:0 0 0 2px color-mix(in srgb,var(--tg-blue) 12%,transparent)}
+.nfm-tg-output-detail-panel{display:flex;flex-direction:column;justify-content:center;gap:13px;min-width:0;padding:18px;border:1px solid color-mix(in srgb,var(--tg-blue) 25%,var(--nfm-border));border-radius:14px;background:linear-gradient(155deg,color-mix(in srgb,var(--tg-blue) 10%,var(--nfm-card)),var(--nfm-card) 68%)}
+.nfm-tg-detail-head{display:grid;grid-template-columns:12px minmax(0,1fr);gap:5px 9px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--nfm-border)}
+.nfm-tg-detail-head b{font-size:17px;overflow-wrap:anywhere}
+.nfm-tg-detail-pulse{grid-row:span 2;color:var(--tg-blue);font-size:15px}
+.nfm-tg-detail-status{grid-column:2;color:var(--tg-dim);font-size:10px;font-weight:800;letter-spacing:.06em}
+.nfm-tg-output-detail-panel.is-active .nfm-tg-detail-pulse,.nfm-tg-output-detail-panel.is-active .nfm-tg-detail-status{color:var(--tg-green)}
+.nfm-tg-detail-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:12px}
+.nfm-tg-detail-row span{color:var(--nfm-dim)}
+.nfm-tg-detail-row b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.nfm-tg-output-selection,.nfm-tg-route-state{border-radius:10px;background:var(--nfm-card);border:1px solid var(--nfm-border)}
+.nfm-tg-route-actions{margin-top:12px;padding-top:12px;border-top:1px solid var(--nfm-border);gap:9px}
+.nfm-tg-route-actions .nfm-act{min-height:40px;border-radius:10px}
+.nfm-tg-route-actions .nfm-act-primary{box-shadow:0 5px 16px color-mix(in srgb,var(--tg-blue) 24%,transparent)}
+.nfm-tg-page .nfm-tg-note,.nfm-tg-page .nfm-tg-state{border:1px solid var(--nfm-border);background:var(--nfm-card2);border-radius:10px}
+.nfm-tg-disclosure,.nfm-tg-advanced{border:1px solid var(--nfm-border);border-radius:14px;background:var(--nfm-card)}
+.nfm-tg-save-row{align-items:center}
+.nfm-tg-save-row .nfm-act{min-height:42px;border-radius:11px;box-shadow:0 5px 16px color-mix(in srgb,var(--tg-blue) 20%,transparent)}
+@media(max-width:1100px){.nfm-tg-output-workspace{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr)}.nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}}
+@media(max-width:760px){.nfm-tg-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.nfm-tg-master{grid-column:1/-1}.nfm-tg-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-output-workspace{grid-template-columns:minmax(0,1fr)}.nfm-tg-output-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}.nfm-tg-output-detail-panel{min-height:190px}.nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.nfm-tg-hero{grid-template-columns:minmax(0,1fr);gap:11px;padding:13px}.nfm-tg-master{grid-column:auto;width:100%;justify-content:space-between}.nfm-tg-settings-grid,.nfm-tg-status-grid,.nfm-tg-output-list{grid-template-columns:minmax(0,1fr)}.nfm-tg-output-detail-panel{min-height:0}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}.nfm-tg-route-actions{display:grid;grid-template-columns:minmax(0,1fr)}.nfm-tg-route-actions .nfm-act{width:100%;margin:0}}
+/* Legacy spacing fallback */
 .nfm-tg-page .nfm-card{
   border:1px solid var(--nfm-border);
   border-radius:13px;
@@ -2346,6 +2401,23 @@ return view.extend({
 			});
 			tgProbeButton.disabled = !selectedItem || tgProbeBusy || tgApplyBusy || (selectedItem.activeOnly && activeOutput === current);
 			tgProbeButton.textContent = tgProbeBusy ? _('Проверяю…') : selectedItem && selectedItem.activeOnly && activeOutput === current ? _('Маршрут уже активен') : selectedVerified ? _('Проверить ещё раз') : _('Проверить выбранный выход');
+			if (selectedItem) {
+				tgOutputDetailTitle.textContent = selectedItem.label || selectedItem.id;
+				tgOutputDetailDevice.textContent = selectedItem.device || _('Не указан');
+				tgOutputDetailTable.textContent = selectedItem.table || '—';
+				tgOutputDetailMark.textContent = selectedItem.mark || '—';
+				const detailState = activeOutput === current ? _('АКТИВНЫЙ ВЫХОД') : selectedItem.verified ? _('ПРОВЕРЕН') : selectedItem.ready === false ? _('НЕДОСТУПЕН') : _('ТРЕБУЕТ ПРОВЕРКИ');
+				tgOutputDetailStatus.textContent = detailState;
+				tgOutputDetail.classList.toggle('is-active', activeOutput === current);
+				tgOutputDetail.classList.toggle('is-verified', !!selectedItem.verified);
+			} else {
+				tgOutputDetailTitle.textContent = _('Выход не выбран');
+				tgOutputDetailDevice.textContent = '—';
+				tgOutputDetailTable.textContent = '—';
+				tgOutputDetailMark.textContent = '—';
+				tgOutputDetailStatus.textContent = _('Ожидает выбора');
+				tgOutputDetail.classList.remove('is-active', 'is-verified');
+			}
 			if (mode === 'vpn') {
 				if (!selectedItem) tgOutputSelection.textContent = current ? _('Сохранённый выход не найден в списке обнаружения.') : _('Выберите выход в списке.');
 				else if (activeOutput === current) tgOutputSelection.textContent = _('Сейчас реально активен: ') + (selectedItem.device || current) + (selectedItem.table ? ' · table ' + selectedItem.table : '');
