@@ -8,6 +8,10 @@ ROUTE=${NF_TG_ROUTE_BIN:-/usr/libexec/nightfall-telegram-route}
 LOG=${NF_TG_HEALTH_LOG:-$DIR/tg-health.log}
 LOCK=${NF_TG_HEALTH_LOCK:-/var/lock/nightfall-telegram-health.lock}
 cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\\{0,1\\}\\([^ #\" ]*\\).*/\\1/p" "$CONF" | head -n 1; }
+if [ -z "${NF_TG_HEALTH_LOG:-}" ]; then
+  PERSIST=$(cfg PERSIST_DIR)
+  if [ -n "$PERSIST" ] && [ -d "$PERSIST" ] && [ -w "$PERSIST" ]; then LOG="$PERSIST/tg-health.log"; fi
+fi
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime 2>/dev/null; }
 read_last() { [ -r "$LOG" ] && tail -n 1 "$LOG"; }
