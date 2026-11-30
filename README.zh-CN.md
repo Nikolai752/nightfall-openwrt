@@ -181,7 +181,17 @@ apk add --allow-untrusted \
   ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-更新此 APK 安装时，请下载新的成功构建 artifact，并在存放新文件的目录中使用相同的四个软件包路径执行 `apk add --allow-untrusted --upgrade`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。
+更新此 APK 安装时，请下载新的成功构建 artifact，将四个新的 APK 文件复制到路由器，在文件所在目录中执行：
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。
 
 卸载 APK 安装前，请先备份并将 LuCI 切换到 Bootstrap，然后对这四个软件包执行 `apk del`。完整命令见 [APK 安装指南](docs/apk-packages.zh-CN.md)。APK 安装不要使用 `uninstall.sh`。
 
