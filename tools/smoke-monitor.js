@@ -315,6 +315,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!tt.includes('Маршрут ядра активен')) bad(vn + ': не показано фактическое состояние активного маршрута');
 				if (!tt.includes('Мониторинг Telegram') || !tt.includes('Доступность API') || !tt.includes('Задержка Telegram API'))
 					bad(vn + ': отсутствует панель мониторинга Telegram API');
+				await p.waitForFunction(() => (document.querySelector('.nfm-tg-health')?.textContent || '').includes('Запущен'), { timeout: 10000 }).catch(() => {});
 				const health = await p.locator('.nfm-tg-health').textContent();
 				if (!health.includes('100,0%') || !health.includes('Запущен'))
 					bad(vn + ': реальные тестовые данные health-monitor не отобразились: ' + health.slice(0, 240));
