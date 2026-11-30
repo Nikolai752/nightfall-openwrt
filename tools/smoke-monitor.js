@@ -309,20 +309,21 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!tt.includes('Маршрут ядра активен')) bad(vn + ': не показано фактическое состояние активного маршрута');
 				const outputList = p.locator('.nfm-tg-output-list');
 				const layout = await p.evaluate(() => ({
-					left: !!document.querySelector('.nfm-tg-left-column .nfm-tg-connection-body'),
-					notificationsUnderConnection: !!document.querySelector('.nfm-tg-left-column .nfm-tg-disclosure'),
-					routeOnRight: !!document.querySelector('.nfm-tg-main-grid > .nfm-card'),
+					routeFullWidth: !!document.querySelector('.nfm-tg-main-grid > .nfm-card'),
+					connectionColumn: !!document.querySelector('.nfm-tg-settings-grid .nfm-tg-connection-body'),
+					notificationColumn: !!document.querySelector('.nfm-tg-settings-grid .nfm-tg-disclosure'),
+					outputDetails: !!document.querySelector('.nfm-tg-output-workspace .nfm-tg-output-detail-panel'),
 					statusCards: document.querySelectorAll('.nfm-tg-status-grid .nfm-card').length,
 					management: !!document.querySelector('.nfm-tg-options-grid .nfm-tg-disclosure')
 				}));
-				if (!layout.left || !layout.notificationsUnderConnection || !layout.routeOnRight || layout.statusCards !== 3 || !layout.management)
-					bad(vn + ': новая компоновка Telegram Control Center нарушена: ' + JSON.stringify(layout));
+				if (!layout.routeFullWidth || !layout.connectionColumn || !layout.notificationColumn || !layout.outputDetails || layout.statusCards !== 3 || !layout.management)
+					bad(vn + ': премиальная компоновка Telegram Control Center нарушена: ' + JSON.stringify(layout));
 				const tgGeometry = await p.evaluate(() => {
 					const rect = selector => { const e = document.querySelector(selector); if (!e) return null; const r = e.getBoundingClientRect(); return { x:r.x, y:r.y, w:r.width, h:r.height, right:r.right, bottom:r.bottom }; };
 					const page = document.querySelector('.nfm-tg-page'), list = document.querySelector('.nfm-tg-output-list');
 					return {
 						horizontalOverflow: page.scrollWidth > page.clientWidth + 1,
-						listColumns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+						listColumns: getComputedStyle(list).gridTemplateColumns.split(' ').length,\n\t\t\t\t\tworkspaceColumns: getComputedStyle(document.querySelector('.nfm-tg-output-workspace')).gridTemplateColumns.split(' ').length,
 						listWidth: list.getBoundingClientRect().width,
 						pageWidth: page.clientWidth,
 						hero: ['.nfm-tg-brand','.nfm-tg-hero-route','.nfm-tg-master'].map(rect),
@@ -332,7 +333,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (tgGeometry.horizontalOverflow) bad(vn + ': TG Bot создаёт горизонтальное переполнение');
 				if (tgGeometry.hero.some(r => !r || r.w < 80 || r.h < 20)) bad(vn + ': один из блоков шапки TG Bot сжат или не отображается');
 				if (mobile && tgGeometry.listColumns !== 1) bad(vn + ': на телефоне список VPN-выходов должен быть в одну колонку');
-				if (!mobile && tgGeometry.listColumns < 2) bad(vn + ': на широком экране список VPN-выходов должен быть компактной сеткой из двух колонок');
+				if (!mobile && tgGeometry.workspaceColumns < 2) bad(vn + ': на широком экране список VPN-выходов и панель деталей должны располагаться рядом');\n\t\t\t\tif (mobile && tgGeometry.workspaceColumns !== 1) bad(vn + ': на телефоне список и панель деталей должны располагаться вертикально');
 				if (tgGeometry.actions && tgGeometry.actions.right > vp.width + 1) bad(vn + ': кнопки маршрута выходят за ширину экрана');
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
@@ -342,6 +343,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (await outputRows.count() !== 3) bad(vn + ': selector cards должны показать все три тестовых выхода');
 				const outputText = await outputList.textContent();
 				if (!outputText.includes('АКТИВЕН') || !outputText.includes('ПРОВЕРИТЬ') || !outputText.includes('НЕДОСТУПЕН')) bad(vn + ': selector cards не различают активный, найденный и недоступный выходы');
+				const detailText = await p.locator('.nfm-tg-output-detail-panel').textContent();
+				if (!detailText.includes('zm_vpn2') || !detailText.includes('304') || !detailText.includes('0x00500000')) bad(vn + ': панель выбранного выхода не показывает реальные device/table/fwmark');
 				const firstRowLocator = p.locator('.nfm-tg-output-choice[data-output="steer:groupvpn"]');
 				await firstRowLocator.scrollIntoViewIfNeeded();
 				const firstRow = await firstRowLocator.evaluate(el => { const r=el.getBoundingClientRect(), s=getComputedStyle(el), hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2); return {w:r.width,h:r.height,pointer:s.pointerEvents,cursor:s.cursor,display:s.display,disabled:el.disabled,ariaDisabled:el.getAttribute('aria-disabled'),hit:!!hit && (hit===el || el.contains(hit)),hitTag:hit&&hit.tagName,hitClass:hit&&hit.className}; });
