@@ -146,8 +146,8 @@ sh -n "$COLLECTOR"
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
 # Регрессионный тест обязан упасть на этой версии, иначе он не ловит исходную ошибку.
 if [ "${NF_TEST_SKIP_NEGATIVE:-0}" != 1 ]; then
-  awk -v apos="$(printf '\\047')" '
-    index($0, apos) && $0 ~ /"\\$CT"$/ {
+  awk -v apos="$(printf '\047')" '
+    index($0, apos) && $0 ~ /"\$CT"$/ {
       print substr($0, 1, index($0, apos))
       changed = 1
       next
