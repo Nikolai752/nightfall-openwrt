@@ -1172,7 +1172,9 @@ html #view .nfm-card.nfm-cfg-settings-card:focus-within { border-color:var(--nfm
 .nfm-rate b { font-size: 26px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .nfm-rate span { color: var(--nfm-dim); font-size: 13px; }
 .nfm-sel { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; background: var(--nfm-card); color: var(--nfm-text); border: 1px solid var(--nfm-border); height: auto; }
-.nfm-host { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; margin-bottom: 11px; font-size: 13px; }
+.nfm-host { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(65%); gap: 4px 10px; align-items: center; margin-bottom: 11px; font-size: 13px; }
+.nfm-host > * { min-width: 0; }
+.nfm-host > b { overflow-wrap: anywhere; }
 .nfm-host small { color: var(--nfm-dim); font-size: 11.5px; margin-left: 6px; }
 .nfm-host .nfm-bar { grid-column: 1 / -1; height: 5px; }
 .nfm-empty { color: var(--nfm-dim); font-size: 13px; padding: 8px 0; }

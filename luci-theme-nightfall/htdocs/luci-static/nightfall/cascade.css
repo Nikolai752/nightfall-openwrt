@@ -3729,6 +3729,9 @@ header [data-indicator="uci-changes"]::before { background: #f7630c; }
 
 /* notifications float above the page */
 #maincontent > .alert-message { position: sticky; top: 12px; z-index: 70; box-shadow: var(--nf-shadow-flyout); backdrop-filter: blur(16px); }
+@media (max-width:640px) {
+	#maincontent > .alert-message { position: static; }
+}
 
 /* wide CBI tables scroll inside dialogs (WireGuard peers etc.) */
 .modal .cbi-section-node, .modal .cbi-tabcontainer, .modal .cbi-map { overflow-x: auto; max-width: 100%; }
