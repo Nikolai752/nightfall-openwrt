@@ -56,11 +56,17 @@ apk add --allow-untrusted \
   ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade \
+更新此测试 APK 安装时，请下载新的成功构建 artifact，进入存放四个 APK 文件的目录，然后执行：
+
+~~~sh
+apk add --allow-untrusted --upgrade \
   ./luci-theme-nightfall-*.apk \
   ./luci-app-nightfall-monitor-*.apk \
   ./luci-i18n-nightfall-zh-cn-*.apk \
-  ./luci-i18n-nightfall-monitor-zh-cn-*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
 
 如果 Nightfall 已通过 TAR.GZ 安装，请继续使用现有的签名更新程序：`wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`。请勿在 TAR.GZ 安装上运行 APK 命令；TAR.GZ 到 APK 的迁移工具尚未实现。
 
