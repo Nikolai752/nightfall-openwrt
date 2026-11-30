@@ -168,7 +168,7 @@ Options go after `sh -s --`, for example `... | sh -s -- --activate`:
 | `--check` | only show the installed and the latest version |
 | `--force` | reinstall even if the version is already the latest |
 | `--list` | list the latest versions to pick one |
-| `--version v1.16.2` | install a specific version (older ones too) |
+| `--version vX.Y.Z` | install a specific version (older ones too) |
 | `--file PATH` | install from a local archive |
 
 **Manually, without internet on the router:** download `nightfall-root.tar.gz` from [Releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) and `install-update.sh`, put them in one folder and run:
