@@ -317,6 +317,23 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				}));
 				if (!layout.left || !layout.notificationsUnderConnection || !layout.routeOnRight || layout.statusCards !== 3 || !layout.management)
 					bad(vn + ': новая компоновка Telegram Control Center нарушена: ' + JSON.stringify(layout));
+				const tgGeometry = await p.evaluate(() => {
+					const rect = selector => { const e = document.querySelector(selector); if (!e) return null; const r = e.getBoundingClientRect(); return { x:r.x, y:r.y, w:r.width, h:r.height, right:r.right, bottom:r.bottom }; };
+					const page = document.querySelector('.nfm-tg-page'), list = document.querySelector('.nfm-tg-output-list');
+					return {
+						horizontalOverflow: page.scrollWidth > page.clientWidth + 1,
+						listColumns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+						listWidth: list.getBoundingClientRect().width,
+						pageWidth: page.clientWidth,
+						hero: ['.nfm-tg-brand','.nfm-tg-hero-route','.nfm-tg-master'].map(rect),
+						actions: rect('.nfm-tg-route-actions')
+					};
+				});
+				if (tgGeometry.horizontalOverflow) bad(vn + ': TG Bot создаёт горизонтальное переполнение');
+				if (tgGeometry.hero.some(r => !r || r.w < 80 || r.h < 20)) bad(vn + ': один из блоков шапки TG Bot сжат или не отображается');
+				if (mobile && tgGeometry.listColumns !== 1) bad(vn + ': на телефоне список VPN-выходов должен быть в одну колонку');
+				if (!mobile && tgGeometry.listColumns < 2) bad(vn + ': на широком экране список VPN-выходов должен быть компактной сеткой из двух колонок');
+				if (tgGeometry.actions && tgGeometry.actions.right > vp.width + 1) bad(vn + ': кнопки маршрута выходят за ширину экрана');
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
