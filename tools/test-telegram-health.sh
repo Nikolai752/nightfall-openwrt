@@ -48,4 +48,26 @@ grep -Fq '"route_ok":false' "$TMP/fail.json" || { echo "FAIL: inactive route rep
 grep -Fq '"error":"timeout"' "$TMP/fail.json" || { echo "FAIL: API error detail missing"; exit 1; }
 run_health status > "$TMP/status.json"
 grep -Fq '"api_ok":false' "$TMP/status.json" || { echo "FAIL: status does not return last result"; exit 1; }
+# The notifier's health action must reuse the live VPN route, not call route apply.
+ROUTE_CALLS="$TMP/route.calls"
+CURL_CALLS="$TMP/curl.calls"
+cat > "$ROUTE" <<'SH'
+#!/bin/sh
+echo "$1" >> "$ROUTE_CALLS"
+[ "$1" = status ] && echo '{"ok":true,"active":true,"mode":"vpn","output":"steer:zm_vpn2"}'
+SH
+cat > "$TMP/curl" <<'SH'
+#!/bin/sh
+echo called >> "$CURL_CALLS"
+cat >/dev/null
+echo '{"ok":true,"result":{"id":123,"is_bot":true}}'
+SH
+chmod 700 "$ROUTE" "$TMP/curl"
+NF_CONF="$CONF" NF_TG_ROUTE_BIN="$ROUTE" NF_TG_USER=daemon NF_CURL="$TMP/curl" \
+  ROUTE_CALLS="$ROUTE_CALLS" CURL_CALLS="$CURL_CALLS" \
+  sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" health > "$TMP/notifier.json"
+grep -Fq '"ok":true' "$TMP/notifier.json" || { echo "FAIL: read-only notifier health probe failed"; exit 1; }
+grep -Fxq status "$ROUTE_CALLS" || { echo "FAIL: health probe did not verify current route"; exit 1; }
+if grep -Fxq apply "$ROUTE_CALLS"; then echo "FAIL: health probe reapplied the VPN route"; exit 1; fi
+grep -Fq called "$CURL_CALLS" || { echo "FAIL: health probe did not call Telegram API"; exit 1; }
 echo "OK: Telegram health telemetry success/failure/route/history"
