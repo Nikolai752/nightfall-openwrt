@@ -1797,7 +1797,8 @@ return view.extend({
 			{ key: 'net', cls: 'c-down', fill: .12, gaps: true, label: _('Интернет'), fmt: v => nf1.format(v) + _(' мс') }
 		], fmtLeft: v => nf0.format(v) + _(' мс'), fmtRight: () => '' });
 		const tgPingPanel = E('div', { class: 'nfm-tg-ping-panel' }, [
-			E('div', { class: 'nfm-tg-ping-head' }, [ E('b', {}, _('Пинг и стабильность сети')), E('span', {}, _('История монитора · 1 час')) ]),
+			E('div', { class: 'nfm-tg-ping-head' }, [ E('b', {}, _('Пинг и стабильность сети')), E('span', {}, _('Шлюз и интернет · 1 час')) ]),
+			E('div', { class: 'nfm-tg-ping-legend' }, [ E('span', { class: 'gw' }, '● ' + _('Шлюз')), E('span', { class: 'net' }, '● ' + _('Интернет')) ]),
 			E('div', { class: 'nfm-tg-ping-metrics' }, [
 				E('div', {}, [ E('span', {}, _('Средний пинг интернета')), tgPingAvg ]),
 				E('div', {}, [ E('span', {}, _('Потери пакетов')), tgPingLoss ])
@@ -1993,6 +1994,7 @@ return view.extend({
 		const tgHealthAvailability = E('b', {}, '—'), tgHealthUpdated = E('span', {}, _('Проверка ещё не выполнялась'));
 		const tgHealthSent = E('b', {}, '—'), tgHealthFailed = E('b', {}, '—'), tgHealthDeliveryRate = E('b', {}, '—');
 		const tgHealthEvents = E('div', { class: 'nfm-tg-health-events' }, E('div', { class: 'nfm-empty' }, _('История появится после первой проверки.')));
+		const tgHealthChartEmpty = E('div', { class: 'nfm-tg-health-chart-empty' }, _('Ожидаю первую проверку Telegram API. График появится после двух измерений.'));
 		const tgHealthChart = chart({ height: 138, series: [
 			{ key: 'latency', cls: 'c-down', fill: .14, gaps: true, label: _('Telegram API'), fmt: v => nf0.format(v) + _(' мс') }
 		], fmtLeft: v => nf0.format(v) + _(' мс'), fmtRight: () => '' });
@@ -2006,7 +2008,7 @@ return view.extend({
 				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Ошибки доставки · 24 ч')), tgHealthFailed ]),
 				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Успешная доставка')), tgHealthDeliveryRate ])
 			]),
-			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), tgHealthChart.el ]),
+			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), E('div', { class: 'nfm-tg-health-legend' }, [ E('i', {}), E('span', {}, _('Время ответа метода getMe · мс')) ]), tgHealthChartEmpty, tgHealthChart.el ]),
 			E('div', { class: 'nfm-tg-health-events-wrap' }, [ E('b', {}, _('Последние проверки')), tgHealthEvents ]),
 			E('div', { class: 'nfm-note-s' }, _('Фоновая проверка выполняется раз в минуту, пока включены уведомления Telegram и задан токен. Используется getMe — сообщения в чат не отправляются. История хранится в постоянном каталоге Nightfall, если он настроен и доступен для записи; иначе используется /tmp и история очищается при перезагрузке.'))
 		]));
@@ -2283,6 +2285,51 @@ return view.extend({
 .nfm-tg-health-event.is-bad .nfm-tg-health-dot{color:#dc5656}
 @media(max-width:760px){.nfm-tg-health-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-health-event{grid-template-columns:10px 58px minmax(0,1fr)}.nfm-tg-health-event small{grid-column:3}}
 @media(max-width:420px){.nfm-tg-health-metric b{font-size:15px}.nfm-tg-health-event{gap:6px;padding:7px 4px}}
+/* Telegram center refinement: calmer hierarchy, explicit states and resilient narrow layouts. */
+.nfm-tg-page .nfm-card{border-color:var(--nfm-border);box-shadow:0 6px 18px rgba(0,0,0,.07)}
+.nfm-tg-page .nfm-tg-options-grid .nfm-tg-disclosure,.nfm-tg-page .nfm-tg-advanced{border-color:var(--nfm-border);box-shadow:none}
+.nfm-tg-page .nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-page .nfm-tg-advanced>summary{background:var(--nfm-card)}
+.nfm-tg-page .nfm-tg-output-detail-panel{border-color:var(--nfm-border);background:var(--nfm-card);box-shadow:inset 3px 0 0 color-mix(in srgb,var(--tg-cyan) 65%,transparent)}
+.nfm-tg-page .nfm-tg-output-detail-panel.is-active{box-shadow:inset 3px 0 0 var(--tg-green)}
+.nfm-tg-page .nfm-tg-output-detail-panel.is-verified:not(.is-active){box-shadow:inset 3px 0 0 var(--tg-cyan)}
+.nfm-tg-page .nfm-tg-output-choice.selected{border-color:color-mix(in srgb,var(--tg-cyan) 65%,var(--nfm-border));box-shadow:inset 3px 0 0 var(--tg-cyan)}
+.nfm-tg-page .nfm-tg-output-choice.is-active{border-color:color-mix(in srgb,var(--tg-green) 60%,var(--nfm-border));box-shadow:inset 3px 0 0 var(--tg-green)}
+.nfm-tg-detail-head{grid-template-columns:12px minmax(0,1fr);gap:5px 10px}
+.nfm-tg-detail-head b{font-size:19px;line-height:1.3}
+.nfm-tg-detail-status{display:inline-flex;width:max-content;max-width:100%;padding:5px 9px;border-radius:999px;background:var(--nfm-card2);letter-spacing:.02em}
+.nfm-tg-output-detail-panel.is-active .nfm-tg-detail-status{background:color-mix(in srgb,var(--tg-green) 13%,var(--nfm-card))}
+.nfm-tg-output-detail-panel.is-verified .nfm-tg-detail-status{background:color-mix(in srgb,var(--tg-cyan) 12%,var(--nfm-card))}
+.nfm-tg-health-chart-empty{display:grid;min-height:112px;place-items:center;padding:18px;text-align:center;border:1px dashed var(--nfm-border);border-radius:10px;color:var(--nfm-dim);font-size:12px;line-height:1.5}
+.nfm-tg-health-chart-empty[hidden]{display:none}
+.nfm-tg-health-legend,.nfm-tg-ping-legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px;color:var(--nfm-dim);font-size:10px}
+.nfm-tg-health-legend{margin-top:8px}
+.nfm-tg-health-legend i{display:inline-block;width:18px;height:3px;margin-right:6px;border-radius:4px;background:var(--tg-cyan);vertical-align:middle}
+.nfm-tg-ping-legend .gw{color:var(--tg-cyan)}
+.nfm-tg-ping-legend .net{color:var(--tg-green)}
+.nfm-tg-health-chart .nfm-chart{--h:180px}
+.nfm-tg-health-metric{border-color:var(--nfm-border);background:var(--nfm-card)}
+.nfm-tg-health-metric:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--tg-cyan) 70%,transparent)}
+.nfm-tg-health-metric b{font-size:18px}
+.nfm-tg-health-event{grid-template-columns:10px 72px minmax(0,1fr) minmax(0,auto)}
+@media(max-width:760px){
+ .nfm-tg-health-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nfm-tg-health-event{grid-template-columns:10px 58px minmax(0,1fr)}
+ .nfm-tg-health-event small{grid-column:3}
+ .nfm-tg-output-workspace{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:480px){
+ .nfm-tg-health-metric{padding:9px}
+ .nfm-tg-health-metric span{font-size:9px}
+ .nfm-tg-health-metric b{font-size:15px}
+ .nfm-tg-health-chart{padding:9px}
+ .nfm-tg-health-heading{align-items:flex-start;flex-direction:column}
+ .nfm-tg-detail-head b{font-size:17px}
+ .nfm-tg-detail-row{align-items:flex-start;flex-direction:column;gap:3px}
+ .nfm-tg-output-choice{padding:10px;min-height:60px}
+ .nfm-tg-output-state{max-width:100px;white-space:normal}
+ .nfm-tg-ping-legend{gap:8px}
+}
+
 ` ]),
 			tgHero,
 			tgMainGrid,
@@ -3782,7 +3829,10 @@ return view.extend({
 				tgHealthRoute.textContent = _('Нет данных');
 				tgHealthSent.textContent = '—'; tgHealthFailed.textContent = '—'; tgHealthDeliveryRate.textContent = '—';
 				tgHealthAvailability.textContent = '—';
-				tgHealthEvents.replaceChildren(E('div', { class: 'nfm-empty' }, data && data.error ? data.error : _('Проверка ещё не выполнялась.')));
+				tgHealthChart.el.hidden = true;
+				tgHealthChartEmpty.hidden = false;
+				tgHealthChartEmpty.textContent = data && data.error ? data.error : _('Проверка ещё не выполнялась.');
+				tgHealthEvents.replaceChildren(E('div', { class: 'nfm-empty' }, data && data.error ? data.error : _('История появится после первой успешной проверки.')));
 				return;
 			}
 			const rows = Array.isArray(data.history) ? data.history.filter(row => Array.isArray(row) && row.length >= 5) : [];
@@ -3803,6 +3853,8 @@ return view.extend({
 			const times = rows.map(row => Number(row[0]));
 			const values = rows.map(row => Number(row[1]) >= 0 && Number(row[2]) === 1 ? Number(row[1]) : null);
 			tgHealthChart.el.hidden = times.length < 2;
+			tgHealthChartEmpty.hidden = times.length >= 2;
+			tgHealthChartEmpty.textContent = times.length === 1 ? _('Есть одно измерение. Для построения графика дождитесь следующей проверки.') : _('Проверки ещё не записаны. Проверьте доступ к Telegram API и фоновую службу.');
 			if (times.length >= 2) tgHealthChart.update(times, { latency: values }, { left: niceCeil(Math.max(50, ...values.filter(v => v != null))) }, { win: 86400, end: Number(data.checked_at) || Math.floor(Date.now() / 1000) });
 			const recent = rows.slice(-8).reverse();
 			tgHealthEvents.replaceChildren(...(recent.length ? recent.map(row => {
