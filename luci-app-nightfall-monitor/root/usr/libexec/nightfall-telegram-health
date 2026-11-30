@@ -63,7 +63,7 @@ check)
   if [ -z "$token" ]; then
     error="Не указан токен бота"
   else
-    response=$("$NOTIFY" health 2>/dev/null)
+    response=$(NF_TG_API_SOURCE=health "$NOTIFY" health 2>/dev/null)
     case "$response" in *'"ok":true'*) api_ok=1 ;; *)
       error=$(printf '%s' "$response" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p' | head -n 1)
       [ -n "$error" ] || error="Telegram API не ответил"
