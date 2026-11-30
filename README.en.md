@@ -203,7 +203,17 @@ apk add --allow-untrusted \
   ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-To update this APK installation, download a new successful artifact and run `apk add --allow-untrusted --upgrade` with the same four package patterns from the directory containing the new files. Do not use a system-wide `apk upgrade` to update Nightfall.
+To update this APK installation, download a new successful artifact, copy the four new APK files to the router, change to their directory and run:
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+Do not use a system-wide `apk upgrade` to update Nightfall.
 
 To remove an APK installation, make a backup first, switch LuCI to Bootstrap, then use `apk del` for the four packages; the full command is in the [APK guide](docs/apk-packages.en.md). Do not run `uninstall.sh` for an APK installation.
 
