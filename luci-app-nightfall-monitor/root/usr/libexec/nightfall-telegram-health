@@ -1,6 +1,5 @@
 #!/bin/sh
-# Telegram health monitor. Never changes routing configuration.
-# check: one bounded API probe + route/process snapshot + bounded local history.
+# Telegram health monitor. Collects bounded API, bot-process and kernel-route telemetry.
 set -f
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DIR=${NF_DIR:-/tmp/nightfall}
@@ -10,20 +9,24 @@ LOG=${NF_TG_HEALTH_LOG:-$DIR/tg-health.log}
 LOCK=${NF_TG_HEALTH_LOCK:-/var/lock/nightfall-telegram-health.lock}
 cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\\{0,1\\}\\([^ #\" ]*\\).*/\\1/p" "$CONF" | head -n 1; }
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
-now() { date +%s; }
 ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime 2>/dev/null; }
 read_last() { [ -r "$LOG" ] && tail -n 1 "$LOG"; }
 emit_status() {
   line=$(read_last)
   if [ -n "$line" ]; then
     set -- $line
-    printf '{"ok":true,"checked_at":%s,"latency_ms":%s,"api_ok":%s,"bot_running":%s,"route_ok":%s,"error":"%s","history":' "$1" "$2" "$3" "$4" "$5" "$(esc "${6:-}")"
+    api_bool=false; [ "${3:-0}" = 1 ] && api_bool=true
+    bot_bool=false; [ "${4:-0}" = 1 ] && bot_bool=true
+    route_json=null
+    case "${5:--1}" in 1) route_json=true ;; 0) route_json=false ;; esac
+    error=$(printf '%s' "${6:-}" | tr '_' ' ')
+    printf '{"ok":true,"checked_at":%s,"latency_ms":%s,"api_ok":%s,"bot_running":%s,"route_ok":%s,"error":"%s","history":' "$1" "$2" "$api_bool" "$bot_bool" "$route_json" "$(esc "$error")"
   else
-    printf '{"ok":false,"checked_at":0,"latency_ms":-1,"api_ok":false,"bot_running":false,"route_ok":false,"error":"Проверка ещё не выполнялась","history":'
+    printf '{"ok":false,"checked_at":0,"latency_ms":-1,"api_ok":false,"bot_running":false,"route_ok":null,"error":"Проверка ещё не выполнялась","history":'
   fi
   printf '['
   if [ -r "$LOG" ]; then
-    tail -n 1440 "$LOG" | awk 'BEGIN{n=0;printf ""} {printf "%s[%s,%s,%s,%s,%s]",(n++?",":""),$1,$2,$3,$4,$5}'
+    tail -n 1440 "$LOG" | awk 'BEGIN{n=0} {printf "%s[%s,%s,%s,%s,%s]",(n++?",":""),$1,$2,$3,$4,$5}'
   fi
   printf ']}\n'
 }
@@ -33,33 +36,32 @@ check)
   mkdir -p "$DIR" 2>/dev/null || { echo '{"ok":false,"error":"Не удалось создать каталог истории"}'; exit 0; }
   if ! mkdir "$LOCK" 2>/dev/null; then emit_status; exit 0; fi
   trap 'rmdir "$LOCK" 2>/dev/null' EXIT HUP INT TERM
-  stamp=$(now); started=$(ms); [ -n "$started" ] || started=0
-  api_ok=false; latency=-1; error=
+  stamp=$(date +%s); started=$(ms); [ -n "$started" ] || started=0
+  api_ok=0; latency=-1; error=
   token=$(cfg TG_TOKEN)
   if [ -z "$token" ]; then
     error="Не указан токен бота"
   else
     response=$("$NOTIFY" raw getMe 2>/dev/null)
-    case "$response" in *'"ok":true'*) api_ok=true ;; *)
+    case "$response" in *'"ok":true'*) api_ok=1 ;; *)
       error=$(printf '%s' "$response" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p' | head -n 1)
       [ -n "$error" ] || error="Telegram API не ответил"
     esac
     ended=$(ms); [ -n "$ended" ] || ended=$started
     if [ "$ended" -ge "$started" ]; then latency=$((ended - started)); fi
   fi
-  bot=false
-  if ps w 2>/dev/null | grep -q '[n]ightfall-bot'; then bot=true; fi
-  route_ok=unknown
+  bot=0
+  if ps w 2>/dev/null | grep -q '[n]ightfall-bot'; then bot=1; fi
+  route=-1
   mode=$(cfg TG_ROUTE_MODE)
   if [ "$mode" = vpn ] || [ -n "$(cfg TG_ROUTE_OUTPUT)" ]; then
     route_status=$("$ROUTE" status 2>/dev/null)
-    case "$route_status" in *'"ok":true'*'"active":true'*) route_ok=true ;; *) route_ok=false ;; esac
+    case "$route_status" in *'"ok":true'*'"active":true'*) route=1 ;; *) route=0 ;; esac
   elif [ "$mode" = proxy ]; then
-    [ -n "$(cfg TG_PROXY)" ] && route_ok=unknown || route_ok=false
-  else route_ok=unknown
+    [ -n "$(cfg TG_PROXY)" ] && route=-1 || route=0
   fi
-  [ "$api_ok" = true ] || :
-  printf '%s %s %s %s %s %s\n' "$stamp" "$latency" "$([ "$api_ok" = true ] && echo 1 || echo 0)" "$([ "$bot" = true ] && echo 1 || echo 0)" "$([ "$route_ok" = true ] && echo 1 || [ "$route_ok" = unknown ] && echo -1 || echo 0)" "$(printf '%s' "$error" | tr ' ' '_' | cut -c1-120)" >> "$LOG"
+  error_word=$(printf '%s' "$error" | tr ' ' '_' | cut -c1-120)
+  printf '%s %s %s %s %s %s\n' "$stamp" "$latency" "$api_ok" "$bot" "$route" "$error_word" >> "$LOG"
   tail -n 1440 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
   chmod 600 "$LOG" 2>/dev/null
   emit_status
