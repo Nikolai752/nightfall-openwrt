@@ -1790,11 +1790,28 @@ return view.extend({
 		const tgOutputDetailDevice = E('b', {}, '—');
 		const tgOutputDetailTable = E('b', {}, '—');
 		const tgOutputDetailMark = E('b', {}, '—');
+		const tgPingAvg = E('b', {}, '—'), tgPingLoss = E('b', {}, '—');
+		const tgPingEmpty = E('div', { class: 'nfm-tg-ping-empty' }, _('Ожидаю историю проверки интернета…'));
+		const tgPingChart = chart({ height: 132, series: [
+			{ key: 'gw', cls: 'c-up', fill: 0, gaps: true, label: _('Шлюз'), fmt: v => nf1.format(v) + _(' мс') },
+			{ key: 'net', cls: 'c-down', fill: .12, gaps: true, label: _('Интернет'), fmt: v => nf1.format(v) + _(' мс') }
+		], fmtLeft: v => nf0.format(v) + _(' мс'), fmtRight: () => '' });
+		const tgPingPanel = E('div', { class: 'nfm-tg-ping-panel' }, [
+			E('div', { class: 'nfm-tg-ping-head' }, [ E('b', {}, _('Пинг и стабильность сети')), E('span', {}, _('История монитора · 1 час')) ]),
+			E('div', { class: 'nfm-tg-ping-metrics' }, [
+				E('div', {}, [ E('span', {}, _('Средний пинг интернета')), tgPingAvg ]),
+				E('div', {}, [ E('span', {}, _('Потери пакетов')), tgPingLoss ])
+			]),
+			tgPingEmpty,
+			tgPingChart,
+			E('div', { class: 'nfm-tg-ping-footnote' }, _('Это общая проверка доступности интернета и шлюза, а не отдельное измерение задержки VPN-выхода.'))
+		]);
 		const tgOutputDetail = E('aside', { class: 'nfm-tg-output-detail-panel', 'aria-live': 'polite' }, [
 			E('div', { class: 'nfm-tg-detail-head' }, [ E('span', { class: 'nfm-tg-detail-pulse' }, '●'), tgOutputDetailTitle, tgOutputDetailStatus ]),
 			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Интерфейс')), tgOutputDetailDevice ]),
 			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Таблица маршрутизации')), tgOutputDetailTable ]),
-			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Марка (fwmark)')), tgOutputDetailMark ])
+			E('div', { class: 'nfm-tg-detail-row' }, [ E('span', {}, _('Марка (fwmark)')), tgOutputDetailMark ]),
+			tgPingPanel
 		]);
 		let tgPendingOutput = null, tgProbeBusy = false, tgApplyBusy = false;
 		const tgProbeButton = E('button', { type: 'button', class: 'nfm-act', click: () => probeTgOutput() }, _('Проверить выбранный выход'));
@@ -2185,6 +2202,30 @@ return view.extend({
 .nfm-tg-detail-status{grid-column:2;color:var(--tg-dim);font-size:10px;font-weight:800;letter-spacing:.06em}
 .nfm-tg-output-detail-panel.is-active .nfm-tg-detail-pulse,.nfm-tg-output-detail-panel.is-active .nfm-tg-detail-status{color:var(--tg-green)}
 .nfm-tg-detail-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:12px}
+.nfm-tg-ping-panel{display:grid;gap:9px;margin-top:5px;padding:12px;border:1px solid var(--nfm-border);border-radius:12px;background:color-mix(in srgb,var(--nfm-card2) 72%,var(--nfm-card))}
+.nfm-tg-ping-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nfm-tg-ping-head b{font-size:12px}
+.nfm-tg-ping-head>span,.nfm-tg-ping-footnote{font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-ping-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nfm-tg-ping-metrics>div{display:grid;gap:2px;padding:8px 9px;border-radius:9px;background:var(--nfm-card);border:1px solid var(--nfm-border)}
+.nfm-tg-ping-metrics span{font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-ping-metrics b{font-size:17px;font-variant-numeric:tabular-nums}
+.nfm-tg-ping-panel .nfm-chart{height:132px;min-width:0}
+.nfm-tg-ping-empty{padding:18px 8px;text-align:center;border:1px dashed var(--nfm-border);border-radius:9px;color:var(--nfm-dim);font-size:11px}
+.nfm-tg-ping-footnote{line-height:1.4}
+.nfm-tg-options-grid .nfm-tg-disclosure,.nfm-tg-advanced{display:block;overflow:hidden;min-width:0;border:1px solid color-mix(in srgb,var(--tg-blue) 18%,var(--nfm-border));border-radius:14px;background:var(--nfm-card);box-shadow:0 5px 16px rgba(12,35,70,.055)}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary,.nfm-tg-advanced>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 15px;box-sizing:border-box;cursor:pointer;list-style:none;background:linear-gradient(100deg,color-mix(in srgb,var(--tg-blue) 6%,var(--nfm-card)),var(--nfm-card));font-weight:750}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary::-webkit-details-marker,.nfm-tg-advanced>summary::-webkit-details-marker{display:none}
+.nfm-tg-options-grid .nfm-tg-disclosure>summary:after{content:'+';margin-left:auto;color:var(--tg-blue);font-size:20px;font-weight:500}
+.nfm-tg-options-grid .nfm-tg-disclosure[open]>summary:after{content:'−'}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-icon,.nfm-tg-advanced .nfm-cfg-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));color:var(--tg-blue)}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-tg-disclosure-hint{margin-left:auto;color:var(--nfm-dim);font-size:11px;font-weight:500}
+.nfm-tg-advanced>summary{min-height:60px}
+.nfm-tg-advanced .nfm-cfg-heading{font-weight:750}
+.nfm-tg-advanced .nfm-cfg-chevron{margin-left:auto;color:var(--tg-blue);font-size:17px}
+.nfm-tg-advanced[open]>summary{border-bottom:1px solid var(--nfm-border)}
+.nfm-tg-advanced .nfm-cfg-body{padding:14px 16px;background:var(--nfm-card)}
+.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-g,.nfm-tg-options-grid .nfm-tg-disclosure .nfm-cfg-group{padding:14px 16px}
 .nfm-tg-detail-row span{color:var(--nfm-dim)}
 .nfm-tg-detail-row b{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .nfm-tg-output-selection,.nfm-tg-route-state{border-radius:10px;background:var(--nfm-card);border:1px solid var(--nfm-border)}
@@ -2254,6 +2295,28 @@ return view.extend({
 		}
 
 		function renderTelegram() {
+			/* Render the existing collector ping history; never invent Telegram/VPN latency. */
+			const pingHistory = S.hist && S.hist.rows ? S.hist : null;
+			if (pingHistory && pingHistory.rows.length) {
+				const end = pingHistory.now || Math.floor(Date.now() / 1000), win = 3600;
+				const rows = pingHistory.rows.filter(row => end - row[0] <= win);
+				const times = rows.map(row => row[0]);
+				const gw = rows.map(row => Number(row[6]) >= 0 ? Number(row[6]) : null);
+				const net = rows.map(row => Number(row[7]) >= 0 ? Number(row[7]) : null);
+				const validNet = net.filter(value => value != null);
+				const loss = rows.map(row => Number(row[8])).filter(value => Number.isFinite(value) && value >= 0);
+				tgPingAvg.textContent = validNet.length ? nf0.format(validNet.reduce((a, b) => a + b, 0) / validNet.length) + _(' мс') : '—';
+				tgPingLoss.textContent = loss.length ? nf1.format(loss.reduce((a, b) => a + b, 0) / loss.length) + '%' : '—';
+				tgPingEmpty.hidden = times.length >= 2;
+				tgPingChart.hidden = times.length < 2;
+				if (times.length >= 2)
+					tgPingChart.update(times, { gw, net }, { left: niceCeil(Math.max(20, ...gw.filter(v => v != null), ...validNet)) }, { win, end, labels: xLabels(end, win) });
+			} else {
+				tgPingAvg.textContent = '—';
+				tgPingLoss.textContent = '—';
+				tgPingEmpty.hidden = false;
+				tgPingChart.hidden = true;
+			}
 			/* Do not paint a fake default route while the saved UCI configuration is still loading. */
 			if (S.cfg === undefined || S.cfg === null) {
 				setTgHeroRoute('pending', _('Загружаю состояние…'), _('Проверяю маршрут ядра'), '…');
