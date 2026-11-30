@@ -49,6 +49,12 @@ const EXEC = (cmd, args) => {
 		const item = TG_ROUTE_OUTPUT === 'steer:groupvpn' ? { device: 'wg1', table: 300 } : { device: 'wg2', table: 304 };
 		return JSON.stringify({ ok: true, active: TG_ROUTE_ACTIVE, mode: 'vpn', source: 'steer', uid: 104, table: item.table, device: item.device, output: TG_ROUTE_OUTPUT });
 	}
+	if (n === 'nightfall-telegram-health') {
+		const now = Math.floor(Date.now() / 1000);
+		return JSON.stringify({ ok: true, checked_at: now, latency_ms: 38, api_ok: true, bot_running: true, route_ok: true, error: '', history: [
+			[now - 180, 41, 1, 1, 1], [now - 120, 36, 1, 1, 1], [now - 60, 38, 1, 1, 1], [now, 38, 1, 1, 1]
+		] });
+	}
 	if (n === 'nightfall-notify') {
 		if (args[0] === 'test-start') { TG_TEST_STARTS++; return '{"ok":true,"state":"running"}'; }
 		if (args[0] === 'test-status') return '{"ok":true}';
@@ -307,6 +313,11 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				});
 				if (!tgIcon || tgIcon === 'none') bad(vn + ': у вкладки TG Bot отсутствует SVG-значок');
 				if (!tt.includes('Маршрут ядра активен')) bad(vn + ': не показано фактическое состояние активного маршрута');
+				if (!tt.includes('Мониторинг Telegram') || !tt.includes('Доступность API') || !tt.includes('Задержка Telegram API'))
+					bad(vn + ': отсутствует панель мониторинга Telegram API');
+				const health = await p.locator('.nfm-tg-health').textContent();
+				if (!health.includes('100,0%') || !health.includes('Запущен'))
+					bad(vn + ': реальные тестовые данные health-monitor не отобразились: ' + health.slice(0, 240));
 				const outputList = p.locator('.nfm-tg-output-list');
 				const layout = await p.evaluate(() => ({
 					left: !!document.querySelector('.nfm-tg-left-column .nfm-tg-connection-body'),
