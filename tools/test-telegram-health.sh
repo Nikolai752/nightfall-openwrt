@@ -48,6 +48,12 @@ grep -Fq '"route_ok":false' "$TMP/fail.json" || { echo "FAIL: inactive route rep
 grep -Fq '"error":"timeout"' "$TMP/fail.json" || { echo "FAIL: API error detail missing"; exit 1; }
 run_health status > "$TMP/status.json"
 grep -Fq '"api_ok":false' "$TMP/status.json" || { echo "FAIL: status does not return last result"; exit 1; }
+NOW=$(date +%s)
+printf '%s 1\\n%s 0\\n' "$((NOW - 100))" "$((NOW - 50))" > "$TMP/tg-delivery.log"
+run_health status > "$TMP/analytics.json"
+grep -Fq '"messages_sent_24h":1' "$TMP/analytics.json" || { echo "FAIL: successful delivery count missing"; exit 1; }
+grep -Fq '"messages_failed_24h":1' "$TMP/analytics.json" || { echo "FAIL: failed delivery count missing"; exit 1; }
+grep -Fq '"delivery_rate":50.0' "$TMP/analytics.json" || { echo "FAIL: delivery success rate incorrect"; exit 1; }
 # The notifier's health action must reuse the live VPN route, not call route apply.
 ROUTE_CALLS="$TMP/route.calls"
 CURL_CALLS="$TMP/curl.calls"
