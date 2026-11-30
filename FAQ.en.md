@@ -25,6 +25,14 @@ The current stable release is **Nightfall v1.30.6**. It fixes how conntrack data
 
 ### How do I install or update the theme?
 
+The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
+
+~~~sh
+wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
+~~~
+
+The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
+
 ### How can I try the APK installation?
 
 This is a test procedure for a **clean OpenWrt 25.12+ system with APK v3 only**. There is no public APK repository or automatic APK updater yet. Do not install APKs over Nightfall previously installed from TAR.GZ.
@@ -47,14 +55,6 @@ apk add --allow-untrusted ./*.apk
 To update this test APK installation, use a new successful artifact and run `apk add --allow-untrusted --upgrade ./*.apk`. Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
 
 If Nightfall is already installed from TAR.GZ, keep updating it with the command above. The TAR.GZ-to-APK migration tool has not been implemented.
-
-The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
-
-~~~sh
-wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
-~~~
-
-The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
