@@ -10,7 +10,9 @@ DIR=${NF_DIR:-/tmp/nightfall}
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
-# Tag every Telegram API call made by this process for source-level diagnostics.\nexport NF_TG_API_SOURCE=bot\nBLOCK=${NF_BLOCKBIN:-/usr/libexec/nightfall-block}
+# Tag every Telegram API call made by this process for source-level diagnostics.
+export NF_TG_API_SOURCE=bot
+BLOCK=${NF_BLOCKBIN:-/usr/libexec/nightfall-block}
 WOL=${NF_WOLBIN:-/usr/libexec/nightfall-wol}
 SPEEDBIN=${NF_SPEEDBIN:-/usr/libexec/nightfall-speed}
 GUEST=${NF_GUESTBIN:-/usr/libexec/nightfall-guest}
