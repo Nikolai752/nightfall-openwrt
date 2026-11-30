@@ -1957,8 +1957,8 @@ return view.extend({
 				E('div', { class: 'nfm-note-s' }, _('Список разрешённых пользователей для управления ботом в групповом чате. В личном чате не требуется.'))
 			])
 		]);
-		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyDisclosure ]);
-		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);
+		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgRouteCard ]);
+		const tgSettingsGrid = E('div', { class: 'nfm-tg-settings-grid' }, [ tgConnectionCard, tgNotifyDisclosure ]);
 		const tgStatusGrid = E('div', { class: 'nfm-tg-status-grid' }, [ tgIntegrationCard, tgApiCard, tgRouteStatusCard ]);
 		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid' }, [ tgBotDisclosure ]);
 		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
@@ -2168,7 +2168,8 @@ return view.extend({
 .nfm-tg-master{border-radius:11px}
 .nfm-tg-main-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
 .nfm-tg-main-grid>.nfm-card{order:1}
-.nfm-tg-left-column{order:2;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.nfm-tg-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:12px;margin-bottom:12px}
+.nfm-tg-settings-grid>.nfm-card,.nfm-tg-settings-grid>.nfm-tg-disclosure{height:100%;box-sizing:border-box}
 .nfm-tg-status-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}
 .nfm-tg-mode-choice{min-height:74px;border-radius:10px;background:var(--nfm-card2);box-shadow:none}
 .nfm-tg-mode-choice:has(input:checked){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tg-cyan) 55%,transparent)}
@@ -2188,12 +2189,12 @@ return view.extend({
  .nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}
 }
 @media(max-width:760px){
- .nfm-tg-left-column{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nfm-tg-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .nfm-tg-output-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:600px){
- .nfm-tg-left-column,.nfm-tg-status-grid,.nfm-tg-output-list{grid-template-columns:minmax(0,1fr)}
+ .nfm-tg-settings-grid,.nfm-tg-status-grid,.nfm-tg-output-list{grid-template-columns:minmax(0,1fr)}
  .nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}
  .nfm-tg-hero{background:var(--nfm-card);border-radius:12px}
  .nfm-tg-output-choice{min-height:56px}
@@ -2202,6 +2203,7 @@ return view.extend({
 @media(prefers-reduced-motion:reduce){.nfm-tg-page *{transition:none!important;animation:none!important}}` ]),
 			tgHero,
 			tgMainGrid,
+			tgSettingsGrid,
 			tgStatusGrid,
 			tgFooterStack
 		]);
