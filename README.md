@@ -223,7 +223,17 @@ apk add --allow-untrusted \
   ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-Для обновления такой APK-установки скачайте новый успешный artifact и выполните в каталоге с новыми файлами `apk add --allow-untrusted --upgrade` с теми же четырьмя шаблонами пакетов. Не используйте общий `apk upgrade` для обновления Nightfall.
+Для обновления такой APK-установки скачайте новый успешный artifact, скопируйте четыре новых APK на роутер, перейдите в каталог с файлами и выполните:
+
+~~~sh
+apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+Не используйте общий `apk upgrade` для обновления Nightfall.
 
 Для удаления APK-установки сначала сделайте резервную копию, переключите LuCI на Bootstrap и выполните `apk del` для четырёх пакетов; подробная команда приведена в [инструкции по APK](docs/apk-packages.md). Не запускайте `uninstall.sh` для APK-установки.
 
