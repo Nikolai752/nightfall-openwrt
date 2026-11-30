@@ -14,7 +14,9 @@
 
 Файл `.github/workflows/apk-build.yml` запускает официальный SDK OpenWrt 25.12.6 для `mediatek/filogic` — целевой платформы тестового Cudy WR3000U v1.
 
-Собираются четыре пакета:
+Собираются четыре пакета:SDK скачивается с проверкой SHA256. Для feeds `packages` и `luci` workflow использует официальный `feeds.buildinfo` от той же сборки OpenWrt 25.12.6 и проверяет его SHA256. Это фиксирует ревизии feeds и не позволяет случайно собрать SDK с несовместимым текущим HEAD.
+
+
 
 1. `luci-theme-nightfall`
 2. `luci-app-nightfall-monitor`
