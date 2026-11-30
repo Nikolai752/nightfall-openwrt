@@ -1,10 +1,12 @@
 ## v1.30.5 · Исправление доставки истории изменений в APK
 - [Исправлено] **Окно «Что нового» в APK-сборках**: актуальный `CHANGELOG.md` теперь находится в `htdocs/luci-static/nightfall/` и попадает в пакет темы через стандартную упаковку LuCI.
 - [Улучшено] **Синхронизация истории изменений**: релизная сборка обновляет копию в `htdocs` из корневого `CHANGELOG.md`, чтобы содержимое TAR.GZ и исходников для APK не расходилось.
+- [Благодарности] **@ntbowen** — за обнаружение проблемы с отсутствием `CHANGELOG.md` в APK-пакетах и предложение первоначального подхода к её решению (PR #222).
 
 ### English
 - [Fixed] **What's New dialog in APK builds**: the current `CHANGELOG.md` is now included in `htdocs/luci-static/nightfall/` and packaged with the theme through the standard LuCI packaging flow.
 - [Improved] **Changelog synchronization**: release builds refresh the `htdocs` copy from the root `CHANGELOG.md` so the TAR.GZ and APK source contents stay aligned.
+- [Credits] **@ntbowen** for identifying the missing `CHANGELOG.md` in APK packages and proposing the initial approach to solving it (PR #222).
 
 ## v1.30.4 · Отчёты Telegram и выравнивание интерфейса
 - [Исправлено] **Трафик в Telegram**: приложения объединяются по сервису и выводятся по убыванию; сумма включает входящий и исходящий трафик, маршруты показываются отдельными долями VPN / напрямую / неизвестно.
