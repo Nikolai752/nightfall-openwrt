@@ -86,8 +86,7 @@ chmod 700 "$TMP/curl-delivered"
 NF_CONF="$CONF_SYSTEM" NF_DIR="$TMP/delivery-dir" NF_CURL="$TMP/curl-delivered" \
   NF_TG_ROUTE_BIN="$TMP/no-route-helper" sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" test > "$TMP/delivered.json"
 grep -Fq '"ok":true' "$TMP/delivered.json" || { echo "FAIL: fake Telegram delivery should succeed"; exit 1; }
-grep -Eq '^[0-9]+ 1
- "$TMP/delivery-dir/tg-delivery.log" || { echo "FAIL: successful delivery was not recorded"; exit 1; }
+grep -Eq '^[0-9]+ 1$' $TMP/delivery-dir/tg-delivery.log" || { echo "FAIL: successful delivery was not recorded"; exit 1; }
 cat > "$TMP/curl-failed" <<'SH'
 #!/bin/sh
 cat >/dev/null
@@ -96,6 +95,5 @@ SH
 chmod 700 "$TMP/curl-failed"
 NF_CONF="$CONF_SYSTEM" NF_DIR="$TMP/delivery-dir" NF_CURL="$TMP/curl-failed" \
   NF_TG_ROUTE_BIN="$TMP/no-route-helper" sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" test > "$TMP/failed.json"
-grep -Eq '^[0-9]+ 0
- "$TMP/delivery-dir/tg-delivery.log" || { echo "FAIL: failed delivery was not recorded"; exit 1; }
+grep -Eq '^[0-9]+ 0$' $TMP/delivery-dir/tg-delivery.log" || { echo "FAIL: failed delivery was not recorded"; exit 1; }
 echo "OK: Telegram health telemetry success/failure/route/history"
