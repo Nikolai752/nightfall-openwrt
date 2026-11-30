@@ -164,7 +164,7 @@ APK 是 OpenWrt 25.12+ 的一种额外安装方式，但目前仅支持手动测
 
 1. 打开 [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml)。
 2. 选择状态为成功的运行，下载 artifact：`nightfall-apk-openwrt-25.12.6-mediatek-filogic`。
-3. 在电脑上解压 ZIP，并检查 `SHA256SUMS`。
+3. 在电脑上解压 ZIP，并执行 `sha256sum -c SHA256SUMS`。
 4. 将 APK 文件复制到一台全新的测试路由器：
 
 ~~~sh
@@ -174,12 +174,18 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-更新此 APK 安装时，请下载新的成功构建 artifact，并在存放新文件的目录中执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。
+更新此 APK 安装时，请下载新的成功构建 artifact，并在存放新文件的目录中使用相同的四个软件包路径执行 `apk add --allow-untrusted --upgrade`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。
 
-完整步骤、校验、卸载方法及迁移限制请参阅 [APK 安装指南](docs/apk-packages.md) 和 [TAR.GZ 到 APK 迁移计划](docs/apk-migration.md)。
+卸载 APK 安装前，请先备份并将 LuCI 切换到 Bootstrap，然后对这四个软件包执行 `apk del`。完整命令见 [APK 安装指南](docs/apk-packages.zh-CN.md)。APK 安装不要使用 `uninstall.sh`。
+
+完整安装、校验、卸载步骤以及迁移限制请参阅 [APK 安装指南](docs/apk-packages.zh-CN.md) 和 [TAR.GZ 到 APK 迁移计划](docs/apk-migration.zh-CN.md)。
 
 ## 更新
 
@@ -238,9 +244,10 @@ uci commit luci
 
 - `luci-theme-nightfall/`：主题 CSS、JavaScript 和模板。
 - `luci-app-nightfall-monitor/`：资源监视器、历史采集器、应用流量统计、Telegram 机器人、更新程序、菜单和访问权限。
-- `CHANGELOG.md`：版本更新记录（更新后显示）。
+- `CHANGELOG.md`：版本更新记录；`FAQ.zh-CN.md`：常见问题；`docs/backup-restore.md`：备份说明；`docs/apk-packages.zh-CN.md` 和 `docs/apk-migration.zh-CN.md`：APK 测试安装及迁移计划。
 - `install-update.sh`（安装和更新）、`install.sh`（包装脚本）、`uninstall.sh`：安装、更新和卸载。
 - `build-release.sh`：生成 `dist/nightfall-root.tar.gz`。
+- `.github/workflows/apk-build.yml` 和 `tools/build-apk-sdk.sh`：使用 OpenWrt SDK 构建实验性 APK（目前不发布 feed）。
 
 ## 发布新版本
 
