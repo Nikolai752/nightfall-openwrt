@@ -1,3 +1,12 @@
+## v1.30.6 · Исправление учёта трафика устройств
+- [Исправлено] **Источник conntrack в сборщике мониторинга**: данные соединений теперь явно передаются на вход AWK. Исправлена ситуация, когда фоновый сборщик читал пустой stdin и не обновлял статистику устройств и приложений.
+- [Тесты] **Регрессия учёта устройств**: проверяется production-функция `do_devices()` на нескольких LAN-клиентах, маршрутах Direct/VPN, большой таблице conntrack (свыше 45 000 строк), а также на исключении LAN↔LAN и адресов роутера.
+
+### English
+## v1.30.6 · Device traffic accounting fix
+- [Fixed] **Conntrack input in the monitor collector**: conntrack data is now explicitly passed to AWK. This fixes the case where the background collector read an empty stdin and failed to update device and application statistics.
+- [Tests] **Device accounting regression coverage**: exercise the production `do_devices()` function with multiple LAN clients, Direct/VPN routes, a large conntrack table (over 45,000 lines), and exclusions for LAN↔LAN traffic and router addresses.
+
 ## v1.30.5 · Исправление доставки истории изменений в APK
 - [Исправлено] **Окно «Что нового» в APK-сборках**: актуальный `CHANGELOG.md` теперь находится в `htdocs/luci-static/nightfall/` и попадает в пакет темы через стандартную упаковку LuCI.
 - [Улучшено] **Синхронизация истории изменений**: релизная сборка обновляет копию в `htdocs` из корневого `CHANGELOG.md`, чтобы содержимое TAR.GZ и исходников для APK не расходилось.
