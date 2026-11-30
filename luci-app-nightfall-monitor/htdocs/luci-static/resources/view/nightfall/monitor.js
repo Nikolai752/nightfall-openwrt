@@ -1988,6 +1988,24 @@ return view.extend({
 		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgRouteCard ]);
 		const tgSettingsGrid = E('div', { class: 'nfm-tg-settings-grid' }, [ tgConnectionCard, tgNotifyDisclosure ]);
 		const tgStatusGrid = E('div', { class: 'nfm-tg-status-grid' }, [ tgIntegrationCard, tgApiCard, tgRouteStatusCard ]);
+		const tgHealthApi = E('b', {}, '—'), tgHealthLatency = E('b', {}, '—');
+		const tgHealthBot = E('b', {}, _('Нет данных')), tgHealthRoute = E('b', {}, _('Нет данных'));
+		const tgHealthAvailability = E('b', {}, '—'), tgHealthUpdated = E('span', {}, _('Проверка ещё не выполнялась'));
+		const tgHealthEvents = E('div', { class: 'nfm-tg-health-events' }, E('div', { class: 'nfm-empty' }, _('История появится после первой проверки.')));
+		const tgHealthChart = chart({ height: 138, series: [
+			{ key: 'latency', cls: 'c-down', fill: .14, gaps: true, label: _('Telegram API'), fmt: v => nf0.format(v) + _(' мс') }
+		], fmtLeft: v => nf0.format(v) + _(' мс'), fmtRight: () => '' });
+		const tgHealthCard = card(_('Мониторинг Telegram · история проверок'), E('div', { class: 'nfm-tg-health' }, [
+			E('div', { class: 'nfm-tg-health-metrics' }, [
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Доступность API')), tgHealthApi ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Средний отклик')), tgHealthLatency ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Процесс бота')), tgHealthBot ]),
+				E('div', { class: 'nfm-tg-health-metric' }, [ E('span', {}, _('Маршрут VPN')), tgHealthRoute ])
+			]),
+			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), tgHealthChart.el ]),
+			E('div', { class: 'nfm-tg-health-events-wrap' }, [ E('b', {}, _('Последние проверки')), tgHealthEvents ]),
+			E('div', { class: 'nfm-note-s' }, _('Показатели накапливаются, пока открыт раздел TG Bot. Проверка API использует getMe и не отправляет сообщения в чат. История хранится в /tmp и очищается при перезагрузке роутера.'))
+		]));
 		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid' }, [ tgBotDisclosure ]);
 		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
 			E('div', {}, [ E('b', {}, _('Настройки бота')), E('div', { class: 'nfm-note-s' }, _('Сохраняет токен, Chat ID и параметры уведомлений. Маршрут VPN применяется отдельно.')) ]),
@@ -2243,11 +2261,30 @@ return view.extend({
 @media(max-width:1100px){.nfm-tg-output-workspace{grid-template-columns:minmax(0,1fr) minmax(220px,.8fr)}.nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}}
 @media(max-width:760px){.nfm-tg-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.nfm-tg-master{grid-column:1/-1}.nfm-tg-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-output-workspace{grid-template-columns:minmax(0,1fr)}.nfm-tg-output-list{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}.nfm-tg-output-detail-panel{min-height:190px}.nfm-tg-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.nfm-tg-hero{grid-template-columns:minmax(0,1fr);gap:11px;padding:13px}.nfm-tg-master{grid-column:auto;width:100%;justify-content:space-between}.nfm-tg-settings-grid,.nfm-tg-status-grid,.nfm-tg-output-list{grid-template-columns:minmax(0,1fr)}.nfm-tg-output-detail-panel{min-height:0}.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}.nfm-tg-route-actions{display:grid;grid-template-columns:minmax(0,1fr)}.nfm-tg-route-actions .nfm-act{width:100%;margin:0}}
-@media(prefers-reduced-motion:reduce){.nfm-tg-page *{transition:none!important;animation:none!important}}` ]),
+@media(prefers-reduced-motion:reduce){.nfm-tg-page *{transition:none!important;animation:none!important}}
+.nfm-tg-health{display:grid;gap:13px;min-width:0}
+.nfm-tg-health-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.nfm-tg-health-metric{display:grid;gap:5px;min-width:0;padding:11px 12px;border:1px solid var(--nfm-border);border-radius:11px;background:var(--nfm-card2)}
+.nfm-tg-health-metric span{font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-health-metric b{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nfm-tg-health-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px}
+.nfm-tg-health-heading span{font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-health-chart{padding:12px;border:1px solid var(--nfm-border);border-radius:12px;background:var(--nfm-card2);min-width:0}
+.nfm-tg-health-chart .nfm-chart{height:auto;--h:150px;margin-top:8px}
+.nfm-tg-health-events-wrap{display:grid;gap:8px}
+.nfm-tg-health-events{display:grid;gap:5px}
+.nfm-tg-health-event{display:grid;grid-template-columns:10px 65px minmax(0,1fr) auto;gap:9px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--nfm-border);font-size:11px}
+.nfm-tg-health-event time,.nfm-tg-health-event small{color:var(--nfm-dim);font-size:10px}
+.nfm-tg-health-dot{font-size:9px;color:#20b978}
+.nfm-tg-health-event.is-bad .nfm-tg-health-dot{color:#dc5656}
+@media(max-width:760px){.nfm-tg-health-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-health-event{grid-template-columns:10px 58px minmax(0,1fr)}.nfm-tg-health-event small{grid-column:3}}
+@media(max-width:420px){.nfm-tg-health-metric b{font-size:15px}.nfm-tg-health-event{gap:6px;padding:7px 4px}}
+` ]),
 			tgHero,
 			tgMainGrid,
 			tgSettingsGrid,
 			tgStatusGrid,
+			tgHealthCard,
 			tgFooterStack
 		]);
 
@@ -3732,6 +3769,57 @@ return view.extend({
 			}).catch(() => false);
 		}
 
+
+		function renderTelegramHealth(data) {
+			if (!data || !data.ok) {
+				tgHealthApi.textContent = _('Нет данных');
+				tgHealthLatency.textContent = '—';
+				tgHealthBot.textContent = _('Нет данных');
+				tgHealthRoute.textContent = _('Нет данных');
+				tgHealthAvailability.textContent = '—';
+				tgHealthEvents.replaceChildren(E('div', { class: 'nfm-empty' }, data && data.error ? data.error : _('Проверка ещё не выполнялась.')));
+				return;
+			}
+			const rows = Array.isArray(data.history) ? data.history.filter(row => Array.isArray(row) && row.length >= 5) : [];
+			const good = rows.filter(row => Number(row[2]) === 1);
+			const latency = good.map(row => Number(row[1])).filter(value => Number.isFinite(value) && value >= 0);
+			const avg = latency.length ? latency.reduce((a, b) => a + b, 0) / latency.length : null;
+			const availability = rows.length ? good.length / rows.length * 100 : null;
+			tgHealthApi.textContent = availability == null ? _('Нет данных') : nf1.format(availability) + '%';
+			tgHealthLatency.textContent = avg == null ? '—' : nf0.format(avg) + _(' мс');
+			tgHealthBot.textContent = data.bot_running === true ? _('Запущен') : _('Не обнаружен');
+			tgHealthRoute.textContent = data.route_ok === true ? _('Подтверждён') : data.route_ok === false ? _('Не подтверждён') : _('Не применяется');
+			tgHealthAvailability.classList.toggle('is-good', data.api_ok === true);
+			tgHealthAvailability.classList.toggle('is-bad', data.api_ok === false);
+			tgHealthUpdated.textContent = data.checked_at ? _('Обновлено ') + new Date(data.checked_at * 1000).toLocaleTimeString() : _('Нет времени проверки');
+			const times = rows.map(row => Number(row[0]));
+			const values = rows.map(row => Number(row[1]) >= 0 && Number(row[2]) === 1 ? Number(row[1]) : null);
+			tgHealthChart.el.hidden = times.length < 2;
+			if (times.length >= 2) tgHealthChart.update(times, { latency: values }, { left: niceCeil(Math.max(50, ...values.filter(v => v != null))) }, { win: 86400, end: Number(data.checked_at) || Math.floor(Date.now() / 1000) });
+			const recent = rows.slice(-8).reverse();
+			tgHealthEvents.replaceChildren(...(recent.length ? recent.map(row => {
+				const ok = Number(row[2]) === 1;
+				const stamp = new Date(Number(row[0]) * 1000).toLocaleTimeString();
+				const route = Number(row[4]) === 1 ? _('VPN подтверждён') : Number(row[4]) === 0 ? _('VPN не подтверждён') : _('системный/прокси');
+				return E('div', { class: 'nfm-tg-health-event ' + (ok ? 'is-good' : 'is-bad') }, [
+					E('span', { class: 'nfm-tg-health-dot' }, ok ? '●' : '●'),
+					E('time', {}, stamp),
+					E('span', {}, ok ? _('API доступен') + (Number(row[1]) >= 0 ? ' · ' + row[1] + _(' мс') : '') : _('Ошибка API')),
+					E('small', {}, route)
+				]);
+			}) : [ E('div', { class: 'nfm-empty' }, _('История появится после первой проверки.')) ]));
+		}
+		function loadTelegramHealth() {
+			return fs.exec('/usr/libexec/nightfall-telegram-health', [ 'check' ]).then(res => {
+				let data = null;
+				try { data = JSON.parse(res.stdout || '{}'); } catch (e) {}
+				S.tgHealth = data;
+				renderTelegramHealth(data);
+			}).catch(err => {
+				renderTelegramHealth({ ok: false, error: (err && err.message) || _('Не удалось выполнить проверку') });
+			});
+		}
+
 		function due(key, sec) {
 			const n = Date.now();
 			if (n - (S.at[key] || 0) < sec * 1000 - 300) return false;
@@ -3744,6 +3832,7 @@ return view.extend({
 			if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
 			if (onTab('net', 'devs', 'overview', 'wifi') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); }));
 			if (due('mode', 60)) jobs.push(callHistory([ 'mode' ]).then(setMode));
+			if (S.tab === 'tg' && due('tgHealth', 60)) jobs.push(loadTelegramHealth());
 			if (onTab('hist', 'log', 'tg') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', S.tab === 'tg' ? 'fine' : RANGES[S.range][0] ]).then(r => { S.hist = r; if (S.tab === 'tg') renderTelegram(); }));
 			if (S.tab === 'hist' && due('tr', 300)) jobs.push(callHistory([ 'traffic' ]).then(r => { S.tr = r; }));
 			if (S.tab === 'hist' && due('day', 60)) jobs.push(Promise.all([ callHistory([ 'series', 'coarse' ]), callHistory([ 'devices' ]) ]).then(r => { S.day = { h: r[0], d: r[1] }; }));
