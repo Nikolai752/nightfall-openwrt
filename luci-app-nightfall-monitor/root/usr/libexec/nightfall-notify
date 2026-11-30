@@ -164,7 +164,7 @@ api() {
 	[ "$rc" -eq 0 ] || api_ok=0
 	api_log "$m" "$elapsed" "$api_ok"
 	printf '%s\\n' "$response"
-	return 0
+	return "$rc"
 }
 
 delivery_record() {
