@@ -206,7 +206,7 @@ APK — дополнительный способ установки для Open
 
 1. Откройте [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml).
 2. Выберите успешный запуск и скачайте artifact `nightfall-apk-openwrt-25.12.6-mediatek-filogic`.
-3. Распакуйте ZIP на компьютере и проверьте `SHA256SUMS`.
+3. Распакуйте ZIP на компьютере и выполните `sha256sum -c SHA256SUMS`.
 4. Скопируйте APK на чистый тестовый роутер:
 
 ~~~sh
@@ -216,10 +216,16 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-Для обновления такой APK-установки скачайте новый успешный artifact и выполните `apk add --allow-untrusted --upgrade ./*.apk` в каталоге с новыми файлами. Не используйте общий `apk upgrade` для обновления Nightfall.
+Для обновления такой APK-установки скачайте новый успешный artifact и выполните в каталоге с новыми файлами `apk add --allow-untrusted --upgrade` с теми же четырьмя шаблонами пакетов. Не используйте общий `apk upgrade` для обновления Nightfall.
+
+Для удаления APK-установки сначала сделайте резервную копию, переключите LuCI на Bootstrap и выполните `apk del` для четырёх пакетов; подробная команда приведена в [инструкции по APK](docs/apk-packages.md). Не запускайте `uninstall.sh` для APK-установки.
 
 Подробные шаги, проверка установки, удаление и ограничения миграции: [инструкция по APK](docs/apk-packages.md). [План перехода TAR.GZ → APK](docs/apk-migration.md).
 
@@ -279,9 +285,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 - `luci-theme-nightfall/` — тема: CSS, JS, шаблоны.
 - `luci-app-nightfall-monitor/` — монитор, сборщик истории, учёт по приложениям, бот Telegram, обновление, меню, права доступа.
-- `CHANGELOG.md` — история изменений (окно «Что нового» после обновления); `FAQ.md` — ответы на частые вопросы; `docs/backup-restore.md` — подробная инструкция по резервным копиям.
+- `CHANGELOG.md` — история изменений; `FAQ.md` — частые вопросы; `docs/backup-restore.md` — резервные копии; `docs/apk-packages.md` и `docs/apk-migration.md` — тестовая APK-установка и план миграции.
 - `install-update.sh` (установка и обновление), `install.sh` (обёртка), `uninstall.sh` — установка, обновление, удаление.
 - `build-release.sh` — собирает `dist/nightfall-root.tar.gz`.
+- `.github/workflows/apk-build.yml` и `tools/build-apk-sdk.sh` — тестовая сборка APK через OpenWrt SDK (пока без публикации feed).
 
 ## Выпуск версии
 
