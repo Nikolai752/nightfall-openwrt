@@ -49,12 +49,20 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
+更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.zh-CN.md)。
 
-如果 Nightfall 已通过 TAR.GZ 安装，请继续使用上面的 TAR.GZ 更新命令。TAR.GZ 到 APK 的迁移工具尚未实现。
+如果 Nightfall 已通过 TAR.GZ 安装，请继续使用现有的签名更新程序：`wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`。请勿在 TAR.GZ 安装上运行 APK 命令；TAR.GZ 到 APK 的迁移工具尚未实现。
 
 ### 如何启用简体中文界面？
 Nightfall v1.30.1 将主题和资源监视器的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。
