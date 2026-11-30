@@ -12,10 +12,24 @@ if [ -z "${NF_TG_HEALTH_LOG:-}" ]; then
   PERSIST=$(cfg PERSIST_DIR)
   if [ -n "$PERSIST" ] && [ -d "$PERSIST" ] && [ -w "$PERSIST" ]; then LOG="$PERSIST/tg-health.log"; fi
 fi
+LOG_DIR=${LOG%/*}
+DELIVERY_LOG=${NF_TG_DELIVERY_LOG:-$LOG_DIR/tg-delivery.log}
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime 2>/dev/null; }
 read_last() { [ -r "$LOG" ] && tail -n 1 "$LOG"; }
+delivery_summary() {
+  cutoff=$(($(date +%s) - 86400))
+  if [ -r "$DELIVERY_LOG" ]; then
+    awk -v c="$cutoff" '$1 >= c { if ($2 == 1) s++; else if ($2 == 0) f++ }
+      END { total=s+f; if (total) printf "%d %d %.1f", s, f, 100*s/total; else printf "0 0 null" }' "$DELIVERY_LOG"
+  else
+    printf '0 0 null'
+  fi
+}
 emit_status() {
+  delivery=$(delivery_summary)
+  set -- $delivery
+  sent=${1:-0}; failed=${2:-0}; delivery_rate=${3:-null}
   line=$(read_last)
   if [ -n "$line" ]; then
     set -- $line
@@ -24,9 +38,9 @@ emit_status() {
     route_json=null
     case "${5:--1}" in 1) route_json=true ;; 0) route_json=false ;; esac
     error=$(printf '%s' "${6:-}" | tr '_' ' ')
-    printf '{"ok":true,"checked_at":%s,"latency_ms":%s,"api_ok":%s,"bot_running":%s,"route_ok":%s,"error":"%s","history":' "$1" "$2" "$api_bool" "$bot_bool" "$route_json" "$(esc "$error")"
+    printf '{"ok":true,"checked_at":%s,"latency_ms":%s,"api_ok":%s,"bot_running":%s,"route_ok":%s,"error":"%s","messages_sent_24h":%s,"messages_failed_24h":%s,"delivery_rate":%s,"history":' "$1" "$2" "$api_bool" "$bot_bool" "$route_json" "$(esc "$error")" "$sent" "$failed" "$delivery_rate"
   else
-    printf '{"ok":false,"checked_at":0,"latency_ms":-1,"api_ok":false,"bot_running":false,"route_ok":null,"error":"Проверка ещё не выполнялась","history":'
+    printf '{"ok":false,"checked_at":0,"latency_ms":-1,"api_ok":false,"bot_running":false,"route_ok":null,"error":"Проверка ещё не выполнялась","messages_sent_24h":%s,"messages_failed_24h":%s,"delivery_rate":%s,"history":' "$sent" "$failed" "$delivery_rate"
   fi
   printf '['
   if [ -r "$LOG" ]; then
