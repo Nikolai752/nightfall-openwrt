@@ -56,11 +56,17 @@ apk add --allow-untrusted \
   ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-To update this test APK installation, use a new successful artifact and run `apk add --allow-untrusted --upgrade \
+To update this test APK installation, download a new successful artifact, change to the directory containing its four APK files, and run:
+
+~~~sh
+apk add --allow-untrusted --upgrade \
   ./luci-theme-nightfall-*.apk \
   ./luci-app-nightfall-monitor-*.apk \
   ./luci-i18n-nightfall-zh-cn-*.apk \
-  ./luci-i18n-nightfall-monitor-zh-cn-*.apk`. Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
+~~~
+
+Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
 
 If Nightfall is already installed from TAR.GZ, keep using the normal signed updater: `wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`. Do not run APK commands over a TAR.GZ installation; the TAR.GZ-to-APK migration tool has not been implemented.
 
