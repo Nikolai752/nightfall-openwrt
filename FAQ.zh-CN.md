@@ -25,6 +25,14 @@
 
 ### 如何安装或更新主题？
 
+最简单的方法是在主题中点击**“有新版本可用”**按钮（安装前会检查归档文件的 SHA-256 校验和及签名；发生错误时会恢复之前的文件）。也可以通过 SSH 在路由器命令行中执行：
+
+~~~sh
+wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
+~~~
+
+脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和样式**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
+
 ### 如何尝试 APK 安装？
 
 这仅适用于**全新安装的 OpenWrt 25.12+（使用 APK v3）测试系统**。目前还没有公开 APK 仓库，也没有自动 APK 更新器。请勿将 APK 安装到此前通过 TAR.GZ 安装的 Nightfall 上。
@@ -47,14 +55,6 @@ apk add --allow-untrusted ./*.apk
 更新此测试 APK 安装时，请下载新的成功构建 artifact，并执行 `apk add --allow-untrusted --upgrade ./*.apk`。不要为了更新 Nightfall 而运行全系统的 `apk upgrade`。完整安装、校验和卸载步骤请参阅 [APK 指南](docs/apk-packages.md)。
 
 如果 Nightfall 已通过 TAR.GZ 安装，请继续使用上面的 TAR.GZ 更新命令。TAR.GZ 到 APK 的迁移工具尚未实现。
-
-最简单的方法是在主题中点击**“有新版本可用”**按钮（安装前会检查归档文件的 SHA-256 校验和及签名；发生错误时会恢复之前的文件）。也可以通过 SSH 在路由器命令行中执行：
-
-~~~sh
-wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
-~~~
-
-脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和样式**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
 
 ### 如何启用简体中文界面？
 Nightfall v1.30.1 将主题和资源监视器的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。
