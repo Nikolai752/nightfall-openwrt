@@ -108,39 +108,63 @@ grant_api_files() {
 	return 0
 }
 
+api_log() {
+	# Metadata only: never log token, chat ID, curl arguments or response body.
+	method=$(printf '%s' "$1" | sed 's/[^A-Za-z0-9_-]/_/g' | cut -c1-40)
+	source=${NF_TG_API_SOURCE:-other}
+	case "$source" in health|bot|other) ;; *) source=other ;; esac
+	log_dir=$DIR
+	persist=$(cfg PERSIST_DIR)
+	[ -n "$persist" ] && [ -d "$persist" ] && [ -w "$persist" ] && log_dir=$persist
+	mkdir -p "$log_dir" 2>/dev/null || return 0
+	printf '%s %s %s %s %s\\n' "$(date +%s)" "$source" "$method" "$2" "$3" >> "$log_dir/tg-api-calls.log"
+	chmod 600 "$log_dir/tg-api-calls.log" 2>/dev/null
+}
+
+monotonic_ms() {
+	awk '{ printf "%d", $1 * 1000 }' /proc/uptime 2>/dev/null
+}
+
 api() {
 	m=$1; shift
 	if ! route_prepare; then
-		printf '{"ok":false,"description":"%s"}\n' "$(json_escape "$TG_ROUTE_ERROR")"
+		printf '{"ok":false,"description":"%s"}\\n' "$(json_escape "$TG_ROUTE_ERROR")"
 		return 0
 	fi
 	CURL_BIN=$(command -v "$CURL" 2>/dev/null)
 	[ -n "$CURL_BIN" ] || { echo '{"ok":false,"description":"не найден curl (apk add curl)"}'; return 0; }
 	grant_api_files "$@" || {
-		printf '{"ok":false,"description":"%s"}\n' "$(json_escape "$TG_ROUTE_ERROR")"
+		printf '{"ok":false,"description":"%s"}\\n' "$(json_escape "$TG_ROUTE_ERROR")"
 		return 0
 	}
 	# Token and proxy credentials remain on curl's stdin, never in argv.
+	started=$(monotonic_ms); [ -n "$started" ] || started=0
 	if [ "$TG_USE_UID" = 1 ]; then
-		{ printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TOKEN" "$m"
-		  # Keep Telegram hostname resolution inside the same VPN-only UID route.
-		  # The DoH bootstrap IP avoids a resolver request via the router's WAN.
-		  printf 'doh-url = "https://cloudflare-dns.com/dns-query"\n'
-		  printf 'resolve = "cloudflare-dns.com:443:1.1.1.1"\n'; } |
-			su -s /bin/sh -c 'exec "$@"' "$TG_USER" -- sh "$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
+		response=$(
+			{ printf 'url = "https://api.telegram.org/bot%s/%s"\\n' "$TOKEN" "$m"
+			  # Keep Telegram hostname resolution inside the same VPN-only UID route.
+			  # The DoH bootstrap IP avoids a resolver request via the router's WAN.
+			  printf 'doh-url = "https://cloudflare-dns.com/dns-query"\\n'
+			  printf 'resolve = "cloudflare-dns.com:443:1.1.1.1"\\n'; } |
+				su -s /bin/sh -c 'exec "$@"' "$TG_USER" -- sh "$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
+		)
 	else
-		{ printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TOKEN" "$m"
-		  [ -n "$PROXY" ] && printf 'proxy = "%s"\n' "$PROXY"
-		  [ -n "$IFACE" ] && printf 'interface = "%s"\n' "$IFACE"; } |
-			"$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
+		response=$(
+			{ printf 'url = "https://api.telegram.org/bot%s/%s"\\n' "$TOKEN" "$m"
+			  [ -n "$PROXY" ] && printf 'proxy = "%s"\\n' "$PROXY"
+			  [ -n "$IFACE" ] && printf 'interface = "%s"\\n' "$IFACE"; } |
+				"$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
+		)
 	fi
-}
-
-explain() {  # разбор ответа Telegram: печатает текст ошибки
-	d=$(printf '%s' "$1" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p' | head -n 1)
-	[ -n "$d" ] || d=$(printf '%s' "$1" | head -c 160 | tr -d '"\\\n')
-	[ -n "$d" ] || d="нет ответа от api.telegram.org (проверьте доступ или укажите прокси)"
-	printf '%s' "$d"
+	rc=$?
+	ended=$(monotonic_ms); [ -n "$ended" ] || ended=$started
+	elapsed=$((ended - started)); [ "$elapsed" -ge 0 ] || elapsed=0
+	api_ok=0
+	case "$response" in *'"ok":true'*) api_ok=1 ;; esac
+	[ "$rc" -eq 0 ] || api_ok=0
+	api_log "$m" "$elapsed" "$api_ok"
+	printf '%s\\n' "$response"
+	return 0
 }
 
 delivery_record() {
