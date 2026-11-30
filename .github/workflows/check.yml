@@ -3,7 +3,7 @@ name: check
 on:
   pull_request:
   push:
-    branches: [main, test/router-issues-bundle-v1.30.1-alpha.1, test/combined-v1.30.2-alpha.1-issues-211-200-83-telegram]
+    branches: [main, test/router-issues-bundle-v1.30.1-alpha.1, test/combined-v1.30.2-alpha.1-issues-211-200-83-telegram, test/tg-bot-layout-polish]
   workflow_call:
 
 jobs:
