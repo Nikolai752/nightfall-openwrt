@@ -51,7 +51,7 @@ const EXEC = (cmd, args) => {
 	}
 	if (n === 'nightfall-telegram-health') {
 		const now = Math.floor(Date.now() / 1000);
-		return JSON.stringify({ ok: true, checked_at: now, latency_ms: 38, api_ok: true, bot_running: true, route_ok: true, error: '', history: [
+		return JSON.stringify({ ok: true, checked_at: now, latency_ms: 38, api_ok: true, bot_running: true, route_ok: true, error: '', messages_sent_24h: 186, messages_failed_24h: 2, delivery_rate: 98.9, history: [
 			[now - 180, 41, 1, 1, 1], [now - 120, 36, 1, 1, 1], [now - 60, 38, 1, 1, 1], [now, 38, 1, 1, 1]
 		] });
 	}
@@ -317,7 +317,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					bad(vn + ': отсутствует панель мониторинга Telegram API');
 				await p.waitForFunction(() => (document.querySelector('.nfm-tg-health')?.textContent || '').includes('Запущен'), { timeout: 10000 }).catch(() => {});
 				const health = await p.locator('.nfm-tg-health').textContent();
-				if (!health.includes('100,0%') || !health.includes('Запущен'))
+				if (!health.includes('100,0%') || !health.includes('Запущен') || !health.includes('186') || !health.includes('2'))
 					bad(vn + ': реальные тестовые данные health-monitor не отобразились: ' + health.slice(0, 240));
 				const outputList = p.locator('.nfm-tg-output-list');
 				const layout = await p.evaluate(() => ({
