@@ -1,6 +1,6 @@
 #!/bin/sh
 # Isolated tests for Telegram health telemetry; no router or Telegram account required.
-set -eux
+set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
@@ -122,7 +122,9 @@ cat >/dev/null
 echo '{"ok":false,"description":"timeout"}'
 SH
 chmod 700 "$TMP/curl-failed"
-NF_CONF="$CONF_SYSTEM" NF_DIR="$TMP/delivery-dir" NF_CURL="$TMP/curl-failed" \
-  NF_TG_ROUTE_BIN="$TMP/no-route-helper" sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" test > "$TMP/failed.json"
+if NF_CONF="$CONF_SYSTEM" NF_DIR="$TMP/delivery-dir" NF_CURL="$TMP/curl-failed" \
+  NF_TG_ROUTE_BIN="$TMP/no-route-helper" sh "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-notify" test > "$TMP/failed.json"; then
+  echo "FAIL: fake Telegram delivery should fail"; exit 1
+fi
 grep -Eq '^[0-9]+ 0$' "$TMP/delivery-dir/tg-delivery.log" || { echo "FAIL: failed delivery was not recorded"; exit 1; }
 echo "OK: Telegram health telemetry and delivery analytics"
