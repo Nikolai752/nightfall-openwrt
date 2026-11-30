@@ -10,7 +10,7 @@
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
-> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installing v1.30.1; installation registers `zh_cn` but does not change the selected language automatically.
+> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
 ## Screenshots
 
@@ -186,7 +186,7 @@ APK is an additional installation method for OpenWrt 25.12+, but it is currently
 
 1. Open [Actions → OpenWrt APK package build](https://github.com/Nikolai752/nightfall-openwrt/actions/workflows/apk-build.yml).
 2. Select a successful run and download the `nightfall-apk-openwrt-25.12.6-mediatek-filogic` artifact.
-3. Extract the ZIP on your computer and verify `SHA256SUMS`.
+3. Extract the ZIP on your computer and run `sha256sum -c SHA256SUMS`.
 4. Copy the APK files to a clean test router:
 
 ~~~sh
@@ -196,10 +196,16 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-To update this APK installation, download a new successful artifact and run `apk add --allow-untrusted --upgrade ./*.apk` from the directory containing the new files. Do not use a system-wide `apk upgrade` to update Nightfall.
+To update this APK installation, download a new successful artifact and run `apk add --allow-untrusted --upgrade` with the same four package patterns from the directory containing the new files. Do not use a system-wide `apk upgrade` to update Nightfall.
+
+To remove an APK installation, make a backup first, switch LuCI to Bootstrap, then use `apk del` for the four packages; the full command is in the [APK guide](docs/apk-packages.en.md). Do not run `uninstall.sh` for an APK installation.
 
 For full steps, verification, removal and migration restrictions, see the [APK guide](docs/apk-packages.en.md) and the [TAR.GZ-to-APK migration plan](docs/apk-migration.en.md).
 
@@ -256,9 +262,10 @@ If you installed the theme on another router, please tell us in [Issues](https:/
 
 - `luci-theme-nightfall/`: the theme (CSS, JS, templates).
 - `luci-app-nightfall-monitor/`: the monitor, history collector, per-application accounting, Telegram bot, updater, menu and access rights.
-- `CHANGELOG.md` — release notes (shown after an update).
+- `CHANGELOG.md` — release notes (shown after an update); `FAQ.en.md` — common issues; `docs/backup-restore.md` — backup guide; `docs/apk-packages.en.md` and `docs/apk-migration.en.md` — test APK install and migration plan.
 - `install-update.sh` (install and update), `install.sh` (wrapper), `uninstall.sh`: install, update, uninstall.
 - `build-release.sh`: builds `dist/nightfall-root.tar.gz`.
+- `.github/workflows/apk-build.yml` and `tools/build-apk-sdk.sh`: experimental APK build with the OpenWrt SDK (no feed publication yet).
 
 ## Making a release
 
