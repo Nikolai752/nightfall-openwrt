@@ -49,12 +49,20 @@ ssh root@192.168.1.1
 cd /tmp/nightfall-apk
 sha256sum -c SHA256SUMS
 apk update
-apk add --allow-untrusted ./*.apk
+apk add --allow-untrusted \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk
 ~~~
 
-To update this test APK installation, use a new successful artifact and run `apk add --allow-untrusted --upgrade ./*.apk`. Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
+To update this test APK installation, use a new successful artifact and run `apk add --allow-untrusted --upgrade \
+  ./luci-theme-nightfall-*.apk \
+  ./luci-app-nightfall-monitor-*.apk \
+  ./luci-i18n-nightfall-zh-cn-*.apk \
+  ./luci-i18n-nightfall-monitor-zh-cn-*.apk`. Do not run a general `apk upgrade` for Nightfall. Full install, verification and removal instructions are in the [APK guide](docs/apk-packages.en.md).
 
-If Nightfall is already installed from TAR.GZ, keep updating it with the command above. The TAR.GZ-to-APK migration tool has not been implemented.
+If Nightfall is already installed from TAR.GZ, keep using the normal signed updater: `wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh`. Do not run APK commands over a TAR.GZ installation; the TAR.GZ-to-APK migration tool has not been implemented.
 
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
