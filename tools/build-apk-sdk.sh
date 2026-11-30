@@ -19,12 +19,25 @@ die() {
 command -v make >/dev/null 2>&1 || die "make is required."
 command -v find >/dev/null 2>&1 || die "find is required."
 
-echo "== Prepare LuCI feed =="
+echo "== Prepare OpenWrt base and LuCI feeds =="
 cd "$SDK_DIR"
-./scripts/feeds update packages luci
+
+# The release feeds.buildinfo lists external feeds only. The SDK does not
+# provide a pinned base feed entry, but LuCI build dependencies such as
+# ucode, Lua and libnl-tiny are sourced from OpenWrt's base feed.
+# Pin base to the exact OpenWrt 25.12.6 source tag used for this SDK.
+BASE_FEED_REV="64900e756efa667774214f9c6b17c113222e01f7"
+if ! grep -qE '^src-git(-full)?[[:space:]]+base[[:space:]]' feeds.conf; then
+	printf '%s\n' "src-git base https://git.openwrt.org/openwrt/openwrt.git^$BASE_FEED_REV" >> feeds.conf
+fi
+
+./scripts/feeds update base packages luci
+./scripts/feeds install -a -p base
 ./scripts/feeds install -a -p packages
 ./scripts/feeds install -a -p luci
+
 [ -f feeds/luci/luci.mk ] || die "LuCI feed did not provide feeds/luci/luci.mk."
+[ -f package/feeds/base/utils/ucode/Makefile ] || die "Pinned OpenWrt base feed did not provide the ucode package."
 
 echo "== Copy Nightfall package sources =="
 rm -rf package/luci-theme-nightfall package/luci-app-nightfall-monitor
