@@ -53,7 +53,7 @@ check)
   mode=$(cfg TG_ROUTE_MODE)
   if [ "$mode" = vpn ] || [ -n "$(cfg TG_ROUTE_OUTPUT)" ]; then
     route_status=$("$ROUTE" status 2>/dev/null)
-    case "$route_status" in *'"ok":true'*) route_ok=true ;; *) route_ok=false ;; esac
+    case "$route_status" in *'"ok":true'*'"active":true'*) route_ok=true ;; *) route_ok=false ;; esac
   elif [ "$mode" = proxy ]; then
     [ -n "$(cfg TG_PROXY)" ] && route_ok=unknown || route_ok=false
   else route_ok=unknown
