@@ -2004,7 +2004,7 @@ return view.extend({
 			]),
 			E('div', { class: 'nfm-tg-health-chart' }, [ E('div', { class: 'nfm-tg-health-heading' }, [ E('b', {}, _('Задержка Telegram API')), tgHealthUpdated ]), tgHealthChart.el ]),
 			E('div', { class: 'nfm-tg-health-events-wrap' }, [ E('b', {}, _('Последние проверки')), tgHealthEvents ]),
-			E('div', { class: 'nfm-note-s' }, _('Показатели накапливаются, пока открыт раздел TG Bot. Проверка API использует getMe и не отправляет сообщения в чат. История хранится в /tmp и очищается при перезагрузке роутера.'))
+			E('div', { class: 'nfm-note-s' }, _('Показатели накапливаются, пока открыт раздел TG Bot. Проверка API использует getMe и не отправляет сообщения в чат. История хранится в каталоге постоянного хранилища Nightfall, если он настроен и доступен для записи; иначе используется /tmp и история очищается при перезагрузке.'))
 		]));
 		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid' }, [ tgBotDisclosure ]);
 		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
