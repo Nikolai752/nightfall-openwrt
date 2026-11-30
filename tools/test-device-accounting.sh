@@ -1,8 +1,8 @@
 #!/bin/sh
-# Проверка классификатора устройств из настоящего nightfall-collector.
+# Регрессионная проверка классификатора и сквозного учёта трафика.
 set -eu
 cd "$(dirname "$0")/.."
-COLLECTOR="luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
+COLLECTOR="${NF_TEST_COLLECTOR:-luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector}"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 printf '%s\n' '192.168.1.0/24' > "$TMP/nets"
@@ -35,3 +35,128 @@ public-address 8.8.8.8 0
 ula-client fd61:bde8:2d8d::805 1
 CASES
 echo "Классификатор LAN: все проверки пройдены."
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+ok() { echo "OK: $*"; }
+
+# Берём саму production-функцию do_devices из collector; AWK-блок не дублируется.
+sed -n '/^do_devices() {/,/^write_info() {/p' "$COLLECTOR" | sed '$d' > "$TMP/do_devices.sh"
+[ -s "$TMP/do_devices.sh" ] || fail "не нашли do_devices в $COLLECTOR"
+
+# Используем те же overrides, что поддерживает collector. NF_LOOPS ограничивает тест двумя проходами.
+NF_DIR="$TMP/state"
+NF_CT="$TMP/conntrack"
+NF_LOOPS=2
+DIR=$NF_DIR
+CT=$NF_CT
+mkdir -p "$DIR" "$TMP/bin"
+printf '%s\n' '192.168.1.1' > "$DIR/router.ips"
+# dns.map: IP|имя приложения|timestamp
+NOW=$(date +%s)
+printf '%s\n' "203.0.113.10|YouTube|$NOW" "198.51.100.7|Telegram|$NOW" > "$DIR/dns.map"
+
+# Поддельный ip: LAN на br-lan, основной маршрут Direct через eth1,
+# отдельное policy rule ведёт помеченный поток через VPN-интерфейс zm_vpn2.
+cat > "$TMP/bin/ip" <<'IPEOF'
+#!/bin/sh
+case "$*" in
+  "-4 route show table main") echo "192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.1" ;;
+  "-4 route show default"|"-4 route show table main default") echo "default via 192.168.1.254 dev eth1" ;;
+  "-4 route show table 400 default") echo "default dev zm_vpn2" ;;
+  "-4 addr show") echo "    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan" ;;
+  "-o link show")
+    printf '%s\n' '2: eth1: <BROADCAST,UP,LOWER_UP> mtu 1500' '3: zm_vpn2: <POINTOPOINT,UP,LOWER_UP> mtu 1420'
+    ;;
+  "-d link show dev zm_vpn2") echo "3: zm_vpn2: <POINTOPOINT,UP,LOWER_UP> type wireguard" ;;
+  "-4 rule show") echo "100: from all fwmark 0x400000/0xff0000 lookup 400" ;;
+esac
+exit 0
+IPEOF
+chmod +x "$TMP/bin/ip"
+PATH="$TMP/bin:$PATH"
+export PATH
+
+# Фикстура содержит 45000 LAN↔LAN строк, а полезные соединения идут ПОСЛЕ 40000-й.
+# mkct ВВЕРХ_110 ВНИЗ_110 ВВЕРХ_214 ВНИЗ_214 НЕУЧИТЫВАЕМЫЕ_БАЙТЫ
+mkct() {
+  awk 'BEGIN {
+    for (i = 0; i < 45000; i++)
+      printf "ipv4 2 udp 17 30 src=192.168.1.50 dst=192.168.1.60 sport=%d dport=5000 packets=1 bytes=100 src=192.168.1.60 dst=192.168.1.50 sport=5000 dport=%d packets=1 bytes=100 mark=0 zone=0 use=2\n", 10000 + i, 10000 + i
+  }' > "$CT"
+  cat >> "$CT" <<CTEOF
+ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.110 dst=203.0.113.10 sport=40000 dport=443 packets=10 bytes=$1 src=203.0.113.10 dst=192.168.1.110 sport=443 dport=40000 packets=10 bytes=$2 mark=0 zone=0 use=2
+ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.214 dst=198.51.100.7 sport=41000 dport=443 packets=10 bytes=$3 src=198.51.100.7 dst=192.168.1.214 sport=443 dport=41000 packets=10 bytes=$4 mark=4194304 zone=0 use=2
+ipv4 2 udp 17 30 src=192.168.1.110 dst=192.168.1.1 sport=58307 dport=53 packets=1 bytes=$5 src=192.168.1.1 dst=192.168.1.110 sport=53 dport=58307 packets=1 bytes=$5 mark=0 zone=0 use=2
+ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.110 dst=192.168.1.214 sport=50000 dport=8080 packets=10 bytes=$5 src=192.168.1.214 dst=192.168.1.110 sport=8080 dport=50000 packets=10 bytes=$5 mark=0 zone=0 use=2
+ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.1 dst=1.1.1.1 sport=44444 dport=443 packets=10 bytes=$5 src=1.1.1.1 dst=192.168.1.1 sport=443 dport=44444 packets=10 bytes=$5 mark=0 zone=0 use=2
+CTEOF
+}
+
+APPS=1
+RULES="$TMP/none"; RULES_USER="$TMP/none"; LEASES="$TMP/none"; wdev=eth1
+: > "$RULES"; : > "$RULES_USER"; : > "$LEASES"
+archive_devday() { :; }
+# В procd stdin сборщика — /dev/null. Так старый код без "$CT" гарантированно увидит пустой stdin.
+exec </dev/null
+# В боевом сборщике нет set -e; do_devices обрабатывает отсутствующий day.date штатно.
+set +e
+. "$TMP/do_devices.sh"
+
+pass=1
+while [ "$pass" -le "$NF_LOOPS" ]; do
+  if [ "$pass" = 1 ]; then
+    now=$NOW; dtm=0
+    mkct 1000 5000 400 2000 1000
+  else
+    now=$((NOW + 15)); dtm=15
+    mkct 2000 65000 1400 32000 900000
+  fi
+  do_devices
+  if [ "$pass" = 1 ]; then
+    [ -s "$DIR/ct.state" ] || fail "после первого прохода ct.state пуст: AWK не прочитал NF_CT"
+    grep -q '192.168.1.110>203.0.113.10' "$DIR/ct.state" || fail "ct.state не содержит соединение клиента 192.168.1.110"
+    grep -q '192.168.1.214>198.51.100.7' "$DIR/ct.state" || fail "ct.state не содержит соединение клиента 192.168.1.214 после 40000-й строки"
+    ok "ct.state запомнил обоих клиентов, включая запись после 40000-й строки"
+  fi
+  pass=$((pass + 1))
+done
+
+grep -q '^192\.168\.1\.110 ' "$DIR/dev.rate" || fail "dev.rate без клиента 192.168.1.110"
+grep -q '^192\.168\.1\.214 ' "$DIR/dev.rate" || fail "dev.rate без клиента 192.168.1.214"
+awk '$1 == "192.168.1.110" && $2 > 0 && $3 > 0 { f = 1 } END { exit !f }' "$DIR/dev.rate" || fail "скорость 192.168.1.110 нулевая"
+awk '$1 == "192.168.1.214" && $2 > 0 && $3 > 0 { f = 1 } END { exit !f }' "$DIR/dev.rate" || fail "скорость 192.168.1.214 нулевая"
+ok "dev.rate содержит обоих клиентов с ненулевой скоростью"
+
+grep -qx '192.168.1.110 60000 1000' "$DIR/dev.day" || fail "неверный итог dev.day для 192.168.1.110: $(cat "$DIR/dev.day" | tr '\n' ' ')"
+grep -qx '192.168.1.214 30000 1000' "$DIR/dev.day" || fail "неверный итог dev.day для 192.168.1.214: $(cat "$DIR/dev.day" | tr '\n' ' ')"
+ok "dev.day учитывает оба клиента, без LAN↔LAN и обращений к роутеру"
+
+for bad in 192.168.1.1 192.168.1.50 192.168.1.60; do
+  if grep -q "^$bad " "$DIR/dev.day" "$DIR/dev.rate"; then fail "$bad не должен попадать в учёт устройств"; fi
+done
+ok "роутер и LAN↔LAN исключены"
+
+grep -qx '192.168.1.110|YouTube|Direct|60000|1000' "$DIR/apps.day" || fail "apps.day не содержит YouTube/Direct: $(cat "$DIR/apps.day" | tr '\n' ' ')"
+grep -qx '192.168.1.214|Telegram|VPN|30000|1000' "$DIR/apps.day" || fail "apps.day не содержит Telegram/VPN: $(cat "$DIR/apps.day" | tr '\n' ' ')"
+[ "$(wc -l < "$DIR/apps.day" | tr -d ' ')" = 2 ] || fail "apps.day должен содержать ровно 2 строки: $(cat "$DIR/apps.day" | tr '\n' ' ')"
+ok "apps.day определяет имя приложения и маршрут Direct/VPN"
+
+sh -n "$COLLECTOR"
+
+# Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
+# Регрессионный тест обязан упасть на этой версии, иначе он не ловит исходную ошибку.
+if [ "${NF_TEST_SKIP_NEGATIVE:-0}" != 1 ]; then
+  awk -v target="}' \"\$CT\"" '
+    BEGIN { target = "\t" target }
+    $0 == target { print "\t}'"; changed = 1; next }
+    { print }
+    END { if (!changed) exit 2 }
+  ' "$COLLECTOR" > "$TMP/collector-with-regression" || fail "не удалось подготовить контрольную старую версию"
+  if NF_TEST_COLLECTOR="$TMP/collector-with-regression" NF_TEST_SKIP_NEGATIVE=1 sh "$0" > "$TMP/negative.log" 2>&1; then
+    fail "тест не обнаружил регрессию на версии без входного файла CT"
+  fi
+  grep -q 'ct.state пуст' "$TMP/negative.log" || { cat "$TMP/negative.log" >&2; fail "старая версия упала не на ожидаемой проверке"; }
+  ok "контроль: версия без \"\$CT\" ожидаемо проваливает тест"
+fi
+
+echo "Учёт устройств и приложений (do_devices): все проверки пройдены."
