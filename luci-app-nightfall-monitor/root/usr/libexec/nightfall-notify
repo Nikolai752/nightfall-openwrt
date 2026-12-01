@@ -20,6 +20,9 @@ TG_ROUTE_READY=0
 TG_USE_UID=0
 TG_UID=
 TG_ROUTE_ERROR=
+TG_HEALTH=0
+HEALTH_LOG="$DIR/tg.health"   # время ok задержка_мс: проверки API из LuCI
+BOT_HEALTH="$DIR/bot.health"   # время ok: пульс бота (каждый опрос getUpdates)
 
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
 
@@ -39,7 +42,15 @@ route_prepare() {
 		else mode=system; fi
 	fi
 
-	if [ -x "$ROUTE_BIN" ]; then
+	if [ -x "$ROUTE_BIN" ] && [ "$TG_HEALTH" = 1 ]; then
+		# Проверка доступности только читает состояние маршрута и ничего не применяет:
+		# правила Telegram и выходы VPN (например zm_vpn2) остаются нетронутыми.
+		route_result=$("$ROUTE_BIN" status 2>/dev/null)
+		case "$route_result" in *'"ok":true'*) ;; *) TG_ROUTE_ERROR="Не удалось прочитать состояние маршрута Telegram"; return 1 ;; esac
+		if [ "$mode" = vpn ]; then
+			case "$route_result" in *'"active":true'*) ;; *) TG_ROUTE_ERROR="VPN-маршрут Telegram не активен: запрос не отправлен"; return 1 ;; esac
+		fi
+	elif [ -x "$ROUTE_BIN" ]; then
 		route_result=$("$ROUTE_BIN" apply 2>/dev/null)
 		case "$route_result" in *'"ok":true'*) ;;
 			*)
@@ -108,7 +119,7 @@ grant_api_files() {
 	return 0
 }
 
-api() {
+api_run() {
 	m=$1; shift
 	if ! route_prepare; then
 		printf '{"ok":false,"description":"%s"}\n' "$(json_escape "$TG_ROUTE_ERROR")"
@@ -134,6 +145,20 @@ api() {
 		  [ -n "$IFACE" ] && printf 'interface = "%s"\n' "$IFACE"; } |
 			"$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
 	fi
+}
+
+CALLS_LOG="$DIR/tg.calls"      # время источник метод ok: учёт нагрузки на Bot API
+api() {  # учёт нагрузки: источник (NF_SRC), метод и итог каждого вызова; токен, тексты сообщений и аргументы не записываются
+	_am=$1
+	_ao=$(api_run "$@"); _arc=$?
+	printf '%s\n' "$_ao"
+	case "$_ao" in *'"ok":true'*) _aok=1 ;; *) _aok=0 ;; esac
+	_as=$(printf '%s' "${NF_SRC:-notify}" | tr -cd 'A-Za-z0-9_'); _am=$(printf '%s' "$_am" | tr -cd 'A-Za-z0-9_')
+	if [ -n "$_am" ] && mkdir -p "$DIR" 2>/dev/null; then
+		printf '%s %s %s %s\n' "$(date +%s)" "${_as:-notify}" "$_am" "$_aok" >> "$CALLS_LOG" 2>/dev/null
+		[ "$(wc -l < "$CALLS_LOG" 2>/dev/null | tr -d ' ')" -le 4000 ] 2>/dev/null || { tail -n 3000 "$CALLS_LOG" > "$CALLS_LOG.t" 2>/dev/null && mv "$CALLS_LOG.t" "$CALLS_LOG"; }
+	fi
+	return $_arc
 }
 
 explain() {  # разбор ответа Telegram: печатает текст ошибки
@@ -214,6 +239,47 @@ test)
 	[ -n "$CHAT" ] || fail "не указан chat id"
 	if post "✅ $HOST: проверка связи. Уведомления Nightfall работают."; then printf '{"ok":true}\n'
 	else fail "$(explain "$RESP")"; fi ;;
+health)     # проверка доступности Bot API через текущий маршрут (getMe); маршрут не меняет, в Telegram ничего не пишет
+	[ -n "$TOKEN" ] || fail "не указан токен бота"
+	mkdir -p "$DIR" 2>/dev/null
+	now=$(date +%s)
+	last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null)
+	lt=$(printf '%s' "$last" | awk '{print $1}')
+	case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
+	if [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then   # несколько открытых вкладок не должны дёргать API чаще раза в 10 секунд
+		printf '%s\n' "$last" | awk -v n="$now" '{ printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, $1 }'
+		exit 0
+	fi
+	TG_HEALTH=1; NF_TMO=8; NF_SRC=health; export NF_TMO NF_SRC
+	RESP=$(api getMe -w '\n@@NF_T=%{time_total}')
+	T=$(printf '%s' "$RESP" | sed -n 's/.*@@NF_T=\([0-9.]*\).*/\1/p' | tail -n 1)
+	BODY=$(printf '%s' "$RESP" | sed 's/@@NF_T=.*//')
+	ms=$(awk -v t="$T" 'BEGIN { if (t == "") print -1; else printf "%d", t * 1000 + 0.5 }')
+	case "$BODY" in *'"ok":true'*) ok=1 ;; *) ok=0 ;; esac
+	printf '%s %s %s\n' "$now" "$ok" "$ms" >> "$HEALTH_LOG"
+	[ "$(wc -l < "$HEALTH_LOG" 2>/dev/null | tr -d ' ')" -le 300 ] 2>/dev/null || { tail -n 200 "$HEALTH_LOG" > "$HEALTH_LOG.t" 2>/dev/null && mv "$HEALTH_LOG.t" "$HEALTH_LOG"; }
+	if [ "$ok" = 1 ]; then
+		bn=$(printf '%s' "$BODY" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p' | head -n 1)
+		printf '{"ok":true,"api":true,"ms":%s,"bot":"%s","ts":%s}\n' "$ms" "$(json_escape "$bn")" "$now"
+	else
+		em=$(explain "$BODY" | sed 's/bot[0-9]\{3,\}:[A-Za-z0-9_-]*/bot***/g')
+		[ -z "$TG_ROUTE_ERROR" ] || em=$TG_ROUTE_ERROR
+		printf '{"ok":true,"api":false,"ms":%s,"error":"%s","ts":%s}\n' "$ms" "$(json_escape "$em")" "$now"
+	fi ;;
+health-log) # история для графиков: 24 ч пульса бота (48 корзин по 30 минут) и свежие проверки API
+	now=$(date +%s)
+	api_j=$(awk -v n="$now" '$1 > n - 7200 && NF >= 3 { printf "%s[%s,%s,%s]", (c++ ? "," : ""), $1, $2, $3 }' "$HEALTH_LOG" 2>/dev/null)
+	buckets=$(cat "$BOT_HEALTH" 2>/dev/null | awk -v n="$now" 'BEGIN { for (i = 0; i < 48; i++) { o[i] = 0; f[i] = 0 } }
+		$1 > n - 86400 { b = int(($1 - (n - 86400)) / 1800); if (b > 47) b = 47; if ($2 == 1) o[b]++; else f[b]++ }
+		END { for (i = 0; i < 48; i++) printf "%s[%d,%d]", (i ? "," : ""), o[i], f[i] }')
+	lastb=$(tail -n 1 "$BOT_HEALTH" 2>/dev/null | awk '{ printf "[%d,%d]", $1, $2 }')
+	[ -n "$lastb" ] || lastb='[0,0]'
+	bstart=$(cat "$DIR/bot.start" 2>/dev/null | tr -cd '0-9'); [ -n "$bstart" ] || bstart=0
+	errl=$(tail -n 1 "$DIR/bot.err" 2>/dev/null); et=$(printf '%s' "$errl" | awk '{print $1}'); case "$et" in ''|*[!0-9]*) et=0 ;; esac
+	etxt=$(printf '%s' "$errl" | sed 's/^[0-9]* //; s/bot[0-9]\{3,\}:[A-Za-z0-9_-]*/bot***/g' | head -c 160)
+	calls=$(cat "$CALLS_LOG" 2>/dev/null | awk -v n="$now" '$1 > n - 86400 && NF >= 4 { k = $2 " " $3; t[k]++; if ($4 != 1) f[k]++ }
+		END { for (k in t) { split(k, a, " "); printf "%s[\"%s\",\"%s\",%d,%d]", (c++ ? "," : ""), a[1], a[2], t[k], f[k] } }')
+	printf '{"ok":true,"now":%s,"bot":{"buckets":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"api":[%s],"calls":[%s]}\n' "$now" "$buckets" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$api_j" "$calls" ;;
 chatid)
 	[ -n "$TOKEN" ] || fail "не указан токен бота"
 	RESP=$(api getUpdates)
@@ -280,6 +346,6 @@ backup)    # создать проверенный локальный архив
 	[ "$UPLOAD" = "$ARCHIVE" ] || rm -f "$UPLOAD"
 	case "$RESP" in *'"ok":true'*) printf '{"ok":true}\n' ;; *) rm -f "$state"; fail "$(explain "$RESP")" ;; esac ;;
 *)
-	echo "usage: nightfall-notify send TEXT [KB] | test | chatid | backup" >&2
+	echo "usage: nightfall-notify send TEXT [KB] | test | chatid | backup | health | health-log" >&2
 	exit 1 ;;
 esac
