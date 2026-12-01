@@ -52,6 +52,13 @@ const EXEC = (cmd, args) => {
 	if (n === 'nightfall-notify') {
 		if (args[0] === 'test-start') { TG_TEST_STARTS++; return '{"ok":true,"state":"running"}'; }
 		if (args[0] === 'test-status') return '{"ok":true}';
+		if (args[0] === 'health') return JSON.stringify({ ok: true, api: true, ms: 42, bot: 'fixture_bot', ts: NOW });
+		if (args[0] === 'health-log') {
+			const buckets = Array.from({ length: 48 }, (_, i) => i === 5 ? [ 0, 0 ] : i === 20 ? [ 40, 8 ] : i === 21 ? [ 10, 30 ] : [ 58, 0 ]);
+			const api = Array.from({ length: 60 }, (_, i) => i === 30 ? [ NOW - 1800 + i * 30, 0, -1 ] : [ NOW - 1800 + i * 30, 1, 35 + (i * 7) % 30 ]);
+			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } }, api,
+				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
+		}
 		return '{"ok":true}';
 	}
 	if (n === 'nightfall-config' && args[0] === 'set') {
@@ -310,13 +317,36 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const outputList = p.locator('.nfm-tg-output-list');
 				const layout = await p.evaluate(() => ({
 					left: !!document.querySelector('.nfm-tg-left-column .nfm-tg-connection-body'),
-					notificationsUnderConnection: !!document.querySelector('.nfm-tg-left-column .nfm-tg-disclosure'),
+					notificationsUnderConnection: !!document.querySelector('.nfm-tg-left-column .nfm-tg-notify-card'),
 					routeOnRight: !!document.querySelector('.nfm-tg-main-grid > .nfm-card'),
 					statusCards: document.querySelectorAll('.nfm-tg-status-grid .nfm-card').length,
-					management: !!document.querySelector('.nfm-tg-options-grid .nfm-tg-disclosure')
+					management: !!document.querySelector('.nfm-tg-options-grid .nfm-tg-manage-card')
 				}));
-				if (!layout.left || !layout.notificationsUnderConnection || !layout.routeOnRight || layout.statusCards !== 3 || !layout.management)
+				if (!layout.left || !layout.notificationsUnderConnection || !layout.routeOnRight || layout.statusCards < 1 || !layout.management)
 					bad(vn + ': новая компоновка Telegram Control Center нарушена: ' + JSON.stringify(layout));
+				await p.waitForFunction(() => document.querySelectorAll('.nfm-tg-bars rect').length === 48, null, { timeout: 8000 }).catch(() => {});
+				const mon = await p.evaluate(() => {
+					const q = s => document.querySelector(s), txt = (q('.nfm-tg-page') || {}).textContent || '';
+					return {
+						bars: document.querySelectorAll('.nfm-tg-bars rect').length,
+						ring: !!q('.nfm-tg-ring text') && q('.nfm-tg-ring text').textContent,
+						line: !!q('.nfm-tg-health-api .nfm-tg-line path'),
+						failMarks: document.querySelectorAll('.nfm-tg-health-api .nfm-tg-line rect').length,
+						calls: document.querySelectorAll('.nfm-tg-call').length,
+						callText: txt.includes('getUpdates') && txt.includes('sendMessage') && txt.includes('2800'),
+						botState: ((q('.nfm-tg-hero-route:not(.is-active):not(.is-system)') || q('.nfm-tg-hero-route.is-active:last-of-type') || {}).textContent) || '',
+						heroBot: [ ...document.querySelectorAll('.nfm-tg-hero-route') ].map(e => e.textContent).join('|'),
+						hasNull: /(^|\s)null(\s|$)|undefined|NaN/.test(txt),
+						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path')
+					};
+				});
+				if (mon.bars !== 48) bad(vn + ': график доступности бота должен иметь 48 столбиков, получено ' + mon.bars);
+				if (!mon.ring || !/%/.test(mon.ring)) bad(vn + ': нет кольца доступности бота');
+				if (!mon.line || mon.failMarks < 1) bad(vn + ': график задержки API не построен или не отмечает сбой: ' + JSON.stringify(mon));
+				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
+				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
+				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
+				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');

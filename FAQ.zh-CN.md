@@ -21,7 +21,7 @@
 ## 安装与更新
 
 ### 当前 Nightfall 版本是什么？哪些内容经过了测试？
-当前稳定版本为 **Nightfall v1.30.1**。该版本的 CI 已通过静态检查和回归测试、服务与存储功能测试、备份测试、流量统计测试、安装/更新/卸载测试，以及 LuCI 浏览器 smoke 测试。对于 PR #208，我们还检查了可安装归档、两个 LuCI 中文语言目录的编译，以及在 Cudy WR3000U v1 上安装测试版本。CI 和这项设备检查不能替代对实体路由器上每项功能的完整测试。项目主要硬件测试配置为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**；此前的测试版本曾在该设备上检查数据采集器、Telegram 机器人、通知、设备和应用统计、USB 历史记录持久化以及备份功能。这并不保证 v1.30.1 的每项功能都已在该设备上测试，也不代表所有 OpenWrt 路由器都兼容。Nightfall 并不局限于 Cudy 设备，但其他型号的硬件测试结果尚未确认。
+当前稳定版本为 **Nightfall v1.30.6**。对于 v1.30.6 标签，发布工作流已完成完整 CI、构建可安装归档，并验证 SHA-256 校验和及数字签名。这些检查覆盖构建和自动化测试，但不能替代在实体路由器上逐项测试所有功能。项目主要硬件测试参考为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**；此前测试版本曾在该设备上检查采集器、Telegram 机器人和通知、设备及应用统计、USB 历史持久化以及备份功能。其他路由器型号的兼容性尚未单独确认。
 
 ### 如何安装或更新主题？
 最简单的方法是在主题中点击**“有新版本可用”**按钮（安装前会检查归档文件的 SHA-256 校验和及签名；发生错误时会恢复之前的文件）。也可以通过 SSH 在路由器命令行中执行：
@@ -44,6 +44,17 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 ~~~
 
 如果安装后的版本仍然不正确，请在 Issue 中附上安装程序的完整输出。
+
+### 路由器无法访问 GitHub 时如何更新？
+
+对于已经安装 Nightfall 的设备，请从同一个 Release 下载归档、`.sha256` 校验文件、`.sig` 签名文件和最新的 `install-update.sh`。使用 WinSCP/SCP 将四个文件传到 `/tmp`，然后执行：
+```sh
+cd /tmp
+sha256sum -c nightfall-root.tar.gz.sha256
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
+```
+运行安装程序前必须完成校验和及签名验证。如果没有 `usign`、找不到公钥或验证失败，请停止操作。不要手动将归档解压到文件系统根目录。
 
 ### 安装时提示“无法下载归档文件”
 检查路由器是否能访问互联网（**ping -c1 github.com**）以及是否支持 HTTPS：执行 **apk add curl ca-bundle**，然后重试。如果路由器无法联网，请在电脑上下载 **nightfall-root.tar.gz**，再手动安装（参见 [README 中的安装说明](README.zh-CN.md#安装)）。

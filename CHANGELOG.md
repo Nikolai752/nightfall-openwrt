@@ -1,3 +1,16 @@
+## v1.30.7 · Telegram Bot API диагностика и учёт вызовов
+- [Добавлено] **Раздельный учёт Telegram Bot API**: вызовы группируются по источнику (бот, уведомления, проверки) и методу; журнал хранит только время, источник, метод и результат, без токена и текста сообщений.
+- [Добавлено] **Состояние Telegram в LuCI**: проверка Bot API через `getMe`, задержка ответа, доступность бота по heartbeat опросов `getUpdates`, история ошибок и графики во вкладке TG Bot.
+- [Безопасность] Проверка health только читает состояние текущего маршрута Telegram и не применяет правила маршрутизации; конфигурация Steer и рабочий выход `zm_vpn2` не изменяются.
+- [Тесты] Добавлены smoke-проверки интерфейса и тесты health/health-log, учёта источников API и отсутствия токенов/текстов в диагностических журналах.
+
+### English
+## v1.30.7 · Telegram Bot API diagnostics and call accounting
+- [Added] **Telegram Bot API call accounting**: calls are grouped by source (bot, notifications, health checks) and method; diagnostics store only timestamp, source, method, and result, never the token or message contents.
+- [Added] **Telegram health in LuCI**: Bot API `getMe` check, response latency, bot availability from `getUpdates` heartbeat samples, error history, and charts on the TG Bot tab.
+- [Security] The health check only reads the current Telegram route state and does not apply routing rules; Steer configuration and the working `zm_vpn2` route are not changed.
+- [Tests] Added UI smoke coverage and health/health-log tests for source attribution and ensuring tokens/message text are not written to diagnostic logs.
+
 ## v1.30.6 · Исправление учёта трафика устройств
 - [Исправлено] **Источник conntrack в сборщике мониторинга**: данные соединений теперь явно передаются на вход AWK. Исправлена ситуация, когда фоновый сборщик читал пустой stdin и не обновлял статистику устройств и приложений.
 - [Тесты] **Регрессия учёта устройств**: проверяется production-функция `do_devices()` на нескольких LAN-клиентах, маршрутах Direct/VPN, большой таблице conntrack (свыше 45 000 строк), а также на исключении LAN↔LAN и адресов роутера.

@@ -10,6 +10,7 @@ DIR=${NF_DIR:-/tmp/nightfall}
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
+NF_SRC=bot; export NF_SRC   # источник вызовов Bot API для учёта нагрузки (только имя метода и результат)
 BLOCK=${NF_BLOCKBIN:-/usr/libexec/nightfall-block}
 WOL=${NF_WOLBIN:-/usr/libexec/nightfall-wol}
 SPEEDBIN=${NF_SPEEDBIN:-/usr/libexec/nightfall-speed}
@@ -686,12 +687,19 @@ last=$(printf '%s' "$r" | parse | tail -n 1 | cut -d'|' -f1)
 [ -n "$last" ] && off=$((last + 1))
 
 fails=0
+# пульс бота: результат каждого опроса getUpdates для графика доступности во вкладке TG Bot (только запись в /tmp)
+hb() {
+	printf '%s %s\n' "$(date +%s)" "$1" >> "$DIR/bot.health" 2>/dev/null
+	HBN=$(( ${HBN:-0} + 1 ))
+	[ $((HBN % 200)) -ne 0 ] || { tail -n 5000 "$DIR/bot.health" > "$DIR/bot.health.t" 2>/dev/null && mv "$DIR/bot.health.t" "$DIR/bot.health"; }
+	return 0
+}
 while :; do
 	upd_auto
 	r=$(NF_TMO=45 "$NOTIFY" raw getUpdates -d "offset=$off" -d timeout=30 -d 'allowed_updates=["message","callback_query","widget_query"]' 2>/dev/null)
 	case "$r" in
 	*'"ok":true'*)
-		fails=0
+		fails=0; hb 1
 		printf '%s' "$r" | parse > "$DIR/bot.upd"
 		while IFS='|' read -r id chat frm cb dt mid wq txt; do
 			[ -n "$id" ] || continue
@@ -723,7 +731,7 @@ while :; do
 			[ -z "$OLD" ] || purge $OLD
 		done < "$DIR/bot.upd" ;;
 	*)
-		fails=$((fails + 1)); d=$((fails * 10)); [ "$d" -le 120 ] || d=120
+		fails=$((fails + 1)); hb 0; d=$((fails * 10)); [ "$d" -le 120 ] || d=120
 		printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$r" | head -c 300 | tr -d '\n')" > "$DIR/bot.err"   # последняя ошибка: смотреть командой cat /tmp/nightfall/bot.err
 		[ -n "$NF_NOSLEEP" ] || sleep "$d" ;;
 	esac
