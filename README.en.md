@@ -1,12 +1,12 @@
 # Nightfall for OpenWrt
 
-[Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md)
+[Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md) | [Release process](docs/release-process.en.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Current stable release: [Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3).** This release aligns traffic summaries, removes a conntrack read limit, expands recognition for popular Russian and global services, and improves device naming and identity behind Wi‑Fi bridges.
+**Current stable release: [Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6).** This release fixes conntrack input handling in the background collector so device and application traffic statistics are updated correctly.
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
@@ -154,31 +154,45 @@ If you find the theme useful, you can buy the author a cup of tea. It is volunta
 
 SSH access to the router is required.
 
-**One command** (the router needs internet access):
+**Install or update with one command** (the router must be able to reach GitHub):
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
-The script finds the latest version itself, downloads that release, verifies its checksum and signature and prints which version is installed at the end. If `wget` cannot do HTTPS, use `curl -fsSL URL | sh` (`apk add curl ca-bundle`).
+The installer selects the latest stable release, downloads its archive, verifies SHA-256 and, when `/etc/nightfall-release.pub` is installed, verifies the `usign` signature. It validates the archive version, backs up files being replaced, and restores previous files if extraction fails.
 
-Options go after `sh -s --`, for example `... | sh -s -- --activate`:
-
-| Option | What it does |
-| --- | --- |
-| `--activate` | make Nightfall the default theme right away |
-| `--check` | only show the installed and the latest version |
-| `--force` | reinstall even if the version is already the latest |
-| `--list` | list the latest versions to pick one |
-| `--version v1.16.2` | install a specific version (older ones too) |
-| `--file PATH` | install from a local archive |
-
-**Manually, without internet on the router:** download `nightfall-root.tar.gz` from [Releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) and `install-update.sh`, put them in one folder and run:
+If `wget` cannot handle HTTPS:
 ```sh
-scp -O nightfall-root.tar.gz install-update.sh root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "cd /tmp && sh install-update.sh --activate"
+curl -fsSL https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
-Without `--activate`, select the theme under System → System → Language and Style. Old archives left in `/tmp` are never used when installing from the internet.
+Install certificates if needed: `apk add curl ca-bundle`.
 
-After installing, log out of LuCI and log in again, then press `Ctrl+F5`. On iPhone, close the home-screen app and reopen it.
+Options go after `sh -s --`, for example `... | sh -s -- --activate`.
+
+| Option | Description |
+| --- | --- |
+| `--activate` | make Nightfall the default theme immediately |
+| `--check` | show installed and latest stable versions without installing |
+| `--force` | reinstall the installed version |
+| `--list` | list recently published versions |
+| `--version vX.Y.Z` | install a specific published tag |
+| `--file PATH` | install a local archive |
+
+**Offline update for an existing Nightfall installation.** Download the archive `nightfall-root.tar.gz`, its `.sha256`, the `.sig` signature from the same GitHub Release, and the current `install-update.sh`. Transfer them to `/tmp` with WinSCP or SCP:
+```sh
+scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
+```
+Verify **before installing**:
+```sh
+cd /tmp
+sha256sum -c nightfall-root.tar.gz.sha256
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
+```
+Both checks must succeed. If `usign` is missing, the signature fails, or the public key is unavailable, stop. The `--file` option accepts a local archive, so checksum and signature verification are performed explicitly before invoking the installer.
+
+GitHub Actions test artifacts are unsigned and are not official releases; do not install them on routers enforcing signature verification. After installation, log out of LuCI and log in again, then press `Ctrl+F5`. Without `--activate`, select Nightfall under **System → System → Language and Style**.
+
+See the [release process](docs/release-process.en.md).
 
 ## Updating
 

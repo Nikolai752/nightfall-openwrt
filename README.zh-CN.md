@@ -1,12 +1,12 @@
 # Nightfall for OpenWrt
 
-[Русский](README.md) | [English](README.en.md) | **简体中文** | [常见问题](FAQ.zh-CN.md)
+[Русский](README.md) | [English](README.en.md) | **简体中文** | [常见问题](FAQ.zh-CN.md) | [发布流程](docs/release-process.zh-CN.md)
 
 [![最新版本](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![许可证：MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**当前稳定版本：[Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3)。** 本版本统一了流量汇总口径，移除了 conntrack 读取数量限制，扩展了常用俄罗斯及国际服务识别，并改进了 Wi‑Fi 桥接设备的身份和名称显示。
+**当前稳定版本：[Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6)。** 本版本修复了后台采集器读取 conntrack 数据的问题，使设备和应用流量统计能够正常更新。
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 
@@ -128,35 +128,45 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 需要能够通过 SSH 访问路由器。
 
-**一条命令安装**（路由器需要能够访问互联网）：
-
+**一条命令安装或更新**（路由器必须能够访问 GitHub）：
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
+安装程序会选择最新稳定版本、下载归档、验证 SHA-256；如果已安装 `/etc/nightfall-release.pub`，还会验证 `usign` 数字签名。随后检查归档版本、备份将被替换的文件；如果解压失败，会恢复旧文件。
 
-脚本会自动查找最新版本、下载发布归档、验证校验和与签名，并在结束时显示已安装版本。如果 `wget` 无法处理 HTTPS，可使用 `curl -fsSL URL | sh`（安装 `apk add curl ca-bundle`）。
+如果 `wget` 无法处理 HTTPS：
+```sh
+curl -fsSL https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
+```
+必要时安装证书：`apk add curl ca-bundle`。
 
-参数放在 `sh -s --` 后面，例如 `... | sh -s -- --activate`：
+参数放在 `sh -s --` 后面，例如 `... | sh -s -- --activate`。
 
 | 参数 | 说明 |
 | --- | --- |
 | `--activate` | 安装后立即将 Nightfall 设为默认主题 |
-| `--check` | 仅显示已安装版本和最新版本 |
-| `--force` | 即使已经是最新版本也重新安装 |
-| `--list` | 列出最近的版本 |
-| `--version vX.Y.Z` | 安装指定的已发布版本（包括旧版本） |
+| `--check` | 只显示已安装版本和最新稳定版本 |
+| `--force` | 重新安装当前版本 |
+| `--list` | 列出最近发布的版本 |
+| `--version vX.Y.Z` | 安装指定的已发布标签 |
 | `--file PATH` | 从本地归档安装 |
 
-**路由器无法联网时手动安装：** 从 [Releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) 下载 `nightfall-root.tar.gz` 和 `install-update.sh`，将它们放在同一目录，然后执行：
-
+**已安装 Nightfall 设备的离线更新。** 从同一个 GitHub Release 下载 `nightfall-root.tar.gz`、对应的 `.sha256`、`.sig` 签名，以及最新的 `install-update.sh`。使用 WinSCP 或 SCP 将文件传到 `/tmp`：
 ```sh
-scp -O nightfall-root.tar.gz install-update.sh root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "cd /tmp && sh install-update.sh --activate"
+scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
 ```
+在路由器上**先验证，再安装**：
+```sh
+cd /tmp
+sha256sum -c nightfall-root.tar.gz.sha256
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
+```
+两项验证都必须成功。如果没有 `usign`、签名验证失败或找不到公钥，请停止操作。`--file` 用于指定本地归档，因此必须在运行安装程序前单独完成 SHA-256 和签名验证。
 
-如果没有使用 `--activate`，请在 System → System → Language and Style 中选择 Nightfall。通过网络安装时，不会使用遗留在 `/tmp` 中的旧归档。
+GitHub Actions 测试构建没有数字签名，不是正式发布，不可安装到启用了签名验证的路由器。安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。未使用 `--activate` 时，请在“系统 → 系统 → 语言和样式”中选择 Nightfall。
 
-安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。iPhone 用户请关闭主屏幕上的 Nightfall 应用后重新打开。
+完整流程请参阅[发布流程](docs/release-process.zh-CN.md)。
 
 ## 更新
 

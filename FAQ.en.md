@@ -21,7 +21,7 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ## Installation and updates
 
 ### What is the current Nightfall version, and what has been tested?
-The current stable release is **Nightfall v1.30.1**. Its CI passed static and regression checks, functional tests for services, storage, backups, traffic accounting, installation/update/removal, and LuCI browser smoke tests. For PR #208, we additionally checked the installable archive, compilation of both LuCI Chinese catalogs, and installation of the test build on a Cudy WR3000U v1. CI and this selected device check do not replace full testing of every feature on physical hardware. The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; previous test builds on it covered the collector, Telegram bot, notifications, device and application statistics, USB history persistence, and backups. This does not guarantee every v1.30.1 feature works on this device or on every OpenWrt router. Nightfall is not limited to Cudy devices, but hardware test results for other models have not yet been confirmed.
+The current stable release is **Nightfall v1.30.6**. For tag v1.30.6, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
 
 ### How do I install or update the theme?
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
@@ -44,6 +44,17 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 ~~~
 
 If the installed version is still incorrect, attach the installer's output to an Issue.
+
+### How can I update when the router cannot reach GitHub?
+
+For an existing Nightfall installation, download the archive, `.sha256` checksum, `.sig` signature from the same release, and the current `install-update.sh`. Transfer all four files to `/tmp` with WinSCP/SCP. Run:
+```sh
+cd /tmp
+sha256sum -c nightfall-root.tar.gz.sha256
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
+```
+Verify both checksum and signature before running the installer. If `usign` is missing, the public key is unavailable, or verification fails, stop. Do not manually extract the archive into the filesystem root.
 
 ### "Failed to download the archive" during installation
 Check the router's Internet connection (**ping -c1 github.com**) and HTTPS support: run **apk add curl ca-bundle**, then try again. If the router has no Internet access, download **nightfall-root.tar.gz** to your computer and install it manually (see [Installation in the README](README.en.md#installation)).

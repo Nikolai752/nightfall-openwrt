@@ -1,12 +1,12 @@
 # Nightfall для OpenWrt
 
-**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md)
+**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md) | [Процесс релиза](docs/release-process.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Текущий стабильный выпуск: [Nightfall v1.30.3](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.3).** В этом выпуске уточнён учёт трафика, убран лимит чтения conntrack и улучшено распознавание популярных приложений. Клиенты за Wi‑Fi-мостами сохраняют отдельные DHCP MAC; для безымянных клиентов больше не используются потенциально устаревшие имена.
+**Текущий стабильный выпуск: [Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6).** В этом выпуске исправлена передача данных conntrack в фоновый сборщик, благодаря чему корректно обновляется статистика устройств и приложений.
 
 Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
@@ -174,31 +174,45 @@
 
 Нужен SSH-доступ к роутеру.
 
-**Одной командой** (роутеру нужен доступ в интернет):
+**Установка или обновление одной командой** (роутеру нужен доступ к GitHub):
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
-Скрипт сам узнаёт последнюю версию, скачивает её архив, проверяет контрольную сумму и подпись и в конце пишет, какая версия установлена. Если `wget` не справляется с HTTPS, используйте `curl -fsSL URL | sh` (`apk add curl ca-bundle`).
+Скрипт определяет последний стабильный релиз, загружает архив, проверяет SHA-256 и, если установлен ключ `/etc/nightfall-release.pub`, проверяет подпись `usign`. Затем проверяет версию архива, сохраняет заменяемые файлы и при ошибке распаковки возвращает прежние файлы.
 
-Параметры добавляются после `sh -s --`, например `... | sh -s -- --activate`:
+Если `wget` не справляется с HTTPS:
+```sh
+curl -fsSL https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
+```
+При необходимости установите сертификаты: `apk add curl ca-bundle`.
+
+Параметры передаются после `sh -s --`, например `... | sh -s -- --activate`.
 
 | Параметр | Что делает |
 | --- | --- |
 | `--activate` | сразу выбрать Nightfall темой по умолчанию |
-| `--check` | только показать установленную и последнюю версию |
-| `--force` | переустановить, даже если версия уже последняя |
-| `--list` | показать последние версии, чтобы выбрать нужную |
-| `--version vX.Y.Z` | поставить конкретный опубликованный тег версии |
-| `--file ПУТЬ` | поставить из локального архива |
+| `--check` | показать установленную и последнюю стабильную версию без установки |
+| `--force` | переустановить уже установленную версию |
+| `--list` | показать последние опубликованные версии |
+| `--version vX.Y.Z` | установить конкретный опубликованный тег |
+| `--file ПУТЬ` | установить локальный архив |
 
-**Вручную, без интернета на роутере:** скачайте `nightfall-root.tar.gz` из [Releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) и `install-update.sh`, положите рядом и выполните:
+**Офлайн-обновление для уже установленного Nightfall.** Скачайте из одного GitHub Release архив `nightfall-root.tar.gz`, его `.sha256`, подпись `.sig` и актуальный `install-update.sh`. Передайте файлы в `/tmp` через WinSCP или SCP:
 ```sh
-scp -O nightfall-root.tar.gz install-update.sh root@192.168.1.1:/tmp/
-ssh root@192.168.1.1 "cd /tmp && sh install-update.sh --activate"
+scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
 ```
-Без `--activate` выберите тему в System → System → Language and Style. Старые архивы, случайно оставшиеся в `/tmp`, при установке «из интернета» не используются.
+Затем на роутере проверьте архив **до установки**:
+```sh
+cd /tmp
+sha256sum -c nightfall-root.tar.gz.sha256
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
+```
+Обе проверки должны завершиться успешно. Если `usign` отсутствует, подпись не проходит или публичный ключ не найден, остановитесь. Параметр `--file` принимает локальный архив, поэтому SHA-256 и подпись проверяются отдельными командами до запуска установщика.
 
-После установки выйдите из LuCI и войдите снова, затем нажмите `Ctrl+F5`. После обновления в том же браузере появится окно «Что нового» с разделами `CHANGELOG.md`; отметка сохраняется после нажатия «Понятно». На чистой установке это окно не показывается. На iPhone закройте приложение с экрана «Домой» и откройте заново.
+Тестовые артефакты GitHub Actions не являются официальными релизами: они не содержат подпись и не предназначены для роутеров с включённой проверкой подписи. После установки выйдите из LuCI и войдите снова, затем нажмите `Ctrl+F5`. Без `--activate` выберите тему в «Система → Система → Язык и стиль».
+
+Подробно: [процесс выпуска релиза](docs/release-process.md).
 
 ## Обновление
 
