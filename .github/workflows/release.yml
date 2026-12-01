@@ -46,8 +46,14 @@ jobs:
                 print ""
                 next
               }
+              if (!english) {
+                english=1
+                print "## English"
+                next
+              }
             }
-            found && /^## / { exit }
+            found && /^### English$/ { next }
+            found && /^## v/ { exit }
             found { print }
             END { if (!found) exit 1 }
           ' CHANGELOG.md > release-notes.md
