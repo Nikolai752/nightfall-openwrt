@@ -104,12 +104,13 @@ fi
 
 # простой: сообщение уходит после восстановления, и только если он длился дольше TG_OUTAGE_MIN
 age() { awk -v d="$1" '{ $1 -= d; print }' "$T/tg.health" > "$T/tg.health.n" && mv "$T/tg.health.n" "$T/tg.health"; }
-# VPN-маршрут как на роутере: помощник отвечает status, id и su подменены (сам маршрут тест не трогает)
+# VPN-маршрут как на роутере: status, id, chown и su подменены (сам маршрут тест не трогает)
 mkdir -p "$T/bin"
 printf '#!/bin/sh\necho 104\n' > "$T/bin/id"
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/chown"
 printf '#!/bin/sh\nwhile [ "$1" != -- ] && [ $# -gt 0 ]; do shift; done; shift; exec "$@"\n' > "$T/bin/su"
 printf '#!/bin/sh\necho '"'"'{"ok":true,"active":true}'"'"'\n' > "$T/route"
-chmod +x "$T/bin/id" "$T/bin/su" "$T/route"
+chmod +x "$T/bin/id" "$T/bin/chown" "$T/bin/su" "$T/route"
 export PATH="$T/bin:$PATH" NF_TG_ROUTE_BIN="$T/route"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\nTG_OUTAGE_MIN=3\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' "$TOKEN" > "$T/conf"
 rm -f "$T/tg.health" "$T/sent.log" "$T/tg.outage"
