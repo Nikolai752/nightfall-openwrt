@@ -3317,3 +3317,10 @@ msgstr "MAC 地址无效"
 
 msgid "нет способа отправить пакет: установите пакет etherwake (opkg install etherwake или apk add etherwake)"
 msgstr "无法发送数据包：请安装 etherwake（opkg install etherwake 或 apk add etherwake）"
+
+msgid "Authorization Required"
+msgstr "需要授权"
+
+msgid "Logging in…"
+msgstr "正在登录…"
+
