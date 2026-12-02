@@ -166,8 +166,10 @@ COL=${COLLECTOR:-luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector
 mkdir -p "$T/col"; : > "$T/col/calls"
 cat > "$T/notify-stub" <<'SH'
 #!/bin/sh
-echo "$*" >> "$NF_COLCALLS"
-sleep 3
+if [ "$1" = health ]; then
+	echo "$*" >> "$NF_COLCALLS"
+	sleep 3
+fi
 SH
 chmod +x "$T/notify-stub"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/col.conf"
