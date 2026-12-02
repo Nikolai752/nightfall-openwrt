@@ -3440,12 +3440,13 @@ return view.extend({
 					coverageNote = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' }, message);
 				}
 			}
+			const openCategories = new Set(Array.from(appTrafficBody.querySelectorAll('.nfm-app-category[open]')).map(el => el.getAttribute('data-category')));
 			const appPalette = [ 'var(--c-cpu)', 'var(--c-mem)', 'var(--c-temp)', 'var(--c-down)', 'var(--c-up)', 'var(--c-flash)', 'var(--gx)' ];
 			const catRows = result.categories.map((c, i) => {
 				const apps = Object.values(c.apps).sort((a, b) => b.total - a.total);
 				const color = appPalette[i % appPalette.length];
 				const share = total ? c.total / total * 100 : 0;
-				const details = E('details', { class: 'nfm-app-category', style: '--nfm-app-color:' + color }, [
+				const details = E('details', { class: 'nfm-app-category', 'data-category': c.name, style: '--nfm-app-color:' + color }, [
 					E('summary', {}, [
 						E('span', { class: 'nfm-app-category-icon', 'aria-hidden': 'true' }),
 						E('span', { class: 'nfm-app-category-name' }, _(c.name)),
@@ -3458,6 +3459,7 @@ return view.extend({
 						E('b', {}, fmtBytes(a.total))
 					])))
 				]);
+				details.open = openCategories.has(c.name);
 				return details;
 			});
 			let donutOffset = 0;
