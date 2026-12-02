@@ -1600,6 +1600,62 @@ function normIp(ip) {
 	return a.concat(mid, b).map(g => g.padStart(4, '0')).join(':');
 }
 
+function topClientIdentity(dv, names) {
+	const ipMac = {}, ipName = {}, dhcp = {}, dhcpNameMacs = {}, hintMacs = {}, neigh = {}, neighIps = {}, ambiguousHintNames = new Set();
+	const validMac = mac => /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(String(mac || '').toUpperCase());
+	const nameKey = name => String(name || '').trim().toLowerCase().replace(/\.lan$/i, '');
+	for (const row of dv && dv.leases || []) {
+		const ip = normIp(String(row && row[0] || '')), mac = String(row && row[1] || '').toUpperCase();
+		if (!ip || !validMac(mac)) continue;
+		(dhcp[ip] || (dhcp[ip] = new Set())).add(mac);
+		const name = String(row[2] || '').trim();
+		if (name && name !== '*') {
+			(ipName[ip] || (ipName[ip] = new Set())).add(name);
+			const key = nameKey(name);
+			if (key) (dhcpNameMacs[key] || (dhcpNameMacs[key] = new Set())).add(mac);
+		}
+	}
+	for (const [ ip0, mac0 ] of dv && dv.neigh || []) {
+		const ip = normIp(String(ip0 || '')), mac = String(mac0 || '').toUpperCase();
+		if (!ip || !validMac(mac)) continue;
+		neigh[ip] = mac;
+		if (ip.indexOf(':') < 0) (neighIps[mac] || (neighIps[mac] = new Set())).add(ip);
+	}
+	const proxyMacs = new Set(Object.keys(neighIps).filter(mac => neighIps[mac].size > 1));
+	for (const mac0 in names || {}) {
+		const mac = String(mac0).toUpperCase(), entry = names[mac0] || {};
+		if (!validMac(mac) || proxyMacs.has(mac)) continue;
+		for (const addr of (entry.ipaddrs || []).concat(entry.ip6addrs || [])) {
+			const ip = normIp(String(addr || ''));
+			if (!ip || dhcp[ip]) continue;
+			(hintMacs[ip] || (hintMacs[ip] = new Set())).add(mac);
+			if (entry.name) {
+				const name = String(entry.name).trim(), owners = dhcpNameMacs[nameKey(name)];
+				if (owners && Array.from(owners).some(owner => owner !== mac)) ambiguousHintNames.add(ip);
+				else (ipName[ip] || (ipName[ip] = new Set())).add(name);
+			}
+		}
+	}
+	for (const ip in dhcp) if (dhcp[ip].size === 1) ipMac[ip] = Array.from(dhcp[ip])[0];
+	for (const ip in hintMacs) if (!dhcp[ip] && hintMacs[ip].size === 1) ipMac[ip] = Array.from(hintMacs[ip])[0];
+	for (const ip in neigh) if (!ipMac[ip] && !dhcp[ip] && !proxyMacs.has(neigh[ip]) && !(hintMacs[ip] && hintMacs[ip].size > 1)) ipMac[ip] = neigh[ip];
+	for (const ip in ipName) ipName[ip] = ipName[ip].size === 1 ? Array.from(ipName[ip])[0] : '';
+	return { ipMac, ipName, leasedIps: new Set(Object.keys(dhcp)), ambiguousHintNames };
+}
+
+function topClientDisplayNames(rows) {
+	const counts = {}, labels = {};
+	for (const row of rows || []) {
+		const name = String(row && row.name || ''), ip = String(row && row.ip || '');
+		if (name && name !== ip) counts[name] = (counts[name] || 0) + 1;
+	}
+	for (const row of rows || []) {
+		const name = String(row && row.name || ''), ip = String(row && row.ip || '');
+		labels[row.k] = counts[name] > 1 ? name + ' · ' + ip : name;
+	}
+	return labels;
+}
+
 /* мини-график строки: values — массив чисел (старые слева); рисуется ломаной с заливкой */
 function miniSpark(vals, cls) {
 	const W = 100, H = 22, n = vals.length;
@@ -1639,13 +1695,13 @@ function topCard() {
 			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет данных')), E('span', {}, tr('Сбор статистики по устройствам не запущен.')) ]));
 			return;
 		}
-		const ipName = {};
-		for (const mac in names || {})
-			for (const ip of (names[mac].ipaddrs || []).concat(names[mac].ip6addrs || []))
-				ipName[normIp(ip)] = { n: names[mac].name || mac, k: mac.toUpperCase(), h: names[mac].name || '' };
-		/* адрес → MAC по таблице соседей роутера (ip neigh): узнаём устройства без имени в DHCP и с временными адресами IPv6 */
-		const neigh = {};
-		for (const [ ip, mac ] of dv.neigh || []) neigh[normIp(ip)] = mac.toUpperCase();
+		const identity = topClientIdentity(dv, names), ipName = {};
+		for (const ip in identity.ipMac) {
+			const mac = identity.ipMac[ip], hint = names && (names[mac] || names[mac.toLowerCase()]) || {};
+			const name = identity.ipName[ip] || (!identity.leasedIps.has(ip) && !identity.ambiguousHintNames.has(ip) ? hint.name : '');
+			if (name) ipName[ip] = { n: name, k: mac, h: name };
+		}
+		/* DHCP остаётся идентификатором клиента за мостом; общий proxy MAC ретранслятора не склеивает его клиентов. */
 		/* адреса самого роутера: текущие, прежние внешние и вся внешняя подсеть провайдера (адрес меняется) */
 		const routerIps = String((dv.info && dv.info.router_ips) || '').split(/\s+/).filter(Boolean), routerNets = [];
 		const ip4 = ip => { const a = String(ip).split('.'); return a.length === 4 && a.every(x => /^\d+$/.test(x)) ? ((+a[0] * 256 + +a[1]) * 256 + +a[2]) * 256 + +a[3] : -1; };
@@ -1655,7 +1711,7 @@ function topCard() {
 		const keyOf = ip => {
 			if (isRouter(ip)) return 'router';
 			const nm = ipName[normIp(ip)];
-			return nm ? nm.k : neigh[normIp(ip)] || ip;
+			return identity.ipMac[normIp(ip)] || ip;
 		};
 		const row = ip => {
 			const k = keyOf(ip), nm = ipName[normIp(ip)];
@@ -1678,6 +1734,7 @@ function topCard() {
 		}
 		/* трафик самого роутера (VPN, прокси) повторяет трафик устройств, поэтому в рейтинге «за сутки» и в долях его нет; в «Сейчас» он виден: так заметно, что роутер что-то качает */
 		const all = Object.values(rows).filter(r => r.rd + r.ru + r.dd + r.du > 0 && !(mode === 'day' && r.k === 'router')), dayTot = all.reduce((t, r) => t + r.dd + r.du, 0) || 1;
+		const displayNames = topClientDisplayNames(all);
 		const list = mode === 'day'
 			? all.sort((a, b) => (b.dd + b.du) - (a.dd + a.du) || (b.rd + b.ru) - (a.rd + a.ru)).slice(0, 8)
 			: all.sort((a, b) => (b.rd + b.ru) - (a.rd + a.ru) || (b.dd + b.du) - (a.dd + a.du)).slice(0, 5);
@@ -1705,7 +1762,7 @@ function topCard() {
 			const custom = canName ? loadNames()[nameKey(r.k)] : '';
 			const id = DEVID && canName ? DEVID.identify(r.k, r.host) : null;
 			/* имя: своё → из DHCP → вид устройства по MAC → адрес */
-			const shown = custom || (r.name !== r.ip ? r.name : (id && id.label && id.known ? id.label : r.name));
+			const shown = custom || (r.name !== r.ip ? displayNames[r.k] || r.name : (id && id.label && id.known ? id.label : r.name));
 			const sub = [ custom ? r.name : '', shown === r.ip ? '' : r.ip, id && id.vendor ? id.vendor : '', id && id.priv ? tr('частный MAC') : '' ].filter(Boolean);
 			const sig = [ shown, sub.join('|'), canName ? 1 : 0, id ? id.kind : '' ].join('\n');
 			if (rw.sig !== sig || !rw.nbox.firstChild || rw.nbox.querySelector('.nf-rename')) {

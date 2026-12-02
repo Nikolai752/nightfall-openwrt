@@ -15,7 +15,11 @@ const source = fs.readFileSync(path.join(root,
 const start = source.indexOf('function normalizeMonitorIp(ip)');
 const end = source.indexOf('function monitorDeviceOwnsHistoricalRow(', start);
 assert(start >= 0 && end > start, 'production identity helpers not found');
-const context = { _: msgid => msgid };
+const savedAliases = { 'DE:4D:0A:58:83:C1': 'Планшет' };
+const context = {
+  _: msgid => msgid,
+  window: { localStorage: { getItem: key => key === 'nightfall-names-v1' ? JSON.stringify(savedAliases) : null } }
+};
 vm.runInNewContext(source.slice(start, end), context);
 
 const repeater = 'DE:0D:AB:73:AA:8E';
@@ -69,6 +73,9 @@ assert.strictEqual(resolved['192.168.1.191'], pad, 'Redmi Pad must keep its own 
 assert.strictEqual(resolved['192.168.1.216'], reMgmt, 'range-extender management lease must keep its own MAC');
 assert.strictEqual(resolved['192.168.1.214'], direct, 'direct Wi-Fi client keeps its real MAC');
 assert.notStrictEqual(resolved['192.168.1.110'], repeater, 'proxy station MAC must never replace endpoint MAC');
+assert.strictEqual(context.monitorCustomDeviceName(pad), 'Планшет', 'theme MAC alias is visible to the monitor');
+assert.strictEqual(context.monitorDeviceDisplayName('192.168.1.191', pad, hints, leases), 'Планшет', 'MAC alias overrides DHCP hostname in the device list');
+assert.strictEqual(context.monitorDeviceDisplayName('192.168.1.110', unknown, { [unknown]: { name: 'Redmi-Pad.lan' } }, leases), '192.168.1.110', 'stale host hint cannot copy a hostname owned by another leased MAC');
 
 const totals = context.sumMonitorDeviceDailyTraffic([
   ['192.168.1.110', 100, 10], ['192.168.1.132', 200, 20],
@@ -90,6 +97,7 @@ assert.strictEqual(stationRow.displayName, 'RE3000', 'bridge station uses infras
 const downstream = wifiRows.filter(x => x.proxy);
 assert.strictEqual(downstream.length, 4, 'four endpoints are shown behind bridge; management record is not duplicated');
 assert.deepStrictEqual(new Set(downstream.map(x => x.mac)), new Set([unknown, yandex, iphone, pad]));
+assert.strictEqual(downstream.find(x => x.mac === pad).displayName, 'Планшет', 'MAC alias is used for a client behind the repeater');
 
 // Ordinary network, no repeater: a direct client remains one row and gets no special marker.
 const ordinaryHints = { [direct]: { ipaddrs: ['192.0.2.10'], ip6addrs: [], name: 'Phone.lan' } };
