@@ -5,10 +5,53 @@ const vm = require('vm');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
+const identityStart = source.indexOf('function normIp(');
+const identityEnd = source.indexOf('\n/* мини-график строки:', identityStart);
+if (identityStart < 0 || identityEnd < 0) throw new Error('top client identity helpers not found');
+const identityApi = vm.runInNewContext(source.slice(identityStart, identityEnd) + '\n;({ topClientIdentity, topClientDisplayNames });');
 const start = source.indexOf('function sumApps(');
 const end = source.indexOf('\nfunction appsCard()', start);
 if (start < 0 || end < 0) throw new Error('sumApps() not found');
 const sumApps = vm.runInNewContext('(' + source.slice(start, end).replace(/^function sumApps/, 'function') + ')', { ymd: d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() });
+const repeater = 'DE:0D:AB:73:AA:8E';
+const clients = identityApi.topClientIdentity({
+  leases: [
+    ['192.168.1.110', '34:10:BE:8B:C4:5D', 'Client A'],
+    ['192.168.1.132', '60:3D:61:C4:8A:A4', 'Client B'],
+    ['192.168.1.185', '4A:7F:4C:D1:08:6F', 'Client C'],
+    ['192.168.1.216', repeater, 'RE3000']
+  ],
+  neigh: [
+    ['192.168.1.110', repeater], ['192.168.1.132', repeater],
+    ['192.168.1.185', repeater], ['192.168.1.216', repeater]
+  ]
+}, {
+  [repeater]: { name: 'RE3000', ipaddrs: ['192.168.1.110', '192.168.1.132', '192.168.1.185', '192.168.1.216'] }
+});
+function check(ok, message) { if (!ok) throw new Error('FAIL: ' + message); }
+check(clients.ipMac['192.168.1.110'] === '34:10:BE:8B:C4:5D', 'DHCP client MAC wins over the repeater proxy neighbour');
+check(clients.ipMac['192.168.1.132'] === '60:3D:61:C4:8A:A4', 'second downstream client stays separate');
+check(clients.ipMac['192.168.1.185'] === '4A:7F:4C:D1:08:6F', 'third downstream client stays separate');
+check(clients.ipMac['192.168.1.216'] === repeater, 'the repeater itself keeps its own DHCP MAC');
+check(new Set(['192.168.1.110', '192.168.1.132', '192.168.1.185'].map(ip => clients.ipMac[ip])).size === 3, 'clients behind the repeater do not collapse into one top-client row');
+const duplicateTabletNames = identityApi.topClientDisplayNames([
+  { k: 'AA:BB:CC:DD:EE:01', name: 'Redmi-Pad.lan', ip: '192.168.1.191' },
+  { k: 'AA:BB:CC:DD:EE:02', name: 'Redmi-Pad.lan', ip: '192.168.1.132' },
+  { k: 'AA:BB:CC:DD:EE:03', name: 'Olhovskii_NN.lan', ip: '192.168.1.214' }
+]);
+check(duplicateTabletNames['AA:BB:CC:DD:EE:01'] === 'Redmi-Pad.lan · 192.168.1.191', 'first repeated hostname is disambiguated by IP');
+check(duplicateTabletNames['AA:BB:CC:DD:EE:02'] === 'Redmi-Pad.lan · 192.168.1.132', 'second repeated hostname is disambiguated by IP');
+check(duplicateTabletNames['AA:BB:CC:DD:EE:03'] === 'Olhovskii_NN.lan', 'unique hostname remains unchanged');
+const staleTabletHint = identityApi.topClientIdentity({
+  leases: [['192.168.1.191', 'DE:4D:0A:58:83:C1', 'Redmi-Pad']],
+  neigh: [['192.168.1.110', 'DE:0D:AB:73:AA:8E']]
+}, {
+  '34:10:BE:8B:C4:5D': { name: 'Redmi-Pad.lan', ipaddrs: ['192.168.1.110'] }
+});
+check(staleTabletHint.ambiguousHintNames.has('192.168.1.110'), 'a stale host hint cannot copy the DHCP name from a different MAC');
+check(!staleTabletHint.ipName['192.168.1.110'], 'conflicting stale hostname is suppressed for the unleased address');
+const ipv6Clients = identityApi.topClientIdentity({ neigh: [['fd00::1', 'AA:BB:CC:DD:EE:FF'], ['fd00::2', 'AA:BB:CC:DD:EE:FF']] }, {});
+check(ipv6Clients.ipMac['fd00:0000:0000:0000:0000:0000:0000:0001'] === 'AA:BB:CC:DD:EE:FF', 'a MAC with multiple IPv6 privacy addresses is not mistaken for a proxy repeater');
 const data = {
   today: '20261118',
   day: [
@@ -23,7 +66,6 @@ const data = {
     ['20261117', '192.0.2.11', 'Telegram', 'VPN', 200, 5]
   ]
 };
-function check(ok, message) { if (!ok) throw new Error('FAIL: ' + message); }
 let result = sumApps(data, 1, '');
 check(result.routes.VPN === 1240, 'today VPN total');
 check(result.routes.Direct === 1160, 'today Direct total');

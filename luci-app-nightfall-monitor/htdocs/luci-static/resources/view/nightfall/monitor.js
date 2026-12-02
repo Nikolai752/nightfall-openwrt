@@ -83,6 +83,22 @@ function normalizeMonitorIp(ip) {
 	return a.concat(mid, b).map(g => g.padStart(4, '0')).join(':');
 }
 
+function monitorCustomDeviceName(mac) {
+	try {
+		const key = String(mac || '').toUpperCase();
+		if (!key || typeof window === 'undefined' || !window.localStorage) return '';
+		const names = JSON.parse(window.localStorage.getItem('nightfall-names-v1') || '{}');
+		return names && typeof names[key] === 'string' ? names[key].trim() : '';
+	} catch (e) { return ''; }
+}
+
+function monitorDhcpNameConflicts(name, mac, leases) {
+	const key = String(name || '').trim().toLowerCase().replace(/\.lan$/i, ''), owner = String(mac || '').toUpperCase();
+	if (!key) return false;
+	return (leases || []).some(row => String(row && row[2] || '').trim().toLowerCase().replace(/\.lan$/i, '') === key
+		&& String(row && row[1] || '').toUpperCase() !== owner);
+}
+
 function trafficBytes(value) {
 	const n = Number(value);
 	return Number.isFinite(n) && n > 0 ? n : 0;
@@ -625,12 +641,14 @@ function monitorBuildDhcpIdentity(leases) {
 
 function monitorDeviceDisplayName(ip, mac, hints, leases, fallbackName) {
 	const address = normalizeMonitorIp(ip), dhcp = monitorBuildDhcpIdentity(leases);
+	const custom = monitorCustomDeviceName(mac);
+	if (custom) return custom;
 	if (dhcp.ipName[address]) return dhcp.ipName[address];
 	/* Do not reuse a possibly stale host-hint name when this lease has no hostname. */
 	if (dhcp.ipMac[address]) return ip;
 	const key = String(mac || '').toUpperCase(), hint = key && (hints[key] || hints[key.toLowerCase()]);
-	if (hint && hint.name) return hint.name;
-	return fallbackName || ip;
+	const fallback = hint && hint.name || fallbackName;
+	return fallback && !monitorDhcpNameConflicts(fallback, key, leases) ? fallback : ip;
 }
 
 function monitorSharedNeighbourMacs(neighbours) {
@@ -698,7 +716,8 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const byUpstream = {}, infrastructureNames = {}, bridgeMacs = new Set();
 	const hintName = mac => {
 		const h = hints[mac] || hints[String(mac || '').toLowerCase()] || {};
-		return String(h.name || '').trim();
+		const name = String(h.name || '').trim();
+		return monitorCustomDeviceName(mac) || (monitorDhcpNameConflicts(name, mac, leases) ? '' : name);
 	};
 	const endpointName = mac => dhcpNameByMac[mac] || hintName(mac);
 	for (const ip of Object.keys(identities)) {
@@ -723,7 +742,7 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const inferred = [];
 	for (const upstream of Object.keys(byUpstream)) {
 		for (const row of Object.values(byUpstream[upstream])) inferred.push({
-			mac: row.mac, ip: row.ip, displayName: dhcp.ipName[row.ip] || row.ip, ssid: _('За ретранслятором'), band: 'proxy', proxy: true,
+			mac: row.mac, ip: row.ip, displayName: monitorCustomDeviceName(row.mac) || dhcp.ipName[row.ip] || row.ip, ssid: _('За ретранслятором'), band: 'proxy', proxy: true,
 			upstream: row.upstream, proxyState: row.state, signal: null, rx: null, tx: null,
 			connected_time: null
 		});
@@ -1330,10 +1349,16 @@ return view.extend({
 			if (!Array.isArray(dv.leases)) return;
 			const dhcp = monitorBuildDhcpIdentity(dv.leases);
 			const ipMac = monitorBuildIpMacMap(hints, dv.neigh || [], S.wifi, dv.leases);
+			const dhcpNameOwners = {};
+			for (const ip of Object.keys(dhcp.ipMac)) if (dhcp.ipName[ip]) {
+				const key = dhcp.ipName[ip].toLowerCase().replace(/\.lan$/i, ''), mac = dhcp.ipMac[ip];
+				(dhcpNameOwners[key] || (dhcpNameOwners[key] = new Set())).add(mac);
+			}
 			for (const ip of Object.keys(ipMac)) {
 				const mac = ipMac[ip], h = hints[mac] || hints[String(mac).toLowerCase()] || {};
 				const name = dhcp.ipName[ip] || h.name || '';
-				if (name) names[ip] = String(name).trim();
+				const owners = dhcpNameOwners[String(name).trim().toLowerCase().replace(/\.lan$/i, '')];
+				if (name && (!owners || !Array.from(owners).some(owner => owner !== mac))) names[ip] = String(name).trim();
 			}
 		}
 
@@ -2866,7 +2891,7 @@ return view.extend({
 		const devIcon = id => { const i = E('i', { class: 'nfm-dv-i' + (id && id.priv ? ' priv' : '') }); i.innerHTML = DevId.icon(id.kind); return i; };
 		const devName = mac => {
 			const m = String(mac).toUpperCase(), h = hints[m] || hints[String(mac).toLowerCase()] || {}, id = devId(m, h.name);
-			return h.name || (id && id.known ? [ id.label || _('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || m;
+			return monitorCustomDeviceName(m) || h.name || (id && id.known ? [ id.label || _('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || m;
 		};
 
 		/* ---- Сигнал Wi‑Fi по часам: тепловая карта по клиентам ---- */
@@ -3403,12 +3428,25 @@ return view.extend({
 			const summary = E('div', { class: 'nfm-tiles t4 nfm-app-summary' }, [
 				[ _('Всего трафика'), total, 'c-cpu' ], [ 'VPN', result.routes.VPN, 'c-mem' ], [ _('Напрямую'), result.routes.Direct, 'c-temp' ], [ _('Неизвестный маршрут'), result.routes.Unknown, 'gx' ]
 			].map(x => E('div', { class: 'nfm-tile' }, [ x[0], E('b', {}, fmtBytes(x[1])), E('small', { class: 'nfm-note-s' }, fmtShare(x[1])) ])));
+			let coverageNote = null;
+			if (periodDays === 1 && !selectedGroup && S.devs && Array.isArray(S.devs.day)) {
+				routerIps.learn(S.devs.info);
+				const deviceTotal = S.devs.day.reduce((sum, row) => routerIps.has(row[0]) ? sum : sum + trafficBytes(row[1]) + trafficBytes(row[2]), 0);
+				const gap = deviceTotal - total;
+				if (Math.abs(gap) > Math.max(100e6, deviceTotal * 0.05)) {
+					const message = gap > 0
+						? _('По устройствам: %s; в разбивке по приложениям: %s — на %s меньше. Если учёт приложений включили в течение дня, предшествующий трафик не попадает в эту разбивку.').format(fmtBytes(deviceTotal), fmtBytes(total), fmtBytes(gap))
+						: _('В разбивке по приложениям на %s больше, чем по устройствам (%s). Проверьте, что сравниваются одни и те же сутки и периоды сбора.').format(fmtBytes(-gap), fmtBytes(deviceTotal));
+					coverageNote = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' }, message);
+				}
+			}
+			const openCategories = new Set(Array.from(appTrafficBody.querySelectorAll('.nfm-app-category[open]')).map(el => el.getAttribute('data-category')));
 			const appPalette = [ 'var(--c-cpu)', 'var(--c-mem)', 'var(--c-temp)', 'var(--c-down)', 'var(--c-up)', 'var(--c-flash)', 'var(--gx)' ];
 			const catRows = result.categories.map((c, i) => {
 				const apps = Object.values(c.apps).sort((a, b) => b.total - a.total);
 				const color = appPalette[i % appPalette.length];
 				const share = total ? c.total / total * 100 : 0;
-				const details = E('details', { class: 'nfm-app-category', style: '--nfm-app-color:' + color }, [
+				const details = E('details', { class: 'nfm-app-category', 'data-category': c.name, style: '--nfm-app-color:' + color }, [
 					E('summary', {}, [
 						E('span', { class: 'nfm-app-category-icon', 'aria-hidden': 'true' }),
 						E('span', { class: 'nfm-app-category-name' }, _(c.name)),
@@ -3421,6 +3459,7 @@ return view.extend({
 						E('b', {}, fmtBytes(a.total))
 					])))
 				]);
+				details.open = openCategories.has(c.name);
 				return details;
 			});
 			let donutOffset = 0;
@@ -3458,6 +3497,7 @@ return view.extend({
 			appTrafficBody.replaceChildren(
 				E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]),
 				summary,
+				coverageNote,
 				E('div', { class: 'nfm-grid' }, [
 					card(_('Распределение по категориям'), donutBox)
 				]),
@@ -3926,7 +3966,7 @@ return view.extend({
 		function fetchExtras() {
 			const jobs = [];
 			if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
-			if (onTab('net', 'devs', 'overview', 'wifi') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); }));
+			if (onTab('net', 'devs', 'overview', 'wifi', 'apps') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); if (S.tab === 'apps') appRenderedData = null; }));
 			if (due('mode', 60)) jobs.push(callHistory([ 'mode' ]).then(setMode));
 			if (onTab('hist', 'log') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', RANGES[S.range][0] ]).then(r => { S.hist = r; }));
 			if (S.tab === 'hist' && due('tr', 300)) jobs.push(callHistory([ 'traffic' ]).then(r => { S.tr = r; }));

@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Текущий стабильный выпуск: [Nightfall v1.30.6](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.6).** В этом выпуске исправлена передача данных conntrack в фоновый сборщик, благодаря чему корректно обновляется статистика устройств и приложений.
+**Текущий стабильный выпуск: [Nightfall v1.30.9](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.9).** В этом выпуске синхронизированы имена клиентов по MAC, исправлено закрытие раскрытых категорий при обновлении и добавлено предупреждение о расхождении сумм трафика.
 
 Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
