@@ -6424,6 +6424,10 @@ button, input[type="button"], input[type="reset"], input[type="submit"], .cbi-bu
 /* ---- v1.26.0: спокойный «Обзор»: строка-вывод, меню «Вид», режим раскладки, свёрнутые карточки ---- */
 .nf-verdict { --nf-vd: #3ddc84; display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--nf-vd) 45%, transparent); background: color-mix(in srgb, var(--nf-vd) 12%, transparent); }
 .nf-verdict[data-k="warn"] { --nf-vd: #f5a623; } .nf-verdict[data-k="bad"] { --nf-vd: #ff5d5d; }
+.nf-tgrow { --nf-vd: #3ddc84; display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 0 6px 0 24px; color: var(--nf-text-dim); font-size: calc(12px * var(--nf-fsz, 1)); }
+.nf-tgrow[data-k="warn"] { --nf-vd: #f5a623; } .nf-tgrow[data-k="bad"] { --nf-vd: #ff5d5d; }
+.nf-tgrow[hidden] { display: none !important; }
+.nf-tgrow .nf-vd { width: 8px; height: 8px; box-shadow: 0 0 6px var(--nf-vd); }
 .nf-vd { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--nf-vd); box-shadow: 0 0 10px var(--nf-vd); }
 .nf-vd-t { display: flex; flex-direction: column; min-width: 0; } .nf-vd-t b { font-size: calc(16px * var(--nf-fsz, 1)); } .nf-vd-t small { color: var(--nf-text-dim); font-size: calc(12px * var(--nf-fsz, 1)); }
 .nf-viewmenu { position: relative; display: inline-block; }
