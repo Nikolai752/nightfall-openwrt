@@ -180,6 +180,40 @@ post() {  # post ТЕКСТ [КНОПКИ_JSON] -> 0 если доставлен
 	return 1
 }
 
+OUTAGE="$DIR/tg.outage"       # начало конец причина: сбой связи с Bot API; сообщение уходит после восстановления
+tg_outage() {  # tg_outage OK [ПРИЧИНА]: ведёт учёт простоя; когда связь вернулась, сообщает о нём одним сообщением
+	o_ok=$1; o_why=$2; o_now=$(date +%s)
+	if [ "$o_ok" != 1 ]; then
+		if [ -s "$OUTAGE" ]; then
+			read -r o_s o_e o_r < "$OUTAGE"
+			[ "$o_e" = 0 ] && printf '%s 0 %s\n' "$o_s" "$o_why" > "$OUTAGE"   # идёт текущий простой: причина — последняя
+		else
+			printf '%s 0 %s\n' "$o_now" "$o_why" > "$OUTAGE"
+		fi
+		return 0
+	fi
+	[ -s "$OUTAGE" ] || return 0
+	read -r o_s o_e o_r < "$OUTAGE"
+	case "$o_s$o_e" in ''|*[!0-9]*) rm -f "$OUTAGE"; return 0 ;; esac
+	if [ "$o_e" = 0 ]; then o_e=$o_now; printf '%s %s %s\n' "$o_s" "$o_e" "$o_r" > "$OUTAGE"; fi
+	o_min=$(cfg TG_OUTAGE_MIN); case "$o_min" in ''|*[!0-9]*) o_min=5 ;; esac
+	o_dur=$((o_e - o_s))
+	if [ "$TG" != 1 ] || [ -z "$CHAT" ] || [ "$(cfg TG_ALERTS)" = 0 ] || [ "$o_dur" -lt $((o_min * 60)) ]; then rm -f "$OUTAGE"; return 0; fi
+	if [ "$o_dur" -ge 3600 ]; then o_d="$((o_dur / 3600)) ч $((o_dur % 3600 / 60)) мин"; else o_d="$(((o_dur + 30) / 60)) мин"; fi
+	o_a=$(date -d "@$o_s" '+%H:%M' 2>/dev/null); o_b=$(date -d "@$o_e" '+%H:%M' 2>/dev/null)
+	o_txt="🔌 Бот был недоступен $o_d"
+	[ -z "$o_a" ] || [ -z "$o_b" ] || o_txt="$o_txt (с $o_a до $o_b)"
+	[ -n "$o_r" ] || o_r="нет ответа от api.telegram.org"
+	o_txt="$o_txt. Причина: $o_r."
+	o_out=$(cfg TG_ROUTE_OUTPUT); [ "$(cfg TG_ROUTE_MODE)" = vpn ] && [ -n "$o_out" ] && o_txt="$o_txt Выход: ${o_out#steer:}."
+	# забираем запись атомарно: две параллельные проверки не пришлют сообщение дважды
+	mv "$OUTAGE" "$OUTAGE.s" 2>/dev/null || return 0
+	o_src=$NF_SRC; NF_SRC=notify
+	if post "$HOST: $o_txt"; then rm -f "$OUTAGE.s"
+	else [ -e "$OUTAGE" ] || mv "$OUTAGE.s" "$OUTAGE" 2>/dev/null; fi   # не доставлено: повторим при следующей удачной проверке
+	NF_SRC=$o_src
+}
+
 case "$1" in
 send)
 	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 0
@@ -247,28 +281,55 @@ health)     # проверка доступности Bot API через тек�
 	lt=$(printf '%s' "$last" | awk '{print $1}')
 	case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
 	if [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then   # несколько открытых вкладок не должны дёргать API чаще раза в 10 секунд
-		printf '%s\n' "$last" | awk -v n="$now" '{ printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, $1 }'
+		printf '%s\n' "$last" | awk -v n="$now" 'function v(x) { return (x == "" ? -1 : x + 0) } { printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"parts\":[%d,%d,%d,%d],\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, v($4), v($5), v($6), v($7), $1 }'
 		exit 0
 	fi
 	TG_HEALTH=1; NF_TMO=8; NF_SRC=health; export NF_TMO NF_SRC
-	RESP=$(api getMe -w '\n@@NF_T=%{time_total}')
-	T=$(printf '%s' "$RESP" | sed -n 's/.*@@NF_T=\([0-9.]*\).*/\1/p' | tail -n 1)
+	RESP=$(api getMe -w '\n@@NF_T=%{time_total} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer}')
+	TL=$(printf '%s' "$RESP" | sed -n 's/.*@@NF_T=\([0-9. ]*\).*/\1/p' | tail -n 1)
 	BODY=$(printf '%s' "$RESP" | sed 's/@@NF_T=.*//')
-	ms=$(awk -v t="$T" 'BEGIN { if (t == "") print -1; else printf "%d", t * 1000 + 0.5 }')
 	case "$BODY" in *'"ok":true'*) ok=1 ;; *) ok=0 ;; esac
-	printf '%s %s %s\n' "$now" "$ok" "$ms" >> "$HEALTH_LOG"
-	[ "$(wc -l < "$HEALTH_LOG" 2>/dev/null | tr -d ' ')" -le 300 ] 2>/dev/null || { tail -n 200 "$HEALTH_LOG" > "$HEALTH_LOG.t" 2>/dev/null && mv "$HEALTH_LOG.t" "$HEALTH_LOG"; }
+	# задержка по этапам, мс: всего, DNS, соединение, TLS, ожидание ответа (curl отдаёт накопленное время; без разбивки — -1)
+	set -- $(awk -v s="$TL" -v ok="$ok" 'function m(x) { x = x * 1000 + 0.5; return x < 0 ? 0 : int(x) }
+		BEGIN { n = split(s, a, " "); if (n < 1) { print -1, -1, -1, -1, -1; exit }
+			if (ok != 1 || n < 5 || a[3] <= 0) { print m(a[1]), -1, -1, -1, -1; exit }
+			app = (a[4] > 0 ? a[4] : a[3])
+			print m(a[1]), m(a[2]), m(a[3] - a[2]), m(app - a[3]), m(a[5] - app) }')
+	ms=$1; pdns=$2; pcon=$3; ptls=$4; pwait=$5
+	printf '%s %s %s %s %s %s %s\n' "$now" "$ok" "$ms" "$pdns" "$pcon" "$ptls" "$pwait" >> "$HEALTH_LOG"
+	# журнал хранит сутки проверок (фоновая раз в 5 минут и из LuCI)
+	[ "$(wc -l < "$HEALTH_LOG" 2>/dev/null | tr -d ' ')" -le 4000 ] 2>/dev/null || { awk -v n="$now" '$1 > n - 90000' "$HEALTH_LOG" | tail -n 3000 > "$HEALTH_LOG.t" 2>/dev/null && mv "$HEALTH_LOG.t" "$HEALTH_LOG"; }
 	if [ "$ok" = 1 ]; then
 		bn=$(printf '%s' "$BODY" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p' | head -n 1)
-		printf '{"ok":true,"api":true,"ms":%s,"bot":"%s","ts":%s}\n' "$ms" "$(json_escape "$bn")" "$now"
+		tg_outage 1
+		printf '{"ok":true,"api":true,"ms":%s,"parts":[%s,%s,%s,%s],"bot":"%s","ts":%s}\n' "$ms" "$pdns" "$pcon" "$ptls" "$pwait" "$(json_escape "$bn")" "$now"
 	else
 		em=$(explain "$BODY" | sed 's/bot[0-9]\{3,\}:[A-Za-z0-9_-]*/bot***/g')
 		[ -z "$TG_ROUTE_ERROR" ] || em=$TG_ROUTE_ERROR
-		printf '{"ok":true,"api":false,"ms":%s,"error":"%s","ts":%s}\n' "$ms" "$(json_escape "$em")" "$now"
+		tg_outage 0 "$(printf '%s' "$em" | tr -d '|\n' | head -c 120)"
+		printf '{"ok":true,"api":false,"ms":%s,"parts":[-1,-1,-1,-1],"error":"%s","ts":%s}\n' "$ms" "$(json_escape "$em")" "$now"
 	fi ;;
 health-log) # история для графиков: 24 ч пульса бота (48 корзин по 30 минут) и свежие проверки API
 	now=$(date +%s)
-	api_j=$(awk -v n="$now" '$1 > n - 7200 && NF >= 3 { printf "%s[%s,%s,%s]", (c++ ? "," : ""), $1, $2, $3 }' "$HEALTH_LOG" 2>/dev/null)
+	# проверки API за сутки: последние 2 часа целиком, старше — по одной на 5 минут (сбой в окне важнее удачи)
+	api_j=$(awk -v n="$now" 'function v(x) { return (x == "" ? -1 : x + 0) }
+		function emit(l) { printf "%s%s", (c++ ? "," : ""), l }
+		NF >= 3 && $1 > n - 86400 {
+			s = "[" $1 "," $2 "," $3 "," v($4) "," v($5) "," v($6) "," v($7) "]"
+			if ($1 > n - 7200) { if (have) { emit(pend); have = 0 } emit(s); next }
+			b = int($1 / 300)
+			if (have && b != pb) { emit(pend); have = 0 }
+			if (!have) pfail = 0
+			if ($2 != 1) { pend = s; pfail = 1 } else if (!pfail) pend = s
+			have = 1; pb = b
+		}
+		END { if (have) emit(pend) }' "$HEALTH_LOG" 2>/dev/null)
+	# сводка по всем проверкам за сутки (не по прореженным): число, сбои, среднее и максимум, среднее по этапам
+	stat=$(awk -v n="$now" 'NF >= 3 && $1 > n - 86400 { t++; if ($2 != 1) f++; else if ($3 >= 0) { so++; sm += $3; if ($3 > mx) mx = $3 }
+			if ($2 == 1 && NF >= 7 && $4 >= 0) { pc++; p1 += $4; p2 += $5; p3 += $6; p4 += $7 } }
+		END { printf "{\"n\":%d,\"fail\":%d,\"avg\":%d,\"max\":%d,\"parts\":[%d,%d,%d,%d]}", t, f, (so ? sm / so + 0.5 : -1), (so ? mx : -1), (pc ? p1 / pc + 0.5 : -1), (pc ? p2 / pc + 0.5 : -1), (pc ? p3 / pc + 0.5 : -1), (pc ? p4 / pc + 0.5 : -1) }' "$HEALTH_LOG" 2>/dev/null)
+	[ -n "$stat" ] || stat='{"n":0,"fail":0,"avg":-1,"max":-1,"parts":[-1,-1,-1,-1]}'
+	outage_j=$(cat "$OUTAGE" 2>/dev/null | awk '{ printf "[%d,%d]", $1, $2 }'); [ -n "$outage_j" ] || outage_j='[0,0]'
 	buckets=$(cat "$BOT_HEALTH" 2>/dev/null | awk -v n="$now" 'BEGIN { for (i = 0; i < 48; i++) { o[i] = 0; f[i] = 0 } }
 		$1 > n - 86400 { b = int(($1 - (n - 86400)) / 1800); if (b > 47) b = 47; if ($2 == 1) o[b]++; else f[b]++ }
 		END { for (i = 0; i < 48; i++) printf "%s[%d,%d]", (i ? "," : ""), o[i], f[i] }')
@@ -279,7 +340,7 @@ health-log) # история для графиков: 24 ч пульса бот�
 	etxt=$(printf '%s' "$errl" | sed 's/^[0-9]* //; s/bot[0-9]\{3,\}:[A-Za-z0-9_-]*/bot***/g' | head -c 160)
 	calls=$(cat "$CALLS_LOG" 2>/dev/null | awk -v n="$now" '$1 > n - 86400 && NF >= 4 { k = $2 " " $3; t[k]++; if ($4 != 1) f[k]++ }
 		END { for (k in t) { split(k, a, " "); printf "%s[\"%s\",\"%s\",%d,%d]", (c++ ? "," : ""), a[1], a[2], t[k], f[k] } }')
-	printf '{"ok":true,"now":%s,"bot":{"buckets":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"api":[%s],"calls":[%s]}\n' "$now" "$buckets" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$api_j" "$calls" ;;
+	printf '{"ok":true,"now":%s,"bot":{"buckets":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"stat":%s,"outage":%s,"api":[%s],"calls":[%s]}\n' "$now" "$buckets" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$stat" "$outage_j" "$api_j" "$calls" ;;
 chatid)
 	[ -n "$TOKEN" ] || fail "не указан токен бота"
 	RESP=$(api getUpdates)
