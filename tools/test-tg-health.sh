@@ -174,7 +174,14 @@ printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/col.conf"
 mkdir -p "$T/proc" "$T/sys"; cp /proc/stat "$T/proc/stat"; cp /proc/meminfo "$T/proc/meminfo"; cp /proc/uptime "$T/proc/uptime" 2>/dev/null; cp /proc/loadavg "$T/proc/loadavg" 2>/dev/null
 run_col() { NF_COLCALLS="$2" NF_DIR="$T/col" NF_CONF="$1" NF_NOTIFY="$T/notify-stub" NF_PROC="$T/proc" NF_SYS="$T/sys" NF_STEP=1 NF_LOOPS=4 NF_TG_PROBE_IV=2 NF_BOTBIN=/nonexistent sh "$COL" >/dev/null 2>&1; }
 run_col "$T/col.conf" "$T/col/calls.on"; sleep 4
-c=$(grep -c '^health
+c=$(grep -c '^health$' "$T/col/calls.on")
+[ "$c" -ge 1 ] || fail "сборщик не запустил проверку (вызовов: $c)"
+[ "$c" -le 2 ] || fail "проверки накладываются друг на друга (вызовов: $c, интервал 2 с, проверка длится 3 с)"
+ok "сборщик: фоновая проверка health запускается и не накладывается ($c вызова)"
+printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\nTG_PROBE=0\n' "$TOKEN" > "$T/col.conf"; run_col "$T/col.conf" "$T/col/calls.off"; sleep 1
+[ ! -s "$T/col/calls.off" ] || fail "TG_PROBE=0 не отключил фоновую проверку"
+printf 'TG=0\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/col.conf"; run_col "$T/col.conf" "$T/col/calls.tg-off"; sleep 1
+[ ! -s "$T/col/calls.tg-off" ] || fail "при выключенных уведомлениях проверка не нужна"
 ok "сборщик: TG_PROBE=0 и TG=0 отключают фоновую проверку"
 echo "ВСЁ В ПОРЯДКЕ" "$T/col/calls.on")
 [ "$c" -ge 1 ] || fail "сборщик не запустил проверку (вызовов: $c)"
