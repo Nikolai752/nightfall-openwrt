@@ -23,7 +23,7 @@ CT=${NF_CT:-$PROC/net/nf_conntrack}
 TEMP_WARN=80; TEMP_CRIT=90; MEM_MIN_PCT=10; FLASH_MAX_PCT=90; CT_MAX_PCT=80
 CPU_MAX_PCT=90; CPU_MINUTES=3
 PING_TARGET=1.1.1.1; PING_TARGET2=77.88.8.8
-PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_REPORT=
+PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 KNOWN=${NF_KNOWN:-/etc/nightfall-known.list}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
@@ -903,6 +903,21 @@ out_n=0; out_t=0; out_gwfail=0; last_speed=0; wtick=0
 : > "$DIR/alerts.active"
 ptot=""; pidl=""; prx=""; ptx=""; pts=""; tick=0; loops=0
 
+# Фоновая проверка Bot API (getMe) раз в 5 минут, при сбое — раз в минуту: график задержки и учёт простоя работают и пока LuCI закрыт.
+# Всё в фоне и не чаще одной проверки одновременно: сбой сети не тормозит сборщик. Отключается TG_PROBE=0.
+tg_probe_point() {
+	[ "$TG" = 1 ] && [ "$TG_PROBE" != 0 ] && [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] && [ -x "$NOTIFY" ] || return 0
+	base=${NF_TG_PROBE_IV:-300}; iv=$base
+	[ -n "$tg_probe_last" ] || { tg_probe_last=$((now - base)); [ "$base" -le 60 ] || tg_probe_last=$((tg_probe_last + 60)); }   # первая проверка через минуту после запуска, когда сеть уже готова
+	[ -s "$DIR/tg.outage" ] && [ "$base" -gt 60 ] && iv=60
+	[ $((now - tg_probe_last)) -ge "$iv" ] || return 0
+	tg_probe_last=$now
+	pp=$(cat "$DIR/tg.probe.pid" 2>/dev/null)
+	case "$pp" in ''|*[!0-9]*) ;; *) kill -0 "$pp" 2>/dev/null && return 0 ;; esac
+	"$NOTIFY" health >/dev/null 2>&1 &
+	echo $! > "$DIR/tg.probe.pid"
+}
+
 while :; do
 	now=$(date +%s)
 	tick=$((tick + 1))
@@ -1055,6 +1070,7 @@ while :; do
 		fi
 	fi
 	[ "$tick" = 1 ] && { write_info; event info "Сборщик истории запущен"; }
+	tg_probe_point
 
 	loops=$((loops + 1))
 	[ "$LOOPS" -gt 0 ] && [ "$loops" -ge "$LOOPS" ] && break

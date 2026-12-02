@@ -394,6 +394,33 @@ function tgApiStats(samples) {
 		loss: total ? Math.round((total - ok.length) * 1000 / total) / 10 : null
 	};
 }
+/* сводка за сутки считается на роутере по всем проверкам (в списке точек старые прорежены) */
+function tgStatFor(log) {
+	const ss = tgApiStats(log && log.api || []), st = log && log.stat;
+	if (st && st.n > 0) {
+		ss.total = st.n; ss.fail = st.fail; ss.loss = Math.round(st.fail * 1000 / st.n) / 10;
+		if (st.avg >= 0) ss.avg = st.avg;
+		if (st.max >= 0) ss.max = st.max;
+	}
+	return ss;
+}
+/* из чего складывается задержка: DNS, соединение, TLS-рукопожатие, ожидание ответа Telegram (среднее по проверкам за сутки) */
+const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--tg-cyan)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
+function tgBreakdown(parts, last) {
+	const ok = parts && parts.length === 4 && parts.every(v => v >= 0), sum = ok ? parts.reduce((a, b) => a + b, 0) : 0;
+	if (!ok || sum <= 0) return E('div', { class: 'nfm-tg-chart-empty' }, _('Разбивка задержки появится после ближайшей успешной проверки.'));
+	let big = 0; parts.forEach((v, i) => { if (v > parts[big]) big = i; });
+	const netShare = (parts[0] + parts[2]) / sum;
+	const lastOk = last && last.length === 4 && last.every(v => v >= 0);
+	return E('div', { class: 'nfm-tg-parts' }, [
+		E('div', { class: 'nfm-tg-detail-chart-title' }, [ E('b', {}, _('Из чего складывается задержка')), E('small', {}, _('в среднем за 24 ч · ') + sum + _(' мс')) ]),
+		E('div', { class: 'nfm-tg-parts-bar', role: 'img', 'aria-label': _('Разбор задержки по этапам') }, parts.map((v, i) => E('i', { style: 'flex:' + Math.max(v, 0.5) + ';background:' + TG_PARTS[i][1], title: TG_PARTS[i][0] + ': ' + v + _(' мс') }))),
+		E('div', { class: 'nfm-tg-parts-list' }, parts.map((v, i) => E('span', {}, [ E('i', { style: 'background:' + TG_PARTS[i][1] }), TG_PARTS[i][0] + ' ', E('b', {}, v + _(' мс')) ]))),
+		E('div', { class: 'nfm-tg-note' }, _('Дольше всего: ') + TG_PARTS[big][0].toLowerCase() + ' (' + Math.round(parts[big] * 100 / sum) + '%). ' +
+			(netShare >= .5 ? _('Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN. ') : '') +
+			(lastOk ? _('Последняя проверка: DNS ') + last[0] + _(', соединение ') + last[1] + _(', TLS ') + last[2] + _(', ответ ') + last[3] + _(' мс.') : ''))
+	]);
+}
 /* кольцо: доля успешных опросов бота */
 function tgRing(pct) {
 	const R = 34, C = 2 * Math.PI * R, has = pct != null;
@@ -420,9 +447,9 @@ function tgBars(buckets, now) {
 /* линия задержки: сбои отмечены красными метками внизу */
 function tgLine(samples, opts) {
 	opts = opts || {};
-	const W = 400, H = opts.h || 120, L = 54, B = 16, T = 10, R = 8, pts = (samples || []).slice(-90);
+	const W = 400, H = opts.h || 120, L = 54, B = 16, T = 10, R = 8, pts = samples || [];
 	const okp = pts.filter(s => s[1] === 1 && s[2] >= 0);
-	if (pts.length < 2 || !okp.length) return E('div', { class: 'nfm-tg-chart-empty' }, _('Пока мало данных: график заполняется проверками, пока открыта эта вкладка.'));
+	if (pts.length < 2 || !okp.length) return E('div', { class: 'nfm-tg-chart-empty' }, _('Пока мало данных: проверки Telegram API выполняются раз в 5 минут, график появится после нескольких проверок.'));
 	const mx = Math.max.apply(null, okp.map(s => s[2])), need = mx * 1.1, top = [ 100, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000 ].find(v => v >= need) || Math.ceil(need / 1000) * 1000;
 	const t0 = pts[0][0], t1 = pts[pts.length - 1][0], span = Math.max(1, t1 - t0);
 	const X = ts => L + (ts - t0) / span * (W - L - R), Y = ms => T + (1 - ms / top) * (H - T - B);
@@ -2295,6 +2322,7 @@ return view.extend({
 .nfm-tg-access .nfm-tg-state{margin-top:0}
 .nfm-tg-save-row .nfm-tg-state:empty{display:none}
 @media(max-width:820px){.nfm-tg-manage-grid{grid-template-columns:1fr}}
+.nfm-tg-parts{margin-top:14px}.nfm-tg-parts-bar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:8px 0}.nfm-tg-parts-bar i{display:block;min-width:3px}.nfm-tg-parts-list{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px}.nfm-tg-parts-list span{display:inline-flex;align-items:center;gap:5px}.nfm-tg-parts-list span i{width:9px;height:9px;border-radius:3px;flex:none}
 .nfm-tg-health-actions{display:flex;gap:8px;margin-top:12px}.nfm-tg-health-actions .nfm-act{min-height:38px;padding:8px 12px;font-size:11px;border-radius:9px}
 .nfm-tg-health-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:14px;margin-bottom:14px}
 .nfm-tg-health-grid .nfm-card{height:100%}
@@ -2550,7 +2578,7 @@ return view.extend({
 				tgCallsView(log.calls),
 				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')));
 			/* API */
-			const samples = log.api || [], ss = tgApiStats(samples), now = S.tgHealthNow;
+			const samples = log.api || [], ss = tgStatFor(log), now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
 			const apiOk = now ? now.api : (ss.total ? samples[samples.length - 1][1] === 1 : null);
 			tgHealthApiBody.replaceChildren(...[
 				E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
@@ -2560,8 +2588,10 @@ return view.extend({
 					tgTile(_('Потери'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '')
 				]),
 				tgLine(samples),
+				tgBreakdown(log.stat && log.stat.parts, now && now.parts),
+				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
-				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. Выполняется раз в 30 секунд, пока открыта вкладка.'))].filter(Boolean));
+				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Выполняется в фоне раз в 5 минут (раз в минуту при сбое) и раз в 30 секунд, пока открыта вкладка.') : _('Фоновая проверка отключена (TG_PROBE=0): график заполняется, только пока открыта вкладка.')))].filter(Boolean));
 			tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 			tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 			tgDetailKey = '';
@@ -2596,7 +2626,7 @@ return view.extend({
 			];
 			if (item.mark) kids.push(row(_('Метка (fwmark)'), item.mark));
 			if (isActive) {
-				const ss = tgApiStats(log && log.api || []);
+				const ss = tgStatFor(log);
 				kids.push(E('div', { class: 'nfm-tg-detail-chart' }, [
 					E('div', { class: 'nfm-tg-detail-chart-title' }, [ E('b', {}, _('Пинг и стабильность сети')), E('small', {}, _('запросы к api.telegram.org через этот выход')) ]),
 					E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-2' }, [ tgTile(_('Средняя задержка'), ss.avg == null ? '—' : ss.avg + _(' мс')), tgTile(_('Потери пакетов'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '') ]),
