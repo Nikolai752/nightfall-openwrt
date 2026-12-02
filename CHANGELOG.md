@@ -1,3 +1,10 @@
+## v1.30.8 · Выравнивание статуса Telegram на странице «Обзор»
+- [Исправлено] **Положение статуса Telegram**: строка «Бот онлайн · API …» аккуратно выровнена относительно зелёного индикатора «Всё в порядке» на странице «Обзор» и не смещает соседние элементы.
+
+### English
+## v1.30.8 · Telegram status alignment on the Overview page
+- [Fixed] **Telegram status placement**: the “Bot online · API …” line is aligned cleanly with the green “All systems operational” status indicator on the Overview page without shifting adjacent elements.
+
 ## v1.30.7 · Telegram Bot API диагностика и учёт вызовов
 - [Добавлено] **Раздельный учёт Telegram Bot API**: вызовы группируются по источнику (бот, уведомления, проверки) и методу; журнал хранит только время, источник, метод и результат, без токена и текста сообщений.
 - [Добавлено] **Состояние Telegram в LuCI**: проверка Bot API через `getMe`, задержка ответа, доступность бота по heartbeat опросов `getUpdates`, история ошибок и графики во вкладке TG Bot.
