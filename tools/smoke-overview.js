@@ -59,6 +59,16 @@ window.__mod = mod; mod.__init__();
 		const t0 = await p.evaluate(() => document.body.textContent);
 		if (!/Всё в порядке|Есть замечания|Требует внимания/.test(t0)) bad(vn + ': нет строки-вывода');
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
+		const unknownRouteStyle = await p.evaluate(() => {
+			const row = document.createElement('div'); row.className = 'nf-apps-other-row';
+			row.innerHTML = '<div class="nf-apps-other-label"><span class="nf-apps-other-domain">video-convert.pro</span><small class="nf-apps-other-route nf-apps-route-direct">Напрямую</small></div><b class="nf-apps-other-size">13,45 МБ</b><span class="nf-apps-other-share">10,2%</span>';
+			document.body.appendChild(row);
+			const label = row.querySelector('.nf-apps-other-label'), domain = row.querySelector('.nf-apps-other-domain'), route = row.querySelector('.nf-apps-other-route'), size = row.querySelector('.nf-apps-other-size');
+			const style = getComputedStyle(route), result = { background: style.backgroundColor, padding: style.padding, border: style.borderWidth, radius: style.borderRadius, gap: route.getBoundingClientRect().left - domain.getBoundingClientRect().right, beforeAmount: route.getBoundingClientRect().right <= size.getBoundingClientRect().left + 1, labelDisplay: getComputedStyle(label).display };
+			row.remove(); return result;
+		});
+		if (unknownRouteStyle.background !== 'rgba(0, 0, 0, 0)' || unknownRouteStyle.padding !== '0px' || unknownRouteStyle.border !== '0px' || unknownRouteStyle.radius !== '0px') bad(vn + ': маршрут в нераспознанном списке всё ещё выглядит как залитая плашка');
+		if (unknownRouteStyle.labelDisplay !== 'flex' || unknownRouteStyle.gap > 12 || !unknownRouteStyle.beforeAmount) bad(vn + ': маршрутная подпись не стоит рядом с доменом');
 		const vis = sel => p.evaluate(s => Array.from(document.querySelectorAll(s)).filter(e => e.offsetParent !== null || getComputedStyle(e).display !== 'none').length, sel);
 		if (await p.evaluate(() => document.querySelectorAll('.nf-grip').length) === 0) bad(vn + ': карточки не получили значков перемещения (проверка бессмысленна)');
 		const shown = () => p.evaluate(() => Array.from(document.querySelectorAll('.nf-grip')).filter(e => getComputedStyle(e).display !== 'none').length);

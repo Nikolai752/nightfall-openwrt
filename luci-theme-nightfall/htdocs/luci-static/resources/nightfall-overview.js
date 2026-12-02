@@ -1982,8 +1982,10 @@ function appsCard() {
 							]),
 							E('p', { class: 'nf-apps-other-note' }, tr('IP без DNS-имени может означать прямое подключение, DoH/DoT, внешний DNS или истёкшую запись. Общие CDN и конфликтующие домены остаются здесь, пока приложение нельзя определить надёжно.')),
 							E('div', { class: 'nf-apps-other-list' }, shown.map(x => E('div', { class: 'nf-apps-other-row' }, [
-								E('span', { class: 'nf-apps-other-domain', title: x.reason || x.domain }, x.domain),
-								E('small', { class: 'nf-apps-other-route nf-apps-route-' + x.route.toLowerCase() }, x.route === 'VPN' ? 'VPN' : x.route === 'Direct' ? tr('Напрямую') : tr('Неизв.')),
+								E('div', { class: 'nf-apps-other-label' }, [
+									E('span', { class: 'nf-apps-other-domain', title: x.reason || x.domain }, x.domain),
+									E('small', { class: 'nf-apps-other-route nf-apps-route-' + x.route.toLowerCase() }, x.route === 'VPN' ? 'VPN' : x.route === 'Direct' ? tr('Напрямую') : tr('Неизв.'))
+								]),
 								E('b', { class: 'nf-apps-other-size' }, fmtBytes(x.t)),
 								E('span', { class: 'nf-apps-other-share' }, nf1.format(x.t / otherTotal * 100) + '%')
 							]))),

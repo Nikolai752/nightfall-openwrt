@@ -7077,23 +7077,24 @@ body.nf-blank .modal.login > .spinning::before {
 .nf-apps-other-list { display:grid; gap:0; }
 .nf-apps-other-row {
 	display:grid;
-	grid-template-columns:minmax(0,1fr) auto minmax(72px,auto) 3.2em;
+	grid-template-columns:minmax(0,1fr) minmax(72px,auto) 3.2em;
 	align-items:center;
 	gap:6px 9px;
 	min-width:0;
 	padding:6px 0;
 	border-top:1px solid color-mix(in srgb,var(--nf-stroke) 75%,transparent);
 }
-.nf-apps-other-domain { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--nf-text); font-size:calc(11px * var(--nf-fsz,1)); }
-.nf-apps-other-route { white-space:nowrap; font-size:calc(9px * var(--nf-fsz,1)); }
+.nf-apps-other-label { display:flex; align-items:center; gap:8px; min-width:0; }
+.nf-apps-other-domain { flex:0 1 auto; max-width:calc(100% - 72px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--nf-text); font-size:calc(11px * var(--nf-fsz,1)); }
+.nf-apps-other-route { flex:none; padding:0 !important; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important; white-space:nowrap; font-size:calc(9px * var(--nf-fsz,1)); line-height:1.2; }
 .nf-apps-other-size { text-align:right; white-space:nowrap; color:var(--nf-text); font-size:calc(10.5px * var(--nf-fsz,1)); font-variant-numeric:tabular-nums; }
 .nf-apps-other-share { text-align:right; color:var(--nf-text-dim); font-size:calc(9px * var(--nf-fsz,1)); font-variant-numeric:tabular-nums; }
 .nf-apps-other-panel .nf-apps-more { margin-top:8px; }
 @media (max-width:640px) {
 	.nf-apps-other-panel { padding:9px; border-radius:10px; }
 	.nf-apps-other-row { grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; padding:7px 0; }
-	.nf-apps-other-domain { grid-column:1; grid-row:1; font-size:calc(11px * var(--nf-fsz,1)); }
-	.nf-apps-other-route { grid-column:1; grid-row:2; justify-self:start; }
+	.nf-apps-other-label { grid-column:1; grid-row:1 / span 2; flex-wrap:wrap; align-self:center; }
+	.nf-apps-other-domain { font-size:calc(11px * var(--nf-fsz,1)); }
 	.nf-apps-other-size { grid-column:2; grid-row:1; }
 	.nf-apps-other-share { grid-column:2; grid-row:2; }
 }

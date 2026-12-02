@@ -2,6 +2,7 @@
 
 - [Исправлено] **Имена клиентов по MAC**: обзор и монитор показывают единые пользовательские имена; старое имя DHCP не переходит на другой MAC, а одинаковые имена различаются по IP.
 - [Исправлено] **Категории приложений в мониторе**: раскрытые категории остаются открытыми при автоматическом обновлении данных.
+- [Улучшено] **Маршруты в списке нераспознанного трафика**: текстовые метки VPN, напрямую и неизвестного маршрута расположены рядом с доменом без фоновой заливки.
 - [Добавлено] **Проверка расхождения трафика**: на экране приложений появляется предупреждение, если дневные суммы по приложениям и устройствам существенно различаются.
 
 ### English
@@ -9,6 +10,7 @@
 
 - [Fixed] **Client names by MAC**: Overview and Resource Monitor use consistent custom names; a stale DHCP name no longer transfers to a different MAC, and duplicate hostnames are distinguished by IP.
 - [Fixed] **Application categories in Resource Monitor**: expanded categories stay open during automatic data refreshes.
+- [Improved] **Routes in the unclassified-traffic list**: VPN, direct, and unknown labels sit beside each domain as unfilled text.
 - [Added] **Traffic mismatch notice**: the applications view warns when today's totals by application and device differ materially.
 
 ## v1.30.8 · Мониторинг Telegram и выравнивание статуса
