@@ -13,6 +13,14 @@
 - [Improved] **Routes in the unclassified-traffic list**: VPN, direct, and unknown labels sit beside each domain as unfilled text.
 - [Added] **Traffic mismatch notice**: the applications view warns when today's totals by application and device differ materially.
 
+### 中文
+## v1.30.9 · 客户端名称与流量诊断
+
+- [修复] **按 MAC 识别客户端名称**：概览与资源监控使用一致的用户自定义名称；过期的 DHCP 名称不再转移到其他 MAC，重名主机按 IP 区分。
+- [修复] **资源监控的应用分类**：已展开的分类在数据自动刷新时保持展开状态。
+- [改进] **未识别流量列表中的路由**：VPN、直连和未知路由的文字标签紧跟域名显示，无背景填充。
+- [新增] **流量差异提醒**：当应用与设备的当日总量明显不一致时，应用页面显示警告。
+
 ## v1.30.8 · Мониторинг Telegram и выравнивание статуса
 
 - [Добавлено] **Фоновые проверки Telegram Bot API**: запрос `getMe` выполняется раз в 5 минут, в том числе при закрытой вкладке монитора; во время сбоя — раз в минуту. Проверку можно отключить через `TG_PROBE=0`.
@@ -32,6 +40,16 @@
 - [Security] Checks use the current Telegram route and do not change VPN, Steer, or policy routing settings.
 - [Tests] CI covers background health checks, outage tracking, API statistics, and route isolation.
 
+### 中文
+## v1.30.8 · Telegram 监控与状态对齐
+
+- [新增] **Telegram Bot API 后台检查**：`getMe` 每 5 分钟执行一次，包括监控标签页关闭期间；故障期间每分钟一次。可通过 `TG_PROBE=0` 关闭。
+- [新增] **API 中断统计**：连接恢复后，若中断时长达到 `TG_OUTAGE_MIN` 分钟（默认 5 分钟），机器人会报告中断情况。未送达的消息将保留并重试。
+- [新增] **详细延迟诊断**：24 小时图表与统计、丢包率，以及 DNS、连接、TLS 和 Telegram 响应的耗时细分。
+- [修复] **概览页 Telegram 状态位置**：「机器人在线 · API …」一行与「一切正常」状态对齐。
+- [安全] 检查使用当前 Telegram 路由，不修改 VPN、Steer 或策略路由设置。
+- [测试] CI 覆盖后台健康检查、中断统计、API 统计与路由隔离。
+
 ## v1.30.7 · Telegram Bot API диагностика и учёт вызовов
 - [Добавлено] **Раздельный учёт Telegram Bot API**: вызовы группируются по источнику (бот, уведомления, проверки) и методу; журнал хранит только время, источник, метод и результат, без токена и текста сообщений.
 - [Добавлено] **Состояние Telegram в LuCI**: проверка Bot API через `getMe`, задержка ответа, доступность бота по heartbeat опросов `getUpdates`, история ошибок и графики во вкладке TG Bot.
@@ -45,6 +63,14 @@
 - [Security] The health check only reads the current Telegram route state and does not apply routing rules; Steer configuration and the working `zm_vpn2` route are not changed.
 - [Tests] Added UI smoke coverage and health/health-log tests for source attribution and ensuring tokens/message text are not written to diagnostic logs.
 
+### 中文
+## v1.30.7 · Telegram Bot API 诊断与调用统计
+
+- [新增] **Telegram Bot API 分类统计**：调用按来源（机器人、通知、健康检查）和方法分组；日志只记录时间、来源、方法和结果，绝不包含令牌和消息内容。
+- [新增] **LuCI 中的 Telegram 状态**：Bot API `getMe` 检查、响应延迟、基于 `getUpdates` 心跳采样的机器人可用性、错误历史以及 TG Bot 标签页图表。
+- [安全] 健康检查只读取当前 Telegram 路由状态，不应用路由规则；Steer 配置和 `zm_vpn2` 工作出口不受影响。
+- [测试] 新增界面冒烟测试和 health/health-log 测试，覆盖 API 来源归因，确保令牌/消息文本不会写入诊断日志。
+
 ## v1.30.6 · Исправление учёта трафика устройств
 - [Исправлено] **Источник conntrack в сборщике мониторинга**: данные соединений теперь явно передаются на вход AWK. Исправлена ситуация, когда фоновый сборщик читал пустой stdin и не обновлял статистику устройств и приложений.
 - [Тесты] **Регрессия учёта устройств**: проверяется production-функция `do_devices()` на нескольких LAN-клиентах, маршрутах Direct/VPN, большой таблице conntrack (свыше 45 000 строк), а также на исключении LAN↔LAN и адресов роутера.
@@ -53,6 +79,12 @@
 ## v1.30.6 · Device traffic accounting fix
 - [Fixed] **Conntrack input in the monitor collector**: conntrack data is now explicitly passed to AWK. This fixes the case where the background collector read an empty stdin and failed to update device and application statistics.
 - [Tests] **Device accounting regression coverage**: exercise the production `do_devices()` function with multiple LAN clients, Direct/VPN routes, a large conntrack table (over 45,000 lines), and exclusions for LAN↔LAN traffic and router addresses.
+
+### 中文
+## v1.30.6 · 设备流量统计修复
+
+- [修复] **监控收集器的 conntrack 输入**：连接数据现在显式传递给 AWK。修复了后台收集器读取空 stdin 导致设备和应用统计不更新的问题。
+- [测试] **设备统计回归覆盖**：使用多个 LAN 客户端、Direct/VPN 路由、大型 conntrack 表（超过 45,000 行）以及 LAN↔LAN 和路由器地址排除场景检验生产函数 `do_devices()`。
 
 ## v1.30.5 · Исправление доставки истории изменений в APK
 - [Исправлено] **Окно «Что нового» в APK-сборках**: актуальный `CHANGELOG.md` теперь находится в `htdocs/luci-static/nightfall/` и попадает в пакет темы через стандартную упаковку LuCI.
@@ -63,6 +95,13 @@
 - [Fixed] **What's New dialog in APK builds**: the current `CHANGELOG.md` is now included in `htdocs/luci-static/nightfall/` and packaged with the theme through the standard LuCI packaging flow.
 - [Improved] **Changelog synchronization**: release builds refresh the `htdocs` copy from the root `CHANGELOG.md` so the TAR.GZ and APK source contents stay aligned.
 - [Credits] **@ntbowen** for identifying the missing `CHANGELOG.md` in APK packages and proposing the initial approach to solving it (PR #222).
+
+### 中文
+## v1.30.5 · 修复 APK 中更新日志的交付
+
+- [修复] **APK 构建中的「更新内容」窗口**：最新的 `CHANGELOG.md` 现在位于 `htdocs/luci-static/nightfall/`，通过标准 LuCI 打包流程进入主题包。
+- [改进] **更新日志同步**：发布构建会从根目录 `CHANGELOG.md` 刷新 `htdocs` 副本，使 TAR.GZ 与 APK 源码内容保持一致。
+- [致谢] **@ntbowen** —— 发现 APK 包中缺少 `CHANGELOG.md` 的问题并提出初始解决方案（PR #222）。
 
 ## v1.30.4 · Отчёты Telegram и выравнивание интерфейса
 - [Исправлено] **Трафик в Telegram**: приложения объединяются по сервису и выводятся по убыванию; сумма включает входящий и исходящий трафик, маршруты показываются отдельными долями VPN / напрямую / неизвестно.
@@ -75,6 +114,14 @@
 - [Fixed] **Large traffic sorting**: prevent numeric overflow when ranking totals above 2 GB.
 - [Improved] **Telegram tab**: align settings and icons, normalize typography, and expand notifications by default.
 - [Fixed] **Wi‑Fi clients**: align the signal/noise header and remove the duplicated MAC column.
+
+### 中文
+## v1.30.4 · Telegram 报告与界面对齐
+
+- [修复] **Telegram 流量报告**：应用按服务归并并按总量降序排列；总量包含收发双向流量，并按 VPN / 直连 / 未知分别显示路由占比。
+- [修复] **大流量排序**：消除了超过 2 GB 排名时的数值溢出问题。
+- [改进] **Telegram 标签页**：对齐设置项与图标，统一文字尺寸，通知默认展开。
+- [修复] **Wi-Fi 客户端**：对齐信号/噪声表头，移除已连接客户端表中重复的 MAC 列。
 
 ## v1.30.3 · Точность учёта трафика и устройств
 - [Исправлено] **Сводка трафика**: дневная сводка и календарь используют согласованный источник данных; fallback применяется только при отсутствии канонической суточной записи.
@@ -89,6 +136,14 @@
 - [Fixed] **Device traffic**: removed the 40,000-line conntrack limit that dropped connections on large tables.
 - [Improved] **Application recognition**: added domains for popular Russian and international services, including streaming, app stores, banks, games, and developer tools.
 - [Fixed] **Clients behind RE3000 and other bridges**: DHCP MAC remains the client identity when neighbors share a proxy MAC; unnamed clients use their IP instead of stale host hints.
+
+### 中文
+## v1.30.3 · 更精确的流量与设备统计
+
+- [修复] **流量汇总**：每日汇总与日历使用一致的数据源；仅在缺少规范日记录时才使用回退数据。
+- [修复] **设备流量**：移除了 40,000 行 conntrack 上限，该限制会导致大表时丢失连接。
+- [改进] **应用识别**：新增俄罗斯及国际流行服务域名，包括视频服务、应用商店、银行、游戏和开发服务。
+- [修复] **RE3000 及其他桥接后的客户端**：当邻居共享代理 MAC 时，DHCP MAC 保持为客户端标识；未命名设备按 IP 显示，不再使用过期的主机提示。
 
 ## v1.30.2 · Центр управления Telegram и улучшения монитора ресурсов
 - [Улучшено] **Центр управления Telegram**: компактный интерфейс выбора VPN-выхода и отображения состояния маршрутизации.
@@ -108,6 +163,16 @@
 - [Tests] Full CI passed for the monitor, Telegram, Steer and ordinary VPN route isolation, backup and restore, installation, and update.
 - [Build verification] The installable archive was built from `main`; its SHA-256 checksum was verified.
 
+### 中文
+## v1.30.2 · Telegram 控制中心与资源监控改进
+
+- [改进] **Telegram 控制中心**：紧凑的 VPN 出口选择与路由状态显示界面。
+- [修复] **Telegram 路由**：加强出站路由隔离，防止流量经不当接口泄漏；保留已验证的 `steer:zm_vpn2` 配置。
+- [改进] **资源监控**：改进移动端标签导航，支持横向滚动和滑动。
+- [修复] **自适应布局**：完善移动端和桌面端布局检查，修复已发现的溢出问题。
+- [测试] 完整 CI 通过：监控、Telegram、Steer 与普通 VPN 路由隔离、备份与恢复、安装与更新。
+- [构建验证] 安装包由 `main` 构建；SHA-256 已校验。
+
 ## v1.30.1 · Расширенная китайская локализация сообщений интерфейса
 - [Добавлено] **Переводы backend-сообщений zh_Hans**: локализация сообщений, формируемых скриптами Nightfall и отображаемых в LuCI, включая обновление, резервное копирование и восстановление, сетевую диагностику, ошибки конфигурации и настроек, сообщения Telegram, причины блокировки доступа и ошибки Wake-on-LAN.
 - [Исправлено] **Многострочный вывод резервного копирования**: сообщения создания, проверки и восстановления обрабатываются построчно в теме и мониторе; машинные поля манифеста `key=value` остаются без изменений.
@@ -125,6 +190,16 @@
 - [Improved] **Resource cache versioning** so browsers load the updated localization scripts.
 - [Tests] PR #208 CI, installable TAR.GZ build, SHA-256 verification, and test-build installation on a Cudy WR3000U v1 completed successfully; both compiled LuCI catalogs were checked.
 - [Credits] **@ntbowen** for PR #208, the expanded backend-message translations, and the multiline backup-output translation fix.
+
+### 中文
+## v1.30.1 · 扩展界面消息的中文本地化
+
+- [新增] **zh_Hans 后端消息翻译**：本地化 Nightfall 脚本生成并显示在 LuCI 中的消息，涵盖更新、备份与恢复、网络诊断、配置与设置错误、Telegram 消息、访问封禁原因和 Wake-on-LAN 错误。
+- [修复] **备份多行输出**：创建、校验和恢复消息在主题和监控中逐行翻译；机器生成的 `key=value` 清单字段保持不变。
+- [修复] **设置错误消息**：Telegram、磁盘设置和配置保存的错误显示路径现在经过本地化机制。
+- [改进] **资源缓存版本更新**：确保浏览器加载更新后的本地化脚本。
+- [测试] PR #208 完整 CI、安装版 TAR.GZ 构建、SHA-256 校验及 Cudy WR3000U v1 测试安装全部通过；两个编译后的 LuCI 目录均已验证。
+- [致谢] **@ntbowen** —— PR #208、后端消息翻译扩展以及备份多行输出翻译修复。
 
 ## v1.30.0 · Надёжная сборка релиза и китайская локализация
 - [Исправлено] **Упаковщик релиза**: сохранение штатных символических ссылок без повторного создания; конфликтующие или неверные пути приводят к понятной ошибке без перезаписи.
@@ -148,6 +223,18 @@
 - [Fixed] **Devices page**: styling is self-contained and no longer depends on the Nightfall theme.
 - [Fixed] **Active menu indicator**: resolved sidebar indicator jitter.
 - [Credits] **@ntbowen** for the Simplified Chinese localization, packaging/runtime fixes, compatibility improvements, and the substantial work in PR #199.
+
+### 中文
+## v1.30.0 · 可靠的发布打包与简体中文本地化
+
+- [修复] **发布打包器**：保留既有的符号链接而不重建；冲突或无效路径会清晰报错而不会被覆盖。
+- [修复] **zh_Hans 本地化交付**：TAR.GZ 包含编译后的 LuCI `.lmo` 目录并注册 `zh_cn`，不改变用户已选的界面语言。
+- [新增] **简体中文（zh_Hans）**：Nightfall 主题与资源监控的中文本地化，包括菜单、通知、日志、安全检查、设备和流量分类。
+- [修复] **软件包构建与安装**：保留脚本可执行权限，禁用会破坏资源的 CSS/JS 压缩，并补充主题变体和配置文件所需的链接。
+- [改进] **监控与其他 LuCI 主题的兼容性**：卡片颜色适配浅色和深色第三方主题。
+- [修复] **设备页面**：样式自包含，不再依赖 Nightfall 主题。
+- [修复] **活动菜单指示器**：消除侧边指示器抖动。
+- [致谢] **@ntbowen** —— 简体中文本地化、构建与运行时修复、兼容性改进以及 PR #199 的大量工作。
 
 
 ## v1.29.0 · Центр журнала роутера и интеллектуальная диагностика
