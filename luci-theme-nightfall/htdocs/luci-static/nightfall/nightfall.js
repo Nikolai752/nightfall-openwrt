@@ -2135,6 +2135,67 @@
 		return box;
 	}
 	/* CHANGELOG.md: разделы «## v1.0.9 ...», внутри пункты «- ...» и подзаголовки «### ...» */
+	/* CHANGELOG.md is multilingual: every release has a Russian block, then blocks introduced
+	 * by "### English" / "### 中文" markers (optionally under their own "## v…" heading).
+	 * Keep only the block matching the LuCI interface language so the dialog stays short. */
+	function nfUiLang() {
+		var l = (document.documentElement.lang || '').toLowerCase();
+		if (l.indexOf('zh') === 0) return 'zh';
+		if (l.indexOf('ru') === 0) return 'ru';
+		return 'en';
+	}
+	function filterChangelogLang(md) {
+		var want = nfUiLang();
+		var pref = want === 'zh' ? [ 'zh', 'en', 'ru' ] : want === 'ru' ? [ 'ru', 'en', 'zh' ] : [ 'en', 'ru', 'zh' ];
+		var versions = [], curV = null, curLang = 'ru', curBlock = null;
+		function newBlock() {
+			curBlock = { lang: curLang, lines: [] };
+			if (curV) curV.blocks.push(curBlock);
+		}
+		String(md || '').split(/\r?\n/).forEach(function (ln) {
+			var m = /^##\s+v?(\d+(?:\.\d+){0,2})\b/.exec(ln);
+			if (m) {
+				if (!curV || curV.v !== m[1]) {
+					curV = { v: m[1], blocks: [] };
+					versions.push(curV);
+					curLang = 'ru';
+				}
+				newBlock();
+				curBlock.lines.push(ln);
+				return;
+			}
+			var h = /^###\s*(.+?)\s*$/.exec(ln);
+			if (h && curV) {
+				if (/中文|汉语|chinese/i.test(h[1])) curLang = 'zh';
+				else if (/english/i.test(h[1])) curLang = 'en';
+				newBlock();
+				return;
+			}
+			if (curBlock) curBlock.lines.push(ln);
+		});
+		var out = [];
+		versions.forEach(function (v) {
+			var byLang = {};
+			var heads = {};
+			v.blocks.forEach(function (b) {
+				if (!byLang[b.lang]) byLang[b.lang] = [];
+				for (var i = 0; i < b.lines.length; i++) {
+					byLang[b.lang].push(b.lines[i]);
+					if (!heads[b.lang] && /^##\s/.test(b.lines[i])) heads[b.lang] = b.lines[i];
+				}
+			});
+			var pick = null, pickHead = null;
+			for (var p = 0; p < pref.length && !pick; p++) if (byLang[pref[p]] && byLang[pref[p]].length) pick = byLang[pref[p]], pickHead = heads[pref[p]];
+			if (!pick) for (var k in byLang) if (!pick && byLang[k].length) pick = byLang[k], pickHead = heads[k];
+			if (!pickHead) for (var q = 0; q < pref.length && !pickHead; q++) pickHead = heads[pref[q]];
+			if (!pickHead) for (var h2 in heads) if (!pickHead && heads[h2]) pickHead = heads[h2];
+			if (pick) {
+				if (!pick.some(function (l) { return /^##\s/.test(l); }) && pickHead) out.push(pickHead);
+				out = out.concat(pick);
+			}
+		});
+		return out.join('\n');
+	}
 	function parseChangelog(md) {
 		var out = [], cur = null;
 		String(md || '').split(/\r?\n/).forEach(function (ln) {
@@ -2197,7 +2258,7 @@
 		return box;
 	}
 	function loadChangelog(url) {
-		return window.fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('nolog'); return r.text(); }).then(parseChangelog);
+		return window.fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('nolog'); return r.text(); }).then(filterChangelogLang).then(parseChangelog);
 	}
 	function showWhatsNew() {
 		if (!verInfo || !window.fetch) return;
