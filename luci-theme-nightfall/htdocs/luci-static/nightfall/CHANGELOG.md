@@ -1,3 +1,35 @@
+## v1.30.9 · Имена клиентов и диагностика трафика
+
+- [Исправлено] **Имена клиентов по MAC**: обзор и монитор показывают единые пользовательские имена; старое имя DHCP не переходит на другой MAC, а одинаковые имена различаются по IP.
+- [Исправлено] **Категории приложений в мониторе**: раскрытые категории остаются открытыми при автоматическом обновлении данных.
+- [Добавлено] **Проверка расхождения трафика**: на экране приложений появляется предупреждение, если дневные суммы по приложениям и устройствам существенно различаются.
+
+### English
+## v1.30.9 · Client identity and traffic diagnostics
+
+- [Fixed] **Client names by MAC**: Overview and Resource Monitor use consistent custom names; a stale DHCP name no longer transfers to a different MAC, and duplicate hostnames are distinguished by IP.
+- [Fixed] **Application categories in Resource Monitor**: expanded categories stay open during automatic data refreshes.
+- [Added] **Traffic mismatch notice**: the applications view warns when today's totals by application and device differ materially.
+
+## v1.30.8 · Мониторинг Telegram и выравнивание статуса
+
+- [Добавлено] **Фоновые проверки Telegram Bot API**: запрос `getMe` выполняется раз в 5 минут, в том числе при закрытой вкладке монитора; во время сбоя — раз в минуту. Проверку можно отключить через `TG_PROBE=0`.
+- [Добавлено] **Учёт простоев API**: после восстановления связи бот сообщает о простое, если он длился не меньше `TG_OUTAGE_MIN` минут (по умолчанию — 5 минут). Недоставленное сообщение остаётся на повторную отправку.
+- [Добавлено] **Подробная диагностика задержки**: график и статистика за 24 часа, потери и разбивка времени на DNS, соединение, TLS и ответ Telegram.
+- [Исправлено] **Положение статуса Telegram на странице «Обзор»**: строка «Бот онлайн · API …» выровнена относительно статуса «Всё в порядке».
+- [Безопасность] Проверка использует текущий маршрут Telegram и не меняет настройки VPN, Steer или policy routing.
+- [Тесты] CI проверяет фоновые health-проверки, учёт простоев, статистику API и изоляцию маршрута.
+
+### English
+## v1.30.8 · Telegram monitoring and status alignment
+
+- [Added] **Background Telegram Bot API checks**: `getMe` runs every 5 minutes, including while the monitor tab is closed, and every minute during an outage. Set `TG_PROBE=0` to disable it.
+- [Added] **API outage tracking**: after connectivity returns, the bot reports outages lasting at least `TG_OUTAGE_MIN` minutes (5 minutes by default). Undelivered notices remain queued for retry.
+- [Added] **Detailed latency diagnostics**: 24-hour chart and statistics, packet loss, and a breakdown of DNS, connection, TLS, and Telegram response time.
+- [Fixed] **Telegram status on Overview**: the “Bot online · API …” line is aligned with “All systems operational.”
+- [Security] Checks use the current Telegram route and do not change VPN, Steer, or policy routing settings.
+- [Tests] CI covers background health checks, outage tracking, API statistics, and route isolation.
+
 ## v1.30.7 · Telegram Bot API диагностика и учёт вызовов
 - [Добавлено] **Раздельный учёт Telegram Bot API**: вызовы группируются по источнику (бот, уведомления, проверки) и методу; журнал хранит только время, источник, метод и результат, без токена и текста сообщений.
 - [Добавлено] **Состояние Telegram в LuCI**: проверка Bot API через `getMe`, задержка ответа, доступность бота по heartbeat опросов `getUpdates`, история ошибок и графики во вкладке TG Bot.
