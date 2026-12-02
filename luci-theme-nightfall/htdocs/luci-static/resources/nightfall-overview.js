@@ -15,6 +15,7 @@
 const STATS = '/usr/libexec/nightfall-stats';
 const HIST = '/usr/libexec/nightfall-history';
 const APPSBIN = '/usr/libexec/nightfall-apps';
+const NOTIFYBIN = '/usr/libexec/nightfall-notify';
 const ORDER_KEY = 'nightfall-overview-order-v1';
 const SIZE_KEY = 'nightfall-overview-size-v1';
 const HEIGHT_KEY = 'nightfall-overview-h-v1';
@@ -392,6 +393,9 @@ function liveStrip() {
 		E('div', { class: 'nf-vd-t' }, [ R.vdT, R.vdS ]),
 		R.vdDismiss = E('button', { type: 'button', class: 'nf-vd-dismiss', title: tr('Скрыть это замечание до изменения состояния'), 'aria-label': tr('Скрыть замечание') }, '×')
 	]);
+	/* Telegram health is read from the collector journal; this never makes a network request. */
+	R.tgDot = E('i', { class: 'nf-vd' }); R.tgTxt = E('span');
+	R.tgRow = E('div', { class: 'nf-tgrow', 'data-k': 'ok', hidden: true }, [ R.tgDot, R.tgTxt ]);
 	const verdictDismissKey = 'nightfall-overview-verdict-dismissed';
 	let dismissedVerdictSignature = '';
 	R.vdDismiss.textContent = tr('Понятно');
@@ -405,6 +409,7 @@ function liveStrip() {
 	});
 	const strip = E('div', { class: 'nf-live' }, [
 		R.verdict,
+		R.tgRow,
 		E('div', { class: 'nf-editnote' }, tr('Режим раскладки: потяните ⋮⋮ за заголовок карточки, чтобы переместить её; значки рядом закрепляют карточку и меняют её размер; уголок растягивает. Закончив, нажмите «Вид → Готово».')),
 		E('div', { class: 'nf-live-h' }, [
 			E('span', {}, tr('Сейчас')),
@@ -781,6 +786,31 @@ function liveStrip() {
 		}).catch(() => {});
 	}
 
+	/* Bot state and API latency from the collector journal; no network access. */
+	let botAt = 0;
+	function botline(force) {
+		if (!force && Date.now() - botAt < 60000) return Promise.resolve();
+		botAt = Date.now();
+		return fs.exec(NOTIFYBIN, [ 'health-log' ]).then(res => {
+			let h = null;
+			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
+			if (!h || !h.ok) { R.tgRow.hidden = true; return; }
+			const bl = (h.bot && h.bot.last) || [ 0, 0 ], api = h.api || [], la = api.length ? api[api.length - 1] : null, out = h.outage || [ 0, 0 ];
+			const botKnown = bl[0] > 0, botOn = botKnown && bl[1] === 1 && h.now - bl[0] <= 200;
+			const apiFresh = la && h.now - la[0] <= 900, apiOk = apiFresh && la[1] === 1 && la[2] >= 0;
+			if (!botKnown && !apiFresh) { R.tgRow.hidden = true; return; }
+			const parts = [];
+			if (botKnown) parts.push(botOn ? tr('Бот онлайн') : tr('Бот не отвечает'));
+			if (apiFresh) parts.push(apiOk ? 'API ' + nf0.format(la[2]) + tr(' мс') : tr('API недоступен'));
+			const bad = (botKnown && !botOn) || (apiFresh && !apiOk) || (out[0] && !out[1]);
+			const slow = apiOk && la[2] >= 3000;
+			R.tgRow.setAttribute('data-k', bad ? 'bad' : slow ? 'warn' : 'ok');
+			R.tgTxt.textContent = parts.join(' · ');
+			R.tgRow.title = tr('Telegram-бот и связь с Bot API; подробности на вкладке TG Bot');
+			R.tgRow.hidden = false;
+		}).catch(() => { R.tgRow.hidden = true; });
+	}
+
 	function clients() {
 		const hid = document.documentElement.getAttribute('data-nf-hide') || '';
 		if (hid.indexOf(' cli ') >= 0 && hid.indexOf(' sig ') >= 0) return Promise.resolve();
@@ -818,7 +848,7 @@ function liveStrip() {
 	function tick() {
 		if (document.hidden || window.getComputedStyle(strip).display === 'none') return;
 		sample().then(() => {
-			if (n++ % ALERTS_EVERY === 0) return Promise.all([ history(), clients(), today() ]).then(render);
+			if (n++ % ALERTS_EVERY === 0) return Promise.all([ history(), clients(), today(), botline() ]).then(render);
 		}).catch(() => {
 			/* stats script not available (no ACL or package missing): drop the strip */
 			if (!S.last) { strip.remove(); window.clearInterval(timer); }
