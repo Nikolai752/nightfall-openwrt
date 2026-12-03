@@ -89,8 +89,8 @@ write_state() {
 }
 PROVISION=${NF_TG_PROVISION_BIN:-/usr/libexec/nightfall-tg-provision}
 prepare_user() {
-	[ -x "$PROVISION" ] || { ERR="Не найден единый механизм подготовки пользователя Telegram: $PROVISION"; return 1; }
-	provision_result=$("$PROVISION" ensure 2>/dev/null) || {
+	[ -f "$PROVISION" ] || { ERR="Не найден единый механизм подготовки пользователя Telegram: $PROVISION"; return 1; }
+	provision_result=$(sh "$PROVISION" ensure 2>/dev/null) || {
 		ERR=$(printf '%s' "$provision_result" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p' | head -n 1)
 		[ -n "$ERR" ] || ERR="Не удалось подготовить системного пользователя Telegram"
 		return 1
