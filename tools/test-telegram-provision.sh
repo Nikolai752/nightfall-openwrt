@@ -1,11 +1,15 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+NODE=$(command -v node)
 PROVISION="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-tg-provision"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/etc"
-export PATH="$T/bin:/usr/bin:/bin"
+for tool in sed awk grep head ls basename rm cp cmp cat chmod; do
+	ln -s "$(command -v "$tool")" "$T/bin/$tool"
+done
+export PATH="$T/bin"
 export NF_CONF="$T/etc/nightfall-monitor.conf"
 export NF_PASSWD_FILE="$T/etc/passwd"
 export NF_ID_BIN="$T/bin/id"
@@ -91,7 +95,7 @@ fi
 
 # ensure installs only exact missing Telegram prerequisites and creates the account.
 "$PROVISION" ensure > "$T/ensure-apk.json"
-node -e '
+"$NODE" -e '
 	const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
 	if(!d.ok || d.mode!=="ensure" || d.user!=="nightfall-tg" || d.uid!==1234) process.exit(1);
 	for(const p of ["shadow-useradd","shadow-su","curl","coreutils-chown","ip-full","nftables"])
@@ -106,7 +110,7 @@ cmp -s "$NF_TEST_PACKAGES" "$T/packages.before"
 
 # Existing account with a working runtime must pass read-only check.
 "$PROVISION" check > "$T/check-ok.json"
-node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!d.ok || d.uid!==1234) process.exit(1)' "$T/check-ok.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!d.ok || d.uid!==1234) process.exit(1)' "$T/check-ok.json"
 
 # OPKG fallback: missing commands are resolved using the same verified package names.
 rm -f "$T/bin/apk" "$T/bin/useradd" "$T/bin/su" "$T/bin/curl" "$T/bin/chown" "$T/bin/ip" "$T/bin/nft" "$NF_TEST_USER"
@@ -139,7 +143,7 @@ esac
 SH
 chmod +x "$T/bin/opkg"
 "$PROVISION" ensure > "$T/ensure-opkg.json"
-node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!d.ok || d.package_manager!=="opkg") process.exit(1)' "$T/ensure-opkg.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); if(!d.ok || d.package_manager!=="opkg") process.exit(1)' "$T/ensure-opkg.json"
 grep -q '^opkg-install:.*shadow-useradd' "$NF_TEST_PACKAGES"
 grep -q '^opkg-install:.*shadow-su' "$NF_TEST_PACKAGES"
 
