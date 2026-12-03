@@ -131,6 +131,10 @@ account_check() {
 	for tool in curl chown ip nft; do
 		has_cmd "$tool" || { say_error "Для изолированного Telegram-маршрута не найдена команда $tool"; return 1; }
 	done
+	if [ "$PKG_MANAGER" != none ]; then
+		installed ip-full || { say_error "Пакет ip-full не установлен; он нужен для полноценной поддержки UID-based routing"; return 1; }
+		installed nftables || { say_error "Пакет nftables не установлен; он нужен для проверки и настройки маршрута"; return 1; }
+	fi
 	return 0
 }
 
