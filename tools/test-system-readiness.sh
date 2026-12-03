@@ -61,6 +61,8 @@ cat > "$T/bin/apk" <<'EOF'
 #!/bin/sh
 if [ "$1" = info ] && [ "$2" = -v ]; then
 	echo "$3-1.2-r0"
+elif [ "$1" = info ] && [ "$2" = -e ]; then
+	exit 0
 fi
 EOF
 cat > "$T/bin/opkg" <<'EOF'
