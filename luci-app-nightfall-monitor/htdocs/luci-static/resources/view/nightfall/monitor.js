@@ -3575,7 +3575,7 @@ return view.extend({
 		let sysDiagBusy = false;
 		function renderSystemCheck(data) {
 			const checks = Array.isArray(data.checks) ? data.checks : [];
-			const repairIds = [ 'curl', 'su', 'chown', 'ip', 'nft', 'user-create', 'telegram-user', 'telegram-account', 'telegram-bot-process' ];
+			const repairIds = [ 'curl', 'su', 'chown', 'ip', 'nft', 'user-create', 'telegram-user', 'telegram-account', 'telegram-bot-process', 'telegram-provisioning' ];
 			sysDiagRepairBtn.hidden = !checks.some(x => x.required && repairIds.includes(x.id) && [ 'missing', 'fail' ].includes(x.status));
 			const applicable = checks.filter(x => x.status !== 'not_applicable');
 			const failed = applicable.filter(x => x.status === 'fail').length;
