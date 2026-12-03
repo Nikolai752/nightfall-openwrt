@@ -29,6 +29,7 @@ const fs = require('fs');
 const acl = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))['luci-app-nightfall-monitor'];
 if (!acl.write?.ubus?.file?.includes('exec')) throw new Error('write ACL missing ubus.file.exec');
 if (!acl.write?.file?.['/usr/libexec/nightfall-notify']?.includes('exec')) throw new Error('write ACL missing nightfall-notify file.exec');
+if (!acl.write?.file?.['/usr/libexec/nightfall-tg-provision']?.includes('exec')) throw new Error('write ACL missing Telegram provisioner file.exec');
 NODE
 grep -Fq 'TG_ROUTE_MODE' "$TGCONFIG"
 
