@@ -43,11 +43,20 @@ jobs:
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
 
+      - name: Автоматическая подготовка пользователя и зависимостей Telegram
+        run: sh tools/test-telegram-provision.sh
+
       - name: История температур по датчикам
         run: sh tools/test-temps.sh
 
       - name: Безопасность и диагностика
         run: sh tools/test-sec.sh
+
+      - name: Проверка готовности системы Nightfall
+        run: sh tools/test-system-readiness.sh
+
+      - name: Функциональная диагностика компонентов Nightfall
+        run: sh tools/test-component-check.sh
 
       - name: Резервное копирование и восстановление
         run: sh tools/test-backup.sh
