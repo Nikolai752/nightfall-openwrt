@@ -81,6 +81,7 @@ The LuCI package declares package-managed dependencies in `luci-app-nightfall-mo
 7. a mounted writable persistence path and a read-only mount;
 8. successful and failed backup-integrity validation;
 9. APK and OPKG package/version reporting;
-10. shared Telegram provisioner check results for existing and missing accounts.
+10. shared Telegram provisioner check results for existing and missing accounts;
+11. an explicitly reported missing provisioner, with reinstall/update guidance instead of an unusable repair action.
 
 `tools/test-telegram-provision.sh` covers read-only check mode, APK and OPKG package discovery/installation, nftables package-variant selection, user creation, the final `su` check, and idempotent repeat execution. CI runs both tests in the repository check workflow. Controlled command shims validate the lifecycle logic; they do not replace on-device testing across OpenWrt releases and real package feeds.
