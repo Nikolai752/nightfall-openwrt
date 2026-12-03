@@ -99,7 +99,7 @@ EOF
 cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
 [ "${NF_TEST_NFT_OK:-0}" = 1 ] || exit 1
-printf 'chain forward { }\nset blocked_macs { type ether_addr; elements = { aa:bb:cc:dd:ee:01 } }\n'
+printf 'set blocked {\n type ether_addr;\n elements = { aa:bb:cc:dd:ee:01 }\n}\nchain forward {\n ether saddr @blocked counter drop\n}\n'
 EOF
 chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
@@ -120,7 +120,7 @@ EOF
 chmod +x "$T/bin/sec" "$T/bin/update" "$T/bin/backup"
 printf '{"version":"1.30.8","build":"20261203"}\n' > "$T/version.json"
 mkdir -p "$T/backups" "$T/backup-tmp"
-printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"\nprintf '192.0.2.1|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
+printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
 export NF_SECBIN="$T/bin/sec" NF_UPDATEBIN="$T/bin/update" NF_BACKUP_BIN="$T/bin/backup"
 export NF_VERSION_FILE="$T/version.json" NF_BACKUP_SCAN_DIRS="$T/backups" NF_TMP="$T/tmp/check"
 export NF_TEST_BACKUP_OK=1 NF_TEST_BLOCK_ACTIVE=1 NF_TEST_NFT_OK=1
@@ -203,7 +203,7 @@ const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='fail') p
 NODE
 unset NF_TEST_DNS_MODE
 # A non-empty DNS map with malformed rows must fail; a stale map must warn.
-printf 'not-an-ip|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
+printf 'not-an-ip|YouTube|%s|www.youtube.com\n' "$NOW" > "$T/dir/dns.map"
 sh "$SCRIPT" report > "$T/dns-map-bad.json"
 node - "$T/dns-map-bad.json" <<'NODE'
 const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
@@ -215,7 +215,7 @@ node - "$T/dns-map-stale.json" <<'NODE'
 const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
 const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='warn') process.exit(1);
 NODE
-printf '192.0.2.1|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
+printf '192.0.2.1|YouTube|%s|www.youtube.com\n' "$NOW" > "$T/dir/dns.map"
 
 # Disabled optional features must not be reported as broken.
 printf 'TG=0\nAPPS=0\nJOURNAL=0\n' > "$T/conf"
