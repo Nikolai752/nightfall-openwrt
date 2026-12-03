@@ -15,6 +15,10 @@ PROC=${NF_PROC:-/proc}
 JSONFILTER=${NF_JSONFILTER:-jsonfilter}
 MAX_AGE=${NF_MAX_AGE:-180}
 TG_HEALTH_LOG=${NF_TG_HEALTH_LOG:-$DIR/tg.health}
+BLOCKBIN=${NF_BLOCKBIN:-/usr/libexec/nightfall-block}
+GUESTBIN=${NF_GUESTBIN:-/usr/libexec/nightfall-guest}
+DNSBIN=${NF_DNSBIN:-/usr/libexec/nightfall-dns}
+NFT=${NF_NFT:-nft}
 TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
 
 cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n 1; }
@@ -194,6 +198,64 @@ elif read_json "$tmp/journal.json" "$HISTORY" journal; then
 	add nightfall-journal journal ok "Журнал Nightfall" "nightfall-history journal вернул корректный JSON." true
 else
 	add nightfall-journal journal fail "Журнал Nightfall" "Журнал Nightfall не удалось прочитать в корректном формате." true
+fi
+
+
+# 9. Device blocking: validate Nightfall device/group APIs and active nft enforcement.
+if [ ! -x "$BLOCKBIN" ]; then
+	add device-blocking devices fail "Блокировка устройств" "nightfall-block недоступен." true
+elif read_json "$tmp/block.json" "$BLOCKBIN" list && read_json "$tmp/groups.json" "$BLOCKBIN" groups &&
+	[ "$(json_value "$tmp/block.json" '@.ok')" = true ] && [ "$(json_value "$tmp/groups.json" '@.ok')" = true ]; then
+	active=$(grep -o '"active":true' "$tmp/block.json" 2>/dev/null | wc -l | tr -d ' ')
+	if [ "${active:-0}" -gt 0 ] 2>/dev/null; then
+		if "$NFT" list table inet nightfall > "$tmp/block.nft" 2>/dev/null &&
+			grep -q 'chain forward' "$tmp/block.nft"; then
+			add device-blocking devices ok "Блокировка устройств" "Список устройств и групп читается; активные блокировки подтверждены таблицей nft Nightfall." true
+		else
+			add device-blocking devices fail "Блокировка устройств" "Есть активные блокировки, но таблица nft inet nightfall или цепочка forward не подтверждена." true
+		fi
+	else
+		add device-blocking devices warn "Блокировка устройств" "Список устройств и групп читается; активных блокировок сейчас нет, фактическое применение правил не проверяется." true
+	fi
+else
+	add device-blocking devices fail "Блокировка устройств" "nightfall-block list/groups вернул ошибку или некорректный JSON." true
+fi
+
+# 10. Guest Wi-Fi timer: inspect eligible APs and persisted deadlines; never tick or change UCI.
+if [ ! -x "$GUESTBIN" ]; then
+	add guest-wifi devices fail "Гостевая сеть по таймеру" "nightfall-guest недоступен." true
+elif read_json "$tmp/guest.json" "$GUESTBIN" status; then
+	guest_now=$(json_value "$tmp/guest.json" '@.now')
+	"$GUESTBIN" cands > "$tmp/guest.cands" 2>/dev/null || : 
+	if ! num "$guest_now" || [ "$guest_now" -le 0 ]; then
+		add guest-wifi devices fail "Гостевая сеть по таймеру" "Статус таймера не содержит корректного времени." true
+	elif [ ! -s "$tmp/guest.cands" ]; then
+		add guest-wifi devices not_applicable "Гостевая сеть по таймеру" "Не обнаружено подходящих гостевых точек доступа для управления." false
+	elif awk -F'|' 'NF < 4 || $1 == "" || $2 == "" || $3 !~ /^[01]$/ { bad=1 } END { exit bad }' "$tmp/guest.cands"; then
+		add guest-wifi devices ok "Гостевая сеть по таймеру" "Статус таймера читается; список гостевых точек доступа получен из wireless UCI без изменений." true
+	else
+		add guest-wifi devices fail "Гостевая сеть по таймеру" "Список гостевых точек доступа имеет некорректный формат." true
+	fi
+else
+	add guest-wifi devices fail "Гостевая сеть по таймеру" "nightfall-guest status не вернул корректный JSON." true
+fi
+
+# 11. DNS query statistics. Read-only parser over dnsmasq log; no UCI changes.
+if [ "$APPS" != 1 ]; then
+	add dns-statistics dns not_applicable "Статистика DNS" "Учёт приложений и журнал DNS отключены." false
+elif [ ! -x "$DNSBIN" ] || ! read_json "$tmp/dns.json" "$DNSBIN" top; then
+	add dns-statistics dns fail "Статистика DNS" "nightfall-dns top не вернул корректный JSON." true
+elif [ "$(json_value "$tmp/dns.json" '@.ok')" != true ]; then
+	add dns-statistics dns fail "Статистика DNS" "Парсер DNS сообщил об ошибке." true
+elif [ "$(json_value "$tmp/dns.json" '@.enabled')" != true ]; then
+	add dns-statistics dns warn "Статистика DNS" "Парсер доступен, но сбор DNS-запросов не подтверждён." true
+else
+	dns_total=$(json_value "$tmp/dns.json" '@.total')
+	if num "$dns_total" && [ "$dns_total" -gt 0 ]; then
+		add dns-statistics dns ok "Статистика DNS" "Журнал dnsmasq разбирается; найдено запросов: $dns_total." true
+	else
+		add dns-statistics dns warn "Статистика DNS" "Сбор включён, но в журнале пока нет DNS-запросов." true
+	fi
 fi
 
 # 9. Overall result is an aggregate, not a claim that unimplemented features passed.
