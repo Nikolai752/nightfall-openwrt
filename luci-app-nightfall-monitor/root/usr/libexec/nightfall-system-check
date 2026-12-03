@@ -209,14 +209,18 @@ fi
 # Reuse the shared provisioner's read-only mode so package metadata and runtime
 # account checks stay aligned with the automatic ensure path.
 PROVISION="$SYS_ROOT/usr/libexec/nightfall-tg-provision"
-if [ "$TG_ENABLED" = 1 ] && [ -f "$PROVISION" ]; then
-	provision_json=$(NF_CONF="$CONF" NF_PASSWD_FILE="$SYS_ROOT/etc/passwd" NF_ID_BIN="$ID_BIN" sh "$PROVISION" check 2>/dev/null || :)
-	if printf '%s' "$provision_json" | grep -q '"ok":true'; then
-		add_check telegram-provisioning telegram ok "Готовность Telegram к автоматическому восстановлению" "Зависимости, пакетные требования и системная учётная запись проверены" true
+if [ "$TG_ENABLED" = 1 ]; then
+	if [ ! -f "$PROVISION" ]; then
+		add_check telegram-provisioner telegram missing "Механизм подготовки Telegram" "Не найден $PROVISION. Автоматическое восстановление недоступно; переустановите или обновите Nightfall целиком." true
 	else
-		provision_error=$(printf '%s' "$provision_json" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p')
-		[ -n "$provision_error" ] || provision_error="Общий механизм подготовки Telegram не подтвердил готовность"
-		add_check telegram-provisioning telegram fail "Готовность Telegram к автоматическому восстановлению" "$provision_error" true
+		provision_json=$(NF_CONF="$CONF" NF_PASSWD_FILE="$SYS_ROOT/etc/passwd" NF_ID_BIN="$ID_BIN" sh "$PROVISION" check 2>/dev/null || :)
+		if printf '%s' "$provision_json" | grep -q '"ok":true'; then
+			add_check telegram-provisioning telegram ok "Готовность Telegram к автоматическому восстановлению" "Зависимости, пакетные требования и системная учётная запись проверены" true
+		else
+			provision_error=$(printf '%s' "$provision_json" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p')
+			[ -n "$provision_error" ] || provision_error="Общий механизм подготовки Telegram не подтвердил готовность"
+			add_check telegram-provisioning telegram fail "Готовность Telegram к автоматическому восстановлению" "$provision_error" true
+		fi
 	fi
 fi
 
