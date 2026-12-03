@@ -59,7 +59,7 @@ export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
 cat > "$T/bin/block" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
- list) printf '{"ok":true,"devices":[{"mac":"aa:bb:cc:dd:ee:01","active":false}]}\n' ;;
+ list) active=false; [ "${NF_TEST_BLOCK_ACTIVE:-0}" = 1 ] && active=true; [ "${NF_TEST_BLOCK_FAIL:-0}" = 0 ] || exit 1; printf '{"ok":true,"devices":[{"mac":"aa:bb:cc:dd:ee:01","active":%s}]}\n' "$active" ;;
  groups) printf '{"ok":true,"groups":[]}\n' ;;
  *) exit 2 ;;
 esac
@@ -68,17 +68,22 @@ cat > "$T/bin/guest" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
  status) printf '{"now":%s,"list":[]}\n' "$NOW" ;;
- cands) printf 'cfg123|Guest WiFi|1|\n' ;;
+ cands) [ "${NF_TEST_GUEST_BAD:-0}" = 0 ] || { echo malformed; exit 0; }; [ "${NF_TEST_GUEST_EMPTY:-0}" = 1 ] || printf 'cfg123|Guest WiFi|1|\n' ;;
  *) exit 2 ;;
 esac
 EOF
 cat > "$T/bin/dns" <<'EOF'
 #!/bin/sh
-printf '{"ok":true,"enabled":true,"total":42,"nx":1,"types":[["A",42]],"sites":[["example.com",42]],"clients":[["192.168.1.20",42]],"nxd":[["bad.example",1]]}\n'
+case "${NF_TEST_DNS_MODE:-ok}" in
+ bad) echo malformed ;;
+ empty) printf '{"ok":true,"enabled":true,"total":0,"nx":0,"types":[],"sites":[],"clients":[],"nxd":[]}\n' ;;
+ *) printf '{"ok":true,"enabled":true,"total":42,"nx":1,"types":[["A",42]],"sites":[["example.com",42]],"clients":[["192.168.1.20",42]],"nxd":[["bad.example",1]]}\n' ;;
+esac
 EOF
 cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
-exit 1
+[ "${NF_TEST_NFT_OK:-0}" = 1 ] || exit 1
+echo 'chain forward { }'
 EOF
 chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
@@ -102,7 +107,7 @@ mkdir -p "$T/backups" "$T/backup-tmp"
 printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
 export NF_SECBIN="$T/bin/sec" NF_UPDATEBIN="$T/bin/update" NF_BACKUP_BIN="$T/bin/backup"
 export NF_VERSION_FILE="$T/version.json" NF_BACKUP_SCAN_DIRS="$T/backups" NF_TMP="$T/tmp/check"
-export NF_TEST_BACKUP_OK=1
+export NF_TEST_BACKUP_OK=1 NF_TEST_BLOCK_ACTIVE=1 NF_TEST_NFT_OK=1
 sh "$SCRIPT" report > "$T/report.json"
 node - "$T/report.json" <<'NODE'
 const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
@@ -116,6 +121,49 @@ for(const id of ['device-blocking','guest-wifi','dns-statistics','security-cente
 if(by['telegram-notification'].status!=='warn') throw new Error('routine report must not send a Telegram message');
 if(by.overall.status!=='warn') throw new Error('overall must reflect manual Telegram send test');
 NODE
+
+
+# Negative and empty-data paths for the first functional groups.
+export NF_TEST_BLOCK_FAIL=1
+sh "$SCRIPT" report > "$T/block-fail.json"
+node - "$T/block-fail.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='device-blocking'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+unset NF_TEST_BLOCK_FAIL
+export NF_TEST_NFT_OK=0
+sh "$SCRIPT" report > "$T/block-nft-fail.json"
+node - "$T/block-nft-fail.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='device-blocking'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+export NF_TEST_NFT_OK=1 NF_TEST_GUEST_BAD=1
+sh "$SCRIPT" report > "$T/guest-bad.json"
+node - "$T/guest-bad.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='guest-wifi'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+unset NF_TEST_GUEST_BAD
+export NF_TEST_GUEST_EMPTY=1
+sh "$SCRIPT" report > "$T/guest-empty.json"
+node - "$T/guest-empty.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='guest-wifi'); if(!x || x.status!=='not_applicable') process.exit(1);
+NODE
+unset NF_TEST_GUEST_EMPTY
+export NF_TEST_DNS_MODE=empty
+sh "$SCRIPT" report > "$T/dns-empty.json"
+node - "$T/dns-empty.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='warn') process.exit(1);
+NODE
+export NF_TEST_DNS_MODE=bad
+sh "$SCRIPT" report > "$T/dns-bad.json"
+node - "$T/dns-bad.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+unset NF_TEST_DNS_MODE
 
 # Disabled optional features must not be reported as broken.
 printf 'TG=0\nAPPS=0\nJOURNAL=0\n' > "$T/conf"
