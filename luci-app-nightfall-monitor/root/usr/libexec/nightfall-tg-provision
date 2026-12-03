@@ -97,7 +97,7 @@ install_missing_packages() {
 		if ! has_cmd ip; then need="$need ip-full"
 		elif [ "$PKG_MANAGER" != none ] && ! installed ip-full; then need="$need ip-full"; fi
 		if ! has_cmd nft; then need="$need nftables-candidate"
-		elif [ "$PKG_MANAGER" != none ] && ! installed nftables; then need="$need nftables"; fi
+		elif [ "$PKG_MANAGER" != none ] && ! nftables_installed; then need="$need nftables-candidate"; fi
 	fi
 	install_packages "$need" || return 1
 	# Verify command availability after installation.
