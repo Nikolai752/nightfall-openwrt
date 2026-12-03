@@ -318,7 +318,8 @@ else
 		while IFS= read -r archive; do
 			[ -n "$archive" ] || continue
 			backup_total=$((backup_total + 1))
-			NF_TMP="$tmp/backup-tmp" "$BACKUPBIN" list "$archive" > "$tmp/backup-result" 2>&1 || backup_bad=$((backup_bad + 1))
+			mkdir -p "$tmp/backup-tmp" 2>/dev/null || backup_bad=$((backup_bad + 1))
+		NF_TMP="$tmp/backup-tmp" "$BACKUPBIN" list "$archive" > "$tmp/backup-result" 2>&1 || backup_bad=$((backup_bad + 1))
 		done < "$tmp/backup-files"
 		if [ "$backup_bad" -gt 0 ]; then
 			add backup-integrity backup fail "Резервные копии Nightfall" "Проверено архивов: $backup_total; ошибок проверки структуры или контрольных сумм: $backup_bad." true
