@@ -295,7 +295,7 @@ if [ -z "$ROOT" ]; then
 			say "ПРЕДУПРЕЖДЕНИЕ: механизм подготовки Telegram не найден; обновление продолжится, бот не будет запущен до исправления."
 		elif ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
 			say "ПРЕДУПРЕЖДЕНИЕ: не удалось подготовить зависимости Telegram. Обновление Nightfall сохранено; бот останется остановленным до успешного исправления."
-			say "Подробности доступны во вкладке «Монитор ресурсов → Диагн. → Система Nightfall»."
+			say "Для ручного повтора после восстановления доступа к репозиториям выполните: sh /usr/libexec/nightfall-tg-provision ensure"
 		fi
 	fi
 fi
