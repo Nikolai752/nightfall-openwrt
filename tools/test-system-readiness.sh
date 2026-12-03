@@ -98,6 +98,17 @@ check_json() {
 	' "$1" "$2" "$3" "${4:-}"
 }
 
+# A missing shared provisioner must be an explicit required diagnostic, not a silent omission.
+mv "$T/root/usr/libexec/nightfall-tg-provision" "$T/root/usr/libexec/nightfall-tg-provision.off"
+"$SHELL_BIN" "$SCRIPT" report > "$T/provisioner-missing.json"
+"$NODE" -e '
+	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+	const x=d.checks.find(x=>x.id==="telegram-provisioner");
+	if (!x || x.status!=="missing" || !x.required || !/переустановите или обновите Nightfall/i.test(x.detail)) process.exit(1);
+	if (d.checks.some(x=>x.id==="telegram-provisioning")) process.exit(2);
+' "$T/provisioner-missing.json"
+mv "$T/root/usr/libexec/nightfall-tg-provision.off" "$T/root/usr/libexec/nightfall-tg-provision"
+
 # Existing user: identity and su execution are validated without recreating it.
 export NF_TEST_USER_PRESENT=1 NF_TEST_SU_OK=1
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/useradd"; chmod +x "$T/bin/useradd"
