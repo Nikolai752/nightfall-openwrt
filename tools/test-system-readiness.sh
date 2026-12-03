@@ -27,7 +27,9 @@ done
 cat > "$T/bin/ubus" <<'EOF'
 #!/bin/sh
 case "$*" in
-	*"service list"*) printf '{"nightfall-collector":{"instances":{"instance1":{"running":true}}}}\n' ;;
+	*"service list"*)
+		if [ "${NF_TEST_UBUS_STOPPED:-0}" = 1 ]; then printf '{"nightfall-collector":{"instances":{"instance1":{"running":false}}}}\n'
+		else printf '{"nightfall-collector":{"instances":{"instance1":{"running":true}}}}\n'; fi ;;
 	*) exit 0 ;;
 esac
 EOF
@@ -102,6 +104,16 @@ check_json "$T/existing.json" ok not_applicable
 	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
 	for (const id of ["collector-ubus","collector-process","telegram-account"]) if (!by[id] || by[id].status !== "ok") process.exit(1);
 ' "$T/existing.json"
+export NF_TEST_SU_OK=0
+"$SHELL_BIN" "$SCRIPT" report > "$T/su-fail.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const by=Object.fromEntries(d.checks.map(x=>[x.id,x])); if (by["telegram-account"].status!=="fail" || by["telegram-user"].status!=="fail") process.exit(1);' "$T/su-fail.json"
+export NF_TEST_SU_OK=1
+mv "$T/proc/101/cmdline" "$T/proc/101/cmdline.off"
+export NF_TEST_UBUS_STOPPED=1
+"$SHELL_BIN" "$SCRIPT" report > "$T/service-fail.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const by=Object.fromEntries(d.checks.map(x=>[x.id,x])); if (by["collector-ubus"].status!=="fail" || by["collector-process"].status!=="fail") process.exit(1);' "$T/service-fail.json"
+mv "$T/proc/101/cmdline.off" "$T/proc/101/cmdline"
+unset NF_TEST_UBUS_STOPPED
 
 # The configured persistence path must be covered by a real rw external mount.
 mkdir -p "$T/mnt/nightfall"
@@ -128,6 +140,15 @@ export NF_TEST_BACKUP_OK=0
 "$SHELL_BIN" "$SCRIPT" report > "$T/backup-bad.json"
 "$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="backup-integrity"); if (!x || x.status!=="fail") process.exit(1);' "$T/backup-bad.json"
 unset NF_BACKUP_DIR NF_BACKUP_BIN NF_TEST_BACKUP_OK
+printf 'TG=1\nTG_ROUTE_MODE=vpn\nTG_BOT=1\nTG_TOKEN=fixture-token\nTG_CHAT=12345\n' > "$T/root/etc/nightfall-monitor.conf"
+mkdir -p "$T/proc/102"
+printf '/bin/sh\000/usr/libexec/nightfall-bot\000' > "$T/proc/102/cmdline"
+"$SHELL_BIN" "$SCRIPT" report > "$T/bot-ok.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="telegram-bot-process"); if (!x || x.status!=="ok") process.exit(1);' "$T/bot-ok.json"
+rm -f "$T/proc/102/cmdline"
+"$SHELL_BIN" "$SCRIPT" report > "$T/bot-fail.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="telegram-bot-process"); if (!x || x.status!=="fail") process.exit(1);' "$T/bot-fail.json"
+rm -rf "$T/proc/102"
 printf 'TG=1\nTG_ROUTE_MODE=vpn\n' > "$T/root/etc/nightfall-monitor.conf"
 
 # Missing user with useradd available.
