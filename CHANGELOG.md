@@ -5,6 +5,8 @@
 - [Добавлено] **Китайская локализация Telegram/VPN**: переведены элементы управления, выбор VPN-выходов и сообщения об ошибках.
 - [Улучшено] **Окно «Что нового»**: добавлена китайская история изменений и автоматический выбор языка по настройкам LuCI.
 - [Благодарность] **@ntbowen**: за исправления мобильной вёрстки, локализацию Telegram/VPN и поддержку многоязычной истории изменений.
+- [Исправлено] **Долгие сетевые проверки маршрута**: «Маршрут» и «Потери по маршруту» выполняются в фоне, поэтому ожидание traceroute больше не упирается в тайм-аут одного LuCI RPC-запроса.
+- [Исправлено] **Вывод диагностики**: длинные результаты отображаются в ограниченной прокручиваемой области и не выходят за границы панели.
 
 ### English
 ## v1.30.10 · Interface fixes and localization
@@ -14,6 +16,8 @@
 - [Added] **Telegram/VPN Chinese localization**: translated controls, VPN exit selection, and error messages.
 - [Improved] **What's New dialog**: added Chinese release notes and automatic language selection based on LuCI settings.
 - [Thanks] **@ntbowen**: for the mobile layout fixes, Telegram/VPN localization, and multilingual release notes.
+- [Fixed] **Long route diagnostics**: “Traceroute” and “Route loss” run as background tasks, avoiding a single long LuCI RPC request timing out.
+- [Fixed] **Diagnostic output layout**: long results stay inside a bounded, scrollable output area instead of overflowing the diagnostics panel.
 
 ### 中文
 ## v1.30.10 · 界面修复与本地化

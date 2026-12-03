@@ -928,7 +928,7 @@ const CSS = `
 .nfm-diag-in { flex: 1 1 180px; min-width: 0; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nfm-border); background: transparent; color: inherit; font: inherit; }
 .nfm-diag-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .nfm-diag-chips .nfm-tab { font-size: 11.5px; padding: 3px 9px; }
-.nfm-diag-out { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--nfm-border) 38%, transparent); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.nfm-diag-out { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--nfm-border) 38%, transparent); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; height: 320px; max-height: 320px; overflow-x: hidden; overflow-y: auto; }
 .nfm-diag.busy .nfm-diag-out { opacity: .6; }
 .nfm-mon-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .nfm-mon-t { text-transform: capitalize; min-width: 8em; text-align: center; }
@@ -1286,6 +1286,7 @@ html #view .nfm-card.nfm-cfg-settings-card:focus-within { border-color:var(--nfm
 .nfm-cfg-f em { font-style: normal; min-width: 22px; }
 .nfm-in { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; background: var(--nfm-card); color: var(--nfm-text); border: 1px solid var(--nfm-border); width: 100%; height: auto; }
 .nfm-diag { width: 100%; height: 320px; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 6px; background: var(--nfm-card2); color: var(--nfm-text); border: 1px solid var(--nfm-border); resize: vertical; }
+.nfm-diag-panel { display: flex; flex-direction: column; gap: 8px; height: auto !important; min-height: 0; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: visible; }
 `;
 
 return view.extend({
@@ -1560,17 +1561,49 @@ return view.extend({
 			const l = diagLoad();
 			diagHistBox.replaceChildren(...(l.length ? l.map(x => E('div', { class: 'nfm-ev-i ' + (/❌|сильный/.test(x.out) ? 'crit' : /заметно/.test(x.out) ? 'warn' : 'info'), style: 'cursor:pointer', title: _('Показать результат'), click: () => { diagOut.textContent = trDiagOut(x.out); } }, [ E('i'), E('time', {}, fmtTs(x.t)), E('span', {}, DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag((x.out.split('\n').find(z => /[✅❌]|Вывод/.test(z)) || x.out.split('\n')[0]).slice(0, 90))) ])) : [ E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')) ]));
 		}
+		async function runDiagAsync(cmd, host) {
+			let taskId = '';
+			try {
+				const started = await fs.exec(DIAG, [ 'start', cmd, host ]);
+				taskId = String(started.stdout || '').trim();
+				if (!/^nfdiag\.[A-Za-z0-9]+$/.test(taskId))
+					throw new Error(started.stderr || _('Не удалось запустить фоновую проверку'));
+				const startedAt = Date.now();
+				while (Date.now() - startedAt < 90000) {
+					await new Promise(resolve => window.setTimeout(resolve, 1000));
+					const state = await fs.exec(DIAG, [ 'status', taskId ]);
+					const status = String(state.stdout || '').trim();
+					if (status === 'done') {
+						const result = await fs.exec(DIAG, [ 'result', taskId ]);
+						const output = trDiagOut(((result.stdout || '') + (result.stderr || '')).trim()) || _('Нет ответа.');
+						diagOut.textContent = output;
+						diagSave(cmd, host, output);
+						return;
+					}
+					if (status !== 'running')
+						throw new Error(_('Фоновая проверка прервалась или задача исчезла'));
+				}
+				throw new Error(_('Проверка выполняется дольше ожидаемого. Повторите запрос позже.'));
+			}
+			finally {
+				if (taskId)
+					fs.exec(DIAG, [ 'cleanup', taskId ]).catch(() => {});
+			}
+		}
 		function runDiag(cmd) {
 			const h = (cmd === 'check' || cmd === 'bloat') ? cmd : diagHost.value.trim();
 			if (!/^[A-Za-z0-9._:-]{1,253}$/.test(h) || h[0] === '-') { diagOut.textContent = _('Введите адрес или имя узла: буквы, цифры, точка, дефис.'); return; }
 			if (diagBusy) return;
 			diagBusy = true; diagBox.classList.add('busy');
-			diagOut.textContent = ({ ping: _('Пинг ') + h + '…', trace: _('Маршрут до ') + h + _(' (до 30 секунд)…'), route: _('Измеряю потери по маршруту до ') + h + _(' (до 25 секунд)…'), bloat: _('Измеряю задержку без нагрузки и под нагрузкой (около 20 секунд)…'), dns: _('Запрос DNS ') + h + '…', check: _('Проверяю шлюз, интернет и DNS (до 20 секунд)…') })[cmd];
-			fs.exec(DIAG, (cmd === 'check' || cmd === 'bloat') ? [ cmd ] : [ cmd, h ]).then(r => { diagOut.textContent = trDiagOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа.'); diagSave(cmd, (cmd === 'check' || cmd === 'bloat') ? '' : h, diagOut.textContent); })
-				.catch(e => { const m = String((e && e.message) || e || ''); diagOut.textContent = _('Не удалось выполнить') + (m ? ' (' + m.slice(0, 120) + ')' : '') + '. ' + (/denied|permission|access/i.test(m) ? _('Выйдите из LuCI и войдите снова (нужны новые права).') : _('Скорее всего, команда не уложилась в лимит времени ответа роутера; попробуйте узел поближе.')); })
+			diagOut.textContent = ({ ping: _('Пинг ') + h + '…', trace: _('Маршрут до ') + h + _(' — проверка выполняется в фоне…'), route: _('Измеряю потери по маршруту до ') + h + _(' — проверка выполняется в фоне…'), bloat: _('Измеряю задержку без нагрузки и под нагрузкой (около 20 секунд)…'), dns: _('Запрос DNS ') + h + '…', check: _('Проверяю шлюз, интернет и DNS (до 20 секунд)…') })[cmd];
+			const task = cmd === 'trace' || cmd === 'route' ? runDiagAsync(cmd, h) : fs.exec(DIAG, (cmd === 'check' || cmd === 'bloat') ? [ cmd ] : [ cmd, h ]).then(r => {
+				const output = trDiagOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа.');
+				diagOut.textContent = output; diagSave(cmd, (cmd === 'check' || cmd === 'bloat') ? '' : h, output);
+			});
+			task.catch(e => { const m = String((e && e.message) || e || ''); diagOut.textContent = _('Не удалось выполнить') + (m ? ' (' + m.slice(0, 120) + ')' : '') + '. ' + (/denied|permission|access/i.test(m) ? _('Выйдите из LuCI и войдите снова (нужны новые права).') : _('Проверьте подключение и повторите запрос.')); })
 				.then(() => { diagBusy = false; diagBox.classList.remove('busy'); });
 		}
-		const diagBox = E('div', { class: 'nfm-diag' }, [
+		const diagBox = E('div', { class: 'nfm-diag-panel' }, [
 			E('div', { class: 'nfm-diag-row' }, [ diagHost,
 				E('button', { type: 'button', class: 'nfm-tab on', click: () => runDiag('ping') }, _('Пинг')),
 				E('button', { type: 'button', class: 'nfm-tab', click: () => runDiag('trace') }, _('Маршрут')),
