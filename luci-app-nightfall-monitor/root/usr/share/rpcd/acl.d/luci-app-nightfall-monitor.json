@@ -118,6 +118,9 @@
 				],
 				"/usr/libexec/nightfall-tg-provision": [
 					"exec"
+				],
+				"/etc/init.d/nightfall-collector": [
+					"exec"
 				]
 			},
 			"ubus": {
