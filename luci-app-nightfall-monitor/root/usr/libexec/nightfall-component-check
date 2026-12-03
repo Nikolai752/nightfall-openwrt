@@ -243,7 +243,7 @@ elif read_json "$tmp/guest.json" "$GUESTBIN" status; then
 		add guest-wifi devices fail "Гостевая сеть по таймеру" "Статус таймера не содержит корректного времени." true
 	elif [ ! -s "$tmp/guest.cands" ]; then
 		add guest-wifi devices not_applicable "Гостевая сеть по таймеру" "Не обнаружено подходящих гостевых точек доступа для управления." false
-	elif awk -F'|' 'NF < 4 || $1 == "" || $2 == "" || $3 !~ /^[01]$/ { bad=1 } END { exit bad }' "$tmp/guest.cands"; then
+	elif awk -F'|' 'NF < 3 || $1 == "" || $2 == "" || $3 !~ /^[01]$/ { bad=1 } END { exit bad }' "$tmp/guest.cands"; then
 		guest_bad=0; guest_i=0
 		while [ "$guest_i" -lt 20 ]; do
 			guest_id=$(json_value "$tmp/guest.json" "@.list[$guest_i][0]")
