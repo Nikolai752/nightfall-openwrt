@@ -289,6 +289,13 @@ fi
 
 # --- права и регистрация ---
 chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
+# Repair local Telegram prerequisites after both fresh installs and updates.
+# The helper is a no-op when Telegram notifications are disabled.
+if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
+	if ! /usr/libexec/nightfall-tg-provision ensure; then
+		say "Предупреждение: не удалось автоматически подготовить системные компоненты Telegram. Сборка Nightfall установлена; бот не будет запущен до исправления причины (см. logread)."
+	fi
+fi
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
 if [ -z "$ROOT" ]; then
 	for f in /etc/uci-defaults/30_luci-theme-nightfall /etc/uci-defaults/40_nightfall-collector /etc/uci-defaults/41_luci-i18n-nightfall-zh-cn; do
