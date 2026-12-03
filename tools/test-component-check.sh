@@ -29,7 +29,7 @@ printf '{"up":1234,"mem":{"total":524288,"avail":200000}}\n'
 EOF
 cat > "$T/bin/history" <<'EOF'
 #!/bin/sh
-case "$1" in
+case "${1:-}" in
  series) printf '{"now":$NOW,"rows":[[$NOW,1,2]],"events":[]}\n' ;;
  wifi-check) printf '{"collector":1,"iwinfo":1,"hist":"full","lines":3,"age":15,"devs":[["wlan0",2,2]]}\n' ;;
  devices) printf '{"now":$NOW,"ts":$NOW,"rate":[["192.168.1.20",10,20]],"day":[]}\n' ;;
@@ -56,14 +56,42 @@ export PATH="$T/bin:/usr/bin:/bin"
 export NF_DIR="$T/dir" NF_CONF="$T/conf" NF_TMP="$T/tmp/check"
 export NF_STATS="$T/bin/stats" NF_HISTORY="$T/bin/history" NF_APPSBIN="$T/bin/apps"
 export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
+cat > "$T/bin/block" <<'EOF'
+#!/bin/sh
+case "${1:-}" in
+ list) printf '{"ok":true,"devices":[{"mac":"aa:bb:cc:dd:ee:01","active":false}]}\\n' ;;
+ groups) printf '{"ok":true,"groups":[]}\\n' ;;
+ *) exit 2 ;;
+esac
+EOF
+cat > "$T/bin/guest" <<'EOF'
+#!/bin/sh
+case "${1:-}" in
+ status) printf '{"now":$NOW,"list":[]}\\n' ;;
+ cands) printf 'cfg123|Guest WiFi|1|\\n' ;;
+ *) exit 2 ;;
+esac
+EOF
+cat > "$T/bin/dns" <<'EOF'
+#!/bin/sh
+printf '{"ok":true,"enabled":true,"total":42,"nx":1,"types":[["A",42]],"sites":[["example.com",42]],"clients":[["192.168.1.20",42]],"nxd":[["bad.example",1]]}\\n'
+EOF
+cat > "$T/bin/nft" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
+export NF_BLOCKBIN="$T/bin/block" NF_GUESTBIN="$T/bin/guest" NF_DNSBIN="$T/bin/dns" NF_NFT="$T/bin/nft"
 sh "$SCRIPT" report > "$T/report.json"
 node - "$T/report.json" <<'NODE'
 const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
-for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-notification','telegram-route','nightfall-journal','overall'])
+for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-notification','telegram-route','nightfall-journal','device-blocking','guest-wifi','dns-statistics','overall'])
   if(!by[id]) throw new Error('missing check '+id);
 for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-route','nightfall-journal'])
+  if(by[id].status!=='ok') throw new Error(id+' expected ok, got '+by[id].status+': '+by[id].detail);
+for(const id of ['device-blocking','guest-wifi','dns-statistics'])
   if(by[id].status!=='ok') throw new Error(id+' expected ok, got '+by[id].status+': '+by[id].detail);
 if(by['telegram-notification'].status!=='warn') throw new Error('routine report must not send a Telegram message');
 if(by.overall.status!=='warn') throw new Error('overall must reflect manual Telegram send test');
@@ -75,7 +103,7 @@ sh "$SCRIPT" report > "$T/disabled.json"
 node - "$T/disabled.json" <<'NODE'
 const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
-for(const id of ['app-detection','telegram-notification','telegram-route','nightfall-journal'])
+for(const id of ['app-detection','telegram-notification','telegram-route','nightfall-journal','dns-statistics'])
   if(by[id].status!=='not_applicable') throw new Error(id+' should be not_applicable');
 NODE
 echo "Nightfall component checks: all tests passed."
