@@ -3573,7 +3573,9 @@ return view.extend({
 		const sysDiagBtn = E('button', { type: 'button', class: 'nfm-btn', click: runSystemCheck }, _('Проверить систему'));
 		const sysDiagRepairBtn = E('button', { type: 'button', class: 'nfm-btn', hidden: true, click: repairTelegram }, _('Исправить Telegram'));
 		let sysDiagBusy = false;
+		let sysDiagLastData = null;
 		function renderSystemCheck(data) {
+			sysDiagLastData = data;
 			const checks = Array.isArray(data.checks) ? data.checks : [];
 			const repairIds = [ 'curl', 'su', 'chown', 'ip', 'nft', 'user-create', 'telegram-user', 'telegram-account', 'telegram-bot-process', 'telegram-provisioning' ];
 			sysDiagRepairBtn.hidden = !checks.some(x => x.required && repairIds.includes(x.id) && [ 'missing', 'fail' ].includes(x.status));
@@ -3605,6 +3607,7 @@ return view.extend({
 			if (sysDiagBusy) return;
 			sysDiagBusy = true; sysDiagBtn.disabled = true; sysDiagBtn.textContent = _('Проверяю…');
 			sysDiagSummary.textContent = _('Собираю сведения о системе и проверяю компоненты…');
+			sysDiagLastData = null;
 			try {
 				const r = await fs.exec(SYS_DIAG, [ 'report' ]);
 				const raw = String(r.stdout || '').trim();
@@ -3638,6 +3641,15 @@ return view.extend({
 			finally {
 				sysDiagBusy = false; sysDiagRepairBtn.disabled = false; sysDiagRepairBtn.textContent = _('Исправить Telegram');
 				await runSystemCheck();
+				/* procd registration and process startup are asynchronous; avoid a transient false failure. */
+				if (!repairError) {
+					for (let attempt = 0; attempt < 4; attempt++) {
+						const botCheck = (sysDiagLastData && Array.isArray(sysDiagLastData.checks)) ? sysDiagLastData.checks.find(x => x.id === 'telegram-bot-process') : null;
+						if (!botCheck || botCheck.status !== 'fail') break;
+						await new Promise(resolve => setTimeout(resolve, 1000));
+						await runSystemCheck();
+					}
+				}
 				if (repairError) {
 					sysDiagSummary.className = 'nfm-hint sec-bad';
 					sysDiagSummary.textContent += ' · ' + _('Исправление не выполнено: ') + repairError;
