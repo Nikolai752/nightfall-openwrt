@@ -128,16 +128,15 @@ if [ "$TG_REQUIRED" != 1 ]; then
 elif id nightfall-tg >/dev/null 2>&1; then
 	uid=$(id -u nightfall-tg 2>/dev/null)
 	gid=$(id -g nightfall-tg 2>/dev/null)
-	case "$uid:$gid" in
-		[1-9]*:[1-9]*)
-			if has_cmd su && su -s /bin/sh -c 'id -u' nightfall-tg >/dev/null 2>&1; then
-				add_check telegram-user security ok "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid; запуск от его имени работает" true
-			else
-				add_check telegram-user security fail "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid, но запуск через su не прошёл" true
-			fi
-			;;
-		*) add_check telegram-user security fail "Пользователь nightfall-tg" "Некорректный UID/GID: $uid/$gid" true ;;
-	esac
+	if num "$uid" && num "$gid" && [ "$uid" -gt 0 ] && [ "$uid" -lt 65534 ] && [ "$gid" -gt 0 ] && [ "$gid" -lt 65534 ]; then
+		if has_cmd su && su -s /bin/sh -c 'id -u' nightfall-tg >/dev/null 2>&1; then
+			add_check telegram-user security ok "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid; запуск от его имени работает" true
+		else
+			add_check telegram-user security fail "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid, но запуск через su не прошёл" true
+		fi
+	else
+		add_check telegram-user security fail "Пользователь nightfall-tg" "UID/GID вне допустимого системного диапазона: $uid/$gid" true
+	fi
 else
 	add_check telegram-user security missing "Пользователь nightfall-tg" "Не найден. Автоматическое создание будет добавлено отдельным этапом после проверки доступных средств создания пользователей." true
 fi
