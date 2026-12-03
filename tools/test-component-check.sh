@@ -6,6 +6,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT HUP INT TERM
 mkdir -p "$T/bin" "$T/dir" "$T/proc/100" "$T/tmp"
 NOW=$(date +%s)
+export NOW
 : > "$T/dir/hist.fine"
 touch "$T/dir/hist.fine"
 printf "%s 1 12 1 2 3 4\n" "$NOW" > "$T/dir/tg.health"
@@ -26,7 +27,7 @@ cat > "$T/bin/stats" <<'EOF'
 #!/bin/sh
 printf '{"up":1234,"mem":{"total":524288,"avail":200000}}\n'
 EOF
-cat > "$T/bin/history" <<EOF
+cat > "$T/bin/history" <<'EOF'
 #!/bin/sh
 case "$1" in
  series) printf '{"now":$NOW,"rows":[[$NOW,1,2]],"events":[]}\n' ;;
