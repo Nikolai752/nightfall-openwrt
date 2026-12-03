@@ -3620,7 +3620,7 @@ return view.extend({
 			}
 		}
 		async function repairTelegram() {
-			if (sysDiagBusy || !confirm(_('Nightfall установит только недостающие пакеты Telegram и создаст системного пользователя, если он отсутствует. Существующая учётная запись и настройки сети не будут заменены. Продолжить?'))) return;
+			if (sysDiagBusy || !confirm(_('Nightfall установит только недостающие пакеты Telegram, создаст пользователя при необходимости и перезапустит службу Монитора ресурсов, чтобы бот запустился. Существующая учётная запись и настройки сети не будут заменены. Продолжить?'))) return;
 			sysDiagBusy = true; sysDiagRepairBtn.disabled = true; sysDiagRepairBtn.textContent = _('Исправляю…');
 			let repairError = '';
 			try {
@@ -3629,6 +3629,8 @@ return view.extend({
 				if (!raw) throw new Error(r.stderr || _('Пустой ответ механизма подготовки Telegram'));
 				const result = JSON.parse(raw);
 				if (!result.ok) throw new Error(result.error || _('Не удалось подготовить компоненты Telegram'));
+				const restart = await fs.exec('/etc/init.d/nightfall-collector', [ 'restart' ]);
+				if (restart.code != null && restart.code !== 0) throw new Error(restart.stderr || _('Компоненты подготовлены, но службу Монитора ресурсов перезапустить не удалось'));
 			}
 			catch (e) {
 				repairError = String(e && e.message || e || '').slice(0, 240);
