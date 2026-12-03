@@ -44,6 +44,10 @@ available() {
 	esac
 }
 
+nftables_installed() {
+	installed nftables-json || installed nftables || installed nftables-nojson
+}
+
 install_packages() {
 	need=$1
 	[ -n "$need" ] || return 0
@@ -53,9 +57,20 @@ install_packages() {
 		apk) apk update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс APK; проверьте доступность репозиториев"; return 1; } ;;
 		opkg) opkg update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс OPKG; проверьте доступность репозиториев"; return 1; } ;;
 	esac
+	resolved=
 	for pkg in $need; do
-		available "$pkg" || { say_error "Пакет $pkg отсутствует в подключённых репозиториях"; return 1; }
+		case "$pkg" in
+			nftables-candidate)
+				if available nftables-json; then pkg=nftables-json
+				elif available nftables; then pkg=nftables
+				elif available nftables-nojson; then pkg=nftables-nojson
+				else say_error "Не найден пакет nftables/nftables-json в подключённых репозиториях"; return 1
+				fi ;;
+			*) available "$pkg" || { say_error "Пакет $pkg отсутствует в подключённых репозиториях"; return 1; } ;;
+		esac
+		resolved="$resolved $pkg"
 	done
+	need=$(printf '%s' "$resolved" | sed 's/^ *//;s/  */ /g')
 	case "$PKG_MANAGER" in
 		apk) apk add $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через APK: $need"; return 1; } ;;
 		opkg) opkg install $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через OPKG: $need"; return 1; } ;;
@@ -81,7 +96,7 @@ install_missing_packages() {
 		if ! has_cmd chown; then need="$need coreutils-chown"; fi
 		if ! has_cmd ip; then need="$need ip-full"
 		elif [ "$PKG_MANAGER" != none ] && ! installed ip-full; then need="$need ip-full"; fi
-		if ! has_cmd nft; then need="$need nftables"
+		if ! has_cmd nft; then need="$need nftables-candidate"
 		elif [ "$PKG_MANAGER" != none ] && ! installed nftables; then need="$need nftables"; fi
 	fi
 	install_packages "$need" || return 1
@@ -133,7 +148,7 @@ account_check() {
 	done
 	if [ "$PKG_MANAGER" != none ]; then
 		installed ip-full || { say_error "Пакет ip-full не установлен; он нужен для полноценной поддержки UID-based routing"; return 1; }
-		installed nftables || { say_error "Пакет nftables не установлен; он нужен для проверки и настройки маршрута"; return 1; }
+		nftables_installed || { say_error "Пакет nftables (nftables-json/nftables-nojson) не установлен; он нужен для проверки и настройки маршрута"; return 1; }
 	fi
 	return 0
 }
