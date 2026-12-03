@@ -27,6 +27,9 @@ jobs:
       - name: Static checks and traffic regression tests
         run: ./tools/check.sh
 
+      - name: Подготовка системных компонентов Telegram
+        run: sh tests/test-nightfall-tg-provision.sh
+
       # Functional tests run against isolated temporary roots; no router or Telegram account required.
       - name: Проверка службы и скриптов мониторинга
         run: sh tools/test-service.sh
