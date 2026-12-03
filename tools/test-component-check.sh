@@ -120,7 +120,7 @@ EOF
 chmod +x "$T/bin/sec" "$T/bin/update" "$T/bin/backup"
 printf '{"version":"1.30.8","build":"20261203"}\n' > "$T/version.json"
 mkdir -p "$T/backups" "$T/backup-tmp"
-printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
+printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"\nprintf '192.0.2.1|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
 export NF_SECBIN="$T/bin/sec" NF_UPDATEBIN="$T/bin/update" NF_BACKUP_BIN="$T/bin/backup"
 export NF_VERSION_FILE="$T/version.json" NF_BACKUP_SCAN_DIRS="$T/backups" NF_TMP="$T/tmp/check"
 export NF_TEST_BACKUP_OK=1 NF_TEST_BLOCK_ACTIVE=1 NF_TEST_NFT_OK=1
@@ -153,6 +153,27 @@ node - "$T/block-nft-fail.json" <<'NODE'
 const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
 const x=d.checks.find(x=>x.id==='device-blocking'); if(!x || x.status!=='fail') process.exit(1);
 NODE
+# A MAC appearing elsewhere in nft output is not proof of enforcement.
+cat > "$T/bin/nft" <<'EOF'
+#!/bin/sh
+printf 'chain forward { }\\nset unrelated { elements = { aa:bb:cc:dd:ee:01 } }\\n'
+EOF
+chmod +x "$T/bin/nft"
+sh "$SCRIPT" report > "$T/block-false-positive.json"
+node - "$T/block-false-positive.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='device-blocking'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+cat > "$T/bin/nft" <<'EOF'
+#!/bin/sh
+printf 'set blocked {\\n elements = { aa:bb:cc:dd:ee:01 }\\n}\\nchain forward {\\n ether saddr @blocked counter drop\\n}\\n'
+EOF
+chmod +x "$T/bin/nft"
+sh "$SCRIPT" report > "$T/block-valid.json"
+node - "$T/block-valid.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='device-blocking'); if(!x || x.status!=='ok') process.exit(1);
+NODE
 export NF_TEST_NFT_OK=1 NF_TEST_GUEST_BAD=1
 sh "$SCRIPT" report > "$T/guest-bad.json"
 node - "$T/guest-bad.json" <<'NODE'
@@ -160,11 +181,12 @@ const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
 const x=d.checks.find(x=>x.id==='guest-wifi'); if(!x || x.status!=='fail') process.exit(1);
 NODE
 unset NF_TEST_GUEST_BAD
+# A guest AP with no active timer must never be reported as healthy.
 export NF_TEST_GUEST_EMPTY=1
 sh "$SCRIPT" report > "$T/guest-empty.json"
 node - "$T/guest-empty.json" <<'NODE'
 const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
-const x=d.checks.find(x=>x.id==='guest-wifi'); if(!x || x.status!=='not_applicable') process.exit(1);
+const x=d.checks.find(x=>x.id==='guest-wifi'); if(!x || x.status!=='warn') process.exit(1);
 NODE
 unset NF_TEST_GUEST_EMPTY
 export NF_TEST_DNS_MODE=empty
@@ -180,6 +202,20 @@ const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
 const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='fail') process.exit(1);
 NODE
 unset NF_TEST_DNS_MODE
+# A non-empty DNS map with malformed rows must fail; a stale map must warn.
+printf 'not-an-ip|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
+sh "$SCRIPT" report > "$T/dns-map-bad.json"
+node - "$T/dns-map-bad.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='fail') process.exit(1);
+NODE
+printf '192.0.2.1|YouTube|1|www.youtube.com\\n' > "$T/dir/dns.map"
+sh "$SCRIPT" report > "$T/dns-map-stale.json"
+node - "$T/dns-map-stale.json" <<'NODE'
+const d=JSON.parse(require('fs').readFileSync(process.argv[2],'utf8'));
+const x=d.checks.find(x=>x.id==='dns-statistics'); if(!x || x.status!=='warn') process.exit(1);
+NODE
+printf '192.0.2.1|YouTube|$NOW|www.youtube.com\\n' > "$T/dir/dns.map"
 
 # Disabled optional features must not be reported as broken.
 printf 'TG=0\nAPPS=0\nJOURNAL=0\n' > "$T/conf"
