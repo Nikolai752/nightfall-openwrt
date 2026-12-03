@@ -10,7 +10,9 @@ mkdir -p "$T/bin"
 export NF_TG_TEST_STATUS="$T/steer-status.json"
 export NF_TG_TEST_NFT="$T/nft-state"
 export NF_TG_TEST_IP_LOG="$T/ip-commands.log"
+export NF_TG_TEST_PROVISION_LOG="$T/provision-calls.log"
 : > "$NF_TG_TEST_IP_LOG"
+: > "$NF_TG_TEST_PROVISION_LOG"
 export NF_TG_TEST_UID=104
 
 ok() { echo "ok: $1"; }
@@ -153,6 +155,7 @@ SH
 cat > "$T/bin/nightfall-tg-provision" <<'SH'
 #!/bin/sh
 [ "$1" = ensure ] || exit 2
+echo ensure >> "$NF_TG_TEST_PROVISION_LOG"
 printf '{"ok":true,"mode":"ensure","user":"nightfall-tg","uid":%s,"gid":%s,"error":""}\\n' "$NF_TG_TEST_UID" "$NF_TG_TEST_UID"
 SH
 chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id" "$T/bin/nightfall-tg-provision"
@@ -248,10 +251,15 @@ if grep -Fq 'dport 9484' "$NF_TG_TEST_NFT"; then
 fi
 ok "Steer route marks sockets, permits only marked local DNAT and keeps both fail-closed guards"
 
-# Reapplying the same route must reuse the guard instead of duplicating rules.
+# Reapplying the same verified route must not invoke the account/package
+# provisioner again; status validation still checks the live Steer route and guards.
+provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "idempotent Steer apply failed: $out"
 case "$out" in *'"reused":true'*) ;; *) bad "same Steer route was not reused: $out" ;; esac
-ok "Steer route apply is idempotent"
+provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -eq "$provision_calls_before" ] ||
+	bad "steady-state route apply invoked Telegram provisioner again"
+ok "verified active Steer route is reused without another provisioning run"
 out=$("$H" status) || bad "Steer route status failed: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
 	bad "Steer route status did not confirm the active route"
