@@ -172,7 +172,7 @@ elif id nightfall-tg >/dev/null 2>&1; then
 		add_check telegram-user security fail "Пользователь nightfall-tg" "UID/GID вне допустимого системного диапазона: $uid/$gid" true
 	fi
 else
-	add_check telegram-user security missing "Пользователь nightfall-tg" "Не найден. Автоматическое создание будет добавлено отдельным этапом после проверки доступных средств создания пользователей." true
+	add_check telegram-user security missing "Пользователь nightfall-tg" "Не найден. Общий механизм подготовки создаёт его при установке/обновлении или запуске Telegram-службы; обычная диагностика остаётся read-only." true
 fi
 
 if [ "$TG_REQUIRED" = 1 ] && id nightfall-tg >/dev/null 2>&1; then
