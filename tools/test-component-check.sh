@@ -30,11 +30,11 @@ EOF
 cat > "$T/bin/history" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
- series) printf '{"now":$NOW,"rows":[[$NOW,1,2]],"events":[]}\n' ;;
+ series) printf '{"now":%s,"rows":[[%s,1,2]],"events":[]}\n' "$NOW" "$NOW" ;;
  wifi-check) printf '{"collector":1,"iwinfo":1,"hist":"full","lines":3,"age":15,"devs":[["wlan0",2,2]]}\n' ;;
- devices) printf '{"now":$NOW,"ts":$NOW,"rate":[["192.168.1.20",10,20]],"day":[]}\n' ;;
- apps) printf '{"now":$NOW,"enabled":1,"dnsmap":2,"today":"2026-12-03","day":[["1.1.1.1","example.com","HTTPS",10,20]],"hist":[]}\n' ;;
- journal) printf '{"now":$NOW,"rows":[[$NOW,"reboot",0,"boot"]],"up":1234,"info":{}}\n' ;;
+ devices) printf '{"now":%s,"ts":%s,"rate":[["192.168.1.20",10,20]],"day":[]}\n' "$NOW" "$NOW" ;;
+ apps) printf '{"now":%s,"enabled":1,"dnsmap":2,"today":"2026-12-03","day":[["1.1.1.1","example.com","HTTPS",10,20]],"hist":[]}\n' "$NOW" ;;
+ journal) printf '{"now":%s,"rows":[[%s,"reboot",0,"boot"]],"up":1234,"info":{}}\n' "$NOW" "$NOW" ;;
  *) exit 2 ;;
 esac
 EOF
@@ -59,22 +59,22 @@ export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
 cat > "$T/bin/block" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
- list) printf '{"ok":true,"devices":[{"mac":"aa:bb:cc:dd:ee:01","active":false}]}\\n' ;;
- groups) printf '{"ok":true,"groups":[]}\\n' ;;
+ list) printf '{"ok":true,"devices":[{"mac":"aa:bb:cc:dd:ee:01","active":false}]}\n' ;;
+ groups) printf '{"ok":true,"groups":[]}\n' ;;
  *) exit 2 ;;
 esac
 EOF
 cat > "$T/bin/guest" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
- status) printf '{"now":$NOW,"list":[]}\\n' ;;
- cands) printf 'cfg123|Guest WiFi|1|\\n' ;;
+ status) printf '{"now":%s,"list":[]}\n' "$NOW" ;;
+ cands) printf 'cfg123|Guest WiFi|1|\n' ;;
  *) exit 2 ;;
 esac
 EOF
 cat > "$T/bin/dns" <<'EOF'
 #!/bin/sh
-printf '{"ok":true,"enabled":true,"total":42,"nx":1,"types":[["A",42]],"sites":[["example.com",42]],"clients":[["192.168.1.20",42]],"nxd":[["bad.example",1]]}\\n'
+printf '{"ok":true,"enabled":true,"total":42,"nx":1,"types":[["A",42]],"sites":[["example.com",42]],"clients":[["192.168.1.20",42]],"nxd":[["bad.example",1]]}\n'
 EOF
 cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
