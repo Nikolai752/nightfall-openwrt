@@ -87,6 +87,8 @@ check_command awk core "awk — обработка данных и статис�
 check_command sed core "sed — чтение конфигурации и журналов" true ""
 check_command grep core "grep — фильтрация системных данных" true ""
 check_command date core "date — временные метки и история" true ""
+check_command head core "head — выбор первых строк" true ""
+check_command basename core "basename — имя файла резервной копии" true ""
 check_command df storage "df — свободное место" true ""
 check_command find storage "find — поиск файлов и очистка" true ""
 check_command cp update "cp — сохранение файлов для отката" true ""
@@ -94,6 +96,7 @@ check_command mv update "mv — атомарная установка и отк�
 check_command rm update "rm — удаление файлов при откате" true ""
 check_command mkdir update "mkdir — подготовка транзакции обновления" true ""
 check_command id security "id — проверка UID/GID пользователя" "$TG_REQUIRED" ""
+check_command ls security "ls — проверка метаданных домашнего каталога" "$TG_REQUIRED" ""
 check_command sort core "sort — сортировка статистики" true ""
 check_command tr core "tr — обработка текста" true ""
 check_command wc core "wc — подсчёт данных" true ""
@@ -160,10 +163,10 @@ elif id nightfall-tg >/dev/null 2>&1; then
 	uid=$(id -u nightfall-tg 2>/dev/null)
 	gid=$(id -g nightfall-tg 2>/dev/null)
 	if num "$uid" && num "$gid" && [ "$uid" -gt 0 ] && [ "$uid" -lt 65534 ] && [ "$gid" -gt 0 ] && [ "$gid" -lt 65534 ]; then
-		if has_cmd su && su -s /bin/sh -c 'id -u' nightfall-tg >/dev/null 2>&1; then
-			add_check telegram-user security ok "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid; запуск от его имени работает" true
+		if has_cmd su; then
+			add_check telegram-user security ok "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid; su доступен, фактический запуск проверяется отдельно" true
 		else
-			add_check telegram-user security fail "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid, но запуск через su не прошёл" true
+			add_check telegram-user security fail "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid, но команда su не найдена" true
 		fi
 	else
 		add_check telegram-user security fail "Пользователь nightfall-tg" "UID/GID вне допустимого системного диапазона: $uid/$gid" true
@@ -178,15 +181,23 @@ if [ "$TG_REQUIRED" = 1 ] && id nightfall-tg >/dev/null 2>&1; then
 	pass_uid=$(printf '%s' "$account" | awk -F'|' '{print $1}'); pass_gid=$(printf '%s' "$account" | awk -F'|' '{print $2}')
 	home=$(printf '%s' "$account" | awk -F'|' '{print $3}'); shell=$(printf '%s' "$account" | awk -F'|' '{print $4}')
 	account_status=ok; account_detail="UID=$uid GID=$gid home=$home shell=$shell"
+	case "$home" in /*) home_absolute=1 ;; *) home_absolute=0 ;; esac
 	if [ -z "$account" ] || [ "$pass_uid" != "$uid" ] || [ "$pass_gid" != "$gid" ]; then
 		account_status=fail; account_detail="$account_detail; запись /etc/passwd не совпадает с id"
 	elif [ "$shell" != /bin/sh ] && [ "$shell" != /bin/ash ]; then
 		account_status=fail; account_detail="$account_detail; shell не соответствует системной учётной записи"
 	elif [ ! -x "$SYS_ROOT$shell" ]; then
 		account_status=fail; account_detail="$account_detail; shell отсутствует или не исполняется"
-	elif [ -z "$home" ] || [ -L "$SYS_ROOT$home" ]; then
-		account_status=fail; account_detail="$account_detail; домашний путь пустой или является ссылкой"
-	elif [ -d "$SYS_ROOT$home" ]; then account_detail="$account_detail; каталог существует"
+	elif [ -z "$home" ] || [ "$home_absolute" != 1 ] || [ -L "$SYS_ROOT$home" ]; then
+		account_status=fail; account_detail="$account_detail; домашний путь пустой, относительный или является ссылкой"
+	elif [ -d "$SYS_ROOT$home" ]; then
+		home_meta=$(ls -ldn "$SYS_ROOT$home" 2>/dev/null | awk '{print $1 "|" $3 "|" $4}')
+		home_mode=$(printf '%s' "$home_meta" | awk -F'|' '{print $1}')
+		home_owner=$(printf '%s' "$home_meta" | awk -F'|' '{print $2}')
+		home_group=$(printf '%s' "$home_meta" | awk -F'|' '{print $3}')
+		if [ "$home_owner" != "$uid" ] || [ "$home_group" != "$gid" ] || ! printf '%s' "$home_mode" | awk '{exit !(substr($0,6,1)!="w" && substr($0,9,1)!="w")}'; then
+			account_status=fail; account_detail="$account_detail; права home небезопасны (владелец/группа/запись group-other)"
+		else account_detail="$account_detail; каталог принадлежит UID/GID пользователя и не доступен на запись группе/остальным"; fi
 	else account_detail="$account_detail; каталог не создан (допустимо: аккаунт запускается без home)"; fi
 	if [ "$account_status" = ok ]; then
 		su_uid=$(su -s /bin/sh -c 'exec "$@"' nightfall-tg -- sh "$ID_BIN" -u nightfall-tg 2>/dev/null || :)
@@ -243,7 +254,9 @@ else
 		esac
 		persist_detail="$persist_detail; mount=$mp; source=$dev"
 		free_kb=$(df -Pk "$mp" 2>/dev/null | awk 'NR==2 {print $4}')
-		if num "$free_kb"; then persist_detail="$persist_detail; свободно $((free_kb / 1024)) MiB"
+		if num "$free_kb"; then
+			persist_detail="$persist_detail; свободно $((free_kb / 1024)) MiB"
+			case "$mp" in /overlay|/overlay/*) [ "$free_kb" -ge 2048 ] || { persist_status=warn; persist_detail="$persist_detail; для overlay нужно не менее 2 MiB свободного места"; } ;; esac
 		else persist_status=warn; persist_detail="$persist_detail; свободное место определить не удалось"; fi
 		if [ -L "$PERSIST_DIR" ]; then persist_status=fail; persist_detail="$persist_detail; путь является символической ссылкой"
 		elif [ ! -d "$PERSIST_DIR" ]; then [ "$persist_status" = fail ] || persist_status=warn; persist_detail="$persist_detail; каталог пока не создан (проверка не создаёт его)"; fi
@@ -257,8 +270,8 @@ if [ -z "$backup_dir" ]; then
 	if [ -n "$PERSIST_DIR" ]; then
 		mi=$(mount_info "$PERSIST_DIR")
 		if [ -n "$mi" ]; then
-			dev=$(printf '%s' "$mi" | awk -F'|' '{print $1}'); mp=$(printf '%s' "$mi" | awk -F'|' '{print $2}')
-			case "$mp" in /|/overlay|/overlay/*|/rom|/rom/*) ;; *) case "$dev" in /dev/mmcblk*|/dev/sd[a-z]*|/dev/nvme*|/dev/vd[a-z]*) backup_dir="$mp/nightfall-backups" ;; esac ;; esac
+			dev=$(printf '%s' "$mi" | awk -F'|' '{print $1}'); mp=$(printf '%s' "$mi" | awk -F'|' '{print $2}'); opts=$(printf '%s' "$mi" | awk -F'|' '{print $3}')
+			case "$mp" in /|/overlay|/rom|/tmp|/root|/boot) ;; *) case ",$opts," in *,rw,*) case "$dev" in /dev/mmcblk*|/dev/sd[a-z]*|/dev/nvme*|/dev/vd[a-z]*) backup_dir="$mp/nightfall-backups" ;; esac ;; esac ;; esac
 		fi
 	fi
 fi
