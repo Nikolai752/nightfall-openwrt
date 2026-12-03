@@ -3,6 +3,7 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 NODE=$(command -v node)
+SHELL_BIN=$(command -v sh)
 SCRIPT="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-system-check"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -16,7 +17,7 @@ EOF
 printf "TG=1\nTG_ROUTE_MODE=vpn\n" > "$T/root/etc/nightfall-monitor.conf"
 
 # Use host utilities for parsing/report generation, but isolate capability probes.
-for x in sed head awk df uname date grep rm chmod; do
+for x in sh sed head awk df uname date grep rm chmod; do
 	command -v "$x" >/dev/null 2>&1 && ln -s "$(command -v "$x")" "$T/bin/$x"
 done
 for x in ubus uci ip base64 tar gzip sha256sum usign curl ping nslookup traceroute iwinfo nft conntrack etherwake chown apk; do
@@ -59,7 +60,7 @@ check_json() {
 # Existing user: identity and su execution are validated without recreating it.
 export NF_TEST_USER_PRESENT=1 NF_TEST_SU_OK=1
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/useradd"; chmod +x "$T/bin/useradd"
-/bin/sh "$SCRIPT" report > "$T/existing.json"
+/bin/"$SHELL_BIN" "$SCRIPT" report > "$T/existing.json"
 check_json "$T/existing.json" ok ok
 
 # Missing user with useradd available.
