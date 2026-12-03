@@ -93,7 +93,7 @@ check_json() {
 		if (by["telegram-user"].status !== process.argv[2]) process.exit(3);
 		if (by["user-create"].status !== process.argv[3]) process.exit(4);
 		if (process.argv[4] && (!by["telegram-provisioning"] || by["telegram-provisioning"].status !== process.argv[4])) process.exit(6);
-	' "$1" "$2" "$3"
+	' "$1" "$2" "$3" "${4:-}"
 }
 
 # Existing user: identity and su execution are validated without recreating it.
