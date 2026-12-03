@@ -6,7 +6,7 @@
 [![OpenWrt 25.12.6](https://img.shields.io/badge/OpenWrt-25.12.6-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
 
-**Current stable release: [Nightfall v1.30.10](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.10).** It fixes mobile notifications and long device names, and adds Chinese Telegram/VPN localization.ns client names by MAC, keeps expanded categories open on refresh, and adds a warning for substantial traffic-total differences.
+**Current stable release: [Nightfall v1.30.10](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.30.10).** It fixes mobile notifications and long device names, and adds Chinese Telegram/VPN localization.
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
