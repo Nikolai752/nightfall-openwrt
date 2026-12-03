@@ -212,7 +212,7 @@ if [ ! -x "$BLOCKBIN" ]; then
 elif read_json "$tmp/block.json" "$BLOCKBIN" list && read_json "$tmp/groups.json" "$BLOCKBIN" groups &&
 	[ "$(json_value "$tmp/block.json" '@.ok')" = true ] && [ "$(json_value "$tmp/groups.json" '@.ok')" = true ]; then
 	active_macs=$(grep -o '"mac":"[^"]*"[^}]*"active":true' "$tmp/block.json" 2>/dev/null | sed 's/^"mac":"//; s/".*//')
-	active=$(printf '%s\\n' "$active_macs" | grep -c . || true)
+	active=$(printf '%s\n' "$active_macs" | grep -c . || true)
 	if [ "${active:-0}" -gt 0 ] 2>/dev/null; then
 		if "$NFT" list table inet nightfall > "$tmp/block.nft" 2>/dev/null &&
 			grep -q 'chain forward' "$tmp/block.nft"; then
