@@ -17,13 +17,22 @@ EOF
 printf "TG=1\nTG_ROUTE_MODE=vpn\n" > "$T/root/etc/nightfall-monitor.conf"
 
 # Use host utilities for parsing/report generation, but isolate capability probes.
-for x in sh sed head awk df uname date grep rm chmod; do
+for x in sh sed head awk df uname date grep rm chmod tr find sort cp mv mkdir basename; do
 	command -v "$x" >/dev/null 2>&1 && ln -s "$(command -v "$x")" "$T/bin/$x"
 done
-for x in ubus uci ip base64 tar gzip sha256sum usign curl ping nslookup traceroute iwinfo nft conntrack etherwake chown apk; do
+for x in uci ip base64 tar gzip sha256sum usign curl ping nslookup traceroute iwinfo nft conntrack etherwake chown apk; do
 	printf '#!/bin/sh\nexit 0\n' > "$T/bin/$x"
 	chmod +x "$T/bin/$x"
 done
+cat > "$T/bin/ubus" <<'EOF'
+#!/bin/sh
+case "$*" in
+	*"service list"*) printf '{"nightfall-collector":{"instances":{"instance1":{"running":true}}}}\n' ;;
+	*) exit 0 ;;
+esac
+EOF
+chmod +x "$T/bin/ubus"
+
 cat > "$T/bin/id" <<'EOF'
 #!/bin/sh
 [ "${NF_TEST_USER_PRESENT:-0}" = 1 ] || exit 1
@@ -36,7 +45,11 @@ esac
 EOF
 cat > "$T/bin/su" <<'EOF'
 #!/bin/sh
-[ "${NF_TEST_SU_OK:-0}" = 1 ]
+[ "${NF_TEST_SU_OK:-0}" = 1 ] || exit 1
+case "$*" in
+	"-s /bin/sh -c exec \"\$@\" nightfall-tg -- sh "*) printf '32768\\n' ;;
+	*) printf '32768\\n' ;;
+esac
 EOF
 chmod +x "$T/bin/id" "$T/bin/su"
 
@@ -57,6 +70,12 @@ chmod +x "$T/bin/apk" "$T/bin/opkg"
 
 export PATH="$T/bin"
 export NF_SYS_ROOT="$T/root"
+mkdir -p "$T/proc/101" "$T/root/bin"
+printf '/bin/sh\\000/usr/libexec/nightfall-collector\\000' > "$T/proc/101/cmdline"
+ln -s "$SHELL_BIN" "$T/root/bin/sh"
+printf 'nightfall-tg:x:32768:32768:Nightfall Telegram:/nonexistent:/bin/sh\\n' > "$T/root/etc/passwd"
+: > "$T/mounts"
+export NF_PROC_ROOT="$T/proc" NF_MOUNTS="$T/mounts"
 export NF_SYS_OVERLAY="$T/root"
 export NF_TEST_USER_PRESENT=0 NF_TEST_SU_OK=0
 
@@ -77,6 +96,38 @@ export NF_TEST_USER_PRESENT=1 NF_TEST_SU_OK=1
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/useradd"; chmod +x "$T/bin/useradd"
 "$SHELL_BIN" "$SCRIPT" report > "$T/existing.json"
 check_json "$T/existing.json" ok not_applicable
+"$NODE" -e '
+	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
+	for (const id of ["collector-ubus","collector-process","telegram-account"]) if (!by[id] || by[id].status !== "ok") process.exit(1);
+' "$T/existing.json"
+
+# The configured persistence path must be covered by a real rw external mount.
+mkdir -p "$T/mnt/nightfall"
+printf '/dev/sda1 %s ext4 rw,relatime 0 0\\n' "$T/mnt" > "$T/mounts"
+printf 'TG=1\\nTG_ROUTE_MODE=vpn\\nPERSIST_DIR=%s\\nPERSIST_ANY=0\\n' "$T/mnt/nightfall" > "$T/root/etc/nightfall-monitor.conf"
+"$SHELL_BIN" "$SCRIPT" report > "$T/persist-ok.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="persistence"); if (!x || x.status!=="ok") process.exit(1);' "$T/persist-ok.json"
+printf '/dev/sda1 %s ext4 ro,relatime 0 0\\n' "$T/mnt" > "$T/mounts"
+"$SHELL_BIN" "$SCRIPT" report > "$T/persist-ro.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="persistence"); if (!x || x.status!=="warn") process.exit(1);' "$T/persist-ro.json"
+
+# Backup validation delegates to the actual backup verifier contract and is read-only.
+mkdir -p "$T/backups"
+printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
+cat > "$T/bin/nightfall-backup" <<'EOF'
+#!/bin/sh
+[ "${NF_TEST_BACKUP_OK:-0}" = 1 ]
+EOF
+chmod +x "$T/bin/nightfall-backup"
+export NF_BACKUP_DIR="$T/backups" NF_BACKUP_BIN="$T/bin/nightfall-backup" NF_TEST_BACKUP_OK=1
+"$SHELL_BIN" "$SCRIPT" report > "$T/backup-ok.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="backup-integrity"); if (!x || x.status!=="ok") process.exit(1);' "$T/backup-ok.json"
+export NF_TEST_BACKUP_OK=0
+"$SHELL_BIN" "$SCRIPT" report > "$T/backup-bad.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="backup-integrity"); if (!x || x.status!=="fail") process.exit(1);' "$T/backup-bad.json"
+unset NF_BACKUP_DIR NF_BACKUP_BIN NF_TEST_BACKUP_OK
+printf 'TG=1\\nTG_ROUTE_MODE=vpn\\n' > "$T/root/etc/nightfall-monitor.conf"
 
 # Missing user with useradd available.
 rm -f "$T/bin/adduser"
