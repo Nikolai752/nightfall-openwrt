@@ -115,6 +115,9 @@
 				],
 				"/usr/libexec/nightfall-telegram-route": [
 					"exec"
+				],
+				"/usr/libexec/nightfall-tg-provision": [
+					"exec"
 				]
 			},
 			"ubus": {
