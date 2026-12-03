@@ -287,6 +287,25 @@ if [ "$NOW" != "$NEW" ]; then
 	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
 fi
 
+# --- Telegram prerequisites: keep the old files if safe provisioning fails ---
+if [ -z "$ROOT" ]; then
+	if [ -f /etc/nightfall-monitor.conf ] &&
+	   grep -q '^TG=1' /etc/nightfall-monitor.conf &&
+	   { grep -q '^TG_ROUTE_MODE=vpn' /etc/nightfall-monitor.conf || grep -q '^TG_IFACE=' /etc/nightfall-monitor.conf; }; then
+		if [ ! -f /usr/libexec/nightfall-tg-provision ] ||
+		   ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
+			say "Подготовка системной учётной записи Telegram не прошла; возвращаю прежние файлы…"
+			while IFS= read -r f; do rm -rf "/$f"; done < "$WORK/added.list"
+			if [ "$HAVEBAK" = 1 ]; then
+				tar -xzf "$WORK/backup.tar.gz" -C / >/dev/null 2>&1 ||
+					die "КРИТИЧЕСКАЯ ОШИБКА: не удалось вернуть прежние файлы после сбоя подготовки Telegram"
+			fi
+			/etc/init.d/nightfall-collector restart 2>/dev/null
+			die "обновление отменено: не удалось подготовить пользователя/пакеты Telegram; проверьте репозитории и System Readiness"
+		fi
+	fi
+fi
+
 # --- права и регистрация ---
 chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
