@@ -90,7 +90,7 @@ check_command nslookup network "nslookup — DNS-диагностика" false "
 check_command traceroute network "traceroute — маршрут" false "traceroute"
 check_command iwinfo wifi "iwinfo — сведения о Wi-Fi" false "iwinfo"
 check_command iw wifi "iw — сканирование Wi-Fi" false "iw"
-check_command nft firewall "nftables — firewall" false "nftables"
+check_command nft firewall "nftables — firewall" "$TG_REQUIRED" "nftables"
 check_command conntrack traffic "conntrack — учёт соединений" false "conntrack"
 check_command logread core "logread — системный журнал" true ""
 check_command ifstatus network "ifstatus — состояние интерфейсов" false ""
@@ -108,16 +108,25 @@ check_command setsid update "setsid — фоновое обновление" fal
 check_command uclient-fetch update "uclient-fetch — загрузка файлов OpenWrt" false ""
 check_command wget update "wget — альтернативная загрузка" false "wget-ssl"
 check_command su security "su — запуск от системного пользователя" "$TG_REQUIRED" "shadow-su"
+ROUTE_OUTPUT=$(cfg TG_ROUTE_OUTPUT)
+case "$ROUTE_OUTPUT" in steer:*) check_command steer security "Steer — выбранный VPN-выход" "$TG_REQUIRED" "steer" ;; esac
+if has_cmd curl || has_cmd uclient-fetch; then
+ add_check update-download update ok "Загрузка обновлений" "Доступен curl или uclient-fetch" true
+else
+ add_check update-download update missing "Загрузка обновлений" "Нужен curl или uclient-fetch для встроенного обновления" true
+fi
 
 if [ "$TG_REQUIRED" = 1 ]; then
-	if has_cmd useradd; then
+	if id nightfall-tg >/dev/null 2>&1; then
+		add_check user-create security not_applicable "Создание системного пользователя" "Пользователь уже существует; создавать его повторно не требуется." false
+	elif has_cmd useradd; then
 		add_check user-create security ok "Создание системного пользователя" "Доступен useradd: $(command -v useradd)" true
 	elif has_cmd adduser; then
 		add_check user-create security ok "Создание системного пользователя" "Доступен adduser: $(command -v adduser)" true
 	elif has_cmd busybox && busybox --list 2>/dev/null | grep -qx adduser; then
 		add_check user-create security ok "Создание системного пользователя" "Доступен applet BusyBox adduser" true
 	else
-		add_check user-create security missing "Создание системного пользователя" "Нет useradd/adduser. Для OpenWrt 25.12 проверьте доступность shadow-useradd; на других сборках набор пакетов может отличаться." true
+		add_check user-create security missing "Создание системного пользователя" "Нет useradd/adduser. Для OpenWrt 25.12 предусмотрен пакет shadow-useradd." true
 	fi
 else
 	add_check user-create security not_applicable "Создание системного пользователя" "Не требуется: Telegram VPN-маршрутизация не включена." false
