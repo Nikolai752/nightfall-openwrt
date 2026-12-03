@@ -52,7 +52,7 @@ printf '{"ok":true,"active":true,"mode":"vpn","uid":32768,"table":100,"device":"
 EOF
 chmod +x "$T/bin/"*
 printf 'TG=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\nTG_TOKEN=not-a-real-token\nTG_CHAT=12345\nAPPS=1\nJOURNAL=1\n' > "$T/conf"
-export PATH="$T/bin:/usr/bin:/bin"
+export PATH="$T/bin:$PATH"
 export NF_DIR="$T/dir" NF_CONF="$T/conf" NF_TMP="$T/tmp/check"
 export NF_STATS="$T/bin/stats" NF_HISTORY="$T/bin/history" NF_APPSBIN="$T/bin/apps"
 export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
