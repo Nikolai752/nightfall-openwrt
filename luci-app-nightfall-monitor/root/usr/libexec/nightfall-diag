@@ -8,6 +8,55 @@
 #   nightfall-diag bloat       — задержка без нагрузки и под нагрузкой (bufferbloat); нужен curl
 # Узел проверяется строго: только буквы, цифры, точка, двоеточие, дефис (не больше 253 знаков, не начинается с «-»).
 cmd=$1; host=$2
+
+# Long diagnostics run in the background so LuCI RPC requests stay short.
+TASK_ROOT=/tmp
+task_valid_id() {
+	case "$1" in nfdiag.[A-Za-z0-9]*) return 0 ;; *) return 1 ;; esac
+}
+case "$cmd" in
+start)
+	task_cmd=$2; task_host=$3
+	case "$task_cmd" in trace|route) ;; *) echo "Недопустимая фоновая проверка" >&2; exit 2 ;; esac
+	case "$task_host" in ''|-*|*[!A-Za-z0-9._:-]*) echo "Некорректный адрес узла" >&2; exit 2 ;; esac
+	[ "${#task_host}" -le 253 ] || { echo "Слишком длинный адрес" >&2; exit 2; }
+	task_dir=$(mktemp -d "$TASK_ROOT/nfdiag.XXXXXX") || { echo "Не удалось создать задачу" >&2; exit 1; }
+	task_id=${task_dir##*/}
+	(
+		"$0" "$task_cmd" "$task_host" >"$task_dir/output" 2>&1
+		rc=$?
+		printf '%s\n' "$rc" >"$task_dir/exit"
+		: >"$task_dir/done"
+	) </dev/null >/dev/null 2>&1 &
+	printf '%s\n' "$!" >"$task_dir/pid"
+	printf '%s\n' "$task_id"
+	exit 0
+	;;
+status)
+	task_id=$2
+	task_valid_id "$task_id" || { echo "Некорректный идентификатор задачи" >&2; exit 2; }
+	task_dir="$TASK_ROOT/$task_id"
+	[ -d "$task_dir" ] || { echo "missing"; exit 0; }
+	if [ -f "$task_dir/done" ]; then echo "done"
+	elif [ -f "$task_dir/pid" ] && kill -0 "$(cat "$task_dir/pid" 2>/dev/null)" 2>/dev/null; then echo "running"
+	else echo "failed"; fi
+	exit 0
+	;;
+result)
+	task_id=$2
+	task_valid_id "$task_id" || { echo "Некорректный идентификатор задачи" >&2; exit 2; }
+	task_dir="$TASK_ROOT/$task_id"
+	[ -f "$task_dir/done" ] || { echo "Результат ещё не готов" >&2; exit 1; }
+	cat "$task_dir/output" 2>/dev/null
+	exit 0
+	;;
+cleanup)
+	task_id=$2
+	task_valid_id "$task_id" || { echo "Некорректный идентификатор задачи" >&2; exit 2; }
+	rm -rf "$TASK_ROOT/$task_id"
+	exit 0
+	;;
+esac
 if [ "$cmd" = check ]; then   # быстрая проверка: шлюз, интернет, DNS одной кнопкой
 	gw=$(ip -4 route show default 2>/dev/null | awk '/default/ { for (i = 1; i < NF; i++) if ($i == "via") { print $(i + 1); exit } }')
 	one() {  # one ХОСТ: ответ и среднее время
