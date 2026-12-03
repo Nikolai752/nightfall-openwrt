@@ -1,0 +1,108 @@
+#!/bin/sh
+# Prepare only the local prerequisites used by Nightfall Telegram.
+# This helper does not inspect the network, Telegram API, VPN, Steer or routes.
+set -f
+
+CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
+USER_NAME=${NF_TG_USER:-nightfall-tg}
+PKG_MANAGER=${NF_PKG_MANAGER:-}
+LOG_TAG=nightfall-tg-provision
+
+cfg() {
+	[ -r "$CONF" ] && sed -n "s/^$1=\"\\{0,1\\}\\([^ #\" ]*\\).*/\\1/p" "$CONF" | head -n 1
+}
+log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*" >&2; }
+fail() { log "ОШИБКА: $*"; return 1; }
+
+route_mode() {
+	mode=$(cfg TG_ROUTE_MODE)
+	proxy=$(cfg TG_PROXY)
+	if [ -z "$mode" ]; then
+		if [ -n "$proxy" ]; then mode=proxy
+		elif [ -n "$(cfg TG_IFACE)" ]; then mode=vpn
+		else mode=system
+		fi
+	fi
+	printf '%s' "$mode"
+}
+
+install_package() {
+	pkg=$1
+	if [ -z "$PKG_MANAGER" ]; then
+		if command -v apk >/dev/null 2>&1; then PKG_MANAGER=apk
+		elif command -v opkg >/dev/null 2>&1; then PKG_MANAGER=opkg
+		else fail "не найден apk или opkg; невозможно установить пакет $pkg"; return 1
+		fi
+	fi
+	case "$PKG_MANAGER" in
+		apk)
+			apk add "$pkg" >/dev/null 2>&1 ||
+				{ fail "не удалось установить $pkg через apk"; return 1; } ;;
+		opkg)
+			opkg update >/dev/null 2>&1 &&
+			opkg install "$pkg" >/dev/null 2>&1 ||
+				{ fail "не удалось установить $pkg через opkg"; return 1; } ;;
+		*) fail "неизвестный менеджер пакетов: $PKG_MANAGER"; return 1 ;;
+	esac
+}
+
+ensure_command() {
+	cmd=$1
+	pkg=$2
+	command -v "$cmd" >/dev/null 2>&1 && return 0
+	log "Не найдена команда $cmd; устанавливаю пакет $pkg"
+	install_package "$pkg" || return 1
+	command -v "$cmd" >/dev/null 2>&1 ||
+		{ fail "пакет $pkg установлен, но команда $cmd не появилась"; return 1; }
+}
+
+ensure_user() {
+	if ! id "$USER_NAME" >/dev/null 2>&1; then
+		ensure_command useradd shadow-useradd || return 1
+		useradd -r -M -d /nonexistent -s /bin/sh -U "$USER_NAME" >/dev/null 2>&1 ||
+			{ id "$USER_NAME" >/dev/null 2>&1 || { fail "не удалось создать системного пользователя $USER_NAME"; return 1; }; }
+	fi
+
+	uid=$(id -u "$USER_NAME" 2>/dev/null)
+	case "$uid" in ''|*[!0-9]*|0|65534)
+		fail "у пользователя $USER_NAME недопустимый UID: ${uid:-не определён}"
+		return 1 ;;
+	esac
+}
+
+ensure() {
+	[ "$(cfg TG)" = 1 ] || return 0
+	mode=$(route_mode)
+	case "$mode" in
+		system|proxy)
+			ensure_command curl curl || return 1 ;;
+		vpn)
+			ensure_command curl curl || return 1
+			ensure_command su shadow-su || return 1
+			ensure_command chown coreutils-chown || return 1
+			ensure_user || return 1 ;;
+		*)
+			fail "неизвестный режим маршрутизации Telegram: $mode"
+			return 1 ;;
+	esac
+	return 0
+}
+
+case "${1:-ensure}" in
+	ensure) ensure ;;
+	check)
+		[ "$(cfg TG)" = 1 ] || exit 0
+		mode=$(route_mode)
+		case "$mode" in
+			system|proxy) command -v curl >/dev/null 2>&1 ;;
+			vpn)
+				command -v curl >/dev/null 2>&1 &&
+				command -v su >/dev/null 2>&1 &&
+				command -v chown >/dev/null 2>&1 &&
+				id "$USER_NAME" >/dev/null 2>&1 &&
+				uid=$(id -u "$USER_NAME" 2>/dev/null) &&
+				case "$uid" in ''|*[!0-9]*|0|65534) false ;; *) true ;; esac ;;
+			*) false ;;
+		esac ;;
+	*) echo "Использование: $0 [ensure|check]" >&2; exit 2 ;;
+esac
