@@ -63,7 +63,7 @@ When Telegram is enabled, the provisioner ensures `curl` for Bot API requests. W
 
 The provisioner is called during a live install/update before the new service is started, and before the Telegram bot is registered with procd. The route helper also delegates account preparation to it instead of maintaining a second user-creation implementation. If repository access or installation fails, the updater restores the previous Nightfall files and the service does not start the bot. Already installed packages are not removed during rollback.
 
-The ordinary readiness report remains read-only. It does not invoke `ensure`, install packages, create users, edit UCI, restart services, or alter firewall/routing state. In the Diagnostics tab, the explicit **Repair Telegram** action invokes `ensure` only after user confirmation, then refreshes the readiness report. The check does not test Telegram reachability or the selected VPN egress; those are separate network-path tests.
+The ordinary readiness report remains read-only. It does not invoke `ensure`, install packages, create users, edit UCI, restart services, or alter firewall/routing state. In the Diagnostics tab, the explicit **Repair Telegram** action invokes `ensure` only after user confirmation, restarts the resource-monitor service so the bot can start with the repaired prerequisites, then refreshes the readiness report. The check does not test Telegram reachability or the selected VPN egress; those are separate network-path tests.
 
 ## Installer and package policy
 
