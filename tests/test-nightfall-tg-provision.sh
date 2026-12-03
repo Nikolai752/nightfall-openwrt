@@ -48,20 +48,20 @@ export NF_CONF="$TMP/config"
 
 # system mode needs curl only and must not create a dedicated account.
 printf 'TG="1"\nTG_ROUTE_MODE="system"\n' > "$NF_CONF"
-"$SCRIPT" ensure
+sh "$SCRIPT" ensure
 [ ! -s "$DB" ] || { echo "FAIL: system mode created a user"; exit 1; }
 
 # VPN mode installs missing useradd, creates the account, and is idempotent.
 printf 'TG="1"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
-"$SCRIPT" ensure
-"$SCRIPT" ensure
+sh "$SCRIPT" ensure
+sh "$SCRIPT" ensure
 [ "$(wc -l < "$DB" | tr -d ' ')" = 1 ] || { echo "FAIL: user creation was not idempotent"; exit 1; }
 grep -q '^shadow-useradd$' "$NF_TEST_PACKAGES" || { echo "FAIL: missing useradd package was not installed"; exit 1; }
 [ "$(cat "$DB")" = "nightfall-tg:1201" ] || { echo "FAIL: unexpected user record"; exit 1; }
 
 # An existing privileged/conflicting account must not be rewritten.
 printf 'nightfall-tg:0\n' > "$DB"
-if "$SCRIPT" ensure >/dev/null 2>&1; then
+if sh "$SCRIPT" ensure >/dev/null 2>&1; then
 	echo "FAIL: accepted UID 0"
 	exit 1
 fi
@@ -70,7 +70,7 @@ fi
 # Disabled Telegram is a no-op.
 printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
 : > "$DB"
-"$SCRIPT" ensure
+sh "$SCRIPT" ensure
 [ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
 
 echo "Telegram provisioning tests: PASS"
