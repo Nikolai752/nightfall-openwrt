@@ -23,4 +23,4 @@ This is a Telegram-only hotfix. The broader System Readiness diagnostics UI and 
 
 ## Validation
 
-CI runs the account-provisioning tests for APK and OPKG package managers and the Telegram route regression suite. A real router test is still required before release, including a clean OpenWrt image without `nightfall-tg`.
+CI covers APK and OPKG provisioning, unavailable package feeds, non-VPN mode (curl only, no isolated account), recovery when a runtime dependency disappears while a route is active, and the collector lifecycle when Telegram prerequisites fail. The route fast path performs a read-only provisioning check before reusing an active route; a failed check falls through to the normal `ensure` recovery path. A real router test is still required before release, including a clean OpenWrt image without `nightfall-tg`.
