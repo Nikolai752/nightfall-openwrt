@@ -1,43 +1,28 @@
 ## v1.30.10 · Исправления интерфейса и локализация
 
-### Исправлено
-- **Мобильные уведомления**: баннер больше не перекрывает содержимое на узких экранах.
-- **Отображение устройств**: длинные названия и описания корректно переносятся и не сжимают соседние элементы.
-
-### Улучшено
-- **Telegram/VPN**: добавлена локализация интерфейса и сообщений об ошибках на упрощённый китайский язык.
-- **Окно «Что нового»**: добавлена китайская история изменений и автоматический выбор языка по настройкам LuCI.
-
-### Благодарности
-- Спасибо **@ntbowen** за улучшения мобильного интерфейса, локализацию Telegram/VPN и поддержку многоязычной истории изменений (PR #236, #237 и #243).
+- [Исправлено] **Мобильные уведомления**: баннер больше не перекрывает содержимое на узких экранах.
+- [Исправлено] **Отображение устройств**: длинные названия и описания корректно переносятся и не сжимают соседние элементы.
+- [Добавлено] **Китайская локализация Telegram/VPN**: переведены элементы управления, выбор VPN-выходов и сообщения об ошибках.
+- [Улучшено] **Окно «Что нового»**: добавлена китайская история изменений и автоматический выбор языка по настройкам LuCI.
+- [Благодарность] **@ntbowen**: за исправления мобильной вёрстки, локализацию Telegram/VPN и поддержку многоязычной истории изменений.
 
 ### English
 ## v1.30.10 · Interface fixes and localization
 
-### Fixed
-- **Mobile notifications**: the alert banner no longer overlaps page content on narrow screens.
-- **Device rows**: long names and descriptions wrap correctly without squeezing adjacent elements.
-
-### Improved
-- **Telegram/VPN**: added Simplified Chinese localization for the interface and backend error messages.
-- **What's New dialog**: added Chinese release notes and automatic language selection based on LuCI settings.
-
-### Thanks
-- Thanks to **@ntbowen** for the mobile layout fixes, Telegram/VPN localization, and multilingual release notes (PRs #236, #237, and #243).
+- [Fixed] **Mobile notifications**: the banner no longer overlaps content on narrow screens.
+- [Fixed] **Device display**: long names and descriptions wrap correctly without squeezing adjacent elements.
+- [Added] **Telegram/VPN Chinese localization**: translated controls, VPN exit selection, and error messages.
+- [Improved] **What's New dialog**: added Chinese release notes and automatic language selection based on LuCI settings.
+- [Thanks] **@ntbowen**: for the mobile layout fixes, Telegram/VPN localization, and multilingual release notes.
 
 ### 中文
 ## v1.30.10 · 界面修复与本地化
 
-### 修复
-- **移动端通知**：在窄屏设备上，通知横幅不再遮挡页面内容。
-- **设备信息行**：较长的名称和描述现在可以正确换行，不再挤压相邻元素。
-
-### 改进
-- **Telegram/VPN**：新增简体中文界面及后端错误消息本地化。
-- **“更新内容”窗口**：新增中文更新日志，并根据 LuCI 界面语言自动选择显示语言。
-
-### 致谢
-- 感谢 **@ntbowen** 对移动端布局、Telegram/VPN 本地化及多语言更新日志的贡献（PR #236、#237 和 #243）。
+- [修复] **移动端通知**：通知横幅在窄屏设备上不再遮挡页面内容。
+- [修复] **设备显示**：较长的名称和描述现在可以正确换行，不再挤压相邻元素。
+- [新增] **Telegram/VPN 中文本地化**：翻译了控制选项、VPN 出口选择和错误消息。
+- [改进] **“更新内容”窗口**：新增中文更新日志，并根据 LuCI 设置自动选择语言。
+- [致谢] **@ntbowen**：感谢其对移动端布局、Telegram/VPN 本地化及多语言更新日志的贡献。
 
 ## v1.30.9 · Имена клиентов и диагностика трафика
 
