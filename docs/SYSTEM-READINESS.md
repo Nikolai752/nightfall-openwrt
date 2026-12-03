@@ -27,7 +27,7 @@ Most text-processing commands are normally supplied by BusyBox on OpenWrt. The a
 | Firewall/security | `nft`, UCI firewall data, system log | Blocking and temporary ban functions require nftables |
 | Telegram notifications | `curl` and valid bot settings | Required only when Telegram is enabled |
 | Telegram VPN isolation | `nightfall-tg`, valid non-root UID/GID, working `su`, `chown`, `nft`, `ip`; `steer` for a `steer:` output | Required only when Telegram VPN routing is configured |
-| Telegram user provisioning | `useradd` or `adduser` | Required only if the isolated account is missing; an existing valid account is checked and is not recreated |
+| Telegram user provisioning | `useradd`, `adduser`, or BusyBox `adduser` | Required only if the isolated account is missing; an existing valid account is checked and is not recreated |
 | Wake-on-LAN | `etherwake`, `ether-wake`, `wol`, `nc`, or `ucode` | At least one sender is needed; a missing preferred sender is not a global blocker |
 | Speed test | `uclient-fetch`, `curl`, or `wget`; optional `timeout` | At least one downloader is needed when the user starts a test |
 | Background update process | `setsid` when available | The updater has a fallback launch path; this is a compatibility warning, not a global blocker |
@@ -67,7 +67,7 @@ The ordinary readiness report reuses the provisioner's `check` mode for Telegram
 
 ## Installer and package policy
 
-The LuCI package declares package-managed dependencies in `luci-app-nightfall-monitor/Makefile`. The archive installer cannot rely on those Makefile declarations, so the lifecycle provisioner handles the Telegram-specific runtime dependencies when Telegram is enabled. It never runs a broad upgrade and never installs guessed package names. If a required package is unavailable in the configured feed, it stops with an actionable error rather than changing unrelated configuration.
+The LuCI package declares package-managed dependencies in `luci-app-nightfall-monitor/Makefile`. The archive installer cannot rely on those Makefile declarations, so the lifecycle provisioner handles the Telegram-specific runtime dependencies when Telegram is enabled. It never runs a broad upgrade and never installs guessed package names. If a required package is unavailable in the configured feed, provisioning stops with an actionable error rather than changing unrelated configuration; the verified Nightfall update remains installed and the bot stays stopped until repair succeeds.
 
 ## Test coverage
 
@@ -80,6 +80,7 @@ The LuCI package declares package-managed dependencies in `luci-app-nightfall-mo
 6. procd/ubus service state and real process discovery;
 7. a mounted writable persistence path and a read-only mount;
 8. successful and failed backup-integrity validation;
-9. APK and OPKG package/version reporting.
+9. APK and OPKG package/version reporting;
+10. shared Telegram provisioner check results for existing and missing accounts.
 
-`tools/test-telegram-provision.sh` covers read-only check mode, APK and OPKG package discovery/installation, user creation, the final `su` check, and idempotent repeat execution. CI runs both tests in the repository check workflow. Controlled command shims validate the lifecycle logic; they do not replace on-device testing across OpenWrt releases and real package feeds.
+`tools/test-telegram-provision.sh` covers read-only check mode, APK and OPKG package discovery/installation, nftables package-variant selection, user creation, the final `su` check, and idempotent repeat execution. CI runs both tests in the repository check workflow. Controlled command shims validate the lifecycle logic; they do not replace on-device testing across OpenWrt releases and real package feeds.
