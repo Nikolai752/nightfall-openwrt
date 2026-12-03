@@ -3624,7 +3624,7 @@ return view.extend({
 			sysDiagBusy = true; sysDiagRepairBtn.disabled = true; sysDiagRepairBtn.textContent = _('Исправляю…');
 			let repairError = '';
 			try {
-				const r = await fs.exec(SYS_PROVISION, [ 'ensure' ]);
+				const r = await fs.exec('/bin/sh', [ SYS_PROVISION, 'ensure' ]);
 				const raw = String(r.stdout || '').trim();
 				if (!raw) throw new Error(r.stderr || _('Пустой ответ механизма подготовки Telegram'));
 				const result = JSON.parse(raw);
