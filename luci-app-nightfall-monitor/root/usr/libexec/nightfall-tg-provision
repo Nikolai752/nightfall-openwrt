@@ -36,6 +36,8 @@ install_package() {
 	fi
 	case "$PKG_MANAGER" in
 		apk)
+			apk update >/dev/null 2>&1 ||
+				{ fail "не удалось обновить индексы пакетов apk"; return 1; }
 			apk add "$pkg" >/dev/null 2>&1 ||
 				{ fail "не удалось установить $pkg через apk"; return 1; } ;;
 		opkg)
