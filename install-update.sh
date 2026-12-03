@@ -287,20 +287,15 @@ if [ "$NOW" != "$NEW" ]; then
 	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
 fi
 
-# --- Telegram prerequisites: keep the old files if safe provisioning fails ---
+# --- Telegram prerequisites: repair when possible, keep the verified update on failure ---
 if [ -z "$ROOT" ]; then
 	TG_ENABLED=$(sed -n 's/^TG="\{0,1\}\([^" #]*\).*/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)
 	if [ "$TG_ENABLED" = 1 ]; then
-		if [ ! -f /usr/libexec/nightfall-tg-provision ] ||
-		   ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
-			say "Подготовка системной учётной записи Telegram не прошла; возвращаю прежние файлы…"
-			while IFS= read -r f; do rm -rf "/$f"; done < "$WORK/added.list"
-			if [ "$HAVEBAK" = 1 ]; then
-				tar -xzf "$WORK/backup.tar.gz" -C / >/dev/null 2>&1 ||
-					die "КРИТИЧЕСКАЯ ОШИБКА: не удалось вернуть прежние файлы после сбоя подготовки Telegram"
-			fi
-			/etc/init.d/nightfall-collector restart 2>/dev/null
-			die "обновление отменено: не удалось подготовить пользователя/пакеты Telegram; проверьте репозитории и System Readiness"
+		if [ ! -f /usr/libexec/nightfall-tg-provision ]; then
+			say "ПРЕДУПРЕЖДЕНИЕ: механизм подготовки Telegram не найден; обновление продолжится, бот не будет запущен до исправления."
+		elif ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
+			say "ПРЕДУПРЕЖДЕНИЕ: не удалось подготовить зависимости Telegram. Обновление Nightfall сохранено; бот останется остановленным до успешного исправления."
+			say "Подробности доступны во вкладке «Монитор ресурсов → Диагн. → Система Nightfall»."
 		fi
 	fi
 fi
