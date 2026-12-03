@@ -72,12 +72,12 @@ check_json "$T/useradd.json" missing ok
 # Missing user with only adduser available.
 rm -f "$T/bin/useradd"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/adduser"; chmod +x "$T/bin/adduser"
-sh "$SCRIPT" report > "$T/adduser.json"
+"$SHELL_BIN" "$SCRIPT" report > "$T/adduser.json"
 check_json "$T/adduser.json" missing ok
 
 # Missing user and no creation utility.
 rm -f "$T/bin/adduser"
-sh "$SCRIPT" report > "$T/neither.json"
+"$SHELL_BIN" "$SCRIPT" report > "$T/neither.json"
 check_json "$T/neither.json" missing missing
 
 # When Telegram VPN routing is disabled, its dedicated account is not a system blocker.
