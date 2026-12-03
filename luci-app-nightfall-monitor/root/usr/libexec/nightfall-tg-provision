@@ -125,6 +125,9 @@ account_check() {
 			{ say_error "Домашний каталог доступен на запись группе или остальным"; return 1; }
 	fi
 	su_works || { say_error "su не смог выполнить команду от имени $USER_NAME"; return 1; }
+	for tool in curl chown ip nft; do
+		has_cmd "$tool" || { say_error "Для изолированного Telegram-маршрута не найдена команда $tool"; return 1; }
+	done
 	return 0
 }
 
@@ -176,4 +179,5 @@ if [ "$VPN_REQUIRED" = 1 ]; then
 elif ! has_cmd curl; then
 	say_error "Для Telegram API не найдена команда curl"
 fi
+[ -z "$ERROR" ] || { emit; exit 1; }
 emit
