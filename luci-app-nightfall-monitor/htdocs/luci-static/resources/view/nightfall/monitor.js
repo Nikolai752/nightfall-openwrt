@@ -3585,7 +3585,7 @@ return view.extend({
 			const warnings = applicable.filter(x => x.status === 'warn').length;
 			const ok = applicable.filter(x => x.status === 'ok').length;
 			const critical = applicable.filter(x => x.required && x.status !== 'ok').length;
-			const level = critical ? 'bad' : (missing || warnings ? 'warn' : 'ok');
+			const level = critical || failed ? 'bad' : (missing || warnings ? 'warn' : 'ok');
 			sysDiagSummary.className = 'nfm-hint sec-' + level;
 			sysDiagSummary.textContent = _('Проверок: %s · успешно: %s · отсутствует: %s · предупреждения: %s · ошибки: %s').format(applicable.length, ok, missing, warnings, failed);
 			const p = data.platform || {};
