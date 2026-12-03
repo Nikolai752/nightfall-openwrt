@@ -290,9 +290,7 @@ fi
 # --- Telegram prerequisites: keep the old files if safe provisioning fails ---
 if [ -z "$ROOT" ]; then
 	TG_ENABLED=$(sed -n 's/^TG="\{0,1\}\([^" #]*\).*/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)
-	TG_ROUTE_MODE=$(sed -n 's/^TG_ROUTE_MODE="\{0,1\}\([^" #]*\).*/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)
-	TG_IFACE=$(sed -n 's/^TG_IFACE="\{0,1\}\([^" #]*\).*/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)
-	if [ "$TG_ENABLED" = 1 ] && { [ "$TG_ROUTE_MODE" = vpn ] || [ -n "$TG_IFACE" ]; }; then
+	if [ "$TG_ENABLED" = 1 ]; then
 		if [ ! -f /usr/libexec/nightfall-tg-provision ] ||
 		   ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
 			say "Подготовка системной учётной записи Telegram не прошла; возвращаю прежние файлы…"
