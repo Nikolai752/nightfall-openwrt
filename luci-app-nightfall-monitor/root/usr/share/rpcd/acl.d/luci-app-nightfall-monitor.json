@@ -6,6 +6,9 @@
 				"/usr/libexec/nightfall-system-check": [
 					"exec"
 				],
+				"/usr/libexec/nightfall-component-check": [
+					"exec"
+				],
 				"/usr/libexec/nightfall-stats": [
 					"exec"
 				],
