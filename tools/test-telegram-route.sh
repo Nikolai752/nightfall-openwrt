@@ -150,10 +150,16 @@ case "$1" in
 	*) exit 0 ;;
 esac
 SH
-chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id"
+cat > "$T/bin/nightfall-tg-provision" <<'SH'
+#!/bin/sh
+[ "$1" = ensure ] || exit 2
+printf '{"ok":true,"mode":"ensure","user":"nightfall-tg","uid":%s,"gid":%s,"error":""}\\n' "$NF_TG_TEST_UID" "$NF_TG_TEST_UID"
+SH
+chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id" "$T/bin/nightfall-tg-provision"
 
 export PATH="$T/bin:$PATH"
 export NF_IP="$T/bin/ip" NF_NFT="$T/bin/nft" NF_STEER="$T/bin/steer" NF_JSHN="$T/jshn.sh"
+export NF_TG_PROVISION_BIN="$T/bin/nightfall-tg-provision"
 export NF_TG_STATE="$T/route.state" NF_TG_LOCK="$T/route.lock"
 
 # Synthetic Steer status fixture: mark/table/device values below are test data.
