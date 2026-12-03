@@ -454,11 +454,9 @@ reuse_active_route() {
 	current_uid=$(id -u "$USER_NAME" 2>/dev/null)
 	num "$current_uid" && [ "$current_uid" -gt 0 ] && [ "$current_uid" -lt 65534 ] || return 1
 	status_result=$(route_status 2>/dev/null) || return 1
-	case "$status_result" in
-		*'"active":true'*"\"uid\":$current_uid"*"'"output":"'"$OUTPUT"'"'*) 
-			printf '%s\n' "$status_result"
-			return 0 ;;
-	esac
+	printf '%s\n' "$status_result" | grep -Fq '"active":true' || return 1
+	printf '%s\n' "$status_result" | grep -Fq '"uid":'"$current_uid" || return 1
+	printf '%s\n' "$status_result" | grep -Fq '"output":"'"$OUTPUT"'"' || return 1
 	return 1
 }
 apply_route() {
