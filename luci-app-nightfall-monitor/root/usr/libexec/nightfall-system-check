@@ -89,7 +89,6 @@ check_command grep core "grep — фильтрация системных дан
 check_command date core "date — временные метки и история" true ""
 check_command df storage "df — свободное место" true ""
 check_command find storage "find — поиск файлов и очистка" true ""
-check_command sort update "sort — выбор последней резервной копии" true ""
 check_command cp update "cp — сохранение файлов для отката" true ""
 check_command mv update "mv — атомарная установка и откат" true ""
 check_command rm update "rm — удаление файлов при откате" true ""
@@ -178,7 +177,7 @@ if [ "$TG_REQUIRED" = 1 ] && id nightfall-tg >/dev/null 2>&1; then
 	account=$(awk -F: '$1=="nightfall-tg" {print $3 "|" $4 "|" $6 "|" $7; exit}' "$SYS_ROOT/etc/passwd" 2>/dev/null)
 	pass_uid=$(printf '%s' "$account" | awk -F'|' '{print $1}'); pass_gid=$(printf '%s' "$account" | awk -F'|' '{print $2}')
 	home=$(printf '%s' "$account" | awk -F'|' '{print $3}'); shell=$(printf '%s' "$account" | awk -F'|' '{print $4}')
-	account_status=ok; account_detail="UID=$uid GID=$gid home=\${home:-не задан} shell=\${shell:-не задан}"
+	account_status=ok; account_detail="UID=$uid GID=$gid home=$home shell=$shell"
 	if [ -z "$account" ] || [ "$pass_uid" != "$uid" ] || [ "$pass_gid" != "$gid" ]; then
 		account_status=fail; account_detail="$account_detail; запись /etc/passwd не совпадает с id"
 	elif [ "$shell" != /bin/sh ] && [ "$shell" != /bin/ash ]; then
@@ -252,7 +251,7 @@ else
 	add_check persistence storage "$persist_status" "Постоянное хранилище истории" "$persist_detail" false
 fi
 
-backup_dir=\${NF_BACKUP_DIR:-}
+backup_dir=${NF_BACKUP_DIR:-}
 if [ -z "$backup_dir" ]; then
 	backup_dir="$SYS_ROOT/tmp/nightfall-backups"
 	if [ -n "$PERSIST_DIR" ]; then
@@ -265,7 +264,7 @@ if [ -z "$backup_dir" ]; then
 fi
 latest_backup=
 if [ -d "$backup_dir" ]; then latest_backup=$(find "$backup_dir" -maxdepth 1 -type f -name 'nightfall-backup-*.tar.gz' -print 2>/dev/null | sort -r | sed -n '1p'); fi
-BACKUP_BIN=\${NF_BACKUP_BIN:-$SYS_ROOT/usr/libexec/nightfall-backup}
+BACKUP_BIN=${NF_BACKUP_BIN:-$SYS_ROOT/usr/libexec/nightfall-backup}
 backup_name=$(basename "$latest_backup" 2>/dev/null || echo '')
 if [ -z "$latest_backup" ]; then
 	add_check backup-integrity storage warn "Целостность резервных копий" "В $backup_dir не найдена готовая резервная копия; проверять нечего." false
