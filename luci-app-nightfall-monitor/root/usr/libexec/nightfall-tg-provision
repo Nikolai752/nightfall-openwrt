@@ -44,43 +44,56 @@ available() {
 	esac
 }
 
-install_missing_packages() {
-	need_useradd=0; need_su=0
-	if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then need_useradd=1; fi
-	if ! has_cmd su; then need_su=1; fi
-	[ "$need_useradd" = 1 ] || [ "$need_su" = 1 ] || return 0
+install_packages() {
+	need=$1
+	[ -n "$need" ] || return 0
 	detect_manager
-	[ "$PKG_MANAGER" != none ] || { say_error "Не найден apk/opkg для установки недостающих системных компонентов"; return 1; }
-
-	# These exact package names are provided by supported OpenWrt feeds.
-	# Refresh metadata only when a required command is missing.
+	[ "$PKG_MANAGER" != none ] || { say_error "Не найден apk/opkg для установки недостающих компонентов"; return 1; }
 	case "$PKG_MANAGER" in
 		apk) apk update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс APK; проверьте доступность репозиториев"; return 1; } ;;
 		opkg) opkg update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс OPKG; проверьте доступность репозиториев"; return 1; } ;;
 	esac
-
-	need=
-	if [ "$need_useradd" = 1 ]; then
-		available shadow-useradd || { say_error "Пакет shadow-useradd отсутствует в подключённых репозиториях"; return 1; }
-		need="shadow-useradd"
-	fi
-	if [ "$need_su" = 1 ]; then
-		available shadow-su || { say_error "Пакет shadow-su отсутствует в подключённых репозиториях"; return 1; }
-		need="$need shadow-su"
-	fi
+	for pkg in $need; do
+		available "$pkg" || { say_error "Пакет $pkg отсутствует в подключённых репозиториях"; return 1; }
+	done
 	case "$PKG_MANAGER" in
-		apk) apk add $need >/dev/null 2>&1 || { say_error "Не удалось установить необходимые пакеты через APK"; return 1; } ;;
-		opkg) opkg install $need >/dev/null 2>&1 || { say_error "Не удалось установить необходимые пакеты через OPKG"; return 1; } ;;
+		apk) apk add $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через APK: $need"; return 1; } ;;
+		opkg) opkg install $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через OPKG: $need"; return 1; } ;;
 	esac
-	# Verify commands, not just package-manager exit status.
-	if [ "$need_useradd" = 1 ] && ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then
-		say_error "Пакет shadow-useradd установлен, но useradd/adduser не появились"; return 1
-	fi
-	if [ "$need_su" = 1 ] && ! has_cmd su; then
-		say_error "Пакет shadow-su установлен, но команда su не появилась"; return 1
-	fi
+	PACKAGES=$(printf '%s %s' "$PACKAGES" "$need" | sed 's/^ *//;s/  */ /g')
 }
 
+su_works() {
+	[ -n "$UID_TG" ] || UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
+	num "$UID_TG" || return 1
+	has_cmd su || return 1
+	out=$(su -s /bin/sh -c 'exec "$@"' "$USER_NAME" -- sh "$ID_BIN" -u "$USER_NAME" 2>/dev/null) || return 1
+	[ "$out" = "$UID_TG" ]
+}
+
+install_missing_packages() {
+	need=
+	if ! has_cmd curl; then need="$need curl"; fi
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then need="$need shadow-useradd"; fi
+		if ! has_cmd su; then need="$need shadow-su"; fi
+		if ! has_cmd chown; then need="$need coreutils-chown"; fi
+		if ! has_cmd ip; then need="$need ip-full"; fi
+		if ! has_cmd nft; then need="$need nftables"; fi
+	fi
+	install_packages "$need" || return 1
+	# Verify command availability after installation.
+	if ! has_cmd curl; then say_error "Пакет curl установлен, но команда curl не появилась"; return 1; fi
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then
+			say_error "Пакет shadow-useradd установлен, но useradd/adduser не появились"; return 1
+		fi
+		if ! has_cmd su; then say_error "Пакет shadow-su установлен, но команда su не появилась"; return 1; fi
+		if ! has_cmd chown; then say_error "Не найдена команда chown после установки coreutils-chown"; return 1; fi
+		if ! has_cmd ip; then say_error "Не найдена команда ip после установки ip-full"; return 1; fi
+		if ! has_cmd nft; then say_error "Не найдена команда nft после установки nftables"; return 1; fi
+	fi
+}
 account_check() {
 	"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 || { say_error "Системный пользователь $USER_NAME не создан"; return 1; }
 	UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
@@ -111,10 +124,7 @@ account_check() {
 		printf '%s' "$mode" | awk '{exit !(substr($0,6,1)!="w" && substr($0,9,1)!="w")}' ||
 			{ say_error "Домашний каталог доступен на запись группе или остальным"; return 1; }
 	fi
-	has_cmd su || { say_error "Команда su не найдена"; return 1; }
-	# This is the exact non-interactive invocation used by nightfall-notify.
-	su -s /bin/sh -c 'exec "$@"' "$USER_NAME" -- sh "$ID_BIN" -u "$USER_NAME" 2>/dev/null |
-		grep -qx "$UID_TG" || { say_error "su не смог выполнить команду от имени $USER_NAME"; return 1; }
+	su_works || { say_error "su не смог выполнить команду от имени $USER_NAME"; return 1; }
 	return 0
 }
 
@@ -142,17 +152,28 @@ emit() {
 }
 
 case "$MODE" in check|ensure) ;; *) echo "usage: $0 check|ensure" >&2; exit 2 ;; esac
-# A dedicated account is needed only for Telegram VPN isolation.
+detect_manager
 TG=$(cfg TG); ROUTE_MODE=$(cfg TG_ROUTE_MODE); LEGACY_IFACE=$(cfg TG_IFACE)
-if [ "$TG" != 1 ] || { [ "$ROUTE_MODE" != vpn ] && [ -z "$LEGACY_IFACE" ]; }; then
-	emit; exit 0
-fi
+VPN_REQUIRED=0
+[ "$ROUTE_MODE" = vpn ] || [ -n "$LEGACY_IFACE" ] && VPN_REQUIRED=1
+if [ "$TG" != 1 ]; then emit; exit 0; fi
 
 if [ "$MODE" = ensure ]; then
-	[ "$(id -u 2>/dev/null)" = 0 ] || { say_error "Подготовка системного пользователя требует root"; emit; exit 1; }
+	[ "$(id -u 2>/dev/null)" = 0 ] || { say_error "Подготовка компонентов Telegram требует root"; emit; exit 1; }
 	install_missing_packages || { emit; exit 1; }
-	create_account || { emit; exit 1; }
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		create_account || { emit; exit 1; }
+		UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
+		if ! su_works; then
+			install_packages "shadow-su" || { emit; exit 1; }
+			su_works || { say_error "Установлен shadow-su, но безопасный запуск от имени $USER_NAME не работает"; emit; exit 1; }
+		fi
+	fi
 fi
 
-account_check || { emit; exit 1; }
+if [ "$VPN_REQUIRED" = 1 ]; then
+	account_check || { emit; exit 1; }
+elif ! has_cmd curl; then
+	say_error "Для Telegram API не найдена команда curl"
+fi
 emit
