@@ -61,7 +61,7 @@ case "$1" in
 		shift
 		printf 'apk-add:%s\n' "$*" >> "$NF_TEST_PACKAGES"
 		make_tools=0
-		for pkg in "$@"; do case "$pkg" in shadow-useradd|shadow-su|curl|coreutils-chown|ip-full|nftables) make_tools=1 ;; esac; done
+		for pkg in "$@"; do case "$pkg" in shadow-useradd|shadow-su|curl|coreutils-chown|ip-full|nftables-json) make_tools=1 ;; esac; done
 		if [ "$make_tools" = 1 ]; then
 			for tool in curl chown ip nft su; do
 				cat > "$NF_TEST_BIN/$tool" <<'TOOL'
@@ -99,7 +99,7 @@ sh "$PROVISION" ensure > "$T/ensure-apk.json"
 "$NODE" -e '
 	const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
 	if(!d.ok || d.mode!=="ensure" || d.user!=="nightfall-tg" || d.uid!==1234) process.exit(1);
-	for(const p of ["shadow-useradd","shadow-su","curl","coreutils-chown","ip-full","nftables"])
+	for(const p of ["shadow-useradd","shadow-su","curl","coreutils-chown","ip-full","nftables-json"])
 		if(!d.packages.includes(p)) process.exit(2);
 ' "$T/ensure-apk.json"
 grep -q '^apk-add:.*shadow-useradd' "$NF_TEST_PACKAGES"
@@ -121,7 +121,7 @@ cat > "$T/bin/opkg" <<'SH'
 case "$1" in
 	update) echo opkg-update >> "$NF_TEST_PACKAGES" ;;
 	status) grep -q "opkg-install:.*$2" "$NF_TEST_PACKAGES" && printf 'Status: install user installed\\n' ;;
-	list) for pkg in shadow-useradd shadow-su curl coreutils-chown ip-full nftables; do printf '%s - 1.0\n' "$pkg"; done ;;
+	list) for pkg in shadow-useradd shadow-su curl coreutils-chown ip-full nftables-json nftables-nojson nftables; do printf '%s - 1.0\n' "$pkg"; done ;;
 	install)
 		shift
 		printf 'opkg-install:%s\n' "$*" >> "$NF_TEST_PACKAGES"
