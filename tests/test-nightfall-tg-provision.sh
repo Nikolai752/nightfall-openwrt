@@ -21,7 +21,7 @@ MOCK
 
 cat > "$BIN/apk" <<'MOCK'
 #!/bin/sh
-[ "$1" = add ] || exit 2
+case "$1" in update) exit 0 ;; add) ;; *) exit 2 ;; esac
 pkg=$2
 echo "$pkg" >> "${NF_TEST_PACKAGES:?}"
 case "$pkg" in
