@@ -43,22 +43,34 @@ checks=""
 count=0
 add_check() {
 	id=$1; category=$2; status=$3; title=$4; detail=$5; required=$6
+	package=${7:-}; version=${8:-}
 	case "$required" in 1) required=true ;; 0) required=false ;; esac
 	[ "$count" -eq 0 ] || checks="$checks,"
-	checks="$checks{\"id\":\"$(json_escape "$id")\",\"category\":\"$(json_escape "$category")\",\"status\":\"$(json_escape "$status")\",\"title\":\"$(json_escape "$title")\",\"detail\":\"$(json_escape "$detail")\",\"required\":$required}"
+	checks="$checks{\"id\":\"$(json_escape "$id")\",\"category\":\"$(json_escape "$category")\",\"status\":\"$(json_escape "$status")\",\"title\":\"$(json_escape "$title")\",\"detail\":\"$(json_escape "$detail")\",\"package\":\"$(json_escape "$package")\",\"version\":\"$(json_escape "$version")\",\"required\":$required}"
 	count=$((count + 1))
+}
+
+package_version() {
+	pkg=$1
+	[ -n "$pkg" ] || return 0
+	if [ "$PKG" = apk ] && has_cmd apk; then
+		apk info -v "$pkg" 2>/dev/null | sed -n '1p'
+	elif [ "$PKG" = opkg ] && has_cmd opkg; then
+		opkg status "$pkg" 2>/dev/null | sed -n 's/^Version: //p' | sed -n '1p'
+	fi
 }
 
 check_command() {
 	name=$1; category=$2; title=$3; required=$4; package=$5
+	version=$(package_version "$package")
 	if has_cmd "$name"; then
-		add_check "$name" "$category" ok "$title" "Команда доступна: $(command -v "$name")" "$required"
+		add_check "$name" "$category" ok "$title" "Команда доступна: $(command -v "$name")" "$required" "$package" "$version"
 	elif [ "$name" = base64 ] && has_cmd busybox && busybox base64 </dev/null >/dev/null 2>&1; then
-		add_check "$name" "$category" ok "$title" "Доступен applet BusyBox base64" "$required"
+		add_check "$name" "$category" ok "$title" "Доступен applet BusyBox base64" "$required" "$package" "$version"
 	else
 		detail="Команда не найдена"
 		[ -n "$package" ] && detail="$detail; пакет-кандидат: $package"
-		add_check "$name" "$category" missing "$title" "$detail" "$required"
+		add_check "$name" "$category" missing "$title" "$detail" "$required" "$package" "$version"
 	fi
 }
 
