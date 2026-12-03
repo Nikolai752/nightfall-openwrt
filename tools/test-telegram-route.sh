@@ -268,7 +268,11 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
 grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
 	bad "switch to zm_vpn2 did not install its own Steer mark"
