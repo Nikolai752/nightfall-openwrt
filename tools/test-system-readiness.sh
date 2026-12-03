@@ -47,8 +47,9 @@ cat > "$T/bin/su" <<'EOF'
 #!/bin/sh
 [ "${NF_TEST_SU_OK:-0}" = 1 ] || exit 1
 case "$*" in
-	"-s /bin/sh -c exec \"\$@\" nightfall-tg -- sh "*) printf '32768\\n' ;;
-	*) printf '32768\\n' ;;
+	"-s /bin/sh -c id -u nightfall-tg") printf '32768\n' ;;
+	*"-s /bin/sh -c exec \"\$@\" nightfall-tg -- sh "*) printf '32768\n' ;;
+	*) exit 2 ;;
 esac
 EOF
 chmod +x "$T/bin/id" "$T/bin/su"
@@ -71,9 +72,9 @@ chmod +x "$T/bin/apk" "$T/bin/opkg"
 export PATH="$T/bin"
 export NF_SYS_ROOT="$T/root"
 mkdir -p "$T/proc/101" "$T/root/bin"
-printf '/bin/sh\\000/usr/libexec/nightfall-collector\\000' > "$T/proc/101/cmdline"
+printf '/bin/sh\000/usr/libexec/nightfall-collector\000' > "$T/proc/101/cmdline"
 ln -s "$SHELL_BIN" "$T/root/bin/sh"
-printf 'nightfall-tg:x:32768:32768:Nightfall Telegram:/nonexistent:/bin/sh\\n' > "$T/root/etc/passwd"
+printf 'nightfall-tg:x:32768:32768:Nightfall Telegram:/nonexistent:/bin/sh\n' > "$T/root/etc/passwd"
 : > "$T/mounts"
 export NF_PROC_ROOT="$T/proc" NF_MOUNTS="$T/mounts"
 export NF_SYS_OVERLAY="$T/root"
@@ -104,11 +105,11 @@ check_json "$T/existing.json" ok not_applicable
 
 # The configured persistence path must be covered by a real rw external mount.
 mkdir -p "$T/mnt/nightfall"
-printf '/dev/sda1 %s ext4 rw,relatime 0 0\\n' "$T/mnt" > "$T/mounts"
-printf 'TG=1\\nTG_ROUTE_MODE=vpn\\nPERSIST_DIR=%s\\nPERSIST_ANY=0\\n' "$T/mnt/nightfall" > "$T/root/etc/nightfall-monitor.conf"
+printf '/dev/sda1 %s ext4 rw,relatime 0 0\n' "$T/mnt" > "$T/mounts"
+printf 'TG=1\nTG_ROUTE_MODE=vpn\nPERSIST_DIR=%s\nPERSIST_ANY=0\n' "$T/mnt/nightfall" > "$T/root/etc/nightfall-monitor.conf"
 "$SHELL_BIN" "$SCRIPT" report > "$T/persist-ok.json"
 "$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="persistence"); if (!x || x.status!=="ok") process.exit(1);' "$T/persist-ok.json"
-printf '/dev/sda1 %s ext4 ro,relatime 0 0\\n' "$T/mnt" > "$T/mounts"
+printf '/dev/sda1 %s ext4 ro,relatime 0 0\n' "$T/mnt" > "$T/mounts"
 "$SHELL_BIN" "$SCRIPT" report > "$T/persist-ro.json"
 "$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="persistence"); if (!x || x.status!=="warn") process.exit(1);' "$T/persist-ro.json"
 
@@ -127,7 +128,7 @@ export NF_TEST_BACKUP_OK=0
 "$SHELL_BIN" "$SCRIPT" report > "$T/backup-bad.json"
 "$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="backup-integrity"); if (!x || x.status!=="fail") process.exit(1);' "$T/backup-bad.json"
 unset NF_BACKUP_DIR NF_BACKUP_BIN NF_TEST_BACKUP_OK
-printf 'TG=1\\nTG_ROUTE_MODE=vpn\\n' > "$T/root/etc/nightfall-monitor.conf"
+printf 'TG=1\nTG_ROUTE_MODE=vpn\n' > "$T/root/etc/nightfall-monitor.conf"
 
 # Missing user with useradd available.
 rm -f "$T/bin/adduser"
@@ -156,7 +157,7 @@ printf "TG=0\nTG_ROUTE_MODE=\n" > "$T/root/etc/nightfall-monitor.conf"
 ' "$T/disabled.json"
 
 # APK systems must be detected first and report package/version metadata.
-printf "TG=1\\nTG_ROUTE_MODE=vpn\\n" > "$T/root/etc/nightfall-monitor.conf"
+printf "TG=1\nTG_ROUTE_MODE=vpn\n" > "$T/root/etc/nightfall-monitor.conf"
 "$SHELL_BIN" "$SCRIPT" report > "$T/apk.json"
 "$NODE" -e '
 	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
