@@ -83,15 +83,35 @@ EOF
 chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
 export NF_BLOCKBIN="$T/bin/block" NF_GUESTBIN="$T/bin/guest" NF_DNSBIN="$T/bin/dns" NF_NFT="$T/bin/nft"
+cat > "$T/bin/sec" <<'EOF'
+#!/bin/sh
+printf '{"ok":true,"now":%s,"checks":[["ok","Пароль root задан."]] }\\n' "$NOW"
+EOF
+cat > "$T/bin/update" <<'EOF'
+#!/bin/sh
+printf '{"state":"idle","pct":0,"msg":""}\\n'
+EOF
+cat > "$T/bin/backup" <<'EOF'
+#!/bin/sh
+[ "${1:-}" = list ] && [ "${NF_TEST_BACKUP_OK:-0}" = 1 ] || exit 1
+echo "Архив проверен."
+EOF
+chmod +x "$T/bin/sec" "$T/bin/update" "$T/bin/backup"
+printf '{"version":"1.30.8","build":"20261203"}\\n' > "$T/version.json"
+mkdir -p "$T/backups" "$T/backup-tmp"
+printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
+export NF_SECBIN="$T/bin/sec" NF_UPDATEBIN="$T/bin/update" NF_BACKUP_BIN="$T/bin/backup"
+export NF_VERSION_FILE="$T/version.json" NF_BACKUP_SCAN_DIRS="$T/backups" NF_TMP="$T/tmp/check"
+export NF_TEST_BACKUP_OK=1
 sh "$SCRIPT" report > "$T/report.json"
 node - "$T/report.json" <<'NODE'
 const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
-for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-notification','telegram-route','nightfall-journal','device-blocking','guest-wifi','dns-statistics','overall'])
+for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-notification','telegram-route','nightfall-journal','device-blocking','guest-wifi','dns-statistics','security-center','theme-updater','backup-integrity','overall'])
   if(!by[id]) throw new Error('missing check '+id);
 for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-route','nightfall-journal'])
   if(by[id].status!=='ok') throw new Error(id+' expected ok, got '+by[id].status+': '+by[id].detail);
-for(const id of ['device-blocking','guest-wifi','dns-statistics'])
+for(const id of ['device-blocking','guest-wifi','dns-statistics','security-center','theme-updater','backup-integrity'])
   if(by[id].status!=='ok') throw new Error(id+' expected ok, got '+by[id].status+': '+by[id].detail);
 if(by['telegram-notification'].status!=='warn') throw new Error('routine report must not send a Telegram message');
 if(by.overall.status!=='warn') throw new Error('overall must reflect manual Telegram send test');
