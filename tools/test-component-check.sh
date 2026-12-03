@@ -85,11 +85,11 @@ export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
 export NF_BLOCKBIN="$T/bin/block" NF_GUESTBIN="$T/bin/guest" NF_DNSBIN="$T/bin/dns" NF_NFT="$T/bin/nft"
 cat > "$T/bin/sec" <<'EOF'
 #!/bin/sh
-printf '{"ok":true,"now":%s,"checks":[["ok","Пароль root задан."]] }\\n' "$NOW"
+printf '{"ok":true,"now":%s,"checks":[["ok","Пароль root задан."]] }\n' "$NOW"
 EOF
 cat > "$T/bin/update" <<'EOF'
 #!/bin/sh
-printf '{"state":"idle","pct":0,"msg":""}\\n'
+printf '{"state":"idle","pct":0,"msg":""}\n'
 EOF
 cat > "$T/bin/backup" <<'EOF'
 #!/bin/sh
@@ -97,7 +97,7 @@ cat > "$T/bin/backup" <<'EOF'
 echo "Архив проверен."
 EOF
 chmod +x "$T/bin/sec" "$T/bin/update" "$T/bin/backup"
-printf '{"version":"1.30.8","build":"20261203"}\\n' > "$T/version.json"
+printf '{"version":"1.30.8","build":"20261203"}\n' > "$T/version.json"
 mkdir -p "$T/backups" "$T/backup-tmp"
 printf 'fixture archive' > "$T/backups/nightfall-backup-test.tar.gz"
 export NF_SECBIN="$T/bin/sec" NF_UPDATEBIN="$T/bin/update" NF_BACKUP_BIN="$T/bin/backup"
