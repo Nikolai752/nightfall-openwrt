@@ -40,6 +40,18 @@ grep -Fq 'procd_set_param respawn' "$INIT"
 grep -Fq 'procd_set_param nice 10' "$INIT"
 grep -Fq 'procd_set_param command /usr/libexec/nightfall-bot' "$INIT"
 grep -Fq 'if [ "$(cfg TG)" = 1 ]' "$INIT"
+grep -Fq 'nightfall-tg-provision check' "$INIT"
+grep -Fq 'Telegram start skipped' "$INIT"
+# The collector is registered with procd before the optional Telegram check;
+# a failed Telegram prerequisite must not abort the main monitoring service.
+collector_line=$(grep -n 'procd_set_param command /usr/libexec/nightfall-collector' "$INIT" | cut -d: -f1)
+telegram_check_line=$(grep -n 'nightfall-tg-provision check' "$INIT" | cut -d: -f1)
+[ "$collector_line" -lt "$telegram_check_line" ] || {
+  echo "Telegram readiness check runs before collector registration" >&2; exit 1;
+}
+! grep -Eq 'exit 1|return 1' "$INIT" || {
+  echo "Telegram readiness failure can abort collector startup" >&2; exit 1;
+}
 
 # Lite mode must lower collection frequency and disable the two optional collectors.
 grep -Fq 'if [ "$LITE" = 1 ]' "$COLLECTOR"

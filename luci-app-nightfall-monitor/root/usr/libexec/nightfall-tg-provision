@@ -1,0 +1,205 @@
+#!/bin/sh
+# Shared, idempotent provisioning for Nightfall's isolated Telegram account.
+# check: read-only. ensure: install only the exact missing packages, then create
+# the dedicated account if absent. Never changes routing, nftables or UCI.
+set -u
+
+USER_NAME=${NF_TG_USER:-nightfall-tg}
+CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
+PASSWD_FILE=${NF_PASSWD_FILE:-/etc/passwd}
+ID_BIN=${NF_ID_BIN:-id}
+MODE=${1:-check}
+PKG_MANAGER=none
+ERROR=
+UID_TG=
+GID_TG=
+PACKAGES=
+
+say_error() { ERROR=$1; }
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
+json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
+cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\\{0,1\\}\\([^\" #]*\\).*/\\1/p" "$CONF" | head -n 1; }
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
+busybox_adduser() { has_cmd busybox && busybox --list 2>/dev/null | grep -qx adduser; }
+
+detect_manager() {
+	if has_cmd apk; then PKG_MANAGER=apk
+	elif has_cmd opkg; then PKG_MANAGER=opkg
+	fi
+}
+
+installed() {
+	case "$PKG_MANAGER" in
+		apk) apk info -e "$1" >/dev/null 2>&1 ;;
+		opkg) opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed' ;;
+		*) return 1 ;;
+	esac
+}
+
+available() {
+	case "$PKG_MANAGER" in
+		apk) apk search -x "$1" 2>/dev/null | grep -Eq "^$1-[0-9]" ;;
+		opkg) opkg list 2>/dev/null | grep -Eq "^$1 - " ;;
+		*) return 1 ;;
+	esac
+}
+
+nftables_installed() {
+	installed nftables-json || installed nftables || installed nftables-nojson
+}
+
+install_packages() {
+	need=$1
+	[ -n "$need" ] || return 0
+	detect_manager
+	[ "$PKG_MANAGER" != none ] || { say_error "Не найден apk/opkg для установки недостающих компонентов"; return 1; }
+	case "$PKG_MANAGER" in
+		apk) apk update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс APK; проверьте доступность репозиториев"; return 1; } ;;
+		opkg) opkg update >/dev/null 2>&1 || { say_error "Не удалось обновить индекс OPKG; проверьте доступность репозиториев"; return 1; } ;;
+	esac
+	resolved=
+	for pkg in $need; do
+		case "$pkg" in
+			nftables-candidate)
+				if available nftables-json; then pkg=nftables-json
+				elif available nftables; then pkg=nftables
+				elif available nftables-nojson; then pkg=nftables-nojson
+				else say_error "Не найден пакет nftables/nftables-json в подключённых репозиториях"; return 1
+				fi ;;
+			*) available "$pkg" || { say_error "Пакет $pkg отсутствует в подключённых репозиториях"; return 1; } ;;
+		esac
+		resolved="$resolved $pkg"
+	done
+	need=$(printf '%s' "$resolved" | sed 's/^ *//;s/  */ /g')
+	case "$PKG_MANAGER" in
+		apk) apk add $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через APK: $need"; return 1; } ;;
+		opkg) opkg install $need >/dev/null 2>&1 || { say_error "Не удалось установить пакеты через OPKG: $need"; return 1; } ;;
+	esac
+	PACKAGES=$(printf '%s %s' "$PACKAGES" "$need" | sed 's/^ *//;s/  */ /g')
+}
+
+su_works() {
+	[ -n "$UID_TG" ] || UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
+	num "$UID_TG" || return 1
+	has_cmd su || return 1
+	out=$(su -s /bin/sh -c 'exec "$@"' "$USER_NAME" -- sh "$ID_BIN" -u "$USER_NAME" 2>/dev/null) || return 1
+	[ "$out" = "$UID_TG" ]
+}
+
+install_missing_packages() {
+	need=
+	detect_manager
+	if ! has_cmd curl; then need="$need curl"; fi
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then need="$need shadow-useradd"; fi
+		if ! has_cmd su; then need="$need shadow-su"; fi
+		if ! has_cmd chown; then need="$need coreutils-chown"; fi
+		if ! has_cmd ip; then need="$need ip-full"
+		elif [ "$PKG_MANAGER" != none ] && ! installed ip-full; then need="$need ip-full"; fi
+		if ! has_cmd nft; then need="$need nftables-candidate"
+		elif [ "$PKG_MANAGER" != none ] && ! nftables_installed; then need="$need nftables-candidate"; fi
+	fi
+	install_packages "$need" || return 1
+	# Verify command availability after installation.
+	if ! has_cmd curl; then say_error "Пакет curl установлен, но команда curl не появилась"; return 1; fi
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then
+			say_error "Пакет shadow-useradd установлен, но useradd/adduser не появились"; return 1
+		fi
+		if ! has_cmd su; then say_error "Пакет shadow-su установлен, но команда su не появилась"; return 1; fi
+		if ! has_cmd chown; then say_error "Не найдена команда chown после установки coreutils-chown"; return 1; fi
+		if ! has_cmd ip; then say_error "Не найдена команда ip после установки ip-full"; return 1; fi
+		if ! has_cmd nft; then say_error "Не найдена команда nft после установки nftables"; return 1; fi
+	fi
+}
+account_check() {
+	"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 || { say_error "Системный пользователь $USER_NAME не создан"; return 1; }
+	UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
+	GID_TG=$("$ID_BIN" -g "$USER_NAME" 2>/dev/null || :)
+	num "$UID_TG" && [ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] ||
+		{ say_error "UID пользователя Telegram вне допустимого диапазона"; return 1; }
+	num "$GID_TG" && [ "$GID_TG" -gt 0 ] && [ "$GID_TG" -lt 65534 ] ||
+		{ say_error "GID пользователя Telegram вне допустимого диапазона"; return 1; }
+	entry=$(awk -F: -v u="$USER_NAME" '$1==u {print $3 "|" $4 "|" $6 "|" $7; n++} END {if(n!=1) exit 1}' "$PASSWD_FILE" 2>/dev/null) ||
+		{ say_error "Запись $USER_NAME в /etc/passwd отсутствует или дублируется"; return 1; }
+	puid=$(printf '%s' "$entry" | awk -F'|' '{print $1}')
+	pgid=$(printf '%s' "$entry" | awk -F'|' '{print $2}')
+	home=$(printf '%s' "$entry" | awk -F'|' '{print $3}')
+	shell=$(printf '%s' "$entry" | awk -F'|' '{print $4}')
+	[ "$puid" = "$UID_TG" ] && [ "$pgid" = "$GID_TG" ] ||
+		{ say_error "UID/GID записи /etc/passwd не совпадает с id"; return 1; }
+	case "$shell" in /bin/sh|/bin/ash) ;; *) say_error "Для $USER_NAME задан неподдерживаемый shell"; return 1 ;; esac
+	[ -x "$shell" ] || { say_error "Системный shell $shell отсутствует или не исполняется"; return 1; }
+	case "$home" in /*) ;; *) say_error "Домашний путь пользователя не абсолютный"; return 1 ;; esac
+	[ ! -L "$home" ] || { say_error "Домашний путь пользователя является символической ссылкой"; return 1; }
+	if [ -d "$home" ]; then
+		meta=$(ls -ldn "$home" 2>/dev/null | awk '{print $1 "|" $3 "|" $4}')
+		owner=$(printf '%s' "$meta" | awk -F'|' '{print $2}')
+		group=$(printf '%s' "$meta" | awk -F'|' '{print $3}')
+		mode=$(printf '%s' "$meta" | awk -F'|' '{print $1}')
+		[ "$owner" = "$UID_TG" ] && [ "$group" = "$GID_TG" ] ||
+			{ say_error "Домашний каталог $home принадлежит другому UID/GID; автоматическое изменение запрещено"; return 1; }
+		printf '%s' "$mode" | awk '{exit !(substr($0,6,1)!="w" && substr($0,9,1)!="w")}' ||
+			{ say_error "Домашний каталог доступен на запись группе или остальным"; return 1; }
+	fi
+	su_works || { say_error "su не смог выполнить команду от имени $USER_NAME"; return 1; }
+	for tool in curl chown ip nft; do
+		has_cmd "$tool" || { say_error "Для изолированного Telegram-маршрута не найдена команда $tool"; return 1; }
+	done
+	if [ "$PKG_MANAGER" != none ]; then
+		installed ip-full || { say_error "Пакет ip-full не установлен; он нужен для полноценной поддержки UID-based routing"; return 1; }
+		nftables_installed || { say_error "Пакет nftables (nftables-json/nftables-nojson) не установлен; он нужен для проверки и настройки маршрута"; return 1; }
+	fi
+	return 0
+}
+
+create_account() {
+	"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 && return 0
+	if has_cmd useradd; then
+		useradd -r -M -d /nonexistent -s /bin/ash -U "$USER_NAME" >/dev/null 2>&1 ||
+			"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 || { say_error "Не удалось создать $USER_NAME через useradd"; return 1; }
+	elif has_cmd adduser; then
+		adduser -S -D -H -s /bin/ash "$USER_NAME" >/dev/null 2>&1 ||
+			"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 || { say_error "Не удалось создать $USER_NAME через adduser"; return 1; }
+	elif busybox_adduser; then
+		busybox adduser -S -D -H -s /bin/ash "$USER_NAME" >/dev/null 2>&1 ||
+			"$ID_BIN" "$USER_NAME" >/dev/null 2>&1 || { say_error "Не удалось создать $USER_NAME через BusyBox adduser"; return 1; }
+	else
+		say_error "Нет доступной команды создания системного пользователя"; return 1
+	fi
+}
+
+emit() {
+	ok=false; [ -z "$ERROR" ] && ok=true
+	printf '{"ok":%s,"mode":"%s","user":"%s","uid":%s,"gid":%s,"package_manager":"%s","packages":"%s","error":"%s"}\n' \
+		"$ok" "$MODE" "$(json_escape "$USER_NAME")" "${UID_TG:-null}" "${GID_TG:-null}" \
+		"$PKG_MANAGER" "$(json_escape "$PACKAGES")" "$(json_escape "$ERROR")"
+}
+
+case "$MODE" in check|ensure) ;; *) echo "usage: $0 check|ensure" >&2; exit 2 ;; esac
+detect_manager
+TG=$(cfg TG); ROUTE_MODE=$(cfg TG_ROUTE_MODE); LEGACY_IFACE=$(cfg TG_IFACE)
+VPN_REQUIRED=0
+[ "$ROUTE_MODE" = vpn ] || [ -n "$LEGACY_IFACE" ] && VPN_REQUIRED=1
+if [ "$TG" != 1 ]; then emit; exit 0; fi
+
+if [ "$MODE" = ensure ]; then
+	[ "$(id -u 2>/dev/null)" = 0 ] || { say_error "Подготовка компонентов Telegram требует root"; emit; exit 1; }
+	install_missing_packages || { emit; exit 1; }
+	if [ "$VPN_REQUIRED" = 1 ]; then
+		create_account || { emit; exit 1; }
+		UID_TG=$("$ID_BIN" -u "$USER_NAME" 2>/dev/null || :)
+		if ! su_works; then
+			install_packages "shadow-su" || { emit; exit 1; }
+			su_works || { say_error "Установлен shadow-su, но безопасный запуск от имени $USER_NAME не работает"; emit; exit 1; }
+		fi
+	fi
+fi
+
+if [ "$VPN_REQUIRED" = 1 ]; then
+	account_check || { emit; exit 1; }
+elif ! has_cmd curl; then
+	say_error "Для Telegram API не найдена команда curl"
+fi
+[ -z "$ERROR" ] || { emit; exit 1; }
+emit

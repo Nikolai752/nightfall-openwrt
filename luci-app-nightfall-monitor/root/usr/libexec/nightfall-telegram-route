@@ -87,16 +87,22 @@ write_state() {
 		"$MODE" "$UID_TG" "$PREF" "$TABLE" "$OWN" "$OUTPUT" "$DEV" "$MARK" "$FAIL" > "$STATE.tmp" &&
 		mv "$STATE.tmp" "$STATE"
 }
+PROVISION=${NF_TG_PROVISION_BIN:-/usr/libexec/nightfall-tg-provision}
 prepare_user() {
-	if ! id "$USER_NAME" >/dev/null 2>&1; then
-		command -v adduser >/dev/null 2>&1 || { ERR="adduser не найден"; return 1; }
-		adduser -S -D -H -s /bin/sh "$USER_NAME" >/dev/null 2>&1 ||
-			{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать пользователя Telegram"; return 1; }; }
-	fi
+	[ -f "$PROVISION" ] || { ERR="Не найден единый механизм подготовки пользователя Telegram: $PROVISION"; return 1; }
+	provision_result=$(sh "$PROVISION" ensure 2>/dev/null) || {
+		ERR=$(printf '%s' "$provision_result" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p' | head -n 1)
+		[ -n "$ERR" ] || ERR="Не удалось подготовить системного пользователя Telegram"
+		return 1
+	}
+	case "$provision_result" in *'"ok":true'*) ;; *)
+		ERR=$(printf '%s' "$provision_result" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p' | head -n 1)
+		[ -n "$ERR" ] || ERR="Подготовка пользователя Telegram не подтверждена"
+		return 1 ;;
+	esac
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
 	num "$UID_TG" && [ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] ||
 		{ ERR="Некорректный UID пользователя Telegram"; return 1; }
-	command -v su >/dev/null 2>&1 || { ERR="Команда su не найдена"; return 1; }
 }
 find_priority() {
 	used=$( { "$IP" -4 rule show; "$IP" -6 rule show; } 2>/dev/null |
@@ -441,6 +447,23 @@ apply_interface() {
 	unlock
 	printf '{"ok":true,"mode":"vpn","source":"interface","device":"%s","table":%s}\n' "$DEV" "$TABLE"
 }
+# Fast path for the steady state: validate the saved UID route and its
+# fail-closed guards without invoking the package/account provisioner.
+# Any mismatch falls through to ensure + the normal apply/recovery path.
+reuse_active_route() {
+	# Revalidate runtime prerequisites before trusting an already-active route.
+	# A missing su/curl/account must force the normal ensure/recovery path.
+	[ -f "$PROVISION" ] || return 1
+	check_result=$(sh "$PROVISION" check 2>/dev/null) || return 1
+	case "$check_result" in *'"ok":true'*) ;; *) return 1 ;; esac
+	current_uid=$(id -u "$USER_NAME" 2>/dev/null)
+	num "$current_uid" && [ "$current_uid" -gt 0 ] && [ "$current_uid" -lt 65534 ] || return 1
+	status_result=$(route_status 2>/dev/null) || return 1
+	printf '%s\n' "$status_result" | grep -Fq '"active":true' || return 1
+	printf '%s\n' "$status_result" | grep -Fq '"uid":'"$current_uid" || return 1
+	printf '%s\n' "$status_result" | grep -Fq '"output":"'"$OUTPUT"'"' || return 1
+	return 0
+}
 apply_route() {
 	mode=$(cfg TG_ROUTE_MODE); OUTPUT=$(cfg TG_ROUTE_OUTPUT)
 	proxy=$(cfg TG_PROXY); legacy=$(cfg TG_IFACE)
@@ -458,8 +481,13 @@ apply_route() {
 		vpn) ;;
 		*) err "Неизвестный режим маршрутизации Telegram"; return 1 ;;
 	esac
+	case "$OUTPUT" in steer:*|iface:*) ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+	if reuse_active_route; then
+		printf '%s\n' "$status_result" | sed 's/,"output":/,"reused":true,"output":/'
+		return 0
+	fi
 	prepare_user || { err "$ERR"; return 1; }
-	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; esac
 }
 	route_status() {
 		if ! read_state; then

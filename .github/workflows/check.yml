@@ -43,6 +43,9 @@ jobs:
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
 
+      - name: Автоматическая подготовка пользователя и зависимостей Telegram
+        run: sh tools/test-telegram-provision.sh
+
       - name: История температур по датчикам
         run: sh tools/test-temps.sh
 

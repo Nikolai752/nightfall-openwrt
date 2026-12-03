@@ -287,6 +287,19 @@ if [ "$NOW" != "$NEW" ]; then
 	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
 fi
 
+# --- Telegram prerequisites: repair when possible, keep the verified update on failure ---
+if [ -z "$ROOT" ]; then
+	TG_ENABLED=$(sed -n 's/^TG="\{0,1\}\([^" #]*\).*/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)
+	if [ "$TG_ENABLED" = 1 ]; then
+		if [ ! -f /usr/libexec/nightfall-tg-provision ]; then
+			say "ПРЕДУПРЕЖДЕНИЕ: механизм подготовки Telegram не найден; обновление продолжится, бот не будет запущен до исправления."
+		elif ! sh /usr/libexec/nightfall-tg-provision ensure > "$WORK/telegram-provision.json" 2>&1; then
+			say "ПРЕДУПРЕЖДЕНИЕ: не удалось подготовить зависимости Telegram. Обновление Nightfall сохранено; бот останется остановленным до успешного исправления."
+			say "Для ручного повтора после восстановления доступа к репозиториям выполните: sh /usr/libexec/nightfall-tg-provision ensure"
+		fi
+	fi
+fi
+
 # --- права и регистрация ---
 chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"

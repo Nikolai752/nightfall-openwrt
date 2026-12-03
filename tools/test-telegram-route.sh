@@ -10,7 +10,9 @@ mkdir -p "$T/bin"
 export NF_TG_TEST_STATUS="$T/steer-status.json"
 export NF_TG_TEST_NFT="$T/nft-state"
 export NF_TG_TEST_IP_LOG="$T/ip-commands.log"
+export NF_TG_TEST_PROVISION_LOG="$T/provision-calls.log"
 : > "$NF_TG_TEST_IP_LOG"
+: > "$NF_TG_TEST_PROVISION_LOG"
 export NF_TG_TEST_UID=104
 
 ok() { echo "ok: $1"; }
@@ -150,10 +152,31 @@ case "$1" in
 	*) exit 0 ;;
 esac
 SH
-chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id"
+cat > "$T/bin/nightfall-tg-provision" <<'SH'
+#!/bin/sh
+case "$1" in
+	check)
+		echo check >> "$NF_TG_TEST_PROVISION_LOG"
+		if [ -f "$NF_TG_TEST_MISSING_DEP" ]; then
+			printf '{"ok":false,"mode":"check","error":"su missing"}\\n'
+			exit 1
+		fi
+		printf '{"ok":true,"mode":"check","user":"nightfall-tg","uid":%s,"gid":%s,"error":""}\\n' "$NF_TG_TEST_UID" "$NF_TG_TEST_UID"
+		;;
+	ensure)
+		echo ensure >> "$NF_TG_TEST_PROVISION_LOG"
+		rm -f "$NF_TG_TEST_MISSING_DEP"
+		printf '{"ok":true,"mode":"ensure","user":"nightfall-tg","uid":%s,"gid":%s,"error":""}\\n' "$NF_TG_TEST_UID" "$NF_TG_TEST_UID"
+		;;
+	*) exit 2 ;;
+esac
+SH
+chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id" "$T/bin/nightfall-tg-provision"
 
 export PATH="$T/bin:$PATH"
 export NF_IP="$T/bin/ip" NF_NFT="$T/bin/nft" NF_STEER="$T/bin/steer" NF_JSHN="$T/jshn.sh"
+export NF_TG_PROVISION_BIN="$T/bin/nightfall-tg-provision"
+export NF_TG_TEST_MISSING_DEP="$T/missing-runtime-dependency"
 export NF_TG_STATE="$T/route.state" NF_TG_LOCK="$T/route.lock"
 
 # Synthetic Steer status fixture: mark/table/device values below are test data.
@@ -242,10 +265,19 @@ if grep -Fq 'dport 9484' "$NF_TG_TEST_NFT"; then
 fi
 ok "Steer route marks sockets, permits only marked local DNAT and keeps both fail-closed guards"
 
-# Reapplying the same route must reuse the guard instead of duplicating rules.
+# Reapplying the same verified route must not invoke the account/package
+# provisioner again; status validation still checks the live Steer route and guards.
+provision_calls_before=$(grep -c '^ensure
 out=$("$H" apply) || bad "idempotent Steer apply failed: $out"
 case "$out" in *'"reused":true'*) ;; *) bad "same Steer route was not reused: $out" ;; esac
-ok "Steer route apply is idempotent"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -eq "$provision_calls_before" ] ||
+	bad "steady-state route apply invoked Telegram provisioner again"
+ok "verified active Steer route is reused after read-only prerequisite check"
+
+# Simulate a dependency disappearing while the saved route remains active.
+: > "$NF_TG_TEST_MISSING_DEP"
+ensures_before=$(grep -c '^ensure
 out=$("$H" status) || bad "Steer route status failed: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
 	bad "Steer route status did not confirm the active route"
@@ -254,7 +286,2164 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "route recovery after missing runtime dependency failed: $out"
+[ ! -e "$NF_TG_TEST_MISSING_DEP" ] || bad "ensure did not repair the simulated missing dependency"
+ensures_after=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "idempotent Steer apply failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "same Steer route was not reused: $out" ;; esac
+provision_calls_after=$(grep -c '^ensure
+[ "$provision_calls_after" -eq "$provision_calls_before" ] ||
+	bad "steady-state route apply invoked Telegram provisioner again"
+ok "verified active Steer route is reused after read-only prerequisite check"
+
+# Simulate a dependency disappearing while the saved route remains active.
+: > "$NF_TG_TEST_MISSING_DEP"
+ensures_before=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "route recovery after missing runtime dependency failed: $out"
+[ ! -e "$NF_TG_TEST_MISSING_DEP" ] || bad "ensure did not repair the simulated missing dependency"
+ensures_after=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$provision_calls_after" -eq "$provision_calls_before" ] ||
+	bad "steady-state route apply invoked Telegram provisioner again"
+ok "verified active Steer route is reused after read-only prerequisite check"
+
+# Simulate a dependency disappearing while the saved route remains active.
+: > "$NF_TG_TEST_MISSING_DEP"
+ensures_before=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(grep -c '^ensure
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "route recovery after missing runtime dependency failed: $out"
+[ ! -e "$NF_TG_TEST_MISSING_DEP" ] || bad "ensure did not repair the simulated missing dependency"
+ensures_after=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(grep -c '^ensure
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "route recovery after missing runtime dependency failed: $out"
+[ ! -e "$NF_TG_TEST_MISSING_DEP" ] || bad "ensure did not repair the simulated missing dependency"
+ensures_after=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "route recovery after missing runtime dependency failed: $out"
+[ ! -e "$NF_TG_TEST_MISSING_DEP" ] || bad "ensure did not repair the simulated missing dependency"
+ensures_after=$(grep -c '^ensure
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(grep -c '^ensure
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(grep -c '^ensure
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$ensures_after" -gt "$ensures_before" ] || bad "missing dependency did not trigger ensure"
+case "$out" in *'"ok":true'*) ;; *) bad "route did not recover after dependency repair: $out" ;; esac
+ok "missing runtime dependency is detected and repaired before route reuse"
+out=$("$H" status) || bad "Steer route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.device!=="wg1") process.exit(1)' ||
+	bad "Steer route status did not confirm the active route"
+ok "Steer route status confirms device with symbolic table alias"
+
+# Switching between Steer outputs must replace only Nightfall's Telegram
+# selector/guard while leaving both Steer-owned routing tables untouched.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
+provision_calls_before=$(grep -c '^ensure
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
+provision_calls_after=$(grep -c '^ensure
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not install its own Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "switch to zm_vpn2 did not replace the egress guard"
+out=$("$H" status) || bad "zm_vpn2 status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:zm_vpn2" || d.device!=="wg2" || d.table!==304) process.exit(1)' ||
+	bad "status did not confirm the selected zm_vpn2 route"
+out=$( "$H" apply ) || bad "reapplying zm_vpn2 failed: $out"
+case "$out" in *'"reused":true'*) ;; *) bad "zm_vpn2 route was not reused idempotently: $out" ;; esac
+ok "zm_vpn2 remains active and is reused idempotently"
+
+ok "switch to zm_vpn2 selects its Steer mark/table and confirms active status"
+
+# A failed candidate must not tear down the known-good active zm_vpn2 route.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:wrongroute\n' > "$T/conf"
+if "$H" apply > "$T/wrong-apply-result"; then bad "invalid candidate output was applied"; fi
+grep -Fq 'другой активный выход сохранён' "$T/wrong-apply-result" ||
+	bad "invalid candidate failure did not explain that the old route is retained"
+out=$("$H" status) || bad "active route status failed after invalid candidate"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:zm_vpn2" || d.device!=="wg2") process.exit(1)' ||
+	bad "invalid candidate damaged the active zm_vpn2 route"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" ||
+	bad "invalid candidate replaced the active zm_vpn2 egress guard"
+ok "failed candidate preflight preserves the working zm_vpn2 route"
+
+# Return to the original group output. This is the critical regression guard:
+# the already-verified Steer route must still work after another output was used.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:groupvpn\n' > "$T/conf"
+out=$("$H" apply) || bad "return from zm_vpn2 to original Steer output failed: $out"
+case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg1"'*) ;; *) bad "return to original Steer output resolved incorrectly: $out" ;; esac
+grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40400000' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original Steer mark"
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "return to original output did not restore its original egress guard"
+out=$("$H" status) || bad "original output status failed after round trip: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
+	bad "original Steer route was not active after switching back"
+ok "return to original Steer output works after zm_vpn2 round trip"
+# The Steer-mode round trip must not add/delete/flush/replace any kernel
+# route or policy rule. Only Nightfall's private nft table is managed here.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves all kernel routing rules and tables untouched"
+
+# A failed Steer output must replace the route with a hard block.
+cat > "$NF_TG_TEST_STATUS" <<'JSON'
+{"schema":1,"outputs":{
+  "groupvpn":{"kind":"group","device":"","up":false,"mark":"0x00400000","table":300,"failed":true,"group":{"selected":"wg1"}},
+  "wg1":{"kind":"interface","device":"wg1","up":false,"mark":"0x00400000","table":300,"failed":true}
+}}
+JSON
+if "$H" apply > "$T/fail-result"; then bad "failed Steer output was accepted"; fi
+grep -Fq 'fail_closed meta skuid 104 drop' "$NF_TG_TEST_NFT" ||
+	bad "failed Steer output did not install a block rule"
+ok "failed Steer output blocks Telegram instead of falling back"
+out=$("$H" status) || bad "blocked route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || !d.blocked) process.exit(1)' ||
+	bad "failed Steer status did not report fail-closed blocking"
+ok "route status reports the fail-closed state"
+
+# A plain WireGuard candidate is checked in a temporary UID policy table.
+# The temporary table and rules must be removed after the check.
+out=$("$H" probe iface:wg1) || bad "plain interface preflight failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain interface preflight did not confirm the candidate"
+grep -Fq 'route flush table 42000' "$NF_TG_TEST_IP_LOG" ||
+	bad "plain interface preflight did not clean up its temporary route table"
+ok "plain interface preflight verifies and removes its temporary UID policy rules/table"
+
+# A plain WireGuard interface uses its own UID table and an egress guard.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:wg1\n' > "$T/conf"
+out=$("$H" apply) || bad "plain interface apply failed: $out"
+case "$out" in *'"ok":true'*'"source":"interface"'*) ;; *) bad "unexpected interface apply result: $out" ;; esac
+grep -Fq 'egress_guard meta skuid 104 oifname != "wg1" drop' "$NF_TG_TEST_NFT" ||
+	bad "plain VPN interface egress guard was not installed"
+if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
+	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
+fi
+ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+out=$("$H" status) || bad "interface route status failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
+	bad "plain VPN interface status did not confirm the active route"
+ok "plain VPN interface status confirms the route"
+
+# A physical Ethernet interface is not accepted as a VPN tunnel target.
+printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
+if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
+grep -Fq 'не распознан как VPN-туннель' "$T/eth-result" ||
+	bad "physical Ethernet rejection did not explain the invalid interface"
+ok "physical Ethernet interface is rejected"
+
+echo "Telegram route regression tests passed"
+ "$NF_TG_TEST_PROVISION_LOG" || :)
+[ "$provision_calls_after" -gt "$provision_calls_before" ] ||
+	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
 grep -Fq 'route_output meta skuid 104 meta mark set (meta mark & 0xb00fffff) | 0x40500000' "$NF_TG_TEST_NFT" ||
 	bad "switch to zm_vpn2 did not install its own Steer mark"
