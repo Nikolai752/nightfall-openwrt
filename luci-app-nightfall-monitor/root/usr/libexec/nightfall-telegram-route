@@ -447,6 +447,20 @@ apply_interface() {
 	unlock
 	printf '{"ok":true,"mode":"vpn","source":"interface","device":"%s","table":%s}\n' "$DEV" "$TABLE"
 }
+# Fast path for the steady state: validate the saved UID route and its
+# fail-closed guards without invoking the package/account provisioner.
+# Any mismatch falls through to ensure + the normal apply/recovery path.
+reuse_active_route() {
+	current_uid=$(id -u "$USER_NAME" 2>/dev/null)
+	num "$current_uid" && [ "$current_uid" -gt 0 ] && [ "$current_uid" -lt 65534 ] || return 1
+	status_result=$(route_status 2>/dev/null) || return 1
+	case "$status_result" in
+		*'"active":true'*"\"uid\":$current_uid"*"'"output":"'"$OUTPUT"'"'*) 
+			printf '%s\n' "$status_result"
+			return 0 ;;
+	esac
+	return 1
+}
 apply_route() {
 	mode=$(cfg TG_ROUTE_MODE); OUTPUT=$(cfg TG_ROUTE_OUTPUT)
 	proxy=$(cfg TG_PROXY); legacy=$(cfg TG_IFACE)
@@ -464,8 +478,13 @@ apply_route() {
 		vpn) ;;
 		*) err "Неизвестный режим маршрутизации Telegram"; return 1 ;;
 	esac
+	case "$OUTPUT" in steer:*|iface:*) ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+	if reuse_active_route; then
+		printf '%s\n' "$status_result" | sed 's/,"output":/,"reused":true,"output":/'
+		return 0
+	fi
 	prepare_user || { err "$ERR"; return 1; }
-	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; esac
 }
 	route_status() {
 		if ! read_state; then
