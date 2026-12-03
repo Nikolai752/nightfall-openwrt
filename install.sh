@@ -10,5 +10,13 @@ fi
 S=/tmp/nightfall-install-update.$$.sh
 trap 'rm -f "$S"' EXIT
 URL=https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh
-{ wget -qO "$S" "$URL" || curl -fsSL -o "$S" "$URL"; } 2>/dev/null || { echo "Не удалось скачать install-update.sh. Скачайте его рядом с этим файлом."; exit 1; }
+# при сбое прямого соединения перебираем зеркала GitHub (NF_MIRRORS — свой список)
+MIRRORS=${NF_MIRRORS:-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
+dl() { wget -qO "$S" "$1" 2>/dev/null || curl -fsSL -o "$S" "$1" 2>/dev/null; }
+dl "$URL" || {
+	for m in $MIRRORS; do
+		dl "$m$URL" && break
+	done
+}
+[ -s "$S" ] || { echo "Не удалось скачать install-update.sh. Скачайте его рядом с этим файлом."; exit 1; }
 sh "$S" "$@"

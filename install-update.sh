@@ -81,9 +81,9 @@ ensure_base64() {
  fi
  command -v base64 >/dev/null 2>&1 || { command -v busybox >/dev/null 2>&1 && busybox base64 </dev/null >/dev/null 2>&1; } || die "coreutils-base64 установлен, но команда base64 недоступна"
 }
-fetch() { # url out
+fetch_direct() { # url out
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --retry 2 --connect-timeout 15 --max-time 300 -o "$2" "$1"
+		curl -fsSL --connect-timeout 15 --max-time 300 --speed-limit 2048 --speed-time 20 -o "$2" "$1"
 	elif command -v uclient-fetch >/dev/null 2>&1; then
 		uclient-fetch -q -O "$2" "$1"
 	elif command -v wget >/dev/null 2>&1; then
@@ -91,6 +91,58 @@ fetch() { # url out
 	else
 		return 127
 	fi
+}
+
+# Зеркала GitHub для регионов с затруднённым доступом; перебор при сбое прямого
+# соединения. Подмена зеркалом исключена проверкой sha256 и подписи usign. Свой список: NF_MIRRORS.
+MIRRORS=${NF_MIRRORS:-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
+MIRCACHE="${TMPDIR:-/tmp}/nightfall-update.mirror"
+
+# fetch url out — адреса GitHub: прямое соединение и первое зеркало соревнуются
+# параллельно, кто первый. Затянувшееся (заблокированное) соединение не подвесит
+# обновление: проигравший сам завершится по --speed-limit. Победившее зеркало кешируется.
+fetch() { # url out
+	fetch_url=$1; fetch_out=$2
+	case "$fetch_url" in
+	https://github.com/*|https://raw.githubusercontent.com/*|https://api.github.com/*) ;;
+	*) fetch_direct "$fetch_url" "$fetch_out"; return ;;
+	esac
+	fetch_cached=""
+	[ -f "$MIRCACHE" ] && fetch_cached=$(cat "$MIRCACHE" 2>/dev/null)
+	case " $MIRRORS " in *" $fetch_cached "*) ;; *) fetch_cached="" ;; esac
+	if [ -n "$fetch_cached" ]; then
+		fetch_direct "$fetch_cached$fetch_url" "$fetch_out" 2>/dev/null && return 0
+	fi
+	fetch_m1=${MIRRORS%% *}
+	fetch_fd="$fetch_out.direct"; fetch_fm="$fetch_out.mirror"
+	rm -f "$fetch_fd" "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
+	( fetch_direct "$fetch_url" "$fetch_fd" 2>/dev/null; echo $? > "$fetch_fd.rc" ) & fetch_p1=$!
+	( fetch_direct "$fetch_m1$fetch_url" "$fetch_fm" 2>/dev/null; echo $? > "$fetch_fm.rc" ) & fetch_p2=$!
+	while :; do
+		if [ -f "$fetch_fd.rc" ] && [ "$(cat "$fetch_fd.rc" 2>/dev/null)" = 0 ]; then
+			mv "$fetch_fd" "$fetch_out"; : > "$MIRCACHE" 2>/dev/null
+			rm -f "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
+			return 0
+		fi
+		if [ -f "$fetch_fm.rc" ] && [ "$(cat "$fetch_fm.rc" 2>/dev/null)" = 0 ]; then
+			mv "$fetch_fm" "$fetch_out"; echo "$fetch_m1" > "$MIRCACHE" 2>/dev/null
+			rm -f "$fetch_fd" "$fetch_fd.rc" "$fetch_fm.rc"
+			return 0
+		fi
+		[ -f "$fetch_fd.rc" ] && [ -f "$fetch_fm.rc" ] && break
+		sleep 1
+	done
+	rm -f "$fetch_fd" "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
+	# гонка не удалась: перебираем оставшиеся зеркала последовательно
+	for fetch_m in $MIRRORS; do
+		[ "$fetch_m" = "$fetch_m1" ] && continue
+		[ "$fetch_m" = "$fetch_cached" ] && continue
+		if fetch_direct "$fetch_m$fetch_url" "$fetch_out" 2>/dev/null; then
+			echo "$fetch_m" > "$MIRCACHE" 2>/dev/null
+			return 0
+		fi
+	done
+	return 1
 }
 
 json_ver() { sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' | head -n1; }
