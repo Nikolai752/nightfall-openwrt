@@ -83,7 +83,7 @@ EOF
 cat > "$T/bin/nft" <<'EOF'
 #!/bin/sh
 [ "${NF_TEST_NFT_OK:-0}" = 1 ] || exit 1
-printf 'chain forward { }\\nset blocked_macs { type ether_addr; elements = { aa:bb:cc:dd:ee:01 } }\\n'
+printf 'chain forward { }\nset blocked_macs { type ether_addr; elements = { aa:bb:cc:dd:ee:01 } }\n'
 EOF
 chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
