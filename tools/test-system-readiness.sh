@@ -50,7 +50,7 @@ EOF
 cat > "$T/bin/opkg" <<'EOF'
 #!/bin/sh
 if [ "$1" = status ]; then
-	printf 'Package: %s\\nVersion: 2.3.4-1\\nStatus: install user installed\\n' "$2"
+	printf 'Package: %s\nVersion: 2.3.4-1\nStatus: install user installed\n' "$2"
 fi
 EOF
 chmod +x "$T/bin/apk" "$T/bin/opkg"
