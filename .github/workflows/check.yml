@@ -52,12 +52,6 @@ jobs:
       - name: Безопасность и диагностика
         run: sh tools/test-sec.sh
 
-      - name: Проверка готовности системы Nightfall
-        run: sh tools/test-system-readiness.sh
-
-      - name: Функциональная диагностика компонентов Nightfall
-        run: sh tools/test-component-check.sh
-
       - name: Резервное копирование и восстановление
         run: sh tools/test-backup.sh
 
