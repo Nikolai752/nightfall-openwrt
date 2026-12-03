@@ -49,7 +49,7 @@ grep -Fq '/usr/libexec/nightfall-tg-provision check' "$INIT"
 grep -Fq 'install_packages "shadow-su"' "$TGPROVISION"
 grep -Fq 'apk add $need' "$TGPROVISION"
 grep -Fq 'opkg install $need' "$TGPROVISION"
-grep -Fq "fs.exec('/bin/sh', [ SYS_PROVISION, 'ensure' ])" "$MONITOR"
+grep -Fq "fs.exec(SYS_PROVISION, [ 'ensure' ])" "$MONITOR"
 grep -Fq 'click: repairTelegram' "$MONITOR"
 grep -Fq 'confirm(_(' "$MONITOR"
 
