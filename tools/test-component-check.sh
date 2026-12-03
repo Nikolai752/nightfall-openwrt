@@ -72,6 +72,22 @@ case "${1:-}" in
  *) exit 2 ;;
 esac
 EOF
+cat > "$T/bin/uci" <<'EOF'
+#!/bin/sh
+case "$*" in
+ "-q show wireless")
+  cat <<'UCI'
+wireless.cfg123=wifi-iface
+wireless.cfg123.mode='ap'
+wireless.cfg123.ssid='Guest WiFi'
+wireless.cfg123.network='guest'
+wireless.cfg123.disabled='0'
+UCI
+  ;;
+ *) exit 1 ;;
+esac
+EOF
+chmod +x "$T/bin/uci"
 cat > "$T/bin/dns" <<'EOF'
 #!/bin/sh
 case "${NF_TEST_DNS_MODE:-ok}" in
@@ -87,7 +103,7 @@ printf 'chain forward { }\nset blocked_macs { type ether_addr; elements = { aa:b
 EOF
 chmod +x "$T/bin/block" "$T/bin/guest" "$T/bin/dns" "$T/bin/nft"
 export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
-export NF_BLOCKBIN="$T/bin/block" NF_GUESTBIN="$T/bin/guest" NF_DNSBIN="$T/bin/dns" NF_NFT="$T/bin/nft"
+export NF_BLOCKBIN="$T/bin/block" NF_GUESTBIN="$T/bin/guest" NF_DNSBIN="$T/bin/dns" NF_NFT="$T/bin/nft" NF_UCI="$T/bin/uci"
 cat > "$T/bin/sec" <<'EOF'
 #!/bin/sh
 printf '{"ok":true,"now":%s,"checks":[["ok","Пароль root задан."]] }\n' "$NOW"
