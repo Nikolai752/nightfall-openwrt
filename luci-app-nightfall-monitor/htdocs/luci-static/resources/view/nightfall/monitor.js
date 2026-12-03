@@ -3584,7 +3584,7 @@ return view.extend({
 			sysDiagSummary.textContent = _('Проверок: %s · успешно: %s · отсутствует: %s · предупреждения: %s · ошибки: %s').format(applicable.length, ok, missing, warnings, failed);
 			const p = data.platform || {};
 			sysDiagMeta.textContent = [p.distribution, p.version, p.target, p.architecture, _('Пакетный менеджер: ') + (p.package_manager || '—')].filter(Boolean).join(' · ');
-			const labels = { platform: _('Платформа'), core: _('Базовые компоненты'), network: _('Сеть'), wifi: _('Wi-Fi'), firewall: _('Firewall'), traffic: _('Учёт трафика'), storage: _('Хранилище'), update: _('Обновления'), security: _('Пользователи и права'), telegram: _('Telegram'), wol: _('Wake-on-LAN'), config: _('Конфигурация') };
+			const labels = { platform: _('Платформа'), services: _('Службы и процессы'), core: _('Базовые компоненты'), network: _('Сеть'), wifi: _('Wi-Fi'), firewall: _('Firewall'), traffic: _('Учёт трафика'), storage: _('Хранилище'), update: _('Обновления'), security: _('Пользователи и права'), telegram: _('Telegram'), wol: _('Wake-on-LAN'), config: _('Конфигурация') };
 			const icons = { ok: '✓', warn: '!', missing: '–', fail: '×', not_applicable: '·' };
 			const names = { ok: _('Готово'), warn: _('Внимание'), missing: _('Не найдено'), fail: _('Ошибка'), not_applicable: _('Не требуется') };
 			const groups = {};
@@ -3592,7 +3592,7 @@ return view.extend({
 			sysDiagList.replaceChildren(...Object.keys(groups).map(key => E('div', { class: 'nfm-diag-group' }, [
 				E('div', { class: 'nfm-k', style: 'margin:12px 0 6px;font-weight:600' }, labels[key] || key),
 				...groups[key].map(x => E('div', { class: 'nfm-ev-i ' + (x.status === 'fail' ? 'crit' : (x.status === 'warn' || x.status === 'missing' ? 'warn' : 'info')) }, [
-					E('i'), E('span', { style: 'min-width:0;flex:1' }, [ E('b', {}, x.title || x.id), E('div', { class: 'nfm-note-s' }, x.detail || '') ]),
+					E('i'), E('span', { style: 'min-width:0;flex:1' }, [ E('b', {}, x.title || x.id), E('div', { class: 'nfm-note-s' }, [ x.detail || '', x.package ? _('Пакет: ') + x.package : '', x.version ? _('Версия: ') + x.version : '' ].filter(Boolean).join(' · ')) ]),
 					E('span', { class: 'nfm-chip' }, icons[x.status] + ' ' + (names[x.status] || x.status))
 				]))
 			])));
