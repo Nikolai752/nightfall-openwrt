@@ -12,7 +12,14 @@ cmd=$1; host=$2
 # Long diagnostics run in the background so LuCI RPC requests stay short.
 TASK_ROOT=/tmp
 task_valid_id() {
-	case "$1" in nfdiag.[A-Za-z0-9]*) return 0 ;; *) return 1 ;; esac
+	case "$1" in
+		nfdiag.*)
+			task_suffix=${1#nfdiag.}
+			case "$task_suffix" in ''|*[!A-Za-z0-9]*) return 1 ;; esac
+			return 0
+			;;
+		*) return 1 ;;
+	esac
 }
 case "$cmd" in
 start)
