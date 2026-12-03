@@ -1,0 +1,79 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+SCRIPT="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-component-check"
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT HUP INT TERM
+mkdir -p "$T/bin" "$T/dir" "$T/proc/100" "$T/tmp"
+NOW=$(date +%s)
+: > "$T/dir/hist.fine"
+touch "$T/dir/hist.fine"
+printf '/bin/sh\000/usr/libexec/nightfall-collector\000' > "$T/proc/100/cmdline"
+cat > "$T/bin/jsonfilter" <<'NODE'
+#!/usr/bin/env node
+const fs=require('fs');
+const a=process.argv; const file=a[a.indexOf('-i')+1], expr=a[a.indexOf('-e')+1];
+let v=JSON.parse(fs.readFileSync(file,'utf8'));
+if(expr==='@'){process.stdout.write(JSON.stringify(v));process.exit(0);}
+const path=expr.replace(/^@\.?/,'').replace(/\[(\d+)\]/g,'.$1').split('.').filter(Boolean);
+for(const k of path){ if(v==null) process.exit(1); v=v[k]; }
+if(v===undefined||v===null) process.exit(1);
+process.stdout.write(typeof v==='object'?JSON.stringify(v):String(v));
+NODE
+chmod +x "$T/bin/jsonfilter"
+cat > "$T/bin/stats" <<'EOF'
+#!/bin/sh
+printf '{"up":1234,"mem":{"total":524288,"avail":200000}}\n'
+EOF
+cat > "$T/bin/history" <<EOF
+#!/bin/sh
+case "$1" in
+ series) printf '{"now":$NOW,"rows":[[$NOW,1,2]],"events":[]}\n' ;;
+ wifi-check) printf '{"collector":1,"iwinfo":1,"hist":"full","lines":3,"age":15,"devs":[["wlan0",2,2]]}\n' ;;
+ devices) printf '{"now":$NOW,"ts":$NOW,"rate":[["192.168.1.20",10,20]],"day":[]}\n' ;;
+ apps) printf '{"now":$NOW,"enabled":1,"dnsmap":2,"today":"2026-12-03","day":[["1.1.1.1","example.com","HTTPS",10,20]],"hist":[]}\n' ;;
+ journal) printf '{"now":$NOW,"rows":[[$NOW,"reboot",0,"boot"]],"up":1234,"info":{}}\n' ;;
+ *) exit 2 ;;
+esac
+EOF
+cat > "$T/bin/apps" <<'EOF'
+#!/bin/sh
+printf '{"ok":true,"lite":0,"enabled":1,"logqueries":"1","logfacility":"/tmp/nightfall-dns.log","dnslog":128,"dnsmap":2,"acct":"1"}\n'
+EOF
+cat > "$T/bin/notify" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat > "$T/bin/route" <<'EOF'
+#!/bin/sh
+printf '{"ok":true,"active":true,"mode":"vpn","uid":32768,"table":100,"device":"zm_vpn2","output":"steer:zm_vpn2"}\n'
+EOF
+chmod +x "$T/bin/"*
+printf 'TG=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\nTG_TOKEN=not-a-real-token\nTG_CHAT=12345\nAPPS=1\nJOURNAL=1\n' > "$T/conf"
+export PATH="$T/bin:/usr/bin:/bin"
+export NF_DIR="$T/dir" NF_CONF="$T/conf" NF_TMP="$T/tmp/check"
+export NF_STATS="$T/bin/stats" NF_HISTORY="$T/bin/history" NF_APPSBIN="$T/bin/apps"
+export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
+export NF_MAX_AGE=180
+sh "$SCRIPT" report > "$T/report.json"
+node - "$T/report.json" <<'NODE'
+const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
+for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-notification','telegram-route','nightfall-journal','overall'])
+  if(!by[id]) throw new Error('missing check '+id);
+for(const id of ['resource-monitor','monitor-history','wifi-clients','device-traffic','app-detection','telegram-route','nightfall-journal'])
+  if(by[id].status!=='ok') throw new Error(id+' expected ok, got '+by[id].status+': '+by[id].detail);
+if(by['telegram-notification'].status!=='warn') throw new Error('routine report must not send a Telegram message');
+if(by.overall.status!=='warn') throw new Error('overall must reflect manual Telegram send test');
+NODE
+
+# Disabled optional features must not be reported as broken.
+printf 'TG=0\nAPPS=0\nJOURNAL=0\n' > "$T/conf"
+sh "$SCRIPT" report > "$T/disabled.json"
+node - "$T/disabled.json" <<'NODE'
+const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
+for(const id of ['app-detection','telegram-notification','telegram-route','nightfall-journal'])
+  if(by[id].status!=='not_applicable') throw new Error(id+' should be not_applicable');
+NODE
+echo "Nightfall component checks: all tests passed."
