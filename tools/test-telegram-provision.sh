@@ -6,7 +6,7 @@ PROVISION="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-tg-provis
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/etc"
-for tool in sed awk grep head ls basename rm cp cmp cat chmod; do
+for tool in sh sed awk grep head ls basename rm cp cmp cat chmod; do
 	ln -s "$(command -v "$tool")" "$T/bin/$tool"
 done
 export PATH="$T/bin"
