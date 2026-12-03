@@ -32,6 +32,26 @@ Most text-processing commands are normally supplied by BusyBox on OpenWrt. The a
 | Speed test | `uclient-fetch`, `curl`, or `wget`; optional `timeout` | At least one downloader is needed when the user starts a test |
 | Background update process | `setsid` when available | The updater has a fallback launch path; this is a compatibility warning, not a global blocker |
 
+## Runtime service checks
+
+The audit checks the procd service registry through `ubus call service list` and independently scans `/proc/*/cmdline` for the collector and, when configured, the Telegram bot. A registered procd instance without its process (or a process not represented by procd) is not treated as healthy. The audit never starts, stops, or restarts a service.
+
+## Persistent storage
+
+The configured `PERSIST_DIR` is checked against the deepest matching entry in `/proc/mounts`, including mount options and backing-device type. The policy mirrors the collector: root and ROM are rejected; overlay requires explicit `PERSIST_ANY=1`; otherwise only recognized block-device mounts are accepted. Free space is read with `df`. The audit does not create the directory or write a probe file; a not-yet-created directory is reported as a warning because the collector creates it only after validating the mount.
+
+## Backup integrity
+
+If a completed `nightfall-backup-*.tar.gz` exists in the configured backup location, the audit runs the backup utility's read-only `list` validation. This checks archive paths/types, gzip/tar readability, manifest presence, and SHA-256 entries. No backup is created, modified, or restored by the readiness check. No existing archive is reported as a warning, not a system-wide failure.
+
+## Telegram service account
+
+For an existing `nightfall-tg`, the audit compares UID/GID from `id` with the account database, checks its shell and home-path safety, and executes a harmless `id -u` through the exact `su -s /bin/sh -c 'exec "$@"' USER -- sh ...` argument form used by `nightfall-notify`. A missing home directory is acceptable for this non-interactive system account; a symlink home or invalid shell is not. No account, directory, or permission is changed.
+
+## Update and rollback readiness
+
+The updater requires a downloader (`curl` or `uclient-fetch`), `tar`, and `sha256sum`. `usign` is mandatory only when the router has an installed release public key. The rollback preflight separately checks `tar`, `cp`, `mv`, `rm`, and `mkdir`, which are needed to save and restore the replaced files. `setsid` remains optional because the updater has a background-launch fallback. These are capability checks only; no update or rollback is started.
+
 ## Telegram account handling
 
 The route helper first checks whether `nightfall-tg` already exists. It does not replace or recreate an existing account. If it is missing, the helper tries `useradd` and then OpenWrt-style `adduser`. The package dependency `shadow-useradd` provides `useradd` on supported feeds; `shadow-su` provides the `su` implementation required for UID-isolated VPN routing.
@@ -52,10 +72,14 @@ The LuCI package declares its base dependencies in `luci-app-nightfall-monitor/M
 ## Test coverage
 
 `tools/test-system-readiness.sh` covers:
-1. existing Telegram account (no account-creation tool required);
+1. existing Telegram account (no account-creation tool required), passwd metadata and `su` execution;
 2. missing account with `useradd`;
 3. missing account with `adduser`;
 4. missing account with neither utility;
-5. Telegram VPN isolation disabled (account checks are not applicable).
+5. Telegram VPN isolation disabled (account checks are not applicable);
+6. procd/ubus service state and real process discovery;
+7. a mounted writable persistence path and a read-only mount;
+8. successful and failed backup-integrity validation;
+9. APK and OPKG package/version reporting.
 
 CI runs this test in the repository check workflow. These tests validate the audit logic with controlled command shims; they do not replace on-device testing across OpenWrt releases and package feeds.
