@@ -52,22 +52,22 @@ For an existing `nightfall-tg`, the audit compares UID/GID from `id` with the ac
 
 The updater requires a downloader (`curl` or `uclient-fetch`), `tar`, and `sha256sum`. `usign` is mandatory only when the router has an installed release public key. The rollback preflight separately checks `tar`, `cp`, `mv`, `rm`, and `mkdir`, which are needed to save and restore the replaced files. `setsid` remains optional because the updater has a background-launch fallback. These are capability checks only; no update or rollback is started.
 
-## Telegram account handling
+## Telegram account handling and automatic repair
 
-The route helper first checks whether `nightfall-tg` already exists. It does not replace or recreate an existing account. If it is missing, the helper tries `useradd` and then OpenWrt-style `adduser`. The package dependency `shadow-useradd` provides `useradd` on supported feeds; `shadow-su` provides the `su` implementation required for UID-isolated VPN routing.
+`nightfall-tg-provision` is the single implementation for Telegram runtime preparation:
+- `check` is read-only and validates the account database, UID/GID, shell, home-path safety, required commands and the exact non-interactive `su` invocation used by `nightfall-notify`;
+- `ensure` is idempotent: it installs only missing, explicitly named packages, creates `nightfall-tg` only when absent, and then repeats the checks;
+- an existing account is never deleted, recreated, or silently reassigned. An unsafe existing home directory is reported, not recursively changed.
 
-The readiness report distinguishes:
-- existing account with a valid UID/GID and successful `su` execution;
-- missing account but an available creation command;
-- missing account and no supported creation command;
-- account present but UID/GID or `su` validation failed;
-- not applicable when Telegram VPN isolation is disabled.
+When Telegram is enabled, the provisioner ensures `curl` for Bot API requests. When VPN isolation is configured, it additionally ensures the account-creation utility and the required `su`, `chown`, `ip`, and `nft` commands. It uses `shadow-useradd`, `shadow-su`, `coreutils-chown`, `ip-full`, and `nftables` only when the corresponding command is missing. It supports APK on OpenWrt 25.12+ and OPKG on older releases, refreshes repository metadata only when a package is needed, verifies that every exact package name exists in the configured feeds before installation, and checks that the commands appeared afterward.
 
-The check does not test Telegram reachability or the selected VPN egress. Those are network-path tests and remain separate from dependency readiness.
+The provisioner is called during a live install/update before the new service is started, and before the Telegram bot is registered with procd. The route helper also delegates account preparation to it instead of maintaining a second user-creation implementation. If repository access or installation fails, the updater restores the previous Nightfall files and the service does not start the bot. Already installed packages are not removed during rollback.
+
+The ordinary readiness report remains read-only. It does not invoke `ensure`, install packages, create users, edit UCI, restart services, or alter firewall/routing state. The check does not test Telegram reachability or the selected VPN egress; those are separate network-path tests.
 
 ## Installer and package policy
 
-The LuCI package declares its base dependencies in `luci-app-nightfall-monitor/Makefile`. Optional tools are not all installed automatically: they are feature-specific and should be offered as explicit, explained repairs rather than silently adding packages. Package installation must detect `apk` (OpenWrt 25.12+) or `opkg` (older releases), verify repository availability and free space, and report failures without changing unrelated configuration.
+The LuCI package declares package-managed dependencies in `luci-app-nightfall-monitor/Makefile`. The archive installer cannot rely on those Makefile declarations, so the lifecycle provisioner handles the Telegram-specific runtime dependencies when Telegram is enabled. It never runs a broad upgrade and never installs guessed package names. If a required package is unavailable in the configured feed, it stops with an actionable error rather than changing unrelated configuration.
 
 ## Test coverage
 
@@ -82,4 +82,4 @@ The LuCI package declares its base dependencies in `luci-app-nightfall-monitor/M
 8. successful and failed backup-integrity validation;
 9. APK and OPKG package/version reporting.
 
-CI runs this test in the repository check workflow. These tests validate the audit logic with controlled command shims; they do not replace on-device testing across OpenWrt releases and package feeds.
+`tools/test-telegram-provision.sh` covers read-only check mode, APK and OPKG package discovery/installation, user creation, the final `su` check, and idempotent repeat execution. CI runs both tests in the repository check workflow. Controlled command shims validate the lifecycle logic; they do not replace on-device testing across OpenWrt releases and real package feeds.
