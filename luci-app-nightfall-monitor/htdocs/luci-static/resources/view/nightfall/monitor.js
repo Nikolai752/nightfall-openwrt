@@ -3566,13 +3566,17 @@ return view.extend({
 		]);
 		/* ---- системная готовность Nightfall: read-only аудит компонентов ---- */
 		const SYS_DIAG = '/usr/libexec/nightfall-system-check';
+		const SYS_PROVISION = '/usr/libexec/nightfall-tg-provision';
 		const sysDiagSummary = E('div', { class: 'nfm-hint' }, _('Нажмите «Проверить систему», чтобы проверить зависимости и готовность функций Nightfall.'));
 		const sysDiagMeta = E('div', { class: 'nfm-note-s' });
 		const sysDiagList = E('div', { class: 'nfm-evlist' });
 		const sysDiagBtn = E('button', { type: 'button', class: 'nfm-btn', click: runSystemCheck }, _('Проверить систему'));
+		const sysDiagRepairBtn = E('button', { type: 'button', class: 'nfm-btn', hidden: true, click: repairTelegram }, _('Исправить Telegram'));
 		let sysDiagBusy = false;
 		function renderSystemCheck(data) {
 			const checks = Array.isArray(data.checks) ? data.checks : [];
+			const repairIds = [ 'curl', 'su', 'chown', 'ip', 'nft', 'user-create', 'telegram-user', 'telegram-account' ];
+			sysDiagRepairBtn.hidden = !checks.some(x => x.required && repairIds.includes(x.id) && [ 'missing', 'fail' ].includes(x.status));
 			const applicable = checks.filter(x => x.status !== 'not_applicable');
 			const failed = applicable.filter(x => x.status === 'fail').length;
 			const missing = applicable.filter(x => x.status === 'missing').length;
@@ -3615,8 +3619,31 @@ return view.extend({
 				sysDiagBusy = false; sysDiagBtn.disabled = false; sysDiagBtn.textContent = _('Повторить проверку');
 			}
 		}
+		async function repairTelegram() {
+			if (sysDiagBusy || !confirm(_('Nightfall установит только недостающие пакеты Telegram и создаст системного пользователя, если он отсутствует. Существующая учётная запись и настройки сети не будут заменены. Продолжить?'))) return;
+			sysDiagBusy = true; sysDiagRepairBtn.disabled = true; sysDiagRepairBtn.textContent = _('Исправляю…');
+			let repairError = '';
+			try {
+				const r = await fs.exec(SYS_PROVISION, [ 'ensure' ]);
+				const raw = String(r.stdout || '').trim();
+				if (!raw) throw new Error(r.stderr || _('Пустой ответ механизма подготовки Telegram'));
+				const result = JSON.parse(raw);
+				if (!result.ok) throw new Error(result.error || _('Не удалось подготовить компоненты Telegram'));
+			}
+			catch (e) {
+				repairError = String(e && e.message || e || '').slice(0, 240);
+			}
+			finally {
+				sysDiagBusy = false; sysDiagRepairBtn.disabled = false; sysDiagRepairBtn.textContent = _('Исправить Telegram');
+				await runSystemCheck();
+				if (repairError) {
+					sysDiagSummary.className = 'nfm-hint sec-bad';
+					sysDiagSummary.textContent += ' · ' + _('Исправление не выполнено: ') + repairError;
+				}
+			}
+		}
 		const sysDiagBody = E('div', {}, [
-			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, E('span', { class: 'nfm-note-s' }, _('Проверка только читает состояние системы: пакеты не устанавливаются, настройки не меняются.')) ]),
+			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, sysDiagRepairBtn, E('span', { class: 'nfm-note-s' }, _('Проверка только читает состояние. Исправление устанавливает необходимые пакеты и готовит пользователя Telegram, не меняя сеть.')) ]),
 			sysDiagSummary, sysDiagMeta, sysDiagList
 		]);
 		const diagTab = E('div', { hidden: true }, [
