@@ -211,11 +211,18 @@ if [ ! -x "$BLOCKBIN" ]; then
 	add device-blocking devices fail "Блокировка устройств" "nightfall-block недоступен." true
 elif read_json "$tmp/block.json" "$BLOCKBIN" list && read_json "$tmp/groups.json" "$BLOCKBIN" groups &&
 	[ "$(json_value "$tmp/block.json" '@.ok')" = true ] && [ "$(json_value "$tmp/groups.json" '@.ok')" = true ]; then
-	active=$(grep -o '"active":true' "$tmp/block.json" 2>/dev/null | wc -l | tr -d ' ')
+	active_macs=$(grep -o '"mac":"[^"]*"[^}]*"active":true' "$tmp/block.json" 2>/dev/null | sed 's/^"mac":"//; s/".*//')
+	active=$(printf '%s\\n' "$active_macs" | grep -c . || true)
 	if [ "${active:-0}" -gt 0 ] 2>/dev/null; then
 		if "$NFT" list table inet nightfall > "$tmp/block.nft" 2>/dev/null &&
 			grep -q 'chain forward' "$tmp/block.nft"; then
-			add device-blocking devices ok "Блокировка устройств" "Список устройств и групп читается; активные блокировки подтверждены таблицей nft Nightfall." true
+			block_missing=0
+			for mac in $active_macs; do grep -qi "$mac" "$tmp/block.nft" || block_missing=1; done
+			if [ "$block_missing" = 0 ]; then
+				add device-blocking devices ok "Блокировка устройств" "Список устройств и групп читается; активные MAC-адреса найдены в таблице nft Nightfall." true
+			else
+				add device-blocking devices fail "Блокировка устройств" "Не все активные блокировки из списка найдены в таблице nft inet nightfall." true
+			fi
 		else
 			add device-blocking devices fail "Блокировка устройств" "Есть активные блокировки, но таблица nft inet nightfall или цепочка forward не подтверждена." true
 		fi
@@ -237,7 +244,22 @@ elif read_json "$tmp/guest.json" "$GUESTBIN" status; then
 	elif [ ! -s "$tmp/guest.cands" ]; then
 		add guest-wifi devices not_applicable "Гостевая сеть по таймеру" "Не обнаружено подходящих гостевых точек доступа для управления." false
 	elif awk -F'|' 'NF < 4 || $1 == "" || $2 == "" || $3 !~ /^[01]$/ { bad=1 } END { exit bad }' "$tmp/guest.cands"; then
-		add guest-wifi devices ok "Гостевая сеть по таймеру" "Статус таймера читается; список гостевых точек доступа получен из wireless UCI без изменений." true
+		guest_bad=0; guest_i=0
+		while [ "$guest_i" -lt 20 ]; do
+			guest_id=$(json_value "$tmp/guest.json" "@.list[$guest_i][0]")
+			guest_until=$(json_value "$tmp/guest.json" "@.list[$guest_i][1]")
+			[ -n "$guest_id" ] || break
+			if ! num "$guest_until" || [ "$guest_until" -le "$guest_now" ] ||
+				! awk -F'|' -v id="$guest_id" '$1 == id && $3 == 1 { found=1 } END { exit !found }' "$tmp/guest.cands"; then
+				guest_bad=1
+			fi
+			guest_i=$((guest_i + 1))
+		done
+		if [ "$guest_bad" = 1 ]; then
+			add guest-wifi devices fail "Гостевая сеть по таймеру" "Есть истёкший таймер или его сеть отсутствует/выключена в wireless UCI." true
+		else
+			add guest-wifi devices ok "Гостевая сеть по таймеру" "Статус таймера читается; кандидаты и сохранённые сроки выключения согласованы с wireless UCI." true
+		fi
 	else
 		add guest-wifi devices fail "Гостевая сеть по таймеру" "Список гостевых точек доступа имеет некорректный формат." true
 	fi
