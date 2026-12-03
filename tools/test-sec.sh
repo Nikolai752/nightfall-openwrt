@@ -12,6 +12,7 @@ export NF_SHADOW="$T/shadow" NF_DIR="$T/d"
 export NF_LOGREAD="$T/logread" NF_PROC="$T/proc" NF_KNOWN="$T/known" NF_UCI="$T/uci" NF_UPDATEBIN="$T/upd"
 out=$(sh "$S" summary)
 echo "$out" | node -e 'JSON.parse(require("fs").readFileSync(0,"utf8"))' 2>/dev/null && { ok=$((ok + 1)); echo "ok  summary — корректный JSON"; } || { bad=$((bad + 1)); echo "ОШИБКА: summary не JSON: $out"; }
+[ ! -e "$T/d" ] && { ok=$((ok + 1)); echo "ok  summary не создаёт каталоги или временные файлы"; } || { bad=$((bad + 1)); echo "ОШИБКА: summary изменил файловую систему"; }
 want "неудачных входов по SSH: 3" '"failed_ssh":3' "$out"
 want "неудачных входов в LuCI: 1" '"failed_luci":1' "$out"
 want "самый частый адрес-нарушитель" '["203.0.113.5",2]' "$out"
