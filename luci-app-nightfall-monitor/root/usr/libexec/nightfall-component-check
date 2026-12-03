@@ -15,6 +15,7 @@ PROC=${NF_PROC:-/proc}
 JSONFILTER=${NF_JSONFILTER:-jsonfilter}
 MAX_AGE=${NF_MAX_AGE:-180}
 TG_HEALTH_LOG=${NF_TG_HEALTH_LOG:-$DIR/tg.health}
+TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
 
 cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n 1; }
 has_file() { [ -f "$1" ] && [ -r "$1" ]; }
@@ -137,10 +138,19 @@ if [ "$TG" != 1 ]; then
 	add telegram-notification telegram not_applicable "Уведомления Telegram" "Уведомления отключены в настройках Nightfall." false
 elif [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
 	add telegram-notification telegram fail "Уведомления Telegram" "Не заданы обязательные параметры уведомлений; секретные значения не выводятся." true
-elif [ -x "$NOTIFY" ]; then
-	add telegram-notification telegram warn "Уведомления Telegram" "Настройки заданы. Реальную отправку проверяйте отдельной кнопкой «Отправить тест»." true
-else
+elif [ ! -x "$NOTIFY" ]; then
 	add telegram-notification telegram fail "Уведомления Telegram" "Механизм nightfall-notify отсутствует или недоступен." true
+elif [ -s "$TG_TEST_DIR/done" ] && [ -s "$TG_TEST_DIR/result" ]; then
+	done=$(cat "$TG_TEST_DIR/done" 2>/dev/null)
+	test_mtime=$(stat -c %Y "$TG_TEST_DIR/result" 2>/dev/null || echo 0)
+	now=$(date +%s); test_age=$((now - test_mtime))
+	if [ "$done" = 0 ] && [ "$test_age" -ge 0 ] && [ "$test_age" -le 86400 ] && [ "$(json_value "$TG_TEST_DIR/result" "@.ok")" = true ]; then
+		add telegram-notification telegram ok "Уведомления Telegram" "Последнее подтверждённое тестовое сообщение успешно доставлено менее суток назад." true
+	else
+		add telegram-notification telegram warn "Уведомления Telegram" "Последний тест отсутствует, устарел или завершился ошибкой. Отправьте новое тестовое сообщение." true
+	fi
+else
+	add telegram-notification telegram warn "Уведомления Telegram" "Настройки заданы. Реальную отправку проверяйте отдельной кнопкой «Отправить тест»." true
 fi
 
 # 7. Telegram route: inspect saved active route and last API health result; never apply/reconfigure.
@@ -155,7 +165,15 @@ else
 		active=$(json_value "$tmp/route.json" '@.active')
 		out=$(json_value "$tmp/route.json" '@.output')
 		if [ "$active" = true ] && [ "$out" = "$TG_OUTPUT" ]; then
-			add telegram-route telegram ok "Маршрут Telegram" "Активный маршрут совпадает с выбранным выходом $TG_OUTPUT; правила не изменялись." true
+			last_health=$(tail -n 1 "$TG_HEALTH_LOG" 2>/dev/null)
+			health_ts=$(printf "%s" "$last_health" | awk '{print $1}')
+			health_ok=$(printf "%s" "$last_health" | awk '{print $2}')
+			now=$(date +%s)
+			if num "$health_ts" && [ "$health_ok" = 1 ] && [ $((now - health_ts)) -ge 0 ] && [ $((now - health_ts)) -le 300 ]; then
+				add telegram-route telegram ok "Маршрут Telegram" "Выбранный выход $TG_OUTPUT активен; Telegram API ответил через текущую схему маршрутизации в последние 5 минут." true
+			else
+				add telegram-route telegram warn "Маршрут Telegram" "Выход $TG_OUTPUT активен, но свежий ответ Telegram API не подтверждён. Используйте отдельный тест Telegram." true
+			fi
 		elif [ "$active" = true ]; then
 			add telegram-route telegram warn "Маршрут Telegram" "Активный выход отличается от сохранённого выбора; восстановление автоматически не запускалось." true
 		else
