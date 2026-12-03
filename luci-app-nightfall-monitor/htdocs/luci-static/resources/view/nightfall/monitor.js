@@ -1286,6 +1286,7 @@ html #view .nfm-card.nfm-cfg-settings-card:focus-within { border-color:var(--nfm
 .nfm-cfg-f em { font-style: normal; min-width: 22px; }
 .nfm-in { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; background: var(--nfm-card); color: var(--nfm-text); border: 1px solid var(--nfm-border); width: 100%; height: auto; }
 .nfm-diag { width: 100%; height: 320px; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 6px; background: var(--nfm-card2); color: var(--nfm-text); border: 1px solid var(--nfm-border); resize: vertical; }
+.nfm-diag-panel { height: auto; min-width: 0; box-sizing: border-box; }
 `;
 
 return view.extend({
@@ -1565,7 +1566,7 @@ return view.extend({
 			try {
 				const started = await fs.exec(DIAG, [ 'start', cmd, host ]);
 				taskId = String(started.stdout || '').trim();
-				if (!/^nfdiag\\.[A-Za-z0-9]+$/.test(taskId))
+				if (!/^nfdiag\.[A-Za-z0-9]+$/.test(taskId))
 					throw new Error(started.stderr || _('Не удалось запустить фоновую проверку'));
 				const startedAt = Date.now();
 				while (Date.now() - startedAt < 90000) {
@@ -1602,7 +1603,7 @@ return view.extend({
 			task.catch(e => { const m = String((e && e.message) || e || ''); diagOut.textContent = _('Не удалось выполнить') + (m ? ' (' + m.slice(0, 120) + ')' : '') + '. ' + (/denied|permission|access/i.test(m) ? _('Выйдите из LuCI и войдите снова (нужны новые права).') : _('Проверьте подключение и повторите запрос.')); })
 				.then(() => { diagBusy = false; diagBox.classList.remove('busy'); });
 		}
-		const diagBox = E('div', { class: 'nfm-diag' }, [
+		const diagBox = E('div', { class: 'nfm-diag nfm-diag-panel' }, [
 			E('div', { class: 'nfm-diag-row' }, [ diagHost,
 				E('button', { type: 'button', class: 'nfm-tab on', click: () => runDiag('ping') }, _('Пинг')),
 				E('button', { type: 'button', class: 'nfm-tab', click: () => runDiag('trace') }, _('Маршрут')),
