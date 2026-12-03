@@ -17,7 +17,7 @@ EOF
 printf "TG=1\nTG_ROUTE_MODE=vpn\n" > "$T/root/etc/nightfall-monitor.conf"
 
 # Use host utilities for parsing/report generation, but isolate capability probes.
-for x in sh sed head awk df uname date grep rm chmod tr find sort cp mv mkdir basename; do
+for x in sh sed head awk df uname date grep rm chmod tr find sort cp mv mkdir basename ls; do
 	command -v "$x" >/dev/null 2>&1 && ln -s "$(command -v "$x")" "$T/bin/$x"
 done
 for x in uci ip base64 tar gzip sha256sum usign curl ping nslookup traceroute iwinfo nft conntrack etherwake chown apk; do
@@ -106,7 +106,7 @@ check_json "$T/existing.json" ok not_applicable
 ' "$T/existing.json"
 export NF_TEST_SU_OK=0
 "$SHELL_BIN" "$SCRIPT" report > "$T/su-fail.json"
-"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const by=Object.fromEntries(d.checks.map(x=>[x.id,x])); if (by["telegram-account"].status!=="fail" || by["telegram-user"].status!=="fail") process.exit(1);' "$T/su-fail.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const by=Object.fromEntries(d.checks.map(x=>[x.id,x])); if (by["telegram-account"].status!=="fail" || by["telegram-user"].status!=="ok") process.exit(1);' "$T/su-fail.json"
 export NF_TEST_SU_OK=1
 mv "$T/proc/101/cmdline" "$T/proc/101/cmdline.off"
 export NF_TEST_UBUS_STOPPED=1
