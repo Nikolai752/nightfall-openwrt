@@ -40,6 +40,21 @@ cat > "$T/bin/su" <<'EOF'
 EOF
 chmod +x "$T/bin/id" "$T/bin/su"
 
+# Package-manager mocks expose realistic read-only version queries.
+cat > "$T/bin/apk" <<'EOF'
+#!/bin/sh
+if [ "$1" = info ] && [ "$2" = -v ]; then
+	echo "$3-1.2-r0"
+fi
+EOF
+cat > "$T/bin/opkg" <<'EOF'
+#!/bin/sh
+if [ "$1" = status ]; then
+	printf 'Package: %s\\nVersion: 2.3.4-1\\nStatus: install user installed\\n' "$2"
+fi
+EOF
+chmod +x "$T/bin/apk" "$T/bin/opkg"
+
 export PATH="$T/bin"
 export NF_SYS_ROOT="$T/root"
 export NF_SYS_OVERLAY="$T/root"
@@ -88,5 +103,25 @@ printf "TG=0\nTG_ROUTE_MODE=\n" > "$T/root/etc/nightfall-monitor.conf"
 	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
 	if (by["telegram-user"].status !== "not_applicable" || by["user-create"].status !== "not_applicable") process.exit(1);
 ' "$T/disabled.json"
+
+# APK systems must be detected first and report package/version metadata.
+printf "TG=1\\nTG_ROUTE_MODE=vpn\\n" > "$T/root/etc/nightfall-monitor.conf"
+"$SHELL_BIN" "$SCRIPT" report > "$T/apk.json"
+"$NODE" -e '
+	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
+	if (d.platform.package_manager !== "apk") process.exit(1);
+	if (by.curl.package !== "curl" || by.curl.version !== "curl-1.2-r0") process.exit(2);
+' "$T/apk.json"
+
+# OPKG-only systems must be detected and use opkg status for installed versions.
+rm -f "$T/bin/apk"
+"$SHELL_BIN" "$SCRIPT" report > "$T/opkg.json"
+"$NODE" -e '
+	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
+	if (d.platform.package_manager !== "opkg") process.exit(1);
+	if (by.curl.package !== "curl" || by.curl.version !== "2.3.4-1") process.exit(2);
+' "$T/opkg.json"
 
 echo "System readiness audit tests passed"
