@@ -73,13 +73,16 @@ su_works() {
 
 install_missing_packages() {
 	need=
+	detect_manager
 	if ! has_cmd curl; then need="$need curl"; fi
 	if [ "$VPN_REQUIRED" = 1 ]; then
 		if ! has_cmd useradd && ! has_cmd adduser && ! busybox_adduser; then need="$need shadow-useradd"; fi
 		if ! has_cmd su; then need="$need shadow-su"; fi
 		if ! has_cmd chown; then need="$need coreutils-chown"; fi
-		if ! has_cmd ip; then need="$need ip-full"; fi
-		if ! has_cmd nft; then need="$need nftables"; fi
+		if ! has_cmd ip; then need="$need ip-full"
+		elif [ "$PKG_MANAGER" != none ] && ! installed ip-full; then need="$need ip-full"; fi
+		if ! has_cmd nft; then need="$need nftables"
+		elif [ "$PKG_MANAGER" != none ] && ! installed nftables; then need="$need nftables"; fi
 	fi
 	install_packages "$need" || return 1
 	# Verify command availability after installation.
