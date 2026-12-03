@@ -64,6 +64,24 @@ printf 'TG="1"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
 "$SCRIPT" ensure
 "$SCRIPT" ensure
 [ "$(wc -l < "$DB" | tr -d ' ')" = 1 ] || { echo "FAIL: user creation was not idempotent"; exit 1; }
+grep -q '^shadow-useradd { echo "FAIL: unexpected user record"; exit 1; }
+
+# An existing privileged/conflicting account must not be rewritten.
+printf 'nightfall-tg:0\n' > "$DB"
+if "$SCRIPT" ensure >/dev/null 2>&1; then
+	echo "FAIL: accepted UID 0"
+	exit 1
+fi
+[ "$(cat "$DB")" = "nightfall-tg:0" ] || { echo "FAIL: modified conflicting account"; exit 1; }
+
+# Disabled Telegram is a no-op.
+printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
+: > "$DB"
+"$SCRIPT" ensure
+[ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
+
+echo "Telegram provisioning tests: PASS"
+ "$NF_TEST_PACKAGES" || { echo "FAIL: missing useradd package was not installed"; exit 1; }
 [ "$(cat "$DB")" = "nightfall-tg:1201" ] || { echo "FAIL: unexpected user record"; exit 1; }
 
 # An existing privileged/conflicting account must not be rewritten.
