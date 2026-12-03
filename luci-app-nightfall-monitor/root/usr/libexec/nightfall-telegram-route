@@ -89,9 +89,16 @@ write_state() {
 }
 prepare_user() {
 	if ! id "$USER_NAME" >/dev/null 2>&1; then
-		command -v adduser >/dev/null 2>&1 || { ERR="adduser не найден"; return 1; }
-		adduser -S -D -H -s /bin/sh "$USER_NAME" >/dev/null 2>&1 ||
-			{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать пользователя Telegram"; return 1; }; }
+		if command -v useradd >/dev/null 2>&1; then
+			useradd -r -M -d /nonexistent -s /bin/sh -U "$USER_NAME" >/dev/null 2>&1 ||
+				{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать пользователя Telegram через useradd"; return 1; }; }
+		elif command -v adduser >/dev/null 2>&1; then
+			adduser -S -D -H -s /bin/sh "$USER_NAME" >/dev/null 2>&1 ||
+				{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать пользователя Telegram через adduser"; return 1; }; }
+		else
+			ERR="Не найдены useradd и adduser. Установите пакет shadow-useradd или доступный для вашей сборки аналог."
+			return 1
+		fi
 	fi
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
 	num "$UID_TG" && [ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] ||
