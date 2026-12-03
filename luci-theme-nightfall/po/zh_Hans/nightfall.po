@@ -1372,7 +1372,7 @@ msgid "Облака и хранилища"
 msgstr "云存储"
 
 msgid "Обновить"
-msgstr "刷新"
+msgstr "更新"
 
 msgid "Обновление Nightfall"
 msgstr "Nightfall 更新"
