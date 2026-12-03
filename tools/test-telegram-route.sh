@@ -270,7 +270,7 @@ ok "Steer route marks sockets, permits only marked local DNAT and keeps both fai
 provision_calls_before=$(grep -c '^ensure
 out=$("$H" apply) || bad "idempotent Steer apply failed: $out"
 case "$out" in *'"reused":true'*) ;; *) bad "same Steer route was not reused: $out" ;; esac
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -eq "$provision_calls_before" ] ||
 	bad "steady-state route apply invoked Telegram provisioner again"
 ok "verified active Steer route is reused after read-only prerequisite check"
@@ -286,9 +286,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -397,9 +397,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -508,9 +508,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -626,9 +626,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -737,9 +737,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -848,9 +848,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -965,7 +965,7 @@ ok "Steer route status confirms device with symbolic table alias"
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
 provision_calls_before=$(grep -c '^ensure
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1074,9 +1074,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1185,9 +1185,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1395,9 +1395,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1506,9 +1506,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1716,7 +1716,7 @@ ok "Steer route status confirms device with symbolic table alias"
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
 provision_calls_before=$(grep -c '^ensure
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -1825,9 +1825,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -2035,9 +2035,9 @@ ok "Steer route status confirms device with symbolic table alias"
 # Switching between Steer outputs must replace only Nightfall's Telegram
 # selector/guard while leaving both Steer-owned routing tables untouched.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
-provision_calls_before=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_before=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
@@ -2245,7 +2245,7 @@ ok "Steer route status confirms device with symbolic table alias"
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm_vpn2\n' > "$T/conf"
 provision_calls_before=$(grep -c '^ensure
 out=$("$H" apply) || bad "switch to proven zm_vpn2 failed: $out"
-provision_calls_after=$(wc -l < "$NF_TG_TEST_PROVISION_LOG")
+provision_calls_after=$(awk '$0 == "ensure" { n++ } END { print n + 0 }' "$NF_TG_TEST_PROVISION_LOG")
 [ "$provision_calls_after" -gt "$provision_calls_before" ] ||
 	bad "changing the selected VPN output did not run provisioning/recovery"
 case "$out" in *'"ok":true'*'"source":"steer"'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 switch resolved to an unexpected route: $out" ;; esac
