@@ -151,7 +151,7 @@ if [ "$TG_REQUIRED" = 1 ]; then
 	elif has_cmd busybox && busybox --list 2>/dev/null | grep -qx adduser; then
 		add_check user-create security ok "Создание системного пользователя" "Доступен applet BusyBox adduser" true
 	else
-		add_check user-create security missing "Создание системного пользователя" "Нет useradd/adduser. Для OpenWrt 25.12 предусмотрен пакет shadow-useradd." true
+		add_check user-create security missing "Создание системного пользователя" "Нет useradd/adduser. Общий механизм проверит наличие shadow-useradd в подключённых репозиториях и установит его, если пакет доступен." true
 	fi
 else
 	add_check user-create security not_applicable "Создание системного пользователя" "Не требуется: Telegram VPN-маршрутизация не включена." false
