@@ -17,7 +17,7 @@ start_service() {
 	TG_READY=1
 	if [ "$(cfg TG)" = 1 ]; then
 		if [ ! -f /usr/libexec/nightfall-tg-provision ] ||
-		   ! sh /usr/libexec/nightfall-tg-provision ensure >/dev/null 2>&1; then
+		   ! sh /usr/libexec/nightfall-tg-provision check >/dev/null 2>&1; then
 			TG_READY=0
 			logger -t nightfall-tg "Telegram start skipped: dependency/account provisioning failed; see System Readiness diagnostics"
 		fi
