@@ -206,6 +206,20 @@ if [ "$TG_REQUIRED" = 1 ] && id nightfall-tg >/dev/null 2>&1; then
 	add_check telegram-account security "$account_status" "Права и домашний каталог nightfall-tg" "$account_detail" true
 fi
 
+# Reuse the shared provisioner's read-only mode so package metadata and runtime
+# account checks stay aligned with the automatic ensure path.
+PROVISION="$SYS_ROOT/usr/libexec/nightfall-tg-provision"
+if [ "$TG_ENABLED" = 1 ] && [ -f "$PROVISION" ]; then
+	provision_json=$(NF_CONF="$CONF" NF_PASSWD_FILE="$SYS_ROOT/etc/passwd" NF_ID_BIN="$ID_BIN" sh "$PROVISION" check 2>/dev/null || :)
+	if printf '%s' "$provision_json" | grep -q '"ok":true'; then
+		add_check telegram-provisioning telegram ok "Готовность Telegram к автоматическому восстановлению" "Зависимости, пакетные требования и системная учётная запись проверены" true
+	else
+		provision_error=$(printf '%s' "$provision_json" | sed -n 's/.*"error":"\\([^"]*\\)".*/\\1/p')
+		[ -n "$provision_error" ] || provision_error="Общий механизм подготовки Telegram не подтвердил готовность"
+		add_check telegram-provisioning telegram fail "Готовность Telegram к автоматическому восстановлению" "$provision_error" true
+	fi
+fi
+
 service_json=$(ubus call service list '{"name":"nightfall-collector"}' 2>/dev/null || :)
 if printf '%s' "$service_json" | grep -Eq '"running"[[:space:]]*:[[:space:]]*true'; then collector_ubus=ok; else collector_ubus=fail; fi
 add_check collector-ubus services "$collector_ubus" "procd / ubus: nightfall-collector" "$([ "$collector_ubus" = ok ] && echo 'procd сообщает о работающем экземпляре' || echo 'ubus не подтверждает работающий экземпляр')" true
