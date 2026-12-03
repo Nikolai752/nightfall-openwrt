@@ -115,25 +115,26 @@ checks() {   # проверки настроек: [уровень bad|warn|ok, �
 		if [ -z "$h" ]; then add bad "Пароль root не задан: зайти в роутер может любой из вашей сети."
 		else add ok "Пароль root задан."; fi
 	fi
-	# шифрование Wi-Fi
-	$UCI -q show wireless 2>/dev/null | awk -F"[.=]" '
-		/=wifi-iface$/ { r[$2] = 1 }
-		{ line = $0; sub(/^[^=]*=/, "", line); gsub(/\047/, "", line); k = $0; sub(/=.*/, "", k); n = split(k, p, "."); if (n == 3) v[p[2] SUBSEP p[3]] = line }
-		END { for (s in r) {
-			if (v[s SUBSEP "disabled"] == "1" || (v[s SUBSEP "mode"] != "" && v[s SUBSEP "mode"] != "ap")) continue
-			e = v[s SUBSEP "encryption"]; nm = v[s SUBSEP "ssid"]; if (nm == "") nm = s
-			print nm "\t" e } }' | while IFS="$(printf '\t')" read -r nm enc; do
-		case "$enc" in
-		''|none) echo "bad|Сеть «$nm» без пароля: подключиться может любой." ;;
-		wep*) echo "bad|Сеть «$nm» использует WEP: он взламывается за минуты, включите WPA2 или WPA3." ;;
-		psk|psk+*|psk-mixed*|wpa|wpa+*|*tkip*) echo "warn|Сеть «$nm» допускает устаревшее шифрование ($enc): оставьте WPA2 (psk2+ccmp) или WPA3 (sae)." ;;
-		*) echo "ok|Сеть «$nm»: шифрование $enc." ;;
-		esac
-	done > "$DIR/.chk.$$" 2>/dev/null
-	if [ -s "$DIR/.chk.$$" ]; then
-		while IFS='|' read -r lv tx; do add "$lv" "$tx"; done < "$DIR/.chk.$$"
-	fi
-	rm -f "$DIR/.chk.$$" 2>/dev/null
+	# шифрование Wi-Fi. Собираем findings в command substitution, не создавая временных файлов.
+	wifi_findings=$(
+		$UCI -q show wireless 2>/dev/null | awk -F"[.=]" '
+			/=wifi-iface$/ { r[$2] = 1 }
+			{ line = $0; sub(/^[^=]*=/, "", line); gsub(/\047/, "", line); k = $0; sub(/=.*/, "", k); n = split(k, p, "."); if (n == 3) v[p[2] SUBSEP p[3]] = line }
+			END { for (s in r) {
+				if (v[s SUBSEP "disabled"] == "1" || (v[s SUBSEP "mode"] != "" && v[s SUBSEP "mode"] != "ap")) continue
+				e = v[s SUBSEP "encryption"]; nm = v[s SUBSEP "ssid"]; if (nm == "") nm = s
+				print nm "\t" e } }' | while IFS="$(printf '\t')" read -r nm enc; do
+			case "$enc" in
+			''|none) echo "bad|Сеть «$nm» без пароля: подключиться может любой." ;;
+			wep*) echo "bad|Сеть «$nm» использует WEP: он взламывается за минуты, включите WPA2 или WPA3." ;;
+			psk|psk+*|psk-mixed*|wpa|wpa+*|*tkip*) echo "warn|Сеть «$nm» допускает устаревшее шифрование ($enc): оставьте WPA2 (psk2+ccmp) или WPA3 (sae)." ;;
+			*) echo "ok|Сеть «$nm»: шифрование $enc." ;;
+			esac
+		done
+	)
+	while IFS='|' read -r lv tx; do [ -n "$lv" ] && add "$lv" "$tx"; done <<EOF
+$wifi_findings
+EOF
 	# Dropbear: PasswordAuth управляет парольной аутентификацией в целом,
 	# RootPasswordAuth отдельно запрещает парольный вход root (-g).
 	# Для root парольный вход возможен, только если оба параметра включены.
@@ -215,7 +216,6 @@ summary)
 	ports
 	printf ',"fw":'
 	forwards
-	mkdir -p "$DIR" 2>/dev/null
 	printf ',"checks":'
 	checks
 	printf '}\n' ;;
