@@ -88,21 +88,15 @@ write_state() {
 		mv "$STATE.tmp" "$STATE"
 }
 prepare_user() {
-	if ! id "$USER_NAME" >/dev/null 2>&1; then
-		# OpenWrt images do not always enable BusyBox adduser. Prefer the
-		# explicit shadow-useradd dependency; keep adduser as a compatibility
-		# fallback for systems that already provide the BusyBox applet.
-		if command -v useradd >/dev/null 2>&1; then
-			useradd -r -M -d /nonexistent -s /bin/sh -U "$USER_NAME" >/dev/null 2>&1 ||
-				{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать системного пользователя Telegram (useradd завершился с ошибкой)"; return 1; }; }
-		elif command -v adduser >/dev/null 2>&1; then
-			adduser -S -D -H -s /bin/sh "$USER_NAME" >/dev/null 2>&1 ||
-				{ id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не удалось создать системного пользователя Telegram (adduser завершился с ошибкой)"; return 1; }; }
-		else
-			ERR="Не найдены useradd и adduser. Установите пакет shadow-useradd или восстановите BusyBox adduser"
+	PROVISION_BIN=${NF_TG_PROVISION_BIN:-/usr/libexec/nightfall-tg-provision}
+	if [ -x "$PROVISION_BIN" ]; then
+		PROVISION_ERROR=$("$PROVISION_BIN" ensure 2>&1) || {
+			ERR=$(printf '%s' "$PROVISION_ERROR" | tail -n 1)
+			[ -n "$ERR" ] || ERR="Не удалось подготовить системные компоненты Telegram"
 			return 1
-		fi
+		}
 	fi
+	id "$USER_NAME" >/dev/null 2>&1 || { ERR="Не создан системный пользователь Telegram"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
 	num "$UID_TG" && [ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] ||
 		{ ERR="Некорректный UID пользователя Telegram"; return 1; }
