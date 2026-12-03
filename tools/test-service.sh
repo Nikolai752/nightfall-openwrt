@@ -7,6 +7,7 @@ COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector
 BACKUP="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-backup"
 TGROUTE="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-telegram-route"
 TGPROVISION="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-tg-provision"
+MONITOR="$ROOT/luci-app-nightfall-monitor/htdocs/luci-static/resources/view/nightfall/monitor.js"
 TGCONFIG="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-config"
 TGACL="$ROOT/luci-app-nightfall-monitor/root/usr/share/rpcd/acl.d/luci-app-nightfall-monitor.json"
 UPDATE="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-update"
@@ -47,6 +48,9 @@ grep -Fq '/usr/libexec/nightfall-tg-provision ensure' "$INIT"
 grep -Fq 'install_packages "shadow-su"' "$TGPROVISION"
 grep -Fq 'apk add $need' "$TGPROVISION"
 grep -Fq 'opkg install $need' "$TGPROVISION"
+grep -Fq "fs.exec(SYS_PROVISION, [ 'ensure' ])" "$MONITOR"
+grep -Fq 'click: repairTelegram' "$MONITOR"
+grep -Fq 'confirm(_(' "$MONITOR"
 
 # Lite mode must lower collection frequency and disable the two optional collectors.
 grep -Fq 'if [ "$LITE" = 1 ]' "$COLLECTOR"
