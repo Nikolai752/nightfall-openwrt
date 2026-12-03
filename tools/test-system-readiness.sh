@@ -104,6 +104,11 @@ check_json "$T/existing.json" ok not_applicable
 	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
 	for (const id of ["collector-ubus","collector-process","telegram-account"]) if (!by[id] || by[id].status !== "ok") process.exit(1);
 ' "$T/existing.json"
+mkdir -p "$T/root/nonexistent"
+chmod 755 "$T/root/nonexistent"
+"$SHELL_BIN" "$SCRIPT" report > "$T/home-perms.json"
+"$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const x=d.checks.find(x=>x.id==="telegram-account"); if (!x || x.status!=="fail") process.exit(1);' "$T/home-perms.json"
+rm -rf "$T/root/nonexistent"
 export NF_TEST_SU_OK=0
 "$SHELL_BIN" "$SCRIPT" report > "$T/su-fail.json"
 "$NODE" -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")); const by=Object.fromEntries(d.checks.map(x=>[x.id,x])); if (by["telegram-account"].status!=="fail" || by["telegram-user"].status!=="ok") process.exit(1);' "$T/su-fail.json"
