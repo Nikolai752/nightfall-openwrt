@@ -3572,6 +3572,8 @@ return view.extend({
 		const sysDiagList = E('div', { class: 'nfm-evlist' });
 		const sysDiagBtn = E('button', { type: 'button', class: 'nfm-btn', click: runSystemCheck }, _('Проверить компоненты Nightfall'));
 		const sysDiagRepairBtn = E('button', { type: 'button', class: 'nfm-btn', hidden: true, click: repairTelegram }, _('Исправить Telegram'));
+		const sysDiagTestMsg = E('span', { class: 'nfm-note-s' });
+		const sysDiagTestBtn = E('button', { type: 'button', class: 'nfm-btn', click: () => tgRun('test').then(r => { if (r) { sysDiagTestMsg.textContent = r.ok ? _('Тестовое сообщение доставлено.') : _('Тест Telegram не пройден: ') + (r.error || _('нет ответа')); if (r.ok) runSystemCheck(); } }) }, _('Отправить тест Telegram'));
 		let sysDiagBusy = false;
 		let sysDiagLastData = null;
 		function renderSystemCheck(data) {
@@ -3657,7 +3659,7 @@ return view.extend({
 			}
 		}
 		const sysDiagBody = E('div', {}, [
-			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, sysDiagRepairBtn, E('span', { class: 'nfm-note-s' }, _('Обычная проверка не меняет настройки, маршруты и firewall. Отправка тестового сообщения Telegram выполняется отдельно.')) ]),
+			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, sysDiagRepairBtn, sysDiagTestBtn, sysDiagTestMsg, E('span', { class: 'nfm-note-s' }, _('Обычная проверка не меняет настройки, маршруты и firewall. Тест Telegram отправляет реальное сообщение по отдельной команде.')) ]),
 			sysDiagSummary, sysDiagMeta, sysDiagList
 		]);
 		const diagTab = E('div', { hidden: true }, [
