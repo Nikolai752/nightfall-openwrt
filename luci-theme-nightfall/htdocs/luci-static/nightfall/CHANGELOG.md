@@ -1,3 +1,20 @@
+## v1.30.11 · Улучшение сетевой диагностики
+
+- [Исправлено] **Долгие проверки маршрута**: «Маршрут» и «Потери по маршруту» выполняются в фоне, предотвращая тайм-ауты длительных LuCI RPC-запросов.
+- [Исправлено] **Вывод диагностики**: длинные результаты отображаются во внутренней прокручиваемой области и не выходят за границы панели.
+
+### English
+## v1.30.11 · Network diagnostics improvements
+
+- [Fixed] **Long-running route checks**: “Traceroute” and “Route loss” run as background tasks, preventing timeouts from long-running LuCI RPC requests.
+- [Fixed] **Diagnostic output**: long results stay in an internal scrollable area and no longer overflow the diagnostics panel.
+
+### 中文
+## v1.30.11 · 网络诊断改进
+
+- [修复] **长时间路由检查**：“路由跟踪”和“路由丢包”改为后台任务执行，避免耗时较长的 LuCI RPC 请求超时。
+- [修复] **诊断结果显示**：较长的结果显示在内部可滚动区域，不再溢出诊断面板。
+
 ## v1.30.10 · Исправления интерфейса и локализация
 
 - [Исправлено] **Мобильные уведомления**: баннер больше не перекрывает содержимое на узких экранах.
@@ -5,8 +22,6 @@
 - [Добавлено] **Китайская локализация Telegram/VPN**: переведены элементы управления, выбор VPN-выходов и сообщения об ошибках.
 - [Улучшено] **Окно «Что нового»**: добавлена китайская история изменений и автоматический выбор языка по настройкам LuCI.
 - [Благодарность] **@ntbowen**: за исправления мобильной вёрстки, локализацию Telegram/VPN и поддержку многоязычной истории изменений.
-- [Исправлено] **Долгие сетевые проверки маршрута**: «Маршрут» и «Потери по маршруту» выполняются в фоне, поэтому ожидание traceroute больше не упирается в тайм-аут одного LuCI RPC-запроса.
-- [Исправлено] **Вывод диагностики**: длинные результаты отображаются в ограниченной прокручиваемой области и не выходят за границы панели.
 
 ### English
 ## v1.30.10 · Interface fixes and localization
@@ -16,8 +31,6 @@
 - [Added] **Telegram/VPN Chinese localization**: translated controls, VPN exit selection, and error messages.
 - [Improved] **What's New dialog**: added Chinese release notes and automatic language selection based on LuCI settings.
 - [Thanks] **@ntbowen**: for the mobile layout fixes, Telegram/VPN localization, and multilingual release notes.
-- [Fixed] **Long route diagnostics**: “Traceroute” and “Route loss” run as background tasks, avoiding a single long LuCI RPC request timing out.
-- [Fixed] **Diagnostic output layout**: long results stay inside a bounded, scrollable output area instead of overflowing the diagnostics panel.
 
 ### 中文
 ## v1.30.10 · 界面修复与本地化
