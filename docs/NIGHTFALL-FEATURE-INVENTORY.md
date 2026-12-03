@@ -10,6 +10,21 @@ Branch: `feature/system-readiness` (PR #249). This inventory is based on the Nig
 - Active tests with side effects must be separate, explicit user actions and clearly identify the effect before execution.
 - UI output must redact credentials, tokens, chat identifiers, private device addresses, and raw command output.
 
+## Implementation status in PR #249
+
+The current checker implements read-only probes for the following areas:
+
+- Resource monitor, monitoring history, Wi-Fi client discovery, per-device traffic, application accounting/DNS-map presence, Telegram configuration/route status, and Nightfall journal read path.
+- Device blocking: reads device and group JSON; when devices are actively blocked, verifies the inet nightfall forward chain and that each active MAC appears in the live nft table. With no active blocks, reports that enforcement is not currently exercised rather than claiming it was tested.
+- Guest Wi-Fi timer: reads timer state and eligible AP candidates; validates stored deadlines against the current time and checks that referenced APs are still enabled in the read-only wireless UCI view. It never runs tick, on, or off.
+- DNS statistics: reads nightfall-dns top, validates the JSON/status and distinguishes a populated query log from an enabled but empty log.
+- Security center: validates the nightfall-sec summary data path and distinguishes security findings from a failed diagnostic.
+- Theme updater: validates installed version.json and the updater's local status; it deliberately does not call the network-fetching check command or start an update.
+- Backup integrity: inspects existing nightfall-backup-*.tar.gz archives with the backup utility's read-only list/manifest/checksum path. It never creates or restores an archive.
+
+The application/DNS-map probe currently checks the Nightfall apps status and history output plus whether DNS log/map data exists. Full map freshness, hostname-to-application matching and rule-precedence verification still require the dedicated deterministic DNS-map fixtures and remain a separate follow-up. Likewise, no live block/unblock, guest timer tick, update install, backup creation, or restore is run by the routine report.
+
+CI fixtures for the new checks cover populated, empty, malformed and failure states where applicable. Their workflow result is pending; these probes must not be treated as CI-verified until the current PR checks complete.
 ## Component inventory
 
 | Nightfall feature | Existing implementation / read-only evidence | Functional proof required | Side-effecting test (explicit only) |
