@@ -16,8 +16,8 @@ start_service() {
 	cfg() { sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" /etc/nightfall-monitor.conf 2>/dev/null | head -n 1; }
 	TG_READY=1
 	if [ "$(cfg TG)" = 1 ]; then
-		if [ ! -x /usr/libexec/nightfall-tg-provision ] ||
-		   ! /usr/libexec/nightfall-tg-provision ensure >/dev/null 2>&1; then
+		if [ ! -f /usr/libexec/nightfall-tg-provision ] ||
+		   ! sh /usr/libexec/nightfall-tg-provision ensure >/dev/null 2>&1; then
 			TG_READY=0
 			logger -t nightfall-tg "Telegram start skipped: dependency/account provisioning failed; see System Readiness diagnostics"
 		fi
