@@ -19,6 +19,11 @@ BLOCKBIN=${NF_BLOCKBIN:-/usr/libexec/nightfall-block}
 GUESTBIN=${NF_GUESTBIN:-/usr/libexec/nightfall-guest}
 DNSBIN=${NF_DNSBIN:-/usr/libexec/nightfall-dns}
 NFT=${NF_NFT:-nft}
+SECBIN=${NF_SECBIN:-/usr/libexec/nightfall-sec}
+UPDATEBIN=${NF_UPDATEBIN:-/usr/libexec/nightfall-update}
+BACKUPBIN=${NF_BACKUP_BIN:-/usr/libexec/nightfall-backup}
+VERSION_FILE=${NF_VERSION_FILE:-/www/luci-static/nightfall/version.json}
+BACKUP_SCAN_DIRS=${NF_BACKUP_SCAN_DIRS:-/mnt /tmp/nightfall-backups}
 TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
 
 cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n 1; }
@@ -255,6 +260,71 @@ else
 		add dns-statistics dns ok "Статистика DNS" "Журнал dnsmasq разбирается; найдено запросов: $dns_total." true
 	else
 		add dns-statistics dns warn "Статистика DNS" "Сбор включён, но в журнале пока нет DNS-запросов." true
+	fi
+fi
+
+
+# 12. Security center: validate the Nightfall summary data path; findings are not diagnostic failures.
+if [ ! -x "$SECBIN" ] || ! read_json "$tmp/security.json" "$SECBIN" summary; then
+	add security-center security fail "Центр безопасности Nightfall" "nightfall-sec summary не вернул корректный JSON." true
+elif [ "$(json_value "$tmp/security.json" '@.ok')" != true ] || ! num "$(json_value "$tmp/security.json" '@.now')" ||
+	[ -z "$(json_value "$tmp/security.json" '@.checks[0][0]')" ]; then
+	add security-center security fail "Центр безопасности Nightfall" "Сводка безопасности не содержит ожидаемые поля или проверочные результаты." true
+elif grep -q '"bad"' "$tmp/security.json"; then
+	add security-center security warn "Центр безопасности Nightfall" "Проверки безопасности выполнены; обнаружены замечания, требующие просмотра вкладки «Безопасность»." true
+elif grep -q '"warn"' "$tmp/security.json"; then
+	add security-center security warn "Центр безопасности Nightfall" "Сводка безопасности получена; часть проверок требует внимания." true
+else
+	add security-center security ok "Центр безопасности Nightfall" "Сводка безопасности сформирована; формат и результаты проверок подтверждены." true
+fi
+
+# 13. Theme updater: inspect installed version and current updater state only.
+# Do not call "check" (network fetch) or "start/run" from routine diagnostics.
+if [ ! -x "$UPDATEBIN" ]; then
+	add theme-updater updates fail "Обновление Nightfall" "nightfall-update недоступен." true
+elif ! has_file "$VERSION_FILE" || ! json_valid "$VERSION_FILE" ||
+	[ -z "$(json_value "$VERSION_FILE" '@.version')" ]; then
+	add theme-updater updates fail "Обновление Nightfall" "version.json отсутствует или не содержит корректную версию темы." true
+elif read_json "$tmp/update-status.json" "$UPDATEBIN" status; then
+	update_state=$(json_value "$tmp/update-status.json" '@.state')
+	update_pct=$(json_value "$tmp/update-status.json" '@.pct')
+	if [ -z "$update_state" ] || ! num "$update_pct" || [ "$update_pct" -gt 100 ]; then
+		add theme-updater updates fail "Обновление Nightfall" "Статус обновления имеет некорректный формат." true
+	elif [ "$update_state" = rollback_failed ]; then
+		add theme-updater updates fail "Обновление Nightfall" "Последняя операция обновления завершилась ошибкой отката; требуется ручная проверка." true
+	elif [ "$update_state" = error ] || [ "$update_state" = rolledback ] || { [ "$update_state" != idle ] && [ "$update_state" != done ]; }; then
+		add theme-updater updates warn "Обновление Nightfall" "Текущий или последний статус обновления: $update_state. Диагностика не запускает обновление и не меняет файлы." true
+	else
+		installed=$(json_value "$VERSION_FILE" '@.version')
+		add theme-updater updates ok "Обновление Nightfall" "Установленная версия $installed прочитана; статус updater: $update_state." true
+	fi
+else
+	add theme-updater updates fail "Обновление Nightfall" "nightfall-update status не вернул корректный JSON." true
+fi
+
+# 14. Backup integrity: inspect existing archives only. Never create or restore a backup here.
+if [ ! -x "$BACKUPBIN" ]; then
+	add backup-integrity backup fail "Резервные копии Nightfall" "nightfall-backup недоступен." true
+else
+	: > "$tmp/backup-files"
+	for backup_dir in $BACKUP_SCAN_DIRS; do
+		[ -d "$backup_dir" ] || continue
+		find "$backup_dir" -maxdepth 4 -type f -name 'nightfall-backup-*.tar.gz' -print 2>/dev/null >> "$tmp/backup-files"
+	done
+	if [ ! -s "$tmp/backup-files" ]; then
+		add backup-integrity backup warn "Резервные копии Nightfall" "Архивы Nightfall не найдены в проверяемых каталогах; создание копии не запускалось." true
+	else
+		backup_total=0; backup_bad=0
+		while IFS= read -r archive; do
+			[ -n "$archive" ] || continue
+			backup_total=$((backup_total + 1))
+			NF_TMP="$tmp/backup-tmp" "$BACKUPBIN" list "$archive" > "$tmp/backup-result" 2>&1 || backup_bad=$((backup_bad + 1))
+		done < "$tmp/backup-files"
+		if [ "$backup_bad" -gt 0 ]; then
+			add backup-integrity backup fail "Резервные копии Nightfall" "Проверено архивов: $backup_total; ошибок проверки структуры или контрольных сумм: $backup_bad." true
+		else
+			add backup-integrity backup ok "Резервные копии Nightfall" "Проверено архивов: $backup_total; структура и контрольные суммы подтверждены." true
+		fi
 	fi
 fi
 
