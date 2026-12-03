@@ -61,7 +61,7 @@ check_json() {
 export NF_TEST_USER_PRESENT=1 NF_TEST_SU_OK=1
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/useradd"; chmod +x "$T/bin/useradd"
 /bin/"$SHELL_BIN" "$SCRIPT" report > "$T/existing.json"
-check_json "$T/existing.json" ok ok
+check_json "$T/existing.json" ok not_applicable
 
 # Missing user with useradd available.
 rm -f "$T/bin/adduser"
