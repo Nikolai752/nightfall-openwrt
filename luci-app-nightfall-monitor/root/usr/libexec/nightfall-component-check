@@ -1,0 +1,190 @@
+#!/bin/sh
+# Functional readiness checks for Nightfall-owned components.
+# Read-only: no config writes, service restarts, package operations, route changes or Telegram messages.
+set -u
+
+DIR=${NF_DIR:-/tmp/nightfall}
+CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
+STATS=${NF_STATS:-/usr/libexec/nightfall-stats}
+HISTORY=${NF_HISTORY:-/usr/libexec/nightfall-history}
+APPSBIN=${NF_APPSBIN:-/usr/libexec/nightfall-apps}
+NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
+ROUTE=${NF_ROUTE:-/usr/libexec/nightfall-telegram-route}
+COLLECTOR=${NF_COLLECTOR:-/usr/libexec/nightfall-collector}
+PROC=${NF_PROC:-/proc}
+JSONFILTER=${NF_JSONFILTER:-jsonfilter}
+MAX_AGE=${NF_MAX_AGE:-180}
+TG_HEALTH_LOG=${NF_TG_HEALTH_LOG:-$DIR/tg.health}
+
+cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n 1; }
+has_file() { [ -f "$1" ] && [ -r "$1" ]; }
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
+json_value() { "$JSONFILTER" -i "$1" -e "$2" 2>/dev/null | sed -n '1p'; }
+json_valid() { [ -n "$(json_value "$1" '@')" ]; }
+fresh_file() {
+	[ -f "$1" ] || return 1
+	t=$(stat -c %Y "$1" 2>/dev/null) || return 1
+	now=$(date +%s)
+	num "$t" && [ $((now - t)) -ge 0 ] && [ $((now - t)) -le "$MAX_AGE" ]
+}
+proc_running() {
+	needle=$1
+	for f in "$PROC"/[0-9]*/cmdline; do
+		[ -r "$f" ] || continue
+		line=$(tr '\000' ' ' < "$f" 2>/dev/null || :)
+		case "$line" in *"$needle"*) return 0 ;; esac
+	done
+	return 1
+}
+clean() { printf '%s' "$1" | tr -d '"\\|' | tr '\n\r' '  ' | cut -c1-220; }
+
+checks=''
+count=0
+add() {
+	id=$1; category=$2; status=$3; title=$4; detail=$(clean "$5")
+	[ "$count" -eq 0 ] || checks="$checks,"
+	checks="$checks{\"id\":\"$id\",\"category\":\"$category\",\"status\":\"$status\",\"title\":\"$title\",\"detail\":\"$detail\",\"required\":$6}"
+	count=$((count + 1))
+}
+read_json() {
+	out=$1; shift
+	"$@" > "$out" 2>/dev/null
+	json_valid "$out"
+}
+tmp=${NF_TMP:-/tmp/nightfall-component-check.$$}
+umask 077
+mkdir -p "$tmp" 2>/dev/null || exit 1
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+# 1. Resource monitor: real stats JSON + collector process + fresh collector sample.
+if [ -x "$STATS" ] && read_json "$tmp/stats.json" "$STATS"; then
+	up=$(json_value "$tmp/stats.json" '@.up')
+	mem=$(json_value "$tmp/stats.json" '@.mem.total')
+	if num "$up" && num "$mem" && [ "$mem" -gt 0 ] && proc_running nightfall-collector && fresh_file "$DIR/hist.fine"; then
+		add resource-monitor monitoring ok "Монитор ресурсов" "Статистика JSON корректна; сборщик работает; последняя точка истории свежая." true
+	elif ! proc_running nightfall-collector; then
+		add resource-monitor monitoring fail "Монитор ресурсов" "Статистика доступна, но процесс сборщика Nightfall не найден." true
+	else
+		add resource-monitor monitoring warn "Монитор ресурсов" "Статистика доступна, но свежая корректная точка сборщика пока не подтверждена." true
+	fi
+else
+	add resource-monitor monitoring fail "Монитор ресурсов" "nightfall-stats не вернул корректный JSON с показателями." true
+fi
+
+# 2. History read path. Persistent write/read round-trip is covered by isolated CI tests.
+if [ -x "$HISTORY" ] && read_json "$tmp/history.json" "$HISTORY" series fine; then
+	rows=$(json_value "$tmp/history.json" '@.rows[0][0]')
+	if num "$rows" && [ "$rows" -gt 0 ] && fresh_file "$DIR/hist.fine"; then
+		add monitor-history monitoring ok "История мониторинга" "История читается через nightfall-history; найдена свежая запись." true
+	else
+		add monitor-history monitoring warn "История мониторинга" "Ответ истории корректен, но свежих записей пока нет." true
+	fi
+else
+	add monitor-history monitoring fail "История мониторинга" "nightfall-history series fine не вернул корректный JSON." true
+fi
+
+# 3. Wi-Fi clients: live association data and Nightfall's own collection health.
+if read_json "$tmp/wifi.json" "$HISTORY" wifi-check; then
+	collector=$(json_value "$tmp/wifi.json" '@.collector')
+	iwinfo=$(json_value "$tmp/wifi.json" '@.iwinfo')
+	lines=$(json_value "$tmp/wifi.json" '@.lines')
+	if [ "$iwinfo" = 1 ] && [ "$collector" = 1 ] && num "$lines"; then
+		add wifi-clients monitoring ok "Обнаружение Wi-Fi-клиентов" "Интерфейс Nightfall получил ответ iwinfo; сборщик активен; записей истории: $lines." true
+	elif [ "$iwinfo" = 1 ] && [ "$collector" = 1 ]; then
+		add wifi-clients monitoring warn "Обнаружение Wi-Fi-клиентов" "Радиоинтерфейсы доступны, но история клиентов пока не накоплена." false
+	else
+		add wifi-clients monitoring fail "Обнаружение Wi-Fi-клиентов" "Nightfall не подтвердил работу сборщика или получение данных ассоциации Wi-Fi." true
+	fi
+else
+	add wifi-clients monitoring fail "Обнаружение Wi-Fi-клиентов" "Команда wifi-check не вернула корректный ответ." true
+fi
+
+# 4. Per-device traffic: validate Nightfall's own JSON and fresh counters.
+if read_json "$tmp/devices.json" "$HISTORY" devices; then
+	ts=$(json_value "$tmp/devices.json" '@.ts')
+	if num "$ts" && [ "$ts" -gt 0 ] && [ "$(date +%s)" -ge "$ts" ] && [ $(( $(date +%s) - ts )) -le "$MAX_AGE" ]; then
+		add device-traffic traffic ok "Учёт трафика по устройствам" "Счётчики Nightfall доступны; возраст последнего обновления: $(( $(date +%s) - ts )) с." true
+	else
+		add device-traffic traffic warn "Учёт трафика по устройствам" "Ответ корректен, но счётчики отсутствуют или устарели." true
+	fi
+else
+	add device-traffic traffic fail "Учёт трафика по устройствам" "nightfall-history devices не вернул корректный JSON." true
+fi
+
+# 5. Application detection / DNS map. Disabled is not an error.
+APPS=$(cfg APPS)
+if [ "$APPS" != 1 ]; then
+	add app-detection traffic not_applicable "Определение приложений" "Учёт приложений отключён в настройках Nightfall." false
+elif read_json "$tmp/apps-status.json" "$APPSBIN" status && read_json "$tmp/apps.json" "$HISTORY" apps; then
+	dnslog=$(json_value "$tmp/apps-status.json" '@.dnslog')
+	dnsmap=$(json_value "$tmp/apps-status.json" '@.dnsmap')
+	if num "$dnslog" && num "$dnsmap" && [ "$dnslog" -gt 0 ] && [ "$dnsmap" -gt 0 ]; then
+		add app-detection traffic ok "Определение приложений" "DNS-журнал и карта адресов содержат данные; ответ истории приложений корректен." true
+	elif num "$dnslog" && [ "$dnslog" -gt 0 ]; then
+		add app-detection traffic warn "Определение приложений" "DNS-запросы записываются, но карта DNS ещё не сформирована." true
+	else
+		add app-detection traffic warn "Определение приложений" "Сбор включён, но DNS-журнал пока пуст." true
+	fi
+else
+	add app-detection traffic fail "Определение приложений" "Не удалось получить согласованные статусы DNS-карты и истории приложений." true
+fi
+
+# 6. Telegram notification. A real send is deliberately NOT part of report.
+TG=$(cfg TG)
+TOKEN=$(cfg TG_TOKEN)
+CHAT=$(cfg TG_CHAT)
+if [ "$TG" != 1 ]; then
+	add telegram-notification telegram not_applicable "Уведомления Telegram" "Уведомления отключены в настройках Nightfall." false
+elif [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+	add telegram-notification telegram fail "Уведомления Telegram" "Не заданы обязательные параметры уведомлений; секретные значения не выводятся." true
+elif [ -x "$NOTIFY" ]; then
+	add telegram-notification telegram warn "Уведомления Telegram" "Настройки заданы. Реальную отправку проверяйте отдельной кнопкой «Отправить тест»." true
+else
+	add telegram-notification telegram fail "Уведомления Telegram" "Механизм nightfall-notify отсутствует или недоступен." true
+fi
+
+# 7. Telegram route: inspect saved active route and last API health result; never apply/reconfigure.
+TG_MODE=$(cfg TG_ROUTE_MODE)
+TG_OUTPUT=$(cfg TG_ROUTE_OUTPUT)
+if [ "$TG" != 1 ] || { [ "$TG_MODE" != vpn ] && [ -z "$TG_OUTPUT" ]; }; then
+	add telegram-route telegram not_applicable "Маршрут Telegram" "Отдельная VPN-маршрутизация Telegram не включена." false
+elif [ ! -x "$ROUTE" ]; then
+	add telegram-route telegram fail "Маршрут Telegram" "Механизм проверки маршрута Nightfall недоступен." true
+else
+	if read_json "$tmp/route.json" "$ROUTE" status; then
+		active=$(json_value "$tmp/route.json" '@.active')
+		out=$(json_value "$tmp/route.json" '@.output')
+		if [ "$active" = true ] && [ "$out" = "$TG_OUTPUT" ]; then
+			add telegram-route telegram ok "Маршрут Telegram" "Активный маршрут совпадает с выбранным выходом $TG_OUTPUT; правила не изменялись." true
+		elif [ "$active" = true ]; then
+			add telegram-route telegram warn "Маршрут Telegram" "Активный выход отличается от сохранённого выбора; восстановление автоматически не запускалось." true
+		else
+			add telegram-route telegram fail "Маршрут Telegram" "Nightfall не подтвердил активный маршрут и защиту от утечки." true
+		fi
+	else
+		add telegram-route telegram fail "Маршрут Telegram" "Не удалось получить статус маршрута." true
+	fi
+fi
+
+# 8. Nightfall journal read path.
+JOURNAL=$(cfg JOURNAL)
+if [ "$JOURNAL" = 0 ]; then
+	add nightfall-journal journal not_applicable "Журнал Nightfall" "Журнал событий отключён настройкой Nightfall." false
+elif read_json "$tmp/journal.json" "$HISTORY" journal; then
+	add nightfall-journal journal ok "Журнал Nightfall" "nightfall-history journal вернул корректный JSON." true
+else
+	add nightfall-journal journal fail "Журнал Nightfall" "Журнал Nightfall не удалось прочитать в корректном формате." true
+fi
+
+# 9. Overall result is an aggregate, not a claim that unimplemented features passed.
+failed=0; warnings=0; passed=0; skipped=0
+for status in $(printf '%s\n' "$checks" | sed 's/},{/}\n{/g' | sed -n 's/.*"status":"\([^"]*\)".*/\1/p'); do
+	case "$status" in fail) failed=$((failed + 1)) ;; warn) warnings=$((warnings + 1)) ;; ok) passed=$((passed + 1)) ;; not_applicable) skipped=$((skipped + 1)) ;; esac
+done
+if [ "$failed" -gt 0 ]; then overall=fail
+elif [ "$warnings" -gt 0 ]; then overall=warn
+else overall=ok
+fi
+add overall nightfall "$overall" "Общее состояние компонентов Nightfall" "Успешно: $passed; предупреждения: $warnings; ошибки: $failed; отключено: $skipped. Это сводка перечисленных проверок, не заявление о покрытии всех функций темы." true
+
+printf '{"schema":1,"generated_at":%s,"summary":{"checks":%s},"checks":[%s]}\n' "$(date +%s)" "$count" "$checks"
