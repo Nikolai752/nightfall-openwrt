@@ -7,7 +7,7 @@ SHELL_BIN=$(command -v sh)
 SCRIPT="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-system-check"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/root/etc" "$T/bin"
+mkdir -p "$T/root/etc" "$T/root/usr/libexec" "$T/bin"
 
 cat > "$T/root/etc/openwrt_release" <<'EOF'
 DISTRIB_ID='OpenWrt'
@@ -73,6 +73,7 @@ chmod +x "$T/bin/apk" "$T/bin/opkg"
 
 export PATH="$T/bin"
 export NF_SYS_ROOT="$T/root"
+cp "$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-tg-provision" "$T/root/usr/libexec/nightfall-tg-provision"
 mkdir -p "$T/proc/101" "$T/root/bin"
 printf '/bin/sh\000/usr/libexec/nightfall-collector\000' > "$T/proc/101/cmdline"
 ln -s "$SHELL_BIN" "$T/root/bin/sh"
@@ -91,6 +92,7 @@ check_json() {
 		if (by.openwrt.status !== "ok" || by.architecture.status !== "ok" || by["package-manager"].status !== "ok") process.exit(2);
 		if (by["telegram-user"].status !== process.argv[2]) process.exit(3);
 		if (by["user-create"].status !== process.argv[3]) process.exit(4);
+		if (process.argv[4] && (!by["telegram-provisioning"] || by["telegram-provisioning"].status !== process.argv[4])) process.exit(6);
 	' "$1" "$2" "$3"
 }
 
@@ -98,7 +100,7 @@ check_json() {
 export NF_TEST_USER_PRESENT=1 NF_TEST_SU_OK=1
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/useradd"; chmod +x "$T/bin/useradd"
 "$SHELL_BIN" "$SCRIPT" report > "$T/existing.json"
-check_json "$T/existing.json" ok not_applicable
+check_json "$T/existing.json" ok not_applicable ok
 "$NODE" -e '
 	const fs=require("fs"), d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
 	const by=Object.fromEntries(d.checks.map(x=>[x.id,x]));
@@ -160,18 +162,18 @@ printf 'TG=1\nTG_ROUTE_MODE=vpn\n' > "$T/root/etc/nightfall-monitor.conf"
 rm -f "$T/bin/adduser"
 export NF_TEST_USER_PRESENT=0
 /bin/sh "$SCRIPT" report > "$T/useradd.json"
-check_json "$T/useradd.json" missing ok
+check_json "$T/useradd.json" missing ok fail
 
 # Missing user with only adduser available.
 rm -f "$T/bin/useradd"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/adduser"; chmod +x "$T/bin/adduser"
 "$SHELL_BIN" "$SCRIPT" report > "$T/adduser.json"
-check_json "$T/adduser.json" missing ok
+check_json "$T/adduser.json" missing ok fail
 
 # Missing user and no creation utility.
 rm -f "$T/bin/adduser"
 "$SHELL_BIN" "$SCRIPT" report > "$T/neither.json"
-check_json "$T/neither.json" missing missing
+check_json "$T/neither.json" missing missing fail
 
 # When Telegram VPN routing is disabled, its dedicated account is not a system blocker.
 printf "TG=0\nTG_ROUTE_MODE=\n" > "$T/root/etc/nightfall-monitor.conf"
