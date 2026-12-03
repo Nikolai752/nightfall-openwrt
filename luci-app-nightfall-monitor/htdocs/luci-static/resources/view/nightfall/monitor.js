@@ -1560,14 +1560,46 @@ return view.extend({
 			const l = diagLoad();
 			diagHistBox.replaceChildren(...(l.length ? l.map(x => E('div', { class: 'nfm-ev-i ' + (/❌|сильный/.test(x.out) ? 'crit' : /заметно/.test(x.out) ? 'warn' : 'info'), style: 'cursor:pointer', title: _('Показать результат'), click: () => { diagOut.textContent = trDiagOut(x.out); } }, [ E('i'), E('time', {}, fmtTs(x.t)), E('span', {}, DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag((x.out.split('\n').find(z => /[✅❌]|Вывод/.test(z)) || x.out.split('\n')[0]).slice(0, 90))) ])) : [ E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')) ]));
 		}
+		async function runDiagAsync(cmd, host) {
+			let taskId = '';
+			try {
+				const started = await fs.exec(DIAG, [ 'start', cmd, host ]);
+				taskId = String(started.stdout || '').trim();
+				if (!/^nfdiag\\.[A-Za-z0-9]+$/.test(taskId))
+					throw new Error(started.stderr || _('Не удалось запустить фоновую проверку'));
+				const startedAt = Date.now();
+				while (Date.now() - startedAt < 90000) {
+					await new Promise(resolve => window.setTimeout(resolve, 1000));
+					const state = await fs.exec(DIAG, [ 'status', taskId ]);
+					const status = String(state.stdout || '').trim();
+					if (status === 'done') {
+						const result = await fs.exec(DIAG, [ 'result', taskId ]);
+						const output = trDiagOut(((result.stdout || '') + (result.stderr || '')).trim()) || _('Нет ответа.');
+						diagOut.textContent = output;
+						diagSave(cmd, host, output);
+						return;
+					}
+					if (status !== 'running')
+						throw new Error(_('Фоновая проверка прервалась или задача исчезла'));
+				}
+				throw new Error(_('Проверка выполняется дольше ожидаемого. Повторите запрос позже.'));
+			}
+			finally {
+				if (taskId)
+					fs.exec(DIAG, [ 'cleanup', taskId ]).catch(() => {});
+			}
+		}
 		function runDiag(cmd) {
 			const h = (cmd === 'check' || cmd === 'bloat') ? cmd : diagHost.value.trim();
 			if (!/^[A-Za-z0-9._:-]{1,253}$/.test(h) || h[0] === '-') { diagOut.textContent = _('Введите адрес или имя узла: буквы, цифры, точка, дефис.'); return; }
 			if (diagBusy) return;
 			diagBusy = true; diagBox.classList.add('busy');
-			diagOut.textContent = ({ ping: _('Пинг ') + h + '…', trace: _('Маршрут до ') + h + _(' (до 30 секунд)…'), route: _('Измеряю потери по маршруту до ') + h + _(' (до 25 секунд)…'), bloat: _('Измеряю задержку без нагрузки и под нагрузкой (около 20 секунд)…'), dns: _('Запрос DNS ') + h + '…', check: _('Проверяю шлюз, интернет и DNS (до 20 секунд)…') })[cmd];
-			fs.exec(DIAG, (cmd === 'check' || cmd === 'bloat') ? [ cmd ] : [ cmd, h ]).then(r => { diagOut.textContent = trDiagOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа.'); diagSave(cmd, (cmd === 'check' || cmd === 'bloat') ? '' : h, diagOut.textContent); })
-				.catch(e => { const m = String((e && e.message) || e || ''); diagOut.textContent = _('Не удалось выполнить') + (m ? ' (' + m.slice(0, 120) + ')' : '') + '. ' + (/denied|permission|access/i.test(m) ? _('Выйдите из LuCI и войдите снова (нужны новые права).') : _('Скорее всего, команда не уложилась в лимит времени ответа роутера; попробуйте узел поближе.')); })
+			diagOut.textContent = ({ ping: _('Пинг ') + h + '…', trace: _('Маршрут до ') + h + _(' — проверка выполняется в фоне…'), route: _('Измеряю потери по маршруту до ') + h + _(' — проверка выполняется в фоне…'), bloat: _('Измеряю задержку без нагрузки и под нагрузкой (около 20 секунд)…'), dns: _('Запрос DNS ') + h + '…', check: _('Проверяю шлюз, интернет и DNS (до 20 секунд)…') })[cmd];
+			const task = cmd === 'trace' || cmd === 'route' ? runDiagAsync(cmd, h) : fs.exec(DIAG, (cmd === 'check' || cmd === 'bloat') ? [ cmd ] : [ cmd, h ]).then(r => {
+				const output = trDiagOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа.');
+				diagOut.textContent = output; diagSave(cmd, (cmd === 'check' || cmd === 'bloat') ? '' : h, output);
+			});
+			task.catch(e => { const m = String((e && e.message) || e || ''); diagOut.textContent = _('Не удалось выполнить') + (m ? ' (' + m.slice(0, 120) + ')' : '') + '. ' + (/denied|permission|access/i.test(m) ? _('Выйдите из LuCI и войдите снова (нужны новые права).') : _('Проверьте подключение и повторите запрос.')); })
 				.then(() => { diagBusy = false; diagBox.classList.remove('busy'); });
 		}
 		const diagBox = E('div', { class: 'nfm-diag' }, [
