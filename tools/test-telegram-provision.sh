@@ -55,6 +55,7 @@ cat > "$T/bin/apk" <<'SH'
 #!/bin/sh
 case "$1" in
 	update) echo apk-update >> "$NF_TEST_PACKAGES" ;;
+	info) grep -q "apk-add:.*$3" "$NF_TEST_PACKAGES" ;;
 	search) printf '%s-1.0-r0\n' "$3" ;;
 	add)
 		shift
@@ -119,6 +120,7 @@ cat > "$T/bin/opkg" <<'SH'
 #!/bin/sh
 case "$1" in
 	update) echo opkg-update >> "$NF_TEST_PACKAGES" ;;
+	status) grep -q "opkg-install:.*$2" "$NF_TEST_PACKAGES" && printf 'Status: install user installed\\n' ;;
 	list) for pkg in shadow-useradd shadow-su curl coreutils-chown ip-full nftables; do printf '%s - 1.0\n' "$pkg"; done ;;
 	install)
 		shift
