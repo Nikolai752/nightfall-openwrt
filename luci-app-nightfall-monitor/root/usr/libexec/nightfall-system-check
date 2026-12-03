@@ -1,0 +1,144 @@
+#!/bin/sh
+# Nightfall System Readiness: read-only audit of platform capabilities.
+# This command never installs packages, creates users, or changes router config.
+set -u
+
+cmd=${1:-report}
+[ "$cmd" = report ] || { echo "usage: nightfall-system-check report" >&2; exit 2; }
+
+json_escape() {
+	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/ /g; s/\r//g; s/\n/ /g'
+}
+
+first_line() {
+	{ "$@" 2>/dev/null || :; } | sed -n '1p'
+}
+
+has_cmd() { command -v "$1" >/dev/null 2>&1; }
+
+SYS_ROOT=${NF_SYS_ROOT:-}
+OS_RELEASE="$SYS_ROOT/etc/openwrt_release"
+DIST=""
+VERSION=""
+TARGET=""
+ARCH=""
+if [ -r "$OS_RELEASE" ]; then
+	DIST=$(sed -n "s/^DISTRIB_ID=['\"]\{0,1\}\([^'\" ]*\).*/\1/p" "$OS_RELEASE" | head -n1)
+	VERSION=$(sed -n "s/^DISTRIB_RELEASE=['\"]\{0,1\}\([^'\" ]*\).*/\1/p" "$OS_RELEASE" | head -n1)
+	TARGET=$(sed -n "s/^DISTRIB_TARGET=['\"]\{0,1\}\(.*\)['\"]$/\1/p" "$OS_RELEASE" | head -n1)
+fi
+ARCH=$(first_line uname -m)
+CONF="$SYS_ROOT/etc/nightfall-monitor.conf"
+cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n1; }
+TG_ENABLED=$(cfg TG)
+TG_ROUTE_MODE=$(cfg TG_ROUTE_MODE)
+TG_IFACE=$(cfg TG_IFACE)
+TG_REQUIRED=0
+[ "$TG_ENABLED" = 1 ] && { [ "$TG_ROUTE_MODE" = vpn ] || [ -n "$TG_IFACE" ]; } && TG_REQUIRED=1
+PKG=none
+if has_cmd apk; then PKG=apk; elif has_cmd opkg; then PKG=opkg; fi
+
+checks=""
+count=0
+add_check() {
+	id=$1; category=$2; status=$3; title=$4; detail=$5; required=$6
+	case "$required" in 1) required=true ;; 0) required=false ;; esac
+	[ "$count" -eq 0 ] || checks="$checks,"
+	checks="$checks{\"id\":\"$(json_escape "$id")\",\"category\":\"$(json_escape "$category")\",\"status\":\"$(json_escape "$status")\",\"title\":\"$(json_escape "$title")\",\"detail\":\"$(json_escape "$detail")\",\"required\":$required}"
+	count=$((count + 1))
+}
+
+check_command() {
+	name=$1; category=$2; title=$3; required=$4; package=$5
+	if has_cmd "$name"; then
+		add_check "$name" "$category" ok "$title" "Команда доступна: $(command -v "$name")" "$required"
+	elif [ "$name" = base64 ] && has_cmd busybox && busybox base64 </dev/null >/dev/null 2>&1; then
+		add_check "$name" "$category" ok "$title" "Доступен applet BusyBox base64" "$required"
+	else
+		detail="Команда не найдена"
+		[ -n "$package" ] && detail="$detail; пакет-кандидат: $package"
+		add_check "$name" "$category" missing "$title" "$detail" "$required"
+	fi
+}
+
+add_check openwrt platform "$([ -r "$OS_RELEASE" ] && echo ok || echo warn)" "OpenWrt" "${DIST:-Не определён} ${VERSION:-} ${TARGET:-}" true
+add_check architecture platform "$([ -n "$ARCH" ] && echo ok || echo warn)" "Архитектура" "${ARCH:-Не определена}" true
+add_check package-manager platform "$([ "$PKG" != none ] && echo ok || echo fail)" "Пакетный менеджер" "$PKG" true
+
+check_command ubus core "ubus — системный RPC" true ""
+check_command uci core "uci — конфигурация OpenWrt" true ""
+check_command ip network "iproute2 — сеть и маршрутизация" true "ip-full"
+check_command base64 core "Base64 — резервные копии и обмен данными" true "coreutils-base64"
+check_command tar storage "tar — резервное копирование" true ""
+check_command gzip storage "gzip — сжатие архивов" true ""
+check_command sha256sum update "SHA-256 — проверка целостности" true ""
+check_command usign update "usign — проверка подписи обновлений" true "usign"
+check_command curl network "curl — Telegram API и сетевые запросы" "$TG_ENABLED" "curl"
+check_command ping network "ping — проверка доступности" false "iputils-ping"
+check_command nslookup network "nslookup — DNS-диагностика" false "bind-host"
+check_command traceroute network "traceroute — маршрут" false "traceroute"
+check_command iwinfo wifi "iwinfo — сведения о Wi-Fi" false "iwinfo"
+check_command nft firewall "nftables — firewall" false "nftables"
+check_command conntrack traffic "conntrack — учёт соединений" false "conntrack"
+check_command etherwake wol "etherwake — Wake-on-LAN" false "etherwake"
+check_command chown security "chown — права файлов" "$TG_REQUIRED" "coreutils-chown"
+check_command jsonfilter core "jsonfilter — обработка конфигурации" false "jsonfilter"
+check_command blkid storage "blkid — определение накопителей" false "blkid"
+check_command timeout core "timeout — ограничение времени операций" false "coreutils-timeout"
+check_command bridge network "bridge — управление мостами" false "ip-full"
+check_command brctl network "brctl — совместимость мостов" false "bridge"
+check_command od storage "od — резервные копии и диагностика" false "coreutils-od"
+check_command setsid update "setsid — фоновое обновление" false "coreutils-setsid"
+check_command uclient-fetch update "uclient-fetch — загрузка файлов OpenWrt" false ""
+check_command wget update "wget — альтернативная загрузка" false "wget-ssl"
+check_command su security "su — запуск от системного пользователя" "$TG_REQUIRED" "shadow-su"
+
+if [ "$TG_REQUIRED" = 1 ]; then
+	if has_cmd useradd; then
+		add_check user-create security ok "Создание системного пользователя" "Доступен useradd: $(command -v useradd)" true
+	elif has_cmd adduser; then
+		add_check user-create security ok "Создание системного пользователя" "Доступен adduser: $(command -v adduser)" true
+	elif has_cmd busybox && busybox --list 2>/dev/null | grep -qx adduser; then
+		add_check user-create security ok "Создание системного пользователя" "Доступен applet BusyBox adduser" true
+	else
+		add_check user-create security missing "Создание системного пользователя" "Нет useradd/adduser. Для OpenWrt 25.12 проверьте доступность shadow-useradd; на других сборках набор пакетов может отличаться." true
+	fi
+else
+	add_check user-create security not_applicable "Создание системного пользователя" "Не требуется: Telegram VPN-маршрутизация не включена." false
+fi
+
+if [ "$TG_REQUIRED" != 1 ]; then
+	add_check telegram-user security not_applicable "Пользователь nightfall-tg" "Не требуется для текущего режима Telegram." false
+elif id nightfall-tg >/dev/null 2>&1; then
+	uid=$(id -u nightfall-tg 2>/dev/null)
+	gid=$(id -g nightfall-tg 2>/dev/null)
+	case "$uid:$gid" in
+		[1-9]*:[1-9]*)
+			if has_cmd su && su -s /bin/sh -c 'id -u' nightfall-tg >/dev/null 2>&1; then
+				add_check telegram-user security ok "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid; запуск от его имени работает" true
+			else
+				add_check telegram-user security fail "Пользователь nightfall-tg" "Найден; UID=$uid GID=$gid, но запуск через su не прошёл" true
+			fi
+			;;
+		*) add_check telegram-user security fail "Пользователь nightfall-tg" "Некорректный UID/GID: $uid/$gid" true ;;
+	esac
+else
+	add_check telegram-user security missing "Пользователь nightfall-tg" "Не найден. Автоматическое создание будет добавлено отдельным этапом после проверки доступных средств создания пользователей." true
+fi
+
+if [ -r "$CONF" ]; then
+	add_check config core ok "Конфигурация Nightfall" "nightfall-monitor.conf доступен для чтения" true
+else
+	add_check config core warn "Конфигурация Nightfall" "Файл nightfall-monitor.conf отсутствует или недоступен" true
+fi
+
+FREE_KB=$(df -k "${NF_SYS_OVERLAY:-/overlay}" 2>/dev/null | awk 'NR==2 {print $4}')
+case "$FREE_KB" in
+	''|*[!0-9]*) add_check storage free-space warn "Свободное место" "Не удалось определить свободное место в /overlay" false ;;
+	*) [ "$FREE_KB" -ge 20480 ] && st=ok || st=warn
+	   add_check storage free-space "$st" "Свободное место" "$((FREE_KB / 1024)) MiB свободно в /overlay" false ;;
+esac
+
+printf '{"schema":1,"generated_at":%s,"platform":{"distribution":"%s","version":"%s","target":"%s","architecture":"%s","package_manager":"%s"},"summary":{"checks":%s},"checks":[%s]}\n' \
+	"$(date +%s 2>/dev/null || echo 0)" \
+	"$(json_escape "$DIST")" "$(json_escape "$VERSION")" "$(json_escape "$TARGET")" "$(json_escape "$ARCH")" "$PKG" "$count" "$checks"
