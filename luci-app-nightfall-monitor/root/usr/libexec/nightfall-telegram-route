@@ -451,6 +451,11 @@ apply_interface() {
 # fail-closed guards without invoking the package/account provisioner.
 # Any mismatch falls through to ensure + the normal apply/recovery path.
 reuse_active_route() {
+	# Revalidate runtime prerequisites before trusting an already-active route.
+	# A missing su/curl/account must force the normal ensure/recovery path.
+	[ -f "$PROVISION" ] || return 1
+	check_result=$(sh "$PROVISION" check 2>/dev/null) || return 1
+	case "$check_result" in *'"ok":true'*) ;; *) return 1 ;; esac
 	current_uid=$(id -u "$USER_NAME" 2>/dev/null)
 	num "$current_uid" && [ "$current_uid" -gt 0 ] && [ "$current_uid" -lt 65534 ] || return 1
 	status_result=$(route_status 2>/dev/null) || return 1
