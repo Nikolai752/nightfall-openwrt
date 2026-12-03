@@ -15,6 +15,7 @@ first_line() {
 }
 
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
+num() { case "$1" in ""|*[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 
 SYS_ROOT=${NF_SYS_ROOT:-}
 OS_RELEASE="$SYS_ROOT/etc/openwrt_release"
@@ -66,6 +67,16 @@ add_check architecture platform "$([ -n "$ARCH" ] && echo ok || echo warn)" "А�
 add_check package-manager platform "$([ "$PKG" != none ] && echo ok || echo fail)" "Пакетный менеджер" "$PKG" true
 
 check_command ubus core "ubus — системный RPC" true ""
+check_command sh core "sh — выполнение системных сценариев" true ""
+check_command awk core "awk — обработка данных и статистики" true ""
+check_command sed core "sed — чтение конфигурации и журналов" true ""
+check_command grep core "grep — фильтрация системных данных" true ""
+check_command date core "date — временные метки и история" true ""
+check_command df storage "df — свободное место" true ""
+check_command find storage "find — поиск файлов и очистка" true ""
+check_command sort core "sort — сортировка статистики" true ""
+check_command tr core "tr — обработка текста" true ""
+check_command wc core "wc — подсчёт данных" true ""
 check_command uci core "uci — конфигурация OpenWrt" true ""
 check_command ip network "iproute2 — сеть и маршрутизация" true "ip-full"
 check_command base64 core "Base64 — резервные копии и обмен данными" true "coreutils-base64"
@@ -78,9 +89,14 @@ check_command ping network "ping — проверка доступности" fa
 check_command nslookup network "nslookup — DNS-диагностика" false "bind-host"
 check_command traceroute network "traceroute — маршрут" false "traceroute"
 check_command iwinfo wifi "iwinfo — сведения о Wi-Fi" false "iwinfo"
+check_command iw wifi "iw — сканирование Wi-Fi" false "iw"
 check_command nft firewall "nftables — firewall" false "nftables"
 check_command conntrack traffic "conntrack — учёт соединений" false "conntrack"
+check_command logread core "logread — системный журнал" true ""
+check_command ifstatus network "ifstatus — состояние интерфейсов" false ""
 check_command etherwake wol "etherwake — Wake-on-LAN" false "etherwake"
+check_command nc wol "nc — резервный способ Wake-on-LAN" false "netcat"
+check_command ucode wol "ucode — альтернативный Wake-on-LAN" false "ucode"
 check_command chown security "chown — права файлов" "$TG_REQUIRED" "coreutils-chown"
 check_command jsonfilter core "jsonfilter — обработка конфигурации" false "jsonfilter"
 check_command blkid storage "blkid — определение накопителей" false "blkid"
