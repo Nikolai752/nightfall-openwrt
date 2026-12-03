@@ -25,6 +25,7 @@ BACKUPBIN=${NF_BACKUP_BIN:-/usr/libexec/nightfall-backup}
 VERSION_FILE=${NF_VERSION_FILE:-/www/luci-static/nightfall/version.json}
 BACKUP_SCAN_DIRS=${NF_BACKUP_SCAN_DIRS:-/mnt /tmp/nightfall-backups}
 TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
+DNS_MAP=${NF_DNS_MAP:-$DIR/dns.map}
 
 cfg() { sed -n "s/^$1=\"\{0,1\}\([^\" #]*\).*/\1/p" "$CONF" 2>/dev/null | head -n 1; }
 has_file() { [ -f "$1" ] && [ -r "$1" ]; }
@@ -211,23 +212,42 @@ if [ ! -x "$BLOCKBIN" ]; then
 	add device-blocking devices fail "Блокировка устройств" "nightfall-block недоступен." true
 elif read_json "$tmp/block.json" "$BLOCKBIN" list && read_json "$tmp/groups.json" "$BLOCKBIN" groups &&
 	[ "$(json_value "$tmp/block.json" '@.ok')" = true ] && [ "$(json_value "$tmp/groups.json" '@.ok')" = true ]; then
-	active_macs=$(grep -o '"mac":"[^"]*"[^}]*"active":true' "$tmp/block.json" 2>/dev/null | sed 's/^"mac":"//; s/".*//')
-	active=$(printf '%s\n' "$active_macs" | grep -c . || true)
-	if [ "${active:-0}" -gt 0 ] 2>/dev/null; then
+	: > "$tmp/active-macs"
+	block_i=0
+	while [ "$block_i" -lt 256 ]; do
+		block_mac=$(json_value "$tmp/block.json" "@.devices[$block_i].mac")
+		[ -n "$block_mac" ] || break
+		block_active=$(json_value "$tmp/block.json" "@.devices[$block_i].active")
+		if [ "$block_active" = true ]; then
+			case "$block_mac" in
+				[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]:[0-9a-fA-F][0-9a-fA-F]) printf '%s\n' "$block_mac" >> "$tmp/active-macs" ;;
+				*) add device-blocking devices fail "Блокировка устройств" "В ответе Nightfall обнаружен некорректный MAC активной блокировки." true; block_i=256; break ;;
+			esac
+		fi
+		block_i=$((block_i + 1))
+	done
+	active=$(wc -l < "$tmp/active-macs" | tr -d ' ')
+	if [ "$active" -gt 0 ] 2>/dev/null; then
 		if "$NFT" list table inet nightfall > "$tmp/block.nft" 2>/dev/null &&
-			grep -q 'chain forward' "$tmp/block.nft"; then
+			grep -q 'chain forward' "$tmp/block.nft" &&
+			grep -Eq 'ether[[:space:]]+saddr[[:space:]]+@blocked[[:space:]]+counter[[:space:]]+drop' "$tmp/block.nft"; then
+			awk '
+				/set blocked[[:space:]]*\{/ { inside=1; next }
+				inside && /}/ { inside=0 }
+				inside { gsub(/[{},]/, " "); for (i=1; i<=NF; i++) print tolower($i) }
+			' "$tmp/block.nft" > "$tmp/blocked-elements"
 			block_missing=0
-			for mac in $active_macs; do grep -qi "$mac" "$tmp/block.nft" || block_missing=1; done
+			while IFS= read -r mac; do grep -Fxqi "$mac" "$tmp/blocked-elements" || block_missing=1; done < "$tmp/active-macs"
 			if [ "$block_missing" = 0 ]; then
-				add device-blocking devices ok "Блокировка устройств" "Список устройств и групп читается; активные MAC-адреса найдены в таблице nft Nightfall." true
+				add device-blocking devices ok "Блокировка устройств" "Все активные MAC найдены именно в set blocked; цепочка forward содержит правило ether saddr @blocked counter drop." true
 			else
-				add device-blocking devices fail "Блокировка устройств" "Не все активные блокировки из списка найдены в таблице nft inet nightfall." true
+				add device-blocking devices fail "Блокировка устройств" "Активные MAC не совпадают с элементами set blocked в таблице nft." true
 			fi
 		else
-			add device-blocking devices fail "Блокировка устройств" "Есть активные блокировки, но таблица nft inet nightfall или цепочка forward не подтверждена." true
+			add device-blocking devices fail "Блокировка устройств" "Не подтверждены таблица, цепочка forward и правило фактического drop через set blocked." true
 		fi
 	else
-		add device-blocking devices warn "Блокировка устройств" "Список устройств и групп читается; активных блокировок сейчас нет, фактическое применение правил не проверяется." true
+		add device-blocking devices warn "Блокировка устройств" "Список устройств и групп читается; активных блокировок нет, поэтому фактическое применение drop сейчас нельзя подтвердить." true
 	fi
 else
 	add device-blocking devices fail "Блокировка устройств" "nightfall-block list/groups вернул ошибку или некорректный JSON." true
@@ -245,7 +265,7 @@ elif read_json "$tmp/guest.json" "$GUESTBIN" status; then
 		add guest-wifi devices not_applicable "Гостевая сеть по таймеру" "Не обнаружено подходящих гостевых точек доступа для управления." false
 	elif awk -F'|' 'NF < 3 || $1 == "" || $2 == "" || $3 !~ /^[01]$/ { bad=1 } END { exit bad }' "$tmp/guest.cands"; then
 		guest_bad=0; guest_i=0
-		while [ "$guest_i" -lt 20 ]; do
+		while [ "$guest_i" -lt 256 ]; do
 			guest_id=$(json_value "$tmp/guest.json" "@.list[$guest_i][0]")
 			guest_until=$(json_value "$tmp/guest.json" "@.list[$guest_i][1]")
 			[ -n "$guest_id" ] || break
@@ -257,8 +277,10 @@ elif read_json "$tmp/guest.json" "$GUESTBIN" status; then
 		done
 		if [ "$guest_bad" = 1 ]; then
 			add guest-wifi devices fail "Гостевая сеть по таймеру" "Есть истёкший таймер или его сеть отсутствует/выключена в wireless UCI." true
+		elif [ "$guest_i" -eq 0 ]; then
+			add guest-wifi devices warn "Гостевая сеть по таймеру" "Гостевые точки доступа обнаружены, но активных таймеров выключения нет; работа автоматического выключения пока не подтверждена." true
 		else
-			add guest-wifi devices ok "Гостевая сеть по таймеру" "Статус таймера читается; кандидаты и сохранённые сроки выключения согласованы с wireless UCI." true
+			add guest-wifi devices ok "Гостевая сеть по таймеру" "Все сохранённые сроки выключения находятся в будущем и соответствуют включённым гостевым точкам доступа." true
 		fi
 	else
 		add guest-wifi devices fail "Гостевая сеть по таймеру" "Список гостевых точек доступа имеет некорректный формат." true
@@ -278,10 +300,28 @@ elif [ "$(json_value "$tmp/dns.json" '@.enabled')" != true ]; then
 	add dns-statistics dns warn "Статистика DNS" "Парсер доступен, но сбор DNS-запросов не подтверждён." true
 else
 	dns_total=$(json_value "$tmp/dns.json" '@.total')
-	if num "$dns_total" && [ "$dns_total" -gt 0 ]; then
-		add dns-statistics dns ok "Статистика DNS" "Журнал dnsmasq разбирается; найдено запросов: $dns_total." true
-	else
+	if ! num "$dns_total" || [ "$dns_total" -le 0 ]; then
 		add dns-statistics dns warn "Статистика DNS" "Сбор включён, но в журнале пока нет DNS-запросов." true
+	elif [ ! -r "$DNS_MAP" ] || [ ! -s "$DNS_MAP" ]; then
+		add dns-statistics dns warn "Статистика DNS" "DNS-запросы есть, но карта адресов отсутствует или пуста." true
+	else
+		dns_now=$(date +%s)
+		dns_rows=$(awk -F'|' -v now="$dns_now" '
+			NF != 4 || $1 == "" || $2 == "" || $3 !~ /^[0-9]+$/ || $4 == "" { bad=1; next }
+			$1 !~ /^[0-9a-fA-F:.]+$/ || $4 ~ /[|[:space:]]/ { bad=1; next }
+			$3 + 0 > now || now - ($3 + 0) > 21600 { stale++ ; next }
+			valid++
+			END { printf "%d %d %d\n", valid, stale, bad; if (bad) exit 1 }
+		' "$DNS_MAP" 2>/dev/null) || dns_rows="0 0 1"
+		set -- $dns_rows
+		dns_valid=${1:-0}; dns_stale=${2:-0}; dns_bad=${3:-1}
+		if [ "$dns_bad" -gt 0 ]; then
+			add dns-statistics dns fail "Статистика DNS" "В dns.map обнаружены строки с неверным форматом, адресом, приложением или hostname." true
+		elif [ "$dns_valid" -gt 0 ]; then
+			add dns-statistics dns ok "Статистика DNS" "Журнал содержит $dns_total запросов; в dns.map найдено актуальных соответствий: $dns_valid." true
+		else
+			add dns-statistics dns warn "Статистика DNS" "Карта DNS содержит только устаревшие соответствия (старше 6 часов): $dns_stale." true
+		fi
 	fi
 fi
 
@@ -351,7 +391,7 @@ else
 	fi
 fi
 
-# 9. Overall result is an aggregate, not a claim that unimplemented features passed.
+# 15. Overall result is an aggregate, not a claim that unimplemented features passed.
 if [ "$failed" -gt 0 ]; then overall=fail
 elif [ "$warnings" -gt 0 ]; then overall=warn
 else overall=ok
