@@ -17,7 +17,7 @@ EOF
 printf "TG=1\nTG_ROUTE_MODE=vpn\n" > "$T/root/etc/nightfall-monitor.conf"
 
 # Use host utilities for parsing/report generation, but isolate capability probes.
-for x in sh sed head awk df uname date grep rm chmod tr find sort cp mv mkdir basename ls ln; do
+for x in sh sed head awk df uname date grep rm chmod tr find sort cp mv mkdir basename ls ln cat; do
 	command -v "$x" >/dev/null 2>&1 && ln -s "$(command -v "$x")" "$T/bin/$x"
 done
 for x in uci ip base64 tar gzip sha256sum usign curl ping nslookup traceroute iwinfo nft conntrack etherwake chown apk; do
