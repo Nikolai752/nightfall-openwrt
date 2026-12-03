@@ -9,6 +9,7 @@ export PATH="$T/bin:/usr/bin:/bin"
 export NF_CONF="$T/etc/nightfall-monitor.conf"
 export NF_PASSWD_FILE="$T/etc/passwd"
 export NF_ID_BIN="$T/bin/id"
+export NF_TEST_BIN="$T/bin"
 export NF_TEST_USER="$T/user-present"
 export NF_TEST_PACKAGES="$T/packages.log"
 : > "$NF_TEST_PACKAGES"
@@ -58,20 +59,20 @@ case "$1" in
 		for pkg in "$@"; do case "$pkg" in shadow-useradd|shadow-su|curl|coreutils-chown|ip-full|nftables) make_tools=1 ;; esac; done
 		if [ "$make_tools" = 1 ]; then
 			for tool in curl chown ip nft su; do
-				cat > "$PATH/$tool" <<'TOOL'
+				cat > "$NF_TEST_BIN/$tool" <<'TOOL'
 #!/bin/sh
 [ -f "$NF_TEST_USER" ] || exit 1
 [ "$(basename "$0")" = su ] && echo 1234
 exit 0
 TOOL
-				chmod +x "$PATH/$tool"
+				chmod +x "$NF_TEST_BIN/$tool"
 			done
-			cat > "$PATH/useradd" <<'USERADD'
+			cat > "$NF_TEST_BIN/useradd" <<'USERADD'
 #!/bin/sh
 printf 'nightfall-tg:x:1234:1234:Nightfall Telegram:/nonexistent:/bin/sh\n' >> "$NF_PASSWD_FILE"
 : > "$NF_TEST_USER"
 USERADD
-			chmod +x "$PATH/useradd"
+			chmod +x "$NF_TEST_BIN/useradd"
 		fi ;;
 	*) exit 2 ;;
 esac
@@ -114,25 +115,25 @@ cat > "$T/bin/opkg" <<'SH'
 #!/bin/sh
 case "$1" in
 	update) echo opkg-update >> "$NF_TEST_PACKAGES" ;;
-	list) printf '%s - 1.0\n' "$2" ;;
+	list) for pkg in shadow-useradd shadow-su curl coreutils-chown ip-full nftables; do printf '%s - 1.0\n' "$pkg"; done ;;
 	install)
 		shift
 		printf 'opkg-install:%s\n' "$*" >> "$NF_TEST_PACKAGES"
 		for tool in curl chown ip nft su; do
-			cat > "$PATH/$tool" <<'TOOL'
+			cat > "$NF_TEST_BIN/$tool" <<'TOOL'
 #!/bin/sh
 [ -f "$NF_TEST_USER" ] || exit 1
 [ "$(basename "$0")" = su ] && echo 1234
 exit 0
 TOOL
-			chmod +x "$PATH/$tool"
+			chmod +x "$NF_TEST_BIN/$tool"
 		done
-		cat > "$PATH/useradd" <<'USERADD'
+		cat > "$NF_TEST_BIN/useradd" <<'USERADD'
 #!/bin/sh
 printf 'nightfall-tg:x:1234:1234:Nightfall Telegram:/nonexistent:/bin/sh\n' >> "$NF_PASSWD_FILE"
 : > "$NF_TEST_USER"
 USERADD
-		chmod +x "$PATH/useradd" ;;
+		chmod +x "$NF_TEST_BIN/useradd" ;;
 	*) exit 2 ;;
 esac
 SH
