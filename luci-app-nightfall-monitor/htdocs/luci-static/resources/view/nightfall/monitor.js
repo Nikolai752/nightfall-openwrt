@@ -3565,12 +3565,12 @@ return view.extend({
 			E('div', { class: 'nfm-grid' }, [ card([ _('Журнал роутера'), E('span', { class: 'nfm-spacer' }), rlSvc, rlQ ], E('div', {}, [ rlChips, rlSummary, rlDiag, rlTools, rlBox, rlMore ])) ])
 		]);
 		/* ---- системная готовность Nightfall: read-only аудит компонентов ---- */
-		const SYS_DIAG = '/usr/libexec/nightfall-system-check';
+		const SYS_DIAG = '/usr/libexec/nightfall-component-check';
 		const SYS_PROVISION = '/usr/libexec/nightfall-tg-provision';
-		const sysDiagSummary = E('div', { class: 'nfm-hint' }, _('Нажмите «Проверить систему», чтобы проверить зависимости и готовность функций Nightfall.'));
+		const sysDiagSummary = E('div', { class: 'nfm-hint' }, _('Нажмите «Проверить компоненты Nightfall», чтобы проверить реальные данные и работу функций темы.'));
 		const sysDiagMeta = E('div', { class: 'nfm-note-s' });
 		const sysDiagList = E('div', { class: 'nfm-evlist' });
-		const sysDiagBtn = E('button', { type: 'button', class: 'nfm-btn', click: runSystemCheck }, _('Проверить систему'));
+		const sysDiagBtn = E('button', { type: 'button', class: 'nfm-btn', click: runSystemCheck }, _('Проверить компоненты Nightfall'));
 		const sysDiagRepairBtn = E('button', { type: 'button', class: 'nfm-btn', hidden: true, click: repairTelegram }, _('Исправить Telegram'));
 		let sysDiagBusy = false;
 		let sysDiagLastData = null;
@@ -3589,8 +3589,8 @@ return view.extend({
 			sysDiagSummary.className = 'nfm-hint sec-' + level;
 			sysDiagSummary.textContent = _('Проверок: %s · успешно: %s · отсутствует: %s · предупреждения: %s · ошибки: %s').format(applicable.length, ok, missing, warnings, failed);
 			const p = data.platform || {};
-			sysDiagMeta.textContent = [p.distribution, p.version, p.target, p.architecture, _('Пакетный менеджер: ') + (p.package_manager || '—')].filter(Boolean).join(' · ');
-			const labels = { platform: _('Платформа'), services: _('Службы и процессы'), core: _('Базовые компоненты'), network: _('Сеть'), wifi: _('Wi-Fi'), firewall: _('Firewall'), traffic: _('Учёт трафика'), storage: _('Хранилище'), update: _('Обновления'), security: _('Пользователи и права'), telegram: _('Telegram'), wol: _('Wake-on-LAN'), config: _('Конфигурация') };
+			sysDiagMeta.textContent = data.generated_at ? _('Последняя проверка: ') + fmtTs(data.generated_at) : _('Функциональные проверки Nightfall');
+			const labels = { monitoring: _('Мониторинг и история'), traffic: _('Трафик и приложения'), telegram: _('Telegram'), journal: _('Журнал Nightfall'), nightfall: _('Общее состояние Nightfall') };
 			const icons = { ok: '✓', warn: '!', missing: '–', fail: '×', not_applicable: '·' };
 			const names = { ok: _('Готово'), warn: _('Внимание'), missing: _('Не найдено'), fail: _('Ошибка'), not_applicable: _('Не требуется') };
 			const groups = {};
@@ -3606,7 +3606,7 @@ return view.extend({
 		async function runSystemCheck() {
 			if (sysDiagBusy) return;
 			sysDiagBusy = true; sysDiagBtn.disabled = true; sysDiagBtn.textContent = _('Проверяю…');
-			sysDiagSummary.textContent = _('Собираю сведения о системе и проверяю компоненты…');
+			sysDiagSummary.textContent = _('Проверяю компоненты Nightfall и свежесть их данных…');
 			sysDiagLastData = null;
 			try {
 				const r = await fs.exec(SYS_DIAG, [ 'report' ]);
@@ -3616,7 +3616,7 @@ return view.extend({
 			}
 			catch (e) {
 				sysDiagSummary.className = 'nfm-hint sec-bad';
-				sysDiagSummary.textContent = _('Не удалось выполнить системную проверку: ') + String(e && e.message || e || '').slice(0, 240);
+				sysDiagSummary.textContent = _('Не удалось выполнить диагностику компонентов Nightfall: ') + String(e && e.message || e || '').slice(0, 240);
 			}
 			finally {
 				sysDiagBusy = false; sysDiagBtn.disabled = false; sysDiagBtn.textContent = _('Повторить проверку');
@@ -3657,11 +3657,11 @@ return view.extend({
 			}
 		}
 		const sysDiagBody = E('div', {}, [
-			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, sysDiagRepairBtn, E('span', { class: 'nfm-note-s' }, _('Проверка только читает состояние. Исправление устанавливает необходимые пакеты и готовит пользователя Telegram, не меняя сеть.')) ]),
+			E('div', { class: 'nfm-diag-row', style: 'margin-bottom:10px' }, [ sysDiagBtn, sysDiagRepairBtn, E('span', { class: 'nfm-note-s' }, _('Обычная проверка не меняет настройки, маршруты и firewall. Отправка тестового сообщения Telegram выполняется отдельно.')) ]),
 			sysDiagSummary, sysDiagMeta, sysDiagList
 		]);
 		const diagTab = E('div', { hidden: true }, [
-			E('div', { class: 'nfm-grid' }, [ card(_('Готовность системы Nightfall'), sysDiagBody) ]),
+			E('div', { class: 'nfm-grid' }, [ card(_('Диагностика компонентов Nightfall'), sysDiagBody) ]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Диагностика сети'), diagBody) ]),
 			E('div', { class: 'nfm-grid' }, [ card(_('История проверок'), diagHistBox) ]),
 			E('div', { class: 'nfm-grid' }, [ card([ _('Скорость интернета (замеры роутера)'), E('span', { class: 'nfm-spacer' }), spdSrc, spdSel, spdBtn ], E('div', {}, [ spdTiles, spdChart.el, spdList, spdNote ])) ]),
