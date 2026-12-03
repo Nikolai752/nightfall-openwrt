@@ -8,6 +8,7 @@ mkdir -p "$T/bin" "$T/dir" "$T/proc/100" "$T/tmp"
 NOW=$(date +%s)
 : > "$T/dir/hist.fine"
 touch "$T/dir/hist.fine"
+printf "%s 1 12 1 2 3 4\n" "$NOW" > "$T/dir/tg.health"
 printf '/bin/sh\000/usr/libexec/nightfall-collector\000' > "$T/proc/100/cmdline"
 cat > "$T/bin/jsonfilter" <<'NODE'
 #!/usr/bin/env node
@@ -54,7 +55,7 @@ export PATH="$T/bin:/usr/bin:/bin"
 export NF_DIR="$T/dir" NF_CONF="$T/conf" NF_TMP="$T/tmp/check"
 export NF_STATS="$T/bin/stats" NF_HISTORY="$T/bin/history" NF_APPSBIN="$T/bin/apps"
 export NF_NOTIFY="$T/bin/notify" NF_ROUTE="$T/bin/route" NF_PROC="$T/proc"
-export NF_MAX_AGE=180
+export NF_MAX_AGE=180 NF_TG_HEALTH_LOG="$T/dir/tg.health"
 sh "$SCRIPT" report > "$T/report.json"
 node - "$T/report.json" <<'NODE'
 const fs=require('fs'),d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
