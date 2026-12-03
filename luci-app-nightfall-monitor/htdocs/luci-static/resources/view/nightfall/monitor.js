@@ -928,7 +928,7 @@ const CSS = `
 .nfm-diag-in { flex: 1 1 180px; min-width: 0; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--nfm-border); background: transparent; color: inherit; font: inherit; }
 .nfm-diag-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .nfm-diag-chips .nfm-tab { font-size: 11.5px; padding: 3px 9px; }
-.nfm-diag-out { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--nfm-border) 38%, transparent); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+.nfm-diag-out { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--nfm-border) 38%, transparent); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 320px; overflow: auto; }
 .nfm-diag.busy .nfm-diag-out { opacity: .6; }
 .nfm-mon-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .nfm-mon-t { text-transform: capitalize; min-width: 8em; text-align: center; }
@@ -1286,7 +1286,7 @@ html #view .nfm-card.nfm-cfg-settings-card:focus-within { border-color:var(--nfm
 .nfm-cfg-f em { font-style: normal; min-width: 22px; }
 .nfm-in { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 6px; background: var(--nfm-card); color: var(--nfm-text); border: 1px solid var(--nfm-border); width: 100%; height: auto; }
 .nfm-diag { width: 100%; height: 320px; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; border-radius: 6px; background: var(--nfm-card2); color: var(--nfm-text); border: 1px solid var(--nfm-border); resize: vertical; }
-.nfm-diag-panel { height: auto; min-width: 0; box-sizing: border-box; }
+.nfm-diag-panel { height: auto; min-width: 0; max-width: 100%; box-sizing: border-box; overflow: hidden; }
 `;
 
 return view.extend({
