@@ -30,9 +30,10 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 	# Telegram API calls can legitimately share the same second.
 	for name in tg.health bot.health tg.calls; do
 		[ -s "$ROOT/$name" ] || continue
-		if [ -s "$DEST/$name" ]; then
-			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$DEST/.$name.merge.$$" &&
-				mv "$DEST/.$name.merge.$" "$DEST/$name" || exit 1
+				if [ -s "$DEST/$name" ]; then
+			merge_tmp=$(mktemp "$DEST/.$name.merge.XXXXXX" 2>/dev/null) || exit 1
+			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$merge_tmp" &&
+				mv "$merge_tmp" "$DEST/$name" || { rm -f "$merge_tmp"; exit 1; }
 		else
 			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null || exit 1
 		fi
