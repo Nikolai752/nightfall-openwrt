@@ -12,6 +12,10 @@ USER_NAME=$NF_TG_USER; [ -n "$USER_NAME" ] || USER_NAME=nightfall-tg
 STATE=$NF_TG_STATE; [ -n "$STATE" ] || STATE=/var/run/nightfall-telegram-route.state
 LOCK=$NF_TG_LOCK; [ -n "$LOCK" ] || LOCK=/var/lock/nightfall-telegram-route.lock
 JSHN=$NF_JSHN; [ -n "$JSHN" ] || JSHN=/usr/share/libubox/jshn.sh
+MATRIX_LOCK=${NF_TG_MATRIX_LOCK:-/var/lock/nightfall-telegram-matrix.lock}
+MATRIX_STATE=${NF_TG_MATRIX_STATE:-/var/run/nightfall-telegram-matrix.json}
+NOTIFY_BIN=${NF_TG_NOTIFY_BIN:-/usr/libexec/nightfall-notify}
+JSONFILTER=${NF_JSONFILTER:-jsonfilter}
 # Steer 2.1.4 (OpenWrt): preserve unrelated packet marks outside the output field and zapret opt-out.
 STEER_MARK_MASK=0x0ff00000
 ZAPRET_SKIP_MARK=0x40000000
@@ -20,7 +24,149 @@ STEER_MARK_KEEP=0xb00fffff
 cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$CONF" | head -n 1; }
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
-num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+num() { block_route() {
+	prepare_user || { err "$ERR"; return 1; }
+	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+	remove_previous
+	MODE=fail; FAIL=1; DEV=; MARK=; PREF=; TABLE=0; OWN=0
+	write_state && nft_install || { unlock; err "Не удалось включить защитную блокировку Telegram"; return 1; }
+	unlock
+	printf '{"ok":true,"blocked":true}\n'
+}
+matrix_status() {
+	[ -r "$MATRIX_STATE" ] && { cat "$MATRIX_STATE"; return 0; }
+	printf '{"ok":true,"state":"idle","done":0,"total":0,"results":[]}\n'
+}
+matrix_write() {
+	tmp="$MATRIX_STATE.tmp.$"
+	printf '{"ok":true,"state":"%s","done":%s,"total":%s,"restore_ok":%s,"results":[%s],"error":"%s"}\n' \
+		"$MATRIX_PHASE" "$MATRIX_DONE" "$MATRIX_TOTAL" "$MATRIX_RESTORE_OK" "$MATRIX_RESULTS" "$(esc "$MATRIX_ERROR")" > "$tmp" &&
+		mv "$tmp" "$MATRIX_STATE"
+}
+matrix_make_conf() {
+	awk -v output="$1" '
+		/^TG_ROUTE_MODE=/ { next }
+		/^TG_ROUTE_OUTPUT=/ { next }
+		{ print }
+		END {
+			printf "TG_ROUTE_MODE=\"vpn\"\n"
+			printf "TG_ROUTE_OUTPUT=\"%s\"\n", output
+		}
+	' "$CONF" > "$2" && chmod 600 "$2"
+}
+matrix_append() {
+	if [ "$MATRIX_RESULTS" = "" ]; then MATRIX_RESULTS=$1
+	else MATRIX_RESULTS="$MATRIX_RESULTS,$1"
+	fi
+	MATRIX_DONE=$((MATRIX_DONE + 1))
+	matrix_write
+}
+matrix_restore() {
+	[ "$MATRIX_RESTORE_DONE" = 1 ] && return 0
+	MATRIX_RESTORE_OK=false
+	if [ "$MATRIX_ORIG_ACTIVE" = true ] && [ -n "$MATRIX_ORIG_OUTPUT" ]; then
+		matrix_make_conf "$MATRIX_ORIG_OUTPUT" "$MATRIX_WORK/restore.conf" &&
+			restore_result=$(NF_CONF="$MATRIX_WORK/restore.conf" NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" apply 2>/dev/null)
+	elif [ "$MATRIX_ORIG_BLOCKED" = true ]; then
+		restore_result=$(NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" block 2>/dev/null)
+	else
+		restore_result=$(NF_CONF="$CONF" NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" apply 2>/dev/null)
+	fi
+	case "$restore_result" in *'"ok":true'*) MATRIX_RESTORE_OK=true ;; *)
+		NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" block >/dev/null 2>&1 || :
+		MATRIX_ERROR="Не удалось восстановить исходный маршрут; Telegram оставлен заблокированным"
+		;;
+	esac
+	MATRIX_RESTORE_DONE=1
+}
+matrix_cleanup() {
+	matrix_restore
+	[ -n "$MATRIX_WORK" ] && rm -rf "$MATRIX_WORK"
+	rm -rf "$MATRIX_LOCK"
+}
+matrix_worker() {
+	MATRIX_WORK=$(mktemp -d /tmp/nightfall-tg-matrix.XXXXXX) || exit 1
+	MATRIX_PHASE=running; MATRIX_DONE=0; MATRIX_TOTAL=0; MATRIX_RESULTS=
+	MATRIX_ERROR=; MATRIX_RESTORE_OK=false; MATRIX_RESTORE_DONE=1
+	MATRIX_ORIG_ACTIVE=false; MATRIX_ORIG_BLOCKED=false; MATRIX_ORIG_OUTPUT=
+	trap 'matrix_cleanup' EXIT
+	trap 'exit 130' INT TERM HUP
+	umask 077
+	status_json=$("$0" status 2>/dev/null)
+	printf '%s' "$status_json" | "$JSONFILTER" -e '@.ok' 2>/dev/null | grep -qx true || {
+		MATRIX_PHASE=failed; MATRIX_ERROR="Не удалось прочитать исходный маршрут"; matrix_write; exit 1
+	}
+	MATRIX_ORIG_ACTIVE=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.active' 2>/dev/null)
+	MATRIX_ORIG_BLOCKED=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.blocked' 2>/dev/null)
+	MATRIX_ORIG_OUTPUT=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.output' 2>/dev/null | head -n 1)
+	[ "$MATRIX_ORIG_ACTIVE" = true ] || [ "$MATRIX_ORIG_BLOCKED" = true ] || MATRIX_ORIG_ACTIVE=false
+	MATRIX_RESTORE_DONE=0
+	inspect_json=$(inspect 2>/dev/null)
+	printf '%s' "$inspect_json" > "$MATRIX_WORK/inspect.json"
+	ids=$(
+		"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].id' 2>/dev/null
+		"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].id' 2>/dev/null
+	) 
+	ids=$(printf '%s\n' "$ids" | sed '/^$/d' | sort -u)
+	MATRIX_TOTAL=$(printf '%s\n' "$ids" | awk 'NF { n++ } END { print n+0 }')
+	matrix_write
+	if [ "$MATRIX_TOTAL" -eq 0 ]; then
+		MATRIX_PHASE=failed; MATRIX_ERROR="Не найдено VPN-выходов для проверки"; matrix_write
+		exit 1
+	fi
+	i=0
+	for candidate in $ids; do
+		i=$((i + 1))
+		case "$candidate" in steer:*|iface:*) ;; *) continue ;; esac
+		probe=$("$0" probe "$candidate" 2>/dev/null)
+		case "$probe" in *'"verified":true'*)
+			if ! matrix_make_conf "$candidate" "$MATRIX_WORK/candidate.conf"; then
+				item="{\"id\":\"$candidate\",\"probe\":$probe,\"applied\":false,\"health\":null,\"error\":\"Не удалось подготовить временную проверку\"}"
+				matrix_append "$item"; continue
+			fi
+			applied=$(NF_CONF="$MATRIX_WORK/candidate.conf" NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" apply 2>/dev/null)
+			case "$applied" in *'"ok":true'*)
+				mkdir -p "$MATRIX_WORK/health-$i"
+				health=$(NF_CONF="$MATRIX_WORK/candidate.conf" NF_DIR="$MATRIX_WORK/health-$i" NF_TG_MATRIX_INTERNAL=1 "$NOTIFY_BIN" health 2>/dev/null)
+				case "$health" in \{*\}) ;; *) health='{"ok":false,"api":false,"error":"Не удалось выполнить запрос Telegram API"}' ;; esac
+				item="{\"id\":\"$candidate\",\"probe\":$probe,\"applied\":true,\"health\":$health}"
+				;;
+				*)
+				case "$applied" in \{*\}) ;; *) applied='{"ok":false,"error":"Не удалось применить маршрут кандидата"}' ;; esac
+				item="{\"id\":\"$candidate\",\"probe\":$probe,\"applied\":false,\"apply\":$applied,\"health\":null}"
+				;;
+			esac
+			;;
+			*)
+			case "$probe" in \{*\}) ;; *) probe='{"ok":false,"error":"Проверка маршрута завершилась без результата"}' ;; esac
+			item="{\"id\":\"$candidate\",\"probe\":$probe,\"applied\":false,\"health\":null}"
+			;;
+		esac
+		matrix_append "$item"
+	done
+	matrix_restore
+	MATRIX_PHASE=done
+	[ "$MATRIX_RESTORE_OK" = true ] || MATRIX_PHASE=failed
+	matrix_write
+}
+matrix_start() {
+	mkdir -p "$(dirname "$MATRIX_STATE")" "$(dirname "$MATRIX_LOCK")" 2>/dev/null || { err "Не удалось подготовить временное состояние проверки"; return 1; }
+	if [ -d "$MATRIX_LOCK" ]; then
+		pid=$(cat "$MATRIX_LOCK/pid" 2>/dev/null)
+		if num "$pid" && kill -0 "$pid" 2>/dev/null; then matrix_status; return 0; fi
+		err "Обнаружена незавершённая проверка. Обновите состояние маршрута и повторите запуск"; return 1
+	fi
+	mkdir "$MATRIX_LOCK" 2>/dev/null || { err "Проверка уже запускается"; return 1; }
+	MATRIX_PHASE=running; MATRIX_DONE=0; MATRIX_TOTAL=0; MATRIX_RESULTS=
+	MATRIX_ERROR=; MATRIX_RESTORE_OK=false
+	matrix_write || { rm -rf "$MATRIX_LOCK"; err "Не удалось записать состояние проверки"; return 1; }
+	NF_TG_MATRIX_INTERNAL=1 "$0" matrix-worker </dev/null >/dev/null 2>&1 &
+	echo "$!" > "$MATRIX_LOCK/pid"
+	matrix_status
+}
+
+case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 devname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,15}$'; }
 outname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,31}$'; }
 updev() { "$IP" -o link show dev "$1" 2>/dev/null | grep -q '<[^>]*UP'; }
@@ -89,7 +235,7 @@ write_state() {
 }
 prepare_user() {
 	PROVISION_BIN=${NF_TG_PROVISION_BIN:-/usr/libexec/nightfall-tg-provision}
-	if [ -x "$PROVISION_BIN" ]; then
+	if [ "$NF_TG_NO_PROVISION" != 1 ] && [ -x "$PROVISION_BIN" ]; then
 		PROVISION_ERROR=$("$PROVISION_BIN" ensure 2>&1) || {
 			ERR=$(printf '%s' "$PROVISION_ERROR" | tail -n 1)
 			[ -n "$ERR" ] || ERR="Не удалось подготовить системные компоненты Telegram"
@@ -446,6 +592,9 @@ apply_interface() {
 	printf '{"ok":true,"mode":"vpn","source":"interface","device":"%s","table":%s}\n' "$DEV" "$TABLE"
 }
 apply_route() {
+	if [ -d "$MATRIX_LOCK" ] && [ "$NF_TG_MATRIX_INTERNAL" != 1 ]; then
+		err "Выполняется проверка всех Telegram VPN-выходов; повторите после её завершения"; return 1
+	fi
 	mode=$(cfg TG_ROUTE_MODE); OUTPUT=$(cfg TG_ROUTE_OUTPUT)
 	proxy=$(cfg TG_PROXY); legacy=$(cfg TG_IFACE)
 	if [ -z "$mode" ]; then
@@ -512,6 +661,10 @@ case "$1" in
 	inspect) inspect ;;
 	probe) probe_action "$@" ;;
 	apply) apply_route ;;
+	block) block_route ;;
+	matrix-start) matrix_start ;;
+	matrix-status) matrix_status ;;
+	matrix-worker) matrix_worker ;;
 	status) route_status ;;
 	*) err "Использование: nightfall-telegram-route inspect|apply|status" ;;
 esac
