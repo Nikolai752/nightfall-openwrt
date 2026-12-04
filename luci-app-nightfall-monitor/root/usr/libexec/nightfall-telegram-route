@@ -105,7 +105,7 @@ matrix_worker() {
 	MATRIX_RESTORE_DONE=0
 	inspect_json=$(inspect 2>/dev/null)
 	printf '%s' "$inspect_json" > "$MATRIX_WORK/inspect.json"
-	steer_devices=$("$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].device' 2>/dev/null | sed '/^$/d')
+	steer_devices=$("$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].device' 2>/dev/null | sed '/^$/d' | tr '\\n' ' ')
 	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].id' 2>/dev/null > "$MATRIX_WORK/output-ids"
 	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].device' 2>/dev/null > "$MATRIX_WORK/interface-devices"
 	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].id' 2>/dev/null > "$MATRIX_WORK/interface-ids"
