@@ -1761,6 +1761,22 @@ return view.extend({
 				const data = JSON.parse(stdout || '{}');
 				diag.parsed = true;
 				diag.keys = data && typeof data === 'object' ? Object.keys(data).slice(0, 12) : [];
+				diag.responseOk = !!(data && data.ok);
+				diag.hasProbe = !!(data && data.probe);
+				diag.hasBot = !!(data && data.bot);
+				diag.hasStat = !!(data && data.stat);
+				diag.apiIsArray = !!(data && Array.isArray(data.api));
+				diag.apiSamples = data && Array.isArray(data.api) ? data.api.length : 0;
+				diag.range = args && args[1] || '24h';
+				if (data && data.ok && data.bot && data.stat && Array.isArray(data.api)) {
+					S.tgHealthLog = data;
+					diag.validHistory = true;
+					diag.botBuckets = data.bot.buckets && data.bot.buckets.length || 0;
+					diag.scheduleEnabled = !!(data.probe && data.probe.enabled);
+					diag.scheduleInterval = data.probe && data.probe.interval;
+					diag.scheduleNext = data.probe && data.probe.next;
+					tgHealthError = '';
+				}
 				S.tgHealthRpcDiag = diag;
 				return data;
 			}
