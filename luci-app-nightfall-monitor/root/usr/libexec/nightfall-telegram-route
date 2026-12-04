@@ -24,7 +24,8 @@ STEER_MARK_KEEP=0xb00fffff
 cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$CONF" | head -n 1; }
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
-num() { block_route() {
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+block_route() {
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
 	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
@@ -176,7 +177,6 @@ matrix_start() {
 	matrix_status
 }
 
-case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 devname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,15}$'; }
 outname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,31}$'; }
 updev() { "$IP" -o link show dev "$1" 2>/dev/null | grep -q '<[^>]*UP'; }
