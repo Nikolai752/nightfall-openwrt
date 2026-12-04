@@ -358,6 +358,14 @@ printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"u
 	bad "original Steer route was not active after switching back"
 ok "return to original Steer output works after zm_vpn2 round trip"
 
+# Steer selection itself must not create or mutate kernel routes/rules. Capture
+# this assertion before the matrix, whose standalone-interface candidates
+# intentionally create temporary UID rules and a private routing table.
+if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
+	bad "Steer output switching modified kernel routes or policy rules"
+fi
+ok "Steer output switching leaves kernel routing rules and tables untouched"
+
 # Run the full per-exit matrix against isolated route/nft shims. It must test
 # candidates, finish, and restore the exact previously active group output.
 out=$("$H" matrix-start) || bad "VPN matrix did not start: $out"
@@ -378,13 +386,6 @@ printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"u
 	bad "VPN matrix did not restore the original groupvpn route: $out"
 [ ! -d "$NF_TG_MATRIX_LOCK" ] || bad "VPN matrix left its runtime lock behind"
 ok "VPN matrix tests candidates and restores the original active route"
-
-# The Steer-mode round trip must not add/delete/flush/replace any kernel
-# route or policy rule. Only Nightfall's private nft table is managed here.
-if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
-	bad "Steer output switching modified kernel routes or policy rules"
-fi
-ok "Steer output switching leaves all kernel routing rules and tables untouched"
 
 # A failed Steer output must replace the route with a hard block.
 cat > "$NF_TG_TEST_STATUS" <<'JSON'
