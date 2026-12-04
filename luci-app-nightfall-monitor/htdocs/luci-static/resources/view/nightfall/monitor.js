@@ -2135,6 +2135,88 @@ return view.extend({
 			tgRouteStatus,
 			E('div', { class: 'nfm-tg-note' }, _('Проверяется реальный маршрут процесса Telegram. Остальной трафик роутера не перенаправляется.'))
 		]));
+		/* Local-only Telegram prerequisites: read-only check or explicit repair. */
+		const tgProvisionSummary = E('div', { class: 'nfm-tg-state' }, _('Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов.'));
+		const tgProvisionRows = E('div', { class: 'nfm-tg-provision-rows' });
+		const tgProvisionDetails = E('details', { class: 'nfm-tg-disclosure' }, [
+			E('summary', {}, _('Подробности проверки')),
+			tgProvisionRows
+		]);
+		const tgProvisionNames = {
+			curl: 'curl', su: 'su', chown: 'chown',
+			user: _('Пользователь nightfall-tg'), uid: 'UID'
+		};
+		const tgProvisionText = value => ({
+			found: _('Найдено'), missing: _('Отсутствует'), invalid: _('Некорректно'),
+			not_required: _('Не требуется'), unknown: _('Не определён')
+		})[value] || value || _('Нет данных');
+		const tgProvisionParse = output => {
+			const data = {};
+			(output || '').split(/\r?\n/).forEach(line => {
+				const p = line.indexOf('|');
+				if (p > 0) data[line.slice(0, p)] = line.slice(p + 1).trim();
+			});
+			return data;
+		};
+		const renderTgProvision = (before, after, repairError) => {
+			tgProvisionRows.replaceChildren();
+			const keys = [ 'curl', 'su', 'chown', 'user', 'uid' ];
+			keys.forEach(key => {
+				const oldValue = before && before[key] ? before[key] : after[key];
+				const newValue = after[key] || 'unknown';
+				const fixed = oldValue === 'missing' && newValue === 'found';
+				const bad = newValue === 'missing' || newValue === 'invalid' || newValue === 'unknown';
+				const oldText = tgProvisionText(oldValue);
+				const newText = tgProvisionText(newValue);
+				const value = before ? (fixed ? _('Исправлено: ') : _('Было: ')) + oldText + ' → ' + newText :
+					(key === 'uid' && newValue !== 'unknown' ? newValue : newText);
+				const stateClass = bad ? 'is-unavailable' : fixed ? 'is-active' : newValue === 'found' ? 'is-verified' : '';
+				tgProvisionRows.appendChild(E('div', { class: 'nfm-tg-info-row' }, [
+					E('span', {}, tgProvisionNames[key]),
+					E('b', { class: 'nfm-tg-output-state' + (stateClass ? ' ' + stateClass : '') }, value)
+				]));
+			});
+			const enabled = after.enabled === '1';
+			const mode = after.mode || 'unknown';
+			const allGood = (mode === 'system' || mode === 'proxy' || mode === 'vpn') && after.curl === 'found' && (mode !== 'vpn' ||
+				(after.su === 'found' && after.chown === 'found' && after.user === 'found'));
+			tgProvisionSummary.className = 'nfm-tg-state' + (repairError || !allGood && enabled ? ' is-bad' : allGood && enabled ? ' is-good' : '');
+			tgProvisionSummary.textContent = repairError ? _('Ошибка подготовки: ') + repairError :
+				!enabled ? _('Telegram-уведомления отключены. Изменения не выполнялись.') :
+				allGood ? _('Локальные системные компоненты готовы. Режим: ') + mode :
+				_('Обнаружены отсутствующие или некорректные компоненты. Режим: ') + mode;
+		};
+		const runTgProvision = repair => {
+			tgProvisionSummary.className = 'nfm-tg-state';
+			tgProvisionSummary.textContent = repair ? _('Проверка и подготовка компонентов…') : _('Проверка компонентов…');
+			const run = args => fs.exec('/usr/libexec/nightfall-tg-provision', args);
+			const read = () => run([ 'report' ]).then(r => {
+				if (r.code !== 0) throw new Error(r.stderr || _('Не удалось получить отчёт'));
+				return tgProvisionParse(r.stdout);
+			});
+			if (!repair) {
+				read().then(data => renderTgProvision(null, data, '')).catch(err => {
+					tgProvisionSummary.className = 'nfm-tg-state is-bad';
+					tgProvisionSummary.textContent = _('Ошибка проверки: ') + ((err && err.message) || String(err));
+				});
+				return;
+			}
+			read().then(before => run([ 'ensure' ]).then(result =>
+				read().then(after => renderTgProvision(before, after, result.code === 0 ? '' : (result.stderr || _('Не удалось исправить все компоненты')))
+			))).catch(err => {
+				tgProvisionSummary.className = 'nfm-tg-state is-bad';
+				tgProvisionSummary.textContent = _('Ошибка подготовки: ') + ((err && err.message) || String(err));
+			});
+		};
+		const tgProvisionCard = card(_('Системные компоненты Telegram'), E('div', {}, [
+			E('div', { class: 'nfm-tg-note' }, _('Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются.')),
+			tgProvisionSummary,
+			E('div', { class: 'nfm-tg-save-row' }, [
+				E('button', { type: 'button', class: 'nfm-act', click: () => runTgProvision(false) }, _('Проверить')),
+				E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => runTgProvision(true) }, _('Исправить компоненты'))
+			]),
+			tgProvisionDetails
+		]));
 		/* Управление ботом: понятные строки с описанием вместо голых переключателей */
 		const tgOpt = (key, icon, title, desc) => {
 			cfgField(key);
@@ -2214,7 +2296,7 @@ return view.extend({
 		]), 'nfm-tg-notify-card');
 		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyCard, tgRouteStatusCard ]);
 		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);
-		const tgStatusGrid = E('div', { class: 'nfm-tg-status-grid' }, [ tgIntegrationCard, tgApiCard ]);
+		const tgStatusGrid = E('div', { class: 'nfm-tg-status-grid' }, [ tgIntegrationCard, tgApiCard, tgProvisionCard ]);
 		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid nfm-tg-manage-grid' }, [ tgBotCard, tgAccessCard ]);
 		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
 			E('div', {}, [ E('b', {}, _('Настройки бота')), E('div', { class: 'nfm-note-s' }, _('Сохраняет токен, Chat ID и параметры уведомлений. Маршрут VPN применяется отдельно.')) ]),
@@ -2336,7 +2418,7 @@ return view.extend({
 .nfm-tg-save-row>div:first-child b{font-size:13px}
 .nfm-tg-save-row .nfm-note-s{font-size:10px}
 .nfm-tg-save-row .nfm-act{min-height:42px;padding:9px 18px;border-radius:10px}
-.nfm-tg-save-row .nfm-act-primary{background:linear-gradient(135deg,#087cf0,#075ac8);color:#fff}
+.nfm-tg-save-row .nfm-act-primary{background:linear-gradient(135deg,#087cf0,#075ac8);color:#fff;min-height:40px;padding:8px 16px;font-size:12px;line-height:1.2;box-sizing:border-box}
 .nfm-tg-status-grid .nfm-card{height:100%}
 .nfm-tg-page .nfm-grid{margin-bottom:0}
 @media(max-width:1100px){.nfm-tg-main-grid{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr)}.nfm-tg-status-grid{gap:10px}}

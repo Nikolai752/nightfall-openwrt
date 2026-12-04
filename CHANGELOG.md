@@ -1,3 +1,29 @@
+## v1.30.12 · Автоматическая подготовка системных компонентов Telegram
+
+- [Исправлено] **Подготовка пользователя Telegram**: добавлен единый механизм подготовки системных компонентов; в режиме VPN пользователь `nightfall-tg` создаётся только при его отсутствии, существующая учётная запись сохраняется, UID проверяется.
+- [Добавлено] **Проверка и восстановление зависимостей**: проверяются `curl`, `su`, `chown` и системный пользователь Telegram; недостающие зависимости устанавливаются через `apk`/`opkg`.
+- [Добавлено] **Карточка диагностики TG Bot**: во вкладке «Монитор ресурсов → TG Bot» доступны проверка без изменений и явное исправление с отображением состояния до и после.
+- [Безопасность] **Границы исправления**: проверка только читает локальное состояние; исправление не проверяет Telegram API, VPN или Steer и не меняет маршруты либо правила nftables.
+- [Тесты] **Автоматическое покрытие**: изолированные тесты проверяют отсутствие зависимостей, создание пользователя, повторный запуск, границы UID и сценарий с отключённым Telegram.
+
+### English
+## v1.30.12 · Telegram system prerequisite repair
+
+- [Fixed] **Telegram user provisioning**: added a shared prerequisite setup mechanism; in VPN mode, create `nightfall-tg` only when missing, preserve existing accounts, and validate the UID.
+- [Added] **Dependency check and repair**: check `curl`, `su`, `chown`, and the Telegram system user; install missing dependencies through `apk`/`opkg`.
+- [Added] **TG Bot diagnostics card**: provide read-only checks and explicit repair under “Resource Monitor → TG Bot”, with before-and-after status.
+- [Security] **Repair boundaries**: checks read local state only; repair does not test Telegram API, VPN, or Steer and does not change routes or nftables rules.
+- [Tests] **Automated coverage**: isolated tests cover missing dependencies, user creation, idempotency, UID boundaries, and the disabled-Telegram case.
+
+### 中文
+## v1.30.12 · Telegram 系统组件自动修复
+
+- [修复] **Telegram 用户准备**：新增统一的系统组件准备机制；在 VPN 模式下，仅当用户不存在时创建 `nightfall-tg`，保留现有账户并校验 UID。
+- [新增] **依赖项检查与修复**：检查 `curl`、`su`、`chown` 和 Telegram 系统用户；通过 `apk`/`opkg` 安装缺失依赖。
+- [新增] **TG Bot 诊断卡片**：在“资源监控 → TG Bot”中提供只读检查和显式修复，并显示修复前后的状态。
+- [安全] **修复范围**：检查仅读取本地状态；修复不会测试 Telegram API、VPN 或 Steer，也不会更改路由或 nftables 规则。
+- [测试] **自动化覆盖**：隔离测试覆盖依赖缺失、用户创建、重复执行、UID 边界及 Telegram 关闭场景。
+
 ## v1.30.11 · Улучшение сетевой диагностики
 
 - [Исправлено] **Долгие проверки маршрута**: «Маршрут» и «Потери по маршруту» выполняются в фоне, предотвращая тайм-ауты длительных LuCI RPC-запросов.

@@ -21,7 +21,7 @@
 ## 安装与更新
 
 ### 当前 Nightfall 版本是什么？哪些内容经过了测试？
-当前稳定版本为 **Nightfall v1.30.6**。对于 v1.30.6 标签，发布工作流已完成完整 CI、构建可安装归档，并验证 SHA-256 校验和及数字签名。这些检查覆盖构建和自动化测试，但不能替代在实体路由器上逐项测试所有功能。项目主要硬件测试参考为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**；此前测试版本曾在该设备上检查采集器、Telegram 机器人和通知、设备及应用统计、USB 历史持久化以及备份功能。其他路由器型号的兼容性尚未单独确认。
+当前稳定版本为 **Nightfall v1.30.12**。对于 v1.30.12 标签，发布工作流已完成完整 CI、构建可安装归档，并验证 SHA-256 校验和及数字签名。这些检查覆盖构建和自动化测试，但不能替代在实体路由器上逐项测试所有功能。项目主要硬件测试参考为 **Cudy WR3000U-256MB 1.0（WR3000U v1），运行 OpenWrt 25.12.6**；此前测试版本曾在该设备上检查采集器、Telegram 机器人和通知、设备及应用统计、USB 历史持久化以及备份功能。其他路由器型号的兼容性尚未单独确认。
 
 ### 如何安装或更新主题？
 最简单的方法是在主题中点击**“有新版本可用”**按钮（安装前会检查归档文件的 SHA-256 校验和及签名；发生错误时会恢复之前的文件）。也可以通过 SSH 在路由器命令行中执行：
@@ -105,6 +105,95 @@ cat /etc/openwrt_release | head -3
 ~~~
 
 相关文件必须存在并具有可执行权限（权限字符串应为 **-rwxr-xr-x**），第二条命令的结果必须是大于零的数字。
+
+### Telegram 机器人无法启动：缺少系统组件
+
+请先打开**资源监视器 → TG Bot → Telegram 系统组件**，点击**检查**。如果发现缺少组件，请点击**修复组件**。Nightfall 会安装缺少的软件包；如果系统中还没有 `nightfall-tg` 用户，也会创建该用户。
+
+如果自动修复不可用或执行失败，可以通过 SSH 手动安装组件。以下步骤适用于 **Telegram VPN 模式**，不会更改 VPN、Steer、路由或防火墙规则。
+
+选择软件包管理器并更新索引：
+
+~~~sh
+if command -v apk >/dev/null 2>&1; then
+    apk update || exit 1
+    PKG=apk
+elif command -v opkg >/dev/null 2>&1; then
+    opkg update || exit 1
+    PKG=opkg
+else
+    echo "未找到 apk 或 opkg"
+    exit 1
+fi
+
+install_pkg() {
+    if [ "$PKG" = apk ]; then
+        apk add "$1"
+    else
+        opkg install "$1"
+    fi
+}
+~~~
+
+仅安装缺少命令对应的软件包：
+
+~~~sh
+command -v curl >/dev/null 2>&1 || install_pkg curl || exit 1
+command -v su >/dev/null 2>&1 || install_pkg shadow-su || exit 1
+command -v chown >/dev/null 2>&1 || install_pkg coreutils-chown || exit 1
+
+if ! id nightfall-tg >/dev/null 2>&1; then
+    command -v useradd >/dev/null 2>&1 || install_pkg shadow-useradd || exit 1
+fi
+~~~
+
+**仅当用户不存在时**才创建系统用户：
+
+~~~sh
+if id nightfall-tg >/dev/null 2>&1; then
+    echo "nightfall-tg 用户已存在，保留现有账户，不作修改"
+else
+    useradd -r -M -d /nonexistent -s /bin/sh -U nightfall-tg || exit 1
+fi
+~~~
+
+检查用户和所需命令：
+
+~~~sh
+id nightfall-tg || exit 1
+UID_TG="$(id -u nightfall-tg)" || exit 1
+case "$UID_TG" in
+    ''|*[!0-9]*) echo "错误：UID 不是数字"; exit 1 ;;
+esac
+[ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] || {
+    echo "错误：UID 无效：$UID_TG"
+    exit 1
+}
+
+for cmd in curl su chown; do
+    command -v "$cmd" || exit 1
+done
+
+su -s /bin/sh -c 'id' nightfall-tg || exit 1
+/etc/init.d/nightfall-collector restart
+~~~
+
+例如，`id nightfall-tg` 的输出可能如下（此处 UID 仅为示例）：
+
+~~~text
+uid=41237(nightfall-tg) gid=41237(nightfall-tg) groups=41237(nightfall-tg)
+~~~
+
+在其他路由器上，UID 由系统自动分配，数字可能不同。UID 必须在 **1–65533** 范围内。不要手动指定 UID，也不要替换已经存在的账户。如果现有用户的 UID 为 0、65534、65535 或不是数字，请停止操作，并在 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 中附上 `id nightfall-tg` 的输出。不要删除用户，也不要手动编辑系统账户文件。
+
+重启后检查服务状态：
+
+~~~sh
+/etc/init.d/nightfall-collector status
+logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
+~~~
+
+如果软件包安装失败，请检查 OpenWrt 软件源是否可用，以及软件包是否适用于当前 OpenWrt 版本和设备架构。不要从第三方网站下载来源不明的二进制文件。
 
 ### 如何配置机器人？
 打开**资源监视器 → 历史记录 → 设置 → Telegram 通知**：

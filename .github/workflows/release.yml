@@ -37,27 +37,34 @@ jobs:
           }
       - name: Подготовить заметки релиза из CHANGELOG
         run: |
+          set -eu
           VERSION="${GITHUB_REF_NAME#v}"
           awk -v version="$VERSION" '
-            index($0, "## v" version " · ") == 1 {
-              if (!found) {
-                found=1
-                print "# Nightfall v" version
-                print ""
+            /^## v[0-9]/ {
+              line=$0
+              sub(/^## v/, "", line)
+              split(line, parts, " ")
+              current=parts[1]
+              if (current == version) {
+                if (!found) {
+                  found=1
+                  print "# Nightfall v" version
+                  print ""
+                } else {
+                  print ""
+                }
                 next
               }
-              if (!english) {
-                english=1
-                print "## English"
-                next
-              }
+              if (found) exit
             }
-            found && /^### English$/ { next }
-            found && /^## v/ { exit }
+            found && /^### English$/ { print "## English"; print ""; next }
+            found && /^### 中文$/ { print "## 中文"; print ""; next }
             found { print }
             END { if (!found) exit 1 }
           ' CHANGELOG.md > release-notes.md
           test -s release-notes.md
+          grep -q '^## English$' release-notes.md
+          grep -q '^## 中文$' release-notes.md
       - name: Собрать архив релиза
         run: VERSION="${GITHUB_REF_NAME}" sh build-release.sh
       - name: Проверить архив и контрольную сумму
