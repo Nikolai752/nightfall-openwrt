@@ -1960,7 +1960,7 @@ return view.extend({
 		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
-		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0;
+		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0;
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
 		const tgHeroBot = E('div', { class: 'nfm-tg-hero-route nfm-tg-hero-bot is-pending', role: 'status', 'aria-live': 'polite' }, [
@@ -2126,13 +2126,10 @@ return view.extend({
 		]);
 		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
 		const tgIntegrationStatus = E('span', { class: 'nfm-tg-integration-status is-pending' }, _('Проверяется'));
-		const tgIntegrationRingArc = SVG('circle', { cx: 50, cy: 50, r: 39, fill: 'none', stroke: 'var(--nfm-accent)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-dasharray': '0 245', transform: 'rotate(-90 50 50)' });
-		const tgIntegrationRingCount = SVG('text', { x: 50, y: 47, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 800, fill: 'currentColor' });
-		const tgIntegrationRingLabel = SVG('text', { x: 50, y: 64, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'currentColor', 'fill-opacity': '.65' });
-		const tgIntegrationRing = SVG('svg', { viewBox: '0 0 100 100', class: 'nfm-tg-integration-ring', role: 'img', 'aria-label': _('Количество найденных VPN-выходов') }, [
-			SVG('circle', { cx: 50, cy: 50, r: 39, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.12', 'stroke-width': 9 }),
-			tgIntegrationRingArc, tgIntegrationRingCount, tgIntegrationRingLabel
-		]);
+		const tgIntegrationRingCount = E('b', {}, '—');
+		const tgIntegrationRingLabel = E('small', {}, _('НАЙДЕНО'));
+		const tgIntegrationRing = E('div', { class: 'nfm-tg-integration-ring', role: 'img', 'aria-label': _('Количество найденных VPN-выходов') },
+			E('div', { class: 'nfm-tg-integration-ring-center' }, [ tgIntegrationRingCount, tgIntegrationRingLabel ]));
 		const tgIntegrationReadyValue = E('b', {}, '—');
 		const tgIntegrationConfirmedValue = E('b', {}, '—');
 		const tgIntegrationMeters = E('div', { class: 'nfm-tg-integration-visual' }, [
@@ -2617,27 +2614,34 @@ return view.extend({
 .nfm-tg-route-flow-step small{font-size:9px;letter-spacing:.06em;font-weight:750;color:var(--nfm-dim)}
 .nfm-tg-route-flow-step b{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .nfm-tg-route-flow-arrow{font-size:18px;font-weight:750;color:var(--nfm-accent)}
-.nfm-tg-integration-body{display:grid;grid-template-rows:auto minmax(145px,1fr) auto;gap:12px;height:100%;align-content:stretch}
-.nfm-tg-integration-manager{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
-.nfm-tg-integration-manager>div{display:grid;gap:4px;min-width:0}
+.nfm-tg-integration-body{display:flex;flex-direction:column;gap:11px;min-width:0;min-height:0;height:auto}
+.nfm-tg-integration-manager{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-integration-manager>div{display:grid;gap:4px;min-width:0;flex:1}
 .nfm-tg-integration-manager small{font-size:9px;letter-spacing:.06em;font-weight:750;color:var(--nfm-dim)}
-.nfm-tg-integration-manager b{font-size:13px;overflow-wrap:anywhere}
-.nfm-tg-integration-status{flex:0 0 auto;padding:6px 12px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.03em;background:color-mix(in srgb,var(--nfm-dim) 15%,transparent);color:var(--nfm-dim)}
-.nfm-tg-integration-status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:currentColor;vertical-align:1px}
+.nfm-tg-integration-manager b{font-size:12px;line-height:1.35;overflow-wrap:anywhere;word-break:break-word}
+.nfm-tg-integration-status{flex:0 0 auto;padding:6px 10px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.03em;background:color-mix(in srgb,var(--nfm-dim) 15%,transparent);color:var(--nfm-dim)}
+.nfm-tg-integration-status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:currentColor;vertical-align:1px}
 .nfm-tg-integration-status.is-good{color:var(--c-up);background:color-mix(in srgb,var(--c-up) 14%,transparent)}
 .nfm-tg-integration-status.is-bad{color:var(--c-down);background:color-mix(in srgb,var(--c-down) 14%,transparent)}
-.nfm-tg-integration-visual{display:grid;grid-template-columns:minmax(100px,.45fr) minmax(0,1.55fr);align-items:center;gap:14px;min-width:0;padding:12px 14px;border-radius:var(--nfm-r);background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
+.nfm-tg-integration-visual{display:grid;grid-template-columns:minmax(74px,100px) minmax(0,1fr);align-items:center;gap:9px;min-width:0;min-height:0;flex:1;padding:10px;border-radius:var(--nfm-r);background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
 .nfm-tg-integration-ring-wrap{display:grid;place-items:center;min-width:0}
-.nfm-tg-integration-ring{display:block;width:min(100%,150px);height:auto;color:var(--nfm-text);overflow:visible}
-.nfm-tg-integration-stats{display:grid;gap:10px;min-width:0}
-.nfm-tg-integration-stat{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:11px;min-width:0;padding:12px 14px;border-radius:var(--nfm-r);background:var(--nfm-card)}
-.nfm-tg-integration-stat>i{width:9px;height:9px;border-radius:50%;background:var(--nfm-accent)}
+.nfm-tg-integration-ring{display:grid;place-items:center;width:min(100%,94px);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--nfm-accent) 0 100%,color-mix(in srgb,var(--nfm-border) 28%,transparent) 100%);color:var(--nfm-text);position:relative}
+.nfm-tg-integration-ring:not(.has-outputs){background:color-mix(in srgb,var(--nfm-border) 45%,transparent)}
+.nfm-tg-integration-ring:before{content:'';position:absolute;inset:8px;border-radius:50%;background:var(--nfm-card2)}
+.nfm-tg-integration-ring-center{position:relative;z-index:1;display:grid;justify-items:center;gap:0;text-align:center}
+.nfm-tg-integration-ring-center b{font-size:27px;line-height:1.05;font-weight:800}
+.nfm-tg-integration-ring-center small{font-size:8px;line-height:1.2;font-weight:750;letter-spacing:.04em;color:var(--nfm-dim)}
+.nfm-tg-integration-stats{display:grid;gap:8px;min-width:0}
+.nfm-tg-integration-stat{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:10px;border-radius:var(--nfm-r);background:var(--nfm-card)}
+.nfm-tg-integration-stat>i{width:8px;height:8px;border-radius:50%;background:var(--nfm-accent)}
 .nfm-tg-integration-stat.is-api>i{background:var(--tg-green)}
 .nfm-tg-integration-stat>div{display:grid;gap:3px;min-width:0}
-.nfm-tg-integration-stat b{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
-.nfm-tg-integration-stat small{font-size:10px;line-height:1.35;color:var(--nfm-dim);overflow-wrap:anywhere}
-.nfm-tg-integration-stat> b{font-size:14px;color:var(--nfm-accent);white-space:nowrap}
-.nfm-tg-integration-stat.is-api> b{color:var(--tg-green)}
+.nfm-tg-integration-stat b{font-size:11px;line-height:1.25;overflow-wrap:anywhere;word-break:break-word}
+.nfm-tg-integration-stat small{font-size:9px;line-height:1.3;color:var(--nfm-dim);overflow-wrap:anywhere;word-break:break-word}
+.nfm-tg-integration-stat>b{font-size:12px;color:var(--nfm-accent);white-space:nowrap}
+.nfm-tg-integration-stat.is-api>b{color:var(--tg-green)}
+.nfm-tg-integration-body>.nfm-tg-note{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;box-sizing:border-box}
+@media(max-width:460px){.nfm-tg-integration-visual{grid-template-columns:68px minmax(0,1fr);gap:7px;padding:8px}.nfm-tg-integration-ring{width:66px}.nfm-tg-integration-ring-center b{font-size:21px}.nfm-tg-integration-stat{grid-template-columns:7px minmax(0,1fr) auto;gap:6px;padding:8px}.nfm-tg-integration-stat b{font-size:10px}.nfm-tg-integration-stat small{font-size:8px}}
 .nfm-tg-api-address{display:grid;gap:8px}
 .nfm-tg-api-calls{min-width:0;margin-top:5px}
 .nfm-tg-api-calls .nfm-tg-calls{margin-top:0}
@@ -2813,7 +2817,7 @@ return view.extend({
 			const apiConfirmed = apiResults ? apiResults.filter(row => row.health && row.health.api === true).length : null;
 			tgIntegrationRingCount.textContent = String(outputs.length);
 			tgIntegrationRingLabel.textContent = _('НАЙДЕНО');
-			tgIntegrationRingArc.setAttribute('stroke-dasharray', (outputs.length ? '245 245' : '0 245'));
+			tgIntegrationRing.classList.toggle('has-outputs', outputs.length > 0);
 			tgIntegrationRing.setAttribute('aria-label', _('Найдено VPN-выходов: ') + outputs.length);
 			tgIntegrationReadyValue.textContent = outputs.length ? readyCount + ' / ' + outputs.length : '0';
 			tgIntegrationConfirmedValue.textContent = outputs.length ? (apiConfirmed == null ? '0 / ' + outputs.length : apiConfirmed + ' / ' + outputs.length) : '0';
@@ -2939,9 +2943,23 @@ return view.extend({
 			renderTgHeroBot();
 			if (!log || !log.bot) {
 				const enabled = cfgInputs.TG && cfgInputs.TG.checked;
-				const message = enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.');
+				const now = S.tgHealthNow;
 				tgHealthBotBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, enabled ? _('Ожидаю первый ответ бота…') : _('Бот и уведомления отключены.')));
-				tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, message));
+				if (now) {
+					const reachable = now.api === true;
+					tgHealthApiBody.replaceChildren(
+						E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
+							tgTile(_('Сейчас'), reachable ? (now.ms != null ? now.ms + _(' мс') : _('Ответ есть')) : _('Нет ответа'), reachable ? 'is-ok' : 'is-bad'),
+							tgTile(_('Статус'), reachable ? _('API доступен') : _('Ошибка связи'), reachable ? 'is-ok' : 'is-bad'),
+							tgTile(_('Проверка'), now.ts ? tgAgo(Math.floor(Date.now() / 1000) - now.ts) + _(' назад') : '—'),
+							tgTile(_('История'), '—')
+						]),
+						E('div', { class: 'nfm-tg-chart-empty' }, _('История проверок появится после получения журнала Telegram API.'))
+					);
+				} else {
+					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
+					tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' + (tgHealthError ? ' is-bad' : '') }, message));
+				}
 				return;
 			}
 			tgApiCalls.replaceChildren(tgCallsView(log.calls));
@@ -2995,12 +3013,33 @@ return view.extend({
 			if (doProbe) S.tgHealthAt = now;
 			if (doLog) S.tgHealthLogAt = now;
 			tgHealthBusy = true;
-			const on = cfgInputs.TG && cfgInputs.TG.checked;
-			if (force) renderTgHealth();
-			return (on && doProbe ? notifyExec([ 'health' ]) : Promise.resolve(null)).then(r => {
-				if (r) S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
+			const requestId = ++tgHealthRequest, on = cfgInputs.TG && cfgInputs.TG.checked;
+			if (force) { tgHealthError = ''; renderTgHealth(); }
+			const work = (on && doProbe ? notifyExec([ 'health' ]) : Promise.resolve(null)).then(r => {
+				if (r && requestId === tgHealthRequest) {
+					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
+					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
+					renderTgHealth();
+				}
 				return on && doLog ? notifyExec([ 'health-log' ]) : Promise.resolve(null);
-			}).then(log => { if (log && log.ok) S.tgHealthLog = log; }).catch(() => {}).then(() => { tgHealthBusy = false; renderTgHealth(); renderTelegram(); });
+			}).then(log => {
+				if (requestId !== tgHealthRequest) return;
+				if (log && log.ok) { S.tgHealthLog = log; tgHealthError = ''; }
+				else if (on && log && log.error) tgHealthError = log.error;
+			});
+			let timer;
+			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
+			return Promise.race([ work.then(() => ({ timedOut: false })), timeout ]).then(result => {
+				if (result.timedOut && requestId === tgHealthRequest) {
+					tgHealthError = _('Запрос Telegram API не завершился за 20 секунд. Проверьте маршрут и нажмите «Проверить сейчас».');
+					tgHealthRequest++;
+				}
+			}).catch(err => {
+				if (requestId === tgHealthRequest) tgHealthError = _('Ошибка проверки Telegram API: ') + ((err && err.message) || String(err));
+			}).finally(() => {
+				window.clearTimeout(timer);
+				tgHealthBusy = false; renderTgHealth(); renderTelegram();
+			});
 		}
 		function renderTgDetail(item, activeOutput, current) {
 			const log = S.tgHealthLog, n = log && log.api ? log.api.length : 0;
