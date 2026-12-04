@@ -32,23 +32,22 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 		[ -s "$ROOT/$name" ] || continue
 		if [ -s "$DEST/$name" ]; then
 			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$DEST/.$name.merge.$$" &&
-				mv "$DEST/.$name.merge.$$" "$DEST/$name"
+				mv "$DEST/.$name.merge.$" "$DEST/$name" || exit 1
 		else
-			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null
+			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null || exit 1
 		fi
 	done
 	# These are state files, not append-only histories. The fallback copy
 	# represents the state observed while USB was unavailable.
-	[ ! -s "$ROOT/tg.outage" ] || cp "$ROOT/tg.outage" "$DEST/tg.outage" 2>/dev/null
+	[ ! -s "$ROOT/tg.outage" ] || cp "$ROOT/tg.outage" "$DEST/tg.outage" 2>/dev/null || exit 1
 	if [ -s "$ROOT/tg.probe.last" ]; then
-				if [ -s "$DEST/tg.probe.last" ]; then
-			probe_tmp=$(mktemp "$DEST/.tg.probe.last.merge.XXXXXX" 2>/dev/null) || probe_tmp=
-			[ -n "$probe_tmp" ] || exit 1
+		if [ -s "$DEST/tg.probe.last" ]; then
+			probe_tmp=$(mktemp "$DEST/.tg.probe.last.merge.XXXXXX" 2>/dev/null) || exit 1
 			awk 'NF && $1 ~ /^[0-9]+$/ { if (!seen || $1 > max) max = $1; seen = 1 }
 				END { if (seen) print max }' "$DEST/tg.probe.last" "$ROOT/tg.probe.last" > "$probe_tmp" &&
-				mv "$probe_tmp" "$DEST/tg.probe.last"
+				mv "$probe_tmp" "$DEST/tg.probe.last" || { rm -f "$probe_tmp"; exit 1; }
 		else
-			cp "$ROOT/tg.probe.last" "$DEST/tg.probe.last" 2>/dev/null
+			cp "$ROOT/tg.probe.last" "$DEST/tg.probe.last" 2>/dev/null || exit 1
 		fi
 	fi
 fi
