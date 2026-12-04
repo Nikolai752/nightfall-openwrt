@@ -41,9 +41,13 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 	# represents the state observed while USB was unavailable.
 	[ ! -s "$ROOT/tg.outage" ] || cp "$ROOT/tg.outage" "$DEST/tg.outage" 2>/dev/null
 	if [ -s "$ROOT/tg.probe.last" ]; then
-		awk 'NF && $1 ~ /^[0-9]+$/ { if (!seen || $1 > max) max = $1; seen = 1 }
-			END { if (seen) print max }' "$DEST/tg.probe.last" "$ROOT/tg.probe.last" > "$DEST/.tg.probe.last.merge.$$" &&
-			mv "$DEST/.tg.probe.last.merge.$$" "$DEST/tg.probe.last"
+		if [ -s "$DEST/tg.probe.last" ]; then
+			awk 'NF && $1 ~ /^[0-9]+$/ { if (!seen || $1 > max) max = $1; seen = 1 }
+				END { if (seen) print max }' "$DEST/tg.probe.last" "$ROOT/tg.probe.last" > "$DEST/.tg.probe.last.merge.$" &&
+				mv "$DEST/.tg.probe.last.merge.$" "$DEST/tg.probe.last"
+		else
+			cp "$ROOT/tg.probe.last" "$DEST/tg.probe.last" 2>/dev/null
+		fi
 	fi
 fi
 printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
