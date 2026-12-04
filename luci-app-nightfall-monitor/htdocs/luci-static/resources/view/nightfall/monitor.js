@@ -1965,6 +1965,7 @@ return view.extend({
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
 		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0;
+		S.tgHealthSamples = S.tgHealthSamples || [];
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
 		const tgHeroBot = E('div', { class: 'nfm-tg-hero-route nfm-tg-hero-bot is-pending', role: 'status', 'aria-live': 'polite' }, [
@@ -2943,7 +2944,14 @@ return view.extend({
 			tgHeroBotValue.textContent = st.t; tgHeroBotMeta.textContent = st.m;
 		}
 		function renderTgHealth() {
-			const log = S.tgHealthLog;
+			const log = S.tgHealthLog, live = S.tgHealthNow;
+			if (live && live.ts) {
+				const rows = S.tgHealthSamples || (S.tgHealthSamples = []), ts = Number(live.ts), last = rows[rows.length - 1];
+				if (!last || Number(last[0]) !== ts) {
+					rows.push([ ts, live.api === true ? 1 : 0, live.ms != null ? Number(live.ms) : -1 ]);
+					if (rows.length > 2880) rows.splice(0, rows.length - 2880);
+				}
+			}
 			renderTgHeroBot();
 			if (!log || !log.bot) {
 				const enabled = cfgInputs.TG && cfgInputs.TG.checked;
@@ -2951,17 +2959,18 @@ return view.extend({
 				tgHealthBotBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, enabled ? _('Ожидаю первый ответ бота…') : _('Бот и уведомления отключены.')));
 				if (now) {
 					const reachable = now.api === true, latency = now.ms != null && Number(now.ms) >= 0 ? Number(now.ms) : null;
-					const point = [ Number(now.ts) || Math.floor(Date.now() / 1000), reachable ? 1 : 0, latency == null ? -1 : latency ];
+					const points = (S.tgHealthSamples || []).slice(), stats = tgApiStats(points);
 					tgHealthApiBody.replaceChildren(...[
 						E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
 							tgTile(_('Сейчас'), reachable ? (latency != null ? latency + _(' мс') : _('Ответ есть')) : _('Нет ответа'), reachable ? 'is-ok' : 'is-bad'),
-							tgTile(_('Средняя'), '—'),
-							tgTile(_('Макс.'), '—'),
-							tgTile(_('Потери'), '—')
+							tgTile(_('Средняя'), stats.avg == null ? '—' : stats.avg + _(' мс')),
+							tgTile(_('Макс.'), stats.max == null ? '—' : stats.max + _(' мс')),
+							tgTile(_('Потери'), stats.loss == null ? '—' : stats.loss + '%', stats.loss > 0 ? 'is-bad' : '')
 						]),
-						tgLine([ point ]),
+						tgLine(points),
 						tgBreakdown(null, now.parts, true),
-						reachable ? null : E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа')))
+						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + tgHealthError) : null,
+						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null
 					].filter(Boolean));
 				} else {
 					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
@@ -2989,11 +2998,12 @@ return view.extend({
 				E('div', { class: 'nfm-tg-legend' }, [ E('i', { class: 'g' }), _('без ошибок'), E('i', { class: 'y' }), _('есть сбои'), E('i', { class: 'r' }), _('много сбоев'), E('i', { class: 'n' }), _('нет данных') ]),
 				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')));
 			/* API */
-			const samples = log.api || [], ss = tgStatFor(log), now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
+			const samples = log.api || [], now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
 			const chartSamples = samples.slice();
-			if (now && now.ts && !chartSamples.some(row => Number(row[0]) === Number(now.ts)))
-				chartSamples.push([ Number(now.ts), now.api === true ? 1 : 0, now.ms != null ? Number(now.ms) : -1 ]);
+			(S.tgHealthSamples || []).forEach(row => { if (!chartSamples.some(item => Number(item[0]) === Number(row[0]))) chartSamples.push(row); });
 			chartSamples.sort((a, b) => Number(a[0]) - Number(b[0]));
+			let ss = tgStatFor(log);
+			if (!ss.total && chartSamples.length) ss = tgApiStats(chartSamples);
 			const apiOk = now ? now.api : (ss.total ? samples[samples.length - 1][1] === 1 : null);
 			const apiMiniState = apiOk === true ? 'ok' : apiOk === false ? 'bad' : 'pending';
 			tgRouteApiHealth.className = 'nfm-tg-route-health-item is-' + apiMiniState;
