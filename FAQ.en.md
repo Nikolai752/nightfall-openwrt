@@ -21,7 +21,7 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ## Installation and updates
 
 ### What is the current Nightfall version, and what has been tested?
-The current stable release is **Nightfall v1.30.6**. For tag v1.30.6, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
+The current stable release is **Nightfall v1.30.12**. For tag v1.30.12, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
 
 ### How do I install or update the theme?
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
