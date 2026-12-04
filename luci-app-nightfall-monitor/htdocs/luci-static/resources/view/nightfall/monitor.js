@@ -3062,7 +3062,7 @@ return view.extend({
 						: d.phase === 'history-timeout'
 							? _('RPC: тайм-аут загрузки истории за 20 секунд. Период ') + (d.range || '24h') + ', запрос ' + d.requestId
 							: d.phase === 'history-rejected'
-								? _('RPC: ответ истории получен, но не прошёл проверку структуры. ') + 'code=' + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '')
+								? _('RPC: ответ истории получен, но не прошёл проверку структуры. ') + 'code=' + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '') + (d.rpcError ? ', rpc=' + d.rpcError : '') + (d.stderr ? ', stderr=' + d.stderr : '')
 								: d.phase === 'config-running'
 						? _('Диагностика RPC: загружаю конфигурацию Telegram… запрос ') + d.requestId
 						: d.phase === 'config-error'
@@ -3240,7 +3240,7 @@ return view.extend({
 				requests.push(probeRequest.then(r => {
 					if (requestId !== tgHealthRequest || !r) return;
 					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
-					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
+					/* Probe failures are rendered from tgHealthNow; do not overwrite history/RPC errors. */
 					renderTgHealth();
 				}));
 			}
