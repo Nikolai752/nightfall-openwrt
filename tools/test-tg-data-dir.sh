@@ -96,8 +96,8 @@ D=$(run_store)
 printf '%s\n' '300 1 300 30 40 50 60' >> "$T/fallback/tg.health"
 printf '%s\n' '301 1' >> "$T/fallback/bot.health"
 printf '%s\n' '302 notify sendMessage 1' >> "$T/fallback/tg.calls"
-printf '%s\n' '303 304 recovered' >> "$T/fallback/tg.outage"
-printf '%s\n' '304' >> "$T/fallback/tg.probe.last"
+printf '%s\n' '303 304 recovered' > "$T/fallback/tg.outage"
+printf '%s\n' '304' > "$T/fallback/tg.probe.last"
 printf '%s\n' "device $T/usb ext4 rw,relatime 0 0" > "$T/mounts"
 D=$(run_store)
 [ "$D" = "$USB" ] || { echo "second USB reconnect failed: $D"; exit 1; }
