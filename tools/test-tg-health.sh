@@ -30,6 +30,10 @@ R2=$(sh "$NOTIFY" health)
 case "$R2" in *'"cached":true'*) ok "health: повтор за 10 секунд берётся из кэша" ;; *) fail "кэш не сработал: $R2" ;; esac
 [ "$(wc -l < "$T/tg.health")" = 1 ] || fail "кэшированный вызов не должен писать в журнал"
 [ "$(wc -l < "$T/argv.log")" = 1 ] || fail "кэшированный вызов не должен вызывать curl"
+RF=$(sh "$NOTIFY" health force)
+case "$RF" in *'"api":true'*'"cached":true'*) fail "health force не должен возвращать кэш" ;; *'"api":true'*) ok "health force: ручная проверка выполняет новый запрос" ;; *) fail "health force: $RF" ;; esac
+[ "$(wc -l < "$T/tg.health")" = 2 ] || fail "ручная проверка должна добавить новую запись"
+[ "$(wc -l < "$T/argv.log")" = 2 ] || fail "ручная проверка должна вызвать curl"
 
 # сбой Telegram
 sleep 11
