@@ -106,6 +106,89 @@ cat /etc/openwrt_release | head -3
 
 The file must exist and be executable (**-rwxr-xr-x**), and the second command must return a number greater than zero.
 
+### The Telegram bot does not start: system components are missing
+
+First open **Resource Monitor → TG Bot → System components for Telegram** and click **Check**. If components are missing, click **Fix components**. Nightfall will install missing packages and create the `nightfall-tg` user if it does not already exist.
+
+If automatic repair is unavailable or fails, you can install the components manually over SSH. The instructions below are for **Telegram VPN mode**. They do not change VPN, Steer, routing, or firewall rules.
+
+Select the package manager and update its package indexes:
+
+~~~sh
+if command -v apk >/dev/null 2>&1; then
+    apk update || exit 1
+    PKG=apk
+elif command -v opkg >/dev/null 2>&1; then
+    opkg update || exit 1
+    PKG=opkg
+else
+    echo "Neither apk nor opkg was found"
+    exit 1
+fi
+
+install_pkg() {
+    if [ "$PKG" = apk ]; then
+        apk add "$1"
+    else
+        opkg install "$1"
+    fi
+}
+~~~
+
+Install only packages for commands that are missing:
+
+~~~sh
+command -v curl >/dev/null 2>&1 || install_pkg curl || exit 1
+command -v su >/dev/null 2>&1 || install_pkg shadow-su || exit 1
+command -v chown >/dev/null 2>&1 || install_pkg coreutils-chown || exit 1
+
+if ! id nightfall-tg >/dev/null 2>&1; then
+    command -v useradd >/dev/null 2>&1 || install_pkg shadow-useradd || exit 1
+fi
+~~~
+
+Create the system user **only if it does not already exist**:
+
+~~~sh
+if id nightfall-tg >/dev/null 2>&1; then
+    echo "nightfall-tg already exists; keeping the existing account unchanged"
+else
+    useradd -r -M -d /nonexistent -s /bin/sh -U nightfall-tg || exit 1
+fi
+~~~
+
+Verify the account and required commands:
+
+~~~sh
+id nightfall-tg || exit 1
+UID_TG="$(id -u nightfall-tg)" || exit 1
+case "$UID_TG" in
+    ''|*[!0-9]*) echo "Error: UID is not numeric"; exit 1 ;;
+esac
+[ "$UID_TG" -gt 0 ] && [ "$UID_TG" -lt 65534 ] || {
+    echo "Error: invalid UID: $UID_TG"
+    exit 1
+}
+
+for cmd in curl su chown; do
+    command -v "$cmd" || exit 1
+done
+
+su -s /bin/sh -c 'id' nightfall-tg || exit 1
+/etc/init.d/nightfall-collector restart
+~~~
+
+The UID must be in the range **1–65533**. Do not assign a UID manually or replace an existing account. The value `32768` shown in some diagnostic examples is not a required UID. If the existing user's UID is 0, 65534, 65535, or is not numeric, stop and open an [Issue](https://github.com/Nikolai752/nightfall-openwrt), attaching the output of `id nightfall-tg`. Do not delete the user or manually edit system account files.
+
+After restarting, check the service:
+
+~~~sh
+/etc/init.d/nightfall-collector status
+logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
+~~~
+
+If package installation fails, check OpenWrt repository availability and that the packages match your OpenWrt version and architecture. Do not download random binaries from third-party sites.
+
 ### How do I configure the bot?
 Open **Resource Monitor → History → Settings → Telegram notifications**:
 
