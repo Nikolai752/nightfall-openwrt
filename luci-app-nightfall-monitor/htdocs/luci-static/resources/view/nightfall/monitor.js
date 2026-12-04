@@ -2152,7 +2152,7 @@ return view.extend({
 		})[value] || value || _('Нет данных');
 		const tgProvisionParse = output => {
 			const data = {};
-			(output || '').split(/\\r?\\n/).forEach(line => {
+			(output || '').split(/\r?\n/).forEach(line => {
 				const p = line.indexOf('|');
 				if (p > 0) data[line.slice(0, p)] = line.slice(p + 1).trim();
 			});
