@@ -29,7 +29,7 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 	for name in tg.health bot.health tg.calls tg.outage tg.probe.last; do
 		[ -s "$ROOT/$name" ] || continue
 		if [ -s "$DEST/$name" ]; then
-			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | sort -n -k1,1 -u > "$DEST/.$name.merge.$$" &&
+			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$DEST/.$name.merge.$" &&
 				mv "$DEST/.$name.merge.$$" "$DEST/$name"
 		else
 			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null
