@@ -1,0 +1,40 @@
+#!/bin/sh
+# Select persistent USB storage for Telegram history; use /tmp when it is absent.
+ROOT=${NF_TG_FALLBACK_DIR:-${NF_DIR:-/tmp/nightfall}}
+[ -n "$NF_TG_DATA_DIR" ] && { printf '%s\n' "$NF_TG_DATA_DIR"; exit 0; }
+# Tests and callers with an explicit data directory must remain isolated.
+[ -n "$NF_DIR" ] && { printf '%s\n' "$ROOT"; exit 0; }
+mkdir -p "$ROOT" 2>/dev/null
+DEST=$ROOT
+MOUNTS=${NF_TG_MOUNTS:-/proc/mounts}
+for mp in $(awk '$4 ~ /(^|,)rw(,|$)/ && $3 != "tmpfs" && $3 != "ramfs" && $3 != "overlay" && $3 != "squashfs" { print $2 }' "$MOUNTS" 2>/dev/null | sed 's/\\040/ /g'); do
+	case "$mp" in
+		/mnt/*|/media/*) ;;
+		*) test_root=${NF_TG_TEST_MOUNT_ROOT:-}; [ -n "$test_root" ] || continue
+			case "$mp" in "$test_root"/*) ;; *) continue ;; esac ;;
+	esac
+	candidate="$mp/nightfall/telegram"
+	mkdir -p "$candidate" 2>/dev/null || continue
+	probe="$candidate/.write-test.$$"
+	: > "$probe" 2>/dev/null || continue
+	rm -f "$probe"
+	DEST=$candidate
+	break
+done
+ACTIVE="$ROOT/tg.store.active"
+PREV=$(cat "$ACTIVE" 2>/dev/null)
+# Merge the temporary fallback into USB on the next successful mount. Deduplicate
+# exact rows so repeated reconnects do not duplicate the history.
+if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
+	for name in tg.health bot.health tg.calls tg.outage tg.probe.last; do
+		[ -s "$ROOT/$name" ] || continue
+		if [ -s "$DEST/$name" ]; then
+			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | sort -n -k1,1 -u > "$DEST/.$name.merge.$$" &&
+				mv "$DEST/.$name.merge.$$" "$DEST/$name"
+		else
+			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null
+		fi
+	done
+fi
+printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
+printf '%s\n' "$DEST"

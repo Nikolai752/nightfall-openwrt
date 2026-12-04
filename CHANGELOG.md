@@ -1,3 +1,29 @@
+## v1.30.13 · Графики Telegram и надёжное хранение истории
+
+- [Исправлено] **Разбивка задержки Telegram API**: неполные этапы curl больше не скрывают весь блок; показываются доступные измерения, а средние считаются только по полным успешным пробам.
+- [Добавлено] **Периоды графика API**: доступны 1 час, 24 часа и 7 дней; фоновая история сохраняется до недели.
+- [Добавлено] **Состояние фонового опроса**: отображаются последняя проверка API и примерное время следующей проверки; состояние бота и API остаётся раздельным.
+- [Добавлено] **История на USB**: при доступном подключённом накопителе журнал Telegram хранится там; при отсутствии или недоступности накопителя используется /tmp, а накопленные точки переносятся на USB после его возвращения.
+- [Тесты] Проверяются диапазоны истории, разбор таймингов и выбор USB-хранилища с резервом в /tmp.
+
+### English
+## v1.30.13 · Telegram charts and resilient history storage
+
+- [Fixed] **Telegram API latency breakdown**: incomplete curl phases no longer hide the entire panel; available measurements remain visible, and averages use only complete successful probes.
+- [Added] **API chart ranges**: choose 1 hour, 24 hours, or 7 days; background history is retained for up to a week.
+- [Added] **Background polling status**: the UI shows the last API check and approximate next check, with bot and API health reported separately.
+- [Added] **USB history storage**: Telegram logs use an available mounted drive; /tmp is used when it is unavailable, and fallback samples are merged back after the drive returns.
+- [Tests] Cover history ranges, timing breakdowns, and USB storage selection with /tmp fallback.
+
+### 中文
+## v1.30.13 · Telegram 图表与可靠的历史存储
+
+- [修复] **Telegram API 延迟拆分**：curl 阶段数据不完整时不再隐藏整个区域；显示可用测量值，平均值仅使用完整成功的探测结果。
+- [新增] **API 图表范围**：可选择 1 小时、24 小时或 7 天；后台历史最多保留一周。
+- [新增] **后台轮询状态**：界面显示 API 上次检查时间和预计下次检查时间，并分别显示机器人与 API 状态。
+- [新增] **USB 历史存储**：连接的存储设备可用时保存 Telegram 日志；设备不可用时使用 /tmp，设备恢复后合并临时记录。
+- [测试] 覆盖历史范围、延迟拆分及带 /tmp 后备的 USB 存储选择。
+
 ## v1.30.12 · Автоматическая подготовка системных компонентов Telegram
 
 - [Исправлено] **Подготовка пользователя Telegram**: добавлен единый механизм подготовки системных компонентов; в режиме VPN пользователь `nightfall-tg` создаётся только при его отсутствии, существующая учётная запись сохраняется, UID проверяется.

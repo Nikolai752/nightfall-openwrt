@@ -101,6 +101,20 @@ assert a[-1][2]==150, "последняя проверка должна оста
 ' || fail "health-log: сутки проверок и сводка"
 	ok "health-log: сутки проверок, прореживание старше 2 часов, сбои и точная сводка"
 fi
+printf '%s 1 321 11 22 33 44\n' "$((now - 172800))" >> "$T/tg.health"
+rm -f "$T/tg.outage"
+L1=$(sh "$NOTIFY" health-log 1h)
+L7=$(sh "$NOTIFY" health-log 7d)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s\n' "$L1" "$L7" | python3 -c '
+import json,sys
+one,week=map(json.loads,sys.stdin)
+assert one["range"]=="1h" and one["stat"]["n"]==1, one
+assert week["range"]=="7d" and week["stat"]["n"]==43, week
+assert week["probe"]["enabled"] is True and week["probe"]["interval"]==300, week["probe"]
+' || fail "health-log: диапазоны 1 час/7 дней и статус фонового опроса"
+	ok "health-log: периоды 1 час и 7 дней; статус фоновой проверки"
+fi
 
 # простой: сообщение уходит после восстановления, и только если он длился дольше TG_OUTAGE_MIN
 age() { awk -v d="$1" '{ $1 -= d; print }' "$T/tg.health" > "$T/tg.health.n" && mv "$T/tg.health.n" "$T/tg.health"; }
