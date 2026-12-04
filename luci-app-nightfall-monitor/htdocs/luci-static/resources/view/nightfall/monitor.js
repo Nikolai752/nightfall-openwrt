@@ -1753,7 +1753,7 @@ return view.extend({
 			try { return JSON.parse(res.stdout || '{}'); }
 			catch (e) { return { ok: false, error: _('Некорректный ответ nightfall-notify') }; }
 		}).catch(err => ({ ok: false, error: _('Ошибка RPC запуска nightfall-notify: ') + ((err && err.message) || String(err)) }));
-		const notifyExecHistory = args => fs.exec(NOTIFYBIN, args).then(res => {
+		const notifyExecHistory = (args, requestId) => fs.exec(NOTIFYBIN, args).then(res => {
 			const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
 			const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
 			const diag = { code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [] };
@@ -1769,24 +1769,26 @@ return view.extend({
 				diag.apiSamples = data && Array.isArray(data.api) ? data.api.length : 0;
 				diag.range = args && args[1] || '24h';
 				if (data && data.ok && data.bot && data.stat && Array.isArray(data.api)) {
-					S.tgHealthLog = data;
 					diag.validHistory = true;
 					diag.botBuckets = data.bot.buckets && data.bot.buckets.length || 0;
 					diag.scheduleEnabled = !!(data.probe && data.probe.enabled);
 					diag.scheduleInterval = data.probe && data.probe.interval;
 					diag.scheduleNext = data.probe && data.probe.next;
-					tgHealthError = '';
 				}
-				S.tgHealthRpcDiag = diag;
+				/* Parsing must not mutate displayed state: loadTgHealth checks requestId first. */
+				if (requestId === tgHealthRequest)
+					S.tgHealthRpcDiag = diag;
 				return data;
 			}
 			catch (e) {
 				diag.parseError = (e && e.message) || String(e);
-				S.tgHealthRpcDiag = diag;
+				if (requestId === tgHealthRequest)
+					S.tgHealthRpcDiag = diag;
 				return { ok: false, error: _('Некорректный JSON health-log: ') + diag.parseError };
 			}
 		}).catch(err => {
-			S.tgHealthRpcDiag = { rpcError: (err && err.message) || String(err), parsed: false };
+			if (requestId === tgHealthRequest)
+				S.tgHealthRpcDiag = { rpcError: (err && err.message) || String(err), parsed: false };
 			return { ok: false, error: _('Ошибка RPC health-log: ') + ((err && err.message) || String(err)) };
 		});
 		const runTelegramTest = () => notifyExec([ 'test-start' ]).then(started => {
@@ -2012,7 +2014,7 @@ return view.extend({
 		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
-		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigAttemptAt = 0;
+		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigAttemptAt = 0, tgHealthActivePromise = null, tgHealthPending = false, tgHealthPendingForce = false;
 		S.tgHealthSamples = S.tgHealthSamples || [];
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
@@ -3171,7 +3173,15 @@ return view.extend({
 			return request;
 		}
 		function loadTgHealth(force, periodOnly) {
-			if (tgHealthBusy || (!force && document.hidden)) return Promise.resolve();
+			if (tgHealthBusy) {
+				/* Keep only the latest requested range; run it after the active RPC finishes. */
+				if (periodOnly || force) {
+					tgHealthPending = true;
+					tgHealthPendingForce = tgHealthPendingForce || !!force;
+				}
+				return tgHealthActivePromise || Promise.resolve();
+			}
+			if (!force && document.hidden) return Promise.resolve();
 			if (!(S.cfg && S.cfg.values))
 				return ensureTgConfig(force).then(config => config ? loadTgHealth(true, periodOnly) : undefined);
 			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 300000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 60000;
@@ -3179,13 +3189,13 @@ return view.extend({
 			if (doProbe) S.tgHealthAt = now;
 			if (doLog) S.tgHealthLogAt = now;
 			tgHealthBusy = true;
-			const requestId = ++tgHealthRequest, on = cfgInputs.TG && cfgInputs.TG.checked;
+			const requestId = ++tgHealthRequest, requestedRange = S.tgRange || '24h', on = cfgInputs.TG && cfgInputs.TG.checked;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
 			const probeRequest = on && doProbe
 				? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ])
 				: Promise.resolve(null);
 			const historyRequest = doLog
-				? notifyExecHistory([ 'health-log', S.tgRange || '24h' ])
+				? notifyExecHistory([ 'health-log', requestedRange ], requestId)
 				: Promise.resolve(null);
 			const requests = [];
 			if (on && doProbe) {
@@ -3198,6 +3208,7 @@ return view.extend({
 			}
 			if (doLog) {
 				requests.push(historyRequest.then(log => {
+					if (requestId !== tgHealthRequest) return;
 					const shape = {
 						responseOk: !!(log && log.ok),
 						hasProbe: !!(log && log.probe),
@@ -3205,20 +3216,23 @@ return view.extend({
 						hasStat: !!(log && log.stat),
 						apiIsArray: !!(log && Array.isArray(log.api)),
 						apiSamples: log && Array.isArray(log.api) ? log.api.length : 0,
-						stale: requestId !== tgHealthRequest,
+						stale: false,
 						requestId: requestId,
 						currentRequestId: tgHealthRequest,
-						range: S.tgRange || '24h'
+						range: requestedRange
 					};
 					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, shape);
-					if (requestId !== tgHealthRequest) {
-						S.tgHealthRpcDiag.staleResponseIgnored = true;
-						renderTgHealth();
-						return;
-					}
 					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
 						S.tgHealthLog = log;
-						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { validHistory: true, apiSamples: log.api.length, botBuckets: log.bot.buckets && log.bot.buckets.length || 0, scheduleEnabled: !!(log.probe && log.probe.enabled), scheduleInterval: log.probe && log.probe.interval, scheduleNext: log.probe && log.probe.next });
+						S.tgHealthLogAt = Date.now();
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							validHistory: true,
+							apiSamples: log.api.length,
+							botBuckets: log.bot.buckets && log.bot.buckets.length || 0,
+							scheduleEnabled: !!(log.probe && log.probe.enabled),
+							scheduleInterval: log.probe && log.probe.interval,
+							scheduleNext: log.probe && log.probe.next
+						});
 						tgHealthError = '';
 					}
 					else {
@@ -3232,7 +3246,7 @@ return view.extend({
 			const work = Promise.all(requests);
 			let timer;
 			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
-			return Promise.race([ work.then(() => ({ timedOut: false })), timeout ]).then(result => {
+			const request = Promise.race([ work.then(() => ({ timedOut: false })), timeout ]).then(result => {
 				if (result.timedOut && requestId === tgHealthRequest) {
 					tgHealthError = _('Запрос Telegram API не завершился за 20 секунд. Проверьте маршрут и нажмите «Проверить сейчас».');
 					tgHealthRequest++;
@@ -3245,7 +3259,16 @@ return view.extend({
 				tgHealthNowButton.disabled = !(cfgInputs.TG && cfgInputs.TG.checked);
 				tgHealthNowButton.textContent = _('Проверить сейчас');
 				renderTgHealth(); renderTelegram();
+				tgHealthActivePromise = null;
+				if (tgHealthPending) {
+					const rerunForce = tgHealthPendingForce;
+					tgHealthPending = false;
+					tgHealthPendingForce = false;
+					Promise.resolve().then(() => loadTgHealth(rerunForce, !rerunForce));
+				}
 			});
+			tgHealthActivePromise = request;
+			return request;
 		}
 		function renderTgDetail(item, activeOutput, current) {
 			const log = S.tgHealthLog, n = log && log.api ? log.api.length : 0;
