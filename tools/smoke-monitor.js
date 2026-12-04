@@ -368,8 +368,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
 				await p.click('.nfm-tg-range button:has-text("1 час")');
 				await p.click('.nfm-tg-range button:has-text("7 дней")');
-				await p.waitForFunction(() => {
-					const r = window.__getTgHealthLogRanges();
+				await p.waitForFunction(async () => {
+					const r = await window.__getTgHealthLogRanges();
 					return r.length >= 2 && r[r.length - 2] === '1h' && r[r.length - 1] === '7d';
 				}, null, { timeout: 5000 }).catch(() => {});
 				const rangesAfterQueue = await p.evaluate(() => window.__getTgHealthLogRanges());
