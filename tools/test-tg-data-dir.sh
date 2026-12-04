@@ -54,6 +54,12 @@ assert_row "$USB/tg.calls" '102 notify sendMessage 1'
 assert_row "$USB/tg.outage" '103 0 network-down'
 assert_row "$USB/tg.probe.last" '104'
 
+# Repeated selection must not create a temporary write-probe file.
+if find "$USB" -name '.write-test.*' -print | grep -q .; then
+	echo "USB selector left a write-probe file behind"
+	exit 1
+fi
+
 # Repeated selection of the same USB must not duplicate migrated rows.
 D=$(run_store)
 [ "$D" = "$USB" ] || { echo "USB selection changed unexpectedly: $D"; exit 1; }
