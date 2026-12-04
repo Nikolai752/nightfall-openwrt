@@ -63,7 +63,10 @@ const EXEC = async (cmd, args) => {
 				await new Promise(resolve => setTimeout(resolve, delay));
 			}
 			const buckets = Array.from({ length: 48 }, (_, i) => i === 5 ? [ 0, 0 ] : i === 20 ? [ 40, 8 ] : i === 21 ? [ 10, 30 ] : [ 58, 0 ]);
-			const api = Array.from({ length: 60 }, (_, i) => i === 30 ? [ NOW - 1800 + i * 30, 0, -1 ] : [ NOW - 1800 + i * 30, 1, 35 + (i * 7) % 30 ]);
+			const api = Array.from({ length: 583 }, (_, i) => {
+				const failed = i % 97 === 0;
+				return [ NOW - 86400 + Math.round(i * 86400 / 582), failed ? 0 : 1, failed ? -1 : 150 + (i * 13) % 400, 10, 0, 20, 120 ];
+			});
 			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
 				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
 				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, range: args[1] || '24h', api, outage: [ 0, 0 ],
@@ -345,6 +348,9 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						ring: !!q('.nfm-tg-ring text') && q('.nfm-tg-ring text').textContent,
 						line: !!q('.nfm-tg-health-api .nfm-tg-line path'),
 						failMarks: document.querySelectorAll('.nfm-tg-health-api .nfm-tg-line rect').length,
+						sampleCount: Number((q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-sample-count') || 0),
+						successCount: Number((q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-success-count') || 0),
+						range: (q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-range') || '',
 						calls: document.querySelectorAll('.nfm-tg-call').length,
 						callText: txt.includes('getUpdates') && txt.includes('sendMessage') && txt.includes('2800'),
 						schedule: ((q('.nfm-tg-schedule') || {}).textContent || ''),
@@ -357,6 +363,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (mon.bars !== 48) bad(vn + ': график доступности бота должен иметь 48 столбиков, получено ' + mon.bars);
 				if (!mon.ring || !/%/.test(mon.ring)) bad(vn + ': нет кольца доступности бота');
 				if (!mon.line || mon.failMarks < 1) bad(vn + ': график задержки API не построен или не отмечает сбой: ' + JSON.stringify(mon));
+				if (mon.sampleCount !== 583 || mon.successCount < 500 || mon.range !== '24h')
+					bad(vn + ': история через LuCI RPC должна отрисовать все 583 точки 24h: ' + JSON.stringify(mon));
 				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
 				if (!mon.schedule.includes('Следующий фоновый опрос примерно через')) bad(vn + ': не показано расписание следующей фоновой проверки Telegram API: ' + mon.schedule);
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
@@ -364,17 +372,32 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
 				/* Range changes must fetch their own data. A second selection made while
 				 * the first history RPC is pending must be queued, not silently dropped. */
+				await p.click('.nfm-tg-range button:has-text("1 час")');
+				await p.waitForFunction(() => {
+					const svg = document.querySelector('.nfm-tg-health-api .nfm-tg-line');
+					return svg && svg.getAttribute('data-range') === '1h' && Number(svg.getAttribute('data-sample-count')) > 0;
+				}, null, { timeout: 5000 }).catch(() => {});
+				const oneHour = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
+				if (Number(oneHour) < 20 || Number(oneHour) > 30)
+					bad(vn + ': период 1 час должен отобразить около 25 точек из 583: ' + oneHour);
 				await p.evaluate(() => window.__setTgHealthLogDelay(500));
 				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
-				await p.click('.nfm-tg-range button:has-text("1 час")');
+				await p.click('.nfm-tg-range button:has-text("24 часа")');
 				await p.click('.nfm-tg-range button:has-text("7 дней")');
 				await p.waitForFunction(async () => {
 					const r = await window.__getTgHealthLogRanges();
-					return r.length >= 2 && r[r.length - 2] === '1h' && r[r.length - 1] === '7d';
+					return r.length >= 3 && r[r.length - 2] === '24h' && r[r.length - 1] === '7d';
 				}, null, { timeout: 5000 }).catch(() => {});
 				const rangesAfterQueue = await p.evaluate(() => window.__getTgHealthLogRanges());
-				if (rangesAfterQueue.length < beforeRanges + 2 || rangesAfterQueue.slice(-2).join(',') !== '1h,7d')
+				if (rangesAfterQueue.length < beforeRanges + 2 || rangesAfterQueue.slice(-2).join(',') !== '24h,7d')
 					bad(vn + ': переключение периода во время загрузки потеряло последний запрос: ' + rangesAfterQueue.slice(-4).join(','));
+				await p.waitForFunction(() => {
+					const svg = document.querySelector('.nfm-tg-health-api .nfm-tg-line');
+					return svg && svg.getAttribute('data-range') === '7d' && Number(svg.getAttribute('data-sample-count')) === 583;
+				}, null, { timeout: 5000 }).catch(() => {});
+				const sevenDays = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
+				if (Number(sevenDays) !== 583)
+					bad(vn + ': период 7 дней должен отобразить все 583 точки: ' + sevenDays);
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
