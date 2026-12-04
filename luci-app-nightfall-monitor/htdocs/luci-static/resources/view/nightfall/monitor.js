@@ -3038,9 +3038,17 @@ return view.extend({
 				const d = S.tgHealthRpcDiag || {};
 				const diagText = d.validHistory
 					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', интервал: ' + (d.scheduleInterval || '—') + _(' сек.')
-					: d.rpcError
-						? _('Диагностика RPC: ') + d.rpcError
-						: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
+					: d.phase === 'config-running'
+						? _('Диагностика RPC: загружаю конфигурацию Telegram… запрос ') + d.requestId
+						: d.phase === 'config-error'
+							? _('Ошибка загрузки конфигурации Telegram: ') + (d.error || tgHealthError || _('нет подробностей')) + (d.timedOut ? _(' (тайм-аут)') : '') + (d.code == null ? '' : ', code=' + d.code) + (d.stdoutLength == null ? '' : ', stdout=' + d.stdoutLength) + (d.parseError ? ', parse=' + d.parseError : '')
+							: d.phase === 'config-response'
+								? _('Конфигурация получена, проверяю структуру ответа…')
+								: d.phase === 'config-ok'
+									? _('Конфигурация загружена, запускаю историю Telegram API…')
+									: d.rpcError
+										? _('Диагностика RPC: ') + d.rpcError
+										: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
 				tgHealthSchedule.textContent = tgHealthError
 					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError + ' · ' + diagText
 					: _('История и расписание фоновых проверок ещё не загружены.') + ' · ' + diagText;
@@ -3110,25 +3118,57 @@ return view.extend({
 			const startedAt = Date.now();
 			if (!force && startedAt - tgConfigAttemptAt < 30000) return Promise.resolve(null);
 			tgConfigAttemptAt = startedAt;
-			const requestId = ++tgHealthRequest;
-			S.tgHealthRpcDiag = { phase: 'config', configReady: false, requestId, range: S.tgRange || '24h' };
+			const requestId = ++tgHealthRequest, range = S.tgRange || '24h';
+			S.tgHealthRpcDiag = { phase: 'config-running', configReady: false, requestId, range };
 			tgHealthError = '';
 			renderTgHealth();
-			tgConfigRequest = callCfg([ 'get' ]).then(config => {
-				if (!(config && config.values)) throw new Error(_('Служба настроек не вернула конфигурацию.'));
+			let timer;
+			const configRequest = fs.exec(CFG, [ 'get' ]).then(res => {
+				const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
+				const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
+				const diag = { phase: 'config-response', configReady: false, requestId, code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [], range };
+				let config;
+				try {
+					config = JSON.parse(stdout || '{}');
+					diag.parsed = true;
+					diag.keys = config && typeof config === 'object' ? Object.keys(config).slice(0, 12) : [];
+					diag.hasValues = !!(config && config.values && typeof config.values === 'object');
+				} catch (err) {
+					diag.parseError = (err && err.message) || String(err);
+					if (requestId === tgHealthRequest) S.tgHealthRpcDiag = diag;
+					throw new Error(_('Не удалось разобрать ответ nightfall-config: ') + diag.parseError);
+				}
+				if (requestId === tgHealthRequest) S.tgHealthRpcDiag = diag;
+				if (!(config && config.values)) throw new Error(stderr.trim() || _('Служба настроек не вернула конфигурацию.'));
+				return config;
+			});
+			const timeout = new Promise((resolve, reject) => {
+				timer = window.setTimeout(() => reject(new Error(_('nightfall-config get не ответил за 15 секунд.'))), 15000);
+			});
+			let request;
+			request = Promise.race([ configRequest, timeout ]).then(config => {
 				S.cfg = config;
 				fillCfg(config.values);
 				renderTelegram();
 				renderDisks();
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { phase: 'config-ok', configReady: true, requestId, range });
 				return config;
 			}).catch(err => {
-				S.cfg = null;
-				tgHealthError = (err && err.message) || _('Не удалось загрузить настройки Telegram.');
-				S.tgHealthRpcDiag = { phase: 'config-error', configReady: false, requestId, error: tgHealthError, range: S.tgRange || '24h' };
-				renderTgHealth();
+				const message = (err && err.message) || _('Не удалось загрузить настройки Telegram.');
+				if (requestId === tgHealthRequest) {
+					S.cfg = null;
+					tgHealthRequest++;
+					tgHealthError = message;
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { phase: 'config-error', configReady: false, requestId, error: message, timedOut: /15 секунд/.test(message), range });
+					renderTgHealth();
+				}
 				return null;
-			}).finally(() => { tgConfigRequest = null; });
-			return tgConfigRequest;
+			}).finally(() => {
+				window.clearTimeout(timer);
+				if (tgConfigRequest === request) tgConfigRequest = null;
+			});
+			tgConfigRequest = request;
+			return request;
 		}
 		function loadTgHealth(force, periodOnly) {
 			if (tgHealthBusy || (!force && document.hidden)) return Promise.resolve();
