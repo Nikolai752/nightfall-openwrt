@@ -83,10 +83,10 @@ assert_row "$USB/tg.calls" '102 notify getMe 1'
 assert_row "$USB/tg.calls" '102 notify sendMessage 1'
 assert_row "$USB/tg.calls" '202 notify getUpdates 1'
 assert_row "$USB/tg.calls" '202 notify sendMessage 0'
-assert_row "$USB/tg.outage" '103 0 network-down'
 assert_row "$USB/tg.outage" '203 0 dns-failure'
-assert_row "$USB/tg.probe.last" '104'
+[ "$(wc -l < "$USB/tg.outage" | tr -d ' ')" = 1 ] || { echo "outage state contains stale rows"; exit 1; }
 assert_row "$USB/tg.probe.last" '204'
+[ "$(wc -l < "$USB/tg.probe.last" | tr -d ' ')" = 1 ] || { echo "probe timestamp was concatenated or duplicated"; exit 1; }
 assert_count "$USB/tg.calls" '102 notify getMe 1' 1
 
 # A second disconnect/reconnect cycle must remain lossless and idempotent.
@@ -105,7 +105,9 @@ assert_row "$USB/tg.health" '300 1 300 30 40 50 60'
 assert_row "$USB/bot.health" '301 1'
 assert_row "$USB/tg.calls" '302 notify sendMessage 1'
 assert_row "$USB/tg.outage" '303 304 recovered'
+[ "$(wc -l < "$USB/tg.outage" | tr -d ' ')" = 1 ] || { echo "outage state duplicated after second reconnect"; exit 1; }
 assert_row "$USB/tg.probe.last" '304'
+[ "$(wc -l < "$USB/tg.probe.last" | tr -d ' ')" = 1 ] || { echo "probe timestamp duplicated after second reconnect"; exit 1; }
 assert_count "$USB/tg.calls" '102 notify getMe 1' 1
 assert_count "$USB/tg.calls" '202 notify getUpdates 1' 1
 assert_count "$USB/tg.calls" '202 notify sendMessage 0' 1
