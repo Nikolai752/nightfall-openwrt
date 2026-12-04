@@ -1967,8 +1967,8 @@ return view.extend({
 			E('span', { class: 'nfm-tg-hero-route-mark', 'aria-hidden': 'true' }, '…'),
 			E('span', { class: 'nfm-tg-hero-route-copy' }, [ E('small', {}, _('БОТ')), tgHeroBotValue, tgHeroBotMeta ])
 		]);
-		const tgHealthBotBody = E('div', { class: 'nfm-tg-health-bot' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
-		const tgHealthApiBody = E('div', { class: 'nfm-tg-health-api' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
+		const tgHealthBotBody = E('div', { class: 'nfm-tg-health-bot' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Ожидаю первую проверку бота…')));
+		const tgHealthApiBody = E('div', { class: 'nfm-tg-health-api' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Ожидаю первую проверку Telegram API…')));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
 		const tgHealthGrid = E('div', { class: 'nfm-tg-health-grid' }, [
 			card(_('Доступность бота'), tgHealthBotBody),
@@ -2855,7 +2855,13 @@ return view.extend({
 		function renderTgHealth() {
 			const log = S.tgHealthLog;
 			renderTgHeroBot();
-			if (!log || !log.bot) return;
+			if (!log || !log.bot) {
+				const enabled = cfgInputs.TG && cfgInputs.TG.checked;
+				const message = enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.');
+				tgHealthBotBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, enabled ? _('Ожидаю первый ответ бота…') : _('Бот и уведомления отключены.')));
+				tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, message));
+				return;
+			}
 			tgApiCalls.replaceChildren(tgCallsView(log.calls));
 			/* бот */
 			const bk = log.bot.buckets || [];
@@ -4364,7 +4370,13 @@ return view.extend({
 			if (onTab('hist', 'log') && due('jrn', 30)) jobs.push(callHistory([ 'journal' ]).then(r => { S.jrn = r; }));
 			if (onTab('hist', 'diag') && due('spd', S.spdRun ? 3 : 30)) jobs.push(callHistory([ 'speed' ]).then(r => { S.spd = r; if (S.spdRun && Date.now() - (S.spdT || 0) > 4000 && (!r || !r.running)) { S.spdRun = false; if (r === false) ui.addNotification(null, E('p', {}, _('Замер завершён, но результат не прочитан: ') + MISSING), 'danger'); } }));
 			if (S.tab === 'svcs' && due('svc', 6)) jobs.push(Promise.all([ L.resolveDefault(callInitList(), null), L.resolveDefault(callServiceList(), null) ]).then(r => { S.svc = { init: r[0], run: r[1] }; }));
-			if (onTab('hist', 'tg', 'settings') && S.cfg === undefined) { S.cfg = null; jobs.push(callCfg([ 'get' ]).then(r => { S.cfg = r; fillCfg(r && r.values); renderDisks(); })); }
+			if (onTab('hist', 'tg', 'settings') && (!S.cfg || !S.cfg.values) && due('cfg', 30)) {
+				S.cfg = null;
+				jobs.push(callCfg([ 'get' ]).then(r => {
+					S.cfg = r; fillCfg(r && r.values); renderDisks();
+					if (S.tab === 'tg' && r && r.values) { renderTelegram(); loadTgHealth(true); }
+				}));
+			}
 			if (S.tab === 'hist' && S.dsk === undefined) { S.dsk = null; jobs.push(loadDisks()); }
 			return Promise.all(jobs);
 		}
