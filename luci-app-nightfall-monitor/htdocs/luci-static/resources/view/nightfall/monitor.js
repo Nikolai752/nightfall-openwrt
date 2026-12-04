@@ -1963,10 +1963,19 @@ return view.extend({
 		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0;
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
-		const tgHeroBot = E('div', { class: 'nfm-tg-hero-route is-pending', role: 'status', 'aria-live': 'polite' }, [
+		const tgHeroBot = E('div', { class: 'nfm-tg-hero-route nfm-tg-hero-bot is-pending', role: 'status', 'aria-live': 'polite' }, [
 			E('span', { class: 'nfm-tg-hero-route-mark', 'aria-hidden': 'true' }, '…'),
 			E('span', { class: 'nfm-tg-hero-route-copy' }, [ E('small', {}, _('БОТ')), tgHeroBotValue, tgHeroBotMeta ])
 		]);
+		const tgRouteBotHealth = E('div', { class: 'nfm-tg-route-health-item is-pending', role: 'status', 'aria-live': 'polite' }, [
+			E('span', { class: 'nfm-tg-route-health-dot', 'aria-hidden': 'true' }),
+			E('span', { class: 'nfm-tg-route-health-copy' }, [ E('small', {}, _('БОТ')), E('b', {}, _('Проверяю…')), E('em', {}, _('Ожидаю первый ответ')) ])
+		]);
+		const tgRouteApiHealth = E('div', { class: 'nfm-tg-route-health-item is-pending', role: 'status', 'aria-live': 'polite' }, [
+			E('span', { class: 'nfm-tg-route-health-dot', 'aria-hidden': 'true' }),
+			E('span', { class: 'nfm-tg-route-health-copy' }, [ E('small', {}, _('TELEGRAM API')), E('b', {}, _('Проверяю…')), E('em', {}, _('Жду результат проверки')) ])
+		]);
+		const tgRouteHealth = E('div', { class: 'nfm-tg-route-health' }, [ tgRouteBotHealth, tgRouteApiHealth ]);
 		const tgHealthBotBody = E('div', { class: 'nfm-tg-health-bot' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
 		const tgHealthApiBody = E('div', { class: 'nfm-tg-health-api' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
@@ -2137,7 +2146,8 @@ return view.extend({
 		]));
 		const tgRouteStatusCard = card(_('Статус маршрута'), E('div', {}, [
 			tgRouteStatus,
-			E('div', { class: 'nfm-tg-note' }, _('Проверяется реальный маршрут процесса Telegram. Остальной трафик роутера не перенаправляется.'))
+			E('div', { class: 'nfm-tg-note' }, _('Проверяется реальный маршрут процесса Telegram. Остальной трафик роутера не перенаправляется.')),
+			tgRouteHealth
 		]));
 		/* Local-only Telegram prerequisites: read-only check or explicit repair. */
 		const tgProvisionSummary = E('div', { class: 'nfm-tg-state' }, _('Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов.'));
@@ -2373,7 +2383,7 @@ return view.extend({
 .nfm-tg-vpn-pane{display:grid;gap:10px}
 .nfm-tg-output-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px;font-size:13px}
 .nfm-tg-output-count{padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--tg-blue) 13%,var(--nfm-card));font-size:10px;font-weight:750;color:var(--nfm-text)}
-.nfm-tg-output-list{display:grid;grid-template-columns:1fr;gap:7px;max-height:330px;overflow:auto;padding:2px 4px 2px 2px;scrollbar-gutter:stable}
+.nfm-tg-output-list{display:grid;grid-template-columns:1fr;gap:7px;max-height:min(65vh,560px);overflow-y:auto;overflow-x:hidden;padding:2px 3px 2px 2px;scrollbar-gutter:auto}
 .nfm-tg-output-choice{display:flex;align-items:center;gap:11px;width:100%;min-width:0;min-height:54px;padding:10px 13px;border:1px solid var(--nfm-border);border-radius:13px;background:color-mix(in srgb,var(--nfm-card) 94%,transparent);color:var(--nfm-text);font:inherit;font-size:12px;line-height:1.3;text-align:left;cursor:pointer!important;pointer-events:auto;touch-action:manipulation;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease,transform .16s ease}
 .nfm-tg-output-choice:hover{border-color:var(--tg-cyan);background:color-mix(in srgb,var(--tg-blue) 8%,var(--nfm-card));transform:translateY(-1px)}
 .nfm-tg-output-choice:focus-visible{outline:2px solid var(--tg-cyan);outline-offset:2px}
@@ -2563,6 +2573,25 @@ return view.extend({
 .nfm-tg-chip{border-color:color-mix(in srgb,var(--nfm-accent) 38%,var(--nfm-border));border-radius:var(--nf-radius-in,6px);background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card))}
 @media(max-width:600px){.nfm-tg-hero{padding:13px 14px}.nfm-tg-logo{width:38px;height:38px;flex-basis:38px}.nfm-tg-output-choice{min-height:48px}.nfm-tg-route-actions .nfm-act{flex:1 1 calc(50% - 7px)}.nfm-tg-route-actions .nfm-act-primary{flex:1 1 100%;margin-left:0}}
 /* Route status must stay fully visible in narrow output lists. */
+.nfm-tg-route-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:11px}
+.nfm-tg-route-health-item{display:flex;align-items:center;gap:10px;min-width:0;min-height:64px;padding:10px 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2);color:var(--nfm-text)}
+.nfm-tg-route-health-dot{position:relative;width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:var(--nfm-dim)}
+.nfm-tg-route-health-copy{display:grid;gap:2px;min-width:0}
+.nfm-tg-route-health-copy small{font-size:9px;font-weight:750;letter-spacing:.06em;color:var(--nfm-dim)}
+.nfm-tg-route-health-copy b{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.nfm-tg-route-health-copy em{font-size:10px;line-height:1.35;font-style:normal;color:var(--nfm-dim);overflow-wrap:anywhere}
+.nfm-tg-route-health-item.is-ok{border-color:color-mix(in srgb,var(--c-up) 35%,var(--nfm-border))}
+.nfm-tg-route-health-item.is-ok .nfm-tg-route-health-dot{background:var(--c-up);box-shadow:0 0 12px color-mix(in srgb,var(--c-up) 60%,transparent)}
+.nfm-tg-route-health-item.is-bad{border-color:color-mix(in srgb,var(--c-down) 35%,var(--nfm-border))}
+.nfm-tg-route-health-item.is-bad .nfm-tg-route-health-dot{background:var(--c-down)}
+.nfm-tg-route-health-item.is-warn .nfm-tg-route-health-dot{background:#e1aa45}
+.nfm-tg-route-health-item.is-pending .nfm-tg-route-health-dot{background:var(--nfm-accent)}
+.nfm-tg-hero-bot.is-active{border-color:color-mix(in srgb,var(--c-up) 48%,var(--nfm-border));box-shadow:0 0 0 1px color-mix(in srgb,var(--c-up) 8%,transparent),0 5px 18px color-mix(in srgb,var(--c-up) 9%,transparent)}
+.nfm-tg-hero-bot.is-active .nfm-tg-hero-route-mark{position:relative;animation:nfmTgOnlineGlow 2.4s ease-in-out infinite}
+.nfm-tg-hero-bot.is-active .nfm-tg-hero-route-copy b:after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 1px 7px;border-radius:50%;background:var(--c-up);box-shadow:0 0 9px color-mix(in srgb,var(--c-up) 65%,transparent)}
+@keyframes nfmTgOnlineGlow{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--c-up) 13%,transparent)}}
+@media(max-width:600px){.nfm-tg-route-health{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.nfm-tg-hero-bot.is-active .nfm-tg-hero-route-mark{animation:none}}
 .nfm-tg-output-choice{display:grid!important;grid-template-columns:18px minmax(0,1fr);grid-template-areas:"radio copy" ". state";align-items:center;column-gap:11px;row-gap:5px}
 .nfm-tg-output-radio{grid-area:radio}
 .nfm-tg-output-copy{grid-area:copy;min-width:0}
@@ -2777,7 +2806,18 @@ return view.extend({
 		function renderTgHealth() {
 			const log = S.tgHealthLog, st = tgHealthState();
 			renderTgHeroBot();
-			if (!log || !log.bot) return;
+			const botMiniState = { ok: 'ok', bad: 'bad', degraded: 'warn', off: 'off', pending: 'pending' }[st.s] || 'pending';
+			tgRouteBotHealth.className = 'nfm-tg-route-health-item is-' + botMiniState;
+			tgRouteBotHealth.querySelector('b').textContent = st.t;
+			tgRouteBotHealth.querySelector('em').textContent = st.m;
+			if (!log || !log.bot) {
+				const now = S.tgHealthNow;
+				const state = now && now.api === true ? 'ok' : now && now.api === false ? 'bad' : 'pending';
+				tgRouteApiHealth.className = 'nfm-tg-route-health-item is-' + state;
+				tgRouteApiHealth.querySelector('b').textContent = state === 'ok' ? _('API доступен') : state === 'bad' ? _('Нет ответа от API') : _('Ожидает проверки');
+				tgRouteApiHealth.querySelector('em').textContent = now && now.error ? now.error : _('Проверка Telegram API');
+				return;
+			}
 			/* бот */
 			const bk = log.bot.buckets || [];
 			let ok = 0, fail = 0; bk.forEach(b => { ok += b[0]; fail += b[1]; });
@@ -2801,6 +2841,12 @@ return view.extend({
 			/* API */
 			const samples = log.api || [], ss = tgStatFor(log), now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
 			const apiOk = now ? now.api : (ss.total ? samples[samples.length - 1][1] === 1 : null);
+			const apiMiniState = apiOk === true ? 'ok' : apiOk === false ? 'bad' : 'pending';
+			tgRouteApiHealth.className = 'nfm-tg-route-health-item is-' + apiMiniState;
+			tgRouteApiHealth.querySelector('b').textContent = apiOk === true ? _('API доступен') : apiOk === false ? _('Нет ответа от API') : _('Ожидает проверки');
+			tgRouteApiHealth.querySelector('em').textContent = apiOk === true
+				? (ss.last != null ? _('Ответ за ') + ss.last + _(' мс') : _('Последний запрос успешен'))
+				: apiOk === false ? ((now && now.error) || _('Последний запрос завершился ошибкой')) : _('Проверка Telegram API');
 			tgHealthApiBody.replaceChildren(...[
 				E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
 					tgTile(_('Сейчас'), apiOk == null ? '—' : apiOk ? (ss.last != null ? ss.last + _(' мс') : _('ответ есть')) : _('нет ответа'), apiOk === false ? 'is-bad' : apiOk ? 'is-ok' : ''),
