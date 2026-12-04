@@ -2746,6 +2746,8 @@ return view.extend({
 			if (!log || !log.bot) return { s: 'pending', t: _('Проверяю…'), m: _('Читаю пульс бота') };
 			const last = log.bot.last || [ 0, 0 ];
 			if (!last[0]) return { s: 'pending', t: _('Нет данных'), m: _('Бот ещё не опрашивал Telegram') };
+			const started = Number(log.bot.start) || 0;
+			if (started && last[0] < started) return { s: 'pending', t: _('Запускается'), m: _('Ожидаю первый опрос Telegram после запуска') };
 			const age = log.now - last[0];
 			if (age > 200) return { s: 'bad', t: _('Не отвечает'), m: _('Нет опросов уже ') + tgAgo(age) };
 			return last[1] === 1 ? { s: 'ok', t: _('Онлайн'), m: _('Последний опрос ') + tgAgo(age) + _(' назад') } : { s: 'bad', t: _('Ошибка связи'), m: _('Последний опрос не удался') };
