@@ -3110,12 +3110,7 @@ return view.extend({
 			let ss = tgStatFor(log);
 			if (!ss.total && chartSamples.length) ss = tgApiStats(chartSamples);
 			const apiOk = now ? now.api : (ss.total ? samples[samples.length - 1][1] === 1 : null);
-			const apiMiniState = apiOk === true ? 'ok' : apiOk === false ? 'bad' : 'pending';
-			tgRouteApiHealth.className = 'nfm-tg-route-health-item is-' + apiMiniState;
-			tgRouteApiHealth.querySelector('b').textContent = apiOk === true ? _('API доступен') : apiOk === false ? _('Нет ответа от API') : _('Ожидает проверки');
-			tgRouteApiHealth.querySelector('em').textContent = apiOk === true
-				? (ss.last != null ? _('Ответ за ') + ss.last + _(' мс') : _('Последний запрос успешен'))
-				: apiOk === false ? ((now && now.error) || _('Последний запрос завершился ошибкой')) : _('Проверка Telegram API');
+			/* API status is rendered by the current hero and API tiles; the legacy tgRouteApiHealth node was removed in the dashboard redesign. */
 			tgHealthApiBody.replaceChildren(...[
 				E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
 					tgTile(_('Сейчас'), apiOk == null ? '—' : apiOk ? (now && now.ms != null ? now.ms + _(' мс') : ss.last != null ? ss.last + _(' мс') : _('ответ есть')) : _('нет ответа'), apiOk === false ? 'is-bad' : apiOk ? 'is-ok' : ''),
