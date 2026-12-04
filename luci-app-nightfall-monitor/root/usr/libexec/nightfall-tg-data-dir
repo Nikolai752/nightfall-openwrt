@@ -14,10 +14,11 @@ for mp in $(awk '$4 ~ /(^|,)rw(,|$)/ && $3 != "tmpfs" && $3 != "ramfs" && $3 != 
 			case "$mp" in "$test_root"/*) ;; *) continue ;; esac ;;
 	esac
 	candidate="$mp/nightfall/telegram"
+	# Create the directory only when first needed. Do not write and unlink a
+	# probe file on every notify invocation: health polling would otherwise
+	# cause needless USB flash activity every few seconds.
 	mkdir -p "$candidate" 2>/dev/null || continue
-	probe="$candidate/.write-test.$$"
-	: > "$probe" 2>/dev/null || continue
-	rm -f "$probe"
+	[ -d "$candidate" ] && [ -w "$candidate" ] || continue
 	DEST=$candidate
 	break
 done
@@ -52,5 +53,7 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 		fi
 	fi
 fi
-printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
+if [ "$PREV" != "$DEST" ]; then
+	printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
+fi
 printf '%s\n' "$DEST"
