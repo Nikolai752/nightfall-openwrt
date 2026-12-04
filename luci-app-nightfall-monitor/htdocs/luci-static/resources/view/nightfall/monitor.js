@@ -3071,20 +3071,30 @@ return view.extend({
 			tgHealthBusy = true;
 			const requestId = ++tgHealthRequest, on = cfgInputs.TG && cfgInputs.TG.checked;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
-			const work = (on && doProbe ? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ]) : Promise.resolve(null)).then(r => {
-				if (r && requestId === tgHealthRequest) {
+			const probeRequest = on && doProbe
+				? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ])
+				: Promise.resolve(null);
+			const historyRequest = doLog
+				? notifyExec([ 'health-log', S.tgRange || '24h' ])
+				: Promise.resolve(null);
+			const work = Promise.all([ probeRequest, historyRequest ]).then(([ r, log ]) => {
+				if (requestId !== tgHealthRequest) return;
+				if (r) {
 					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
 					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
-					renderTgHealth();
 				}
-				return doLog ? notifyExec([ 'health-log', S.tgRange || '24h' ]) : Promise.resolve(null);
-			}).then(log => {
-				if (requestId !== tgHealthRequest) return;
-				if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) { S.tgHealthLog = log; tgHealthError = ''; }
-				else {
-					tgHealthError = (log && log.error) || (log && log.ok ? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).') : _('Служба не вернула историю Telegram API.'));
-					tgHealthSchedule.textContent = _('Не удалось загрузить расписание фоновых проверок: ') + ((log && log.error) || _('нет ответа службы'));
+				if (doLog) {
+					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
+						S.tgHealthLog = log;
+						tgHealthError = '';
+					}
+					else {
+						tgHealthError = (log && log.error) || (log && log.ok
+							? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).')
+							: _('Не удалось получить ответ health-log через LuCI RPC.'));
+					}
 				}
+				renderTgHealth();
 			});
 			let timer;
 			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
