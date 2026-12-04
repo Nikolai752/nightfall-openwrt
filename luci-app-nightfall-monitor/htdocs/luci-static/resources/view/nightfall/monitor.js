@@ -2506,7 +2506,59 @@ return view.extend({
 .nfm-tg-detail-chart-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
 .nfm-tg-detail-chart-title small{font-size:10px;color:var(--nfm-dim)}
 @media(max-width:820px){.nfm-tg-health-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.nfm-tg-tiles-4{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-health-top{flex-direction:column;align-items:stretch}.nfm-tg-ring-wrap{align-self:center}}` ]),
+@media(max-width:600px){.nfm-tg-tiles-4{grid-template-columns:repeat(2,minmax(0,1fr))}.nfm-tg-health-top{flex-direction:column;align-items:stretch}.nfm-tg-ring-wrap{align-self:center}}
+/* Match the resource monitor's shared Fluent card, button and accent system. */
+.nfm-tg-page{--tg-cyan:var(--nfm-accent);--tg-blue:var(--nfm-accent);--tg-green:var(--c-up);font-size:13px;line-height:1.45}
+.nfm-tg-page .nfm-card{padding:16px 18px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card);box-shadow:none}
+.nfm-tg-page .nfm-card::after{height:90px;opacity:1;background:linear-gradient(180deg,color-mix(in srgb,var(--nfm-accent) 9%,transparent),transparent)}
+.nfm-tg-page .nfm-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--nfm-accent) 38%,var(--nfm-border));box-shadow:0 10px 28px -12px color-mix(in srgb,var(--nfm-accent) 45%,transparent)}
+.nfm-tg-page .nfm-card-title{min-height:0;margin:0 0 12px;padding:0 0 0 10px;gap:8px;font-size:14px;font-weight:600;line-height:1.3;letter-spacing:0}
+.nfm-tg-page .nfm-card-title::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:3px;height:auto;border-radius:3px;background:var(--nfm-accent);box-shadow:none}
+.nfm-tg-page .nfm-card-title .nf-ci{width:16px!important;height:16px!important;flex:0 0 16px;margin:0!important}
+.nfm-tg-page .nfm-tg-note,.nfm-tg-page .nfm-note-s{font-size:11px;line-height:1.45}
+.nfm-tg-hero{gap:14px;padding:16px 18px;margin:0 0 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card);box-shadow:none}
+.nfm-tg-logo{width:42px;height:42px;flex-basis:42px;border-radius:var(--nf-radius-in,6px);background:var(--nfm-accent);box-shadow:none;font-size:24px}
+.nfm-tg-logo svg{width:24px;height:24px}
+.nfm-tg-brand h2{font-size:18px;letter-spacing:0}
+.nfm-tg-master{padding:7px 11px;border-radius:var(--nf-radius-in,6px);background:var(--nfm-card2);font-size:12px}
+.nfm-tg-hero-route{gap:9px;padding:9px 11px;border-radius:var(--nfm-r);background:var(--nfm-card2);box-shadow:none}
+.nfm-tg-hero-route-mark{width:30px;height:30px;flex-basis:30px;border-radius:var(--nf-radius-in,6px);font-size:16px}
+.nfm-tg-hero-route.is-active{background:color-mix(in srgb,var(--c-up) 8%,var(--nfm-card));box-shadow:none}
+.nfm-tg-hero-route.is-blocked{background:color-mix(in srgb,#e05252 8%,var(--nfm-card))}
+.nfm-tg-main-grid,.nfm-tg-left-column,.nfm-tg-status-grid,.nfm-tg-health-grid{gap:12px}
+.nfm-tg-main-grid,.nfm-tg-status-grid{margin-bottom:12px}
+.nfm-tg-mode-choice{min-height:88px;padding:11px;border-radius:var(--nfm-r);background:var(--nfm-card)}
+.nfm-tg-mode-choice:has(input:checked){background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nfm-accent) 45%,transparent)}
+.nfm-tg-mode-choice:hover{box-shadow:0 4px 14px color-mix(in srgb,var(--nfm-accent) 12%,transparent)}
+.nfm-tg-mode-pane{padding:12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-output-count,.nfm-tg-output-selection,.nfm-tg-route-state,.nfm-tg-page .nfm-tg-state{border-radius:var(--nf-radius-in,6px);background:var(--nfm-card2)}
+.nfm-tg-output-count{padding:4px 8px}
+.nfm-tg-output-list{gap:6px;max-height:330px}
+.nfm-tg-output-choice{min-height:48px;padding:8px 10px;border-radius:var(--nf-radius-in,6px);background:var(--nfm-card)}
+.nfm-tg-output-choice:hover{transform:none;background:var(--nfm-card2);box-shadow:none}
+.nfm-tg-output-choice.selected{background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nfm-accent) 38%,transparent)}
+.nfm-tg-output-choice.is-active{background:color-mix(in srgb,var(--c-up) 7%,var(--nfm-card))}
+.nfm-tg-output-state,.nfm-tg-detail-state{max-width:150px;padding:4px 7px;border-radius:var(--nf-radius-in,6px);font-size:9px;letter-spacing:0}
+.nfm-tg-output-state.is-verified,.nfm-tg-detail-state.is-verified{color:var(--nfm-accent);background:color-mix(in srgb,var(--nfm-accent) 10%,var(--nfm-card))}
+.nfm-tg-output-state.is-active,.nfm-tg-detail-state.is-active{color:var(--c-up);background:color-mix(in srgb,var(--c-up) 10%,var(--nfm-card))}
+.nfm-tg-route-actions{gap:7px;margin-top:12px}
+.nfm-tg-connect-actions .nfm-act,.nfm-tg-route-actions .nfm-act,.nfm-tg-health-actions .nfm-act{min-height:36px;padding:6px 12px;border-radius:6px;font-size:12px}
+.nfm-tg-page .nfm-act-primary,.nfm-tg-test-button:not(:disabled),.nfm-tg-save-row .nfm-act-primary{min-height:36px;padding:6px 14px;border:1px solid color-mix(in srgb,var(--nfm-accent) 72%,var(--nfm-border));border-radius:6px;background:var(--nfm-accent);color:#fff;font-size:12px;font-weight:600;line-height:1.3;box-shadow:none}
+.nfm-tg-page .nfm-act-primary:hover:not(:disabled),.nfm-tg-test-button:hover:not(:disabled),.nfm-tg-save-row .nfm-act-primary:hover:not(:disabled){filter:brightness(1.06)}
+.nfm-tg-page .nfm-tg-note,.nfm-tg-page .nfm-tg-help,.nfm-tg-page .nfm-tg-tile,.nfm-tg-page .nfm-tg-detail-chart{border-radius:var(--nf-radius-in,6px);background:var(--nfm-card2)}
+.nfm-tg-page .nfm-tg-state.is-good{border-color:color-mix(in srgb,var(--c-up) 45%,var(--nfm-border));background:color-mix(in srgb,var(--c-up) 7%,var(--nfm-card))}
+.nfm-tg-disclosure,.nfm-tg-advanced{border-radius:var(--nfm-r);background:var(--nfm-card)}
+.nfm-tg-detail{border-color:var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card)}
+.nfm-tg-tile{border:0;padding:8px 10px}
+.nfm-tg-manage-grid{gap:12px}
+.nfm-tg-page .nfm-tg-opt{min-height:54px;padding:9px 11px;border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-page label.nfm-tg-opt:has(input:checked){background:color-mix(in srgb,var(--nfm-accent) 7%,var(--nfm-card))}
+.nfm-tg-opt-icon{border-radius:var(--nf-radius-in,6px);background:color-mix(in srgb,var(--nfm-accent) 12%,var(--nfm-card2))}
+.nfm-tg-cmd{border-radius:var(--nf-radius-in,6px);background:var(--nfm-card2)}
+.nfm-tg-cmd code{color:var(--nfm-accent)}
+.nfm-tg-chip{border-color:color-mix(in srgb,var(--nfm-accent) 38%,var(--nfm-border));border-radius:var(--nf-radius-in,6px);background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card))}
+@media(max-width:600px){.nfm-tg-hero{padding:13px 14px}.nfm-tg-logo{width:38px;height:38px;flex-basis:38px}.nfm-tg-output-choice{min-height:48px}.nfm-tg-route-actions .nfm-act{flex:1 1 calc(50% - 7px)}.nfm-tg-route-actions .nfm-act-primary{flex:1 1 100%;margin-left:0}}
+` ]),
 			tgHero,
 			tgHealthGrid,
 			tgMainGrid,
