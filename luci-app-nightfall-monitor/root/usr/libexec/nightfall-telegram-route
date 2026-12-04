@@ -72,7 +72,9 @@ matrix_restore() {
 	elif [ "$MATRIX_ORIG_BLOCKED" = true ]; then
 		restore_result=$(NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" block 2>/dev/null)
 	else
-		restore_result=$(NF_CONF="$CONF" NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" apply 2>/dev/null)
+		# The route was inactive before the matrix: remove the temporary
+		# candidate state instead of applying the user's configured VPN output.
+		restore_result=$(NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" clear 2>/dev/null)
 	fi
 	case "$restore_result" in *'"ok":true'*) MATRIX_RESTORE_OK=true ;; *)
 		NF_TG_MATRIX_INTERNAL=1 NF_TG_NO_PROVISION=1 "$0" block >/dev/null 2>&1 || :
@@ -297,6 +299,12 @@ remove_previous() {
 clear_all() {
 	remove_previous
 	if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
+}
+clear_route() {
+	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+	clear_all
+	unlock
+	printf '{"ok":true,"active":false}\n'
 }
 nft_install() {
 	{
@@ -579,6 +587,7 @@ apply_interface() {
 		"$IP" -6 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
 		"$IP" -6 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
 		"$IP" -4 route flush table "$TABLE" 2>/dev/null || :
+		"$IP" -6 route flush table "$TABLE" 2>/dev/null || :
 		unlock; err "Ядро не поддерживает uidrange policy routing"; return 1
 	fi
 	if ! write_state || ! nft_install; then
@@ -587,6 +596,7 @@ apply_interface() {
 		"$IP" -6 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
 		"$IP" -6 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
 		"$IP" -4 route flush table "$TABLE" 2>/dev/null || :
+		"$IP" -6 route flush table "$TABLE" 2>/dev/null || :
 		rm -f "$STATE" "$STATE.tmp"
 		if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
 		unlock; err "Не удалось установить egress guard для VPN-интерфейса"; return 1
@@ -672,6 +682,7 @@ case "$1" in
 	probe) probe_action "$@" ;;
 	apply) apply_route ;;
 	block) block_route ;;
+	clear) clear_route ;;
 	matrix-start) matrix_start ;;
 	matrix-status) matrix_status ;;
 	matrix-worker) matrix_worker ;;
