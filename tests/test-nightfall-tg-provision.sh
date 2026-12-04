@@ -10,7 +10,7 @@ mkdir -p "$BIN"
 : > "$DB"
 
 # Minimal host utilities required by the helper, explicitly linked into the isolated PATH.
-for tool in sed head awk grep wc tr cat chmod; do ln -s "$(command -v "$tool")" "$BIN/$tool"; done
+for tool in sed head awk grep wc tr cat chmod sh; do ln -s "$(command -v "$tool")" "$BIN/$tool"; done
 cat > "$BIN/logger" <<'MOCK'
 #!/bin/sh
 exit 0
