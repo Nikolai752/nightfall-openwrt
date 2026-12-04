@@ -2952,7 +2952,7 @@ return view.extend({
 				if (now) {
 					const reachable = now.api === true, latency = now.ms != null && Number(now.ms) >= 0 ? Number(now.ms) : null;
 					const point = [ Number(now.ts) || Math.floor(Date.now() / 1000), reachable ? 1 : 0, latency == null ? -1 : latency ];
-					tgHealthApiBody.replaceChildren(
+					tgHealthApiBody.replaceChildren(...[
 						E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
 							tgTile(_('Сейчас'), reachable ? (latency != null ? latency + _(' мс') : _('Ответ есть')) : _('Нет ответа'), reachable ? 'is-ok' : 'is-bad'),
 							tgTile(_('Средняя'), '—'),
