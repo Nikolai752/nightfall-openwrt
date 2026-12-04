@@ -499,12 +499,25 @@ install_drop() {
 	write_state && nft_install
 }
 fail_close_if_same_output() {
-	read_state || return 0
-	[ "$S_OUTPUT" = "$OUTPUT" ] || return 0
-	UID_TG=$S_UID
+	# Serialize the decision with route changes. If another output is currently
+	# active, preserve it; otherwise a failed configured output must fail closed
+	# even when Telegram had no route before this apply attempt.
 	lock || return 1
-	remove_previous
-	install_drop
+	if read_state; then
+		if [ "$S_OUTPUT" != "$OUTPUT" ]; then
+			unlock
+			return 0
+		fi
+		UID_TG=$S_UID
+		remove_previous
+	else
+		UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+		if ! num "$UID_TG" || [ "$UID_TG" -le 0 ] || [ "$UID_TG" -ge 65534 ]; then
+			unlock
+			return 1
+		fi
+	fi
+	install_drop || { unlock; return 1; }
 	unlock
 }
 apply_steer() {
