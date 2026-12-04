@@ -1753,6 +1753,26 @@ return view.extend({
 			try { return JSON.parse(res.stdout || '{}'); }
 			catch (e) { return { ok: false, error: _('Некорректный ответ nightfall-notify') }; }
 		}).catch(err => ({ ok: false, error: _('Ошибка RPC запуска nightfall-notify: ') + ((err && err.message) || String(err)) }));
+		const notifyExecHistory = args => fs.exec(NOTIFYBIN, args).then(res => {
+			const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
+			const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
+			const diag = { code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [] };
+			try {
+				const data = JSON.parse(stdout || '{}');
+				diag.parsed = true;
+				diag.keys = data && typeof data === 'object' ? Object.keys(data).slice(0, 12) : [];
+				S.tgHealthRpcDiag = diag;
+				return data;
+			}
+			catch (e) {
+				diag.parseError = (e && e.message) || String(e);
+				S.tgHealthRpcDiag = diag;
+				return { ok: false, error: _('Некорректный JSON health-log: ') + diag.parseError };
+			}
+		}).catch(err => {
+			S.tgHealthRpcDiag = { rpcError: (err && err.message) || String(err), parsed: false };
+			return { ok: false, error: _('Ошибка RPC health-log: ') + ((err && err.message) || String(err)) };
+		});
 		const runTelegramTest = () => notifyExec([ 'test-start' ]).then(started => {
 			if (!started || !started.ok) return started;
 			const wait = ms => new Promise(resolve => window.setTimeout(resolve, ms));
@@ -2999,9 +3019,15 @@ return view.extend({
 					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
 					tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' + (tgHealthError ? ' is-bad' : '') }, message));
 				}
+				const d = S.tgHealthRpcDiag || {};
+				const diagText = d.validHistory
+					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', интервал: ' + (d.scheduleInterval || '—') + _(' сек.')
+					: d.rpcError
+						? _('Диагностика RPC: ') + d.rpcError
+						: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', stderr=' + (d.stderr || '—') + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
 				tgHealthSchedule.textContent = tgHealthError
-					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError
-					: _('История и расписание фоновых проверок ещё не загружены.');
+					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError + ' · ' + diagText
+					: _('История и расписание фоновых проверок ещё не загружены.') + ' · ' + diagText;
 				tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 				tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 				return;
@@ -3075,7 +3101,7 @@ return view.extend({
 				? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ])
 				: Promise.resolve(null);
 			const historyRequest = doLog
-				? notifyExec([ 'health-log', S.tgRange || '24h' ])
+				? notifyExecHistory([ 'health-log', S.tgRange || '24h' ])
 				: Promise.resolve(null);
 			const requests = [];
 			if (on && doProbe) {
@@ -3091,6 +3117,7 @@ return view.extend({
 					if (requestId !== tgHealthRequest) return;
 					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
 						S.tgHealthLog = log;
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { validHistory: true, apiSamples: log.api.length, botBuckets: log.bot.buckets && log.bot.buckets.length || 0, scheduleEnabled: !!(log.probe && log.probe.enabled), scheduleInterval: log.probe && log.probe.interval, scheduleNext: log.probe && log.probe.next });
 						tgHealthError = '';
 					}
 					else {
