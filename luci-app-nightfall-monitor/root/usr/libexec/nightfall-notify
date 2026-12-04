@@ -292,7 +292,7 @@ health)     # проверка доступности Bot API через тек�
 	last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null)
 	lt=$(printf '%s' "$last" | awk '{print $1}')
 	case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
-	if [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then   # несколько открытых вкладок не должны дёргать API чаще раза в 10 секунд
+	if [ "$2" != force ] && [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then   # несколько открытых вкладок не должны дёргать API чаще раза в 10 секунд
 		printf '%s\n' "$last" | awk -v n="$now" 'function v(x) { return (x == "" ? -1 : x + 0) } { printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"parts\":[%d,%d,%d,%d],\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, v($4), v($5), v($6), v($7), $1 }'
 		exit 0
 	fi
