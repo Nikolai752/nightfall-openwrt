@@ -14,7 +14,7 @@ printf '%s\n' "$*" >> "$NF_DIR/argv.log"
 cat > "$NF_DIR/stdin.log"
 for a in "$@"; do case "$a" in text@*) cat "${a#text@}" >> "$NF_DIR/sent.log"; echo >> "$NF_DIR/sent.log" ;; esac; done
 cat "$NF_DIR/reply"
-printf '\n@@NF_T=0.142 0.020 0.050 0.110 0.140'
+printf '\n@@NF_T=%s' "${NF_CURL_TIMING:-0.142 0.020 0.050 0.110 0.140}"
 SH
 chmod +x "$T/curl"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/conf"
@@ -37,7 +37,14 @@ echo '{"ok":false,"description":"Unauthorized"}' > "$T/reply"
 R=$(sh "$NOTIFY" health)
 case "$R" in *'"api":false'*'Unauthorized'*) ok "health: сбой API виден как api:false" ;; *) fail "health при сбое: $R" ;; esac
 case "$R" in *'"parts":[20,30,60,30]'*) ok "health: частичные этапы сохраняются при ошибке API" ;; *) fail "health: этапы потеряны при ошибке: $R" ;; esac
-grep -q '^[0-9]* 0 142 20 30 60 30
+grep -q '^[0-9]* 0 142 20 30 60 30$' "$T/tg.health" || fail "неуспешная проба должна сохранить измеренные этапы: $(tail -n 1 "$T/tg.health")"
+
+# DNS lookup can be measured even when TCP connection never completes.
+sed 's/^[0-9][0-9]* /1 /' "$T/tg.health" > "$T/tg.health.n" && mv "$T/tg.health.n" "$T/tg.health"
+printf '{"ok":false,"description":"Could not connect"}' > "$T/reply"
+R=$(NF_CURL_TIMING="0.210 0.035 0.000 0.000 0.000" sh "$NOTIFY" health)
+case "$R" in *'"parts":[35,-1,-1,-1]'*) ok "health: DNS измерение сохраняется при обрыве до TCP" ;; *) fail "health: потеряно DNS измерение при ошибке соединения: $R" ;; esac
+grep -q '^[0-9]* 0 210 35 -1 -1 -1$' "$T/tg.health" || fail "неверная запись частичного DNS измерения: $(tail -n 1 "$T/tg.health")"
 
 # учёт вызовов: источник и метод, без секретов
 NF_SRC=bot sh "$NOTIFY" raw getUpdates -d offset=1 >/dev/null
