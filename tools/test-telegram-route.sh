@@ -362,7 +362,7 @@ i=0
 while [ "$i" -lt 100 ]; do
 	out=$("$H" matrix-status)
 	state=$(printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(d.state || "")')
-	[ "$state" = done ] || [ "$state" = failed ] && break
+	if [ "$state" = done ] || [ "$state" = failed ]; then break; fi
 	i=$((i + 1)); sleep 0.1
 done
 printf '%s' "$out" | node -e '
