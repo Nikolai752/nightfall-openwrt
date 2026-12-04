@@ -2259,27 +2259,36 @@ return view.extend({
 			]),
 			tgProvisionDetails
 		]));
-		/* Управление ботом: понятные строки с описанием вместо голых переключателей */
+		/* Управление ботом: компактная раскладка макета, исходные переключатели сохранены. */
 		const tgOpt = (key, icon, title, desc) => {
 			cfgField(key);
 			return E('label', { class: 'nfm-cfg-i nfm-cfg-toggle nfm-tg-opt' }, [
-				E('span', { class: 'nfm-tg-opt-icon', 'aria-hidden': 'true' }, tgPageIcon(icon)),
 				E('span', { class: 'nfm-tg-opt-copy' }, [ E('b', {}, title), E('small', {}, desc) ]),
 				E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
 		};
 		const TG_COMMANDS = [ [ '/menu', _('меню с кнопками') ], [ '/status', _('состояние роутера') ], [ '/clients', _('кто в сети') ], [ '/traffic', _('трафик устройств') ], [ '/apps', _('трафик по приложениям') ], [ '/block', _('блокировка устройств') ], [ '/guest', _('гостевой Wi-Fi') ], [ '/report', _('отчёт за сутки') ], [ '/reboot', _('перезагрузка') ], [ '/clear', _('очистить чат') ] ];
-		const tgBotCard = card(_('Управление ботом'), E('div', { class: 'nfm-tg-opts' }, [
-			tgOpt('TG_BOT', 'menu', _('Бот с кнопками'), _('Меню /menu: статус, клиенты, трафик, блокировка устройств, перезагрузка. Без этого бот только присылает уведомления.')),
-			tgOpt('TG_CLEAN', 'clean', _('Чистый чат'), _('Ответ всегда внизу, команды и старые ответы удаляются. Работает только в личном чате.')),
-			tgOpt('TG_WIDGETS', 'widget', _('Живые виджеты'), _('Сообщение «Статус» с кольцами нагрузки. Только личный чат; если Telegram не поддерживает виджеты, придёт обычный текст.')),
-			E('div', { class: 'nfm-tg-cmds-title' }, _('Команды бота')),
-			E('div', { class: 'nfm-tg-cmds' }, TG_COMMANDS.map(c => E('span', { class: 'nfm-tg-cmd', title: c[1] }, [ E('code', {}, c[0]), E('small', {}, c[1]) ]))),
-			E('div', { class: 'nfm-tg-note' }, _('Изменения вступают в силу после кнопки «Сохранить настройки» внизу страницы.'))
+		const tgBotCard = card(_('Управление ботом'), E('div', { class: 'nfm-tg-opts nfm-tg-opts-compact' }, [
+			tgOpt('TG_BOT', 'menu', _('Бот с кнопками'), _('Меню команд и действий')),
+			tgOpt('TG_CLEAN', 'clean', _('Чистый чат'), _('Удаление старых ответов бота')),
+			tgOpt('TG_WIDGETS', 'widget', _('Живые виджеты'), _('Интерактивный статус в личном чате')),
+			E('div', { class: 'nfm-tg-cmds-title' }, _('Команды')),
+			E('div', { class: 'nfm-tg-cmds nfm-tg-cmds-compact' }, TG_COMMANDS.map(c => E('span', { class: 'nfm-tg-cmd', title: c[1] }, E('code', {}, c[0]))))
 		]), 'nfm-tg-manage-card');
-		/* Доступ: кто может управлять ботом в группе */
+		/* Динамическое состояние доступа: отображение остаётся связано с Chat ID и списком пользователей. */
 		const tgUsersField = cfgField('TG_USERS');
-		const tgAccessState = E('div', { class: 'nfm-tg-state' });
-		const tgAccessChips = E('div', { class: 'nfm-tg-chips' });
+		cfgInputs.TG_USERS.placeholder = _('ID участников группы — только если требуется доступ в группе');
+		cfgInputs.TG_USERS.setAttribute('aria-label', _('Telegram ID пользователей, которым разрешено управлять ботом'));
+		const tgAccessModeTitle = E('b', {}, _('Определяю режим доступа…'));
+		const tgAccessModeHint = E('small', {}, _('Читаю Chat ID'));
+		const tgAccessPersonalValue = E('b', {}, '—');
+		const tgAccessGroupValue = E('b', {}, '—');
+		const tgAccessPersonalCard = E('div', { class: 'nfm-tg-access-status is-neutral' }, [
+			E('small', {}, _('ЛИЧНЫЙ ЧАТ')), tgAccessPersonalValue
+		]);
+		const tgAccessGroupCard = E('div', { class: 'nfm-tg-access-status is-neutral' }, [
+			E('small', {}, _('ГРУППОВОЙ ДОСТУП')), tgAccessGroupValue
+		]);
+		const tgAccessState = E('div', { class: 'nfm-tg-access-hint' });
 		let tgAccessKey = null;
 		/* Колонки без пустот: карточка «Обнаруженная интеграция» живёт под левой колонкой, если там есть место, иначе уходит в нижний ряд */
 		let tgBalanceQueued = false;
@@ -2303,30 +2312,31 @@ return view.extend({
 		function renderTgAccess() {
 			const chat = (cfgInputs.TG_CHAT.value || '').trim(), group = /^-/.test(chat);
 			const raw = (cfgInputs.TG_USERS.value || '').trim(), ids = raw ? raw.split(',').map(x => x.trim()).filter(Boolean) : [];
-			const bad = ids.filter(x => !/^\d+$/.test(x)) , spaced = /\s/.test(raw);
+			const bad = ids.filter(x => !/^\d+$/.test(x)) , spaced = /\s/.test(raw), valid = ids.length > 0 && !bad.length && !spaced;
 			const key = JSON.stringify([ chat, raw ]);
 			if (key === tgAccessKey) return;
 			tgAccessKey = key;
+			tgAccessModeTitle.textContent = chat ? _('Режим доступа: ') + (group ? _('групповой чат') : _('личный чат')) : _('Режим доступа: Chat ID не задан');
+			tgAccessModeHint.textContent = !chat ? _('Укажите Chat ID, чтобы определить, кто может управлять ботом.') : group ? _('Доступ в группе ограничивается списком Telegram ID.') : _('Бот отвечает владельцу; группа не настроена.');
+			tgAccessPersonalValue.textContent = !chat ? _('Не определён') : group ? _('Не используется') : _('Владелец авторизован');
+			tgAccessGroupValue.textContent = !chat ? _('ID не заданы') : group ? (valid ? _('Разрешено ID: ') + ids.length : _('ID не заданы')) : _('ID не требуются');
+			tgAccessPersonalCard.className = 'nfm-tg-access-status ' + (!chat ? 'is-neutral' : !group ? 'is-good' : 'is-neutral');
+			tgAccessGroupCard.className = 'nfm-tg-access-status ' + (group ? valid ? 'is-good' : 'is-warn' : 'is-neutral');
 			let cls = '', text;
-			if (!chat) text = _('Chat id пока не указан. Для личного чата список пользователей не нужен.');
-			else if (!group) { cls = 'is-good'; text = _('Личный чат: бот отвечает только вам, список пользователей не требуется.'); }
-			else if (!ids.length) { cls = 'is-bad'; text = _('Групповой чат без списка: управлять ботом не сможет никто. Уведомления при этом приходят.'); }
-			else if (bad.length || spaced) { cls = 'is-bad'; text = _('Нужны только числовые id через запятую без пробелов. Проверьте: ') + (bad.join(', ') || raw); }
-			else { cls = 'is-good'; text = _('Групповой чат: управлять ботом разрешено пользователям: ') + ids.length + '.'; }
-			tgAccessState.className = 'nfm-tg-state' + (cls ? ' ' + cls : '');
+			if (!chat) text = _('Для личного чата оставьте список пустым; для группы укажите Telegram ID через запятую.');
+			else if (!group) { cls = 'is-good'; text = _('Для личного чата список пользователей не требуется.'); }
+			else if (!ids.length) { cls = 'is-warn'; text = _('Для доступа к управлению в группе добавьте числовые ID пользователей через запятую.'); }
+			else if (bad.length || spaced) { cls = 'is-bad'; text = _('Проверьте список: нужны только числовые ID через запятую без пробелов.'); }
+			else { cls = 'is-good'; text = _('Управление ботом разрешено указанным пользователям.'); }
+			tgAccessState.className = 'nfm-tg-access-hint' + (cls ? ' ' + cls : '');
 			tgAccessState.textContent = text;
-			tgAccessChips.replaceChildren(...ids.map(id => E('span', { class: 'nfm-tg-chip' + (/^\d+$/.test(id) ? '' : ' is-bad') }, id)));
-			tgAccessChips.hidden = !ids.length;
 		}
 		['input', 'change'].forEach(ev => { cfgInputs.TG_USERS.addEventListener(ev, renderTgAccess); cfgInputs.TG_CHAT.addEventListener(ev, renderTgAccess); });
-		const tgAccessCard = card(_('Доступ и расширенные настройки'), E('div', { class: 'nfm-tg-access' }, [
-			E('div', { class: 'nfm-tg-opt nfm-tg-access-head' }, [
-				E('span', { class: 'nfm-tg-opt-icon', 'aria-hidden': 'true' }, tgPageIcon('users')),
-				E('span', { class: 'nfm-tg-opt-copy' }, [ E('b', {}, _('Кто управляет ботом в группе')), E('small', {}, _('Нужно только если Chat id — группа (начинается с «-»). В личном чате бот слушает только владельца.')) ]) ]),
-			E('div', { class: 'nfm-cfg' }, [ tgUsersField ]),
-			tgAccessChips,
+		const tgAccessCard = card(_('Доступ и расширенные настройки'), E('div', { class: 'nfm-tg-access nfm-tg-access-compact' }, [
+			E('div', { class: 'nfm-tg-access-mode' }, [ tgAccessModeTitle, tgAccessModeHint ]),
+			E('div', { class: 'nfm-tg-access-status-grid' }, [ tgAccessPersonalCard, tgAccessGroupCard ]),
 			tgAccessState,
-			E('div', { class: 'nfm-tg-note' }, _('Telegram-id пользователя — число, его показывает, например, бот @userinfobot. Прокси и VPN-выход для Telegram настраиваются выше, в блоке «Маршрут Telegram».'))
+			E('div', { class: 'nfm-tg-access-input' }, [ E('div', { class: 'nfm-tg-access-input-label' }, _('ID участников группы — только если требуется доступ в группе')), tgUsersField ])
 		]), 'nfm-tg-manage-card');
 
 		/* Уведомления: та же карточка и те же строки, что у «Управление ботом» */
@@ -2665,6 +2675,38 @@ return view.extend({
 .nfm-tg-output-radio{grid-area:radio}
 .nfm-tg-output-copy{grid-area:copy;min-width:0}
 .nfm-tg-output-state{grid-area:state;justify-self:start;display:block;min-width:0;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}
+/* Compact bot and access cards match the approved layout while preserving live inputs. */
+.nfm-tg-page .nfm-tg-manage-grid>.nfm-card{align-self:stretch}
+.nfm-tg-page .nfm-tg-opts-compact{gap:7px}
+.nfm-tg-page .nfm-tg-opt{min-height:44px;padding:8px 12px;gap:10px;border-radius:10px;background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
+.nfm-tg-page .nfm-tg-opt-icon{display:none}
+.nfm-tg-page .nfm-tg-opt-copy{gap:1px}
+.nfm-tg-page .nfm-tg-opt-copy b{font-size:12px}
+.nfm-tg-page .nfm-tg-opt-copy small{font-size:10px;line-height:1.25}
+.nfm-tg-page .nfm-tg-cmds-title{margin:3px 0 0;font-size:10px}
+.nfm-tg-page .nfm-tg-cmds-compact{gap:5px 10px;padding:2px 0}
+.nfm-tg-page .nfm-tg-cmds-compact .nfm-tg-cmd{padding:0;border:0;border-radius:0;background:none}
+.nfm-tg-page .nfm-tg-cmds-compact .nfm-tg-cmd code{font-size:11px}
+.nfm-tg-page .nfm-tg-access-compact{gap:8px}
+.nfm-tg-page .nfm-tg-access-mode{display:grid;gap:2px;padding:10px 13px;border:1px solid var(--nfm-border);border-radius:11px;background:var(--nfm-card2)}
+.nfm-tg-page .nfm-tg-access-mode b{font-size:12px}
+.nfm-tg-page .nfm-tg-access-mode small{font-size:10px;color:var(--nfm-dim)}
+.nfm-tg-page .nfm-tg-access-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nfm-tg-page .nfm-tg-access-status{display:grid;align-content:center;gap:5px;min-width:0;min-height:66px;padding:11px 14px;border:1px solid var(--nfm-border);border-radius:11px;background:var(--nfm-card2)}
+.nfm-tg-page .nfm-tg-access-status small{font-size:9px;letter-spacing:.05em;color:var(--nfm-dim)}
+.nfm-tg-page .nfm-tg-access-status b{font-size:12px;overflow-wrap:anywhere}
+.nfm-tg-page .nfm-tg-access-status.is-good{border-color:color-mix(in srgb,var(--c-up) 48%,var(--nfm-border));background:color-mix(in srgb,var(--c-up) 10%,var(--nfm-card2))}
+.nfm-tg-page .nfm-tg-access-status.is-good b{color:var(--c-up)}
+.nfm-tg-page .nfm-tg-access-status.is-warn{border-color:color-mix(in srgb,#e1aa45 48%,var(--nfm-border))}
+.nfm-tg-page .nfm-tg-access-status.is-warn b{color:#e1aa45}
+.nfm-tg-page .nfm-tg-access-hint{font-size:10px;line-height:1.4;color:var(--nfm-dim)}
+.nfm-tg-page .nfm-tg-access-hint.is-good{color:var(--c-up)}
+.nfm-tg-page .nfm-tg-access-hint.is-warn,.nfm-tg-page .nfm-tg-access-hint.is-bad{color:var(--c-down)}
+.nfm-tg-page .nfm-tg-access-input-label{margin-bottom:4px;font-size:9px;color:var(--nfm-dim)}
+.nfm-tg-page .nfm-tg-access-input .nfm-cfg label{display:none}
+.nfm-tg-page .nfm-tg-access-input .nfm-cfg{margin:0}
+.nfm-tg-page .nfm-tg-access-input input{width:100%;min-height:34px}
+@media(max-width:600px){.nfm-tg-page .nfm-tg-access-status-grid{gap:6px}.nfm-tg-page .nfm-tg-access-status{padding:9px;min-height:60px}.nfm-tg-page .nfm-tg-opts-compact .nfm-tg-opt{min-height:42px}}
 
 ` ]),
 			tgHero,
