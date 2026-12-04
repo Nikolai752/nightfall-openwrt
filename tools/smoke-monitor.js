@@ -336,6 +336,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						failMarks: document.querySelectorAll('.nfm-tg-health-api .nfm-tg-line rect').length,
 						calls: document.querySelectorAll('.nfm-tg-call').length,
 						callText: txt.includes('getUpdates') && txt.includes('sendMessage') && txt.includes('2800'),
+						schedule: ((q('.nfm-tg-schedule') || {}).textContent || ''),
 						botState: ((q('.nfm-tg-hero-route:not(.is-active):not(.is-system)') || q('.nfm-tg-hero-route.is-active:last-of-type') || {}).textContent) || '',
 						heroBot: [ ...document.querySelectorAll('.nfm-tg-hero-route') ].map(e => e.textContent).join('|'),
 						hasNull: /(^|\s)null(\s|$)|undefined|NaN/.test(txt),
@@ -346,6 +347,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!mon.ring || !/%/.test(mon.ring)) bad(vn + ': нет кольца доступности бота');
 				if (!mon.line || mon.failMarks < 1) bad(vn + ': график задержки API не построен или не отмечает сбой: ' + JSON.stringify(mon));
 				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
+				if (!mon.schedule.includes('Следующий фоновый опрос примерно через')) bad(vn + ': не показано расписание следующей фоновой проверки Telegram API: ' + mon.schedule);
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
