@@ -1967,15 +1967,6 @@ return view.extend({
 			E('span', { class: 'nfm-tg-hero-route-mark', 'aria-hidden': 'true' }, '…'),
 			E('span', { class: 'nfm-tg-hero-route-copy' }, [ E('small', {}, _('БОТ')), tgHeroBotValue, tgHeroBotMeta ])
 		]);
-		const tgRouteBotHealth = E('div', { class: 'nfm-tg-route-health-item is-pending', role: 'status', 'aria-live': 'polite' }, [
-			E('span', { class: 'nfm-tg-route-health-dot', 'aria-hidden': 'true' }),
-			E('span', { class: 'nfm-tg-route-health-copy' }, [ E('small', {}, _('БОТ')), E('b', {}, _('Проверяю…')), E('em', {}, _('Ожидаю первый ответ')) ])
-		]);
-		const tgRouteApiHealth = E('div', { class: 'nfm-tg-route-health-item is-pending', role: 'status', 'aria-live': 'polite' }, [
-			E('span', { class: 'nfm-tg-route-health-dot', 'aria-hidden': 'true' }),
-			E('span', { class: 'nfm-tg-route-health-copy' }, [ E('small', {}, _('TELEGRAM API')), E('b', {}, _('Проверяю…')), E('em', {}, _('Жду результат проверки')) ])
-		]);
-		const tgRouteHealth = E('div', { class: 'nfm-tg-route-health' }, [ tgRouteBotHealth, tgRouteApiHealth ]);
 		const tgHealthBotBody = E('div', { class: 'nfm-tg-health-bot' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
 		const tgHealthApiBody = E('div', { class: 'nfm-tg-health-api' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка…')));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
@@ -2133,21 +2124,32 @@ return view.extend({
 				tgMasterField
 			])
 		]);
-		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools ]));
-		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', {}, [
+		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
+		const tgIntegrationMeters = E('div', { class: 'nfm-tg-integration-meters' });
+		const tgApiCalls = E('div', { class: 'nfm-tg-api-calls' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка статистики API…')));
+		const tgRouteFlowValues = [ E('b', {}, _('Telegram bot')), E('b', {}, _('Маршрут OpenWrt')), E('b', {}, _('Telegram API')) ];
+		const tgRouteFlowMeta = [ E('small', {}, _('Источник трафика')), E('small', {}, _('Текущий режим')), E('small', {}, _('Назначение')) ];
+		const tgRouteFlow = E('div', { class: 'nfm-tg-route-flow' }, [
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[0], tgRouteFlowValues[0] ]),
+			E('span', { class: 'nfm-tg-route-flow-arrow', 'aria-hidden': 'true' }, '→'),
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[1], tgRouteFlowValues[1] ]),
+			E('span', { class: 'nfm-tg-route-flow-arrow', 'aria-hidden': 'true' }, '→'),
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[2], tgRouteFlowValues[2] ])
+		]);
+		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', { class: 'nfm-tg-integration-body' }, [
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('VPN-менеджер')), tgSteerValue ]),
-			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Доступные выходы')), tgOutputCount ]),
-			E('div', { class: 'nfm-tg-note' }, _('Обнаружение учитывает реальные интерфейсы, метки Steer и policy-routing. Наличие выхода не считается подтверждением маршрута.'))
+			tgIntegrationMeters,
+			E('div', { class: 'nfm-tg-note' }, _('Обнаружение учитывает интерфейсы, метки Steer и policy-routing. API-доступ считается подтверждённым только по ответу Telegram.'))
 		]));
-		const tgApiCard = card(_('Адреса Telegram'), E('div', {}, [
-			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, 'api.telegram.org'), E('b', {}, 'HTTPS · 443') ]),
-			E('div', { class: 'nfm-tg-note' }, _('Тест отправляется только после подтверждения реально активного маршрута.')),
-			tgApiState
+		const tgApiCard = card(_('Адреса Telegram'), E('div', { class: 'nfm-tg-api-address' }, [
+			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Основной endpoint')), E('b', {}, 'api.telegram.org') ]),
+			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Транспорт')), E('b', {}, 'HTTPS · 443') ]),
+			tgApiCalls
 		]));
-		const tgRouteStatusCard = card(_('Статус маршрута'), E('div', {}, [
+		const tgRouteStatusCard = card(_('Статус маршрута'), E('div', { class: 'nfm-tg-route-status-body' }, [
 			tgRouteStatus,
-			E('div', { class: 'nfm-tg-note' }, _('Проверяется реальный маршрут процесса Telegram. Остальной трафик роутера не перенаправляется.')),
-			tgRouteHealth
+			tgRouteFlow,
+			E('div', { class: 'nfm-tg-note' }, _('Ядро проверяет отдельные правила для процесса Telegram; остальной трафик роутера остаётся без изменений.'))
 		]));
 		/* Local-only Telegram prerequisites: read-only check or explicit repair. */
 		const tgProvisionSummary = E('div', { class: 'nfm-tg-state' }, _('Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов.'));
@@ -2572,6 +2574,34 @@ return view.extend({
 .nfm-tg-cmd code{color:var(--nfm-accent)}
 .nfm-tg-chip{border-color:color-mix(in srgb,var(--nfm-accent) 38%,var(--nfm-border));border-radius:var(--nf-radius-in,6px);background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card))}
 @media(max-width:600px){.nfm-tg-hero{padding:13px 14px}.nfm-tg-logo{width:38px;height:38px;flex-basis:38px}.nfm-tg-output-choice{min-height:48px}.nfm-tg-route-actions .nfm-act{flex:1 1 calc(50% - 7px)}.nfm-tg-route-actions .nfm-act-primary{flex:1 1 100%;margin-left:0}}
+/* Telegram tab: distinct live summaries, responsive route path, and content-sized output list. */
+.nfm-tg-output-list{max-height:max(440px,min(72vh,560px));overflow-y:auto;overflow-x:hidden;scrollbar-gutter:auto;padding-right:2px}
+.nfm-tg-route-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:11px}
+.nfm-tg-route-flow-step{display:grid;gap:3px;min-width:0;padding:10px 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-route-flow-step small{font-size:9px;letter-spacing:.06em;font-weight:750;color:var(--nfm-dim)}
+.nfm-tg-route-flow-step b{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.nfm-tg-route-flow-arrow{font-size:18px;font-weight:750;color:var(--nfm-accent)}
+.nfm-tg-integration-body{display:grid;gap:9px}
+.nfm-tg-integration-meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.nfm-tg-integration-meter{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-integration-meter b{font-size:18px;line-height:1.1}
+.nfm-tg-integration-meter small{font-size:9px;line-height:1.35;color:var(--nfm-dim)}
+.nfm-tg-integration-meter.is-good{border-color:color-mix(in srgb,var(--c-up) 40%,var(--nfm-border))}
+.nfm-tg-integration-meter.is-good b{color:var(--c-up)}
+.nfm-tg-integration-meter.is-ready b{color:var(--nfm-accent)}
+.nfm-tg-api-address{display:grid;gap:8px}
+.nfm-tg-api-calls{min-width:0;margin-top:5px}
+.nfm-tg-api-calls .nfm-tg-calls{margin-top:0}
+.nfm-tg-api-calls .nfm-tg-calls-head small{white-space:normal}
+.nfm-tg-route-status-body{display:grid;gap:8px}
+.nfm-tg-route-status-body>.nfm-tg-state{font-weight:700}
+.nfm-tg-page .nfm-tg-access-head{border-color:color-mix(in srgb,var(--nfm-accent) 24%,var(--nfm-border));background:color-mix(in srgb,var(--nfm-accent) 5%,var(--nfm-card2))}
+.nfm-tg-page .nfm-tg-access .nfm-tg-state{padding:12px 14px;border-left:3px solid var(--nfm-accent);background:var(--nfm-card2);border-radius:var(--nfm-r)}
+.nfm-tg-page .nfm-tg-access .nfm-tg-state.is-good{border-left-color:var(--c-up)}
+.nfm-tg-page .nfm-tg-access .nfm-tg-state.is-bad{border-left-color:var(--c-down)}
+.nfm-tg-hero-route-copy{min-width:0}
+.nfm-tg-hero-route-copy b,.nfm-tg-hero-route-copy small{overflow-wrap:anywhere}
+@media(max-width:600px){.nfm-tg-route-flow{grid-template-columns:1fr}.nfm-tg-route-flow-arrow{justify-self:center;transform:rotate(90deg)}.nfm-tg-integration-meters{gap:5px}.nfm-tg-integration-meter{padding:8px}.nfm-tg-integration-meter small{font-size:8px}}
 /* Route status must stay fully visible in narrow output lists. */
 .nfm-tg-route-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:11px}
 .nfm-tg-route-health-item{display:flex;align-items:center;gap:10px;min-width:0;min-height:64px;padding:10px 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2);color:var(--nfm-text)}
@@ -2698,10 +2728,29 @@ return view.extend({
 			tgOutputCount.textContent = _('%d обнаружено · %d доступны для проверки').format(outputs.length, readyCount);
 			const runtime = S.tgRouteRuntime || {};
 			const activeOutput = runtime.active && runtime.output ? runtime.output : '';
+			const apiResults = S.tgMatrix && S.tgMatrix.state === 'done' && Array.isArray(S.tgMatrix.results) ? S.tgMatrix.results : null;
+			const apiConfirmed = apiResults ? apiResults.filter(row => row.health && row.health.api === true).length : null;
+			tgIntegrationMeters.replaceChildren(...[
+				[ _('Найдено'), outputs.length, 'is-neutral' ],
+				[ _('Готовы к проверке'), readyCount, 'is-ready' ],
+				[ _('Доступны в Telegram API'), apiConfirmed == null ? '—' : apiConfirmed, apiConfirmed > 0 ? 'is-good' : 'is-neutral' ]
+			].map(item => E('div', { class: 'nfm-tg-integration-meter ' + item[2] }, [
+				E('b', {}, String(item[1])),
+				E('small', {}, item[0])
+			])));
 			const savedOutput = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
 			const current = tgPendingOutput || activeOutput || savedOutput;
 			const selectedItem = outputs.find(item => item.id === current);
 			const selectedVerified = !!(selectedItem && (selectedItem.verified || (activeOutput && activeOutput === current)));
+			const flowRoute = mode === 'vpn'
+				? (selectedItem ? (selectedItem.label || selectedItem.id) + (activeOutput === current ? '' : selectedVerified ? _(' · проверен, не применён') : _(' · ожидает проверки')) : _('Выход не выбран'))
+				: mode === 'proxy' ? _('Настроенный прокси') : _('Маршрут OpenWrt');
+			tgRouteFlowValues[0].textContent = mode === 'vpn' ? 'nightfall-tg' : _('Бот Telegram');
+			tgRouteFlowMeta[0].textContent = mode === 'vpn' ? _('Изолированный UID') : _('Источник трафика');
+			tgRouteFlowValues[1].textContent = mode === 'vpn' ? _('Policy routing') : mode === 'proxy' ? _('Прокси') : _('Системный маршрут');
+			tgRouteFlowMeta[1].textContent = mode === 'vpn' && runtime.active ? _('Подтверждено ядром') : _('Режим Telegram');
+			tgRouteFlowValues[2].textContent = mode === 'vpn' ? flowRoute : _('Telegram API');
+			tgRouteFlowMeta[2].textContent = mode === 'vpn' ? _('Выход Telegram') : mode === 'proxy' ? _('Через прокси') : _('Через OpenWrt');
 			/* Keep the route confirmed by the kernel visible first; discovered alternatives remain explicitly unverified. */
 			const displayOutputs = outputs.slice().sort((a, b) => Number(b.id === activeOutput) - Number(a.id === activeOutput) || Number(b.id === current) - Number(a.id === current));
 			tgOutputListCount.textContent = activeOutput ? _('Активен · %d выходов').format(outputs.length) : _('%d найдено').format(outputs.length);
@@ -2804,20 +2853,10 @@ return view.extend({
 			tgHeroBotValue.textContent = st.t; tgHeroBotMeta.textContent = st.m;
 		}
 		function renderTgHealth() {
-			const log = S.tgHealthLog, st = tgHealthState();
+			const log = S.tgHealthLog;
 			renderTgHeroBot();
-			const botMiniState = { ok: 'ok', bad: 'bad', degraded: 'warn', off: 'off', pending: 'pending' }[st.s] || 'pending';
-			tgRouteBotHealth.className = 'nfm-tg-route-health-item is-' + botMiniState;
-			tgRouteBotHealth.querySelector('b').textContent = st.t;
-			tgRouteBotHealth.querySelector('em').textContent = st.m;
-			if (!log || !log.bot) {
-				const now = S.tgHealthNow;
-				const state = now && now.api === true ? 'ok' : now && now.api === false ? 'bad' : 'pending';
-				tgRouteApiHealth.className = 'nfm-tg-route-health-item is-' + state;
-				tgRouteApiHealth.querySelector('b').textContent = state === 'ok' ? _('API доступен') : state === 'bad' ? _('Нет ответа от API') : _('Ожидает проверки');
-				tgRouteApiHealth.querySelector('em').textContent = now && now.error ? now.error : _('Проверка Telegram API');
-				return;
-			}
+			if (!log || !log.bot) return;
+			tgApiCalls.replaceChildren(tgCallsView(log.calls));
 			/* бот */
 			const bk = log.bot.buckets || [];
 			let ok = 0, fail = 0; bk.forEach(b => { ok += b[0]; fail += b[1]; });
@@ -2827,16 +2866,14 @@ return view.extend({
 				E('div', { class: 'nfm-tg-health-top' }, [
 					E('div', { class: 'nfm-tg-ring-wrap' }, tgRing(pct)),
 					E('div', { class: 'nfm-tg-tiles' }, [
-						tgTile(_('Состояние'), st.t, 'is-' + st.s),
-						tgTile(_('Доступность за 24 ч'), pct == null ? '—' : pct + '%'),
-						tgTile(_('Опросов / ошибок'), ok + ' / ' + fail),
+						tgTile(_('Опросы за 24 ч'), ok + fail),
+						tgTile(_('Ошибки за 24 ч'), fail, fail ? 'is-bad' : 'is-ok'),
 						tgTile(_('Бот запущен'), log.bot.start ? tgAgo(log.now - log.bot.start) + _(' назад') : '—')
 					])
 				]),
 				tgBars(bk, log.now),
 				E('div', { class: 'nfm-tg-axis' }, [ E('span', {}, _('24 ч назад')), E('span', {}, _('12 ч')), E('span', {}, _('сейчас')) ]),
 				E('div', { class: 'nfm-tg-legend' }, [ E('i', { class: 'g' }), _('без ошибок'), E('i', { class: 'y' }), _('есть сбои'), E('i', { class: 'r' }), _('много сбоев'), E('i', { class: 'n' }), _('нет данных') ]),
-				tgCallsView(log.calls),
 				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')));
 			/* API */
 			const samples = log.api || [], ss = tgStatFor(log), now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
