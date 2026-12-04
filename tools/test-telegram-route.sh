@@ -188,7 +188,10 @@ JSON_FILE=$file JSON_EXPR=$expr node -e '
 	for (const part of process.env.JSON_EXPR.replace(/^@\.?/, "").split(".").filter(Boolean)) {
 		if (part.endsWith("[*]")) {
 			const key = part.slice(0, -3);
-			value = Array.isArray(value) ? value.map(item => item == null ? undefined : item[key]) : [];
+			const array = Array.isArray(value) ? value : (value == null ? undefined : value[key]);
+			value = Array.isArray(array) ? array : [];
+		} else if (Array.isArray(value)) {
+			value = value.map(item => item == null ? undefined : item[part]);
 		} else value = value == null ? undefined : value[part];
 	}
 	const values = Array.isArray(value) ? value : [value];
