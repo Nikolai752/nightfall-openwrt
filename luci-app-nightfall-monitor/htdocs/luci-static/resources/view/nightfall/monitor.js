@@ -3024,7 +3024,7 @@ return view.extend({
 					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', интервал: ' + (d.scheduleInterval || '—') + _(' сек.')
 					: d.rpcError
 						? _('Диагностика RPC: ') + d.rpcError
-						: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', stderr=' + (d.stderr || '—') + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
+						: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
 				tgHealthSchedule.textContent = tgHealthError
 					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError + ' · ' + diagText
 					: _('История и расписание фоновых проверок ещё не загружены.') + ' · ' + diagText;
@@ -3114,7 +3114,24 @@ return view.extend({
 			}
 			if (doLog) {
 				requests.push(historyRequest.then(log => {
-					if (requestId !== tgHealthRequest) return;
+					const shape = {
+						responseOk: !!(log && log.ok),
+						hasProbe: !!(log && log.probe),
+						hasBot: !!(log && log.bot),
+						hasStat: !!(log && log.stat),
+						apiIsArray: !!(log && Array.isArray(log.api)),
+						apiSamples: log && Array.isArray(log.api) ? log.api.length : 0,
+						stale: requestId !== tgHealthRequest,
+						requestId: requestId,
+						currentRequestId: tgHealthRequest,
+						range: S.tgRange || '24h'
+					};
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, shape);
+					if (requestId !== tgHealthRequest) {
+						S.tgHealthRpcDiag.staleResponseIgnored = true;
+						renderTgHealth();
+						return;
+					}
 					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
 						S.tgHealthLog = log;
 						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { validHistory: true, apiSamples: log.api.length, botBuckets: log.bot.buckets && log.bot.buckets.length || 0, scheduleEnabled: !!(log.probe && log.probe.enabled), scheduleInterval: log.probe && log.probe.interval, scheduleNext: log.probe && log.probe.next });
