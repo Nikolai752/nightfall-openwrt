@@ -105,11 +105,15 @@ matrix_worker() {
 	MATRIX_RESTORE_DONE=0
 	inspect_json=$(inspect 2>/dev/null)
 	printf '%s' "$inspect_json" > "$MATRIX_WORK/inspect.json"
-	ids=$(
-		"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].id' 2>/dev/null
-		"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].id' 2>/dev/null
-	) 
-	ids=$(printf '%s\n' "$ids" | sed '/^$/d' | sort -u)
+	steer_devices=$("$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].device' 2>/dev/null | sed '/^$/d')
+	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.outputs[*].id' 2>/dev/null > "$MATRIX_WORK/output-ids"
+	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].device' 2>/dev/null > "$MATRIX_WORK/interface-devices"
+	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].id' 2>/dev/null > "$MATRIX_WORK/interface-ids"
+	interface_ids=$(paste -d ' ' "$MATRIX_WORK/interface-devices" "$MATRIX_WORK/interface-ids" | while read iface_device iface_id; do
+		case " $steer_devices " in *" $iface_device "*) ;; *) printf '%s\\n' "$iface_id" ;; esac
+	done)
+	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\\n' "$interface_ids")
+	ids=$(printf '%s\\n' "$ids" | sed '/^$/d' | sort -u)
 	MATRIX_TOTAL=$(printf '%s\n' "$ids" | awk 'NF { n++ } END { print n+0 }')
 	matrix_write
 	if [ "$MATRIX_TOTAL" -eq 0 ]; then
