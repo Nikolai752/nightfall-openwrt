@@ -65,7 +65,6 @@ grep -q '^curl$' "$NF_TEST_PACKAGES"
 sh "$SCRIPT" report | grep -q '^curl|found$'
 
 # VPN mode: all missing commands plus useradd are installed; account creation is idempotent.
-: > "$NF_TEST_PACKAGES"
 printf 'TG="1"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
 sh "$SCRIPT" ensure
 sh "$SCRIPT" ensure
