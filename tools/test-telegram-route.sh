@@ -172,10 +172,42 @@ case "$1" in
 	*) exit 0 ;;
 esac
 SH
-chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id"
+cat > "$T/bin/jsonfilter" <<'SH'
+#!/bin/sh
+file= expr=
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		-i) file=$2; shift 2 ;;
+		-e) expr=$2; shift 2 ;;
+		*) shift ;;
+	esac
+done
+JSON_FILE=$file JSON_EXPR=$expr node -e '
+	const fs = require("fs");
+	let value = JSON.parse(fs.readFileSync(process.env.JSON_FILE, "utf8"));
+	for (const part of process.env.JSON_EXPR.replace(/^@\.?/, "").split(".").filter(Boolean)) {
+		if (part.endsWith("[*]")) {
+			const key = part.slice(0, -3);
+			value = Array.isArray(value) ? value.map(item => item == null ? undefined : item[key]) : [];
+		} else value = value == null ? undefined : value[part];
+	}
+	const values = Array.isArray(value) ? value : [value];
+	for (const item of values) {
+		if (item === true) console.log("true");
+		else if (item === false) console.log("false");
+		else if (item != null) console.log(String(item));
+	}
+'
+SH
+cat > "$T/bin/nightfall-notify" <<'SH'
+#!/bin/sh
+[ "$1" = health ] || exit 1
+printf '{"ok":true,"api":true,"ms":42,"parts":[1,2,3,4],"ts":%s}\n' "$(date +%s)"
+SH
+chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id" "$T/bin/jsonfilter" "$T/bin/nightfall-notify"
 
 export PATH="$T/bin:$PATH"
-export NF_IP="$T/bin/ip" NF_NFT="$T/bin/nft" NF_STEER="$T/bin/steer" NF_JSHN="$T/jshn.sh"
+export NF_IP="$T/bin/ip" NF_NFT="$T/bin/nft" NF_STEER="$T/bin/steer" NF_JSHN="$T/jshn.sh" NF_JSONFILTER="$T/bin/jsonfilter" NF_TG_NOTIFY_BIN="$T/bin/nightfall-notify"
 out=$("$H" matrix-status)
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.ok || d.state!=="idle" || (d.results||[]).length) process.exit(1)' ||
 	bad "matrix-status was not available before any route probe"
@@ -322,6 +354,28 @@ out=$("$H" status) || bad "original output status failed after round trip: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="steer" || d.output!=="steer:groupvpn" || d.device!=="wg1" || d.table!==300) process.exit(1)' ||
 	bad "original Steer route was not active after switching back"
 ok "return to original Steer output works after zm_vpn2 round trip"
+
+# Run the full per-exit matrix against isolated route/nft shims. It must test
+# candidates, finish, and restore the exact previously active group output.
+out=$("$H" matrix-start) || bad "VPN matrix did not start: $out"
+i=0
+while [ "$i" -lt 100 ]; do
+	out=$("$H" matrix-status)
+	state=$(printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(d.state || "")')
+	[ "$state" = done ] || [ "$state" = failed ] && break
+	i=$((i + 1)); sleep 0.1
+done
+printf '%s' "$out" | node -e '
+	const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+	if (d.state !== "done" || d.restore_ok !== true || !d.total || d.done !== d.total ||
+		!(d.results || []).some(row => row.health && row.health.api === true)) process.exit(1);
+' || bad "VPN matrix did not complete with a successful API candidate and confirmed restore: $out"
+out=$("$H" status) || bad "route status failed after VPN matrix: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:groupvpn" || d.device!=="wg1") process.exit(1)' ||
+	bad "VPN matrix did not restore the original groupvpn route: $out"
+[ ! -d "$NF_TG_MATRIX_LOCK" ] || bad "VPN matrix left its runtime lock behind"
+ok "VPN matrix tests candidates and restores the original active route"
+
 # The Steer-mode round trip must not add/delete/flush/replace any kernel
 # route or policy rule. Only Nightfall's private nft table is managed here.
 if grep -E '(^| )(-4|-6) (route (add|change|del|delete|flush|replace)|rule (add|del|delete))' "$NF_TG_TEST_IP_LOG" >/dev/null; then
