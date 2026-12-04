@@ -3137,7 +3137,7 @@ return view.extend({
 					if (requestId === tgConfigGeneration) S.tgHealthRpcDiag = diag;
 					throw new Error(_('Не удалось разобрать ответ nightfall-config: ') + diag.parseError);
 				}
-				if (requestId === tgHealthRequest) S.tgHealthRpcDiag = diag;
+				if (requestId === tgConfigGeneration) S.tgHealthRpcDiag = diag;
 				if (!(config && config.values)) throw new Error(stderr.trim() || _('Служба настроек не вернула конфигурацию.'));
 				return config;
 			});
@@ -3156,7 +3156,6 @@ return view.extend({
 				const message = (err && err.message) || _('Не удалось загрузить настройки Telegram.');
 				if (requestId === tgConfigGeneration) {
 					S.cfg = null;
-					tgHealthRequest++;
 					tgHealthError = message;
 					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { phase: 'config-error', configReady: false, requestId, error: message, timedOut: /15 секунд/.test(message), range });
 					renderTgHealth();
