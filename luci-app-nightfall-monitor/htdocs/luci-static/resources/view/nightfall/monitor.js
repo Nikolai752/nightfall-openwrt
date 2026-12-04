@@ -3104,12 +3104,13 @@ return view.extend({
 				tgBreakdown(tgHistoryParts(log) || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !tgHistoryParts(log) && !!(now && now.parts), S.tgRange || '24h'),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
+				tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось полностью обновить мониторинг Telegram API: ') + tgHealthError) : null,
 				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
 			const probe = log.probe || {}, apiLast = Number(log.api_last || 0);
 			const lastText = apiLast ? _('Последняя проверка API: ') + tgAgo(log.now - apiLast) + _(' назад') : _('Проверки API ещё не было');
 			const nextText = !probe.enabled ? _('Фоновый опрос отключён') : probe.next ? _('Следующий фоновый опрос примерно через ') + tgAgo(probe.next - log.now) : _('Фоновый опрос запустится после запуска службы');
-			tgHealthSchedule.textContent = lastText + ' · ' + nextText;
-			tgHealthSchedule.classList.toggle('is-bad', !probe.enabled);
+			tgHealthSchedule.textContent = (tgHealthError ? _('История или расписание не обновлены: ') + tgHealthError + ' · ' : '') + lastText + ' · ' + nextText;
+			tgHealthSchedule.classList.toggle('is-bad', !probe.enabled || !!tgHealthError);
 			tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 			tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 			tgDetailKey = '';
