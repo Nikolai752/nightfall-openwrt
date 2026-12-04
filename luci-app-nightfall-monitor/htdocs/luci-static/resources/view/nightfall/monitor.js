@@ -2206,7 +2206,7 @@ return view.extend({
 			});
 		};
 		const tgProvisionCard = card(_('Системные компоненты Telegram'), E('div', {}, [
-			E('div', { class: 'nfm-tg-note' }, _('Проверяются только локальные команды и пользователь. Сеть, Telegram API, VPN, Steer и маршруты не затрагиваются.')),
+			E('div', { class: 'nfm-tg-note' }, _('Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются.')),
 			tgProvisionSummary,
 			E('div', { class: 'nfm-tg-save-row' }, [
 				E('button', { type: 'button', class: 'nfm-act', click: () => runTgProvision(false) }, _('Проверить')),
