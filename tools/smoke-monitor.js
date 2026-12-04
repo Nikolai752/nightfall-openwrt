@@ -17,12 +17,14 @@ let TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 let TG_ROUTE_ACTIVE = true;
 let TG_ROUTE_STATUS_OK = true;
 let TG_TEST_STARTS = 0;
+let TG_HEALTH_LOG_DELAY_MS = 0;
+const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
 const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log') });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
-const EXEC = (cmd, args) => {
+const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') return run('nightfall-stats', args);
 	if (n === 'nightfall-telegram-route') {
@@ -54,11 +56,17 @@ const EXEC = (cmd, args) => {
 		if (args[0] === 'test-status') return '{"ok":true}';
 		if (args[0] === 'health') return JSON.stringify({ ok: true, api: true, ms: 42, bot: 'fixture_bot', ts: NOW });
 		if (args[0] === 'health-log') {
+			TG_HEALTH_LOG_RANGES.push(args[1] || '24h');
+			if (TG_HEALTH_LOG_DELAY_MS) {
+				const delay = TG_HEALTH_LOG_DELAY_MS;
+				TG_HEALTH_LOG_DELAY_MS = 0;
+				await new Promise(resolve => setTimeout(resolve, delay));
+			}
 			const buckets = Array.from({ length: 48 }, (_, i) => i === 5 ? [ 0, 0 ] : i === 20 ? [ 40, 8 ] : i === 21 ? [ 10, 30 ] : [ 58, 0 ]);
 			const api = Array.from({ length: 60 }, (_, i) => i === 30 ? [ NOW - 1800 + i * 30, 0, -1 ] : [ NOW - 1800 + i * 30, 1, 35 + (i * 7) % 30 ]);
 			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
 				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
-				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, api, outage: [ 0, 0 ],
+				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, range: args[1] || '24h', api, outage: [ 0, 0 ],
 				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
 		}
 		return '{"ok":true}';
@@ -145,6 +153,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		TG_ROUTE_ACTIVE = true;
 		TG_ROUTE_STATUS_OK = true;
 		TG_TEST_STARTS = 0;
+		TG_HEALTH_LOG_DELAY_MS = 0; TG_HEALTH_LOG_RANGES.length = 0;
 		CFG_SET_CALLS.length = 0;
 		const mobile = vn !== 'desktop';
 		const p = await b.newPage({ viewport: vp, isMobile: mobile, hasTouch: mobile });
@@ -154,6 +163,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.exposeFunction('__setTgRouteActive', active => { TG_ROUTE_ACTIVE = !!active; });
 		await p.exposeFunction('__setTgRouteStatusOk', ok => { TG_ROUTE_STATUS_OK = !!ok; });
 		await p.exposeFunction('__getTgTestStarts', () => TG_TEST_STARTS);
+		await p.exposeFunction('__getTgHealthLogRanges', () => TG_HEALTH_LOG_RANGES.slice());
+		await p.exposeFunction('__setTgHealthLogDelay', ms => { TG_HEALTH_LOG_DELAY_MS = Math.max(0, Number(ms) || 0); });
 		await p.route('**/*', r => {
 			const u = new URL(r.request().url());
 			if (u.pathname === '/page') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="http://t.local/c.css"></head><body><div id=m></div></body></html>' });
@@ -351,6 +362,19 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
+				/* Range changes must fetch their own data. A second selection made while
+				 * the first history RPC is pending must be queued, not silently dropped. */
+				await p.evaluate(() => window.__setTgHealthLogDelay(500));
+				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
+				await p.click('.nfm-tg-range button:has-text("1 час")');
+				await p.click('.nfm-tg-range button:has-text("7 дней")');
+				await p.waitForFunction(() => {
+					const r = window.__getTgHealthLogRanges();
+					return r.length >= 2 && r[r.length - 2] === '1h' && r[r.length - 1] === '7d';
+				}, null, { timeout: 5000 }).catch(() => {});
+				const rangesAfterQueue = await p.evaluate(() => window.__getTgHealthLogRanges());
+				if (rangesAfterQueue.length < beforeRanges + 2 || rangesAfterQueue.slice(-2).join(',') !== '1h,7d')
+					bad(vn + ': переключение периода во время загрузки потеряло последний запрос: ' + rangesAfterQueue.slice(-4).join(','));
 				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
 				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
