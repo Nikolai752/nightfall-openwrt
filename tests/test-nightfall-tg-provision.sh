@@ -80,10 +80,12 @@ sh "$SCRIPT" report | grep -q '^uid|1201$'
 printf 'TG="1"\nTG_ROUTE_OUTPUT="iface:zmwarp"\n' > "$NF_CONF"
 sh "$SCRIPT" report | grep -q '^mode|vpn$'
 
-# An existing privileged account is never rewritten.
-printf 'nightfall-tg:0\n' > "$DB"
-if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID 0"; exit 1; fi
-[ "$(cat "$DB")" = "nightfall-tg:0" ] || { echo "FAIL: modified conflicting account"; exit 1; }
+# Reserved and out-of-range UIDs are rejected without rewriting existing accounts.
+for uid in 0 65534 65535; do
+	printf 'nightfall-tg:%s\n' "$uid" > "$DB"
+	if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID $uid"; exit 1; fi
+	[ "$(cat "$DB")" = "nightfall-tg:$uid" ] || { echo "FAIL: modified conflicting account"; exit 1; }
+done
 
 # Disabled Telegram is a no-op, including report mode.
 printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
