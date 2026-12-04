@@ -42,7 +42,7 @@ if [ "$0" = "${NF_TEST_BIN}/useradd" ]; then
 	for name do :; done
 	[ -n "$name" ] || exit 2
 	if grep -q "^$name:" "${NF_TEST_USERS}" ; then exit 9; fi
-	printf '%s:1201\\n' "$name" >> "${NF_TEST_USERS}"
+	printf '%s:1201\n' "$name" >> "${NF_TEST_USERS}"
 fi
 exit 0
 CMD
@@ -56,7 +56,7 @@ export NF_CONF="$TMP/config"
 export NF_PKG_MANAGER=apk
 
 # system mode: missing curl is installed; no VPN-only account/tools are provisioned.
-printf 'TG="1"\\nTG_ROUTE_MODE="system"\\n' > "$NF_CONF"
+printf 'TG="1"\nTG_ROUTE_MODE="system"\n' > "$NF_CONF"
 sh "$SCRIPT" ensure
 grep -q '^curl$' "$NF_TEST_PACKAGES"
 [ ! -s "$DB" ] || { echo "FAIL: system mode created a user"; exit 1; }
@@ -64,7 +64,7 @@ sh "$SCRIPT" report | grep -q '^curl|found$'
 
 # VPN mode: all missing commands plus useradd are installed; account creation is idempotent.
 : > "$NF_TEST_PACKAGES"
-printf 'TG="1"\\nTG_ROUTE_MODE="vpn"\\n' > "$NF_CONF"
+printf 'TG="1"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
 sh "$SCRIPT" ensure
 sh "$SCRIPT" ensure
 for pkg in curl shadow-su coreutils-chown shadow-useradd; do
@@ -76,16 +76,16 @@ sh "$SCRIPT" report | grep -q '^user|found$'
 sh "$SCRIPT" report | grep -q '^uid|1201$'
 
 # Implicit VPN selection must honor TG_ROUTE_OUTPUT even without TG_IFACE.
-printf 'TG="1"\\nTG_ROUTE_OUTPUT="iface:zmwarp"\\n' > "$NF_CONF"
+printf 'TG="1"\nTG_ROUTE_OUTPUT="iface:zmwarp"\n' > "$NF_CONF"
 sh "$SCRIPT" report | grep -q '^mode|vpn$'
 
 # An existing privileged account is never rewritten.
-printf 'nightfall-tg:0\\n' > "$DB"
+printf 'nightfall-tg:0\n' > "$DB"
 if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID 0"; exit 1; fi
 [ "$(cat "$DB")" = "nightfall-tg:0" ] || { echo "FAIL: modified conflicting account"; exit 1; }
 
 # Disabled Telegram is a no-op, including report mode.
-printf 'TG="0"\\nTG_ROUTE_MODE="vpn"\\n' > "$NF_CONF"
+printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
 : > "$DB"
 sh "$SCRIPT" ensure
 [ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
