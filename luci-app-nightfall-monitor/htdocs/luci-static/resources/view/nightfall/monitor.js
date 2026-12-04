@@ -3197,14 +3197,32 @@ return view.extend({
 		}
 		function loadTgHealth(force, periodOnly) {
 			if (tgHealthBusy) {
-				/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
-				const requested = S.tgRange || '24h';
-				const alreadyCovered = requested === tgHealthActiveRange && (!force || tgHealthActiveForce);
-				if (!alreadyCovered && (periodOnly || force)) {
-					tgHealthPending = true;
-					tgHealthPendingForce = tgHealthPendingForce || !!force;
+				/*
+				 * A busy flag without an active promise is an orphaned lock: the previous
+				 * invocation failed synchronously before it could publish its request.
+				 * Do not leave the panel forever at "configuration loaded" in that state.
+				 */
+				if (!tgHealthActivePromise) {
+					tgHealthBusy = false;
+					tgHealthActiveRange = '';
+					tgHealthActiveForce = false;
+					tgHealthPending = false;
+					tgHealthPendingForce = false;
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+						phase: 'history-orphan-recovered',
+						orphanedBusy: true,
+						recoveredAt: Math.floor(Date.now() / 1000)
+					});
+				} else {
+					/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
+					const requested = S.tgRange || '24h';
+					const alreadyCovered = requested === tgHealthActiveRange && (!force || tgHealthActiveForce);
+					if (!alreadyCovered && (periodOnly || force)) {
+						tgHealthPending = true;
+						tgHealthPendingForce = tgHealthPendingForce || !!force;
+					}
+					return tgHealthActivePromise;
 				}
-				return tgHealthActivePromise || Promise.resolve();
 			}
 			if (!force && document.hidden) return Promise.resolve();
 			if (!(S.cfg && S.cfg.values))
