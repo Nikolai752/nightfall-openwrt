@@ -94,12 +94,13 @@ matrix_worker() {
 	trap 'exit 130' INT TERM HUP
 	umask 077
 	status_json=$("$0" status 2>/dev/null)
-	printf '%s' "$status_json" | "$JSONFILTER" -e '@.ok' 2>/dev/null | grep -qx true || {
+	printf '%s' "$status_json" > "$MATRIX_WORK/original-status.json"
+	"$JSONFILTER" -i "$MATRIX_WORK/original-status.json" -e '@.ok' 2>/dev/null | grep -qx true || {
 		MATRIX_PHASE=failed; MATRIX_ERROR="Не удалось прочитать исходный маршрут"; matrix_write; exit 1
 	}
-	MATRIX_ORIG_ACTIVE=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.active' 2>/dev/null)
-	MATRIX_ORIG_BLOCKED=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.blocked' 2>/dev/null)
-	MATRIX_ORIG_OUTPUT=$(printf '%s' "$status_json" | "$JSONFILTER" -e '@.output' 2>/dev/null | head -n 1)
+	MATRIX_ORIG_ACTIVE=$("$JSONFILTER" -i "$MATRIX_WORK/original-status.json" -e '@.active' 2>/dev/null)
+	MATRIX_ORIG_BLOCKED=$("$JSONFILTER" -i "$MATRIX_WORK/original-status.json" -e '@.blocked' 2>/dev/null)
+	MATRIX_ORIG_OUTPUT=$("$JSONFILTER" -i "$MATRIX_WORK/original-status.json" -e '@.output' 2>/dev/null | head -n 1)
 	[ "$MATRIX_ORIG_ACTIVE" = true ] || [ "$MATRIX_ORIG_BLOCKED" = true ] || MATRIX_ORIG_ACTIVE=false
 	MATRIX_RESTORE_DONE=0
 	inspect_json=$(inspect 2>/dev/null)
