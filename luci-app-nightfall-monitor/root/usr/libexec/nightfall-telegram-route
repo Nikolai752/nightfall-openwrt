@@ -113,6 +113,11 @@ matrix_worker() {
 		case " $steer_devices " in *" $iface_device "*) ;; *) printf '%s\n' "$iface_id" ;; esac
 	done)
 	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\n' "$interface_ids")
+	case "$MATRIX_ORIG_OUTPUT" in steer:*|iface:*)
+		if [ "$MATRIX_ORIG_ACTIVE" = true ] && ! printf '%s\n' "$ids" | grep -Fqx "$MATRIX_ORIG_OUTPUT"; then
+			ids=$(printf '%s\n%s\n' "$ids" "$MATRIX_ORIG_OUTPUT")
+		fi ;;
+	esac
 	ids=$(printf '%s\n' "$ids" | sed '/^$/d' | sort -u)
 	MATRIX_TOTAL=$(printf '%s\n' "$ids" | awk 'NF { n++ } END { print n+0 }')
 	matrix_write
