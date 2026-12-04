@@ -2418,7 +2418,7 @@ return view.extend({
 .nfm-tg-save-row>div:first-child b{font-size:13px}
 .nfm-tg-save-row .nfm-note-s{font-size:10px}
 .nfm-tg-save-row .nfm-act{min-height:42px;padding:9px 18px;border-radius:10px}
-.nfm-tg-save-row .nfm-act-primary{background:linear-gradient(135deg,#087cf0,#075ac8);color:#fff}
+.nfm-tg-save-row .nfm-act-primary{background:linear-gradient(135deg,#087cf0,#075ac8);color:#fff;min-height:40px;padding:8px 16px;font-size:12px;line-height:1.2;box-sizing:border-box}
 .nfm-tg-status-grid .nfm-card{height:100%}
 .nfm-tg-page .nfm-grid{margin-bottom:0}
 @media(max-width:1100px){.nfm-tg-main-grid{grid-template-columns:minmax(290px,.78fr) minmax(0,1.22fr)}.nfm-tg-status-grid{gap:10px}}
