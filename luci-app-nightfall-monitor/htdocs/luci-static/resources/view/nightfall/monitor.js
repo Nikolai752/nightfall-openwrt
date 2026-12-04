@@ -1977,11 +1977,13 @@ return view.extend({
 		const tgDetail = E('div', { class: 'nfm-tg-detail' });
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });
 		const tgOutputSelection = E('div', { class: 'nfm-tg-output-selection' }, _('Выберите VPN-выход для проверки.'));
-		let tgPendingOutput = null, tgProbeBusy = false, tgApplyBusy = false;
+		let tgPendingOutput = null, tgProbeBusy = false, tgApplyBusy = false, tgMatrixBusy = false, tgMatrixStartedAt = 0;
 		const tgProbeButton = E('button', { type: 'button', class: 'nfm-act', click: () => probeTgOutput() }, _('Проверить выбранный выход'));
+		const tgMatrixButton = E('button', { type: 'button', class: 'nfm-act', click: () => runTgMatrix() }, _('Проверить все выходы'));
+		const tgMatrixStatus = E('div', { class: 'nfm-tg-state', role: 'status', 'aria-live': 'polite' }, _('Для каждого выхода проверяются маршрут и реальный ответ Telegram API.'));
 		tgOutputList.addEventListener('click', ev => {
 			const button = ev.target && ev.target.closest ? ev.target.closest('button[data-output]') : null;
-			if (!button || !tgOutputList.contains(button) || tgProbeBusy || tgApplyBusy) return;
+			if (!button || !tgOutputList.contains(button) || tgProbeBusy || tgApplyBusy || tgMatrixBusy) return;
 			const item = allTgOutputs().find(output => output.id === button.getAttribute('data-output'));
 			if (!item) return;
 			tgPendingOutput = item.id;
@@ -2031,7 +2033,7 @@ return view.extend({
 		}
 		function probeTgOutput() {
 			const selected = selectedTgOutput(), item = selected.item;
-			if (!item || tgProbeBusy || tgApplyBusy) return Promise.resolve(null);
+			if (!item || tgProbeBusy || tgApplyBusy || tgMatrixBusy) return Promise.resolve(null);
 			tgProbeBusy = true;
 			tgOutputSelection.textContent = _('Проверяю маршрут через ') + (item.label || item.id) + '…';
 			tgProbeButton.disabled = true;
@@ -2067,7 +2069,8 @@ return view.extend({
 			E('div', { class: 'nfm-tg-output-heading' }, [ E('b', {}, _('VPN-выход для Telegram')), tgOutputListCount ]),
 			E('div', { class: 'nfm-tg-vpn-split' }, [ tgOutputList, tgDetail ]),
 			tgOutputSelection,
-			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Ядро подтверждает только активный выход. Остальные сначала только обнаружены: проверьте кандидата отдельно. Проверка не переключает маршрут; применение выполняется отдельным действием.'))
+			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Проверка всех выходов по очереди временно направляет запрос Telegram API через каждого кандидата и затем восстанавливает исходный маршрут. Сообщения в чат не отправляются; обычные Telegram-запросы на время проверки блокируются.')),
+			tgMatrixStatus
 		]);
 		const tgModeDescription = E('div', { class: 'nfm-note-s', style: 'margin-top:10px' });
 		const tgApplyRouteButton = E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => applyTelegramRoute() }, _('Применить выбранный выход'));
@@ -2099,6 +2102,7 @@ return view.extend({
 			E('div', { class: 'nfm-tg-route-actions' }, [
 				E('button', { type: 'button', class: 'nfm-act', click: () => loadTelegram(true) }, _('Обновить выходы')),
 				tgProbeButton,
+				tgMatrixButton,
 				tgApplyRouteButton
 			]),
 			E('div', { class: 'nfm-tg-route-state' }, tgRouteState)
@@ -2641,12 +2645,17 @@ return view.extend({
 				button.classList.toggle('is-active', active);
 				button.setAttribute('aria-pressed', selected ? 'true' : 'false');
 				const state = button.querySelector('.nfm-tg-output-state');
+				const matrixResult = S.tgMatrix && (S.tgMatrix.results || []).find(row => row.id === id);
+				const apiReachable = matrixResult && matrixResult.health && matrixResult.health.api === true;
+				const routeVerified = matrixResult && matrixResult.probe && matrixResult.probe.verified === true;
 				if (state) {
-					state.className = 'nfm-tg-output-state' + (active ? ' is-active' : verified ? ' is-verified' : item && item.ready !== false ? ' is-found' : ' is-unavailable');
-					state.textContent = active ? _('АКТИВЕН') : verified ? _('ПРОВЕРЕН') : item && item.ready !== false ? (selected ? _('ВЫБРАН · ПРОВЕРИТЬ') : _('ПРОВЕРИТЬ')) : _('НЕДОСТУПЕН');
+					state.className = 'nfm-tg-output-state' + (matrixResult ? (apiReachable ? ' is-verified' : ' is-unavailable') : (active ? ' is-active' : verified ? ' is-verified' : item && item.ready !== false ? ' is-found' : ' is-unavailable'));
+					state.textContent = matrixResult ? (apiReachable ? _('TELEGRAM ДОСТУПЕН') : routeVerified ? _('МАРШРУТ ЕСТЬ · API НЕТ') : _('МАРШРУТ НЕ ПРОЙДЕН')) : active ? _('АКТИВЕН') : verified ? _('МАРШРУТ ПРОВЕРЕН') : item && item.ready !== false ? (selected ? _('ВЫБРАН · ПРОВЕРИТЬ') : _('ПРОВЕРИТЬ')) : _('НЕДОСТУПЕН');
 				}
 			});
-			tgProbeButton.disabled = !selectedItem || tgProbeBusy || tgApplyBusy || (selectedItem.activeOnly && activeOutput === current);
+			tgProbeButton.disabled = !selectedItem || tgProbeBusy || tgApplyBusy || tgMatrixBusy || (selectedItem.activeOnly && activeOutput === current);
+			tgMatrixButton.disabled = tgMatrixBusy || tgProbeBusy || tgApplyBusy || !outputs.length;
+			tgMatrixButton.textContent = tgMatrixBusy ? _('Проверка ') + ((S.tgMatrix && S.tgMatrix.done) || 0) + '/' + ((S.tgMatrix && S.tgMatrix.total) || '…') : S.tgMatrix && S.tgMatrix.state === 'done' ? _('Проверить все выходы ещё раз') : _('Проверить все выходы');
 			tgProbeButton.textContent = tgProbeBusy ? _('Проверяю…') : selectedItem && selectedItem.activeOnly && activeOutput === current ? _('Маршрут уже активен') : selectedVerified ? _('Проверить ещё раз') : _('Проверить выбранный выход');
 			if (mode === 'vpn') {
 				if (!selectedItem) tgOutputSelection.textContent = current ? _('Сохранённый выход не найден в списке обнаружения.') : _('Выберите выход в списке.');
@@ -2655,7 +2664,7 @@ return view.extend({
 				else if (selectedItem.probeError) tgOutputSelection.textContent = _('Последняя проверка не пройдена: ') + selectedItem.probeError;
 				else tgOutputSelection.textContent = selectedItem.ready === false ? _('Интерфейс или таблица сейчас недоступны.') : _('Выход только обнаружен. Сначала выполните проверку маршрута.');
 			} else tgOutputSelection.textContent = _('Выбор VPN применяется только в режиме «Через VPN».');
-			if (tgApplyRouteButton) tgApplyRouteButton.disabled = tgApplyBusy || (mode === 'vpn' && (!selectedItem || selectedItem.ready === false || !selectedVerified));
+			if (tgApplyRouteButton) tgApplyRouteButton.disabled = tgApplyBusy || tgMatrixBusy || (mode === 'vpn' && (!selectedItem || selectedItem.ready === false || !selectedVerified));
 			if (mode === 'vpn') {
 				const selected = outputs.find(item => item.id === current);
 				tgRouteState.textContent = selected
@@ -2792,13 +2801,63 @@ return view.extend({
 				fs.exec(helper, [ 'status' ]).then(res => {
 					try { return JSON.parse(res.stdout || '{}'); }
 					catch (e) { return { ok: false, error: _('Некорректный ответ статуса маршрута') }; }
-				}).catch(err => ({ ok: false, error: (err && err.message) || String(err) }))
-			]).then(([info, status]) => {
+				}).catch(err => ({ ok: false, error: (err && err.message) || String(err) })),
+				fs.exec(helper, [ 'matrix-status' ]).then(res => {
+					try { return JSON.parse(res.stdout || '{}'); }
+					catch (e) { return { ok: false, state: 'error', results: [] }; }
+				}).catch(err => ({ ok: false, state: 'error', results: [] }))
+			]).then(([info, status, matrix]) => {
 				S.tgInfo = info;
 				S.tgRouteRuntime = status;
+				S.tgMatrix = matrix;
 				tgTestRouteUnavailable = !(status && status.ok);
 				S.tgInfoAt = Date.now();
 				renderTelegram();
+			});
+		}
+
+		function runTgMatrix() {
+			if (tgMatrixBusy || tgProbeBusy || tgApplyBusy) return Promise.resolve(null);
+			tgMatrixBusy = true;
+			tgMatrixStartedAt = Date.now();
+			tgMatrixStatus.textContent = _('Запускаю проверку всех обнаруженных VPN-выходов…');
+			renderTelegram();
+			function pollMatrix() {
+				return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-status' ]).then(res => {
+					let status = null;
+					try { status = JSON.parse(res.stdout || '{}'); } catch (e) {}
+					if (!status || !status.ok) throw new Error((status && status.error) || _('Не удалось прочитать состояние проверки'));
+					S.tgMatrix = status;
+					if (status.state === 'running') {
+						tgMatrixStatus.textContent = _('Проверяю выходы: ') + status.done + '/' + status.total + _(' · запросы Telegram идут по очереди');
+						renderTelegram();
+						if (Date.now() - tgMatrixStartedAt > 300000) {
+							tgMatrixBusy = false;
+							tgMatrixStatus.textContent = _('Проверка продолжается на роутере. Обновите вкладку позже, чтобы увидеть итог.');
+							renderTelegram();
+							return status;
+						}
+						return new Promise(resolve => setTimeout(resolve, 1200)).then(pollMatrix);
+					}
+					tgMatrixBusy = false;
+					const passed = (status.results || []).filter(row => row.health && row.health.api === true).length;
+					tgMatrixStatus.textContent = status.state === 'done'
+						? _('Telegram API доступен через ') + passed + '/' + status.total + _(' выходов. Исходный маршрут восстановлен.')
+						: (status.error || _('Проверка завершилась с ошибкой.'));
+					renderTelegram();
+					return status;
+				});
+			}
+			return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-start' ]).then(res => {
+				let start = null;
+				try { start = JSON.parse(res.stdout || '{}'); } catch (e) {}
+				if (!start || !start.ok) throw new Error((start && start.error) || _('Не удалось запустить проверку'));
+				return pollMatrix();
+			}).catch(err => {
+				tgMatrixBusy = false;
+				tgMatrixStatus.textContent = _('Проверка не запущена: ') + ((err && err.message) || String(err));
+				renderTelegram();
+				return null;
 			});
 		}
 
@@ -2812,7 +2871,7 @@ return view.extend({
 				tgRouteState.textContent = _('Сначала отдельно проверьте выбранный выход.');
 				return Promise.resolve(null);
 			}
-			if (tgApplyBusy) return Promise.resolve(null);
+			if (tgApplyBusy || tgMatrixBusy) return Promise.resolve(null);
 			tgApplyBusy = true;
 			const values = S.cfg && S.cfg.values || {};
 			const previousMode = values.TG_ROUTE_MODE || (selected.active ? 'vpn' : (cfgInputs.TG_ROUTE_MODE.value || 'system'));
