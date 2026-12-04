@@ -41,6 +41,10 @@ report() {
 	mode=$(route_mode)
 	printf 'enabled|%s\n' "${enabled:-0}"
 	printf 'mode|%s\n' "$mode"
+	if [ "$enabled" != 1 ]; then
+		printf 'curl|not_required\nsu|not_required\nchown|not_required\nuser|not_required\nuid|not_required\n'
+		return 0
+	fi
 	printf 'curl|%s\n' "$(command_status curl)"
 	if [ "$mode" = vpn ]; then
 		printf 'su|%s\n' "$(command_status su)"
