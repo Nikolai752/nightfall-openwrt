@@ -12,7 +12,7 @@ cfg() {
 	[ -r "$CONF" ] && sed -n "s/^$1=\"\\{0,1\\}\\([^ #\" ]*\\).*/\\1/p" "$CONF" | head -n 1
 }
 log() { logger -t "$LOG_TAG" "$*" 2>/dev/null || echo "$LOG_TAG: $*" >&2; }
-fail() { log "ОШИБКА: $*"; return 1; }
+fail() { echo "$*" >&2; log "ОШИБКА: $*"; return 1; }
 
 route_mode() {
 	mode=$(cfg TG_ROUTE_MODE)
