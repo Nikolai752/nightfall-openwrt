@@ -57,6 +57,8 @@ export NF_PKG_MANAGER=apk
 
 # system mode: missing curl is installed; no VPN-only account/tools are provisioned.
 printf 'TG="1"\nTG_ROUTE_MODE="system"\n' > "$NF_CONF"
+if sh "$SCRIPT" check; then echo "FAIL: read-only check accepted missing curl"; exit 1; fi
+[ ! -s "$NF_TEST_PACKAGES" ] || { echo "FAIL: check mode installed packages"; exit 1; }
 sh "$SCRIPT" ensure
 grep -q '^curl$' "$NF_TEST_PACKAGES"
 [ ! -s "$DB" ] || { echo "FAIL: system mode created a user"; exit 1; }
