@@ -1985,7 +1985,7 @@ return view.extend({
 		}, label)));
 		const tgHealthSchedule = E('div', { class: 'nfm-tg-note nfm-tg-schedule', role: 'status', 'aria-live': 'polite' }, _('Нет данных о расписании фоновых проверок.'));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
-		const tgHealthGrid = new E('div', { class: 'nfm-tg-health-grid' }, [
+		const tgHealthGrid = E('div', { class: 'nfm-tg-health-grid' }, [
 			card(_('Доступность бота'), tgHealthBotBody),
 			card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody, E('div', { class: 'nfm-tg-health-actions' }, [ tgHealthNowButton ]), tgHealthSchedule ]))
 		]);
