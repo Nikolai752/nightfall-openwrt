@@ -2991,7 +2991,7 @@ return view.extend({
 							tgTile(_('Потери'), stats.loss == null ? '—' : stats.loss + '%', stats.loss > 0 ? 'is-bad' : '')
 						]),
 						tgLine(points),
-						tgBreakdown(null, now.parts, true, S.tgRange || '24h'),
+						tgBreakdown(now && now.parts, null, true, S.tgRange || '24h'),
 						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + tgHealthError) : null,
 						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null
 					].filter(Boolean));
@@ -3001,7 +3001,7 @@ return view.extend({
 				}
 				tgHealthSchedule.textContent = tgHealthError
 					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError
-					: _('Расписание появится после первого ответа службы мониторинга.');
+					: _('История и расписание фоновых проверок ещё не загружены.');
 				tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 				tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 				return;
@@ -3080,9 +3080,9 @@ return view.extend({
 				return on && doLog ? notifyExec([ 'health-log', S.tgRange || '24h' ]) : Promise.resolve(null);
 			}).then(log => {
 				if (requestId !== tgHealthRequest) return;
-				if (log && log.ok) { S.tgHealthLog = log; tgHealthError = ''; }
+				if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) { S.tgHealthLog = log; tgHealthError = ''; }
 				else {
-					if (on) tgHealthError = (log && log.error) || _('Служба не вернула историю Telegram API.');
+					if (on) tgHealthError = (log && log.error) || (log && log.ok ? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).') : _('Служба не вернула историю Telegram API.'));
 					tgHealthSchedule.textContent = _('Не удалось загрузить расписание фоновых проверок: ') + ((log && log.error) || _('нет ответа службы'));
 				}
 			});
