@@ -90,6 +90,31 @@ assert c[("bot","getUpdates")][2]==1 and c[("health","getMe")][2]>=1, "calls"
 else
 	case "$L" in *'"calls":['*'"api":['*) ok "health-log: поля на месте (python3 не найден)" ;; *) fail "health-log: $L" ;; esac
 fi
+
+# Large history regression: 583 samples inside the last hour must survive
+# the system script for all supported periods, not just in the browser fixture.
+now=$(date +%s)
+: > "$T/tg.health"
+i=0; while [ "$i" -lt 583 ]; do
+	printf '%s 1 %s 11 22 33 44\n' "$((now - 3590 + i * 6))" "$((100 + i % 500))" >> "$T/tg.health"
+	i=$((i + 1))
+done
+L1=$(sh "$NOTIFY" health-log 1h)
+L24=$(sh "$NOTIFY" health-log 24h)
+L7=$(sh "$NOTIFY" health-log 7d)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s\n%s\n%s\n' "$L1" "$L24" "$L7" | python3 -c '
+import json,sys
+one,day,week=map(json.loads,sys.stdin)
+for d,r in ((one,"1h"),(day,"24h"),(week,"7d")):
+	assert d["ok"] is True and d["range"]==r, (r,d.get("range"))
+	assert len(d["api"])==583, (r,len(d["api"]))
+	assert d["stat"]["n"]==583 and d["stat"]["fail"]==0, (r,d["stat"])
+	assert d["api"][0][0] < d["api"][-1][0]
+	assert all(len(x)==7 for x in d["api"])
+' || fail "health-log: история из 583 записей должна сохраняться во всех диапазонах"
+	ok "health-log: все 583 записи доступны в 1h, 24h и 7d"
+fi
 rm -f "$T/bot.health" "$T/tg.health" "$T/tg.calls"
 L=$(sh "$NOTIFY" health-log)
 case "$L" in *'"api":[]'*'"calls":[]'*) ok "health-log без истории: пустые массивы" ;; *) fail "пустая история: $L" ;; esac
