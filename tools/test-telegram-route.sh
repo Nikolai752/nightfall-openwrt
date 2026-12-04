@@ -12,6 +12,7 @@ export NF_TG_TEST_NFT="$T/nft-state"
 export NF_TG_TEST_IP_LOG="$T/ip-commands.log"
 : > "$NF_TG_TEST_IP_LOG"
 export NF_TG_TEST_UID=104
+export NF_TG_MATRIX_STATE="$T/matrix-state.json" NF_TG_MATRIX_LOCK="$T/matrix.lock"
 
 ok() { echo "ok: $1"; }
 bad() { echo "ОШИБКА: $1" >&2; exit 1; }
@@ -175,6 +176,10 @@ chmod +x "$T/bin/ip" "$T/bin/steer" "$T/bin/nft" "$T/bin/id"
 
 export PATH="$T/bin:$PATH"
 export NF_IP="$T/bin/ip" NF_NFT="$T/bin/nft" NF_STEER="$T/bin/steer" NF_JSHN="$T/jshn.sh"
+out=$("$H" matrix-status)
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.ok || d.state!=="idle" || (d.results||[]).length) process.exit(1)' ||
+	bad "matrix-status was not available before any route probe"
+ok "matrix commands are available on direct invocation"
 export NF_TG_STATE="$T/route.state" NF_TG_LOCK="$T/route.lock"
 
 # Synthetic Steer status fixture: mark/table/device values below are test data.
