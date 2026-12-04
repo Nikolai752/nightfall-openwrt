@@ -56,7 +56,9 @@ const EXEC = (cmd, args) => {
 		if (args[0] === 'health-log') {
 			const buckets = Array.from({ length: 48 }, (_, i) => i === 5 ? [ 0, 0 ] : i === 20 ? [ 40, 8 ] : i === 21 ? [ 10, 30 ] : [ 58, 0 ]);
 			const api = Array.from({ length: 60 }, (_, i) => i === 30 ? [ NOW - 1800 + i * 30, 0, -1 ] : [ NOW - 1800 + i * 30, 1, 35 + (i * 7) % 30 ]);
-			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } }, api,
+			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
+				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
+				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, api, outage: [ 0, 0 ],
 				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
 		}
 		return '{"ok":true}';
