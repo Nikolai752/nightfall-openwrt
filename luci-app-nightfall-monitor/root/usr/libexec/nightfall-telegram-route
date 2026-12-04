@@ -110,10 +110,10 @@ matrix_worker() {
 	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].device' 2>/dev/null > "$MATRIX_WORK/interface-devices"
 	"$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.interfaces[*].id' 2>/dev/null > "$MATRIX_WORK/interface-ids"
 	interface_ids=$(awk 'FILENAME==ARGV[1] { device[FNR]=$0; next } { print device[FNR], $0 }' "$MATRIX_WORK/interface-devices" "$MATRIX_WORK/interface-ids" | while read iface_device iface_id; do
-		case " $steer_devices " in *" $iface_device "*) ;; *) printf '%s\\n' "$iface_id" ;; esac
+		case " $steer_devices " in *" $iface_device "*) ;; *) printf '%s\n' "$iface_id" ;; esac
 	done)
-	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\\n' "$interface_ids")
-	ids=$(printf '%s\\n' "$ids" | sed '/^$/d' | sort -u)
+	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\n' "$interface_ids")
+	ids=$(printf '%s\n' "$ids" | sed '/^$/d' | sort -u)
 	MATRIX_TOTAL=$(printf '%s\n' "$ids" | awk 'NF { n++ } END { print n+0 }')
 	matrix_write
 	if [ "$MATRIX_TOTAL" -eq 0 ]; then
