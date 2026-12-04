@@ -2628,7 +2628,7 @@ return view.extend({
 					]),
 					E('span', { class: 'nfm-tg-output-state' }, '')
 				]));
-				tgOutputList.replaceChildren(...(choices.length ? choices : [ E('div', { class: 'nfm-note-s' }, _('VPN-выходы не обнаружены.')) ]));
+				tgOutputList.replaceChildren(...(choices.length ? choices : [ E('div', { class: 'nfm-note-s' }, _('Отдельные VPN-интерфейсы не обнаружены. Для TProxy/REDIRECT-менеджера нужен адаптер, который публикует его список выходов.')) ]));
 				tgOutputSignature = outputSignature;
 			}
 			Array.from(tgOutputList.querySelectorAll('button[data-output]')).forEach(button => {
