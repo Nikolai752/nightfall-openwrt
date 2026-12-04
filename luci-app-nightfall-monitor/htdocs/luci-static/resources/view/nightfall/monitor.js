@@ -2012,7 +2012,7 @@ return view.extend({
 		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
-		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0;
+		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigAttemptAt = 0;
 		S.tgHealthSamples = S.tgHealthSamples || [];
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
@@ -3104,8 +3104,36 @@ return view.extend({
 			tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 			tgDetailKey = '';
 		}
+		function ensureTgConfig(force) {
+			if (S.cfg && S.cfg.values) return Promise.resolve(S.cfg);
+			if (tgConfigRequest) return tgConfigRequest;
+			const startedAt = Date.now();
+			if (!force && startedAt - tgConfigAttemptAt < 30000) return Promise.resolve(null);
+			tgConfigAttemptAt = startedAt;
+			const requestId = ++tgHealthRequest;
+			S.tgHealthRpcDiag = { phase: 'config', configReady: false, requestId, range: S.tgRange || '24h' };
+			tgHealthError = '';
+			renderTgHealth();
+			tgConfigRequest = callCfg([ 'get' ]).then(config => {
+				if (!(config && config.values)) throw new Error(_('Служба настроек не вернула конфигурацию.'));
+				S.cfg = config;
+				fillCfg(config.values);
+				renderTelegram();
+				renderDisks();
+				return config;
+			}).catch(err => {
+				S.cfg = null;
+				tgHealthError = (err && err.message) || _('Не удалось загрузить настройки Telegram.');
+				S.tgHealthRpcDiag = { phase: 'config-error', configReady: false, requestId, error: tgHealthError, range: S.tgRange || '24h' };
+				renderTgHealth();
+				return null;
+			}).finally(() => { tgConfigRequest = null; });
+			return tgConfigRequest;
+		}
 		function loadTgHealth(force, periodOnly) {
-			if (tgHealthBusy || !(S.cfg && S.cfg.values) || (!force && document.hidden)) return Promise.resolve();
+			if (tgHealthBusy || (!force && document.hidden)) return Promise.resolve();
+			if (!(S.cfg && S.cfg.values))
+				return ensureTgConfig(force).then(config => config ? loadTgHealth(true, periodOnly) : undefined);
 			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 300000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 60000;
 			if (!doProbe && !doLog) return Promise.resolve();
 			if (doProbe) S.tgHealthAt = now;
@@ -4181,7 +4209,7 @@ return view.extend({
 			[ 'settings', _('Настройки'), _('Настр.') ]
 		].map(([ k, full, compact ]) => tabBtns[k] = E('button', {
 			class: 'nfm-tab nfm-ti', 'data-ic': k, role: 'tab', title: full, 'aria-label': full,
-			click: () => { S.tab = k; if (topDeviceHeader) topDeviceHeader.hidden = k === 'tg'; refresh(); }
+			click: () => { S.tab = k; if (topDeviceHeader) topDeviceHeader.hidden = k === 'tg'; refresh(); if (k === 'tg') loadTgHealth(true); }
 		}, compact || full)));
 
 		const svcFilter = E('input', { class: 'nfm-in', type: 'search', placeholder: _('Найти службу…'), input: () => renderServices() });
@@ -4630,10 +4658,8 @@ return view.extend({
 			if (onTab('hist', 'diag') && due('spd', S.spdRun ? 3 : 30)) jobs.push(callHistory([ 'speed' ]).then(r => { S.spd = r; if (S.spdRun && Date.now() - (S.spdT || 0) > 4000 && (!r || !r.running)) { S.spdRun = false; if (r === false) ui.addNotification(null, E('p', {}, _('Замер завершён, но результат не прочитан: ') + MISSING), 'danger'); } }));
 			if (S.tab === 'svcs' && due('svc', 6)) jobs.push(Promise.all([ L.resolveDefault(callInitList(), null), L.resolveDefault(callServiceList(), null) ]).then(r => { S.svc = { init: r[0], run: r[1] }; }));
 			if (onTab('hist', 'tg', 'settings') && (!S.cfg || !S.cfg.values) && due('cfg', 30)) {
-				S.cfg = null;
-				jobs.push(callCfg([ 'get' ]).then(r => {
-					S.cfg = r; fillCfg(r && r.values); renderDisks();
-					if (S.tab === 'tg' && r && r.values) { renderTelegram(); loadTgHealth(true); }
+				jobs.push(ensureTgConfig(false).then(r => {
+					if (S.tab === 'tg' && r && r.values) loadTgHealth(true);
 				}));
 			}
 			if (S.tab === 'hist' && S.dsk === undefined) { S.dsk = null; jobs.push(loadDisks()); }
