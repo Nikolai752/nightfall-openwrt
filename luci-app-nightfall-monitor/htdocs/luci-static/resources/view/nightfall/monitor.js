@@ -2174,7 +2174,7 @@ return view.extend({
 			});
 			const enabled = after.enabled === '1';
 			const mode = after.mode || 'unknown';
-			const allGood = after.curl === 'found' && (mode !== 'vpn' ||
+			const allGood = (mode === 'system' || mode === 'proxy' || mode === 'vpn') && after.curl === 'found' && (mode !== 'vpn' ||
 				(after.su === 'found' && after.chown === 'found' && after.user === 'found'));
 			tgProvisionSummary.className = 'nfm-tg-state' + (repairError || !allGood && enabled ? ' is-bad' : allGood && enabled ? ' is-good' : '');
 			tgProvisionSummary.textContent = repairError ? _('Ошибка подготовки: ') + repairError :
