@@ -1751,7 +1751,7 @@ return view.extend({
 				return r;
 			});
 		};
-		const notifyExec = args => fs.exec(NOTIFYBIN, args).then(res => {
+		const notifyExec = args => Promise.resolve().then(() => fs.exec(NOTIFYBIN, args)).then(res => {
 			try { return JSON.parse(res.stdout || '{}'); }
 			catch (e) { return { ok: false, error: _('Некорректный ответ nightfall-notify') }; }
 		}).catch(err => ({ ok: false, error: _('Ошибка RPC запуска nightfall-notify: ') + ((err && err.message) || String(err)) }));
@@ -1774,7 +1774,7 @@ return view.extend({
 				resolve({ ok: false, error: (err && err.message) || String(err) });
 			});
 		});
-		const notifyExecHistory = args => fs.exec(NOTIFYBIN, args).then(res => {
+		const notifyExecHistory = args => Promise.resolve().then(() => fs.exec(NOTIFYBIN, args)).then(res => {
 			const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
 			const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
 			const diag = { code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [] };
