@@ -422,6 +422,15 @@ function tgStatFor(log) {
 }
 /* из чего складывается задержка: DNS, соединение, TLS-рукопожатие, ожидание ответа Telegram (среднее по проверкам за сутки) */
 const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--tg-cyan)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
+function tgHistoryParts(log) {
+	const stat = log && log.stat && Array.isArray(log.stat.parts) ? log.stat.parts.map(Number) : null;
+	if (stat && stat.length === 4 && stat.every(v => Number.isFinite(v) && v >= 0)) return stat;
+	const rows = log && Array.isArray(log.api) ? log.api.filter(row =>
+		Array.isArray(row) && Number(row[1]) === 1 && row.length >= 7 &&
+		row.slice(3, 7).every(v => Number.isFinite(Number(v)) && Number(v) >= 0)) : [];
+	if (!rows.length) return null;
+	return [ 0, 1, 2, 3 ].map(i => Math.round(rows.reduce((sum, row) => sum + Number(row[i + 3]), 0) / rows.length));
+}
 function tgBreakdown(parts, last, currentOnly, rangeLabel) {
 	const available = parts && parts.length === 4 ? parts.map(v => Number.isFinite(Number(v)) && Number(v) >= 0) : [ false, false, false, false ];
 	const values = available.map((has, i) => has ? Number(parts[i]) : 0);
@@ -3040,7 +3049,7 @@ return view.extend({
 					tgTile(_('Потери'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '')
 				]),
 				tgLine(chartSamples),
-				tgBreakdown(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0) ? log.stat.parts : (now && now.parts), now && now.parts, !(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0)) && !!(now && now.parts), S.tgRange || '24h'),
+				tgBreakdown(tgHistoryParts(log) || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !tgHistoryParts(log) && !!(now && now.parts), S.tgRange || '24h'),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
 				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
@@ -3088,7 +3097,10 @@ return view.extend({
 				if (requestId === tgHealthRequest) tgHealthError = _('Ошибка проверки Telegram API: ') + ((err && err.message) || String(err));
 			}).finally(() => {
 				window.clearTimeout(timer);
-				tgHealthBusy = false; renderTgHealth(); renderTelegram();
+				tgHealthBusy = false;
+				tgHealthNowButton.disabled = !(cfgInputs.TG && cfgInputs.TG.checked);
+				tgHealthNowButton.textContent = _('Проверить сейчас');
+				renderTgHealth(); renderTelegram();
 			});
 		}
 		function renderTgDetail(item, activeOutput, current) {
