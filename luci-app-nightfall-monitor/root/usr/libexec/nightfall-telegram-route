@@ -124,7 +124,7 @@ matrix_worker() {
 	for candidate in $ids; do
 		i=$((i + 1))
 		case "$candidate" in steer:*|iface:*) ;; *) continue ;; esac
-		probe=$("$0" probe "$candidate" 2>/dev/null)
+		probe=$(NF_TG_NO_PROVISION=1 "$0" probe "$candidate" 2>/dev/null)
 		case "$probe" in *'"verified":true'*)
 			if ! matrix_make_conf "$candidate" "$MATRIX_WORK/candidate.conf"; then
 				item="{\"id\":\"$candidate\",\"probe\":$probe,\"applied\":false,\"health\":null,\"error\":\"Не удалось подготовить временную проверку\"}"
