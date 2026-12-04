@@ -2125,7 +2125,31 @@ return view.extend({
 			])
 		]);
 		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
-		const tgIntegrationMeters = E('div', { class: 'nfm-tg-integration-meters' });
+		const tgIntegrationStatus = E('span', { class: 'nfm-tg-integration-status is-pending' }, _('Проверяется'));
+		const tgIntegrationRingArc = SVG('circle', { cx: 50, cy: 50, r: 39, fill: 'none', stroke: 'var(--nfm-accent)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-dasharray': '0 245', transform: 'rotate(-90 50 50)' });
+		const tgIntegrationRingCount = SVG('text', { x: 50, y: 47, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 800, fill: 'currentColor' });
+		const tgIntegrationRingLabel = SVG('text', { x: 50, y: 64, 'text-anchor': 'middle', 'font-size': 8, 'font-weight': 700, fill: 'currentColor', 'fill-opacity': '.65' });
+		const tgIntegrationRing = SVG('svg', { viewBox: '0 0 100 100', class: 'nfm-tg-integration-ring', role: 'img', 'aria-label': _('Количество найденных VPN-выходов') }, [
+			SVG('circle', { cx: 50, cy: 50, r: 39, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.12', 'stroke-width': 9 }),
+			tgIntegrationRingArc, tgIntegrationRingCount, tgIntegrationRingLabel
+		]);
+		const tgIntegrationReadyValue = E('b', {}, '—');
+		const tgIntegrationConfirmedValue = E('b', {}, '—');
+		const tgIntegrationMeters = E('div', { class: 'nfm-tg-integration-visual' }, [
+			E('div', { class: 'nfm-tg-integration-ring-wrap' }, tgIntegrationRing),
+			E('div', { class: 'nfm-tg-integration-stats' }, [
+				E('div', { class: 'nfm-tg-integration-stat is-ready' }, [
+					E('i', { 'aria-hidden': 'true' }),
+					E('div', {}, [ E('b', {}, _('Доступны для проверки')), E('small', {}, _('Интерфейсы и группы найдены в системе')) ]),
+					tgIntegrationReadyValue
+				]),
+				E('div', { class: 'nfm-tg-integration-stat is-api' }, [
+					E('i', { 'aria-hidden': 'true' }),
+					E('div', {}, [ E('b', {}, _('Подтверждены по Telegram API')), E('small', {}, _('Успешный ответ через выбранные выходы')) ]),
+					tgIntegrationConfirmedValue
+				])
+			])
+		]);
 		const tgApiCalls = E('div', { class: 'nfm-tg-api-calls' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка статистики API…')));
 		const tgRouteFlowValues = [ E('b', {}, _('Telegram bot')), E('b', {}, _('Маршрут OpenWrt')), E('b', {}, _('Telegram API')) ];
 		const tgRouteFlowMeta = [ E('small', {}, _('Источник трафика')), E('small', {}, _('Текущий режим')), E('small', {}, _('Назначение')) ];
@@ -2137,9 +2161,11 @@ return view.extend({
 			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[2], tgRouteFlowValues[2] ])
 		]);
 		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', { class: 'nfm-tg-integration-body' }, [
-			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('VPN-менеджер')), tgSteerValue ]),
+			E('div', { class: 'nfm-tg-integration-manager' }, [
+				E('div', {}, [ E('small', {}, _('VPN-МЕНЕДЖЕР')), tgSteerValue ]), tgIntegrationStatus
+			]),
 			tgIntegrationMeters,
-			E('div', { class: 'nfm-tg-note' }, _('Обнаружение учитывает интерфейсы, метки Steer и policy-routing. API-доступ считается подтверждённым только по ответу Telegram.'))
+			E('div', { class: 'nfm-tg-note' }, _('Обнаружение проверяет конфигурацию и policy routing; доступность Telegram подтверждается отдельным API-запросом.'))
 		]));
 		const tgApiCard = card(_('Адреса Telegram'), E('div', { class: 'nfm-tg-api-address' }, [
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Основной endpoint')), E('b', {}, 'api.telegram.org') ]),
@@ -2581,14 +2607,27 @@ return view.extend({
 .nfm-tg-route-flow-step small{font-size:9px;letter-spacing:.06em;font-weight:750;color:var(--nfm-dim)}
 .nfm-tg-route-flow-step b{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .nfm-tg-route-flow-arrow{font-size:18px;font-weight:750;color:var(--nfm-accent)}
-.nfm-tg-integration-body{display:grid;gap:9px}
-.nfm-tg-integration-meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.nfm-tg-integration-meter{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
-.nfm-tg-integration-meter b{font-size:18px;line-height:1.1}
-.nfm-tg-integration-meter small{font-size:9px;line-height:1.35;color:var(--nfm-dim)}
-.nfm-tg-integration-meter.is-good{border-color:color-mix(in srgb,var(--c-up) 40%,var(--nfm-border))}
-.nfm-tg-integration-meter.is-good b{color:var(--c-up)}
-.nfm-tg-integration-meter.is-ready b{color:var(--nfm-accent)}
+.nfm-tg-integration-body{display:grid;grid-template-rows:auto minmax(145px,1fr) auto;gap:12px;height:100%;align-content:stretch}
+.nfm-tg-integration-manager{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2)}
+.nfm-tg-integration-manager>div{display:grid;gap:4px;min-width:0}
+.nfm-tg-integration-manager small{font-size:9px;letter-spacing:.06em;font-weight:750;color:var(--nfm-dim)}
+.nfm-tg-integration-manager b{font-size:13px;overflow-wrap:anywhere}
+.nfm-tg-integration-status{flex:0 0 auto;padding:6px 12px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.03em;background:color-mix(in srgb,var(--nfm-dim) 15%,transparent);color:var(--nfm-dim)}
+.nfm-tg-integration-status:before{content:'';display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:currentColor;vertical-align:1px}
+.nfm-tg-integration-status.is-good{color:var(--c-up);background:color-mix(in srgb,var(--c-up) 14%,transparent)}
+.nfm-tg-integration-status.is-bad{color:var(--c-down);background:color-mix(in srgb,var(--c-down) 14%,transparent)}
+.nfm-tg-integration-visual{display:grid;grid-template-columns:minmax(100px,.45fr) minmax(0,1.55fr);align-items:center;gap:14px;min-width:0;padding:12px 14px;border-radius:var(--nfm-r);background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
+.nfm-tg-integration-ring-wrap{display:grid;place-items:center;min-width:0}
+.nfm-tg-integration-ring{display:block;width:min(100%,150px);height:auto;color:var(--nfm-text);overflow:visible}
+.nfm-tg-integration-stats{display:grid;gap:10px;min-width:0}
+.nfm-tg-integration-stat{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:11px;min-width:0;padding:12px 14px;border-radius:var(--nfm-r);background:var(--nfm-card)}
+.nfm-tg-integration-stat>i{width:9px;height:9px;border-radius:50%;background:var(--nfm-accent)}
+.nfm-tg-integration-stat.is-api>i{background:var(--tg-green)}
+.nfm-tg-integration-stat>div{display:grid;gap:3px;min-width:0}
+.nfm-tg-integration-stat b{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.nfm-tg-integration-stat small{font-size:10px;line-height:1.35;color:var(--nfm-dim);overflow-wrap:anywhere}
+.nfm-tg-integration-stat> b{font-size:14px;color:var(--nfm-accent);white-space:nowrap}
+.nfm-tg-integration-stat.is-api> b{color:var(--tg-green)}
 .nfm-tg-api-address{display:grid;gap:8px}
 .nfm-tg-api-calls{min-width:0;margin-top:5px}
 .nfm-tg-api-calls .nfm-tg-calls{margin-top:0}
@@ -2601,7 +2640,7 @@ return view.extend({
 .nfm-tg-page .nfm-tg-access .nfm-tg-state.is-bad{border-left-color:var(--c-down)}
 .nfm-tg-hero-route-copy{min-width:0}
 .nfm-tg-hero-route-copy b,.nfm-tg-hero-route-copy small{overflow-wrap:anywhere}
-@media(max-width:600px){.nfm-tg-route-flow{grid-template-columns:1fr}.nfm-tg-route-flow-arrow{justify-self:center;transform:rotate(90deg)}.nfm-tg-integration-meters{gap:5px}.nfm-tg-integration-meter{padding:8px}.nfm-tg-integration-meter small{font-size:8px}}
+@media(max-width:600px){.nfm-tg-route-flow{grid-template-columns:1fr}.nfm-tg-route-flow-arrow{justify-self:center;transform:rotate(90deg)}.nfm-tg-integration-body{grid-template-rows:auto auto auto;min-height:0}.nfm-tg-integration-visual{grid-template-columns:90px minmax(0,1fr);gap:9px;padding:9px}.nfm-tg-integration-ring{width:90px}.nfm-tg-integration-stat{grid-template-columns:8px minmax(0,1fr) auto;gap:7px;padding:9px}.nfm-tg-integration-stat b{font-size:10px}.nfm-tg-integration-stat small{font-size:9px}}
 /* Route status must stay fully visible in narrow output lists. */
 .nfm-tg-route-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:11px}
 .nfm-tg-route-health-item{display:flex;align-items:center;gap:10px;min-width:0;min-height:64px;padding:10px 12px;border:1px solid var(--nfm-border);border-radius:var(--nfm-r);background:var(--nfm-card2);color:var(--nfm-text)}
@@ -2730,14 +2769,15 @@ return view.extend({
 			const activeOutput = runtime.active && runtime.output ? runtime.output : '';
 			const apiResults = S.tgMatrix && S.tgMatrix.state === 'done' && Array.isArray(S.tgMatrix.results) ? S.tgMatrix.results : null;
 			const apiConfirmed = apiResults ? apiResults.filter(row => row.health && row.health.api === true).length : null;
-			tgIntegrationMeters.replaceChildren(...[
-				[ _('Найдено'), outputs.length, 'is-neutral' ],
-				[ _('Готовы к проверке'), readyCount, 'is-ready' ],
-				[ _('Доступны в Telegram API'), apiConfirmed == null ? '—' : apiConfirmed, apiConfirmed > 0 ? 'is-good' : 'is-neutral' ]
-			].map(item => E('div', { class: 'nfm-tg-integration-meter ' + item[2] }, [
-				E('b', {}, String(item[1])),
-				E('small', {}, item[0])
-			])));
+			tgIntegrationRingCount.textContent = String(outputs.length);
+			tgIntegrationRingLabel.textContent = _('НАЙДЕНО');
+			tgIntegrationRingArc.setAttribute('stroke-dasharray', (outputs.length ? '245 245' : '0 245'));
+			tgIntegrationRing.setAttribute('aria-label', _('Найдено VPN-выходов: ') + outputs.length);
+			tgIntegrationReadyValue.textContent = outputs.length ? readyCount + ' / ' + outputs.length : '0';
+			tgIntegrationConfirmedValue.textContent = outputs.length ? (apiConfirmed == null ? '0 / ' + outputs.length : apiConfirmed + ' / ' + outputs.length) : '0';
+			const integrationReady = !!(S.tgInfo && S.tgInfo.ok && outputs.length);
+			tgIntegrationStatus.className = 'nfm-tg-integration-status ' + (integrationReady ? 'is-good' : S.tgInfo && S.tgInfo.error ? 'is-bad' : 'is-pending');
+			tgIntegrationStatus.textContent = integrationReady ? _('ОБНАРУЖЕН') : S.tgInfo && S.tgInfo.error ? _('ОШИБКА') : _('ПРОВЕРЯЕТСЯ');
 			const savedOutput = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
 			const current = tgPendingOutput || activeOutput || savedOutput;
 			const selectedItem = outputs.find(item => item.id === current);
