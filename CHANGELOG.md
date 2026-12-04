@@ -1,4 +1,4 @@
-## v1.30.13 · Графики Telegram и надёжное хранение истории
+## v1.30.13 · Мониторинг Telegram, VPN-выходы и история
 
 - [Исправлено] **Разбивка задержки Telegram API**: неполные этапы curl больше не скрывают весь блок; показываются доступные измерения, а средние считаются только по полным успешным пробам.
 - [Добавлено] **Периоды графика API**: доступны 1 час, 24 часа и 7 дней; фоновая история сохраняется до недели.
@@ -13,7 +13,7 @@
 - [Документация] Добавлено описание обнаружения, проверки, ограничений совместимости и безопасного восстановления в `docs/TELEGRAM-VPN-COMPATIBILITY.md`.
 
 ### English
-## v1.30.13 · Telegram charts and resilient history storage
+## v1.30.13 · Telegram monitoring, VPN exits, and history
 
 - [Fixed] **Telegram API latency breakdown**: incomplete curl phases no longer hide the entire panel; available measurements remain visible, and averages use only complete successful probes.
 - [Added] **API chart ranges**: choose 1 hour, 24 hours, or 7 days; background history is retained for up to a week.
@@ -34,7 +34,7 @@
 - [兼容性] 支持独立 tunnel/point-to-point 接口（例如 WireGuard、TUN/PPP/GRE/XFRM）以及发现的 Steer 出口；测试数据覆盖 Trojan 和 Hysteria2。仅使用 TProxy/REDIRECT 且没有独立接口或适配器的管理器，无法通用地枚举并逐个测试节点。
 - [文档] 在 `docs/TELEGRAM-VPN-COMPATIBILITY.md` 中补充出口发现、测试流程、兼容性限制和安全恢复说明。
 
-## v1.30.13 · Telegram 图表与可靠的历史存储
+## v1.30.13 · Telegram 监控、VPN 出口与历史记录
 
 - [修复] **Telegram API 延迟拆分**：curl 阶段数据不完整时不再隐藏整个区域；显示可用测量值，平均值仅使用完整成功的探测结果。
 - [新增] **API 图表范围**：可选择 1 小时、24 小时或 7 天；后台历史最多保留一周。
