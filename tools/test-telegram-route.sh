@@ -65,6 +65,11 @@ case "$args" in
 	*"-o link show dev tun-vless"*) echo '12: tun-vless: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev tun-trojan"*) echo '15: tun-trojan: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev tun-hy2"*) echo '16: tun-hy2: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
+	*"-o link show dev tun0"*) echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500' ;;
+	*"-o link show dev ppp0"*) echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492' ;;
+	*"-o link show dev gre0"*) echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476' ;;
+	*"-o link show dev xfrm0"*) echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
+	*"-o link show dev p2p0"*) echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
 	*"-o link show dev xsteer0"*) echo '13: xsteer0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev awg0"*) echo '14: awg0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev wg3"*)
@@ -85,11 +90,21 @@ case "$args" in
 	*"-d link show dev eth0"*)
 		echo '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ether'
 		;;
+	*"-d link show dev tun0"*) echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500 tun type tun' ;;
+	*"-d link show dev ppp0"*) echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492 ppp' ;;
+	*"-d link show dev gre0"*) echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476 gre remote 192.0.2.1' ;;
+	*"-d link show dev xfrm0"*) echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 xfrm if_id 1' ;;
+	*"-d link show dev p2p0"*) echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
 	"-o link show"*)
 		echo '9: wg1: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '10: wg2: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '11: wg3: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DEFAULT group default'
+		echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		;;
 	*"-4 route show table 300 default"*)
 		echo 'default dev wg1 scope link'
@@ -117,7 +132,7 @@ case "$args" in
 			*0x40a00000*) echo '149.154.167.220 dev tun-trojan table steer_trojanvpn src 10.10.0.3 mark 0x40a00000' ;;
 			*0x40b00000*) echo '149.154.167.220 dev tun-hy2 table steer_hy2vpn src 10.11.0.3 mark 0x40b00000' ;;
 			*mark*) echo '149.154.167.220 dev wg1 table steer_groupvpn src 10.9.0.2 mark 0x40400000' ;;
-			*) echo '149.154.167.220 dev wg1 table 42000 src 10.9.0.2' ;;
+			*) echo "149.154.167.220 dev ${NF_TG_TEST_PROBE_DEV:-wg1} table 42000 src 10.9.0.2" ;;
 		esac
 		;;
 	*"-4 rule show"*|*"-6 rule show"*|*"route show table all"*) exit 0 ;;
@@ -387,6 +402,17 @@ if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
 	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
 fi
 ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+
+# Every explicitly supported plain-interface family must pass the same
+# temporary UID policy-route preflight. The temporary route is cleaned up.
+for dev in tun0 ppp0 gre0 xfrm0 p2p0; do
+  export NF_TG_TEST_PROBE_DEV="$dev"
+  out=$("$H" probe "iface:$dev") || bad "plain $dev interface preflight failed: $out"
+  printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!==process.argv[1]) process.exit(1)' "$dev" ||
+    bad "plain $dev interface was not verified by the route preflight"
+done
+unset NF_TG_TEST_PROBE_DEV
+ok "plain TUN, PPP, GRE, XFRM and generic point-to-point interfaces pass isolated route preflight"
 out=$("$H" status) || bad "interface route status failed: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
 	bad "plain VPN interface status did not confirm the active route"
