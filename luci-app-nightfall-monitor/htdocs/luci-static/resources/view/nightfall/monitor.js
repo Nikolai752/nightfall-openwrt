@@ -3062,7 +3062,7 @@ return view.extend({
 			tgHealthBusy = true;
 			const requestId = ++tgHealthRequest, on = cfgInputs.TG && cfgInputs.TG.checked;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
-			const work = (on && doProbe ? notifyExec([ 'health' ]) : Promise.resolve(null)).then(r => {
+			const work = (on && doProbe ? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ]) : Promise.resolve(null)).then(r => {
 				if (r && requestId === tgHealthRequest) {
 					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
 					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
