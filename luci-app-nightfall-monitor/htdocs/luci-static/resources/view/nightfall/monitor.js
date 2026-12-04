@@ -2524,7 +2524,9 @@ return view.extend({
 .nfm-tg-hero-route{gap:9px;padding:9px 11px;border-radius:var(--nfm-r);background:var(--nfm-card2);box-shadow:none}
 .nfm-tg-hero-route-mark{width:30px;height:30px;flex-basis:30px;border-radius:var(--nf-radius-in,6px);font-size:16px}
 .nfm-tg-hero-route.is-active{background:color-mix(in srgb,var(--c-up) 8%,var(--nfm-card));box-shadow:none}
-.nfm-tg-hero-route.is-blocked{background:color-mix(in srgb,#e05252 8%,var(--nfm-card))}\n.nfm-tg-page .nfm-tg-hero-route.is-degraded{border-color:color-mix(in srgb,#d9a64c 52%,var(--nfm-border));background:color-mix(in srgb,#d9a64c 9%,var(--nfm-card))}\n.nfm-tg-page .nfm-tg-hero-route.is-degraded .nfm-tg-hero-route-mark{color:#d9a64c}
+.nfm-tg-hero-route.is-blocked{background:color-mix(in srgb,#e05252 8%,var(--nfm-card))}
+.nfm-tg-page .nfm-tg-hero-route.is-degraded{border-color:color-mix(in srgb,#d9a64c 52%,var(--nfm-border));background:color-mix(in srgb,#d9a64c 9%,var(--nfm-card))}
+.nfm-tg-page .nfm-tg-hero-route.is-degraded .nfm-tg-hero-route-mark{color:#d9a64c}
 .nfm-tg-main-grid,.nfm-tg-left-column,.nfm-tg-status-grid,.nfm-tg-health-grid{gap:12px}
 .nfm-tg-main-grid,.nfm-tg-status-grid{margin-bottom:12px}
 .nfm-tg-mode-choice{min-height:88px;padding:11px;border-radius:var(--nfm-r);background:var(--nfm-card)}
@@ -2538,7 +2540,8 @@ return view.extend({
 .nfm-tg-output-choice:hover{transform:none;background:var(--nfm-card2);box-shadow:none}
 .nfm-tg-output-choice.selected{background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nfm-accent) 38%,transparent)}
 .nfm-tg-output-choice.is-active{background:color-mix(in srgb,var(--c-up) 7%,var(--nfm-card))}
-.nfm-tg-output-state{flex:0 1 auto;min-width:0;max-width:calc(100% - 29px);margin-left:29px;padding:4px 7px;border-radius:var(--nf-radius-in,6px);font-size:9px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}\n.nfm-tg-detail-state{max-width:150px;padding:4px 7px;border-radius:var(--nf-radius-in,6px);font-size:9px;letter-spacing:0}
+.nfm-tg-output-state{flex:0 1 auto;min-width:0;max-width:calc(100% - 29px);margin-left:29px;padding:4px 7px;border-radius:var(--nf-radius-in,6px);font-size:9px;letter-spacing:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}
+.nfm-tg-detail-state{max-width:150px;padding:4px 7px;border-radius:var(--nf-radius-in,6px);font-size:9px;letter-spacing:0}
 @container (max-width:420px){.nfm-tg-output-choice{flex-wrap:wrap}.nfm-tg-output-state{flex:0 1 auto;min-width:0;max-width:calc(100% - 29px);margin-left:29px;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}}
 .nfm-tg-output-state.is-verified,.nfm-tg-detail-state.is-verified{color:var(--nfm-accent);background:color-mix(in srgb,var(--nfm-accent) 10%,var(--nfm-card))}
 .nfm-tg-output-state.is-active,.nfm-tg-detail-state.is-active{color:var(--c-up);background:color-mix(in srgb,var(--c-up) 10%,var(--nfm-card))}
@@ -2559,6 +2562,12 @@ return view.extend({
 .nfm-tg-cmd code{color:var(--nfm-accent)}
 .nfm-tg-chip{border-color:color-mix(in srgb,var(--nfm-accent) 38%,var(--nfm-border));border-radius:var(--nf-radius-in,6px);background:color-mix(in srgb,var(--nfm-accent) 8%,var(--nfm-card))}
 @media(max-width:600px){.nfm-tg-hero{padding:13px 14px}.nfm-tg-logo{width:38px;height:38px;flex-basis:38px}.nfm-tg-output-choice{min-height:48px}.nfm-tg-route-actions .nfm-act{flex:1 1 calc(50% - 7px)}.nfm-tg-route-actions .nfm-act-primary{flex:1 1 100%;margin-left:0}}
+/* Route status must stay fully visible in narrow output lists. */
+.nfm-tg-output-choice{display:grid!important;grid-template-columns:18px minmax(0,1fr);grid-template-areas:"radio copy" ". state";align-items:center;column-gap:11px;row-gap:5px}
+.nfm-tg-output-radio{grid-area:radio}
+.nfm-tg-output-copy{grid-area:copy;min-width:0}
+.nfm-tg-output-state{grid-area:state;justify-self:start;display:block;min-width:0;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}
+
 ` ]),
 			tgHero,
 			tgHealthGrid,
