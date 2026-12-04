@@ -367,6 +367,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					bad(vn + ': история через LuCI RPC должна отрисовать все 583 точки 24h: ' + JSON.stringify(mon));
 				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
 				if (!mon.schedule.includes('Следующий фоновый опрос примерно через')) bad(vn + ': не показано расписание следующей фоновой проверки Telegram API: ' + mon.schedule);
+				if (!mon.schedule.includes('записей API: 583')) bad(vn + ': диагностика RPC не подтвердила приём всех 583 записей: ' + mon.schedule);
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
