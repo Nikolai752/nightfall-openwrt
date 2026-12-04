@@ -2813,6 +2813,14 @@ return view.extend({
 				tgTestRouteUnavailable = !(status && status.ok);
 				S.tgInfoAt = Date.now();
 				renderTelegram();
+				if (matrix && matrix.state === 'running') {
+					runTgMatrix();
+				} else if (matrix && matrix.state === 'done') {
+					const passed = (matrix.results || []).filter(row => row.health && row.health.api === true).length;
+					tgMatrixStatus.textContent = _('Последняя проверка: Telegram API доступен через ') + passed + '/' + matrix.total + _(' выходов. Исходный маршрут восстановлен.');
+				} else if (matrix && matrix.state === 'failed') {
+					tgMatrixStatus.textContent = matrix.error || _('Последняя проверка завершилась с ошибкой.');
+				}
 			});
 		}
 
