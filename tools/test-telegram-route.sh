@@ -385,7 +385,21 @@ out=$("$H" status) || bad "route status failed after VPN matrix: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.output!=="steer:groupvpn" || d.device!=="wg1") process.exit(1)' ||
 	bad "VPN matrix did not restore the original groupvpn route: $out"
 [ ! -d "$NF_TG_MATRIX_LOCK" ] || bad "VPN matrix left its runtime lock behind"
-ok "VPN matrix tests candidates and restores the original active route"
+node - "$NF_TG_TEST_IP_LOG" <<'NODE' || bad "VPN matrix left temporary UID rules or routing tables behind"
+const fs = require('fs');
+const lines = fs.readFileSync(process.argv[2], 'utf8').trim().split(/\n/).filter(Boolean);
+const counts = new Map();
+for (const line of lines) counts.set(line, (counts.get(line) || 0) + 1);
+for (const line of lines.filter(x => /^-[46] rule add /.test(x))) {
+	const expected = line.replace(' rule add ', ' rule del ');
+	if ((counts.get(expected) || 0) < (counts.get(line) || 0)) process.exit(1);
+}
+for (const line of lines.filter(x => /^-[46] route replace /.test(x))) {
+	const family = line.slice(0, 2), match = /\btable\s+(\d+)/.exec(line);
+	if (!match || !(counts.get(family + ' route flush table ' + match[1]) > 0)) process.exit(1);
+}
+NODE
+ok "VPN matrix tests candidates, restores the original output and removes temporary rules/tables"
 
 # A failed Steer output must replace the route with a hard block.
 cat > "$NF_TG_TEST_STATUS" <<'JSON'
