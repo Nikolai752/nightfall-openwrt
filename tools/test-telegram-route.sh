@@ -375,6 +375,17 @@ printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"u
 	bad "plain VPN interface status did not confirm the active route"
 ok "plain VPN interface status confirms the route"
 
+# The same discovery and route probe must work when no Steer binary exists.
+export NF_STEER="$T/bin/steer-not-installed"
+out=$("$H" inspect)
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.ok || d.steer.found || (d.outputs||[]).length || !(d.interfaces||[]).some(x=>x.id==="iface:wg1")) process.exit(1)' ||
+	bad "non-Steer interface discovery did not expose the WireGuard tunnel"
+out=$("$H" probe iface:wg1) || bad "non-Steer interface probe failed: $out"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!=="wg1") process.exit(1)' ||
+	bad "non-Steer interface probe did not confirm the selected device"
+export NF_STEER="$T/bin/steer"
+ok "VPN interface discovery and route preflight do not depend on Steer"
+
 # A physical Ethernet interface is not accepted as a VPN tunnel target.
 printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=iface:eth0\n' > "$T/conf"
 if "$H" apply > "$T/eth-result"; then bad "physical Ethernet interface was accepted as VPN" ; fi
