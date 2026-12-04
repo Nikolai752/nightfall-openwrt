@@ -3077,13 +3077,18 @@ return view.extend({
 			const historyRequest = doLog
 				? notifyExec([ 'health-log', S.tgRange || '24h' ])
 				: Promise.resolve(null);
-			const work = Promise.all([ probeRequest, historyRequest ]).then(([ r, log ]) => {
-				if (requestId !== tgHealthRequest) return;
-				if (r) {
+			const requests = [];
+			if (on && doProbe) {
+				requests.push(probeRequest.then(r => {
+					if (requestId !== tgHealthRequest || !r) return;
 					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
 					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
-				}
-				if (doLog) {
+					renderTgHealth();
+				}));
+			}
+			if (doLog) {
+				requests.push(historyRequest.then(log => {
+					if (requestId !== tgHealthRequest) return;
 					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
 						S.tgHealthLog = log;
 						tgHealthError = '';
@@ -3093,9 +3098,10 @@ return view.extend({
 							? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).')
 							: _('Не удалось получить ответ health-log через LuCI RPC.'));
 					}
-				}
-				renderTgHealth();
-			});
+					renderTgHealth();
+				}));
+			}
+			const work = Promise.all(requests);
 			let timer;
 			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
 			return Promise.race([ work.then(() => ({ timedOut: false })), timeout ]).then(result => {
