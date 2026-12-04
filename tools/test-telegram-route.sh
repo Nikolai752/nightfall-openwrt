@@ -63,6 +63,8 @@ case "$args" in
 		echo '10: wg2: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420'
 		;;
 	*"-o link show dev tun-vless"*) echo '12: tun-vless: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
+	*"-o link show dev tun-trojan"*) echo '15: tun-trojan: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
+	*"-o link show dev tun-hy2"*) echo '16: tun-hy2: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev xsteer0"*) echo '13: xsteer0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev awg0"*) echo '14: awg0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420' ;;
 	*"-o link show dev wg3"*)
@@ -71,6 +73,11 @@ case "$args" in
 	*"-o link show dev eth0"*)
 		echo '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500'
 		;;
+	*"-o link show dev tun0"*) echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500' ;;
+	*"-o link show dev ppp0"*) echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492' ;;
+	*"-o link show dev gre0"*) echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476' ;;
+	*"-o link show dev xfrm0"*) echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
+	*"-o link show dev p2p0"*) echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
 	*"-d link show dev wg1"*)
 		echo '9: wg1: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 wireguard'
 		;;
@@ -83,11 +90,21 @@ case "$args" in
 	*"-d link show dev eth0"*)
 		echo '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ether'
 		;;
+	*"-d link show dev tun0"*) echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500 tun type tun' ;;
+	*"-d link show dev ppp0"*) echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492 ppp' ;;
+	*"-d link show dev gre0"*) echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476 gre remote 192.0.2.1' ;;
+	*"-d link show dev xfrm0"*) echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 xfrm if_id 1' ;;
+	*"-d link show dev p2p0"*) echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400' ;;
 	"-o link show"*)
 		echo '9: wg1: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '10: wg2: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '11: wg3: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1420 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		echo '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DEFAULT group default'
+		echo '17: tun0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '18: ppp0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1492 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '19: gre0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1476 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '20: xfrm0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 qdisc noqueue state UNKNOWN mode DEFAULT group default'
+		echo '21: p2p0: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1400 qdisc noqueue state UNKNOWN mode DEFAULT group default'
 		;;
 	*"-4 route show table 300 default"*)
 		echo 'default dev wg1 scope link'
@@ -101,6 +118,8 @@ case "$args" in
 	*"-4 route show table 307 default"*) echo 'default dev tun-vless scope link' ;;
 	*"-4 route show table 308 default"*) echo 'default dev xsteer0 scope link' ;;
 	*"-4 route show table 309 default"*) echo 'default dev awg0 scope link' ;;
+	*"-4 route show table 310 default"*) echo 'default dev tun-trojan scope link' ;;
+	*"-4 route show table 311 default"*) echo 'default dev tun-hy2 scope link' ;;
 	*"-4 route show table 42000 default"*)
 		echo 'default dev wg1 scope link'
 		;;
@@ -110,8 +129,10 @@ case "$args" in
 			*0x40700000*) echo '149.154.167.220 dev tun-vless table steer_vlessvpn src 10.7.0.2 mark 0x40700000' ;;
 			*0x40800000*) echo '149.154.167.220 dev xsteer0 table steer_xsvpn src 10.8.0.2 mark 0x40800000' ;;
 			*0x40900000*) echo '149.154.167.220 dev awg0 table steer_awgvpn src 10.9.0.3 mark 0x40900000' ;;
+			*0x40a00000*) echo '149.154.167.220 dev tun-trojan table steer_trojanvpn src 10.10.0.3 mark 0x40a00000' ;;
+			*0x40b00000*) echo '149.154.167.220 dev tun-hy2 table steer_hy2vpn src 10.11.0.3 mark 0x40b00000' ;;
 			*mark*) echo '149.154.167.220 dev wg1 table steer_groupvpn src 10.9.0.2 mark 0x40400000' ;;
-			*) echo '149.154.167.220 dev wg1 table 42000 src 10.9.0.2' ;;
+			*) echo "149.154.167.220 dev ${NF_TG_TEST_PROBE_DEV:-wg1} table 42000 src 10.9.0.2" ;;
 		esac
 		;;
 	*"-4 rule show"*|*"-6 rule show"*|*"route show table all"*) exit 0 ;;
@@ -166,6 +187,8 @@ cat > "$NF_TG_TEST_STATUS" <<'JSON'
   "vlessvpn":{"kind":"tunnel","device":"tun-vless","up":true,"mark":"0x00700000","table":307,"failed":false},
   "xsvpn":{"kind":"xsteer","device":"xsteer0","up":true,"mark":"0x00800000","table":308,"failed":false},
   "awgvpn":{"kind":"awg","device":"awg0","up":true,"mark":"0x00900000","table":309,"failed":false},
+  "trojanvpn":{"kind":"trojan","device":"tun-trojan","up":true,"mark":"0x00a00000","table":310,"failed":false},
+  "hy2vpn":{"kind":"hysteria2","device":"tun-hy2","up":true,"mark":"0x00b00000","table":311,"failed":false},
   "wg1":{"kind":"interface","device":"wg1","up":true,"mark":"0x00400000","table":300,"failed":false},
   "wg2":{"kind":"interface","device":"wg2","up":true,"mark":"0x00500000","table":304,"failed":false}
 }}
@@ -196,7 +219,7 @@ grep -Fq 'не подтвердила выход' "$T/probe-wrong-result" ||
 ok "Steer outputs are individually preflighted against their own marks and devices"
 
 # Device-backed protocol outputs share the same live device/mark/table contract.
-for spec in "vlessvpn|tun-vless|0x40700000|307" "xsvpn|xsteer0|0x40800000|308" "awgvpn|awg0|0x40900000|309"; do
+for spec in "vlessvpn|tun-vless|0x40700000|307" "xsvpn|xsteer0|0x40800000|308" "awgvpn|awg0|0x40900000|309" "trojanvpn|tun-trojan|0x40a00000|310" "hy2vpn|tun-hy2|0x40b00000|311"; do
 	name=$(printf '%s' "$spec" | cut -d '|' -f 1)
 	expected_dev=$(printf '%s' "$spec" | cut -d '|' -f 2)
 	expected_mark=$(printf '%s' "$spec" | cut -d '|' -f 3)
@@ -214,7 +237,7 @@ printf 'TG=1\nTG_TOKEN=x\nTG_CHAT=1\nTG_ROUTE_MODE=vpn\nTG_ROUTE_OUTPUT=steer:zm
 out=$("$H" apply) || bad "restoring known-good zm_vpn2 after protocol tests failed: $out"
 case "$out" in *'"ok":true'*'"device":"wg2"'*) ;; *) bad "zm_vpn2 was not restored after protocol tests: $out" ;; esac
 grep -Fq 'egress_guard meta skuid 104 oifname != "wg2" drop' "$NF_TG_TEST_NFT" || bad "zm_vpn2 guard was not restored after protocol tests"
-ok "VLESS, xsteer and AWG use their own Steer device/mark/table; zm_vpn2 is restored afterwards"
+ok "VLESS, xsteer, AWG, Trojan and Hysteria2 use their own Steer device/mark/table; zm_vpn2 is restored afterwards"
 
 
 # Restore the original group output before the existing groupvpn regression assertions.
@@ -336,6 +359,17 @@ if grep -Fq 'nightfall-telegram-steer-local-' "$NF_TG_TEST_NFT"; then
 	bad "plain VPN interface must not install Steer-specific local redirect exceptions"
 fi
 ok "plain WireGuard interface uses private policy table and egress guard without Steer exceptions"
+
+# Verify every plain-interface family recognized by iface_kind using temporary
+# UID policy rules and a temporary route that is removed by the probe.
+for dev in tun0 ppp0 gre0 xfrm0 p2p0; do
+  export NF_TG_TEST_PROBE_DEV="$dev"
+  out=$("$H" probe "iface:$dev") || bad "plain $dev interface preflight failed: $out"
+  printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.verified || d.source!=="interface" || d.device!==process.argv[1]) process.exit(1)' "$dev" ||
+    bad "plain $dev interface was not verified by route preflight"
+done
+unset NF_TG_TEST_PROBE_DEV
+ok "plain TUN, PPP, GRE, XFRM and generic point-to-point interfaces pass isolated route preflight"
 out=$("$H" status) || bad "interface route status failed: $out"
 printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(!d.active || d.source!=="iface" || d.device!=="wg1") process.exit(1)' ||
 	bad "plain VPN interface status did not confirm the active route"
