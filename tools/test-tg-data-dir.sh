@@ -68,8 +68,8 @@ printf '%s\n' '200 1 200 20 30 40 50' >> "$T/fallback/tg.health"
 printf '%s\n' '201 0' >> "$T/fallback/bot.health"
 # Include an exact duplicate plus a distinct event in the same second.
 printf '%s\n' '102 notify getMe 1' '202 notify getUpdates 1' '202 notify sendMessage 0' >> "$T/fallback/tg.calls"
-printf '%s\n' '203 0 dns-failure' >> "$T/fallback/tg.outage"
-printf '%s\n' '204' >> "$T/fallback/tg.probe.last"
+printf '%s\n' '203 0 dns-failure' > "$T/fallback/tg.outage"
+printf '%s\n' '204' > "$T/fallback/tg.probe.last"
 
 # USB returns: merge all five files, preserving same-second distinct events.
 printf '%s\n' "device $T/usb ext4 rw,relatime 0 0" > "$T/mounts"
