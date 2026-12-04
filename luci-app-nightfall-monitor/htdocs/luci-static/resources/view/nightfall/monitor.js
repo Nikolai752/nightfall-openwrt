@@ -3009,7 +3009,7 @@ return view.extend({
 					tgTile(_('Потери'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '')
 				]),
 				tgLine(chartSamples),
-				tgBreakdown(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0) ? log.stat.parts : (now && now.parts), now && now.parts, !(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0)) && !!(now && now.parts),
+				tgBreakdown(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0) ? log.stat.parts : (now && now.parts), now && now.parts, !(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0)) && !!(now && now.parts)),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
 				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Выполняется в фоне раз в 5 минут (раз в минуту при сбое) и раз в 30 секунд, пока открыта вкладка.') : _('Фоновая проверка отключена (TG_PROBE=0): график заполняется, только пока открыта вкладка.')))].filter(Boolean));
