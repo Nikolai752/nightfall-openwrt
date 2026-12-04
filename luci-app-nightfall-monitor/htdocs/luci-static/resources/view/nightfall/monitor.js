@@ -2014,7 +2014,7 @@ return view.extend({
 		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
-		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigAttemptAt = 0, tgHealthActivePromise = null, tgHealthPending = false, tgHealthPendingForce = false;
+		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigAttemptAt = 0, tgHealthActivePromise = null, tgHealthActiveRange = '', tgHealthActiveForce = false, tgHealthPending = false, tgHealthPendingForce = false;
 		S.tgHealthSamples = S.tgHealthSamples || [];
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
@@ -3174,8 +3174,10 @@ return view.extend({
 		}
 		function loadTgHealth(force, periodOnly) {
 			if (tgHealthBusy) {
-				/* Keep only the latest requested range; run it after the active RPC finishes. */
-				if (periodOnly || force) {
+				/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
+				const requested = S.tgRange || '24h';
+				const alreadyCovered = requested === tgHealthActiveRange && (!force || tgHealthActiveForce);
+				if (!alreadyCovered && (periodOnly || force)) {
 					tgHealthPending = true;
 					tgHealthPendingForce = tgHealthPendingForce || !!force;
 				}
@@ -3190,6 +3192,8 @@ return view.extend({
 			if (doLog) S.tgHealthLogAt = now;
 			tgHealthBusy = true;
 			const requestId = ++tgHealthRequest, requestedRange = S.tgRange || '24h', on = cfgInputs.TG && cfgInputs.TG.checked;
+			tgHealthActiveRange = requestedRange;
+			tgHealthActiveForce = !!force;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
 			const probeRequest = on && doProbe
 				? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ])
@@ -3260,6 +3264,8 @@ return view.extend({
 				tgHealthNowButton.textContent = _('Проверить сейчас');
 				renderTgHealth(); renderTelegram();
 				tgHealthActivePromise = null;
+				tgHealthActiveRange = '';
+				tgHealthActiveForce = false;
 				if (tgHealthPending) {
 					const rerunForce = tgHealthPendingForce;
 					tgHealthPending = false;
