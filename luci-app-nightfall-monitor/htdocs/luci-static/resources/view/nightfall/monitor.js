@@ -1983,11 +1983,11 @@ return view.extend({
 			type: 'button', class: 'nfm-act' + (S.tgRange === value ? ' is-active' : ''),
 			click: () => { S.tgRange = value; renderTgHealth(); loadTgHealth(false, true); }
 		}, label)));
-		const tgHealthSchedule = E('div', { class: 'nfm-tg-note nfm-tg-schedule', role: 'status', 'aria-live': 'polite' }, _('Расписание фоновых проверок загружается…'));
+		const tgHealthSchedule = E('div', { class: 'nfm-tg-note nfm-tg-schedule', role: 'status', 'aria-live': 'polite' }, _('Нет данных о расписании фоновых проверок.'));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
-		const tgHealthGrid = E('div', { class: 'nfm-tg-health-grid' }, [
+		const tgHealthGrid = new E('div', { class: 'nfm-tg-health-grid' }, [
 			card(_('Доступность бота'), tgHealthBotBody),
-			card(_('Связь с Telegram API'), E('div', {}, [ tgHealthApiBody, tgHealthRange, E('div', { class: 'nfm-tg-health-actions' }, [ tgHealthNowButton ]), tgHealthSchedule ]))
+			card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody, E('div', { class: 'nfm-tg-health-actions' }, [ tgHealthNowButton ]), tgHealthSchedule ]))
 		]);
 		const tgDetail = E('div', { class: 'nfm-tg-detail' });
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });
@@ -2520,7 +2520,7 @@ return view.extend({
 .nfm-tg-left-column>.nfm-card:last-child{flex:1 1 auto}
 .nfm-tg-status-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .nfm-tg-output-list{overflow-x:hidden}
-@media(max-width:600px){.nfm-tg-status-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.nfm-tg-status-grid{grid-template-columns:1fr}.nfm-tg-page .nfm-card-title{flex-wrap:wrap}.nfm-tg-page .nfm-card-title .nfm-tg-range{margin-left:auto}.nfm-tg-page .nfm-card-title .nfm-tg-range .nfm-act{padding:4px 8px}}
 @media(max-width:820px){.nfm-tg-status-grid .nfm-card:last-child{grid-column:auto}}
 .nfm-tg-chips{display:flex;flex-wrap:wrap;gap:6px}
 .nfm-tg-chip{padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tg-cyan) 40%,var(--nfm-border));background:color-mix(in srgb,var(--tg-blue) 12%,var(--nfm-card));font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -2530,7 +2530,7 @@ return view.extend({
 @media(max-width:820px){.nfm-tg-manage-grid{grid-template-columns:1fr}}
 .nfm-tg-parts{margin-top:14px}.nfm-tg-parts-bar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:8px 0}.nfm-tg-parts-bar i{display:block;min-width:3px}.nfm-tg-parts-list{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11px}.nfm-tg-parts-list span{display:inline-flex;align-items:center;gap:5px}.nfm-tg-parts-list span i{width:9px;height:9px;border-radius:3px;flex:none}
 .nfm-tg-health-actions{display:flex;gap:8px;margin-top:12px}.nfm-tg-health-actions .nfm-act{min-height:38px;padding:8px 12px;font-size:11px;border-radius:9px}
-.nfm-tg-range{display:flex;gap:6px;margin-top:10px}.nfm-tg-range .nfm-act{min-height:30px;padding:5px 10px;font-size:10px;border-radius:8px;opacity:.72}.nfm-tg-range .nfm-act.is-active{opacity:1;border-color:var(--tg-blue);color:var(--tg-blue);background:color-mix(in srgb,var(--tg-blue) 13%,transparent)}
+.nfm-tg-page .nfm-card-title .nfm-tg-range{display:flex;gap:6px;margin:0 0 0 auto;flex:0 0 auto}.nfm-tg-range{display:flex;gap:6px;margin-top:10px}.nfm-tg-range .nfm-act{min-height:30px;padding:5px 10px;font-size:10px;border-radius:8px;opacity:.72}.nfm-tg-range .nfm-act.is-active{opacity:1;border-color:var(--tg-blue);color:var(--tg-blue);background:color-mix(in srgb,var(--tg-blue) 13%,transparent)}
 .nfm-tg-schedule{margin-top:8px;font-variant-numeric:tabular-nums}
 .nfm-tg-health-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:14px;margin-bottom:14px}
 .nfm-tg-health-grid .nfm-card{height:100%}
@@ -2990,6 +2990,11 @@ return view.extend({
 					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
 					tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' + (tgHealthError ? ' is-bad' : '') }, message));
 				}
+				tgHealthSchedule.textContent = tgHealthError
+					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError
+					: _('Расписание появится после первого ответа службы мониторинга.');
+				tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
+				tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
 				return;
 			}
 			tgApiCalls.replaceChildren(tgCallsView(log.calls));
@@ -3038,7 +3043,7 @@ return view.extend({
 				tgBreakdown(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0) ? log.stat.parts : (now && now.parts), now && now.parts, !(log.stat && log.stat.parts && log.stat.parts.every(v => v >= 0)) && !!(now && now.parts), S.tgRange || '24h'),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
-				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 30 секунд.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
+				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
 			const probe = log.probe || {}, apiLast = Number(log.api_last || 0);
 			const lastText = apiLast ? _('Последняя проверка API: ') + tgAgo(log.now - apiLast) + _(' назад') : _('Проверки API ещё не было');
 			const nextText = !probe.enabled ? _('Фоновый опрос отключён') : probe.next ? _('Следующий фоновый опрос примерно через ') + tgAgo(probe.next - log.now) : _('Фоновый опрос запустится после запуска службы');
@@ -3050,7 +3055,7 @@ return view.extend({
 		}
 		function loadTgHealth(force, periodOnly) {
 			if (tgHealthBusy || !(S.cfg && S.cfg.values) || (!force && document.hidden)) return Promise.resolve();
-			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 28000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 8000;
+			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 300000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 60000;
 			if (!doProbe && !doLog) return Promise.resolve();
 			if (doProbe) S.tgHealthAt = now;
 			if (doLog) S.tgHealthLogAt = now;
@@ -3067,7 +3072,10 @@ return view.extend({
 			}).then(log => {
 				if (requestId !== tgHealthRequest) return;
 				if (log && log.ok) { S.tgHealthLog = log; tgHealthError = ''; }
-				else if (on && log && log.error) tgHealthError = log.error;
+				else {
+					if (on) tgHealthError = (log && log.error) || _('Служба не вернула историю Telegram API.');
+					tgHealthSchedule.textContent = _('Не удалось загрузить расписание фоновых проверок: ') + ((log && log.error) || _('нет ответа службы'));
+				}
 			});
 			let timer;
 			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
