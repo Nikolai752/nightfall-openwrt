@@ -26,15 +26,25 @@ PREV=$(cat "$ACTIVE" 2>/dev/null)
 # Merge the temporary fallback into USB on the next successful mount. Deduplicate
 # exact rows so repeated reconnects do not duplicate the history.
 if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
-	for name in tg.health bot.health tg.calls tg.outage tg.probe.last; do
+	# Append-only histories are merged by exact row, not timestamp: several
+	# Telegram API calls can legitimately share the same second.
+	for name in tg.health bot.health tg.calls; do
 		[ -s "$ROOT/$name" ] || continue
 		if [ -s "$DEST/$name" ]; then
-			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$DEST/.$name.merge.$" &&
+			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$DEST/.$name.merge.$$" &&
 				mv "$DEST/.$name.merge.$$" "$DEST/$name"
 		else
 			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null
 		fi
 	done
+	# These are state files, not append-only histories. The fallback copy
+	# represents the state observed while USB was unavailable.
+	[ ! -s "$ROOT/tg.outage" ] || cp "$ROOT/tg.outage" "$DEST/tg.outage" 2>/dev/null
+	if [ -s "$ROOT/tg.probe.last" ]; then
+		awk 'NF && $1 ~ /^[0-9]+$/ { if (!seen || $1 > max) max = $1; seen = 1 }
+			END { if (seen) print max }' "$DEST/tg.probe.last" "$ROOT/tg.probe.last" > "$DEST/.tg.probe.last.merge.$$" &&
+			mv "$DEST/.tg.probe.last.merge.$$" "$DEST/tg.probe.last"
+	fi
 fi
 printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
 printf '%s\n' "$DEST"
