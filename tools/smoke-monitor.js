@@ -357,7 +357,9 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						botState: ((q('.nfm-tg-hero-route:not(.is-active):not(.is-system)') || q('.nfm-tg-hero-route.is-active:last-of-type') || {}).textContent) || '',
 						heroBot: [ ...document.querySelectorAll('.nfm-tg-hero-route') ].map(e => e.textContent).join('|'),
 						hasNull: /(^|\s)null(\s|$)|undefined|NaN/.test(txt),
-						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path')
+						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path'),
+						legacyHealthNodes: [ 'tgRouteApiHealth', 'tgRouteBotHealth', 'tgRouteHealth' ]
+							.filter(id => !!document.getElementById(id)).join(',')
 					};
 				});
 				if (mon.bars !== 48) bad(vn + ': график доступности бота должен иметь 48 столбиков, получено ' + mon.bars);
@@ -371,6 +373,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
+				if (mon.legacyHealthNodes) bad(vn + ': обнаружены устаревшие DOM-узлы Telegram health: ' + mon.legacyHealthNodes);
 				/* Range changes must fetch their own data. A second selection made while
 				 * the first history RPC is pending must be queued, not silently dropped. */
 				await p.click('.nfm-tg-range button:has-text("1 час")');
