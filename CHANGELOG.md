@@ -5,6 +5,9 @@
 - [Добавлено] **Состояние фонового опроса**: отображаются последняя проверка API и примерное время следующей проверки; состояние бота и API остаётся раздельным.
 - [Добавлено] **История на USB**: при доступном подключённом накопителе журнал Telegram хранится там; при отсутствии или недоступности накопителя используется /tmp, а накопленные точки переносятся на USB после его возвращения.
 - [Тесты] Проверяются диапазоны истории, разбор таймингов и выбор USB-хранилища с резервом в /tmp.
+- [Исправлено] **Ручная проверка Telegram API**: кнопка «Проверить сейчас» обходит 10-секундный кэш и действительно выполняет новый запрос.
+- [Улучшено] **Компактная карточка API**: переключатели периода перенесены в заголовок; опрос при открытой вкладке синхронизирован с фоновой проверкой (5 минут), чтобы сократить лишние обращения и записи на USB.
+- [Исправлено] **Состояние расписания**: вместо бесконечной надписи загрузки показывается понятное состояние, если служба не вернула историю.
 
 - [Добавлено] **Проверка VPN-выходов Telegram**: Nightfall обнаруживает доступные выходы Steer по их фактическим параметрам и самостоятельные VPN-интерфейсы OpenWrt/Linux, в том числе без установленного Steer. Список не ограничен заранее заданными именами протоколов.
 - [Добавлено] **Проверка Telegram API через каждый выход**: команда «Проверить все выходы» последовательно проверяет маршрут, временно применяет подтверждённый кандидат и выполняет запрос Bot API `getMe` от пользователя `nightfall-tg`. Результат отличает ошибку маршрута от недоступности API.
@@ -20,6 +23,9 @@
 - [Added] **Background polling status**: the UI shows the last API check and approximate next check, with bot and API health reported separately.
 - [Added] **USB history storage**: Telegram logs use an available mounted drive; /tmp is used when it is unavailable, and fallback samples are merged back after the drive returns.
 - [Tests] Cover history ranges, timing breakdowns, and USB storage selection with /tmp fallback.
+- [Fixed] **Manual Telegram API check**: “Check now” bypasses the 10-second cache and sends a fresh request.
+- [Improved] **Compact API card**: range controls move into the card title; foreground polling is aligned with the 5-minute background interval to reduce redundant requests and USB writes.
+- [Fixed] **Polling schedule state**: the UI reports when schedule data is unavailable instead of remaining in a loading state indefinitely.
 
 - [Added] **Telegram VPN exit checks**: Nightfall discovers Steer exits from their live attributes and standalone OpenWrt/Linux VPN interfaces, including systems without Steer. Discovery is not limited to a hard-coded list of protocol names.
 - [Added] **Telegram API test per exit**: “Check all exits” sequentially preflights each route, temporarily applies a verified candidate, and calls Telegram Bot API `getMe` as `nightfall-tg`. Results distinguish route failures from API connectivity failures.
@@ -41,6 +47,9 @@
 - [新增] **后台轮询状态**：界面显示 API 上次检查时间和预计下次检查时间，并分别显示机器人与 API 状态。
 - [新增] **USB 历史存储**：连接的存储设备可用时保存 Telegram 日志；设备不可用时使用 /tmp，设备恢复后合并临时记录。
 - [测试] 覆盖历史范围、延迟拆分及带 /tmp 后备的 USB 存储选择。
+- [修复] **手动检查 Telegram API**：「立即检查」会绕过 10 秒缓存并真正发起新请求。
+- [改进] **紧凑的 API 卡片**：将时间范围切换按钮移至卡片标题；前台轮询调整为与 5 分钟后台间隔一致，以减少重复请求和 USB 写入。
+- [修复] **轮询计划状态**：服务未返回历史数据时显示明确状态，不再无限停留在加载提示。
 
 ## v1.30.12 · Автоматическая подготовка системных компонентов Telegram
 
