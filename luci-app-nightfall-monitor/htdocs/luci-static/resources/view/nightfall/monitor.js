@@ -3077,12 +3077,12 @@ return view.extend({
 					if (!r.ok) tgHealthError = r.error || _('Не удалось проверить Telegram API.');
 					renderTgHealth();
 				}
-				return on && doLog ? notifyExec([ 'health-log', S.tgRange || '24h' ]) : Promise.resolve(null);
+				return doLog ? notifyExec([ 'health-log', S.tgRange || '24h' ]) : Promise.resolve(null);
 			}).then(log => {
 				if (requestId !== tgHealthRequest) return;
 				if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) { S.tgHealthLog = log; tgHealthError = ''; }
 				else {
-					if (on) tgHealthError = (log && log.error) || (log && log.ok ? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).') : _('Служба не вернула историю Telegram API.'));
+					tgHealthError = (log && log.error) || (log && log.ok ? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).') : _('Служба не вернула историю Telegram API.'));
 					tgHealthSchedule.textContent = _('Не удалось загрузить расписание фоновых проверок: ') + ((log && log.error) || _('нет ответа службы'));
 				}
 			});
