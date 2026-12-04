@@ -153,7 +153,7 @@ SH
 cat > "$T/bin/nft" <<'SH'
 #!/bin/sh
 case "$1" in
-	-f) cat > "$NF_TG_TEST_NFT"; exit 0 ;;
+	-f) cat > "$NF_TG_TEST_NFT"; [ "$NF_TG_TEST_NFT_FAIL" != 1 ] ;;
 	list)
 		case "$2" in
 			table) [ -s "$NF_TG_TEST_NFT" ] ;;
@@ -400,6 +400,28 @@ for (const line of lines.filter(x => /^-[46] route replace /.test(x))) {
 }
 NODE
 ok "VPN matrix tests candidates, restores the original output and removes temporary rules/tables"
+
+# If there was no Telegram route before the matrix, the candidate route must
+# be removed afterwards; the configured VPN output must not be activated.
+out=$("$H" clear) || bad "could not establish the initially inactive route state: $out"
+out=$("$H" status) || bad "status failed after clearing the original route"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || d.blocked) process.exit(1)' ||
+	bad "clear did not produce an inactive route state"
+out=$("$H" matrix-start) || bad "VPN matrix did not start from inactive state: $out"
+i=0
+while [ "$i" -lt 100 ]; do
+	out=$("$H" matrix-status)
+	state=$(printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); process.stdout.write(d.state || "")')
+	if [ "$state" = done ] || [ "$state" = failed ]; then break; fi
+	i=$((i + 1)); sleep 0.1
+done
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.state!=="done" || d.restore_ok!==true) process.exit(1)' ||
+	bad "VPN matrix did not complete and confirm inactive-state restoration: $out"
+out=$("$H" status) || bad "status failed after inactive-state matrix"
+printf '%s' "$out" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8")); if(d.active || d.blocked) process.exit(1)' ||
+	bad "VPN matrix activated a route that was initially inactive"
+[ ! -f "$NF_TG_TEST_NFT" ] || bad "inactive-state restore left the Telegram nft guard installed"
+ok "VPN matrix preserves the initially inactive route state"
 
 # A failed Steer output must replace the route with a hard block.
 cat > "$NF_TG_TEST_STATUS" <<'JSON'
