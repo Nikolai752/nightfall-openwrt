@@ -178,7 +178,13 @@ su -s /bin/sh -c 'id' nightfall-tg || exit 1
 /etc/init.d/nightfall-collector restart
 ~~~
 
-The UID must be in the range **1–65533**. Do not assign a UID manually or replace an existing account. The value `32768` shown in some diagnostic examples is not a required UID. If the existing user's UID is 0, 65534, 65535, or is not numeric, stop and open an [Issue](https://github.com/Nikolai752/nightfall-openwrt), attaching the output of `id nightfall-tg`. Do not delete the user or manually edit system account files.
+For example, `id nightfall-tg` may display the following (the UID is illustrative only):
+
+~~~text
+uid=41237(nightfall-tg) gid=41237(nightfall-tg) groups=41237(nightfall-tg)
+~~~
+
+On another router, the system assigns the UID automatically and the number may differ. The UID must be in the range **1–65533**. Do not assign it manually or replace an existing account. If the existing user's UID is 0, 65534, 65535, or is not numeric, stop and open an [Issue](https://github.com/Nikolai752/nightfall-openwrt), attaching the output of `id nightfall-tg`. Do not delete the user or manually edit system account files.
 
 After restarting, check the service:
 
