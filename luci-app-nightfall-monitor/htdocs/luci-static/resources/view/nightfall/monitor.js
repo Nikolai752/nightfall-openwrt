@@ -482,7 +482,9 @@ function tgLine(samples, opts) {
 	const mx = okp.length ? Math.max.apply(null, okp.map(s => s[2])) : 0, need = mx * 1.1, top = [ 100, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000 ].find(v => v >= need) || Math.ceil(need / 1000) * 1000;
 	const single = pts.length === 1, t0 = single ? pts[0][0] - 30 : pts[0][0], t1 = single ? pts[0][0] + 30 : pts[pts.length - 1][0], span = Math.max(1, t1 - t0);
 	const X = ts => L + (ts - t0) / span * (W - L - R), Y = ms => T + (1 - ms / top) * (H - T - B);
-	const svg = SVG('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'nfm-tg-line', style: 'overflow:visible', role: 'img', 'aria-label': _('График задержки Telegram API') });
+	const svg = SVG('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'nfm-tg-line', style: 'overflow:visible', role: 'img', 'aria-label': _('График задержки Telegram API'),
+		'data-range': opts.range || '', 'data-sample-count': pts.length, 'data-success-count': okp.length,
+		'data-failure-count': pts.length - okp.length });
 	for (let g = 0; g <= 2; g++) {
 		const v = top * g / 2, y = Y(v);
 		svg.appendChild(SVG('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' }));
@@ -1753,6 +1755,25 @@ return view.extend({
 			try { return JSON.parse(res.stdout || '{}'); }
 			catch (e) { return { ok: false, error: _('Некорректный ответ nightfall-notify') }; }
 		}).catch(err => ({ ok: false, error: _('Ошибка RPC запуска nightfall-notify: ') + ((err && err.message) || String(err)) }));
+		const tgRequestWithTimeout = (promise, onTimeout) => new Promise(resolve => {
+			let settled = false;
+			const timer = window.setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				resolve(onTimeout());
+			}, 20000);
+			Promise.resolve(promise).then(value => {
+				if (settled) return;
+				settled = true;
+				window.clearTimeout(timer);
+				resolve(value);
+			}, err => {
+				if (settled) return;
+				settled = true;
+				window.clearTimeout(timer);
+				resolve({ ok: false, error: (err && err.message) || String(err) });
+			});
+		});
 		const notifyExecHistory = args => fs.exec(NOTIFYBIN, args).then(res => {
 			const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
 			const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
@@ -3024,7 +3045,7 @@ return view.extend({
 							tgTile(_('Макс.'), stats.max == null ? '—' : stats.max + _(' мс')),
 							tgTile(_('Потери'), stats.loss == null ? '—' : stats.loss + '%', stats.loss > 0 ? 'is-bad' : '')
 						]),
-						tgLine(points),
+						tgLine(points, { range: S.tgRange || '24h' }),
 						tgBreakdown(now && now.parts, null, true, S.tgRange || '24h'),
 						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + tgHealthError) : null,
 						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null
@@ -3036,7 +3057,13 @@ return view.extend({
 				const d = S.tgHealthRpcDiag || {};
 				const diagText = d.validHistory
 					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', интервал: ' + (d.scheduleInterval || '—') + _(' сек.')
-					: d.phase === 'config-running'
+					: d.phase === 'history-running'
+						? _('RPC: загружаю историю Telegram API… период ') + (d.range || '24h') + ', запрос ' + d.requestId
+						: d.phase === 'history-timeout'
+							? _('RPC: тайм-аут загрузки истории за 20 секунд. Период ') + (d.range || '24h') + ', запрос ' + d.requestId
+							: d.phase === 'history-rejected'
+								? _('RPC: ответ истории получен, но не прошёл проверку структуры. ') + 'code=' + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '')
+								: d.phase === 'config-running'
 						? _('Диагностика RPC: загружаю конфигурацию Telegram… запрос ') + d.requestId
 						: d.phase === 'config-error'
 							? _('Ошибка загрузки конфигурации Telegram: ') + (d.error || tgHealthError || _('нет подробностей')) + (d.timedOut ? _(' (тайм-аут)') : '') + (d.code == null ? '' : ', code=' + d.code) + (d.stdoutLength == null ? '' : ', stdout=' + d.stdoutLength) + (d.parseError ? ', parse=' + d.parseError : '')
@@ -3096,7 +3123,7 @@ return view.extend({
 					tgTile(_('Макс.'), ss.max == null ? '—' : ss.max + _(' мс')),
 					tgTile(_('Потери'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '')
 				]),
-				tgLine(chartSamples),
+				tgLine(chartSamples, { range: S.tgRange || '24h' }),
 				tgBreakdown(tgHistoryParts(log) || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !tgHistoryParts(log) && !!(now && now.parts), S.tgRange || '24h'),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
@@ -3191,11 +3218,22 @@ return view.extend({
 			tgHealthActiveRange = requestedRange;
 			tgHealthActiveForce = !!force;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
+			if (doLog) {
+				S.tgHealthRpcDiag = {
+					phase: 'history-running', requestId, range: requestedRange,
+					startedAt: Math.floor(now / 1000), configReady: true
+				};
+				renderTgHealth();
+			}
 			const probeRequest = on && doProbe
-				? notifyExec(force ? [ 'health', 'force' ] : [ 'health' ])
+				? tgRequestWithTimeout(notifyExec(force ? [ 'health', 'force' ] : [ 'health' ]),
+					() => ({ ok: false, error: _('Проверка Telegram API не ответила за 20 секунд.'), timedOut: true }))
 				: Promise.resolve(null);
 			const historyRequest = doLog
-				? notifyExecHistory([ 'health-log', requestedRange ])
+				? tgRequestWithTimeout(notifyExecHistory([ 'health-log', requestedRange ]),
+					() => ({ ok: false, error: _('Запрос истории Telegram API не ответил за 20 секунд.'), _rpcDiag: {
+						phase: 'history-timeout', timedOut: true, range: requestedRange, requestId
+					} }))
 				: Promise.resolve(null);
 			const requests = [];
 			if (on && doProbe) {
@@ -3210,16 +3248,19 @@ return view.extend({
 				requests.push(historyRequest.then(log => {
 					if (requestId !== tgHealthRequest) return;
 					const rpcDiag = log && log._rpcDiag;
-					if (rpcDiag) {
-						delete log._rpcDiag;
-						S.tgHealthRpcDiag = Object.assign({}, rpcDiag, {
-							accepted: true,
-							requestId: requestId,
-							currentRequestId: tgHealthRequest,
-							range: requestedRange
-						});
-					}
+					if (rpcDiag) delete log._rpcDiag;
+					const validHistory = !!(log && log.ok && log.bot && log.stat && Array.isArray(log.api));
 					const shape = {
+						phase: validHistory ? 'history-accepted' : (rpcDiag && rpcDiag.phase) || 'history-rejected',
+						accepted: validHistory,
+						timedOut: !!(rpcDiag && rpcDiag.timedOut),
+						stdoutLength: rpcDiag && rpcDiag.stdoutLength,
+						stderr: rpcDiag && rpcDiag.stderr,
+						code: rpcDiag && rpcDiag.code,
+						parsed: rpcDiag && rpcDiag.parsed,
+						keys: rpcDiag && rpcDiag.keys,
+						parseError: rpcDiag && rpcDiag.parseError,
+						rpcError: rpcDiag && rpcDiag.rpcError,
 						responseOk: !!(log && log.ok),
 						hasProbe: !!(log && log.probe),
 						hasBot: !!(log && log.bot),
@@ -3232,7 +3273,7 @@ return view.extend({
 						range: requestedRange
 					};
 					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, shape);
-					if (log && log.ok && log.bot && log.stat && Array.isArray(log.api)) {
+					if (validHistory) {
 						S.tgHealthLog = log;
 						S.tgHealthLogAt = Date.now();
 						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
@@ -3253,18 +3294,9 @@ return view.extend({
 					renderTgHealth();
 				}));
 			}
-			const work = Promise.all(requests);
-			let timer;
-			const timeout = new Promise(resolve => { timer = window.setTimeout(() => resolve({ timedOut: true }), 20000); });
-			const request = Promise.race([ work.then(() => ({ timedOut: false })), timeout ]).then(result => {
-				if (result.timedOut && requestId === tgHealthRequest) {
-					tgHealthError = _('Запрос Telegram API не завершился за 20 секунд. Проверьте маршрут и нажмите «Проверить сейчас».');
-					tgHealthRequest++;
-				}
-			}).catch(err => {
+			const request = Promise.all(requests).catch(err => {
 				if (requestId === tgHealthRequest) tgHealthError = _('Ошибка проверки Telegram API: ') + ((err && err.message) || String(err));
 			}).finally(() => {
-				window.clearTimeout(timer);
 				tgHealthBusy = false;
 				tgHealthNowButton.disabled = !(cfgInputs.TG && cfgInputs.TG.checked);
 				tgHealthNowButton.textContent = _('Проверить сейчас');
