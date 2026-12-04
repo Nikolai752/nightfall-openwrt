@@ -302,11 +302,17 @@ health)     # проверка доступности Bot API через тек�
 	BODY=$(printf '%s' "$RESP" | sed 's/@@NF_T=.*//')
 	case "$BODY" in *'"ok":true'*) ok=1 ;; *) ok=0 ;; esac
 	# задержка по этапам, мс: всего, DNS, соединение, TLS, ожидание ответа (curl отдаёт накопленное время; без разбивки — -1)
-	set -- $(awk -v s="$TL" -v ok="$ok" 'function m(x) { x = x * 1000 + 0.5; return x < 0 ? 0 : int(x) }
-		BEGIN { n = split(s, a, " "); if (n < 1) { print -1, -1, -1, -1, -1; exit }
-			if (ok != 1 || n < 5 || a[3] <= 0) { print m(a[1]), -1, -1, -1, -1; exit }
-			app = (a[4] > 0 ? a[4] : a[3])
-			print m(a[1]), m(a[2]), m(a[3] - a[2]), m(app - a[3]), m(a[5] - app) }')
+	set -- $(awk -v s="$TL" 'function m(x) { return int(x * 1000 + 0.5) }
+		function d(e, b) { return (e > 0 && e >= b ? m(e - b) : -1) }
+		BEGIN {
+			n = split(s, a, " ")
+			total = (n >= 1 && a[1] != "" ? m(a[1]) : -1)
+			dns = (n >= 2 && a[2] > 0 ? m(a[2]) : -1)
+			connect = (n >= 3 ? d(a[3], a[2]) : -1)
+			tls = (n >= 4 ? d(a[4], a[3]) : -1)
+			wait = (n >= 5 ? d(a[5], a[4]) : -1)
+			print total, dns, connect, tls, wait
+		}')
 	ms=$1; pdns=$2; pcon=$3; ptls=$4; pwait=$5
 	printf '%s %s %s %s %s %s %s\n' "$now" "$ok" "$ms" "$pdns" "$pcon" "$ptls" "$pwait" >> "$HEALTH_LOG"
 	# Храним до 7 суток; чистим только когда первая строка устарела или достигнут предел.
@@ -323,7 +329,7 @@ health)     # проверка доступности Bot API через тек�
 		em=$(explain "$BODY" | sed 's/bot[0-9]\{3,\}:[A-Za-z0-9_-]*/bot***/g')
 		[ -z "$TG_ROUTE_ERROR" ] || em=$TG_ROUTE_ERROR
 		tg_outage 0 "$(printf '%s' "$em" | tr -d '|\n' | head -c 120)"
-		printf '{"ok":true,"api":false,"ms":%s,"parts":[-1,-1,-1,-1],"error":"%s","ts":%s}\n' "$ms" "$(json_escape "$em")" "$now"
+		printf '{"ok":true,"api":false,"ms":%s,"parts":[%s,%s,%s,%s],"error":"%s","ts":%s}\n' "$ms" "$pdns" "$pcon" "$ptls" "$pwait" "$(json_escape "$em")" "$now"
 	fi ;;
 health-log) # health-log [1h|24h|7d]: история графиков, бот остаётся в 24-часовой сводке
 	now=$(date +%s)
