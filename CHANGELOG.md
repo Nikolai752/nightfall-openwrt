@@ -10,7 +10,7 @@
 - [Исправлено] **Состояние расписания**: вместо бесконечной надписи загрузки показывается понятное состояние, если служба не вернула историю.
 - [Исправлено] **Отображение разбивки задержки**: если агрегированные этапы отсутствуют, средние значения рассчитываются по успешным сохранённым пробам; последняя успешная проба используется как резерв.
 - [Исправлено] **Разбивка при недоступной истории**: исправлена передача таймингов последнего запроса в компактный режим карточки; неполный ответ истории теперь явно диагностируется.
-- [Исправлено] **Независимая загрузка истории**: запрос `health-log` выполняется параллельно с живой проверкой API, чтобы медленный запрос `getMe` не блокировал график и расписание.
+- [Исправлено] **Независимое отображение истории**: ответ `health-log` применяется сразу после получения, не дожидаясь завершения живой проверки API.
 
 - [Добавлено] **Проверка VPN-выходов Telegram**: Nightfall обнаруживает доступные выходы Steer по их фактическим параметрам и самостоятельные VPN-интерфейсы OpenWrt/Linux, в том числе без установленного Steer. Список не ограничен заранее заданными именами протоколов.
 - [Добавлено] **Проверка Telegram API через каждый выход**: команда «Проверить все выходы» последовательно проверяет маршрут, временно применяет подтверждённый кандидат и выполняет запрос Bot API `getMe` от пользователя `nightfall-tg`. Результат отличает ошибку маршрута от недоступности API.
@@ -31,7 +31,7 @@
 - [Fixed] **Polling schedule state**: the UI reports when schedule data is unavailable instead of remaining in a loading state indefinitely.
 - [Fixed] **Latency breakdown rendering**: calculate missing stage averages from successful saved API samples and use the latest successful sample as a fallback.
 - [Fixed] **Breakdown without loaded history**: pass the latest request timings to the compact-card fallback and report incomplete history responses explicitly.
-- [Fixed] **Independent history loading**: request `health-log` in parallel with the live API probe so a slow `getMe` request cannot block chart history or schedule data.
+- [Fixed] **Independent history rendering**: apply the `health-log` response as soon as it arrives instead of waiting for the live API probe to finish.
 
 - [Added] **Telegram VPN exit checks**: Nightfall discovers Steer exits from their live attributes and standalone OpenWrt/Linux VPN interfaces, including systems without Steer. Discovery is not limited to a hard-coded list of protocol names.
 - [Added] **Telegram API test per exit**: “Check all exits” sequentially preflights each route, temporarily applies a verified candidate, and calls Telegram Bot API `getMe` as `nightfall-tg`. Results distinguish route failures from API connectivity failures.
@@ -58,7 +58,7 @@
 - [修复] **轮询计划状态**：服务未返回历史数据时显示明确状态，不再无限停留在加载提示。
 - [修复] **延迟拆分显示**：聚合阶段数据缺失时，从已保存的成功 API 样本计算平均值，并使用最近一次成功样本作为后备。
 - [修复] **历史未加载时的延迟拆分**：修正紧凑卡片中最近一次请求计时的传递，并明确报告不完整的历史响应。
-- [修复] **独立加载历史记录**：`health-log` 与实时 API 探测并行请求，避免缓慢的 `getMe` 请求阻塞图表历史和计划数据。
+- [修复] **独立显示历史记录**：收到 `health-log` 响应后立即更新界面，无需等待实时 API 探测完成。
 
 ## v1.30.12 · Автоматическая подготовка системных компонентов Telegram
 
