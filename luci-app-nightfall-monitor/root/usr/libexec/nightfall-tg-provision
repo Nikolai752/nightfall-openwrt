@@ -33,7 +33,8 @@ command_status() {
 user_status() {
 	if ! id "$USER_NAME" >/dev/null 2>&1; then printf 'missing'; return; fi
 	uid=$(id -u "$USER_NAME" 2>/dev/null)
-	case "$uid" in ''|*[!0-9]*|0|65534) printf 'invalid';; *) printf 'found';; esac
+	case "$uid" in ''|*[!0-9]*) printf 'invalid'; return;; esac
+	if [ "$uid" -gt 0 ] && [ "$uid" -lt 65534 ]; then printf 'found'; else printf 'invalid'; fi
 }
 
 report() {
@@ -96,10 +97,12 @@ ensure_user() {
 			{ id "$USER_NAME" >/dev/null 2>&1 || { fail "не удалось создать системного пользователя $USER_NAME"; return 1; }; }
 	fi
 	uid=$(id -u "$USER_NAME" 2>/dev/null)
-	case "$uid" in ''|*[!0-9]*|0|65534)
+	case "$uid" in ''|*[!0-9]*)
 		fail "у пользователя $USER_NAME недопустимый UID: ${uid:-не определён}"
 		return 1 ;;
 	esac
+	[ "$uid" -gt 0 ] && [ "$uid" -lt 65534 ] ||
+		{ fail "у пользователя $USER_NAME недопустимый UID: $uid"; return 1; }
 }
 
 ensure() {
