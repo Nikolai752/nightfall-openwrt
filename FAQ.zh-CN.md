@@ -178,7 +178,13 @@ su -s /bin/sh -c 'id' nightfall-tg || exit 1
 /etc/init.d/nightfall-collector restart
 ~~~
 
-UID 必须在 **1–65533** 范围内。不要手动指定 UID，也不要替换已经存在的账户。诊断示例中出现的 `32768` 并不是所有设备都必须使用的 UID。如果现有用户的 UID 为 0、65534、65535 或不是数字，请停止操作，并在 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 中附上 `id nightfall-tg` 的输出。不要删除用户，也不要手动编辑系统账户文件。
+例如，`id nightfall-tg` 的输出可能如下（此处 UID 仅为示例）：
+
+~~~text
+uid=41237(nightfall-tg) gid=41237(nightfall-tg) groups=41237(nightfall-tg)
+~~~
+
+在其他路由器上，UID 由系统自动分配，数字可能不同。UID 必须在 **1–65533** 范围内。不要手动指定 UID，也不要替换已经存在的账户。如果现有用户的 UID 为 0、65534、65535 或不是数字，请停止操作，并在 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 中附上 `id nightfall-tg` 的输出。不要删除用户，也不要手动编辑系统账户文件。
 
 重启后检查服务状态：
 
