@@ -2167,9 +2167,10 @@ return view.extend({
 				const fixed = oldValue === 'missing' && newValue === 'found';
 				const bad = newValue === 'missing' || newValue === 'invalid' || newValue === 'unknown';
 				const value = fixed ? _('Исправлено') : tgProvisionText(newValue);
+				const stateClass = bad ? 'is-unavailable' : fixed ? 'is-active' : newValue === 'found' ? 'is-verified' : '';
 				tgProvisionRows.appendChild(E('div', { class: 'nfm-tg-info-row' }, [
 					E('span', {}, tgProvisionNames[key]),
-					E('b', { class: bad ? 'is-bad' : fixed || newValue === 'found' ? 'is-good' : '' }, key === 'uid' && newValue !== 'unknown' ? newValue : value)
+					E('b', { class: 'nfm-tg-output-state' + (stateClass ? ' ' + stateClass : '') }, key === 'uid' && newValue !== 'unknown' ? newValue : value)
 				]));
 			});
 			const enabled = after.enabled === '1';
