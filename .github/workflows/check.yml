@@ -31,7 +31,7 @@ jobs:
         run: sh tests/test-nightfall-tg-provision.sh
 
       - name: Проверка многоязычного CHANGELOG для релиза
-        run: sh tools/check-release.sh v1.30.12
+        run: sh tools/check-release.sh v1.30.13
 
       # Functional tests run against isolated temporary roots; no router or Telegram account required.
       - name: Проверка службы и скриптов мониторинга
@@ -42,6 +42,9 @@ jobs:
 
       - name: Тесты бота без Telegram
         run: sh tools/test-bot.sh
+
+      - name: Хранилище истории Telegram (USB и /tmp)
+        run: sh tools/test-tg-data-dir.sh
 
       - name: Мониторинг Telegram (задержка, простой, фоновая проверка)
         run: sh tools/test-tg-health.sh

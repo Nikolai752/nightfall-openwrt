@@ -14,7 +14,7 @@ printf '%s\n' "$*" >> "$NF_DIR/argv.log"
 cat > "$NF_DIR/stdin.log"
 for a in "$@"; do case "$a" in text@*) cat "${a#text@}" >> "$NF_DIR/sent.log"; echo >> "$NF_DIR/sent.log" ;; esac; done
 cat "$NF_DIR/reply"
-printf '\n@@NF_T=0.142 0.020 0.050 0.110 0.140'
+printf '\n@@NF_T=%s' "${NF_CURL_TIMING:-0.142 0.020 0.050 0.110 0.140}"
 SH
 chmod +x "$T/curl"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/conf"
@@ -30,12 +30,25 @@ R2=$(sh "$NOTIFY" health)
 case "$R2" in *'"cached":true'*) ok "health: повтор за 10 секунд берётся из кэша" ;; *) fail "кэш не сработал: $R2" ;; esac
 [ "$(wc -l < "$T/tg.health")" = 1 ] || fail "кэшированный вызов не должен писать в журнал"
 [ "$(wc -l < "$T/argv.log")" = 1 ] || fail "кэшированный вызов не должен вызывать curl"
+RF=$(sh "$NOTIFY" health force)
+case "$RF" in *'"api":true'*'"cached":true'*) fail "health force не должен возвращать кэш" ;; *'"api":true'*) ok "health force: ручная проверка выполняет новый запрос" ;; *) fail "health force: $RF" ;; esac
+[ "$(wc -l < "$T/tg.health")" = 2 ] || fail "ручная проверка должна добавить новую запись"
+[ "$(wc -l < "$T/argv.log")" = 2 ] || fail "ручная проверка должна вызвать curl"
 
 # сбой Telegram
 sleep 11
 echo '{"ok":false,"description":"Unauthorized"}' > "$T/reply"
 R=$(sh "$NOTIFY" health)
 case "$R" in *'"api":false'*'Unauthorized'*) ok "health: сбой API виден как api:false" ;; *) fail "health при сбое: $R" ;; esac
+case "$R" in *'"parts":[20,30,60,30]'*) ok "health: частичные этапы сохраняются при ошибке API" ;; *) fail "health: этапы потеряны при ошибке: $R" ;; esac
+grep -q '^[0-9]* 0 142 20 30 60 30$' "$T/tg.health" || fail "неуспешная проба должна сохранить измеренные этапы: $(tail -n 1 "$T/tg.health")"
+
+# DNS lookup can be measured even when TCP connection never completes.
+sed '$s/^[0-9][0-9]* /1 /' "$T/tg.health" > "$T/tg.health.n" && mv "$T/tg.health.n" "$T/tg.health"
+printf '{"ok":false,"description":"Could not connect"}' > "$T/reply"
+R=$(NF_CURL_TIMING="0.210 0.035 0.000 0.000 0.000" sh "$NOTIFY" health)
+case "$R" in *'"parts":[35,-1,-1,-1]'*) ok "health: DNS измерение сохраняется при обрыве до TCP" ;; *) fail "health: потеряно DNS измерение при ошибке соединения: $R" ;; esac
+grep -q '^[0-9]* 0 210 35 -1 -1 -1$' "$T/tg.health" || fail "неверная запись частичного DNS измерения: $(tail -n 1 "$T/tg.health")"
 
 # учёт вызовов: источник и метод, без секретов
 NF_SRC=bot sh "$NOTIFY" raw getUpdates -d offset=1 >/dev/null
@@ -77,6 +90,31 @@ assert c[("bot","getUpdates")][2]==1 and c[("health","getMe")][2]>=1, "calls"
 else
 	case "$L" in *'"calls":['*'"api":['*) ok "health-log: поля на месте (python3 не найден)" ;; *) fail "health-log: $L" ;; esac
 fi
+
+# Large history regression: 583 samples inside the last hour must survive
+# the system script for all supported periods, not just in the browser fixture.
+now=$(date +%s)
+: > "$T/tg.health"
+i=0; while [ "$i" -lt 583 ]; do
+	printf '%s 1 %s 11 22 33 44\n' "$((now - 3590 + i * 6))" "$((100 + i % 500))" >> "$T/tg.health"
+	i=$((i + 1))
+done
+L1=$(sh "$NOTIFY" health-log 1h)
+L24=$(sh "$NOTIFY" health-log 24h)
+L7=$(sh "$NOTIFY" health-log 7d)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s\n%s\n%s\n' "$L1" "$L24" "$L7" | python3 -c '
+import json,sys
+one,day,week=map(json.loads,sys.stdin)
+for d,r in ((one,"1h"),(day,"24h"),(week,"7d")):
+	assert d["ok"] is True and d["range"]==r, (r,d.get("range"))
+	assert len(d["api"])==583, (r,len(d["api"]))
+	assert d["stat"]["n"]==583 and d["stat"]["fail"]==0, (r,d["stat"])
+	assert d["api"][0][0] < d["api"][-1][0]
+	assert all(len(x)==7 for x in d["api"])
+' || fail "health-log: история из 583 записей должна сохраняться во всех диапазонах"
+	ok "health-log: все 583 записи доступны в 1h, 24h и 7d"
+fi
 rm -f "$T/bot.health" "$T/tg.health" "$T/tg.calls"
 L=$(sh "$NOTIFY" health-log)
 case "$L" in *'"api":[]'*'"calls":[]'*) ok "health-log без истории: пустые массивы" ;; *) fail "пустая история: $L" ;; esac
@@ -85,7 +123,7 @@ case "$L" in *'"api":[]'*'"calls":[]'*) ok "health-log без истории: п
 now=$(date +%s)
 : > "$T/tg.health"
 i=0; while [ $i -lt 40 ]; do printf '%s 1 %s 10 20 30 40\n' "$((now - 80000 + i * 60))" "$((100 + i))" >> "$T/tg.health"; i=$((i + 1)); done
-printf '%s 0 -1 -1 -1 -1 -1\n%s 1 150 10 20 30 90\n' "$((now - 80000 + 3000))" "$((now - 60))" >> "$T/tg.health"
+printf '%s 0 200 50 60 70 20\n%s 1 150 10 20 30 90\n' "$((now - 80000 + 3000))" "$((now - 60))" >> "$T/tg.health"
 L=$(sh "$NOTIFY" health-log)
 if command -v python3 >/dev/null 2>&1; then
 	printf '%s' "$L" | python3 -c '
@@ -93,6 +131,7 @@ import json,sys
 d=json.load(sys.stdin)
 assert d["stat"]["n"]==42 and d["stat"]["fail"]==1, d["stat"]
 assert d["stat"]["max"]==150, d["stat"]
+assert d["stat"]["avg"]==120, d["stat"]
 assert d["stat"]["parts"]==[10,20,30,41], d["stat"]
 a=d["api"]
 assert len(a)<42, "старые точки должны быть прорежены: %d" % len(a)
@@ -100,6 +139,36 @@ assert any(x[1]==0 for x in a), "сбой не должен пропадать �
 assert a[-1][2]==150, "последняя проверка должна остаться"
 ' || fail "health-log: сутки проверок и сводка"
 	ok "health-log: сутки проверок, прореживание старше 2 часов, сбои и точная сводка"
+fi
+printf '%s 1 321 11 22 33 44\n' "$((now - 172800))" >> "$T/tg.health"
+rm -f "$T/tg.outage"
+L1=$(sh "$NOTIFY" health-log 1h)
+L7=$(sh "$NOTIFY" health-log 7d)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s\n' "$L1" "$L7" | python3 -c '
+import json,sys
+one,week=map(json.loads,sys.stdin)
+assert one["range"]=="1h" and one["stat"]["n"]==1, one
+assert week["range"]=="7d" and week["stat"]["n"]==43, week
+assert week["probe"]["enabled"] is True and week["probe"]["interval"]==300, week["probe"]
+' || fail "health-log: диапазоны 1 час/7 дней и статус фонового опроса"
+	ok "health-log: периоды 1 час и 7 дней; статус фоновой проверки"
+fi
+
+# Переходы доступности бота: завершённый простой и текущий сбой строятся из heartbeat-журнала.
+now=$(date +%s)
+printf '%s 1\n%s 0\n%s 0\n%s 1\n%s 0\n' "$((now - 600))" "$((now - 500))" "$((now - 400))" "$((now - 300))" "$((now - 120))" > "$T/bot.health"
+L=$(sh "$NOTIFY" health-log)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s' "$L" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+e=d["bot"]["events"]
+assert len(e)==2, e
+assert e[0]["kind"]=="outage" and e[0]["duration"]>=115, e
+assert e[1]["kind"]=="recovered" and 195<=e[1]["duration"]<=205, e
+' || fail "health-log: события сбоя и восстановления бота"
+	ok "health-log: история доступности содержит реальный простой и текущее состояние"
 fi
 
 # простой: сообщение уходит после восстановления, и только если он длился дольше TG_OUTAGE_MIN

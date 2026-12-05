@@ -17,12 +17,15 @@ let TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 let TG_ROUTE_ACTIVE = true;
 let TG_ROUTE_STATUS_OK = true;
 let TG_TEST_STARTS = 0;
+let TG_HEALTH_LOG_DELAY_MS = 0;
+let TG_HEALTH_LOG_GATE = null;
+const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
 const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log') });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
-const EXEC = (cmd, args) => {
+const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') return run('nightfall-stats', args);
 	if (n === 'nightfall-telegram-route') {
@@ -54,9 +57,33 @@ const EXEC = (cmd, args) => {
 		if (args[0] === 'test-status') return '{"ok":true}';
 		if (args[0] === 'health') return JSON.stringify({ ok: true, api: true, ms: 42, bot: 'fixture_bot', ts: NOW });
 		if (args[0] === 'health-log') {
+			const requestedRange = args[1] || '24h';
+			TG_HEALTH_LOG_RANGES.push(requestedRange);
+			/*
+			 * Deterministic gate for the queued-range regression test. The test
+			 * explicitly releases this exact RPC after observing pendingRange.
+			 */
+			const gate = TG_HEALTH_LOG_GATE;
+			if (gate && !gate.started) {
+				gate.range = requestedRange;
+				gate.started = true;
+				gate.startResolve();
+				await gate.releasePromise;
+				if (TG_HEALTH_LOG_GATE === gate) TG_HEALTH_LOG_GATE = null;
+			}
+			if (TG_HEALTH_LOG_DELAY_MS) {
+				const delay = TG_HEALTH_LOG_DELAY_MS;
+				TG_HEALTH_LOG_DELAY_MS = 0;
+				await new Promise(resolve => setTimeout(resolve, delay));
+			}
 			const buckets = Array.from({ length: 48 }, (_, i) => i === 5 ? [ 0, 0 ] : i === 20 ? [ 40, 8 ] : i === 21 ? [ 10, 30 ] : [ 58, 0 ]);
-			const api = Array.from({ length: 60 }, (_, i) => i === 30 ? [ NOW - 1800 + i * 30, 0, -1 ] : [ NOW - 1800 + i * 30, 1, 35 + (i * 7) % 30 ]);
-			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } }, api,
+			const api = Array.from({ length: 583 }, (_, i) => {
+				const failed = i % 97 === 0;
+				return [ NOW - 86399 + Math.round(i * 86399 / 582), failed ? 0 : 1, failed ? -1 : 150 + (i * 13) % 400, 10, 0, 20, 120 ];
+			});
+			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, events: [ { kind: 'outage', ts: NOW - 120, start: NOW - 240, duration: 120 }, { kind: 'recovered', ts: NOW - 240, start: NOW - 360, duration: 120 } ], last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
+				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
+				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, api_last: NOW - 12, range: args[1] || '24h', api, outage: [ 0, 0 ],
 				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
 		}
 		return '{"ok":true}';
@@ -143,6 +170,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		TG_ROUTE_ACTIVE = true;
 		TG_ROUTE_STATUS_OK = true;
 		TG_TEST_STARTS = 0;
+		TG_HEALTH_LOG_DELAY_MS = 0; TG_HEALTH_LOG_RANGES.length = 0;
 		CFG_SET_CALLS.length = 0;
 		const mobile = vn !== 'desktop';
 		const p = await b.newPage({ viewport: vp, isMobile: mobile, hasTouch: mobile });
@@ -152,6 +180,30 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.exposeFunction('__setTgRouteActive', active => { TG_ROUTE_ACTIVE = !!active; });
 		await p.exposeFunction('__setTgRouteStatusOk', ok => { TG_ROUTE_STATUS_OK = !!ok; });
 		await p.exposeFunction('__getTgTestStarts', () => TG_TEST_STARTS);
+		await p.exposeFunction('__getTgHealthLogRanges', () => TG_HEALTH_LOG_RANGES.slice());
+		await p.exposeFunction('__setTgHealthLogDelay', ms => { TG_HEALTH_LOG_DELAY_MS = Math.max(0, Number(ms) || 0); });
+		await p.exposeFunction('__holdNextTgHealthLog', () => {
+			if (TG_HEALTH_LOG_GATE) return false;
+			let startResolve, releaseResolve;
+			const startedPromise = new Promise(resolve => { startResolve = resolve; });
+			const releasePromise = new Promise(resolve => { releaseResolve = resolve; });
+			TG_HEALTH_LOG_GATE = { range: '', started: false, startedPromise, releasePromise, startResolve, releaseResolve };
+			return true;
+		});
+		await p.exposeFunction('__waitForHeldTgHealthLog', async () => {
+			const gate = TG_HEALTH_LOG_GATE;
+			if (!gate) return null;
+			const started = await Promise.race([gate.startedPromise.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))]);
+			return started && gate === TG_HEALTH_LOG_GATE ? gate.range : null;
+		});
+		await p.exposeFunction('__releaseHeldTgHealthLog', () => {
+			const gate = TG_HEALTH_LOG_GATE;
+			if (!gate) return false;
+			TG_HEALTH_LOG_GATE = null;
+			gate.releaseResolve();
+			return true;
+		});
+		await p.exposeFunction('__getHeldTgHealthLog', () => TG_HEALTH_LOG_GATE ? { range: TG_HEALTH_LOG_GATE.range, started: TG_HEALTH_LOG_GATE.started } : null);
 		await p.route('**/*', r => {
 			const u = new URL(r.request().url());
 			if (u.pathname === '/page') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="http://t.local/c.css"></head><body><div id=m></div></body></html>' });
@@ -332,23 +384,99 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						ring: !!q('.nfm-tg-ring text') && q('.nfm-tg-ring text').textContent,
 						line: !!q('.nfm-tg-health-api .nfm-tg-line path'),
 						failMarks: document.querySelectorAll('.nfm-tg-health-api .nfm-tg-line rect').length,
+						sampleCount: Number((q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-sample-count') || 0),
+						successCount: Number((q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-success-count') || 0),
+						range: (q('.nfm-tg-health-api .nfm-tg-line') || {}).getAttribute('data-range') || '',
 						calls: document.querySelectorAll('.nfm-tg-call').length,
 						callText: txt.includes('getUpdates') && txt.includes('sendMessage') && txt.includes('2800'),
+						schedule: ((q('.nfm-tg-schedule') || {}).textContent || ''),
 						botState: ((q('.nfm-tg-hero-route:not(.is-active):not(.is-system)') || q('.nfm-tg-hero-route.is-active:last-of-type') || {}).textContent) || '',
 						heroBot: [ ...document.querySelectorAll('.nfm-tg-hero-route') ].map(e => e.textContent).join('|'),
 						hasNull: /(^|\s)null(\s|$)|undefined|NaN/.test(txt),
-						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path')
+						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path'),
+						botAvailabilityHistory: ((q('.nfm-tg-history') || {}).textContent || ''),
+						legacyHealthNodes: [ 'tgRouteApiHealth', 'tgRouteBotHealth', 'tgRouteHealth' ]
+							.filter(id => !!document.getElementById(id)).join(',')
 					};
 				});
 				if (mon.bars !== 48) bad(vn + ': график доступности бота должен иметь 48 столбиков, получено ' + mon.bars);
 				if (!mon.ring || !/%/.test(mon.ring)) bad(vn + ': нет кольца доступности бота');
 				if (!mon.line || mon.failMarks < 1) bad(vn + ': график задержки API не построен или не отмечает сбой: ' + JSON.stringify(mon));
+				if (mon.sampleCount !== 583 || mon.successCount < 500 || mon.range !== '24h')
+					bad(vn + ': история через LuCI RPC должна отрисовать все 583 точки 24h: ' + JSON.stringify(mon));
 				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
+				if (!mon.schedule.includes('Следующий фоновый опрос примерно через')) bad(vn + ': не показано расписание следующей фоновой проверки Telegram API: ' + mon.schedule);
+				if (!mon.schedule.includes('Последняя проверка API:')) bad(vn + ': расписание не показывает время последней проверки API: ' + mon.schedule);
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
-				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
-				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
+				if (!mon.botAvailabilityHistory || !/Сбой → восстановлено/.test(mon.botAvailabilityHistory) || !/2 мин/.test(mon.botAvailabilityHistory)) bad(vn + ': история доступности не показывает интервал сбоя, восстановление и точную длительность: ' + mon.botAvailabilityHistory);
+				if (mon.legacyHealthNodes) bad(vn + ': обнаружены устаревшие DOM-узлы Telegram health: ' + mon.legacyHealthNodes);
+				/* Range changes must fetch their own data. A second selection made while
+				 * the first history RPC is pending must be queued, not silently dropped. */
+				await p.click('.nfm-tg-range button:has-text("1 час")');
+				await p.waitForFunction(() => {
+					const svg = document.querySelector('.nfm-tg-health-api .nfm-tg-line');
+					return svg && svg.getAttribute('data-range') === '1h' && Number(svg.getAttribute('data-sample-count')) > 0;
+				}, null, { timeout: 5000 }).catch(() => {});
+				const oneHour = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
+				if (Number(oneHour) < 20 || Number(oneHour) > 30)
+					bad(vn + ': период 1 час должен отобразить около 25 точек из 583: ' + oneHour);
+				/* Do not start the queue scenario while the preceding 1h RPC is still
+				 * active; otherwise the test measures three overlapping requests. */
+				await p.waitForFunction(() => {
+					const d = window.__mod._state.tgHealthRpcDiag || {};
+					return d.busy === false && !d.queued && d.range === '1h';
+				}, null, { timeout: 5000 });
+				/*
+				 * Hold the exact 24h RPC, select 7d while it is still active, and
+				 * inspect the live queue before releasing the request. This removes
+				 * timing guesses and proves which side of the queue loses the range.
+				 */
+				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
+				const gateCreated = await p.evaluate(() => window.__holdNextTgHealthLog());
+				if (!gateCreated) bad(vn + ': не удалось создать управляемую блокировку health-log');
+				await p.click('.nfm-tg-range button:has-text("24 часа")');
+				const heldRange = await p.evaluate(() => window.__waitForHeldTgHealthLog());
+				if (heldRange !== '24h') bad(vn + ': управляемая блокировка захватила не запрос 24h: ' + heldRange);
+				if (heldRange === '24h') {
+					await p.click('.nfm-tg-range button:has-text("7 дней")');
+					await p.waitForFunction(() => {
+						const active = document.querySelector('.nfm-tg-range button.is-active');
+						return active && active.textContent.includes('7 дней');
+					}, null, { timeout: 3000 }).catch(() => {});
+					await p.waitForFunction(() => {
+						const d = window.__mod._state.tgHealthRpcDiag || {};
+						return d.queued === true && d.pendingRange === '7d';
+					}, null, { timeout: 3000 }).catch(() => {});
+					const queuedState = await p.evaluate(() => ({
+						selectedRange: window.__mod._state.tgRange,
+						diag: Object.assign({}, window.__mod._state.tgHealthRpcDiag || {}),
+						held: window.__getHeldTgHealthLog()
+					}));
+					if (queuedState.selectedRange !== '7d' || !queuedState.diag.queued || queuedState.diag.pendingRange !== '7d')
+						bad(vn + ': выбор 7d не попал в очередь до завершения 24h RPC: ' + JSON.stringify(queuedState));
+				}
+				await p.evaluate(() => window.__releaseHeldTgHealthLog());
+				await p.waitForFunction(async (baseline) => {
+					const ranges = await window.__getTgHealthLogRanges();
+					return ranges.length >= baseline + 2 && ranges.slice(-2).join(',') === '24h,7d';
+				}, beforeRanges, { timeout: 8000 }).catch(() => {});
+				const rangesAfterQueue = await p.evaluate(() => window.__getTgHealthLogRanges());
+				if (rangesAfterQueue.length < beforeRanges + 2 || rangesAfterQueue.slice(-2).join(',') !== '24h,7d')
+					bad(vn + ': очередь не отправила последний запрос после освобождения 24h: ' + rangesAfterQueue.slice(-6).join(','));
+				await p.waitForFunction(() => {
+					const svg = document.querySelector('.nfm-tg-health-api .nfm-tg-line');
+					return svg && svg.getAttribute('data-range') === '7d' && Number(svg.getAttribute('data-sample-count')) === 583;
+				}, null, { timeout: 5000 }).catch(() => {});
+				const sevenDays = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
+				if (Number(sevenDays) !== 583)
+					bad(vn + ': период 7 дней должен отобразить все 583 точки: ' + sevenDays);
+				const routeActionButtons = p.locator('.nfm-tg-route-actions button');
+				const routeActions = await routeActionButtons.count();
+				const routeActionLabels = await routeActionButtons.allTextContents();
+				if (routeActions !== 4 || !routeActionLabels.some(x => x.includes('Обновить выходы')) || !routeActionLabels.some(x => x.includes('Проверить выбранный выход') || x.includes('Проверить ещё раз')) || !routeActionLabels.some(x => x.includes('Проверить все выходы')) || !routeActionLabels.some(x => x.includes('Применить выбранный выход')))
+					bad(vn + ': панель маршрута должна содержать обновление, проверку выбранного выхода, матрицу всех выходов и применение: ' + JSON.stringify(routeActionLabels));
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
 				if (selectedRoute !== 'steer:zm_vpn2') bad(vn + ': TG Bot должен показывать активный steer:zm_vpn2, получено: ' + selectedRoute);
 				const outputRows = outputList.locator('.nfm-tg-output-choice');

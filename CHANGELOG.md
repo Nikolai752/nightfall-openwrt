@@ -1,3 +1,65 @@
+## v1.30.13 · Мониторинг Telegram, VPN-выходы и история
+
+- [Исправлено] **Разбивка задержки Telegram API**: неполные этапы curl больше не скрывают весь блок; показываются доступные измерения, а средние считаются только по полным успешным пробам.
+- [Добавлено] **Периоды графика API**: доступны 1 час, 24 часа и 7 дней; фоновая история сохраняется до недели.
+- [Добавлено] **Состояние фонового опроса**: отображаются последняя проверка API и примерное время следующей проверки; состояние бота и API остаётся раздельным.
+- [Добавлено] **История на USB**: при доступном подключённом накопителе журнал Telegram хранится там; при отсутствии или недоступности накопителя используется /tmp, а накопленные точки переносятся на USB после его возвращения.
+- [Тесты] Проверяются диапазоны истории, разбор таймингов и выбор USB-хранилища с резервом в /tmp.
+- [Исправлено] **Ручная проверка Telegram API**: кнопка «Проверить сейчас» обходит 10-секундный кэш и действительно выполняет новый запрос.
+- [Улучшено] **Компактная карточка API**: переключатели периода перенесены в заголовок; опрос при открытой вкладке синхронизирован с фоновой проверкой (5 минут), чтобы сократить лишние обращения и записи на USB.
+- [Исправлено] **Состояние расписания**: вместо бесконечной надписи загрузки показывается понятное состояние, если служба не вернула историю.
+- [Исправлено] **Отображение разбивки задержки**: если агрегированные этапы отсутствуют, средние значения рассчитываются по успешным сохранённым пробам; последняя успешная проба используется как резерв.
+- [Исправлено] **Разбивка при недоступной истории**: исправлена передача таймингов последнего запроса в компактный режим карточки; неполный ответ истории теперь явно диагностируется.
+- [Исправлено] **Независимое отображение истории**: ответ `health-log` применяется сразу после получения, не дожидаясь завершения живой проверки API.
+
+- [Добавлено] **Проверка VPN-выходов Telegram**: Nightfall обнаруживает доступные выходы Steer по их фактическим параметрам и самостоятельные VPN-интерфейсы OpenWrt/Linux, в том числе без установленного Steer. Список не ограничен заранее заданными именами протоколов.
+- [Добавлено] **Проверка Telegram API через каждый выход**: команда «Проверить все выходы» последовательно проверяет маршрут, временно применяет подтверждённый кандидат и выполняет запрос Bot API `getMe` от пользователя `nightfall-tg`. Результат отличает ошибку маршрута от недоступности API.
+- [Безопасность] **Восстановление маршрута**: после проверки возвращается исходная конфигурация Telegram; на время матрицы обычные Telegram-запросы блокируются. Если восстановить исходный маршрут не удалось, Telegram остаётся заблокированным вместо незаметного выхода через WAN.
+- [Совместимость] Поддерживаются самостоятельные tunnel/point-to-point интерфейсы (например, WireGuard и TUN/PPP/GRE/XFRM), а также обнаруженные выходы Steer, включая проверяемые фикстурами Trojan и Hysteria2. Менеджеры только с TProxy/REDIRECT без отдельного интерфейса или адаптера не дают универсально перечислить и проверить отдельные узлы.
+- [Документация] Добавлено описание обнаружения, проверки, ограничений совместимости и безопасного восстановления в `docs/TELEGRAM-VPN-COMPATIBILITY.md`.
+
+### English
+## v1.30.13 · Telegram monitoring, VPN exits, and history
+
+- [Fixed] **Telegram API latency breakdown**: incomplete curl phases no longer hide the entire panel; available measurements remain visible, and averages use only complete successful probes.
+- [Added] **API chart ranges**: choose 1 hour, 24 hours, or 7 days; background history is retained for up to a week.
+- [Added] **Background polling status**: the UI shows the last API check and approximate next check, with bot and API health reported separately.
+- [Added] **USB history storage**: Telegram logs use an available mounted drive; /tmp is used when it is unavailable, and fallback samples are merged back after the drive returns.
+- [Tests] Cover history ranges, timing breakdowns, and USB storage selection with /tmp fallback.
+- [Fixed] **Manual Telegram API check**: “Check now” bypasses the 10-second cache and sends a fresh request.
+- [Improved] **Compact API card**: range controls move into the card title; foreground polling is aligned with the 5-minute background interval to reduce redundant requests and USB writes.
+- [Fixed] **Polling schedule state**: the UI reports when schedule data is unavailable instead of remaining in a loading state indefinitely.
+- [Fixed] **Latency breakdown rendering**: calculate missing stage averages from successful saved API samples and use the latest successful sample as a fallback.
+- [Fixed] **Breakdown without loaded history**: pass the latest request timings to the compact-card fallback and report incomplete history responses explicitly.
+- [Fixed] **Independent history rendering**: apply the `health-log` response as soon as it arrives instead of waiting for the live API probe to finish.
+
+- [Added] **Telegram VPN exit checks**: Nightfall discovers Steer exits from their live attributes and standalone OpenWrt/Linux VPN interfaces, including systems without Steer. Discovery is not limited to a hard-coded list of protocol names.
+- [Added] **Telegram API test per exit**: “Check all exits” sequentially preflights each route, temporarily applies a verified candidate, and calls Telegram Bot API `getMe` as `nightfall-tg`. Results distinguish route failures from API connectivity failures.
+- [Security] **Route restoration**: the original Telegram route is restored after the matrix; ordinary Telegram requests are blocked while candidates are being tested. If restoration fails, Telegram remains blocked rather than silently falling back to WAN.
+- [Compatibility] Supports standalone tunnel/point-to-point interfaces (such as WireGuard and TUN/PPP/GRE/XFRM) and discovered Steer exits, with Trojan and Hysteria2 represented in test fixtures. TProxy/REDIRECT-only managers without a dedicated interface or adapter cannot expose individual nodes for universal per-exit testing.
+- [Documentation] Added discovery, test-flow, compatibility limits, and safe-restoration details in `docs/TELEGRAM-VPN-COMPATIBILITY.md`.
+
+### 中文
+- [新增] **Telegram VPN 出口检查**：Nightfall 根据实时属性发现 Steer 出口，也可发现不依赖 Steer 的 OpenWrt/Linux 独立 VPN 接口；出口发现不依赖预设的协议名称列表。
+- [新增] **逐个出口测试 Telegram API**：“检查所有出口”会依次预检查路由、临时应用已验证的候选出口，并以 `nightfall-tg` 用户调用 Telegram Bot API `getMe`。结果可区分路由失败与 API 连接失败。
+- [安全] **恢复原路由**：测试结束后恢复原有 Telegram 路由；测试期间阻止普通 Telegram 请求。如果无法恢复原路由，则继续阻止 Telegram 流量，避免意外回退到 WAN。
+- [兼容性] 支持独立 tunnel/point-to-point 接口（例如 WireGuard、TUN/PPP/GRE/XFRM）以及发现的 Steer 出口；测试数据覆盖 Trojan 和 Hysteria2。仅使用 TProxy/REDIRECT 且没有独立接口或适配器的管理器，无法通用地枚举并逐个测试节点。
+- [文档] 在 `docs/TELEGRAM-VPN-COMPATIBILITY.md` 中补充出口发现、测试流程、兼容性限制和安全恢复说明。
+
+## v1.30.13 · Telegram 监控、VPN 出口与历史记录
+
+- [修复] **Telegram API 延迟拆分**：curl 阶段数据不完整时不再隐藏整个区域；显示可用测量值，平均值仅使用完整成功的探测结果。
+- [新增] **API 图表范围**：可选择 1 小时、24 小时或 7 天；后台历史最多保留一周。
+- [新增] **后台轮询状态**：界面显示 API 上次检查时间和预计下次检查时间，并分别显示机器人与 API 状态。
+- [新增] **USB 历史存储**：连接的存储设备可用时保存 Telegram 日志；设备不可用时使用 /tmp，设备恢复后合并临时记录。
+- [测试] 覆盖历史范围、延迟拆分及带 /tmp 后备的 USB 存储选择。
+- [修复] **手动检查 Telegram API**：「立即检查」会绕过 10 秒缓存并真正发起新请求。
+- [改进] **紧凑的 API 卡片**：将时间范围切换按钮移至卡片标题；前台轮询调整为与 5 分钟后台间隔一致，以减少重复请求和 USB 写入。
+- [修复] **轮询计划状态**：服务未返回历史数据时显示明确状态，不再无限停留在加载提示。
+- [修复] **延迟拆分显示**：聚合阶段数据缺失时，从已保存的成功 API 样本计算平均值，并使用最近一次成功样本作为后备。
+- [修复] **历史未加载时的延迟拆分**：修正紧凑卡片中最近一次请求计时的传递，并明确报告不完整的历史响应。
+- [修复] **独立显示历史记录**：收到 `health-log` 响应后立即更新界面，无需等待实时 API 探测完成。
+
 ## v1.30.12 · Автоматическая подготовка системных компонентов Telegram
 
 - [Исправлено] **Подготовка пользователя Telegram**: добавлен единый механизм подготовки системных компонентов; в режиме VPN пользователь `nightfall-tg` создаётся только при его отсутствии, существующая учётная запись сохраняется, UID проверяется.
