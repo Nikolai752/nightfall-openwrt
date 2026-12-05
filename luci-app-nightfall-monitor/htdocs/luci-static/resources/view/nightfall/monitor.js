@@ -3383,7 +3383,23 @@ return view.extend({
 					tgHealthPending = false;
 					tgHealthPendingForce = false;
 					tgHealthPendingRange = '';
-					Promise.resolve().then(() => loadTgHealth(rerunForce, !rerunForce, rerunRange));
+					/*
+					 * Start the queued range synchronously after releasing the previous
+					 * request. Deferring this to another microtask left a window in which
+					 * a refresh/tab lifecycle could start a competing request and consume
+					 * the pending selection before its history RPC was issued.
+					 */
+					try {
+						loadTgHealth(rerunForce, !rerunForce, rerunRange);
+					} catch (err) {
+						tgHealthError = _('Не удалось запустить отложенную загрузку истории: ') + ((err && err.message) || String(err));
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							phase: 'history-queued-start-error',
+							range: rerunRange,
+							error: (err && err.message) || String(err)
+						});
+						renderTgHealth();
+					}
 				}
 			});
 			tgHealthActivePromise = request;
