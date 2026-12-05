@@ -9,7 +9,9 @@
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DIR=${NF_DIR:-/tmp/nightfall}
 TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
-TGDATA=${NF_TG_DATA_DIR:-$("$TG_STORE" 2>/dev/null)}
+TG_STORE_LIB=${NF_TG_STORE_LIB:-/usr/libexec/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
+TGDATA=${NF_TG_DATA_DIR:-$(tg_store_dir 2>/dev/null)}
 [ -n "$TGDATA" ] || TGDATA=$DIR
 TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
 CURL=${NF_CURL:-curl}
@@ -162,9 +164,19 @@ api() {  # учёт нагрузки: источник (NF_SRC), метод и �
 	printf '%s\n' "$_ao"
 	case "$_ao" in *'"ok":true'*) _aok=1 ;; *) _aok=0 ;; esac
 	_as=$(printf '%s' "${NF_SRC:-notify}" | tr -cd 'A-Za-z0-9_'); _am=$(printf '%s' "$_am" | tr -cd 'A-Za-z0-9_')
-	if [ -n "$_am" ] && mkdir -p "$DIR" 2>/dev/null; then
-		printf '%s %s %s %s\n' "$(date +%s)" "${_as:-notify}" "$_am" "$_aok" >> "$CALLS_LOG" 2>/dev/null
-		[ "$(wc -l < "$CALLS_LOG" 2>/dev/null | tr -d ' ')" -le 4000 ] 2>/dev/null || { tail -n 3000 "$CALLS_LOG" > "$CALLS_LOG.t" 2>/dev/null && mv "$CALLS_LOG.t" "$CALLS_LOG"; }
+	if [ -n "$_am" ] && tg_store_lock; then
+		_tgdata=$(tg_store_dir 2>/dev/null)
+		if [ -n "$_tgdata" ]; then
+			CALLS_LOG="$_tgdata/tg.calls"
+			mkdir -p "$_tgdata" 2>/dev/null
+			printf '%s %s %s %s\n' "$(date +%s)" "${_as:-notify}" "$_am" "$_aok" >> "$CALLS_LOG" 2>/dev/null
+			_calls_count=$(wc -l < "$CALLS_LOG" 2>/dev/null | tr -d ' ')
+			if [ "${_calls_count:-0}" -gt 4000 ] 2>/dev/null; then
+				_calls_tmp=$(mktemp "$_tgdata/.tg.calls.XXXXXX" 2>/dev/null)
+				[ -z "$_calls_tmp" ] || { tail -n 3000 "$CALLS_LOG" > "$_calls_tmp" 2>/dev/null && mv "$_calls_tmp" "$CALLS_LOG" || rm -f "$_calls_tmp"; }
+			fi
+		fi
+		tg_store_unlock
 	fi
 	return $_arc
 }
@@ -189,24 +201,31 @@ post() {  # post ТЕКСТ [КНОПКИ_JSON] -> 0 если доставлен
 }
 
 OUTAGE="$TGDATA/tg.outage"       # начало конец причина: сбой связи с Bot API; сообщение уходит после восстановления
-tg_outage() {  # tg_outage OK [ПРИЧИНА]: ведёт учёт простоя; когда связь вернулась, сообщает о нём одним сообщением
+tg_outage() {  # сериализует чтение и изменение состояния простоя, включая выдачу уведомления
 	o_ok=$1; o_why=$2; o_now=$(date +%s)
+	tg_store_lock || return 0
+	TGDATA=$(tg_store_dir 2>/dev/null)
+	[ -n "$TGDATA" ] || TGDATA=$DIR
+	OUTAGE="$TGDATA/tg.outage"
 	if [ "$o_ok" != 1 ]; then
 		if [ -s "$OUTAGE" ]; then
 			read -r o_s o_e o_r < "$OUTAGE"
-			[ "$o_e" = 0 ] && printf '%s 0 %s\n' "$o_s" "$o_why" > "$OUTAGE"   # идёт текущий простой: причина — последняя
+			[ "$o_e" = 0 ] && printf '%s 0 %s\n' "$o_s" "$o_why" > "$OUTAGE"
 		else
 			printf '%s 0 %s\n' "$o_now" "$o_why" > "$OUTAGE"
 		fi
+		tg_store_unlock
 		return 0
 	fi
-	[ -s "$OUTAGE" ] || return 0
+	[ -s "$OUTAGE" ] || { tg_store_unlock; return 0; }
 	read -r o_s o_e o_r < "$OUTAGE"
-	case "$o_s$o_e" in ''|*[!0-9]*) rm -f "$OUTAGE"; return 0 ;; esac
+	case "$o_s$o_e" in ''|*[!0-9]*) rm -f "$OUTAGE"; tg_store_unlock; return 0 ;; esac
 	if [ "$o_e" = 0 ]; then o_e=$o_now; printf '%s %s %s\n' "$o_s" "$o_e" "$o_r" > "$OUTAGE"; fi
 	o_min=$(cfg TG_OUTAGE_MIN); case "$o_min" in ''|*[!0-9]*) o_min=5 ;; esac
 	o_dur=$((o_e - o_s))
-	if [ "$TG" != 1 ] || [ -z "$CHAT" ] || [ "$(cfg TG_ALERTS)" = 0 ] || [ "$o_dur" -lt $((o_min * 60)) ]; then rm -f "$OUTAGE"; return 0; fi
+	if [ "$TG" != 1 ] || [ -z "$CHAT" ] || [ "$(cfg TG_ALERTS)" = 0 ] || [ "$o_dur" -lt $((o_min * 60)) ]; then
+		rm -f "$OUTAGE"; tg_store_unlock; return 0
+	fi
 	if [ "$o_dur" -ge 3600 ]; then o_d="$((o_dur / 3600)) ч $((o_dur % 3600 / 60)) мин"; else o_d="$(((o_dur + 30) / 60)) мин"; fi
 	o_a=$(date -d "@$o_s" '+%H:%M' 2>/dev/null); o_b=$(date -d "@$o_e" '+%H:%M' 2>/dev/null)
 	o_txt="🔌 Бот был недоступен $o_d"
@@ -214,12 +233,13 @@ tg_outage() {  # tg_outage OK [ПРИЧИНА]: ведёт учёт просто
 	[ -n "$o_r" ] || o_r="нет ответа от api.telegram.org"
 	o_txt="$o_txt. Причина: $o_r."
 	o_out=$(cfg TG_ROUTE_OUTPUT); [ "$(cfg TG_ROUTE_MODE)" = vpn ] && [ -n "$o_out" ] && o_txt="$o_txt Выход: ${o_out#steer:}."
-	# забираем запись атомарно: две параллельные проверки не пришлют сообщение дважды
-	mv "$OUTAGE" "$OUTAGE.s" 2>/dev/null || return 0
+	# Держим блокировку до фиксации результата отправки, чтобы миграция не оставила временный файл .s на старом носителе.
+	mv "$OUTAGE" "$OUTAGE.s" 2>/dev/null || { tg_store_unlock; return 0; }
 	o_src=$NF_SRC; NF_SRC=notify
 	if post "$HOST: $o_txt"; then rm -f "$OUTAGE.s"
-	else [ -e "$OUTAGE" ] || mv "$OUTAGE.s" "$OUTAGE" 2>/dev/null; fi   # не доставлено: повторим при следующей удачной проверке
+	else [ -e "$OUTAGE" ] || mv "$OUTAGE.s" "$OUTAGE" 2>/dev/null; fi
 	NF_SRC=$o_src
+	tg_store_unlock
 }
 
 case "$1" in
