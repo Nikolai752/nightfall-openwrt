@@ -10,7 +10,7 @@ if [ "${NF_TG_STORE_LOCKED:-0}" != 1 ]; then
 	tg_store_lock || exit 1
 	_TG_STORE_OWN_LOCK=1
 fi
-trap '[ "$_TG_STORE_OWN_LOCK" = 1 ] && tg_store_unlock' EXIT
+trap 'if [ "$_TG_STORE_OWN_LOCK" = 1 ]; then tg_store_unlock; fi' EXIT
 # Tests and callers with an explicit data directory must remain isolated.
 [ -n "$NF_DIR" ] && { printf '%s\n' "$ROOT"; exit 0; }
 mkdir -p "$ROOT" 2>/dev/null
