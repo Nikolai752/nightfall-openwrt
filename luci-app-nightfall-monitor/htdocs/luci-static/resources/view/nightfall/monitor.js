@@ -2045,7 +2045,7 @@ return view.extend({
 		S.tgRange = S.tgRange || '24h';
 		const tgHealthRange = E('div', { class: 'nfm-tg-range', role: 'group', 'aria-label': _('Период графика') }, tgRangeOptions.map(([ value, label ]) => E('button', {
 			type: 'button', class: 'nfm-act' + (S.tgRange === value ? ' is-active' : ''),
-			click: () => { S.tgRange = value; renderTgHealth(); loadTgHealth(false, true); }
+			click: () => { S.tgRange = value; renderTgHealth(); loadTgHealth(false, true, value); }
 		}, label)));
 		const tgHealthSchedule = E('div', { class: 'nfm-tg-note nfm-tg-schedule', role: 'status', 'aria-live': 'polite' }, _('Нет данных о расписании фоновых проверок.'));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
