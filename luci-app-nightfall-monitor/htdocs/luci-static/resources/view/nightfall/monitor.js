@@ -3275,6 +3275,10 @@ return view.extend({
 						tgHealthPending = true;
 						tgHealthPendingRange = requested;
 						tgHealthPendingForce = tgHealthPendingForce || !!force;
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							busy: true, queued: true, activeRange: tgHealthActiveRange,
+							pendingRange: requested, pendingForce: tgHealthPendingForce
+						});
 					}
 					return tgHealthActivePromise;
 				}
@@ -3292,10 +3296,11 @@ return view.extend({
 			tgHealthActiveForce = !!force;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
 			if (doLog) {
-				S.tgHealthRpcDiag = {
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
 					phase: 'history-running', requestId, range: requestedRange,
-					startedAt: Math.floor(now / 1000), configReady: true
-				};
+					startedAt: Math.floor(now / 1000), configReady: true,
+					busy: true, queued: false, activeRange: requestedRange, pendingRange: ''
+				});
 				renderTgHealth();
 			}
 			const probeRequest = on && doProbe
@@ -3377,6 +3382,10 @@ return view.extend({
 				tgHealthActivePromise = null;
 				tgHealthActiveRange = '';
 				tgHealthActiveForce = false;
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+					busy: false, queued: !!tgHealthPending, activeRange: '',
+					pendingRange: tgHealthPendingRange || ''
+				});
 				if (tgHealthPending) {
 					const rerunForce = tgHealthPendingForce;
 					const rerunRange = tgHealthPendingRange || S.tgRange || '24h';
