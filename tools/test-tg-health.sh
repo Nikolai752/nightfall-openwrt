@@ -155,6 +155,22 @@ assert week["probe"]["enabled"] is True and week["probe"]["interval"]==300, week
 	ok "health-log: периоды 1 час и 7 дней; статус фоновой проверки"
 fi
 
+# Переходы доступности бота: завершённый простой и текущий сбой строятся из heartbeat-журнала.
+now=$(date +%s)
+printf '%s 1\n%s 0\n%s 0\n%s 1\n%s 0\n' "$((now - 600))" "$((now - 500))" "$((now - 400))" "$((now - 300))" "$((now - 120))" > "$T/bot.health"
+L=$(sh "$NOTIFY" health-log)
+if command -v python3 >/dev/null 2>&1; then
+	printf '%s' "$L" | python3 -c '
+import json,sys
+d=json.load(sys.stdin)
+e=d["bot"]["events"]
+assert len(e)==2, e
+assert e[0]["kind"]=="outage" and e[0]["duration"]>=115, e
+assert e[1]["kind"]=="recovered" and 195<=e[1]["duration"]<=205, e
+' || fail "health-log: события сбоя и восстановления бота"
+	ok "health-log: история доступности содержит реальный простой и текущее состояние"
+fi
+
 # простой: сообщение уходит после восстановления, и только если он длился дольше TG_OUTAGE_MIN
 age() { awk -v d="$1" '{ $1 -= d; print }' "$T/tg.health" > "$T/tg.health.n" && mv "$T/tg.health.n" "$T/tg.health"; }
 # VPN-маршрут как на роутере: status, id, chown и su подменены (сам маршрут тест не трогает)
