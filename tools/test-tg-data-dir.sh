@@ -139,7 +139,7 @@ assert_count "$USB/tg.calls" '202 notify sendMessage 0' 1
 
 # Concurrent regression: hold migration after the fallback snapshot was merged,
 # then start writers for all five files before the active path is switched.
-printf '%s\\n' "device $T/usb ext4 ro,relatime 0 0" > "$T/mounts"
+printf '%s\n' "device $T/usb ext4 ro,relatime 0 0" > "$T/mounts"
 D=$(run_store)
 [ "$D" = "$T/fallback" ] || { echo "concurrency setup did not switch to fallback: $D"; exit 1; }
 run_append tg.health '500 1 500 10 20 30 40'
@@ -148,17 +148,17 @@ run_append tg.calls '502 notify concurrentSeed 1'
 run_replace tg.outage '503 0 concurrent-outage'
 run_replace tg.probe.last '504'
 
-printf '%s\\n' "device $T/usb ext4 rw,relatime 0 0" > "$T/mounts"
+printf '%s\n' "device $T/usb ext4 rw,relatime 0 0" > "$T/mounts"
 READY="$T/migration-ready"
-env -i PATH="$PATH" \\
-	NF_TG_FALLBACK_DIR="$T/fallback" \\
-	NF_TG_MOUNTS="$T/mounts" \\
-	NF_TG_TEST_MOUNT_ROOT="$T" \\
-	NF_TG_STORE_BIN="$STORE" \\
-	NF_TG_STORE_LIB="$STORE_LIB" \\
-	NF_TG_STORE_LOCK="$LOCK" \\
-	NF_TG_TEST_MERGE_READY="$READY" \\
-	NF_TG_TEST_MIGRATION_PAUSE=2 \\
+env -i PATH="$PATH" \
+	NF_TG_FALLBACK_DIR="$T/fallback" \
+	NF_TG_MOUNTS="$T/mounts" \
+	NF_TG_TEST_MOUNT_ROOT="$T" \
+	NF_TG_STORE_BIN="$STORE" \
+	NF_TG_STORE_LIB="$STORE_LIB" \
+	NF_TG_STORE_LOCK="$LOCK" \
+	NF_TG_TEST_MERGE_READY="$READY" \
+	NF_TG_TEST_MIGRATION_PAUSE=2 \
 	"$STORE" >/dev/null &
 MIGRATOR=$!
 wait_ready=0
