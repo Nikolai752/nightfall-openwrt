@@ -1,0 +1,85 @@
+#!/bin/sh
+# Shared serialization for Telegram storage selection, migration and writes.
+TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
+NF_TG_STORE_LOCK=${NF_TG_STORE_LOCK:-/tmp/nightfall-tg-store.lock}
+
+tg_store_lock() {
+	[ "${NF_TG_STORE_LOCK_HELD:-0}" = 1 ] && return 0
+	mkdir -p "$(dirname "$NF_TG_STORE_LOCK")" 2>/dev/null || return 1
+	_wait=0
+	while ! mkdir "$NF_TG_STORE_LOCK" 2>/dev/null; do
+		_owner=$(cat "$NF_TG_STORE_LOCK/pid" 2>/dev/null)
+		case "$_owner" in
+			''|*[!0-9]*)
+				_wait=$((_wait + 1))
+				if [ "$_wait" -ge 20 ]; then rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null; _wait=0; fi
+				;;
+			*)
+				if ! kill -0 "$_owner" 2>/dev/null; then
+					rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null
+					_wait=0
+				else
+					_wait=$((_wait + 1))
+				fi
+				;;
+		esac
+		[ "$_wait" -lt 200 ] || return 1
+		sleep 0.05
+	done
+	printf '%s\n' "$$" > "$NF_TG_STORE_LOCK/pid" || { rm -rf "$NF_TG_STORE_LOCK"; return 1; }
+	NF_TG_STORE_LOCK_HELD=1
+	export NF_TG_STORE_LOCK_HELD
+	return 0
+}
+
+tg_store_unlock() {
+	[ "${NF_TG_STORE_LOCK_HELD:-0}" = 1 ] || return 0
+	_owner=$(cat "$NF_TG_STORE_LOCK/pid" 2>/dev/null)
+	[ "$_owner" != "$$" ] || rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null
+	unset NF_TG_STORE_LOCK_HELD
+	return 0
+}
+
+tg_store_dir() {
+	if [ "${NF_TG_STORE_LOCK_HELD:-0}" = 1 ]; then
+		NF_TG_STORE_LOCKED=1 "$TG_STORE"
+		return $?
+	fi
+	tg_store_lock || { printf '%s\n' "${NF_TG_FALLBACK_DIR:-${NF_DIR:-/tmp/nightfall}}"; return 1; }
+	_dir=$(NF_TG_STORE_LOCKED=1 "$TG_STORE")
+	_rc=$?
+	tg_store_unlock
+	[ -n "$_dir" ] && printf '%s\n' "$_dir"
+	return "$_rc"
+}
+
+tg_store_append() {
+	_name=$1; _line=$2
+	case "$_name" in tg.health|bot.health|tg.calls) ;; *) return 2 ;; esac
+	_was_locked=${NF_TG_STORE_LOCK_HELD:-0}
+	tg_store_lock || return 1
+	_dir=$(tg_store_dir) || { [ "$_was_locked" = 1 ] || tg_store_unlock; return 1; }
+	mkdir -p "$_dir" 2>/dev/null || { [ "$_was_locked" = 1 ] || tg_store_unlock; return 1; }
+	printf '%s\n' "$_line" >> "$_dir/$_name"
+	_rc=$?
+	[ "$_was_locked" = 1 ] || tg_store_unlock
+	return "$_rc"
+}
+
+tg_store_replace() {
+	_name=$1; _value=$2
+	case "$_name" in tg.outage|tg.probe.last) ;; *) return 2 ;; esac
+	_was_locked=${NF_TG_STORE_LOCK_HELD:-0}
+	tg_store_lock || return 1
+	_dir=$(tg_store_dir) || { [ "$_was_locked" = 1 ] || tg_store_unlock; return 1; }
+	mkdir -p "$_dir" 2>/dev/null || { [ "$_was_locked" = 1 ] || tg_store_unlock; return 1; }
+	_tmp=$(mktemp "$_dir/.$_name.XXXXXX") || { [ "$_was_locked" = 1 ] || tg_store_unlock; return 1; }
+	if printf '%s\n' "$_value" > "$_tmp" && mv "$_tmp" "$_dir/$_name"; then
+		_rc=0
+	else
+		rm -f "$_tmp"
+		_rc=1
+	fi
+	[ "$_was_locked" = 1 ] || tg_store_unlock
+	return "$_rc"
+}
