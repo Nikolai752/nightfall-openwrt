@@ -76,6 +76,8 @@ result = sumApps(data, 7, '192.0.2.10');
 check(result.routes.VPN === 730, 'device filter + history VPN');
 check(result.routes.Direct === 1265, 'device filter + history Direct');
 check(result.routes.Unknown === 320, 'device filter + Unknown');
+check(source.includes("fs.exec_direct(HIST, [ 'apps' ], 'json')"), 'application history uses direct JSON transport for large responses');
+check(!source.includes("fs.exec(HIST, [ 'apps' ])"), 'application history no longer uses the oversized ubus response path');
 check(source.includes('k.split(String.fromCharCode(31))'), 'Other chip parser splits the actual unit separator');
 check(source.includes('fmtBytes(r.routes[route])'), 'route badges expose byte totals without hover');
 check(source.includes('nf-apps-other-row'), 'unclassified traffic uses readable structured rows');
