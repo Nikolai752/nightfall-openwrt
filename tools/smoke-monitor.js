@@ -374,7 +374,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
-				if (!mon.botAvailabilityHistory || !/Восстановлено/.test(mon.botAvailabilityHistory)) bad(vn + ': в карточке доступности нет истории реальных событий бота');
+				if (!mon.botAvailabilityHistory || !/Сбой → восстановлено/.test(mon.botAvailabilityHistory) || !/2 мин/.test(mon.botAvailabilityHistory)) bad(vn + ': история доступности не показывает интервал сбоя, восстановление и точную длительность: ' + mon.botAvailabilityHistory);
 				if (mon.legacyHealthNodes) bad(vn + ': обнаружены устаревшие DOM-узлы Telegram health: ' + mon.legacyHealthNodes);
 				/* Range changes must fetch their own data. A second selection made while
 				 * the first history RPC is pending must be queued, not silently dropped. */
