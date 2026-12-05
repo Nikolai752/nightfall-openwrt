@@ -8,7 +8,8 @@
 # Для тестов: NF_DIR, NF_PROC, NF_LEASES, NF_NOTIFY, NF_ONCE=1 (обработать один ответ и выйти), NF_NOSLEEP.
 DIR=${NF_DIR:-/tmp/nightfall}
 TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
-tg_store_dir() { [ -x "$TG_STORE" ] && "$TG_STORE" 2>/dev/null || echo "$DIR"; }
+TG_STORE_LIB=${NF_TG_STORE_LIB:-/usr/libexec/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
@@ -691,10 +692,16 @@ last=$(printf '%s' "$r" | parse | tail -n 1 | cut -d'|' -f1)
 fails=0
 # Пульс бота хранится рядом с историей API: USB при наличии, иначе /tmp.
 hb() {
+	tg_store_lock || return 0
 	_tgdata=$(tg_store_dir)
+	[ -n "$_tgdata" ] || _tgdata=$DIR
 	printf '%s %s\n' "$(date +%s)" "$1" >> "$_tgdata/bot.health" 2>/dev/null
 	HBN=$(( ${HBN:-0} + 1 ))
-	[ $((HBN % 200)) -ne 0 ] || { tail -n 25000 "$_tgdata/bot.health" > "$_tgdata/bot.health.t" 2>/dev/null && mv "$_tgdata/bot.health.t" "$_tgdata/bot.health"; }
+	if [ $((HBN % 200)) -eq 0 ]; then
+		_hb_tmp=$(mktemp "$_tgdata/.bot.health.XXXXXX" 2>/dev/null)
+		[ -z "$_hb_tmp" ] || { tail -n 25000 "$_tgdata/bot.health" > "$_hb_tmp" 2>/dev/null && mv "$_hb_tmp" "$_tgdata/bot.health" || rm -f "$_hb_tmp"; }
+	fi
+	tg_store_unlock
 	return 0
 }
 while :; do
