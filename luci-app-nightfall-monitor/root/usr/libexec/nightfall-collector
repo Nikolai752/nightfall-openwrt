@@ -921,7 +921,9 @@ tg_probe_point() {
 	tg_probe_last=$now
 	pp=$(cat "$DIR/tg.probe.pid" 2>/dev/null)
 	case "$pp" in ''|*[!0-9]*) ;; *) if kill -0 "$pp" 2>/dev/null; then tg_store_unlock; return 0; fi ;; esac
-	"$NOTIFY" health >/dev/null 2>&1 &
+	# The child must acquire its own storage lock after this collector releases
+	# the current one; never inherit the parent's lock-held marker into a background job.
+	NF_TG_STORE_LOCK_HELD=0 "$NOTIFY" health >/dev/null 2>&1 &
 	echo $! > "$DIR/tg.probe.pid"
 	tg_store_replace tg.probe.last "$now" || :
 	tg_store_unlock
