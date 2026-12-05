@@ -386,10 +386,18 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const oneHour = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
 				if (Number(oneHour) < 20 || Number(oneHour) > 30)
 					bad(vn + ': период 1 час должен отобразить около 25 точек из 583: ' + oneHour);
-				await p.evaluate(() => window.__setTgHealthLogDelay(500));
+				/* Keep the first range RPC pending long enough for both Playwright clicks
+				 * to complete even on a slow CI runner; the second selection must be queued. */
+				await p.evaluate(() => window.__setTgHealthLogDelay(2000));
 				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
 				await p.click('.nfm-tg-range button:has-text("24 часа")');
+				await p.waitForFunction(() => window.__getTgHealthLogRanges().length > 0 &&
+					window.__getTgHealthLogRanges().slice(-1)[0] === '24h', null, { timeout: 3000 });
 				await p.click('.nfm-tg-range button:has-text("7 дней")');
+				await p.waitForFunction(() => {
+					const active = document.querySelector('.nfm-tg-range button.is-active');
+					return active && active.textContent.includes('7 дней');
+				}, null, { timeout: 3000 });
 				await p.waitForFunction(async () => {
 					const r = await window.__getTgHealthLogRanges();
 					return r.length >= 3 && r[r.length - 2] === '24h' && r[r.length - 1] === '7d';
