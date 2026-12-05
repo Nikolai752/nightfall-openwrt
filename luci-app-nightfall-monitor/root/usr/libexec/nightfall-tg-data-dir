@@ -61,6 +61,11 @@ if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
 		fi
 	fi
 fi
+# Deterministic race hook for the isolated storage regression test only.
+if [ -n "$NF_TG_TEST_MERGE_READY" ] && [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
+	: > "$NF_TG_TEST_MERGE_READY"
+	case "$NF_TG_TEST_MIGRATION_PAUSE" in ''|*[!0-9]*) ;; *) sleep "$NF_TG_TEST_MIGRATION_PAUSE" ;; esac
+fi
 if [ "$PREV" != "$DEST" ]; then
 	printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
 fi
