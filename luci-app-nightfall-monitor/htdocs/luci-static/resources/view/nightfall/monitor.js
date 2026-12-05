@@ -3246,10 +3246,13 @@ return view.extend({
 				} else {
 					/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
 					const requested = rangeOverride || S.tgRange || '24h';
-					const alreadyCovered = requested === tgHealthActiveRange && (!force || tgHealthActiveForce);
-					if (!alreadyCovered && (periodOnly || force)) {
+					/*
+					 * A user period selection is an explicit request, even when it matches
+					 * the in-flight range. Keep the latest click as the single queued rerun.
+					 * This also prevents a same-range click from masking a later selection.
+					 */
+					if (periodOnly || force) {
 						tgHealthPending = true;
-						/* Keep the latest selected range, not just a boolean rerun flag. */
 						tgHealthPendingRange = requested;
 						tgHealthPendingForce = tgHealthPendingForce || !!force;
 					}
