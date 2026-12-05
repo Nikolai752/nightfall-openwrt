@@ -197,4 +197,22 @@ if grep -Fqx '510 1 510 11 21 31 41' "$T/fallback/tg.health" 2>/dev/null; then
 	exit 1
 fi
 
+# A background child started while its parent owns the lock must clear the
+# inherited lock-held marker and acquire its own lock instead of bypassing it.
+LOCK_READY="$T/lock-owner.ready"
+WRITER_DONE="$T/lock-writer.done"
+run_env sh -c '. "$NF_TG_STORE_LIB"; tg_store_lock || exit 1; : > "$1"; sleep 1; tg_store_unlock' sh "$LOCK_READY" &
+LOCK_OWNER=$!
+wait_ready=0
+while [ ! -e "$LOCK_READY" ] && [ "$wait_ready" -lt 100 ]; do sleep 0.01; wait_ready=$((wait_ready + 1)); done
+[ -e "$LOCK_READY" ] || { echo "lock owner did not acquire shared lock"; exit 1; }
+run_env env NF_TG_STORE_LOCK_HELD=0 sh -c '. "$NF_TG_STORE_LIB"; tg_store_append tg.calls "520 notify child-after-parent-lock 1"; : > "$1"' sh "$WRITER_DONE" &
+LOCK_WRITER=$!
+sleep 0.15
+[ ! -e "$WRITER_DONE" ] || { echo "background writer bypassed a lock still owned by its parent"; exit 1; }
+wait "$LOCK_OWNER"
+wait "$LOCK_WRITER"
+[ -e "$WRITER_DONE" ] || { echo "background writer did not resume after parent unlocked"; exit 1; }
+assert_row "$USB/tg.calls" '520 notify child-after-parent-lock 1'
+
 echo "Telegram storage: all five files, sequential reconnect, concurrent migration/write lock and atomic state replacement OK"
