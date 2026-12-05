@@ -400,6 +400,7 @@ function tgAgo(sec) {
 	return Math.floor(sec / 86400) + _(' дн ') + Math.floor(sec % 86400 / 3600) + _(' ч');
 }
 function tgClock(ts) { const d = new Date(ts * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function tgEventClock(ts) { const d = new Date(ts * 1000); return tgClock(ts) + ':' + String(d.getSeconds()).padStart(2, '0'); }
 function tgApiStats(samples) {
 	const ok = (samples || []).filter(s => s[1] === 1 && s[2] >= 0), ms = ok.map(s => s[2]), total = (samples || []).length;
 	return {
@@ -3013,6 +3014,7 @@ return view.extend({
 
 		function tgAvailabilityDuration(seconds) {
 			seconds = Math.max(0, Math.floor(Number(seconds) || 0));
+			if (seconds < 1) return _('<1 с');
 			if (seconds < 60) return _('%d с').format(seconds);
 			const minutes = Math.floor(seconds / 60), rest = seconds % 60;
 			if (minutes < 60) return rest ? _('%d мин %d с').format(minutes, rest) : _('%d мин').format(minutes);
@@ -3027,7 +3029,7 @@ return view.extend({
 				const start = Number(item.start) || Number(item.ts) || 0;
 				const end = Number(item.ts) || start;
 				return E('div', { class: 'nfm-tg-event-row ' + (recovered ? 'is-recovered' : 'is-outage') }, [
-					E('time', {}, recovered ? tgClock(start) + ' – ' + tgClock(end) : tgClock(start)),
+					E('time', {}, recovered ? tgEventClock(start) + ' – ' + tgEventClock(end) : tgEventClock(start)),
 					E('span', { class: 'nfm-tg-event-status' }, recovered ? _('Сбой → восстановлено') : _('Сбой продолжается')),
 					E('b', {}, tgAvailabilityDuration(item.duration)),
 					E('small', {}, recovered ? _('Связь восстановлена, опросы Telegram продолжаются') : _('Нет успешных ответов от Telegram; интервал ещё открыт'))
