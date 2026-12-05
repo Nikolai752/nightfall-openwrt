@@ -27,7 +27,11 @@ const ok = v => Promise.resolve(v);
 window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: () => ok({}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
 window.Nightfall = { set() {}, layout() {}, prefs: () => ({}) };
 const baseclass = { extend: o => o };
-const fs = { exec: (c, a) => window.__exec(c, a || []).then(s => ({ code: 0, stdout: s, stderr: '' })), read: () => ok(''), stat: () => ok(null), lines: () => ok([]) };
+const fs = {
+	exec: (c, a) => window.__exec(c, a || []).then(s => ({ code: 0, stdout: s, stderr: '' })),
+	exec_direct: (c, a, type) => window.__exec(c, a || []).then(s => type === 'json' ? JSON.parse(s) : s),
+	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
+};
 const rpc = { declare: spec => (...a) => ok(spec.method === 'dump' ? { interface: [] } : {}) };
 const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'require[^\\n]*\\n/gm, '')))(baseclass, fs, rpc, {});
 window.__mod = mod; mod.__init__();
