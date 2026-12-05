@@ -2004,9 +2004,10 @@ function appsCard() {
 
 	function load() {
 		if (idle(el) || busy || EDITING) return;
-		Promise.all([ fs.exec(HIST, [ 'apps' ]), names ? null : L.resolveDefault(callHints(), {}) ]).then(r => {
+		Promise.all([ fs.exec_direct(HIST, [ 'apps' ], 'json'), names ? null : L.resolveDefault(callHints(), {}) ]).then(r => {
 			if (r[1]) names = r[1];
-			try { data = JSON.parse(r[0].stdout); } catch (e) { data = null; }
+			data = r[0] && typeof r[0] === 'object' && !Array.isArray(r[0]) &&
+				typeof r[0].enabled !== 'undefined' ? r[0] : null;
 			render();
 		}).catch(() => { data = null; render(); });
 	}
