@@ -405,7 +405,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const routeActionButtons = p.locator('.nfm-tg-route-actions button');
 				const routeActions = await routeActionButtons.count();
 				const routeActionLabels = await routeActionButtons.allTextContents();
-				if (routeActions !== 4 || !routeActionLabels.some(x => x.includes('Обновить выходы')) || !routeActionLabels.some(x => x.includes('Проверить выбранный выход')) || !routeActionLabels.some(x => x.includes('Проверить все выходы')) || !routeActionLabels.some(x => x.includes('Применить выбранный выход')))
+				if (routeActions !== 4 || !routeActionLabels.some(x => x.includes('Обновить выходы')) || !routeActionLabels.some(x => x.includes('Проверить выбранный выход') || x.includes('Проверить ещё раз')) || !routeActionLabels.some(x => x.includes('Проверить все выходы')) || !routeActionLabels.some(x => x.includes('Применить выбранный выход')))
 					bad(vn + ': панель маршрута должна содержать обновление, проверку выбранного выхода, матрицу всех выходов и применение: ' + JSON.stringify(routeActionLabels));
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
 				if (selectedRoute !== 'steer:zm_vpn2') bad(vn + ': TG Bot должен показывать активный steer:zm_vpn2, получено: ' + selectedRoute);
