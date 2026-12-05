@@ -18,6 +18,7 @@ let TG_ROUTE_ACTIVE = true;
 let TG_ROUTE_STATUS_OK = true;
 let TG_TEST_STARTS = 0;
 let TG_HEALTH_LOG_DELAY_MS = 0;
+let TG_HEALTH_LOG_GATE = null;
 const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
@@ -56,7 +57,20 @@ const EXEC = async (cmd, args) => {
 		if (args[0] === 'test-status') return '{"ok":true}';
 		if (args[0] === 'health') return JSON.stringify({ ok: true, api: true, ms: 42, bot: 'fixture_bot', ts: NOW });
 		if (args[0] === 'health-log') {
-			TG_HEALTH_LOG_RANGES.push(args[1] || '24h');
+			const requestedRange = args[1] || '24h';
+			TG_HEALTH_LOG_RANGES.push(requestedRange);
+			/*
+			 * Deterministic gate for the queued-range regression test. The test
+			 * explicitly releases this exact RPC after observing pendingRange.
+			 */
+			const gate = TG_HEALTH_LOG_GATE;
+			if (gate && !gate.started) {
+				gate.range = requestedRange;
+				gate.started = true;
+				gate.startResolve();
+				await gate.releasePromise;
+				if (TG_HEALTH_LOG_GATE === gate) TG_HEALTH_LOG_GATE = null;
+			}
 			if (TG_HEALTH_LOG_DELAY_MS) {
 				const delay = TG_HEALTH_LOG_DELAY_MS;
 				TG_HEALTH_LOG_DELAY_MS = 0;
@@ -168,6 +182,28 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.exposeFunction('__getTgTestStarts', () => TG_TEST_STARTS);
 		await p.exposeFunction('__getTgHealthLogRanges', () => TG_HEALTH_LOG_RANGES.slice());
 		await p.exposeFunction('__setTgHealthLogDelay', ms => { TG_HEALTH_LOG_DELAY_MS = Math.max(0, Number(ms) || 0); });
+		await p.exposeFunction('__holdNextTgHealthLog', () => {
+			if (TG_HEALTH_LOG_GATE) return false;
+			let startResolve, releaseResolve;
+			const startedPromise = new Promise(resolve => { startResolve = resolve; });
+			const releasePromise = new Promise(resolve => { releaseResolve = resolve; });
+			TG_HEALTH_LOG_GATE = { range: '', started: false, startedPromise, releasePromise, startResolve, releaseResolve };
+			return true;
+		});
+		await p.exposeFunction('__waitForHeldTgHealthLog', async () => {
+			const gate = TG_HEALTH_LOG_GATE;
+			if (!gate) return null;
+			const started = await Promise.race([gate.startedPromise.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))]);
+			return started && gate === TG_HEALTH_LOG_GATE ? gate.range : null;
+		});
+		await p.exposeFunction('__releaseHeldTgHealthLog', () => {
+			const gate = TG_HEALTH_LOG_GATE;
+			if (!gate) return false;
+			TG_HEALTH_LOG_GATE = null;
+			gate.releaseResolve();
+			return true;
+		});
+		await p.exposeFunction('__getHeldTgHealthLog', () => TG_HEALTH_LOG_GATE ? { range: TG_HEALTH_LOG_GATE.range, started: TG_HEALTH_LOG_GATE.started } : null);
 		await p.route('**/*', r => {
 			const u = new URL(r.request().url());
 			if (u.pathname === '/page') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="http://t.local/c.css"></head><body><div id=m></div></body></html>' });
@@ -392,27 +428,43 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					const d = window.__mod._state.tgHealthRpcDiag || {};
 					return d.busy === false && !d.queued && d.range === '1h';
 				}, null, { timeout: 5000 });
-				/* Keep the first range RPC pending long enough for both Playwright clicks
-				 * to complete even on a slow CI runner; the second selection must be queued. */
-				await p.evaluate(() => window.__setTgHealthLogDelay(2000));
+				/*
+				 * Hold the exact 24h RPC, select 7d while it is still active, and
+				 * inspect the live queue before releasing the request. This removes
+				 * timing guesses and proves which side of the queue loses the range.
+				 */
 				const beforeRanges = (await p.evaluate(() => window.__getTgHealthLogRanges())).length;
+				const gateCreated = await p.evaluate(() => window.__holdNextTgHealthLog());
+				if (!gateCreated) bad(vn + ': не удалось создать управляемую блокировку health-log');
 				await p.click('.nfm-tg-range button:has-text("24 часа")');
+				const heldRange = await p.evaluate(() => window.__waitForHeldTgHealthLog());
+				if (heldRange !== '24h') bad(vn + ': управляемая блокировка захватила не запрос 24h: ' + heldRange);
+				if (heldRange === '24h') {
+					await p.click('.nfm-tg-range button:has-text("7 дней")');
+					await p.waitForFunction(() => {
+						const active = document.querySelector('.nfm-tg-range button.is-active');
+						return active && active.textContent.includes('7 дней');
+					}, null, { timeout: 3000 }).catch(() => {});
+					await p.waitForFunction(() => {
+						const d = window.__mod._state.tgHealthRpcDiag || {};
+						return d.queued === true && d.pendingRange === '7d';
+					}, null, { timeout: 3000 }).catch(() => {});
+					const queuedState = await p.evaluate(() => ({
+						selectedRange: window.__mod._state.tgRange,
+						diag: Object.assign({}, window.__mod._state.tgHealthRpcDiag || {}),
+						held: window.__getHeldTgHealthLog()
+					}));
+					if (queuedState.selectedRange !== '7d' || !queuedState.diag.queued || queuedState.diag.pendingRange !== '7d')
+						bad(vn + ': выбор 7d не попал в очередь до завершения 24h RPC: ' + JSON.stringify(queuedState));
+				}
+				await p.evaluate(() => window.__releaseHeldTgHealthLog());
 				await p.waitForFunction(async (baseline) => {
 					const ranges = await window.__getTgHealthLogRanges();
-					return ranges.length > baseline && ranges[ranges.length - 1] === '24h';
-				}, beforeRanges, { timeout: 3000 });
-				await p.click('.nfm-tg-range button:has-text("7 дней")');
-				await p.waitForFunction(() => {
-					const active = document.querySelector('.nfm-tg-range button.is-active');
-					return active && active.textContent.includes('7 дней');
-				}, null, { timeout: 3000 });
-				await p.waitForFunction(async () => {
-					const r = await window.__getTgHealthLogRanges();
-					return r.length >= 3 && r[r.length - 2] === '24h' && r[r.length - 1] === '7d';
-				}, null, { timeout: 5000 }).catch(() => {});
+					return ranges.length >= baseline + 2 && ranges.slice(-2).join(',') === '24h,7d';
+				}, beforeRanges, { timeout: 8000 }).catch(() => {});
 				const rangesAfterQueue = await p.evaluate(() => window.__getTgHealthLogRanges());
 				if (rangesAfterQueue.length < beforeRanges + 2 || rangesAfterQueue.slice(-2).join(',') !== '24h,7d')
-					bad(vn + ': переключение периода во время загрузки потеряло последний запрос: ' + rangesAfterQueue.slice(-4).join(','));
+					bad(vn + ': очередь не отправила последний запрос после освобождения 24h: ' + rangesAfterQueue.slice(-6).join(','));
 				await p.waitForFunction(() => {
 					const svg = document.querySelector('.nfm-tg-health-api .nfm-tg-line');
 					return svg && svg.getAttribute('data-range') === '7d' && Number(svg.getAttribute('data-sample-count')) === 583;
