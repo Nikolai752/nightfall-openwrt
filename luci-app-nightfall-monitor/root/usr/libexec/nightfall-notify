@@ -164,6 +164,7 @@ api() {  # учёт нагрузки: источник (NF_SRC), метод и �
 	printf '%s\n' "$_ao"
 	case "$_ao" in *'"ok":true'*) _aok=1 ;; *) _aok=0 ;; esac
 	_as=$(printf '%s' "${NF_SRC:-notify}" | tr -cd 'A-Za-z0-9_'); _am=$(printf '%s' "$_am" | tr -cd 'A-Za-z0-9_')
+	_calls_was_locked=${NF_TG_STORE_LOCK_HELD:-0}
 	if [ -n "$_am" ] && tg_store_lock; then
 		_tgdata=$(tg_store_dir 2>/dev/null)
 		if [ -n "$_tgdata" ]; then
@@ -176,7 +177,7 @@ api() {  # учёт нагрузки: источник (NF_SRC), метод и �
 				[ -z "$_calls_tmp" ] || { tail -n 3000 "$CALLS_LOG" > "$_calls_tmp" 2>/dev/null && mv "$_calls_tmp" "$CALLS_LOG" || rm -f "$_calls_tmp"; }
 			fi
 		fi
-		tg_store_unlock
+		[ "$_calls_was_locked" = 1 ] || tg_store_unlock
 	fi
 	return $_arc
 }
