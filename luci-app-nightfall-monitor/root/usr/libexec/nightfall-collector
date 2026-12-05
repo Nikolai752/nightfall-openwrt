@@ -26,7 +26,8 @@ PING_TARGET=1.1.1.1; PING_TARGET2=77.88.8.8
 PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
-tg_store_dir() { [ -x "$TG_STORE" ] && "$TG_STORE" 2>/dev/null || echo "$DIR"; }
+TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
 KNOWN=${NF_KNOWN:-/etc/nightfall-known.list}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 DNSLOG=${NF_DNSLOG:-/tmp/nightfall-dns.log}
@@ -908,18 +909,21 @@ ptot=""; pidl=""; prx=""; ptx=""; pts=""; tick=0; loops=0
 # Фоновая проверка Bot API (getMe) раз в 5 минут, при сбое — раз в минуту: график задержки и учёт простоя работают и пока LuCI закрыт.
 # Всё в фоне и не чаще одной проверки одновременно: сбой сети не тормозит сборщик. Отключается TG_PROBE=0.
 tg_probe_point() {
-	TGDATA=$(tg_store_dir)
 	[ "$TG" = 1 ] && [ "$TG_PROBE" != 0 ] && [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] && [ -x "$NOTIFY" ] || return 0
+	tg_store_lock || return 0
+	TGDATA=$(tg_store_dir)
+	[ -n "$TGDATA" ] || TGDATA=$DIR
 	base=${NF_TG_PROBE_IV:-300}; iv=$base
 	[ -n "$tg_probe_last" ] || { tg_probe_last=$((now - base)); [ "$base" -le 60 ] || tg_probe_last=$((tg_probe_last + 60)); }   # первая проверка через минуту после запуска, когда сеть уже готова
 	[ -s "$TGDATA/tg.outage" ] && [ "$base" -gt 60 ] && iv=60
-	[ $((now - tg_probe_last)) -ge "$iv" ] || return 0
+	[ $((now - tg_probe_last)) -ge "$iv" ] || { tg_store_unlock; return 0; }
 	tg_probe_last=$now
 	pp=$(cat "$DIR/tg.probe.pid" 2>/dev/null)
-	case "$pp" in ''|*[!0-9]*) ;; *) kill -0 "$pp" 2>/dev/null && return 0 ;; esac
+	case "$pp" in ''|*[!0-9]*) ;; *) if kill -0 "$pp" 2>/dev/null; then tg_store_unlock; return 0; fi ;; esac
 	"$NOTIFY" health >/dev/null 2>&1 &
-	echo "$now" > "$TGDATA/tg.probe.last" 2>/dev/null
 	echo $! > "$DIR/tg.probe.pid"
+	tg_store_replace tg.probe.last "$now" || :
+	tg_store_unlock
 }
 
 while :; do
