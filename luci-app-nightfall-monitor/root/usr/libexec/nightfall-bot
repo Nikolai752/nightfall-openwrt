@@ -7,7 +7,8 @@
 # Получение команд: длинный опрос getUpdates (запросы идут туда же, куда и уведомления: прокси или интерфейс VPN).
 # Для тестов: NF_DIR, NF_PROC, NF_LEASES, NF_NOTIFY, NF_ONCE=1 (обработать один ответ и выйти), NF_NOSLEEP.
 DIR=${NF_DIR:-/tmp/nightfall}
-TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
+TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
+NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
 TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 [ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
 PROC=${NF_PROC:-/proc}
