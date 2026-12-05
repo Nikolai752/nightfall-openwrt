@@ -2,16 +2,35 @@
 # Test all Telegram history files across USB loss, fallback, reconnect and read-only mounts.
 set -eu
 STORE=${STORE:-luci-app-nightfall-monitor/root/usr/libexec/nightfall-tg-data-dir}
+STORE=$(cd "$(dirname "$STORE")" && pwd)/$(basename "$STORE")
+STORE_LIB=${STORE_LIB:-$(dirname "$STORE")/nightfall-tg-store-lib}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/fallback" "$T/usb"
+LOCK="$T/tg-store.lock"
 
-run_store() {
+run_env() {
 	env -i PATH="$PATH" \
 		NF_TG_FALLBACK_DIR="$T/fallback" \
 		NF_TG_MOUNTS="$T/mounts" \
 		NF_TG_TEST_MOUNT_ROOT="$T" \
-		"$STORE"
+		NF_TG_STORE_BIN="$STORE" \
+		NF_TG_STORE_LIB="$STORE_LIB" \
+		NF_TG_STORE_LOCK="$LOCK" \
+		"$@"
+}
+run_store() { run_env "$STORE"; }
+run_append() {
+	run_env sh -c '. "$NF_TG_STORE_LIB"; tg_store_append "$1" "$2"' sh "$1" "$2"
+}
+run_replace() {
+	run_env sh -c '. "$NF_TG_STORE_LIB"; tg_store_replace "$1" "$2"' sh "$1" "$2"
+}
+run_append_marked() {
+	run_env sh -c '. "$NF_TG_STORE_LIB"; : > "$3"; tg_store_append "$1" "$2"' sh "$1" "$2" "$3"
+}
+run_replace_marked() {
+	run_env sh -c '. "$NF_TG_STORE_LIB"; : > "$3"; tg_store_replace "$1" "$2"' sh "$1" "$2" "$3"
 }
 assert_row() {
 	file=$1
@@ -118,4 +137,64 @@ assert_count "$USB/tg.calls" '102 notify getMe 1' 1
 assert_count "$USB/tg.calls" '202 notify getUpdates 1' 1
 assert_count "$USB/tg.calls" '202 notify sendMessage 0' 1
 
-echo "Telegram storage: all five files, USB fallback, read-only mount, reconnect and deduplication OK"
+# Concurrent regression: hold migration after the fallback snapshot was merged,
+# then start writers for all five files before the active path is switched.
+printf '%s\\n' "device $T/usb ext4 ro,relatime 0 0" > "$T/mounts"
+D=$(run_store)
+[ "$D" = "$T/fallback" ] || { echo "concurrency setup did not switch to fallback: $D"; exit 1; }
+run_append tg.health '500 1 500 10 20 30 40'
+run_append bot.health '501 0'
+run_append tg.calls '502 notify concurrentSeed 1'
+run_replace tg.outage '503 0 concurrent-outage'
+run_replace tg.probe.last '504'
+
+printf '%s\\n' "device $T/usb ext4 rw,relatime 0 0" > "$T/mounts"
+READY="$T/migration-ready"
+env -i PATH="$PATH" \\
+	NF_TG_FALLBACK_DIR="$T/fallback" \\
+	NF_TG_MOUNTS="$T/mounts" \\
+	NF_TG_TEST_MOUNT_ROOT="$T" \\
+	NF_TG_STORE_BIN="$STORE" \\
+	NF_TG_STORE_LIB="$STORE_LIB" \\
+	NF_TG_STORE_LOCK="$LOCK" \\
+	NF_TG_TEST_MERGE_READY="$READY" \\
+	NF_TG_TEST_MIGRATION_PAUSE=2 \\
+	"$STORE" >/dev/null &
+MIGRATOR=$!
+wait_ready=0
+while [ ! -e "$READY" ] && [ "$wait_ready" -lt 100 ]; do sleep 0.02; wait_ready=$((wait_ready + 1)); done
+[ -e "$READY" ] || { echo "migration did not reach deterministic merge checkpoint"; kill "$MIGRATOR" 2>/dev/null || true; exit 1; }
+
+run_append_marked tg.health '510 1 510 11 21 31 41' "$T/writer-health.started" &
+W1=$!
+run_append_marked bot.health '511 1' "$T/writer-bot.started" &
+W2=$!
+run_append_marked tg.calls '512 notify concurrentWrite 1' "$T/writer-calls.started" &
+W3=$!
+run_replace_marked tg.outage '513 514 concurrent-recovered' "$T/writer-outage.started" &
+W4=$!
+run_replace_marked tg.probe.last '515' "$T/writer-probe.started" &
+W5=$!
+for marker in "$T/writer-health.started" "$T/writer-bot.started" "$T/writer-calls.started" "$T/writer-outage.started" "$T/writer-probe.started"; do
+	wait_ready=0
+	while [ ! -e "$marker" ] && [ "$wait_ready" -lt 100 ]; do sleep 0.01; wait_ready=$((wait_ready + 1)); done
+	[ -e "$marker" ] || { echo "concurrent writer did not reach lock: $marker"; exit 1; }
+done
+wait "$MIGRATOR"
+wait "$W1"; wait "$W2"; wait "$W3"; wait "$W4"; wait "$W5"
+assert_row "$USB/tg.health" '500 1 500 10 20 30 40'
+assert_row "$USB/tg.health" '510 1 510 11 21 31 41'
+assert_row "$USB/bot.health" '501 0'
+assert_row "$USB/bot.health" '511 1'
+assert_row "$USB/tg.calls" '502 notify concurrentSeed 1'
+assert_row "$USB/tg.calls" '512 notify concurrentWrite 1'
+assert_row "$USB/tg.outage" '513 514 concurrent-recovered'
+[ "$(wc -l < "$USB/tg.outage" | tr -d ' ')" = 1 ] || { echo "concurrent outage state is not a single atomic value"; exit 1; }
+assert_row "$USB/tg.probe.last" '515'
+[ "$(wc -l < "$USB/tg.probe.last" | tr -d ' ')" = 1 ] || { echo "concurrent probe state is not a single atomic value"; exit 1; }
+if grep -Fqx '510 1 510 11 21 31 41' "$T/fallback/tg.health" 2>/dev/null; then
+	echo "concurrent API sample was written to stale fallback after migration"
+	exit 1
+fi
+
+echo "Telegram storage: all five files, sequential reconnect, concurrent migration/write lock and atomic state replacement OK"
