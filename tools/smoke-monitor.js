@@ -358,6 +358,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						heroBot: [ ...document.querySelectorAll('.nfm-tg-hero-route') ].map(e => e.textContent).join('|'),
 						hasNull: /(^|\s)null(\s|$)|undefined|NaN/.test(txt),
 						detailChart: !!q('.nfm-tg-detail .nfm-tg-line path'),
+						botAvailabilityHistory: ((q('.nfm-tg-history') || {}).textContent || ''),
 						legacyHealthNodes: [ 'tgRouteApiHealth', 'tgRouteBotHealth', 'tgRouteHealth' ]
 							.filter(id => !!document.getElementById(id)).join(',')
 					};
