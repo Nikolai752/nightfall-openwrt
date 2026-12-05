@@ -2,6 +2,14 @@
 # Select persistent USB storage for Telegram history; use /tmp when it is absent.
 ROOT=${NF_TG_FALLBACK_DIR:-${NF_DIR:-/tmp/nightfall}}
 [ -n "$NF_TG_DATA_DIR" ] && { printf '%s\n' "$NF_TG_DATA_DIR"; exit 0; }
+TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
+_TG_STORE_OWN_LOCK=0
+if [ "${NF_TG_STORE_LOCKED:-0}" != 1 ]; then
+	tg_store_lock || exit 1
+	_TG_STORE_OWN_LOCK=1
+fi
+trap '[ "$_TG_STORE_OWN_LOCK" = 1 ] && tg_store_unlock' EXIT
 # Tests and callers with an explicit data directory must remain isolated.
 [ -n "$NF_DIR" ] && { printf '%s\n' "$ROOT"; exit 0; }
 mkdir -p "$ROOT" 2>/dev/null
