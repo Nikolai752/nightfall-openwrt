@@ -9,7 +9,7 @@
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DIR=${NF_DIR:-/tmp/nightfall}
 TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
-TG_STORE_LIB=${NF_TG_STORE_LIB:-/usr/libexec/nightfall-tg-store-lib}
+TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 [ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
 TGDATA=${NF_TG_DATA_DIR:-$(tg_store_dir 2>/dev/null)}
 [ -n "$TGDATA" ] || TGDATA=$DIR
