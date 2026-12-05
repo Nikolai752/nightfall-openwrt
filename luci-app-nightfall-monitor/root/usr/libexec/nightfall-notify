@@ -308,14 +308,19 @@ health)     # проверка доступности Bot API через тек�
 	fi
 	[ -n "$TOKEN" ] || fail "не указан токен бота"
 	mkdir -p "$DIR" 2>/dev/null
+	tg_store_lock || fail "не удалось получить блокировку истории Telegram"
+	TGDATA=$(tg_store_dir 2>/dev/null); [ -n "$TGDATA" ] || TGDATA=$DIR
+	HEALTH_LOG="$TGDATA/tg.health"
 	now=$(date +%s)
 	last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null)
 	lt=$(printf '%s' "$last" | awk '{print $1}')
 	case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
-	if [ "$2" != force ] && [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then   # несколько открытых вкладок не должны дёргать API чаще раза в 10 секунд
+	if [ "$2" != force ] && [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then
 		printf '%s\n' "$last" | awk -v n="$now" 'function v(x) { return (x == "" ? -1 : x + 0) } { printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"parts\":[%d,%d,%d,%d],\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, v($4), v($5), v($6), v($7), $1 }'
+		tg_store_unlock
 		exit 0
 	fi
+	tg_store_unlock
 	TG_HEALTH=1; NF_TMO=8; NF_SRC=health; export NF_TMO NF_SRC
 	RESP=$(api getMe -w '\n@@NF_T=%{time_total} %{time_namelookup} %{time_connect} %{time_appconnect} %{time_starttransfer}')
 	TL=$(printf '%s' "$RESP" | sed -n 's/.*@@NF_T=\([0-9. ]*\).*/\1/p' | tail -n 1)
@@ -334,13 +339,18 @@ health)     # проверка доступности Bot API через тек�
 			print total, dns, connect, tls, wait
 		}')
 	ms=$1; pdns=$2; pcon=$3; ptls=$4; pwait=$5
+	tg_store_lock || fail "не удалось получить блокировку истории Telegram"
+	TGDATA=$(tg_store_dir 2>/dev/null); [ -n "$TGDATA" ] || TGDATA=$DIR
+	HEALTH_LOG="$TGDATA/tg.health"
 	printf '%s %s %s %s %s %s %s\n' "$now" "$ok" "$ms" "$pdns" "$pcon" "$ptls" "$pwait" >> "$HEALTH_LOG"
-	# Храним до 7 суток; чистим только когда первая строка устарела или достигнут предел.
+	# Keep the seven-day retention trim under the same lock as append.
 	first_ts=$(head -n 1 "$HEALTH_LOG" 2>/dev/null | awk '{print $1}'); case "$first_ts" in ''|*[!0-9]*) first_ts=0 ;; esac
 	line_count=$(wc -l < "$HEALTH_LOG" 2>/dev/null | tr -d ' ')
-	if [ "${line_count:-0}" -gt 25000 ] 2>/dev/null || { [ "$first_ts" -gt 0 ] && [ "$first_ts" -le $((now - 604800)) ]; }; then
-		awk -v n="$now" '$1 > n - 604800' "$HEALTH_LOG" | tail -n 24000 > "$HEALTH_LOG.t" 2>/dev/null && mv "$HEALTH_LOG.t" "$HEALTH_LOG"
+	if [ "\${line_count:-0}" -gt 25000 ] 2>/dev/null || { [ "$first_ts" -gt 0 ] && [ "$first_ts" -le $((now - 604800)) ]; }; then
+		_health_tmp=$(mktemp "$TGDATA/.tg.health.XXXXXX" 2>/dev/null)
+		[ -z "$_health_tmp" ] || { awk -v n="$now" '$1 > n - 604800' "$HEALTH_LOG" | tail -n 24000 > "$_health_tmp" 2>/dev/null && mv "$_health_tmp" "$HEALTH_LOG" || rm -f "$_health_tmp"; }
 	fi
+	tg_store_unlock
 	if [ "$ok" = 1 ]; then
 		bn=$(printf '%s' "$BODY" | sed -n 's/.*"username":"\([^"]*\)".*/\1/p' | head -n 1)
 		tg_outage 1
@@ -352,6 +362,10 @@ health)     # проверка доступности Bot API через тек�
 		printf '{"ok":true,"api":false,"ms":%s,"parts":[%s,%s,%s,%s],"error":"%s","ts":%s}\n' "$ms" "$pdns" "$pcon" "$ptls" "$pwait" "$(json_escape "$em")" "$now"
 	fi ;;
 health-log) # health-log [1h|24h|7d]: история графиков, бот остаётся в 24-часовой сводке
+	tg_store_lock || fail "не удалось получить блокировку истории Telegram"
+	TGDATA=$(tg_store_dir 2>/dev/null); [ -n "$TGDATA" ] || TGDATA=$DIR
+	HEALTH_LOG="$TGDATA/tg.health"; BOT_HEALTH="$TGDATA/bot.health"
+	CALLS_LOG="$TGDATA/tg.calls"; OUTAGE="$TGDATA/tg.outage"
 	now=$(date +%s)
 	period=$2
 	case "$period" in 1h) window=3600 ;; 7d) window=604800 ;; *) period=24h; window=86400 ;; esac
@@ -406,6 +420,7 @@ health-log) # health-log [1h|24h|7d]: история графиков, бот о
 	interval=300; [ "$outage_start" -gt 0 ] 2>/dev/null && [ "$outage_end" = 0 ] && interval=60
 	probe_next=0; [ "$probe_last" -gt 0 ] && probe_next=$((probe_last + interval))
 	api_last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null | awk '{print $1}'); case "$api_last" in ''|*[!0-9]*) api_last=0 ;; esac
+	tg_store_unlock
 	printf '{"ok":true,"now":%s,"range":"%s","probe":{"enabled":%s,"last":%s,"next":%s,"interval":%s},"api_last":%s,"bot":{"buckets":[%s],"events":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"stat":%s,"outage":%s,"api":[%s],"calls":[%s]}\n' "$now" "$period" "$enabled" "$probe_last" "$probe_next" "$interval" "$api_last" "$buckets" "$bot_events" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$stat" "$outage_j" "$api_j" "$calls" ;;
 chatid)
 	[ -n "$TOKEN" ] || fail "не указан токен бота"
