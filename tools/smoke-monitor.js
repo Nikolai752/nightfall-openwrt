@@ -69,7 +69,7 @@ const EXEC = async (cmd, args) => {
 			});
 			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
 				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
-				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, range: args[1] || '24h', api, outage: [ 0, 0 ],
+				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, api_last: NOW - 12, range: args[1] || '24h', api, outage: [ 0, 0 ],
 				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
 		}
 		return '{"ok":true}';
@@ -369,7 +369,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					bad(vn + ': история через LuCI RPC должна отрисовать все 583 точки 24h: ' + JSON.stringify(mon));
 				if (mon.calls < 4 || !mon.callText) bad(vn + ': не показан учёт вызовов API по методам: ' + JSON.stringify(mon));
 				if (!mon.schedule.includes('Следующий фоновый опрос примерно через')) bad(vn + ': не показано расписание следующей фоновой проверки Telegram API: ' + mon.schedule);
-				if (!mon.schedule.includes('записей API: 583')) bad(vn + ': диагностика RPC не подтвердила приём всех 583 записей: ' + mon.schedule);
+				if (!mon.schedule.includes('Последняя проверка API:')) bad(vn + ': расписание не показывает время последней проверки API: ' + mon.schedule);
 				if (!/Онлайн/.test(mon.heroBot)) bad(vn + ': плашка бота должна показывать «Онлайн»: ' + mon.heroBot);
 				if (mon.hasNull) bad(vn + ': во вкладке TG Bot виден текст null/undefined/NaN');
 				if (!mon.detailChart) bad(vn + ': в панели активного выхода нет графика пинга и стабильности');
@@ -402,8 +402,11 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const sevenDays = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
 				if (Number(sevenDays) !== 583)
 					bad(vn + ': период 7 дней должен отобразить все 583 точки: ' + sevenDays);
-				const routeActions = await p.locator('.nfm-tg-route-actions button').count();
-				if (routeActions !== 3) bad(vn + ': в панели маршрута должны быть три действия — обновить, проверить, применить');
+				const routeActionButtons = p.locator('.nfm-tg-route-actions button');
+				const routeActions = await routeActionButtons.count();
+				const routeActionLabels = await routeActionButtons.allTextContents();
+				if (routeActions !== 4 || !routeActionLabels.some(x => x.includes('Обновить выходы')) || !routeActionLabels.some(x => x.includes('Проверить выбранный выход')) || !routeActionLabels.some(x => x.includes('Проверить все выходы')) || !routeActionLabels.some(x => x.includes('Применить выбранный выход')))
+					bad(vn + ': панель маршрута должна содержать обновление, проверку выбранного выхода, матрицу всех выходов и применение: ' + JSON.stringify(routeActionLabels));
 				let selectedRoute = await outputList.locator('.nfm-tg-output-choice[aria-pressed="true"]').getAttribute('data-output');
 				if (selectedRoute !== 'steer:zm_vpn2') bad(vn + ': TG Bot должен показывать активный steer:zm_vpn2, получено: ' + selectedRoute);
 				const outputRows = outputList.locator('.nfm-tg-output-choice');
