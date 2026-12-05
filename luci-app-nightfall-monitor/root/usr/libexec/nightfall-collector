@@ -575,6 +575,7 @@ write_info() {
 		echo "journal_file=$JOURNAL_FILE"
 		echo "speed_hours=$SPEED_HOURS"
 		echo "wifi_hist=$WIFI_HIST"
+		echo "apps=$APPS"
 		echo "limits=temp>=$TEMP_WARN/$TEMP_CRIT, free RAM<$MEM_MIN_PCT%, flash>=$FLASH_MAX_PCT%, conntrack>=$CT_MAX_PCT%, CPU>=$CPU_MAX_PCT% $CPU_MINUTES min"
 	} > "$DIR/info.tmp" && mv "$DIR/info.tmp" "$DIR/info"
 }
