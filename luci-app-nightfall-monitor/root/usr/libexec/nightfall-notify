@@ -360,6 +360,19 @@ health-log) # health-log [1h|24h|7d]: история графиков, бот о
 	buckets=$(cat "$BOT_HEALTH" 2>/dev/null | awk -v n="$now" 'BEGIN { for (i = 0; i < 48; i++) { o[i] = 0; f[i] = 0 } }
 		$1 > n - 86400 { b = int(($1 - (n - 86400)) / 1800); if (b > 47) b = 47; if ($2 == 1) o[b]++; else f[b]++ }
 		END { for (i = 0; i < 48; i++) printf "%s[%d,%d]", (i ? "," : ""), o[i], f[i] }')
+	# Переходы состояния из реального журнала heartbeat: отдельные интервалы сбоев и восстановления.
+	bot_events=$(awk -v n="$now" 'function add(k,t,s,d) { ev[++cnt] = sprintf("{\\\"kind\\\":\\\"%s\\\",\\\"ts\\\":%d,\\\"start\\\":%d,\\\"duration\\\":%d}", k, t, s, d) }
+		NF >= 2 && $1 ~ /^[0-9]+$/ && $2 ~ /^[01]$/ {
+			if (!seen) { seen = 1; prev = $2; if ($2 == 0) start = $1; next }
+			if ($2 == 0 && prev == 1) start = $1
+			if ($2 == 1 && prev == 0 && start > 0) { if (start > n - 86400) add("recovered", $1, start, $1 - start); start = 0 }
+			prev = $2
+		}
+		END {
+			if (seen && prev == 0 && start > 0 && start > n - 86400) add("outage", n, start, n - start)
+			first = cnt > 8 ? cnt - 7 : 1
+			for (i = cnt; i >= first; i--) printf "%s%s", (i == cnt ? "" : ","), ev[i]
+		}' "$BOT_HEALTH" 2>/dev/null)
 	lastb=$(tail -n 1 "$BOT_HEALTH" 2>/dev/null | awk '{ printf "[%d,%d]", $1, $2 }')
 	[ -n "$lastb" ] || lastb='[0,0]'
 	bstart=$(cat "$DIR/bot.start" 2>/dev/null | tr -cd '0-9'); [ -n "$bstart" ] || bstart=0
@@ -373,7 +386,7 @@ health-log) # health-log [1h|24h|7d]: история графиков, бот о
 	interval=300; [ "$outage_start" -gt 0 ] 2>/dev/null && [ "$outage_end" = 0 ] && interval=60
 	probe_next=0; [ "$probe_last" -gt 0 ] && probe_next=$((probe_last + interval))
 	api_last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null | awk '{print $1}'); case "$api_last" in ''|*[!0-9]*) api_last=0 ;; esac
-	printf '{"ok":true,"now":%s,"range":"%s","probe":{"enabled":%s,"last":%s,"next":%s,"interval":%s},"api_last":%s,"bot":{"buckets":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"stat":%s,"outage":%s,"api":[%s],"calls":[%s]}\n' "$now" "$period" "$enabled" "$probe_last" "$probe_next" "$interval" "$api_last" "$buckets" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$stat" "$outage_j" "$api_j" "$calls" ;;
+	printf '{"ok":true,"now":%s,"range":"%s","probe":{"enabled":%s,"last":%s,"next":%s,"interval":%s},"api_last":%s,"bot":{"buckets":[%s],"events":[%s],"last":%s,"start":%s,"err":{"ts":%s,"text":"%s"}},"stat":%s,"outage":%s,"api":[%s],"calls":[%s]}\n' "$now" "$period" "$enabled" "$probe_last" "$probe_next" "$interval" "$api_last" "$buckets" "$bot_events" "$lastb" "$bstart" "$et" "$(json_escape "$etxt")" "$stat" "$outage_j" "$api_j" "$calls" ;;
 chatid)
 	[ -n "$TOKEN" ] || fail "не указан токен бота"
 	RESP=$(api getUpdates)
