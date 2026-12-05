@@ -1,3 +1,20 @@
+## v1.30.14 · Исправление статистики по приложениям
+
+- [Исправлено] **Загрузка истории приложений**: большая история трафика теперь запрашивается через прямое выполнение LuCI с разбором JSON, поэтому карточка продолжает показывать статистику по мере роста истории.
+- [Тесты] Добавлены регрессионные проверки прямого JSON-вызова и обновлена заглушка браузерного smoke-теста.
+
+### English
+## v1.30.14 · Application traffic statistics fix
+
+- [Fixed] **Application history loading**: large application-traffic histories are now fetched through LuCI direct execution with JSON decoding, so the card continues to display statistics as history grows.
+- [Tests] Added regression checks for the direct JSON path and updated the browser smoke-test mock.
+
+### 中文
+## v1.30.14 · 应用流量统计修复
+
+- [修复] **应用历史记录加载**：通过 LuCI 直接执行并解析 JSON 来获取较大的应用流量历史，避免历史数据增长后统计卡片无法显示。
+- [测试] 增加直接 JSON 请求路径的回归检查，并更新浏览器 smoke 测试模拟。
+
 ## v1.30.13 · Мониторинг Telegram, VPN-выходы и история
 
 - [Исправлено] **Разбивка задержки Telegram API**: неполные этапы curl больше не скрывают весь блок; показываются доступные измерения, а средние считаются только по полным успешным пробам.

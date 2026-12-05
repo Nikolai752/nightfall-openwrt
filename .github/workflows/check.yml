@@ -31,7 +31,7 @@ jobs:
         run: sh tests/test-nightfall-tg-provision.sh
 
       - name: Проверка многоязычного CHANGELOG для релиза
-        run: sh tools/check-release.sh v1.30.13
+        run: sh tools/check-release.sh v1.30.14
 
       # Functional tests run against isolated temporary roots; no router or Telegram account required.
       - name: Проверка службы и скриптов мониторинга
