@@ -2623,14 +2623,14 @@ return view.extend({
 .nfm-tg-history-head>b{font-size:12px;font-weight:750}
 .nfm-tg-history-head>small,.nfm-tg-history-foot{font-size:10px;color:var(--nfm-dim)}
 .nfm-tg-event-list{display:grid;gap:5px}
-.nfm-tg-event-row{display:grid;grid-template-columns:48px minmax(90px,.8fr) minmax(70px,.55fr) minmax(0,1.5fr);gap:8px;align-items:center;padding:7px 8px;border-radius:9px;background:color-mix(in srgb,var(--nfm-card) 76%,transparent);font-size:11px;min-width:0}
+.nfm-tg-event-row{display:grid;grid-template-columns:94px minmax(125px,1fr) minmax(60px,.5fr) minmax(0,1.5fr);gap:8px;align-items:center;padding:7px 8px;border-radius:9px;background:color-mix(in srgb,var(--nfm-card) 76%,transparent);font-size:11px;min-width:0}
 .nfm-tg-event-row time{font-variant-numeric:tabular-nums;color:var(--nfm-dim)}
 .nfm-tg-event-status{font-weight:700;color:#e05252}
 .nfm-tg-event-row.is-recovered .nfm-tg-event-status{color:var(--tg-green)}
 .nfm-tg-event-row>b{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .nfm-tg-event-row>small{font-size:10px;color:var(--nfm-dim);overflow-wrap:anywhere}
 .nfm-tg-history-foot{padding-top:2px}
-@media(max-width:720px){.nfm-tg-event-row{grid-template-columns:42px minmax(0,1fr) auto}.nfm-tg-event-row>small{grid-column:2/-1}}
+@media(max-width:720px){.nfm-tg-event-row{grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto}.nfm-tg-event-row>small{grid-column:2/-1}}
 .nfm-tg-vpn-pane{container-type:inline-size}
 .nfm-tg-vpn-split{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 @container (min-width:500px){.nfm-tg-vpn-split{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
@@ -3005,15 +3005,26 @@ return view.extend({
 
 		function tgTile(label, value, cls) { return E('div', { class: 'nfm-tg-tile' + (cls ? ' ' + cls : '') }, [ E('small', {}, label), E('b', {}, value) ]); }
 
+		function tgAvailabilityDuration(seconds) {
+			seconds = Math.max(0, Math.floor(Number(seconds) || 0));
+			if (seconds < 60) return _('%d с').format(seconds);
+			const minutes = Math.floor(seconds / 60), rest = seconds % 60;
+			if (minutes < 60) return rest ? _('%d мин %d с').format(minutes, rest) : _('%d мин').format(minutes);
+			const hours = Math.floor(minutes / 60), mins = minutes % 60;
+			return mins ? _('%d ч %d мин').format(hours, mins) : _('%d ч').format(hours);
+		}
+
 		function tgAvailabilityHistory(events, failures) {
 			const rows = Array.isArray(events) ? events : [];
 			const body = rows.length ? rows.map(item => {
 				const recovered = item.kind === 'recovered';
+				const start = Number(item.start) || Number(item.ts) || 0;
+				const end = Number(item.ts) || start;
 				return E('div', { class: 'nfm-tg-event-row ' + (recovered ? 'is-recovered' : 'is-outage') }, [
-					E('time', {}, tgClock(item.ts)),
-					E('span', { class: 'nfm-tg-event-status' }, recovered ? _('Восстановлено') : _('Сбой сейчас')),
-					E('b', {}, fmtUptime(Math.max(0, Number(item.duration) || 0))),
-					E('small', {}, recovered ? _('Опросы Telegram снова выполняются') : _('Нет успешных ответов от Telegram'))
+					E('time', {}, recovered ? tgClock(start) + ' – ' + tgClock(end) : tgClock(start)),
+					E('span', { class: 'nfm-tg-event-status' }, recovered ? _('Сбой → восстановлено') : _('Сбой продолжается')),
+					E('b', {}, tgAvailabilityDuration(item.duration)),
+					E('small', {}, recovered ? _('Связь восстановлена, опросы Telegram продолжаются') : _('Нет успешных ответов от Telegram; интервал ещё открыт'))
 				]);
 			}) : [ E('div', { class: 'nfm-tg-chart-empty' }, failures ? _('Сбои за период были, но интервалы недоступности нельзя восстановить по сохранённым данным.') : _('За последние 24 часа сбоев не зафиксировано.')) ];
 			return E('section', { class: 'nfm-tg-history' }, [
@@ -3022,7 +3033,7 @@ return view.extend({
 					E('small', {}, _('Последние события · 24 часа'))
 				]),
 				E('div', { class: 'nfm-tg-event-list' }, body),
-				E('div', { class: 'nfm-tg-history-foot' }, _('События рассчитаны по журналу heartbeat бота.'))
+				E('div', { class: 'nfm-tg-history-foot' }, _('Время и длительность рассчитаны по фактическим отметкам bot.health.'))
 			]);
 		}
 		function tgHealthState() {
