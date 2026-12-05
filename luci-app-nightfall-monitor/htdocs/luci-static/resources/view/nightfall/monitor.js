@@ -2031,7 +2031,7 @@ return view.extend({
 		]);
 		const tgSettingsMsg = E('div', { class: 'nfm-tg-state' }, '');
 		/* ---- Доступность бота и качество связи с Telegram API ---- */
-		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigGeneration = 0, tgConfigAttemptAt = 0, tgHealthActivePromise = null, tgHealthActiveRange = '', tgHealthActiveForce = false, tgHealthPending = false, tgHealthPendingForce = false;
+		let tgHealthBusy = false, tgDetailKey = '', tgHealthLogAt = 0, tgHealthError = '', tgHealthRequest = 0, tgConfigRequest = null, tgConfigGeneration = 0, tgConfigAttemptAt = 0, tgHealthActivePromise = null, tgHealthActiveRange = '', tgHealthActiveForce = false, tgHealthPending = false, tgHealthPendingForce = false, tgHealthPendingRange = '';
 		S.tgHealthSamples = S.tgHealthSamples || [];
 		const tgHeroBotValue = E('b', {}, _('Проверяю…'));
 		const tgHeroBotMeta = E('small', {}, _('Читаю пульс бота'));
@@ -3189,7 +3189,7 @@ return view.extend({
 			tgConfigRequest = request;
 			return request;
 		}
-		function loadTgHealth(force, periodOnly) {
+		function loadTgHealth(force, periodOnly, rangeOverride) {
 			if (tgHealthBusy) {
 				/*
 				 * A busy flag without an active promise is an orphaned lock: the previous
@@ -3202,6 +3202,7 @@ return view.extend({
 					tgHealthActiveForce = false;
 					tgHealthPending = false;
 					tgHealthPendingForce = false;
+					tgHealthPendingRange = '';
 					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
 						phase: 'history-orphan-recovered',
 						orphanedBusy: true,
@@ -3209,10 +3210,12 @@ return view.extend({
 					});
 				} else {
 					/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
-					const requested = S.tgRange || '24h';
+					const requested = rangeOverride || S.tgRange || '24h';
 					const alreadyCovered = requested === tgHealthActiveRange && (!force || tgHealthActiveForce);
 					if (!alreadyCovered && (periodOnly || force)) {
 						tgHealthPending = true;
+						/* Keep the latest selected range, not just a boolean rerun flag. */
+						tgHealthPendingRange = requested;
 						tgHealthPendingForce = tgHealthPendingForce || !!force;
 					}
 					return tgHealthActivePromise;
@@ -3220,13 +3223,13 @@ return view.extend({
 			}
 			if (!force && document.hidden) return Promise.resolve();
 			if (!(S.cfg && S.cfg.values))
-				return ensureTgConfig(force).then(config => config ? loadTgHealth(true, periodOnly) : undefined);
+				return ensureTgConfig(force).then(config => config ? loadTgHealth(true, periodOnly, rangeOverride) : undefined);
 			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 300000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 60000;
 			if (!doProbe && !doLog) return Promise.resolve();
 			if (doProbe) S.tgHealthAt = now;
 			if (doLog) S.tgHealthLogAt = now;
 			tgHealthBusy = true;
-			const requestId = ++tgHealthRequest, requestedRange = S.tgRange || '24h', on = cfgInputs.TG && cfgInputs.TG.checked;
+			const requestId = ++tgHealthRequest, requestedRange = rangeOverride || S.tgRange || '24h', on = cfgInputs.TG && cfgInputs.TG.checked;
 			tgHealthActiveRange = requestedRange;
 			tgHealthActiveForce = !!force;
 			if (force) { tgHealthError = ''; renderTgHealth(); }
@@ -3318,9 +3321,11 @@ return view.extend({
 				tgHealthActiveForce = false;
 				if (tgHealthPending) {
 					const rerunForce = tgHealthPendingForce;
+					const rerunRange = tgHealthPendingRange || S.tgRange || '24h';
 					tgHealthPending = false;
 					tgHealthPendingForce = false;
-					Promise.resolve().then(() => loadTgHealth(rerunForce, !rerunForce));
+					tgHealthPendingRange = '';
+					Promise.resolve().then(() => loadTgHealth(rerunForce, !rerunForce, rerunRange));
 				}
 			});
 			tgHealthActivePromise = request;
