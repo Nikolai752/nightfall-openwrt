@@ -2054,7 +2054,6 @@ return view.extend({
 			card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody, E('div', { class: 'nfm-tg-health-actions' }, [ tgHealthNowButton ]), tgHealthSchedule ]))
 		]);
 		const tgHealthHistoryBody = E('div', { class: 'nfm-tg-health-history-body' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Ожидаю историю доступности бота…')));
-		const tgHealthHistoryCard = card(_('История доступности'), tgHealthHistoryBody);
 		const tgDetail = E('div', { class: 'nfm-tg-detail' });
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });
 		const tgOutputSelection = E('div', { class: 'nfm-tg-output-selection' }, _('Выберите VPN-выход для проверки.'));
@@ -2625,7 +2624,11 @@ return view.extend({
 .nfm-tg-history-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .nfm-tg-history-head>b{font-size:12px;font-weight:750}
 .nfm-tg-history-head>small,.nfm-tg-history-foot{font-size:10px;color:var(--nfm-dim)}
-.nfm-tg-event-list{display:grid;gap:5px}
+.nfm-tg-event-list{display:grid;gap:5px;max-height:190px;overflow-y:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-width:thin;scrollbar-color:var(--nfm-dim) transparent}
+.nfm-tg-event-list::-webkit-scrollbar{width:6px}
+.nfm-tg-event-list::-webkit-scrollbar-track{background:transparent}
+.nfm-tg-event-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--nfm-dim) 55%,transparent);border-radius:6px}
+.nfm-tg-event-list::-webkit-scrollbar-thumb:hover{background:var(--nfm-dim)}
 .nfm-tg-event-row{display:grid;grid-template-columns:94px minmax(125px,1fr) minmax(60px,.5fr) minmax(0,1.5fr);gap:8px;align-items:center;padding:7px 8px;border-radius:9px;background:color-mix(in srgb,var(--nfm-card) 76%,transparent);font-size:11px;min-width:0}
 .nfm-tg-event-row time{font-variant-numeric:tabular-nums;color:var(--nfm-dim)}
 .nfm-tg-event-status{font-weight:700;color:#e05252}
@@ -2812,7 +2815,6 @@ return view.extend({
 ` ]),
 			tgHero,
 			tgHealthGrid,
-			tgHealthHistoryCard,
 			tgMainGrid,
 			tgStatusGrid,
 			tgFooterStack
@@ -3033,6 +3035,7 @@ return view.extend({
 			}) : [ E('div', { class: 'nfm-tg-chart-empty' }, failures ? _('Сбои за период были, но интервалы недоступности нельзя восстановить по сохранённым данным.') : _('За последние 24 часа сбоев не зафиксировано.')) ];
 			return E('section', { class: 'nfm-tg-history' }, [
 				E('div', { class: 'nfm-tg-history-head' }, [
+					E('b', {}, _('История доступности')),
 					E('small', {}, _('Последние события · 24 часа'))
 				]),
 				E('div', { class: 'nfm-tg-event-list' }, body),
@@ -3147,7 +3150,8 @@ return view.extend({
 				tgBars(bk, log.now),
 				E('div', { class: 'nfm-tg-axis' }, [ E('span', {}, _('24 ч назад')), E('span', {}, _('12 ч')), E('span', {}, _('сейчас')) ]),
 				E('div', { class: 'nfm-tg-legend' }, [ E('i', { class: 'g' }), _('без ошибок'), E('i', { class: 'y' }), _('есть сбои'), E('i', { class: 'r' }), _('много сбоев'), E('i', { class: 'n' }), _('нет данных') ]),
-				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')));
+				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')),
+				tgHealthHistoryBody);
 			tgHealthHistoryBody.replaceChildren(tgAvailabilityHistory(log.bot.events, fail));
 			/* API */
 			const samples = log.api || [], now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
