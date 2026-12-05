@@ -1,6 +1,6 @@
 #!/bin/sh
 # Shared serialization for Telegram storage selection, migration and writes.
-TG_STORE=${NF_TG_STORE_BIN:-/usr/libexec/nightfall-tg-data-dir}
+TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
 NF_TG_STORE_LOCK=${NF_TG_STORE_LOCK:-/tmp/nightfall-tg-store.lock}
 
 tg_store_lock() {
