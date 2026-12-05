@@ -386,6 +386,12 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const oneHour = await p.locator('.nfm-tg-health-api .nfm-tg-line').getAttribute('data-sample-count').catch(() => '0');
 				if (Number(oneHour) < 20 || Number(oneHour) > 30)
 					bad(vn + ': период 1 час должен отобразить около 25 точек из 583: ' + oneHour);
+				/* Do not start the queue scenario while the preceding 1h RPC is still
+				 * active; otherwise the test measures three overlapping requests. */
+				await p.waitForFunction(() => {
+					const d = window.__mod._state.tgHealthRpcDiag || {};
+					return d.busy === false && !d.queued && d.range === '1h';
+				}, null, { timeout: 5000 });
 				/* Keep the first range RPC pending long enough for both Playwright clicks
 				 * to complete even on a slow CI runner; the second selection must be queued. */
 				await p.evaluate(() => window.__setTgHealthLogDelay(2000));
