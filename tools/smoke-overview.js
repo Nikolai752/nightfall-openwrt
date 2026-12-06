@@ -31,7 +31,11 @@ const EXEC = (cmd, args) => {
 			const data = JSON.parse(raw);
 			// This browser test isolates rendering: keep the real stats script covered
 			// by smoke-monitor, and supply a deterministic fan payload here.
-			data.fans = fs.existsSync(path.join(FAN_HW, 'pwm1')) ? [ { name: 'pwmfan', channel: 1, pwm: +fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim(), max: 255, percent: Math.floor(+fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim() * 100 / 255), rpm: 1200 } ] : [];
+			const pwmPath = path.join(FAN_HW, 'pwm1');
+			const pwmExists = fs.existsSync(pwmPath);
+			const pwmValue = pwmExists ? +fs.readFileSync(pwmPath, 'utf8').trim() : null;
+			data.fans = pwmExists ? [ { name: 'pwmfan', channel: 1, pwm: pwmValue, max: 255, percent: Math.floor(pwmValue * 100 / 255), rpm: 1200 } ] : [];
+			console.log('[overview fixture] pwmExists=' + pwmExists + ' pwm=' + pwmValue + ' fans=' + JSON.stringify(data.fans));
 			return JSON.stringify(data);
 		} catch (e) {
 			statsExecError = (e && e.message ? e.message : String(e)) + (e && e.stdout ? '\\nstdout: ' + e.stdout.toString().slice(0, 500) : '') + (e && e.stderr ? '\\nstderr: ' + e.stderr.toString().slice(0, 500) : '');
@@ -85,7 +89,11 @@ window.__mod = mod; mod.__init__();
 		await p.waitForTimeout(3500);
 		const fanLine = p.locator('.nf-tile[data-tile="temp"] .nf-tile-fan');
 		const fanIcon = fanLine.locator('.nf-tile-fan-icon');
-		if (!(await fanLine.isVisible()) || !/45%/.test(await fanLine.textContent()) || !/115 \/ 255/.test(await fanLine.textContent()) || !/1200 RPM/.test(await fanLine.textContent())) bad(vn + ': карточка температуры не показала PWM/RPM');
+		const initialFanText = await fanLine.textContent();
+		if (!(await fanLine.isVisible()) || !/45%/.test(initialFanText) || !/115 \/ 255/.test(initialFanText) || !/1200 RPM/.test(initialFanText)) {
+			const state = await fanLine.evaluate(el => ({ hidden: el.hidden, display: getComputedStyle(el).display, text: el.textContent, html: el.outerHTML }));
+			bad(vn + ': карточка температуры не показала PWM/RPM; state=' + JSON.stringify(state));
+		}
 		const initialSpin = await fanIcon.evaluate(el => getComputedStyle(el).animationDuration);
 		if (initialSpin === '0s' || initialSpin === 'none') bad(vn + ': значок вентилятора не вращается при PWM > 0');
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '180\n');
