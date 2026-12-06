@@ -89,8 +89,10 @@ window.__mod = mod; mod.__init__();
 		await p.waitForTimeout(3500);
 		const fanLine = p.locator('.nf-tile[data-tile="temp"] .nf-tile-fan');
 		const fanIcon = fanLine.locator('.nf-tile-fan-icon');
-		const initialFanText = await fanLine.textContent();
-		if (!(await fanLine.isVisible()) || !/45%/.test(initialFanText) || !/115 \/ 255/.test(initialFanText) || !/1200 RPM/.test(initialFanText)) {
+		// Intl number formatting may insert NBSP/narrow-NBSP group separators (e.g. "1 200 RPM").
+		// Ignore whitespace only for comparisons; keep the assertions on the actual PWM and RPM values.
+		const initialFanText = (await fanLine.textContent()).replace(/\s+/g, '');
+		if (!(await fanLine.isVisible()) || !/45%/.test(initialFanText) || !/115\/255/.test(initialFanText) || !/1200RPM/.test(initialFanText)) {
 			const state = await fanLine.evaluate(el => ({ hidden: el.hidden, display: getComputedStyle(el).display, text: el.textContent, html: el.outerHTML }));
 			bad(vn + ': карточка температуры не показала PWM/RPM; state=' + JSON.stringify(state));
 		}
