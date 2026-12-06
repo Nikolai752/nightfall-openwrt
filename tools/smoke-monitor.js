@@ -145,7 +145,18 @@ const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
 const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
-const fsM = { exec: (c, a) => window.__exec(c, a || []).then(s => ({ code: 0, stdout: s, stderr: '' })), read: () => ok(''), stat: () => ok(null), lines: () => ok([]) };
+window.__historyAppCalls = { exec: [], exec_direct: [] };
+const fsM = {
+	exec: (c, a) => {
+		if (String(c).split('/').pop() === 'nightfall-history' && a && a[0] === 'apps') window.__historyAppCalls.exec.push(a.slice());
+		return window.__exec(c, a || []).then(s => ({ code: 0, stdout: s, stderr: '' }));
+	},
+	exec_direct: (c, a, type) => {
+		if (String(c).split('/').pop() === 'nightfall-history' && a && a[0] === 'apps') window.__historyAppCalls.exec_direct.push({ args: a.slice(), type });
+		return window.__exec(c, a || []).then(s => type === 'json' ? JSON.parse(s) : s);
+	},
+	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
+};
 const uiM = { addNotification() {}, showModal(t, c) { const d = document.createElement('div'); d.id = 'mock-modal'; d.append(t); [].concat(c).forEach(x => d.append(x)); document.body.append(d); }, hideModal() { const d = document.getElementById('mock-modal'); if (d) d.remove(); }, tabs: {}, createHandlerFn: f => f };
 // Smoke-тест проверяет статичный набор фикстур. Таймер LuCI-поллинга здесь отключён:
 // периодический rerender заменял DOM вкладок во время Playwright click и вызывал случайные таймауты.
@@ -653,6 +664,9 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 			if (k === 'apps') {
 				const at = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': во вкладке «Трафик» нет «' + w + '»');
+				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
+				if (!appHistoryCalls.exec_direct.some(c => c.type === 'json' && c.args[0] === 'apps')) bad(vn + ': история приложений не загружена через fs.exec_direct(..., \'json\')');
+				if (appHistoryCalls.exec.some(a => a[0] === 'apps')) bad(vn + ': большой запрос приложений всё ещё отправляется через fs.exec');
 				const donut = await p.evaluate(() => {
 					const el = document.querySelector('.nfm-app-donut');
 					return el ? getComputedStyle(el).backgroundImage : '';

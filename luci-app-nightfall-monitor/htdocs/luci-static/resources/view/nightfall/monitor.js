@@ -4826,6 +4826,9 @@ return view.extend({
 
 		/* ---------- history collector (nightfall-history) ---------- */
 		function callHistory(args) {
+			/* Large application history can exceed ubus stdout limits. */
+			if (args && args[0] === 'apps')
+				return fs.exec_direct(HIST, args, 'json').catch(() => false);
 			return fs.exec(HIST, args).then(res => {
 				try { return JSON.parse(res.stdout); } catch (e) { return false; }
 			}).catch(() => false);
