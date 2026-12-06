@@ -1397,7 +1397,7 @@ return view.extend({
 		} catch (e) {}
 
 		/* ---------- build DOM ---------- */
-		const rCpu = ring('c-cpu'), rTemp = ring('c-temp'), rMem = ring('c-mem'), rNet = ring('c-down'), rFan = ring('c-fan');
+		const rCpu = ring('c-cpu'), rTemp = ring('c-temp'), rMem = ring('c-mem'), rNet = ring('c-down');
 		const flashFill = E('i'), flashPct = E('b', {}, '–');
 		const rFlash = {
 			el: E('div', { class: 'nfm-flash-meter' }, E('div', { class: 'nfm-flash-track' }, flashFill)),
@@ -1456,12 +1456,9 @@ return view.extend({
 		}
 
 
-		const fanCard = metric(rFan, _('Вентилятор · PWM'), E('div', { class: 'nfm-v' }, [ t('fanMain') ]), E('div', { class: 'nfm-s' }, [ t('fanSub') ]));
-		fanCard.hidden = true;
 		const cardsRow = E('div', { class: 'nfm-grid nfm-g4' }, [
 			metric(rCpu, _('Процессор'), E('div', { class: 'nfm-v' }, [ t('cpuCores') ]), E('div', { class: 'nfm-s' }, [ t('cpuLoad') ])),
 			metric(rTemp, _('Температура'), E('div', { class: 'nfm-v' }, [ t('tempMain') ]), E('div', { class: 'nfm-s' }, [ t('tempSub') ])),
-			fanCard,
 			metric(rMem, _('Память'), E('div', { class: 'nfm-v' }, [ t('memMain') ]), E('div', { class: 'nfm-s' }, [ t('memSub') ])),
 			metric(rNet, _('Интернет'), E('div', { class: 'nfm-v' }, [ t('netMain') ]), E('div', { class: 'nfm-s' }, [ t('netSub') ]))
 		]);
@@ -5983,15 +5980,7 @@ return view.extend({
 			T.cpuLoad.textContent = _('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
 
 			const fan = pickFan(d.fans);
-			fanCard.hidden = !fan;
 			fanLegend.hidden = !fan;
-			if (fan) {
-				rFan.set(fan.percent, nf0.format(fan.percent) + '%');
-				T.fanMain.textContent = _('PWM %s / %s').format(nf0.format(fan.pwm), nf0.format(fan.max));
-				T.fanSub.textContent = [ fan.name, _('канал %s').format(fan.channel), fan.rpm != null && Number.isFinite(+fan.rpm) ? nf0.format(+fan.rpm) + ' RPM' : _('обороты не измеряются') ].filter(Boolean).join(' · ');
-			} else {
-				rFan.set(0, '–'); T.fanMain.textContent = _('нет датчика'); T.fanSub.textContent = '';
-			}
 
 			const tp = S.temps;
 			if (tp.main != null) {
