@@ -14,7 +14,7 @@ fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
-let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
+let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
@@ -25,7 +25,10 @@ const EXEC = (cmd, args) => {
 			// by smoke-monitor, and supply a deterministic fan payload here.
 			data.fans = fs.existsSync(path.join(FAN_HW, 'pwm1')) ? [ { name: 'pwmfan', channel: 1, pwm: +fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim(), max: 255, percent: Math.floor(+fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim() * 100 / 255), rpm: 1200 } ] : [];
 			return JSON.stringify(data);
-		} catch (e) { return ''; }
+		} catch (e) {
+			statsExecError = (e && e.message ? e.message : String(e)) + (e && e.stdout ? '\\nstdout: ' + e.stdout.toString().slice(0, 500) : '') + (e && e.stderr ? '\\nstderr: ' + e.stderr.toString().slice(0, 500) : '');
+			return '';
+		}
 	}
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
@@ -132,5 +135,6 @@ window.__mod = mod; mod.__init__();
 		await p.close();
 	}
 	await b.close();
+	if (statsExecError) bad('nightfall-stats не смог подготовить фикстуру: ' + statsExecError);
 	console.log(fail ? 'ТЕСТ ОБЗОРА НЕ ПРОЙДЕН' : 'ТЕСТ ОБЗОРА ПРОЙДЕН'); process.exit(fail);
 })();
