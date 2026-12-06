@@ -19,7 +19,15 @@ const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
 		try {
-			const raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000, stdio: [ 'ignore', 'pipe', 'pipe' ] }).toString();
+			let raw = '';
+			try {
+				raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000, stdio: [ 'ignore', 'pipe', 'pipe' ] }).toString();
+			} catch (e) {
+				// LuCI's fs.exec exposes stdout even when a command exits non-zero;
+				// keep the browser fixture faithful and only fail when no JSON was emitted.
+				raw = e && e.stdout ? e.stdout.toString() : '';
+				if (!raw) throw e;
+			}
 			const data = JSON.parse(raw);
 			// This browser test isolates rendering: keep the real stats script covered
 			// by smoke-monitor, and supply a deterministic fan payload here.
