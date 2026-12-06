@@ -183,6 +183,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		[ 'iphone-15-pro-max', { width: 430, height: 932 } ],
 		[ 'iphone-16-pro-max', { width: 440, height: 956 } ]
 	]) {
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		// Each viewport is an independent browser session; reset shared RPC fixtures and counters.
 		TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 		TG_ROUTE_ACTIVE = true;
