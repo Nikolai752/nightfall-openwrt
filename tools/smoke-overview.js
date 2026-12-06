@@ -6,10 +6,18 @@ const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-st
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
 const LIB = path.join(ROOT, 'luci-app-nightfall-monitor/root/usr/libexec');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nfoverview-'));
+const FAN_SYS = path.join(T, 'sys');
+const FAN_HW = path.join(FAN_SYS, 'class', 'hwmon', 'hwmon2');
+fs.mkdirSync(FAN_HW, { recursive: true });
+fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\\n');
+fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\\n');
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') { try { return cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { timeout: 20000 }).toString(); } catch (e) { return ''; } }
+	if (n === 'nightfall-stats') { try { return cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000 }).toString(); } catch (e) { return ''; } }
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
@@ -54,6 +62,11 @@ window.__mod = mod; mod.__init__();
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
 		await p.waitForTimeout(3500);
+		const fanLine = p.locator('.nf-tile[data-tile="temp"] .nf-tile-fan');
+		if (!(await fanLine.isVisible()) || !/45%/.test(await fanLine.textContent()) || !/115 \/ 255/.test(await fanLine.textContent()) || !/1200 RPM/.test(await fanLine.textContent())) bad(vn + ': карточка температуры не показала PWM/RPM');
+		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));
+		await p.waitForTimeout(3500);
+		if (await fanLine.isVisible()) bad(vn + ': строка вентилятора осталась видимой без PWM-датчика');
 		if (await p.locator('.ifacebox .nf-port-edit').count() !== 1) bad(vn + ': не появилась кнопка переименования порта с текстовым заголовком LuCI');
 		await p.evaluate(() => { window.prompt = () => 'Тестовый порт'; });
 		await p.click('.ifacebox .nf-port-edit');
