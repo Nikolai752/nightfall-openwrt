@@ -17,7 +17,16 @@ fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') { try { return cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000 }).toString(); } catch (e) { return ''; } }
+	if (n === 'nightfall-stats') {
+		try {
+			const raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000 }).toString();
+			const data = JSON.parse(raw);
+			// This browser test isolates rendering: keep the real stats script covered
+			// by smoke-monitor, and supply a deterministic fan payload here.
+			data.fans = fs.existsSync(path.join(FAN_HW, 'pwm1')) ? [ { name: 'pwmfan', channel: 1, pwm: +fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim(), max: 255, percent: Math.floor(+fs.readFileSync(path.join(FAN_HW, 'pwm1'), 'utf8').trim() * 100 / 255), rpm: 1200 } ] : [];
+			return JSON.stringify(data);
+		} catch (e) { return ''; }
+	}
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
