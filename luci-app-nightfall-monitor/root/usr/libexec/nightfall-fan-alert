@@ -1,0 +1,83 @@
+#!/bin/sh
+# Optional Telegram warning: fan PWM stays high and CPU/SoC temperature rises.
+# Arguments: PWM_PERCENT TEMP_C TIMESTAMP
+CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
+DIR=${NF_DIR:-/tmp/nightfall}
+NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
+[ -r "$CONF" ] && . "$CONF"
+
+[ "${FAN_ALERTS:-0}" = 1 ] || exit 0
+[ "${TG:-0}" = 1 ] && [ "${TG_ALERTS:-1}" = 1 ] || exit 0
+
+pwm=${1:--1}; temp=${2:--1}; now=${3:-$(date +%s)}
+case "$pwm:$now" in *[!0-9:]*|:*|*:) exit 0 ;; esac
+case "$temp" in ''|*[!0-9.\-]*) exit 0 ;; esac
+case "$temp" in -1|-1.0|-1.00) exit 0 ;; esac
+
+limit=${FAN_ALERT_PWM:-100}
+hold=${FAN_ALERT_HOLD:-300}
+rise=${FAN_ALERT_RISE:-2}
+cooldown=${FAN_ALERT_COOLDOWN:-21600}
+for pair in "limit:$limit" "hold:$hold" "rise:$rise" "cooldown:$cooldown"; do
+	key=${pair%%:*}; value=${pair#*:}
+	case "$value" in ''|*[!0-9]*) exit 0 ;; esac
+done
+[ "$limit" -ge 1 ] && [ "$limit" -le 100 ] || exit 0
+[ "$hold" -ge 60 ] && [ "$hold" -le 3600 ] || exit 0
+[ "$rise" -ge 1 ] && [ "$rise" -le 30 ] || exit 0
+[ "$cooldown" -ge 600 ] && [ "$cooldown" -le 604800 ] || exit 0
+
+# Convert decimal Celsius to tenths to avoid floating-point shell arithmetic.
+whole=${temp%%.*}; frac=${temp#*.}
+case "$whole:$frac" in *[!0-9:-]*) exit 0 ;; esac
+frac="${frac}00"; frac=${frac%"${frac#??}"}"
+temp10=$((whole * 10 + frac))
+rise10=$((rise * 10))
+
+state="$DIR/fan-alert.state"
+mkdir -p "$DIR" || exit 0
+since=0; base=0; sent=0
+if [ -r "$state" ]; then
+	IFS='|' read -r since base sent < "$state"
+fi
+case "$since:$base:$sent" in *[!0-9:]*|:*|*:) since=0; base=0; sent=0 ;; esac
+
+if [ "$pwm" -lt "$limit" ] || [ "$temp10" -le 0 ]; then
+	since=0; base=0
+	printf '%s|%s|%s\n' "$since" "$base" "$sent" > "$state"
+	exit 0
+fi
+
+if [ "$since" -eq 0 ]; then
+	since=$now; base=$temp10
+	printf '%s|%s|%s\n' "$since" "$base" "$sent" > "$state"
+	exit 0
+fi
+
+# Reset the observation window if time moved backwards or temperature dropped
+# back below the baseline; a rising trend must be sustained, not a single spike.
+if [ "$now" -lt "$since" ] || [ "$temp10" -lt "$base" ]; then
+	since=$now; base=$temp10
+	printf '%s|%s|%s\n' "$since" "$base" "$sent" > "$state"
+	exit 0
+fi
+
+elapsed=$((now - since))
+delta=$((temp10 - base))
+[ "$elapsed" -ge "$hold" ] && [ "$delta" -ge "$rise10" ] || exit 0
+[ "$sent" -eq 0 ] || [ $((now - sent)) -ge "$cooldown" ] || exit 0
+
+message="⚠️ Перегрев: вентилятор работает на PWM ${pwm}%, а температура выросла на $((delta / 10)).$((delta % 10)) °C за $((elapsed / 60)) мин. Проверьте охлаждение и радиатор."
+if [ -x "$NOTIFY" ]; then
+	"$NOTIFY" send "$message" >/dev/null 2>&1
+	rc=$?
+else
+	rc=1
+fi
+if [ "$rc" -eq 0 ]; then
+	sent=$now
+	# Start a fresh window after notification so every alert represents a new rise.
+	since=$now; base=$temp10
+fi
+printf '%s|%s|%s\n' "$since" "$base" "$sent" > "$state"
+exit 0
