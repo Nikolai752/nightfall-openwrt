@@ -55,6 +55,39 @@ for h in /sys/class/hwmon/hwmon*; do
 done
 printf ']'
 
+# Read-only hwmon fan telemetry. PWM is a control value, not measured fan speed.
+# Use pwmN_max when exported; otherwise use the hwmon ABI's conventional 255.
+SYS_FAN="${NIGHTFALL_SYS:-/sys}"
+printf ',"fans":['
+fan_sep=""
+for h in "$SYS_FAN"/class/hwmon/hwmon*; do
+	[ -d "$h" ] || continue
+	hname="hwmon"; read -r hname < "$h/name" 2>/dev/null
+	hname=$(clean "$hname")
+	i=1
+	while [ "$i" -le 8 ]; do
+		pwm="$h/pwm$i"
+		if [ -r "$pwm" ]; then
+			pv=""; read -r pv < "$pwm" 2>/dev/null
+			case "$pv" in ''|*[!0-9]*) pv= ;; esac
+			mx=255
+			if [ -r "$h/pwm${i}_max" ]; then read -r mx < "$h/pwm${i}_max" 2>/dev/null; fi
+			case "$mx" in ''|*[!0-9]*|0) mx=255 ;; esac
+			if [ -n "$pv" ] && [ "$pv" -le "$mx" ]; then
+				pct=$((pv * 100 / mx))
+				rpm=""; [ ! -r "$h/fan${i}_input" ] || read -r rpm < "$h/fan${i}_input" 2>/dev/null
+				case "$rpm" in ''|*[!0-9]*) rpm= ;; esac
+				printf '%s{"name":"%s","channel":%s,"pwm":%s,"max":%s,"percent":%s' "$fan_sep" "$hname" "$i" "$pv" "$mx" "$pct"
+				[ -z "$rpm" ] || printf ',"rpm":%s' "$rpm"
+				printf '}'
+				fan_sep=","
+			fi
+		fi
+		i=$((i + 1))
+	done
+done
+printf ']'
+
 printf ',"net":['
 awk 'NR > 2 { gsub(/:/, " "); if ($1 == "lo") next
 	printf "%s[\"%s\",%s,%s,%s,%s,%s,%s,%s,%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $10, $11, $12, $13 }' /proc/net/dev
