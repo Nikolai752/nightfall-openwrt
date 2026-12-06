@@ -1357,7 +1357,7 @@ return view.extend({
 		}
 
 		const S = {
-			times: [], cpu: [], mem: [], temp: [], cores: [], net: {},
+			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: {},
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
 				at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
@@ -1390,14 +1390,14 @@ return view.extend({
 				const cut = Date.now() / 1000 - WINDOW;
 				const keep = saved.times.map((t, i) => t >= cut ? i : -1).filter(i => i >= 0);
 				S.times = keep.map(i => saved.times[i]);
-				for (const k of [ 'cpu', 'mem', 'temp' ]) S[k] = keep.map(i => saved[k][i]);
+				for (const k of [ 'cpu', 'mem', 'temp', 'fan' ]) S[k] = keep.map(i => saved[k] && saved[k][i] != null ? saved[k][i] : null);
 				for (const n in saved.net)
 					S.net[n] = { rx: keep.map(i => saved.net[n].rx[i]), tx: keep.map(i => saved.net[n].tx[i]) };
 			}
 		} catch (e) {}
 
 		/* ---------- build DOM ---------- */
-		const rCpu = ring('c-cpu'), rTemp = ring('c-temp'), rMem = ring('c-mem'), rNet = ring('c-down');
+		const rCpu = ring('c-cpu'), rTemp = ring('c-temp'), rMem = ring('c-mem'), rNet = ring('c-down'), rFan = ring('c-fan');
 		const flashFill = E('i'), flashPct = E('b', {}, '–');
 		const rFlash = {
 			el: E('div', { class: 'nfm-flash-meter' }, E('div', { class: 'nfm-flash-track' }, flashFill)),
@@ -1456,9 +1456,12 @@ return view.extend({
 		}
 
 
+		const fanCard = metric(rFan, _('Вентилятор · PWM'), E('div', { class: 'nfm-v' }, [ t('fanMain') ]), E('div', { class: 'nfm-s' }, [ t('fanSub') ]));
+		fanCard.hidden = true;
 		const cardsRow = E('div', { class: 'nfm-grid nfm-g4' }, [
 			metric(rCpu, _('Процессор'), E('div', { class: 'nfm-v' }, [ t('cpuCores') ]), E('div', { class: 'nfm-s' }, [ t('cpuLoad') ])),
 			metric(rTemp, _('Температура'), E('div', { class: 'nfm-v' }, [ t('tempMain') ]), E('div', { class: 'nfm-s' }, [ t('tempSub') ])),
+			fanCard,
 			metric(rMem, _('Память'), E('div', { class: 'nfm-v' }, [ t('memMain') ]), E('div', { class: 'nfm-s' }, [ t('memSub') ])),
 			metric(rNet, _('Интернет'), E('div', { class: 'nfm-v' }, [ t('netMain') ]), E('div', { class: 'nfm-s' }, [ t('netSub') ]))
 		]);
@@ -1496,6 +1499,7 @@ return view.extend({
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
+				{ key: 'fan', cls: 'c-fan', label: _('PWM вентилятора'), fmt: v => nf0.format(v) + '%' },
 				{ key: 'temp', cls: 'c-temp', axis: 'right', fill: .12, label: _('Температура'), fmt: v => nf1.format(v) + ' °C' } ],
 			fmtLeft: v => nf0.format(v) + '%', fmtRight: v => nf0.format(v) + '°'
 		});
@@ -5497,6 +5501,12 @@ return view.extend({
 			};
 		}
 
+		function pickFan(list) {
+			if (!Array.isArray(list)) return null;
+			return list.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100
+				&& Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) || null;
+		}
+
 		function pickTemps(list) {
 			const wifi = [], cpu = [];
 			for (const [ n, v ] of list || []) {
@@ -5543,7 +5553,9 @@ return view.extend({
 				S.times.push(now);
 				S.cpu.push(cpuNow.pct);
 				S.mem.push(100 * memUsed / d.mem.total);
+				const fan = pickFan(d.fans);
 				S.temp.push(tp.main);
+				S.fan.push(fan ? fan.percent : null);
 				for (const n of d.net) {
 					const h = S.net[n[0]] || (S.net[n[0]] = { rx: [], tx: [] });
 					while (h.rx.length < S.times.length - 1) { h.rx.unshift(null); h.tx.unshift(null); }
@@ -5551,11 +5563,11 @@ return view.extend({
 					h.tx.push(rates[n[0]] ? rates[n[0]].tx : null);
 				}
 				while (S.times.length && S.times[0] < now - WINDOW) {
-					S.times.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift();
+					S.times.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift(); S.fan.shift();
 					for (const n in S.net) { S.net[n].rx.shift(); S.net[n].tx.shift(); }
 				}
 				try {
-					window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ times: S.times, cpu: S.cpu, mem: S.mem, temp: S.temp, net: S.net }));
+					window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ times: S.times, cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan, net: S.net }));
 				} catch (e) {}
 			}
 
@@ -5967,6 +5979,16 @@ return view.extend({
 			T.cpuCores.textContent = _('%s %s').format(cn, cn === 1 ? _('ядро') : (cn < 5 ? _('ядра') : _('ядер')));
 			T.cpuLoad.textContent = _('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
 
+			const fan = pickFan(d.fans);
+			fanCard.hidden = !fan;
+			if (fan) {
+				rFan.set(fan.percent, nf0.format(fan.percent) + '%');
+				T.fanMain.textContent = _('PWM %s / %s').format(nf0.format(fan.pwm), nf0.format(fan.max));
+				T.fanSub.textContent = [ fan.name, _('канал %s').format(fan.channel), fan.rpm != null && Number.isFinite(+fan.rpm) ? nf0.format(+fan.rpm) + ' RPM' : '' ].filter(Boolean).join(' · ');
+			} else {
+				rFan.set(0, '–'); T.fanMain.textContent = _('нет датчика'); T.fanSub.textContent = '';
+			}
+
 			const tp = S.temps;
 			if (tp.main != null) {
 				const cls = tp.main >= 85 ? 'hot' : tp.main >= 70 ? 'warn' : '';
@@ -5994,7 +6016,7 @@ return view.extend({
 			}
 
 			/* charts */
-			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp };
+			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan };
 			mainChart.update(S.times, dataMain, seriesMax());
 
 			/* cores */
