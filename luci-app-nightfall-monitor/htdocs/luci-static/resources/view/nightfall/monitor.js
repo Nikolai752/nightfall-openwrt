@@ -885,14 +885,14 @@ const CSS = `
 .nfm { --nfm-card: var(--nf-card, var(--background-color-medium, var(--nfm-fb-card, #fff))); --nfm-card2: var(--nf-card-alt, var(--background-color-low, var(--nfm-fb-card2, #f4f4f4)));
   --nfm-border: var(--nf-stroke, var(--nfm-fb-border, rgba(128,128,128,.22))); --nfm-text: var(--text-color-highest, var(--nfm-fb-text, inherit)); --nfm-dim: var(--text-color-medium, var(--nfm-fb-dim, #666));
   --nfm-accent: var(--nf-accent, var(--primary-color-high, #0067c0)); --nfm-r: var(--nf-radius, 8px);
-  --c-cpu: var(--nf-accent, #0078d4); --c-mem: #7a5cc7; --c-temp: #e8710a; --c-flash: #00a0b0; --c-down: var(--nf-accent, #0078d4); --c-up: #13a10e;
+  --c-cpu: var(--nf-accent, #0078d4); --c-mem: #7a5cc7; --c-temp: #e8710a; --c-fan: #0f9d8a; --c-flash: #00a0b0; --c-down: var(--nf-accent, #0078d4); --c-up: #13a10e;
   --g1:#00a3b5; --g2:#7a5cc7; --g3:#d6479b; --g4:#e8a30a; --g5:#0f8ee9; --g6:#2fa64a; --g7:#7d8aa0; --gx:#9aa5b4;
   color: var(--nfm-text); }
-:root[data-darkmode="true"] .nfm, .nfm.nfm-dark { --c-cpu:var(--nf-accent, #4cc2ff); --c-mem:#b39bff; --c-temp:#ffa94d; --c-flash:#4fd8e6; --c-down:var(--nf-accent, #4cc2ff); --c-up:#6ccb5f;
+:root[data-darkmode="true"] .nfm, .nfm.nfm-dark { --c-cpu:var(--nf-accent, #4cc2ff); --c-mem:#b39bff; --c-temp:#ffa94d; --c-fan:#42cbb5; --c-flash:#4fd8e6; --c-down:var(--nf-accent, #4cc2ff); --c-up:#6ccb5f;
   --g1:#3dd0e0; --g2:#b39bff; --g3:#ff7fbf; --g4:#ffc552; --g5:#5cb7ff; --g6:#6ccb5f; --g7:#9aa7bf; --gx:#7d8798; }
 .nfm.nfm-dark { --nfm-fb-card:#24262d; --nfm-fb-card2:#1b1d23; --nfm-fb-text:#e4e6ea; --nfm-fb-dim:#969da8; --nfm-fb-border:rgba(255,255,255,.14); }
 .nfm *, .nfm *::before, .nfm *::after { box-sizing: border-box; }
-.nfm .c-cpu { --c: var(--c-cpu); } .nfm .c-mem { --c: var(--c-mem); } .nfm .c-temp { --c: var(--c-temp); }
+.nfm .c-cpu { --c: var(--c-cpu); } .nfm .c-mem { --c: var(--c-mem); } .nfm .c-temp { --c: var(--c-temp); } .nfm .c-fan { --c: var(--c-fan); }
 .nfm .c-base { --c: var(--nfm-dim); }
 .nfm .nfm-line.c-base { stroke-dasharray: 5 4; stroke-width: 1.4; opacity: .75; }
 .nfm .c-flash { --c: var(--c-flash); } .nfm .c-down { --c: var(--c-down); } .nfm .c-up { --c: var(--c-up); }
@@ -1496,6 +1496,8 @@ return view.extend({
 			])
 		]);
 
+		const fanLegend = legendDot('c-fan', _('PWM вентилятора'));
+		fanLegend.hidden = true;
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
@@ -1534,7 +1536,7 @@ return view.extend({
 			verdictBox, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid nfm-g21' }, [
 				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
-					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
+					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
 				card(_('Сейчас больше всех'), top3Box)
 			]),
 			card(_('Сеть сейчас'), netLine),
@@ -5554,6 +5556,7 @@ return view.extend({
 				S.cpu.push(cpuNow.pct);
 				S.mem.push(100 * memUsed / d.mem.total);
 				const fan = pickFan(d.fans);
+				if (!fan) S.fan.fill(null);
 				S.temp.push(tp.main);
 				S.fan.push(fan ? fan.percent : null);
 				for (const n of d.net) {
@@ -5981,10 +5984,11 @@ return view.extend({
 
 			const fan = pickFan(d.fans);
 			fanCard.hidden = !fan;
+			fanLegend.hidden = !fan;
 			if (fan) {
 				rFan.set(fan.percent, nf0.format(fan.percent) + '%');
 				T.fanMain.textContent = _('PWM %s / %s').format(nf0.format(fan.pwm), nf0.format(fan.max));
-				T.fanSub.textContent = [ fan.name, _('канал %s').format(fan.channel), fan.rpm != null && Number.isFinite(+fan.rpm) ? nf0.format(+fan.rpm) + ' RPM' : '' ].filter(Boolean).join(' · ');
+				T.fanSub.textContent = [ fan.name, _('канал %s').format(fan.channel), fan.rpm != null && Number.isFinite(+fan.rpm) ? nf0.format(+fan.rpm) + ' RPM' : _('обороты не измеряются') ].filter(Boolean).join(' · ');
 			} else {
 				rFan.set(0, '–'); T.fanMain.textContent = _('нет датчика'); T.fanSub.textContent = '';
 			}
