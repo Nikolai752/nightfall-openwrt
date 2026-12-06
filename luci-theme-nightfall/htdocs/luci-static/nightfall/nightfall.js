@@ -11,7 +11,7 @@
 
 	var KEY = 'nightfall-prefs-v1';
 	var root = document.documentElement;
-	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
+	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,fan,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'fan,ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
 		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', ovLive: true, ovBadges: true,
 		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
 		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
@@ -1089,13 +1089,13 @@
 
 
 	/* ---- фон «Время суток» и «Погода» ---- */
-	var TILE_NAMES = { net: 'Интернет', wan: 'Трафик WAN', cpu: 'Процессор', temp: 'Температура', mem: 'Память', ct: 'Соединения', up: 'Аптайм', cli: 'Wi‑Fi клиенты', loss: 'Потери пакетов', sig: 'Сигнал Wi‑Fi', day: 'Трафик за сутки', stor: 'Хранилище' };
+	var TILE_NAMES = { net: 'Интернет', wan: 'Трафик WAN', cpu: 'Процессор', temp: 'Температура', fan: 'Вентилятор', mem: 'Память', ct: 'Соединения', up: 'Аптайм', cli: 'Wi‑Fi клиенты', loss: 'Потери пакетов', sig: 'Сигнал Wi‑Fi', day: 'Трафик за сутки', stor: 'Хранилище' };
 	/* раскладки «Сейчас» одной кнопкой: какие плитки видны, в каком порядке и сколько столбцов у карточек */
 	var LAYOUTS = [
 		[ 'std', 'Стандарт', { ovOrder: DEFAULTS.ovOrder, ovHide: DEFAULTS.ovHide, ovCols: '0', ovSize: 'md' } ],
-		[ 'home', 'Дом', { ovOrder: 'net,wan,day,cli,up,temp,cpu,mem,ct,loss,sig,stor', ovHide: 'cpu,mem,ct,loss,sig,stor', ovCols: '0', ovSize: 'md' } ],
-		[ 'min', 'Минимал', { ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'temp,mem,ct,up,cli,loss,sig,day,stor', ovCols: '2', ovSize: 'sm' } ],
-		[ 'admin', 'Админ', { ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: '', ovCols: '3', ovSize: 'md' } ]
+		[ 'home', 'Дом', { ovOrder: 'net,wan,day,cli,up,temp,fan,cpu,mem,ct,loss,sig,stor', ovHide: 'fan,cpu,mem,ct,loss,sig,stor', ovCols: '0', ovSize: 'md' } ],
+		[ 'min', 'Минимал', { ovOrder: 'net,wan,cpu,temp,fan,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'fan,temp,mem,ct,up,cli,loss,sig,day,stor', ovCols: '2', ovSize: 'sm' } ],
+		[ 'admin', 'Админ', { ovOrder: 'net,wan,cpu,temp,fan,mem,ct,up,cli,loss,sig,day,stor', ovHide: '', ovCols: '3', ovSize: 'md' } ]
 	];
 	var WX_CITIES = [ [ 'Белгород', '50.60', '36.59' ], [ 'Строитель (Яковлевский р-н)', '50.79', '36.49' ], [ 'Москва', '55.75', '37.62' ], [ 'Санкт-Петербург', '59.94', '30.31' ], [ 'Новосибирск', '55.03', '82.92' ], [ 'Екатеринбург', '56.84', '60.61' ], [ 'Казань', '55.79', '49.12' ],
 		[ 'Нижний Новгород', '56.33', '44.0' ], [ 'Челябинск', '55.16', '61.4' ], [ 'Самара', '53.2', '50.15' ], [ 'Омск', '54.99', '73.37' ], [ 'Ростов-на-Дону', '47.24', '39.71' ], [ 'Уфа', '54.74', '55.97' ],
