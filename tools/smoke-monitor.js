@@ -533,7 +533,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const tgSwitches = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tg-page .nfm-cfg-toggle input.nfm-toggle'))
 					.filter(el => el.getClientRects().length > 0).map(el => { const r = el.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
 				if (tgSwitches.length !== 8) bad(vn + ': TG Bot должен содержать восемь переключателей в раскрытых разделах, найдено=' + tgSwitches.length);
-				if (!await p.locator('.nfm-tg-page input.nfm-toggle[aria-label*="Перегрев вентилятора"]').count()) bad(vn + ': отсутствует отдельный переключатель FAN_ALERTS в настройках Telegram');
+				if (!await p.locator('.nfm-tg-page input.nfm-toggle[aria-label*="Предупреждать о перегреве при максимальном PWM"]').count()) bad(vn + ': отсутствует отдельный переключатель FAN_ALERTS в настройках Telegram');
 				if (tgSwitches.some(x => Math.abs(x.width - 40) > 1 || Math.abs(x.height - 23) > 1))
 					bad(vn + ': переключатели TG Bot имеют неправильный размер: ' + JSON.stringify(tgSwitches));
 				await p.locator('.nfm-tg-disclosure').evaluateAll(els => els.forEach(el => { el.open = false; }));
