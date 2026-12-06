@@ -30,7 +30,7 @@ done
 # Convert decimal Celsius to tenths to avoid floating-point shell arithmetic.
 whole=${temp%%.*}; frac=${temp#*.}
 case "$whole:$frac" in *[!0-9:-]*) exit 0 ;; esac
-frac="${frac}00"; frac=${frac%"${frac#??}"}"
+frac="${frac}00"; frac=${frac%"${frac#??}"}
 temp10=$((whole * 10 + frac))
 rise10=$((rise * 10))
 
