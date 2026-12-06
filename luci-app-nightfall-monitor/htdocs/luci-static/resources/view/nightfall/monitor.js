@@ -5553,7 +5553,6 @@ return view.extend({
 				S.cpu.push(cpuNow.pct);
 				S.mem.push(100 * memUsed / d.mem.total);
 				const fan = pickFan(d.fans);
-				if (!fan) S.fan.fill(null);
 				S.temp.push(tp.main);
 				S.fan.push(fan ? fan.percent : null);
 				for (const n of d.net) {
