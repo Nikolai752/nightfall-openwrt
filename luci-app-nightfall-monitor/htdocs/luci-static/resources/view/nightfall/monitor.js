@@ -1493,12 +1493,12 @@ return view.extend({
 			])
 		]);
 
-		const fanLegend = legendDot('c-fan', _('PWM вентилятора'));
+		const fanLegend = legendDot('c-fan', _('Вентилятор, %'));
 		fanLegend.hidden = true;
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
-				{ key: 'fan', cls: 'c-fan', label: _('PWM вентилятора'), fmt: v => nf0.format(v) + '%' },
+				{ key: 'fan', cls: 'c-fan', label: _('Вентилятор, %'), fmt: v => nf0.format(v) + '%' },
 				{ key: 'temp', cls: 'c-temp', axis: 'right', fill: .12, label: _('Температура'), fmt: v => nf1.format(v) + ' °C' } ],
 			fmtLeft: v => nf0.format(v) + '%', fmtRight: v => nf0.format(v) + '°'
 		});
