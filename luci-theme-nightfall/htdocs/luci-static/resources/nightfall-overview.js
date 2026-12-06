@@ -372,14 +372,14 @@ function openInfo(key, from) {
 
 function liveStrip() {
 	const S = {
-		t: [], cpu: [], mem: [], temp: [], fan: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, day: null,
+		t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, day: null,
 		last: null, wan: null, online: null, gw: null, net: null, loss: null
 	};
 	const R = {};   /* DOM refs */
 
 	const sp = {
 		net: spark([ 'nf-c-down' ]), wan: spark([ 'nf-c-down', 'nf-c-up' ]), cpu: spark([ 'nf-c-cpu' ]),
-		temp: spark([ 'nf-c-temp' ]), fan: spark([ 'nf-c-temp' ]), mem: spark([ 'nf-c-mem' ]), ct: spark([ 'nf-c-mem' ]), lo: spark([ 'nf-c-temp' ])
+		temp: spark([ 'nf-c-temp' ]), mem: spark([ 'nf-c-mem' ]), ct: spark([ 'nf-c-mem' ]), lo: spark([ 'nf-c-temp' ])
 	};
 
 	const tile = (key, title, extra, ...rows) => E('div', { class: 'nf-tile', 'data-tile': key }, [
@@ -434,8 +434,6 @@ function liveStrip() {
 				R.cpuV = E('div', { class: 'nf-tile-v' }, '–'), R.cpuS = E('div', { class: 'nf-tile-s' }, ' '), sp.cpu.el),
 			tile('temp', tr('Температура'), R.tempBadge,
 				R.tempV = E('div', { class: 'nf-tile-v' }, '–'), R.tempS = E('div', { class: 'nf-tile-s' }, ' '), sp.temp.el),
-			tile('fan', tr('Вентилятор'), null,
-				R.fanV = E('div', { class: 'nf-tile-v' }, '–'), R.fanS = E('div', { class: 'nf-tile-s' }, ' '), sp.fan.el),
 			tile('mem', tr('Память'), null,
 				R.memV = E('div', { class: 'nf-tile-v' }, '–'), R.memS = E('div', { class: 'nf-tile-s' }, ' '), sp.mem.el),
 			tile('ct', tr('Соединения'), null,
@@ -626,9 +624,6 @@ function liveStrip() {
 		S.t.push(now); S.cpu.push(cpu);
 		S.mem.push(100 * (d.mem.total - d.mem.avail) / d.mem.total);
 		S.temp.push(pickTemp(d.temps));
-		const fans = Array.isArray(d.fans) ? d.fans : [];
-		const fan = fans.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100) || null;
-		S.fan.push(fan ? +fan.percent : null);
 		S.rx.push(rx); S.tx.push(tx);
 		S.ping.push(S.net != null && S.net >= 0 ? S.net : null);
 		S.ct.push(d.ct && d.ct[0] >= 0 ? d.ct[0] : null);
@@ -675,18 +670,6 @@ function liveStrip() {
 		else { R.tempV.textContent = '–'; R.tempS.textContent = tr('нет датчика'); R.tempBadge.replaceChildren(); }
 		setLvl(R.tempV, t, ...thr('temp', 70, 85));
 		sp.temp.update(S.t, [ S.temp ], 100, 30);
-
-		/* Fan PWM: shown only when a readable hwmon channel is detected. */
-		const fan = Array.isArray(d.fans) ? d.fans.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100 && Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) : null;
-		const fanTile = strip.querySelector('.nf-tile[data-tile="fan"]');
-		if (fanTile) fanTile.hidden = !fan;
-		if (fan) {
-			setNum(R.fanV, nf0.format(+fan.percent) + '%');
-			R.fanS.textContent = nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + (fan.rpm != null && Number.isFinite(+fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : ' · PWM');
-			setLvl(R.fanV, +fan.percent, 75, 95);
-		}
-		else { R.fanV.textContent = '–'; R.fanS.textContent = ' '; }
-		sp.fan.update(S.t, [ S.fan ], 100, 0);
 
 		/* memory */
 		const m = d.mem, used = m.total - m.avail;
