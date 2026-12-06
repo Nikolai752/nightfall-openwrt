@@ -1,3 +1,29 @@
+## v1.30.15 · Исправление статистики приложений и локализация
+
+- [Исправлено] **Загрузка истории приложений**: большие объёмы истории трафика теперь загружаются напрямую через LuCI, без ограничения размера ответа ubus. Статистика приложений продолжает отображаться при увеличении истории.
+- [Улучшено] **Совместимость запросов истории**: новый способ загрузки применяется только к статистике приложений; остальные запросы истории работают по прежнему механизму.
+- [Улучшено] **Китайская локализация**: дополнены переводы диагностики Telegram, VPN-выходов и состояния фоновых проверок.
+- [Тесты] **Проверка загрузки истории**: добавлены регрессионные проверки нового способа выполнения запросов и обновлён браузерный smoke-тест.
+- [Благодарность] **@ntbowen**: за вклад в китайскую локализацию диагностики Telegram и VPN.
+
+### English
+## v1.30.15 · Application statistics fix and localization
+
+- [Fixed] **Application history loading**: large traffic histories are now loaded directly through LuCI, avoiding ubus response-size limitations. Application statistics remain available as history grows.
+- [Improved] **History request compatibility**: the new loading method is used only for application statistics; other history requests retain their existing execution path.
+- [Improved] **Simplified Chinese localization**: expanded translations for Telegram diagnostics, VPN exits, and background check status.
+- [Tests] **History loading coverage**: added regression checks for the new execution path and updated the browser smoke test.
+- [Thanks] **@ntbowen**: for contributing Simplified Chinese translations for Telegram and VPN diagnostics.
+
+### 中文
+## v1.30.15 · 应用统计修复与本地化
+
+- [修复] **应用历史记录加载**：现在通过 LuCI 直接加载较大的流量历史记录，避免 ubus 响应大小限制。随着历史数据增长，应用统计仍可正常显示。
+- [改进] **历史请求兼容性**：新加载方式仅用于应用统计；其他历史请求继续使用原有执行方式。
+- [改进] **简体中文本地化**：补充 Telegram 诊断、VPN 出口和后台检查状态的翻译。
+- [测试] **历史加载测试**：新增对执行方式的回归检查，并更新浏览器 smoke 测试。
+- [致谢] **@ntbowen**：感谢其对 Telegram 和 VPN 诊断简体中文翻译的贡献。
+
 ## v1.30.14 · Исправление статистики по приложениям
 
 - [Исправлено] **Загрузка истории приложений**: большая история трафика теперь запрашивается через прямое выполнение LuCI с разбором JSON, поэтому карточка продолжает показывать статистику по мере роста истории.
