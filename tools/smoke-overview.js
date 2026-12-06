@@ -10,10 +10,10 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nfoverview-'));
 const FAN_SYS = path.join(T, 'sys');
 const FAN_HW = path.join(FAN_SYS, 'class', 'hwmon', 'hwmon2');
 fs.mkdirSync(FAN_HW, { recursive: true });
-fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\\n');
-fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\\n');
-fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\\n');
-fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\\n');
+fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
+fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
