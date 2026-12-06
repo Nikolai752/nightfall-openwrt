@@ -951,7 +951,7 @@ while :; do
 	temp=$(read_temp)
 
 	# Optional fan-overheat Telegram alert; uses the existing notify/routing path.
-	if [ -x /usr/libexec/nightfall-fan-alert ]; then
+	if [ -f /usr/libexec/nightfall-fan-alert ]; then
 		fan_pct=-1
 		for h in "$SYS"/class/hwmon/hwmon*; do
 			[ -d "$h" ] || continue
@@ -968,7 +968,7 @@ while :; do
 				fan_pct=$((pwm_value * 100 / pwm_max)); break 2
 			done
 		done
-		NF_CONF="$CONF" NF_DIR="$DIR" NF_NOTIFY="$NOTIFY" /usr/libexec/nightfall-fan-alert "$fan_pct" "$temp" "$now" >/dev/null 2>&1
+		NF_CONF="$CONF" NF_DIR="$DIR" NF_NOTIFY="$NOTIFY" sh /usr/libexec/nightfall-fan-alert "$fan_pct" "$temp" "$now" >/dev/null 2>&1
 	fi
 
 	# WAN-интерфейс и шлюз (маршрут по умолчанию)
