@@ -12,6 +12,13 @@ const CHARTS_SRC = fs.readFileSync(path.join(ROOT, 'luci-app-nightfall-monitor/h
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nfmon-'));
+const FAN_SYS = path.join(T, 'sys');
+const FAN_HW = path.join(FAN_SYS, 'class', 'hwmon', 'hwmon2');
+fs.mkdirSync(FAN_HW, { recursive: true });
+fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\\n');
+fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\\n');
 const CFG_SET_CALLS = [];
 let TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 let TG_ROUTE_ACTIVE = true;
@@ -27,7 +34,7 @@ const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') return run('nightfall-stats', args);
+	if (n === 'nightfall-stats') return run('nightfall-stats', args, { NIGHTFALL_SYS: FAN_SYS });
 	if (n === 'nightfall-telegram-route') {
 		if (args[0] === 'inspect') return JSON.stringify({ ok: true, steer: { found: true, version: '2.1.4' }, outputs: [
 			{ id: 'steer:zm_vpn2', label: 'zm_vpn2 · group · wg2', table: 304, mark: '0x00500000', device: 'wg2', ready: true },
@@ -225,7 +232,15 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst CHARTS_SRC = ' + JSON.stringify(CHARTS_SRC) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
-		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
+		const fanVisible = await p.evaluate(() => { const el = Array.from(document.querySelectorAll('.nfm-metric')).find(x => x.textContent.includes('Вентилятор')); return !!el && !el.hidden && el.textContent.includes('115 / 255') && el.textContent.includes('1200 RPM'); });
+		if (!fanVisible) bad(vn + ': карточка вентилятора не показала PWM и RPM из hwmon');
+		const fanLegendVisible = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('PWM вентилятора')));
+		if (!fanLegendVisible) bad(vn + ': в легенде графика нет серии PWM вентилятора');
+		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));
+		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
+		const fanHidden = await p.evaluate(() => { const el = Array.from(document.querySelectorAll('.nfm-metric')).find(x => x.textContent.includes('Вентилятор')); return !!el && el.hidden; });
+		if (!fanHidden) bad(vn + ': карточка вентилятора не скрылась при отсутствии PWM-датчика');
+		const tabs = await p.$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
 		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
 		const navLayout = await p.$eval('.nfm-top .nfm-tabs', el => {
 			const buttons = Array.from(el.querySelectorAll('.nfm-tab.nfm-ti'));
