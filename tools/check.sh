@@ -54,6 +54,8 @@ echo "== Application catalog ==\n"
 sh tools/test-app-catalog.sh || err "проверка каталога приложений"
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
+echo "== Fan overheat Telegram alert ==\n"
+sh tools/test-fan-alert.sh || err "проверка предупреждений о перегреве вентилятора"
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 
