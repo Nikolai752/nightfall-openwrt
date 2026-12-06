@@ -73,7 +73,7 @@ set)
 	while [ "$n" -gt 0 ]; do
 		kv=$1; shift; n=$((n - 1)); k=${kv%%=*}; v=${kv#*=}
 		case "$k" in
-		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
+		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
 			if [ -z "$v" ]; then v=$(val "$DEF" "$k"); [ -n "$v" ] || v=0; kv="$k=$v"; fi ;;
 		esac
 		set -- "$@" "$kv"
@@ -111,7 +111,11 @@ set)
 				'') ;;
 				*) fail "TG_ROUTE_OUTPUT: ожидался steer:NAME или iface:NAME" ;;
 			esac ;;
-		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC) case "$v" in 0|1) ;; *) fail "$k: допустимо 0 или 1" ;; esac ;;
+		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC) case "$v" in 0|1) ;; *) fail "$k: допустимо 0 или 1" ;; esac ;;
+		FAN_ALERT_PWM) range "$k" "$v" 1 100 ;;
+		FAN_ALERT_HOLD) range "$k" "$v" 60 3600 ;;
+		FAN_ALERT_RISE) range "$k" "$v" 1 30 ;;
+		FAN_ALERT_COOLDOWN) range "$k" "$v" 600 604800 ;;
 		TG_OUTAGE_MIN) range "$k" "$v" 1 240 ;;
 		SPEED_HOURS) range "$k" "$v" 0 168 ;;
 		SPEED_STREAMS) range "$k" "$v" 1 8 ;;
