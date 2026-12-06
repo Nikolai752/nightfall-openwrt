@@ -46,4 +46,19 @@ run -1 60.0 2000
 run 100 -1 2060
 [ "$(count)" = 1 ] || { echo "FAIL: alert sent without valid sensors"; exit 1; }
 
-echo "OK: fan alert sustained condition, reset, cooldown and missing-sensor tests"
+# A non-zero fractional digit must be converted to tenths, not multiplied by ten.
+run 100 50.8 3000
+run 100 52.8 3060
+[ "$(count)" = 2 ] || { echo "FAIL: decimal temperature rise was not detected"; exit 1; }
+
+# Integer-to-decimal input transitions must remain numerically consistent.
+run 100 50 4000
+run 100 52.0 4060
+[ "$(count)" = 3 ] || { echo "FAIL: integer/decimal temperature transition was misread"; exit 1; }
+
+# Malformed fractional data must be ignored safely, not evaluated as shell arithmetic.
+run 100 52..8 5000
+run 100 52.8.1 5060
+[ "$(count)" = 3 ] || { echo "FAIL: malformed temperature triggered an alert"; exit 1; }
+
+echo "OK: fan alert decimal parsing, sustained condition, reset, cooldown and missing-sensor tests"
