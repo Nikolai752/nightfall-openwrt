@@ -11,8 +11,10 @@ NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 
 pwm=${1:--1}; temp=${2:--1}; now=${3:-$(date +%s)}
 case "$pwm:$now" in *[!0-9:]*|:*|*:) exit 0 ;; esac
-case "$temp" in ''|*[!0-9.\-]*) exit 0 ;; esac
-case "$temp" in -1|-1.0|-1.00) exit 0 ;; esac
+# Temperatures are non-negative Celsius values; reject malformed decimals before
+# arithmetic so shell expansion can never evaluate an invalid numeric token.
+case "$temp" in ''|*[!0-9.]*|.*|*.) exit 0 ;; esac
+case "$temp" in *.*.*) exit 0 ;; esac
 
 limit=${FAN_ALERT_PWM:-100}
 hold=${FAN_ALERT_HOLD:-300}
@@ -28,9 +30,16 @@ done
 [ "$cooldown" -ge 600 ] && [ "$cooldown" -le 604800 ] || exit 0
 
 # Convert decimal Celsius to tenths to avoid floating-point shell arithmetic.
-whole=${temp%%.*}; frac=${temp#*.}
-case "$whole:$frac" in *[!0-9:-]*) exit 0 ;; esac
-frac="${frac}00"; frac=${frac%"${frac#??}"}
+# Accept integer readings as well as one/two decimal places; only the first
+# fractional digit is needed for a tenths-of-a-degree comparison.
+case "$temp" in
+	*.*) whole=${temp%%.*}; frac=${temp#*.} ;;
+	*) whole=$temp; frac=0 ;;
+esac
+case "$whole:$frac" in *[!0-9:]*|:*|*:) exit 0 ;; esac
+[ "${#frac}" -le 2 ] || exit 0
+frac=${frac%"${frac#?}"}
+[ -n "$frac" ] || frac=0
 temp10=$((whole * 10 + frac))
 rise10=$((rise * 10))
 
