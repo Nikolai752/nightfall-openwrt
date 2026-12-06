@@ -92,6 +92,7 @@ jobs:
           node tools/smoke-login.js
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
+          node tools/smoke-dropdown.js
           node tools/smoke-overview.js
           node tools/test-temp.js
 
