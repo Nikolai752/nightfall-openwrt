@@ -240,7 +240,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
 		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('PWM вентилятора')));
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
-		const tabs = await p.$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
+		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
 		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
 		const navLayout = await p.$eval('.nfm-top .nfm-tabs', el => {
 			const buttons = Array.from(el.querySelectorAll('.nfm-tab.nfm-ti'));
