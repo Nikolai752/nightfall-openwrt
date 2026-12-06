@@ -5521,3 +5521,204 @@ msgstr "最近一次 · "
 
 msgid " сек."
 msgstr " 秒"
+
+# canonical twins: LuCI canonicalizes whitespace in lookup keys (lmo.c
+# lmo_canon_hash); verbatim entries with edge/repeated whitespace never match.
+
+msgid "Узел Адрес Потери Среднее"
+msgstr "节点  地址  丢包  平均"
+
+msgid "("
+msgstr "（"
+
+msgid "дн"
+msgstr " 天 "
+
+msgid "мс."
+msgstr " 毫秒"
+
+msgid "назад"
+msgstr "前"
+
+msgid ", TLS"
+msgstr "，TLS "
+
+msgid ", ответ"
+msgstr "，响应 "
+
+msgid ", соединение"
+msgstr "，连接 "
+
+msgid "Steer"
+msgstr "Steer "
+
+msgid "Telegram API недоступен:"
+msgstr "Telegram API 不可达："
+
+msgid "Групповой чат: управлять ботом разрешено пользователям:"
+msgstr "群组聊天：允许以下用户控制机器人："
+
+msgid "Дольше всего:"
+msgstr "耗时最长："
+
+msgid "Нет опросов уже"
+msgstr "已无轮询 "
+
+msgid "Нужны только числовые id через запятую без пробелов. Проверьте:"
+msgstr "只需填写数字 id，逗号分隔，不带空格。请检查："
+
+msgid "Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN."
+msgstr "大部分时间消耗在 DNS 和 TLS 握手上，而非响应本身：这不一定是 VPN 慢。"
+
+msgid "Последний опрос"
+msgstr "最后轮询 "
+
+msgid "Последняя ошибка в"
+msgstr "最后错误发生于 "
+
+msgid "Последняя проверка: DNS"
+msgstr "最后检查：DNS "
+
+msgid "Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется."
+msgstr "检查是通过当前 Telegram 路由的轻量 getMe 请求；不发送消息，不改变路由。"
+
+msgid "Связь с Telegram API потеряна с"
+msgstr "与 Telegram API 的连接中断于 "
+
+msgid "Связь с Telegram API пропадала с"
+msgstr "与 Telegram API 的连接自 "
+
+msgid "в среднем за 24 ч ·"
+msgstr "24 小时平均 · "
+
+msgid "всего"
+msgstr "共 "
+
+msgid "ош."
+msgstr "错误 "
+
+msgid "Было:"
+msgstr "修复前："
+
+msgid "Исправлено:"
+msgstr "修复后："
+
+msgid "Локальные системные компоненты готовы. Режим:"
+msgstr "本地系统组件已就绪。模式："
+
+msgid "Обнаружены отсутствующие или некорректные компоненты. Режим:"
+msgstr "发现缺失或无效的组件。模式："
+
+msgid "Ошибка подготовки:"
+msgstr "准备错误："
+
+msgid "— проверка выполняется в фоне…"
+msgstr "——后台检测中…"
+
+msgid "(тайм-аут)"
+msgstr "（超时）"
+
+msgid "RPC: загружаю историю Telegram API… период"
+msgstr "RPC：正在加载 Telegram API 历史…周期 "
+
+msgid "RPC: история получена, записей API:"
+msgstr "RPC：已获取历史，API 记录数："
+
+msgid "RPC: ответ истории получен, но не прошёл проверку структуры."
+msgstr "RPC：已收到历史响应，但未通过结构校验。"
+
+msgid "RPC: тайм-аут загрузки истории за 20 секунд. Период"
+msgstr "RPC：历史加载 20 秒超时。周期 "
+
+msgid "Telegram API доступен через"
+msgstr "Telegram API 可用，经 "
+
+msgid "· запросы Telegram идут по очереди"
+msgstr " · Telegram 请求排队处理"
+
+msgid "· ожидает проверки"
+msgstr " · 等待检查"
+
+msgid "· проверен, не применён"
+msgstr " · 已检查，未应用"
+
+msgid "Бот не получает команды уже"
+msgstr "机器人未接收命令已 "
+
+msgid "Диагностика RPC:"
+msgstr "RPC 诊断："
+
+msgid "Диагностика RPC: загружаю конфигурацию Telegram… запрос"
+msgstr "RPC 诊断：正在加载 Telegram 配置…请求 "
+
+msgid "История или расписание не обновлены:"
+msgstr "历史或计划未更新："
+
+msgid "Найдено VPN-выходов:"
+msgstr "发现的 VPN 出口数："
+
+msgid "Не удалось запустить отложенную загрузку истории:"
+msgstr "无法启动延迟历史加载："
+
+msgid "Не удалось полностью обновить мониторинг Telegram API:"
+msgstr "无法完全更新 Telegram API 监控："
+
+msgid "Не удалось получить историю API:"
+msgstr "无法获取 API 历史："
+
+msgid "Не удалось разобрать ответ nightfall-config:"
+msgstr "无法解析 nightfall-config 响应："
+
+msgid "Некорректный JSON health-log:"
+msgstr "health-log JSON 无效："
+
+msgid "Ошибка RPC health-log:"
+msgstr "RPC health-log 错误："
+
+msgid "Ошибка загрузки конфигурации Telegram:"
+msgstr "Telegram 配置加载错误："
+
+msgid "Ошибка проверки Telegram API:"
+msgstr "Telegram API 检查错误："
+
+msgid "Последняя проверка API:"
+msgstr "最近 API 检查："
+
+msgid "Последняя проверка: Telegram API доступен через"
+msgstr "最近检查：Telegram API 可用，经 "
+
+msgid "Проверка"
+msgstr "检查中 "
+
+msgid "Проверка не запущена:"
+msgstr "检查未启动："
+
+msgid "Проверяю выходы:"
+msgstr "正在检查出口："
+
+msgid "Разрешено ID:"
+msgstr "允许的 ID："
+
+msgid "Расписание фоновых проверок пока недоступно:"
+msgstr "后台检查计划暂不可用："
+
+msgid "Режим доступа:"
+msgstr "访问模式："
+
+msgid "Следующий фоновый опрос примерно через"
+msgstr "下次后台轮询约 "
+
+msgid "Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения."
+msgstr "部分阶段不受当前连接方式支持；已显示所有可用测量值。"
+
+msgid "в среднем за"
+msgstr "平均近 "
+
+msgid "выходов. Исходный маршрут восстановлен."
+msgstr " 个出口。原路由已恢复。"
+
+msgid "последний запрос ·"
+msgstr "最近一次 · "
+
+msgid "сек."
+msgstr " 秒"
