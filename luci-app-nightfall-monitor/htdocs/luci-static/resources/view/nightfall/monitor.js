@@ -1730,7 +1730,10 @@ return view.extend({
 			[ 'NEWDEV', _('Сообщать о новых устройствах (0/1)'), '' ],
 			[ 'LITE', _('Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)'), '' ],
 			[ 'APPS', _('Учёт трафика по приложениям (0/1)'), '' ],
-			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
+			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ],
+			[ 'FAN_ALERTS', _('Предупреждать о перегреве при максимальном PWM (0/1)'), '' ],
+			[ 'FAN_ALERT_PWM', _('Порог PWM для предупреждения'), '%' ], [ 'FAN_ALERT_HOLD', _('Время непрерывного максимального PWM'), _('сек') ],
+			[ 'FAN_ALERT_RISE', _('Рост температуры за это время'), '°C' ], [ 'FAN_ALERT_COOLDOWN', _('Пауза между повторными предупреждениями'), _('сек') ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
 			[ 'TG_TOKEN', _('Токен бота (от @BotFather)'), '', 'password', _('не задан') ], [ 'TG_CHAT', 'Chat id', '', 'text', _('число, определяется кнопкой') ],
 			[ 'TG_USERS', _('Кому управлять ботом в группе (id через запятую)'), '', 'text', _('нужно, только если chat id группы') ],
 			[ 'TG_PROXY', _('Прокси для Telegram (если он закрыт)'), '', 'text', _('например socks5h://127.0.0.1:1080') ],
@@ -1741,7 +1744,7 @@ return view.extend({
 		const backupMsg = E('span', { class: 'nfm-note-s' });
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */
 		const tgMsg = E('div', { class: 'nfm-note-s', style: 'margin-top:6px' });
-		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
+		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
 		const saveTelegramConfig = () => {
 			const args = [ 'set' ].concat(TG_CFG_KEYS.map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
 			return callCfg(args).then(r => {
@@ -2422,7 +2425,8 @@ return view.extend({
 			tgOpt('TG_ALERTS', 'bell', _('Предупреждения и перезагрузки'), _('Сообщения о проблемах роутера и о его перезагрузке.')),
 			tgOpt('TG_UPDATES', 'send', _('Новые версии темы'), _('Сообщать в Telegram, когда вышла новая версия Nightfall.')),
 			tgOpt('TG_SEC', 'shield', _('Неудачные входы'), _('Сообщать о всплеске неудачных попыток входа в роутер.')),
-			E('div', { class: 'nfm-cfg' }, [ cfgField('TG_REPORT') ])
+			tgOpt('FAN_ALERTS', 'fan', _('Перегрев вентилятора'), _('Предупреждать, если PWM долго на максимуме, а температура продолжает расти.')),
+			E('div', { class: 'nfm-cfg' }, [ cfgField('FAN_ALERT_PWM'), cfgField('FAN_ALERT_HOLD'), cfgField('FAN_ALERT_RISE'), cfgField('FAN_ALERT_COOLDOWN'), cfgField('TG_REPORT') ])
 		]), 'nfm-tg-notify-card');
 		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyCard, tgRouteStatusCard ]);
 		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);
