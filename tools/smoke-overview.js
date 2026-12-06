@@ -1,6 +1,6 @@
 // Браузерный тест страницы «Статус → Обзор» (v1.26.0): запускает настоящий nightfall-overview.js с имитацией LuCI и проверяет
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
-const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
