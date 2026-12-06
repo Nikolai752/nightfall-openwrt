@@ -47,6 +47,7 @@ window.__mod = mod; mod.__init__();
 (async () => {
 	const b = await chromium.launch();
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile' });
 		const errs = []; p.on('pageerror', e => errs.push(e.message));
 		await p.exposeFunction('__exec', (c, a) => EXEC(c, a));
