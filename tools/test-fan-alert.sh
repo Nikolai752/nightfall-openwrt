@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+HELPER="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-fan-alert"
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/state"
+cat > "$T/conf" <<'EOF'
+TG=1
+TG_ALERTS=1
+FAN_ALERTS=1
+FAN_ALERT_PWM=100
+FAN_ALERT_HOLD=60
+FAN_ALERT_RISE=2
+FAN_ALERT_COOLDOWN=600
+EOF
+cat > "$T/notify" <<EOF
+#!/bin/sh
+[ "\$1" = send ] || exit 1
+printf '%s\\n' "\$2" >> "$T/sent"
+EOF
+chmod +x "$T/notify"
+run() {
+	NF_CONF="$T/conf" NF_DIR="$T/state" NF_NOTIFY="$T/notify" sh "$HELPER" "$1" "$2" "$3"
+}
+count() { [ -f "$T/sent" ] && wc -l < "$T/sent" | tr -d ' ' || echo 0; }
+
+# First high-PWM sample starts the observation window; a rise after 60 s alerts.
+run 100 50.0 1000
+[ "$(count)" = 0 ] || { echo "FAIL: early alert"; exit 1; }
+run 100 52.0 1060
+[ "$(count)" = 1 ] || { echo "FAIL: sustained rise did not alert"; exit 1; }
+
+# Repeated samples do not spam; the helper starts a fresh observation window.
+run 100 53.0 1120
+[ "$(count)" = 1 ] || { echo "FAIL: duplicate alert"; exit 1; }
+
+# A PWM drop resets the sustained condition.
+run 90 54.0 1180
+run 100 54.0 1195
+run 100 56.0 1255
+[ "$(count)" = 1 ] || { echo "FAIL: cooldown not respected"; exit 1; }
+
+# Missing sensor / invalid temperature must never send.
+run -1 60.0 2000
+run 100 -1 2060
+[ "$(count)" = 1 ] || { echo "FAIL: alert sent without valid sensors"; exit 1; }
+
+echo "OK: fan alert sustained condition, reset, cooldown and missing-sensor tests"
