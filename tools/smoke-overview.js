@@ -19,7 +19,7 @@ const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
 		try {
-			const raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000 }).toString();
+			const raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000, stdio: [ 'ignore', 'pipe', 'pipe' ] }).toString();
 			const data = JSON.parse(raw);
 			// This browser test isolates rendering: keep the real stats script covered
 			// by smoke-monitor, and supply a deterministic fan payload here.
