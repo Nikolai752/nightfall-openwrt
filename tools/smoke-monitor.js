@@ -233,13 +233,13 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst CHARTS_SRC = ' + JSON.stringify(CHARTS_SRC) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
-		const fanLegendVisible = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('PWM вентилятора')));
-		if (!fanLegendVisible) bad(vn + ': в легенде графика нет серии PWM вентилятора');
+		const fanLegendVisible = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
+		if (!fanLegendVisible) bad(vn + ': в легенде графика нет серии Вентилятор, %');
 		const fanCardCount = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-metric')).filter(x => x.textContent.includes('Вентилятор')).length);
 		if (fanCardCount) bad(vn + ': лишняя карточка вентилятора вместо серии графика');
 		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));
 		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
-		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('PWM вентилятора')));
+		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
 		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
 		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
