@@ -3883,6 +3883,12 @@ img[src*="/icons/signal-"] { width: 24px; height: 24px; }
 .nf-tile-k { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--nf-text-dim); font-size: calc(12px * var(--nf-fsz, 1)); min-height: 20px; }
 .nf-tile-v { font-size: calc(22px * var(--nf-fsz, 1)); font-weight: 600; line-height: 1.25; color: var(--nf-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nf-tile-s { font-size: calc(12px * var(--nf-fsz, 1)); color: var(--nf-text-dim); min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-tile-fan { display: flex; align-items: center; gap: 6px; }
+.nf-tile-fan-icon { display: inline-block; flex: none; color: var(--nf-accent); font-size: 18px; line-height: 1; transform-origin: 50% 50%; animation: nf-fan-spin 1.5s linear infinite; }
+.nf-tile-fan-icon.is-stopped { animation: none; }
+.nf-tile-fan-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes nf-fan-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nf-tile-fan-icon { animation: none !important; } }
 .nf-spark { display: block; width: 100%; height: 34px; margin-top: 6px; }
 .nf-spark path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .nf-spark path.a { stroke: none; opacity: .16; fill: currentColor; }
