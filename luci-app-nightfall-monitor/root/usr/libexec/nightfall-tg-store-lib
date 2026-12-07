@@ -12,7 +12,10 @@ tg_store_lock() {
 		case "$_owner" in
 			''|*[!0-9]*)
 				_wait=$((_wait + 1))
-				if [ "$_wait" -ge 20 ]; then rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null; _wait=0; fi
+				# mkdir and owner-file creation are separate operations. Give the creator
+				# time to publish its PID; removing a fresh, ownerless lock here races
+				# with active writers and can make them write into a vanished directory.
+				if [ "$_wait" -ge 200 ]; then rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null; _wait=0; fi
 				;;
 			*)
 				if ! kill -0 "$_owner" 2>/dev/null; then

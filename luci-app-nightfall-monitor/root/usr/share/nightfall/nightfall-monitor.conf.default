@@ -61,6 +61,16 @@ NEWDEV=1
 # укажите прокси, например socks5h://127.0.0.1:1080 (нужен curl: apk add curl).
 TG=0
 TG_ALERTS=1
+# Optional fan-overheat Telegram alert: 1 = enabled. Requires a detected PWM channel and a rising temperature trend.
+FAN_ALERTS=0
+# Alert when PWM is at or above this percentage (1–100).
+FAN_ALERT_PWM=100
+# Required observation time at high PWM (seconds, 60–3600).
+FAN_ALERT_HOLD=300
+# Minimum temperature rise from the start of the observation window (°C, 1–30).
+FAN_ALERT_RISE=2
+# Minimum interval between repeated alerts (seconds, 600–604800).
+FAN_ALERT_COOLDOWN=21600
 # Фоновая проверка Bot API раз в 5 минут (getMe, сообщения не отправляются): график задержки заполняется и при закрытом LuCI. 0 — не проверять.
 TG_PROBE=1
 # Если связь с Telegram пропадала дольше этого числа минут, после восстановления придёт сообщение «Бот был недоступен …» (нужен TG_ALERTS=1).
