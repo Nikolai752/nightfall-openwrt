@@ -63,7 +63,7 @@
 			var d = JSON.parse(window.localStorage.getItem(BG_LIBRARY_KEY) || 'null') || {};
 			return { favorites: Array.isArray(d.favorites) ? d.favorites.filter(function (k) { return BGS.some(function (b) { return b[0] === k; }); }).slice(0, 30) : [],
 				recent: Array.isArray(d.recent) ? d.recent.filter(function (k, i, a) { return BGS.some(function (b) { return b[0] === k; }) && a.indexOf(k) === i; }).slice(0, 8) : [],
-				category: BG_CATEGORIES.some(function (c) { return c[0] === d.category; }) ? d.category : 'seasons' };
+				category: d.category === '' ? '' : (BG_CATEGORIES.some(function (c) { return c[0] === d.category; }) ? d.category : 'seasons') };
 		} catch (e) { return { favorites: [], recent: [], category: 'seasons' }; }
 	})();
 	function saveBgLibrary() {
@@ -1381,7 +1381,7 @@
 			if (!item) return null;
 			var card = h('div', { 'class': 'nf-bg-item' });
 			var original = null;
-			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', text: tr(item[1]), 'aria-label': tr(item[1]),
+			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', 'data-bg': key, text: tr(item[1]), 'aria-label': tr(item[1]),
 				onclick: function () { rememberBg(key); set('bg', key); },
 				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
 				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } },
@@ -1402,7 +1402,8 @@
 			var section = h('section', { 'class': 'nf-bg-group' });
 			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head', 'aria-expanded': String(open),
 				text: title + ' · ' + keys.length + '  ' + (open ? '−' : '+'), onclick: function () {
-					if (id) bgLibrary.category = bgLibrary.category === id ? '' : id;
+					if (!id) return;
+					bgLibrary.category = bgLibrary.category === id ? '' : id;
 					saveBgLibrary(); renderBgCatalog();
 				}
 			});
@@ -2500,7 +2501,10 @@
 
 		refs.sw.forEach(function (p) { p[1].setAttribute('aria-pressed', String(prefs.accent === p[0])); });
 		Object.keys(refs.bg).forEach(function (k) { refs.bg[k].setAttribute('aria-pressed', String(prefs.bg === k)); });
-		if (refs.bgCatalog) renderBgCatalog();
+		if (refs.bgCatalog) {
+			renderBgCatalog();
+			Array.prototype.forEach.call(refs.bgCatalog.querySelectorAll('.nf-bg-card'), function (b) { b.setAttribute('aria-pressed', String(prefs.bg === b.getAttribute('data-bg'))); });
+		}
 		refs.scale.value = String(prefs.bgScale);
 		refs.scale.disabled = prefs.bg === 'mica' || prefs.bg === 'flat' || prefs.bg === 'aurora' || prefs.bg === 'waves' || prefs.bg === 'mesh' || prefs.bg === 'sunset' || prefs.bg === 'ocean' || prefs.bg === 'tod' || prefs.bg === 'weather';
 		if (refs.wxSec) refs.wxSec.hidden = prefs.bg !== 'weather';
