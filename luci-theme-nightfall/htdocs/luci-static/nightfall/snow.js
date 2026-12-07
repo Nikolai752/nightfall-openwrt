@@ -40,13 +40,13 @@
 		var at = Math.floor(x / 3), radius = 2;
 		for (var j = -radius; j <= radius; j++) {
 			var k = at + j; if (k < 0 || k >= cols) continue;
-			terrain[k] = Math.min(h * .18, (terrain[k] || 0) + amount * (1 - Math.abs(j) / 3));
+			terrain[k] = Math.min(h * .22, (terrain[k] || 0) + amount * 2.8 * (1 - Math.abs(j) / 3));
 		}
 	}
 	function flake() {
-		if (flakes.length >= 110) return;
+		if (flakes.length >= 190) return;
 		var z = Math.random();
-		flakes.push({ x: rnd(-8, w + 8), y: rnd(-h * .15, -2), r: .7 + z * 1.9, v: .5 + z * 1.5,
+		flakes.push({ x: rnd(-8, w + 8), y: rnd(-h * .15, -2), r: .9 + z * 2.1, v: 1.0 + z * 2.0,
 			d: rnd(-.3, .3), p: rnd(0, 6.28), a: .4 + z * .55 });
 	}
 	function puff(x, y, n) {
@@ -56,13 +56,14 @@
 		}
 	}
 	function clear(x, y, radius) {
-		if (!cfg.interaction || y < h - Math.max(ground(x) + 42, 54)) return;
+		if (!cfg.interaction || y < h - Math.max(ground(x) + 54, 76)) return false;
 		var at = Math.floor(x / 3), span = Math.ceil(radius / 3), hit = false;
 		for (var i = Math.max(0, at - span); i <= Math.min(cols - 1, at + span); i++) {
 			var dist = Math.abs(i * 3 - x);
 			if (dist <= radius && terrain[i] > 0) { terrain[i] = Math.max(0, terrain[i] - (1 - dist / radius) * 2.8); hit = true; }
 		}
 		if (hit && Math.random() > .5) puff(x, y, 2);
+		return hit;
 	}
 	function drawGround() {
 		var max = Math.max(24, h * .16 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
@@ -79,10 +80,10 @@
 		raf = 0; if (!active || !enabled() || document.hidden) return;
 		var animate = moving(), dt = last ? Math.min(2, (now - last) / 16.67) : 1; last = now;
 		ctx.clearRect(0, 0, w, h);
-		if (animate) { spawn += dt * cfg.density * .012; while (spawn >= 1) { flake(); spawn--; } }
+		if (animate) { spawn += dt * cfg.density * .024; while (spawn >= 1) { flake(); spawn--; } }
 		for (var i = flakes.length - 1; i >= 0; i--) {
 			var f = flakes[i];
-			if (animate) { f.p += .018 * dt; f.x += (f.d + Math.sin(f.p) * .4 + cfg.wind * .018) * dt; f.y += f.v * dt; }
+			if (animate) { f.p += .018 * dt; f.x += (f.d + Math.sin(f.p) * .4 + cfg.wind * .024) * dt; f.y += f.v * dt; }
 			if (f.y >= h - ground(f.x) - f.r && f.y < h) { add(f.x, f.r * .8); flakes.splice(i, 1); continue; }
 			if (f.x < -16) f.x = w + 8; if (f.x > w + 16) f.x = -8;
 			ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
@@ -105,19 +106,30 @@
 		init(); read(); active = true; last = 0;
 		if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 	}
+	function stopClearing() {
+		down = false; lastPoint = null;
+		document.documentElement.classList.remove('nf-snow-clearing');
+	}
 	document.addEventListener('pointerdown', function (ev) {
 		if (!active || !cfg.interaction || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
-		down = true; lastPoint = { x: ev.clientX, y: ev.clientY }; clear(lastPoint.x, lastPoint.y, ev.pointerType === 'touch' ? 38 : 30);
-	});
+		var x = ev.clientX, y = ev.clientY;
+		if (y < h - Math.max(ground(x) + 54, 76)) return;
+		down = true; lastPoint = { x: x, y: y };
+		document.documentElement.classList.add('nf-snow-clearing');
+		ev.preventDefault();
+		clear(x, y, ev.pointerType === 'touch' ? 42 : 34);
+	}, { passive: false });
 	document.addEventListener('pointermove', function (ev) {
-		if (!active || !down || !cfg.interaction) return;
-		var x = ev.clientX, y = ev.clientY, dx = x - lastPoint.x, dy = y - lastPoint.y, steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 9));
-		for (var i = 1; i <= steps; i++) clear(lastPoint.x + dx * i / steps, lastPoint.y + dy * i / steps, ev.pointerType === 'touch' ? 38 : 30);
+		if (!active || !down || !cfg.interaction || !lastPoint) return;
+		ev.preventDefault();
+		var x = ev.clientX, y = ev.clientY, dx = x - lastPoint.x, dy = y - lastPoint.y;
+		var steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 8));
+		for (var i = 1; i <= steps; i++) clear(lastPoint.x + dx * i / steps, lastPoint.y + dy * i / steps, ev.pointerType === 'touch' ? 42 : 34);
 		lastPoint = { x: x, y: y };
-	});
-	['pointerup', 'pointercancel', 'blur'].forEach(function (name) { window.addEventListener(name, function () { down = false; lastPoint = null; }); });
+	}, { passive: false });
+	['pointerup', 'pointercancel', 'blur'].forEach(function (name) { window.addEventListener(name, stopClearing); });
 	document.addEventListener('visibilitychange', function () {
-		if (document.hidden) { if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
+		if (document.hidden) { stopClearing(); if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
 		else if (active && moving()) raf = requestAnimationFrame(frame);
 	});
 	window.addEventListener('resize', function () { if (active) { resize(); if (!raf) raf = requestAnimationFrame(frame); } }, { passive: true });
