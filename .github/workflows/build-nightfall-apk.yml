@@ -64,19 +64,6 @@ jobs:
           curl --fail --location --silent --show-error "$SDK_URL" -o "$SDK_ARCHIVE"
           tar --zstd -xf "$SDK_ARCHIVE" -C "$RUNNER_TEMP"
           SDK_DIR="$RUNNER_TEMP/openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64"
-          cd "$SDK_DIR"
-          ./scripts/feeds update packages luci
-          ./scripts/feeds install -p packages coreutils-base64
-          ./scripts/feeds install -p luci luci-base
-          cat > .config <<'EOF'
-          CONFIG_TARGET_mediatek=y
-          CONFIG_TARGET_mediatek_filogic=y
-          CONFIG_TARGET_BOARD="mediatek"
-          CONFIG_TARGET_SUBTARGET="filogic"
-          CONFIG_TARGET_ARCH_PACKAGES="aarch64_cortex-a53"
-          CONFIG_USE_APK=y
-          EOF
-          make defconfig
           echo "SDK_DIR=$SDK_DIR" >> "$GITHUB_ENV"
 
       - name: Build single APK
@@ -85,13 +72,13 @@ jobs:
           NIGHTFALL_ROOT_ARCHIVE: ${{ github.workspace }}/dist/nightfall-root.tar.gz
         run: |
           set -eu
-          mkdir -p "$SDK_DIR/package/nightfall-bundle"
-          cp tools/nightfall-apk/Makefile "$SDK_DIR/package/nightfall-bundle/Makefile"
-          make -C "$SDK_DIR" package/nightfall-bundle/compile V=s
-          PACKAGE="$SDK_DIR/bin/packages/aarch64_cortex-a53/luci/luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk"
-          test -s "$PACKAGE"
           mkdir -p dist
-          cp "$PACKAGE" "dist/luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk"
+          PACKAGE="dist/luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk"
+          sh tools/nightfall-apk/build-apk.sh \
+            "$NIGHTFALL_ROOT_ARCHIVE" \
+            "$NIGHTFALL_VERSION" \
+            "$SDK_DIR/staging_dir/host/bin/apk" \
+            "$PACKAGE"
           (cd dist && sha256sum "luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk" > "luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk.sha256")
 
       - name: Upload APK artifact
