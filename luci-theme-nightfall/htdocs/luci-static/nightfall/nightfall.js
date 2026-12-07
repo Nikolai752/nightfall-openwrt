@@ -1429,6 +1429,7 @@
 				refs.bgCatalog.appendChild(bgGroup(tr(c[1]), c[2], bgLibrary.category === c[0], c[0]));
 			});
 		}
+		refs.renderBgCatalog = renderBgCatalog;
 		renderBgCatalog();
 		refs.scale = h('input', { type: 'range', min: '40', max: '250', step: '10', 'aria-label': tr('Масштаб узора'),
 			oninput: function (ev) { set('bgScale', +ev.target.value); } });
@@ -2503,8 +2504,8 @@
 
 		refs.sw.forEach(function (p) { p[1].setAttribute('aria-pressed', String(prefs.accent === p[0])); });
 		Object.keys(refs.bg).forEach(function (k) { refs.bg[k].setAttribute('aria-pressed', String(prefs.bg === k)); });
-		if (refs.bgCatalog) {
-			renderBgCatalog();
+		if (refs.bgCatalog && refs.renderBgCatalog) {
+			refs.renderBgCatalog();
 			Array.prototype.forEach.call(refs.bgCatalog.querySelectorAll('.nf-bg-card'), function (b) { b.setAttribute('aria-pressed', String(prefs.bg === b.getAttribute('data-bg'))); });
 		}
 		refs.scale.value = String(prefs.bgScale);
