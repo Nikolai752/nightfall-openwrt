@@ -71,10 +71,14 @@
 		}
 		return p;
 	}
+	function normalizeLegacyAnimation(p) {
+		if (p && p.constKind === 'fire') p.constKind = 'net';
+		return p;
+	}
 
 	function load() {
 		try {
-			var p = tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null'));
+			var p = normalizeLegacyAnimation(tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null')));
 			if (p && typeof p === 'object' && p.snowPile != null && !p.snowPileScaleV2) {
 				/* Convert the old 10–100 snow-depth scale to the expanded 10–200 scale. */
 				p.snowPile = Math.max(10, Math.min(200, Math.round((+p.snowPile || 65) * 1.5)));
@@ -138,7 +142,7 @@
 			if (d && typeof d.t === 'number' && d.p && typeof d.p === 'object') {
 				if (d.t > lt || force === true) {
 					fromRouter = true;
-					prefs = Object.assign({}, DEFAULTS, tilesV2(d.p));
+					prefs = Object.assign({}, DEFAULTS, normalizeLegacyAnimation(tilesV2(d.p)));
 					try { window.localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
 					setLocalT(d.t); fromRouter = false;
 					applyAll(); refreshPanel();
@@ -1665,6 +1669,7 @@
 		var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
 		if (!clean) return tr('В коде нет настроек темы.');
 		var out = {}; CODE_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(clean, k)) out[k] = clean[k]; });
+		normalizeLegacyAnimation(out);
 		Object.assign(prefs, out, { preset: '' }); save(); applyAll(); refreshPanel(); refreshEditor();
 		return '';
 	}
