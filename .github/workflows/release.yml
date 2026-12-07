@@ -42,6 +42,7 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
           EVENT_SENDER: ${{ github.event.sender.login || '' }}
+          RELEASE_DRAFT: ${{ github.event.release.draft || false }}
         run: |
           set -eu
           TAG=
@@ -49,6 +50,10 @@ jobs:
 
           case "$EVENT_NAME" in
             release)
+              if [ "$RELEASE_DRAFT" = "true" ]; then
+                echo "Черновик Release не запускает сборку."
+                exit 0
+              fi
               # Do not recursively rebuild when softprops/action-gh-release updates
               # the release with assets and generated notes using GITHUB_TOKEN.
               if [ "$EVENT_SENDER" = "github-actions[bot]" ]; then
