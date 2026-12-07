@@ -1402,8 +1402,7 @@
 		function bgGroup(title, keys, open, id) {
 			var section = h('section', { 'class': 'nf-bg-group' });
 			var collapsible = !!id;
-			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head' + (collapsible ? ' is-collapsible' : ' is-static'),
-				'aria-expanded': collapsible ? String(open) : null,
+			var headAttrs = { type: 'button', 'class': 'nf-bg-group-head' + (collapsible ? ' is-collapsible' : ' is-static'),
 				'aria-label': collapsible ? title + ', ' + keys.length + ', ' + (open ? tr('Свернуть') : tr('Развернуть')) : title + ', ' + keys.length,
 				onclick: function (ev) {
 					ev.stopPropagation();
@@ -1411,7 +1410,9 @@
 					bgLibrary.category = bgLibrary.category === id ? '' : id;
 					saveBgLibrary(); renderBgCatalog();
 				}
-			}, [
+			};
+			if (collapsible) headAttrs['aria-expanded'] = String(open);
+			var head = h('button', headAttrs, [
 				h('span', { 'class': 'nf-bg-group-title', text: title }),
 				h('span', { 'class': 'nf-bg-group-meta' }, [
 					h('span', { 'class': 'nf-bg-group-count', text: String(keys.length) }),
