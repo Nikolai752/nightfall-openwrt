@@ -13,7 +13,7 @@
 			for (var i = 0; i < cols; i++) terrain[i] = target[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : 0;
 		}
 		function seed(f, initial) {
-			var depth = .28 + Math.random() * .72;
+			var depth = f.depth || (.28 + Math.random() * .72);
 			f.x = rnd(-8, w + 8); f.y = initial ? rnd(-h * .2, -2) : rnd(-h * .18, -4);
 			f.depth = depth; f.r = .65 + depth * 2.05; f.v = (22 + depth * 62 + rnd(0, 10)) / 60;
 			f.drift = rnd(.012, .035); f.phase = rnd(0, 6.28); f.alpha = .28 + depth * .62;
