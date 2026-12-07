@@ -243,6 +243,6 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 
 主题版本保存在 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`（“关于”页面也会显示该版本）。发布前应使其与 `CHANGELOG.md` 顶部版本号一致；`tools/check.sh` 会检查这一点。资源缓存版本（`header.ut` 中的 `?v=…`）无需手动修改，`build-release.sh` 会自动写入发布版本号。
 
-然后创建形如 `vX.Y.Z` 的标签并发布。GitHub Actions 会构建 `nightfall-root.tar.gz`、签名并附加 `.sha256` 和 `.sig` 文件，同时更新 `latest.json)。不要忘记在 `CHANGELOG.md` 中添加版本记录。
+将改动合并到 `main` 后，发布带有 `vX.Y.Z` 标签的 GitHub Release（Releases → Draft a new release → Publish release；可以在表单中创建标签，也可以选择已有标签）。发布事件会自动启动 CI、构建、归档验证和签名；随后 GitHub Actions 附加 `.sha256` 与 `.sig` 文件并更新 `latest.json`。直接推送标签也受支持。如果已发布的 Release 不完整，下一次推送到 `main` 会自动恢复发布。发布前请确保两份 `CHANGELOG.md` 完全同步，并添加版本记录。
 
 源码树中已经包含主题变体和配置文件所需的标准符号链接。打包程序会在暂存时保留这些链接、验证其目标，只创建缺失的链接；若路径存在冲突则停止，不会覆盖现有内容。**签名 TAR.GZ 是官方支持的主要发布和更新格式；APK 仅供手动安装，不会由标准安装程序或更新程序使用。**
