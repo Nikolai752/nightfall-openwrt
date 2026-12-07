@@ -108,7 +108,9 @@
 		pointerMove(ev); pointer.down = true;
 	}, { passive: true });
 	['pointerup', 'pointercancel'].forEach(function (name) {
-		window.addEventListener(name, function () { pointer.down = false; pointer.vx = 0; pointer.vy = 0; });
+		window.addEventListener(name, function () {
+			pointer.down = false; pointer.active = false; pointer.vx = 0; pointer.vy = 0;
+		});
 	});
 	document.addEventListener('pointerleave', function (ev) {
 		if (ev.pointerType === 'mouse') pointer.active = false;
