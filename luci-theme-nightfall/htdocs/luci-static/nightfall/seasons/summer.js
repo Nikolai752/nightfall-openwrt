@@ -47,7 +47,7 @@
 			sky.addColorStop(0,'#071629');sky.addColorStop(.42,'#102b3c');sky.addColorStop(.72,'#183c43');sky.addColorStop(1,'#102c2b');
 			ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
 			/* Moon halo and a softly lit crescent. */
-			var mx=w*.77,my=h*.19,mr=Math.min(w,h)*.105;
+			var mx=w*.92,my=h*.15,mr=Math.min(w,h)*.105;
 			var halo=ctx.createRadialGradient(mx,my,2,mx,my,mr*1.65);
 			halo.addColorStop(0,'rgba(177,220,224,.22)');halo.addColorStop(.35,'rgba(119,181,194,.10)');halo.addColorStop(1,'rgba(70,130,150,0)');
 			ctx.fillStyle=halo;ctx.fillRect(mx-mr*1.7,my-mr*1.7,mr*3.4,mr*3.4);
