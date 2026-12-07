@@ -68,7 +68,7 @@
 		if (!cfg.interaction || y < h - Math.max(ground(x) + 54, 76)) return false;
 		var at = Math.floor(x / 8), span = Math.ceil(radius / 8), hit = false;
 		for (var i = Math.max(0, at - span); i <= Math.min(cols - 1, at + span); i++) {
-			var dist = Math.abs(i * 3 - x);
+			var dist = Math.abs(i * 8 - x);
 			if (dist <= radius && terrain[i] > 0) { target[i] = Math.max(0, target[i] - (1 - dist / radius) * 1.9); hit = true; }
 		}
 		if (hit && Math.random() > .5) puff(x, y, 2);
@@ -112,7 +112,7 @@
 		ctx.save(); ctx.globalAlpha = .22; ctx.fillStyle = '#fff';
 		for (i = 0; i < cols; i += 5) {
 			x = i * 8; y = h - Math.min(terrain[i] || 0, max);
-			ctx.beginPath(); ctx.ellipse(x, y + 8, rnd(7, 18), 1.2, 0, 0, Math.PI * 2); ctx.fill();
+			ctx.beginPath(); ctx.ellipse(x, y + 8, 8 + (i % 3) * 3, 1.2, 0, 0, Math.PI * 2); ctx.fill();
 		}
 		ctx.restore();
 	}
@@ -190,7 +190,9 @@
 	}
 	function frame(now) {
 		raf = 0; if (!active || !enabled() || document.hidden) return;
-		var animate = moving(), dt = last ? Math.min(2, (now - last) / 16.67) : 1; last = now;
+		var animate = moving(), elapsed = last ? now - last : 16.67;
+		/* Keep ordinary delayed frames from being discarded; that caused visible snowfall hitches. */
+		var dt = clamp(elapsed / 16.67, .5, 3); last = now;
 		ctx.clearRect(0, 0, w, h);
 		if (animate) { spawn += dt * cfg.density * .022; while (spawn >= 1) { flake(); spawn--; } windTime += dt; }
 		for (var i = flakes.length - 1; i >= 0; i--) {
@@ -198,11 +200,14 @@
 			if (animate) { f.phase += dt * f.drift; f.tw += dt * 2.4; f.x += (Math.sin(f.phase) * 8 * f.depth + Math.sin(windTime * .7) * cfg.wind * .24) * dt; f.y += f.v * dt * (1 + cfg.wind * .002); }
 			if (f.y >= h - ground(f.x) - f.r && f.y < h) { add(f.x, .45 + f.depth * .9); if (animate && f.depth > .72 && Math.random() > .86) puff(f.x, h - ground(f.x), 3); seedFlakeAgain(f); continue; }
 			if (f.x < -16) f.x = w + 8; if (f.x > w + 16) f.x = -8;
-			var pulse = f.twinkle ? .76 + .24 * Math.sin(f.tw * f.twinkle) : 1;
+			var pulse = f.twinkle ? .88 + .12 * Math.sin(f.tw * f.twinkle) : 1;
 			ctx.globalAlpha = f.alpha * pulse;
-			var rg = ctx.createRadialGradient(f.x - f.r * .22, f.y - f.r * .25, .1, f.x, f.y, f.r * 1.9);
-			rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.48, 'rgba(255,255,255,.94)'); rg.addColorStop(.78, 'rgba(215,232,250,.48)'); rg.addColorStop(1, 'rgba(215,232,250,0)');
-			ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.9, 0, Math.PI * 2); ctx.fill();
+			/* Lightweight particle rendering avoids hundreds of per-frame gradient allocations. */
+			ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+			if (f.depth > .78) {
+				ctx.globalAlpha = f.alpha * .16;
+				ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 2.1, 0, Math.PI * 2); ctx.fill();
+			}
 		}
 		relaxSnow(dt);
 		ctx.globalAlpha = 1;
