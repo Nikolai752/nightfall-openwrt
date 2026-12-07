@@ -110,7 +110,7 @@
 	}
 	function drawWinterScene() {
 		var dark = root.getAttribute('data-darkmode') === 'true';
-		var edge = Math.min(1, w / 900), leftBase = h - 3, rightBase = h - 3;
+		var edge = Math.min(1, w / 900), leftBase = h - 9, rightBase = h - 9;
 		if (dark) {
 			var glow = ctx.createLinearGradient(0, 0, w * .5, h * .7);
 			glow.addColorStop(0, 'rgba(24,83,137,.12)'); glow.addColorStop(.55, 'rgba(34,114,153,.07)'); glow.addColorStop(1, 'rgba(70,57,137,.02)');
@@ -136,15 +136,15 @@
 		if (w > 520) {
 			drawTree(w*.035, leftBase + 2, .65*edge, dark);
 			drawTree(w*.965, rightBase + 2, .72*edge, dark);
-			drawTree(w*.115, h-3, .42*edge, dark);
-			drawTree(w*.885, h-3, .45*edge, dark);
+			drawTree(w*.115, h-9, .42*edge, dark);
+			drawTree(w*.885, h-9, .45*edge, dark);
 			drawSnowman(w*.075, leftBase + 1, .72*edge, dark);
 			drawSnowman(w*.925, rightBase + 1, .76*edge, dark);
-			drawLamp(w*.16, h-3, .72*edge, dark);
-			drawLamp(w*.84, h-3, .72*edge, dark);
+			drawLamp(w*.16, h-9, .72*edge, dark);
+			drawLamp(w*.84, h-9, .72*edge, dark);
 		} else {
-			drawSnowman(w*.12, h-3, .52, dark);
-			drawTree(w*.94, h-3, .5, dark);
+			drawSnowman(w*.12, h-9, .62, dark);
+			drawTree(w*.94, h-9, .58, dark);
 		}
 	}
 	function frame(now) {
@@ -165,7 +165,7 @@
 			if (q.life <= 0) { dust.splice(p, 1); continue; }
 			ctx.globalAlpha = Math.min(1, q.life / 26); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
 		}
-		ctx.globalAlpha = 1; drawWinterScene(); drawGround();
+		ctx.globalAlpha = 1; drawGround(); drawWinterScene();
 		if (animate) raf = requestAnimationFrame(frame);
 	}
 	function stop() {
