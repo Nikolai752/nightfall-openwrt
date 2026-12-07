@@ -75,6 +75,11 @@
 	function load() {
 		try {
 			var p = tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null'));
+			if (p && typeof p === 'object' && p.snowPile != null && !p.snowPileScaleV2) {
+				/* Convert the old 10–100 snow-depth scale to the expanded 10–200 scale. */
+				p.snowPile = Math.max(10, Math.min(200, Math.round((+p.snowPile || 65) * 1.5)));
+				p.snowPileScaleV2 = true;
+			}
 			return Object.assign({}, DEFAULTS, p && typeof p === 'object' ? p : {});
 		} catch (e) {
 			return Object.assign({}, DEFAULTS);
