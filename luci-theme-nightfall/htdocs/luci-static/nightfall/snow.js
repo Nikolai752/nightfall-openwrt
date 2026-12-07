@@ -26,13 +26,14 @@
 		canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		cols = Math.ceil(w / 3) + 1; terrain = new Array(cols);
-		for (var i = 0; i < cols; i++) terrain[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : 0;
+		for (var i = 0; i < cols; i++) terrain[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : Math.max(0, 3 + Math.sin(i * .08) * 2 + Math.sin(i * .021) * 2);
 	}
 	function init() {
 		if (canvas || !document.body) return;
 		canvas = document.createElement('canvas'); canvas.id = 'nf-snow-canvas'; canvas.setAttribute('aria-hidden', 'true');
 		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
 		document.body.appendChild(canvas); ctx = canvas.getContext('2d', { alpha: true }); resize();
+		for (var i = 0; i < 18; i++) flakes.push({ x: rnd(0, w), y: rnd(0, h * .82), r: rnd(.8, 2), v: rnd(.5, 1.5), d: rnd(-.3, .3), p: rnd(0, 6.28), a: rnd(.35, .8) });
 	}
 	function ground(x) { return terrain[clamp(Math.floor(x / 3), 0, cols - 1)] || 0; }
 	function add(x, amount) {
@@ -78,7 +79,7 @@
 		raf = 0; if (!active || !enabled() || document.hidden) return;
 		var animate = moving(), dt = last ? Math.min(2, (now - last) / 16.67) : 1; last = now;
 		ctx.clearRect(0, 0, w, h);
-		if (animate) { spawn += dt * cfg.density * .075; while (spawn >= 1) { flake(); spawn--; } }
+		if (animate) { spawn += dt * cfg.density * .012; while (spawn >= 1) { flake(); spawn--; } }
 		for (var i = flakes.length - 1; i >= 0; i--) {
 			var f = flakes[i];
 			if (animate) { f.p += .018 * dt; f.x += (f.d + Math.sin(f.p) * .4 + cfg.wind * .018) * dt; f.y += f.v * dt; }
