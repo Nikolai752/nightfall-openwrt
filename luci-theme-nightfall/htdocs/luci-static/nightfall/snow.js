@@ -108,25 +108,30 @@
 	}
 	function stopClearing() {
 		down = false; lastPoint = null;
-		document.documentElement.classList.remove('nf-snow-clearing');
 	}
 	document.addEventListener('pointerdown', function (ev) {
-		if (!active || !cfg.interaction || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+		/* Touch devices clear on contact; mouse and pen use hover only. */
+		if (!active || !cfg.interaction || ev.pointerType !== 'touch') return;
 		var x = ev.clientX, y = ev.clientY;
 		if (y < h - Math.max(ground(x) + 54, 76)) return;
 		down = true; lastPoint = { x: x, y: y };
-		document.documentElement.classList.add('nf-snow-clearing');
-		ev.preventDefault();
-		clear(x, y, ev.pointerType === 'touch' ? 42 : 34);
-	}, { passive: false });
+		clear(x, y, 42);
+	}, { passive: true });
 	document.addEventListener('pointermove', function (ev) {
-		if (!active || !down || !cfg.interaction || !lastPoint) return;
-		ev.preventDefault();
-		var x = ev.clientX, y = ev.clientY, dx = x - lastPoint.x, dy = y - lastPoint.y;
+		if (!active || !cfg.interaction) return;
+		var x = ev.clientX, y = ev.clientY;
+		if (ev.pointerType === 'mouse' || ev.pointerType === 'pen') {
+			/* Hover gently brushes away the drift without cancelling clicks,
+			 * text selection, scrolling, or other browser interactions. */
+			clear(x, y, ev.pointerType === 'pen' ? 42 : 34);
+			return;
+		}
+		if (ev.pointerType !== 'touch' || !down || !lastPoint) return;
+		var dx = x - lastPoint.x, dy = y - lastPoint.y;
 		var steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 8));
-		for (var i = 1; i <= steps; i++) clear(lastPoint.x + dx * i / steps, lastPoint.y + dy * i / steps, ev.pointerType === 'touch' ? 42 : 34);
+		for (var i = 1; i <= steps; i++) clear(lastPoint.x + dx * i / steps, lastPoint.y + dy * i / steps, 42);
 		lastPoint = { x: x, y: y };
-	}, { passive: false });
+	}, { passive: true });
 	['pointerup', 'pointercancel', 'blur'].forEach(function (name) { window.addEventListener(name, stopClearing); });
 	document.addEventListener('visibilitychange', function () {
 		if (document.hidden) { stopClearing(); if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
