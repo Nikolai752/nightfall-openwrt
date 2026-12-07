@@ -22,7 +22,8 @@
 1. 确认 PR CI 通过并检查测试构建。
 2. 将 PR 合并到 `main`。发布工作流会确认标签提交已包含在 `origin/main`；未合并分支上的标签会失败。
 3. 稳定版使用 `vMAJOR.MINOR.PATCH`；预发布版使用后缀，例如 `v1.30.7-rc.1`。
-4. 通过 Releases → Draft a new release → Publish release 发布带有 `v*` 标签的 GitHub Release。即使标签已经存在，发布事件也会启动 Release 工作流。直接推送标签同样受支持。同一标签的重复事件会合并；GitHub Actions 自身对 Release 的修改不会递归触发构建。\n5. 如果 `version.json` 中的版本已有已发布 Release，但缺少归档、SHA-256、签名、发布说明或 `latest.json` 尚未更新，则下一次推送到 `main` 会自动恢复发布。草稿、预发布版和已完整发布的版本会被跳过。
+4. 通过 Releases → Draft a new release → Publish release 发布带有 `v*` 标签的 GitHub Release。即使标签已经存在，发布事件也会启动 Release 工作流。直接推送标签同样受支持。同一标签的重复事件会合并；GitHub Actions 自身对 Release 的修改不会递归触发构建。
+5. 如果 `version.json` 中的版本已有已发布 Release，但缺少归档、SHA-256、签名、发布说明或 `latest.json` 尚未更新，则下一次推送到 `main` 会自动恢复发布。草稿、预发布版和已完整发布的版本会被跳过。
 
 ## 4. 自动发布
 Release 工作流会：
