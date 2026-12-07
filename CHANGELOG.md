@@ -1,3 +1,32 @@
+## v1.30.16 · Интерактивные сезонные фоны
+
+- [Добавлено] **Модульная система сезонных фонов**: общая инфраструктура canvas, анимации, масштабирования и взаимодействия с указателем вынесена в отдельное ядро.
+- [Добавлено] **Четыре независимых сезонных эффекта**: зима, весна, лето и осень получили собственные модули и параметры анимации.
+- [Улучшено] **Зимний фон**: доработаны снег, сугробы, взаимодействие с указателем, детали сцены и сохранение глубины снежинок.
+- [Улучшено] **Весенний, летний и осенний фоны**: добавлены плавное движение лепестков, многослойный летний пейзаж со светлячками и накопление опавших листьев.
+- [Улучшено] **Надёжность анимации**: учтены изменение размеров и плотности экрана, скрытие вкладки и настройка reduced motion.
+- [Тесты] Добавлены проверки новых сезонных модулей и их регистрации.
+
+### English
+## v1.30.16 · Interactive seasonal backgrounds
+
+- [Added] **Modular seasonal background system**: shared canvas, animation, scaling, and pointer interaction infrastructure is now provided by a dedicated core.
+- [Added] **Four independent seasonal effects**: winter, spring, summer, and autumn now have separate modules and animation parameters.
+- [Improved] **Winter background**: refined snowfall, snowdrifts, pointer interaction, scene details, and snowflake depth preservation.
+- [Improved] **Spring, summer, and autumn backgrounds**: added gently drifting petals, a layered summer landscape with fireflies, and persistent fallen-leaf accumulation.
+- [Improved] **Animation reliability**: handles display resizing and pixel ratio, hidden tabs, and reduced-motion preferences.
+- [Tests] Added checks for the new seasonal modules and their registration.
+
+### 中文
+## v1.30.16 · 交互式季节背景
+
+- [新增] **模块化季节背景系统**：将共享的 Canvas、动画、缩放和指针交互功能整合到独立核心中。
+- [新增] **四种独立季节效果**：冬季、春季、夏季和秋季现在拥有各自的模块与动画参数。
+- [改进] **冬季背景**：优化降雪、积雪、指针交互、场景细节，并修复雪花深度保持问题。
+- [改进] **春季、夏季和秋季背景**：新增缓慢飘落的花瓣、带萤火虫的多层夏日景观，以及可持续累积的落叶。
+- [改进] **动画可靠性**：适配屏幕尺寸与像素比例变化、隐藏标签页以及减少动态效果偏好。
+- [测试] 新增季节模块及其注册逻辑的检查。
+
 ## v1.30.15 · Исправление статистики приложений и локализация
 
 - [Исправлено] **Загрузка истории приложений**: большие объёмы истории трафика теперь загружаются напрямую через LuCI, без ограничения размера ответа ubus. Статистика приложений продолжает отображаться при увеличении истории.

@@ -6,7 +6,7 @@ fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
 M=luci-app-nightfall-monitor/htdocs/luci-static
-FILES="$T/nightfall/cascade.css $T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
+FILES="$T/nightfall/cascade.css $T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
 
 prev=${1:-$(git tag --sort=-v:refname 2>/dev/null | head -1)}
 echo "== Размеры (сравнение с ${prev:-—}) =="
@@ -56,6 +56,19 @@ echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
+
+echo "== Сезонные фоны =="
+for season in snow leaves spring summer; do
+  grep -q "html\\[data-nf-bg=\"$season\"\\] #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas скрыт для сезона $season"
+done
+for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
+grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
+grep -q "modules.spring" "$T/nightfall/seasons/spring.js" || err "весенняя сцена не зарегистрирована"
+grep -q "modules.autumn" "$T/nightfall/seasons/autumn.js" || err "осенняя сцена не зарегистрирована"
+grep -q "register.winter" "$T/nightfall/seasons/winter.js" || err "зимняя сцена не зарегистрирована"
+if grep -q "Светлячки" "$T/nightfall/nightfall.js" || grep -q "frameFire" "$T/nightfall/nightfall.js"; then
+  err "анимация светлячков осталась в меню экрана входа"
+fi
 
 echo "== Версия кэша =="
 b=$(grep -o '[0-9]\{8\}[a-z]' luci-theme-nightfall/ucode/template/themes/nightfall/header.ut | sort -u)

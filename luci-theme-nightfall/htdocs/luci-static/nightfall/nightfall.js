@@ -12,7 +12,7 @@
 	var KEY = 'nightfall-prefs-v1';
 	var root = document.documentElement;
 	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
-		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', ovLive: true, ovBadges: true,
+		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', snowDensity: 55, snowWind: 30, snowPile: 150, snowInteraction: true, ovLive: true, ovBadges: true,
 		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
 		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
 
@@ -48,7 +48,7 @@
 		[ 'fogpeaks', 'Туманные горы', { style: '', mode: 'dark', accent: '#c58bd6', bg: 'fogmount', loginBg: 'fogmount', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 		[ 'deepsea', 'Подводный мир', { style: '', mode: 'dark', accent: '#4fd1e8', bg: 'underwater', loginBg: 'underwater', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 	];
-	var BGS = [ [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'snow', 'Снег' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'leaves', 'Листопад' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
+	var BGS = [ [ 'snow', '❄ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
 
 	var ACCENTS = [
 		[ '', 'Синий (по умолчанию)', '#0067c0' ],
@@ -71,10 +71,19 @@
 		}
 		return p;
 	}
+	function normalizeLegacyAnimation(p) {
+		if (p && p.constKind === 'fire') p.constKind = 'net';
+		return p;
+	}
 
 	function load() {
 		try {
-			var p = tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null'));
+			var p = normalizeLegacyAnimation(tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null')));
+			if (p && typeof p === 'object' && p.snowPile != null && !p.snowPileScaleV2) {
+				/* Convert the old 10–100 snow-depth scale to the expanded 10–200 scale. */
+				p.snowPile = Math.max(10, Math.min(200, Math.round((+p.snowPile || 65) * 1.5)));
+				p.snowPileScaleV2 = true;
+			}
 			return Object.assign({}, DEFAULTS, p && typeof p === 'object' ? p : {});
 		} catch (e) {
 			return Object.assign({}, DEFAULTS);
@@ -133,7 +142,7 @@
 			if (d && typeof d.t === 'number' && d.p && typeof d.p === 'object') {
 				if (d.t > lt || force === true) {
 					fromRouter = true;
-					prefs = Object.assign({}, DEFAULTS, tilesV2(d.p));
+					prefs = Object.assign({}, DEFAULTS, normalizeLegacyAnimation(tilesV2(d.p)));
 					try { window.localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
 					setLocalT(d.t); fromRouter = false;
 					applyAll(); refreshPanel();
@@ -759,6 +768,10 @@
 		var ok = BGS.some(function (b) { return b[0] === prefs.bg; });
 		root.setAttribute('data-nf-bg', ok ? prefs.bg : 'mica');
 		root.style.setProperty('--nf-bgs', String(Math.max(40, Math.min(250, +prefs.bgScale || 100)) / 100));
+		root.setAttribute('data-nf-snow-density', String(Math.max(0, Math.min(100, prefs.snowDensity == null ? 55 : +prefs.snowDensity))));
+		root.setAttribute('data-nf-snow-wind', String(Math.max(0, Math.min(100, +prefs.snowWind || 0))));
+		root.setAttribute('data-nf-snow-pile', String(Math.max(10, Math.min(200, +prefs.snowPile || 150))));
+		root.setAttribute('data-nf-snow-interaction', prefs.snowInteraction === false ? 'off' : 'on');
 	}
 
 	/* ---------- constellation background (animated dots that connect and gather near the cursor) ---------- */
@@ -779,7 +792,7 @@
 		cst = null;
 	}
 
-	var CONST_KINDS = [ 'net', 'fire', 'bubbles', 'snow', 'meteors', 'rain', 'sparks', 'matrix', 'petals', 'ripples', 'orbits', 'confetti' ];
+	var CONST_KINDS = [ 'off', 'net', 'bubbles', 'meteors', 'rain', 'sparks', 'matrix', 'petals', 'ripples', 'orbits', 'confetti' ];
 
 	function startConst(mode, kind) {
 		var cv = document.createElement('canvas'), ctx = cv.getContext && cv.getContext('2d');
@@ -794,7 +807,6 @@
 
 		function mk(first) {
 			var x = rnd() * W, y = rnd() * H;
-			if (kind === 'fire') return { x: x, y: y, ang: rnd() * 6.28, sp: .15 + rnd() * .35, ph: rnd() * 6.28, tw: .6 + rnd() * 1.4, r: 3 + rnd() * 6 };
 			if (kind === 'bubbles') return { x: x, y: first ? y : H + 40, r: 5 + rnd() * (login ? 30 : 22), vy: .25 + rnd() * .7, ph: rnd() * 6.28, wob: .25 + rnd() * .6 };
 			if (kind === 'snow') { var r = .8 + rnd() * 2.4; return { x: x, y: first ? y : -10, r: r, vy: .3 + r * .28, ph: rnd() * 6.28, sw: .3 + rnd() * .6 }; }
 			if (kind === 'meteors') return { x: x, y: y, r: .6 + rnd() * 1.4, ph: rnd() * 6.28, tw: .5 + rnd() * 1.6 };
@@ -813,8 +825,7 @@
 			cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			var area = W * H, n;
-			if (kind === 'fire') n = Math.max(18, Math.min(44, Math.round(area / 40000)));
-			else if (kind === 'bubbles') n = Math.max(12, Math.min(34, Math.round(area / 55000)));
+			if (kind === 'bubbles') n = Math.max(12, Math.min(34, Math.round(area / 55000)));
 			else if (kind === 'snow') n = Math.max(50, Math.min(170, Math.round(area / 12000)));
 			else if (kind === 'meteors') n = Math.max(40, Math.min(130, Math.round(area / 16000)));
 			else if (kind === 'rain') n = Math.max(60, Math.min(200, Math.round(area / 9000)));
@@ -860,26 +871,6 @@
 			}
 			ctx.fillStyle = 'rgba(' + rgb + ',' + (login ? .85 : .5) + ')';
 			for (i = 0; i < pts.length; i++) { a = pts[i]; ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill(); }
-		}
-
-		/* fireflies: soft glowing dots that drift, pulse and lean toward the cursor */
-		function frameFire(t) {
-			var rgb = col.join(','), i, a, dx, dy, d, g, al;
-			for (i = 0; i < pts.length; i++) {
-				a = pts[i];
-				a.ang += Math.sin(t * .0004 + a.ph) * .03;
-				dx = mouse.x - a.x; dy = mouse.y - a.y; d = Math.sqrt(dx * dx + dy * dy);
-				if (d < 220 && d > 1) { a.x += dx / d * .35; a.y += dy / d * .35; }
-				a.x += Math.cos(a.ang) * a.sp; a.y += Math.sin(a.ang) * a.sp;
-				if (a.x < -20) a.x = W + 20; else if (a.x > W + 20) a.x = -20;
-				if (a.y < -20) a.y = H + 20; else if (a.y > H + 20) a.y = -20;
-				al = .25 + .75 * Math.pow(Math.sin(t * .001 * a.tw + a.ph) * .5 + .5, 2);
-				g = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 3.2);
-				g.addColorStop(0, 'rgba(' + rgb + ',' + (al * (login ? .95 : .55)).toFixed(3) + ')');
-				g.addColorStop(.35, 'rgba(' + rgb + ',' + (al * .28).toFixed(3) + ')');
-				g.addColorStop(1, 'rgba(' + rgb + ',0)');
-				ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, a.r * 3.2, 0, 6.2832); ctx.fill();
-			}
 		}
 
 		/* bubbles: translucent rings rise with a gentle sway; the cursor pushes them away */
@@ -1045,7 +1036,7 @@
 			}
 		}
 
-		var DRAW = { net: frameNet, fire: frameFire, bubbles: frameBubbles, snow: frameSnow, meteors: frameMeteors, rain: frameRain, sparks: frameSparks, matrix: frameMatrix, petals: framePetals, ripples: frameRipples, orbits: frameOrbits, confetti: frameConfetti }[kind] || frameNet;
+		var DRAW = { net: frameNet, bubbles: frameBubbles, snow: frameSnow, meteors: frameMeteors, rain: frameRain, sparks: frameSparks, matrix: frameMatrix, petals: framePetals, ripples: frameRipples, orbits: frameOrbits, confetti: frameConfetti }[kind] || frameNet;
 
 		function frame(t) {
 			S.raf = window.requestAnimationFrame(frame);
@@ -1066,12 +1057,12 @@
 		if (!document.body) return;
 
 		var want = null;
-		if (!root.hasAttribute('data-nf-motion')) {
+		var kind = pick(prefs.constKind, CONST_KINDS, 'net');
+		if (kind !== 'off' && !root.hasAttribute('data-nf-motion')) {
 			if (document.body.classList.contains('nf-blank') && prefs.constLogin !== false) want = 'login';
 			else if (document.body.classList.contains('nf-app') && prefs.constApp) want = 'app';
 		}
 
-		var kind = pick(prefs.constKind, CONST_KINDS, 'net');
 		if (cst && (cst.mode !== want || cst.kind !== kind)) stopConst();
 		if (want && !cst) startConst(want, kind);
 	}
@@ -1362,6 +1353,18 @@
 		}));
 		refs.scale = h('input', { type: 'range', min: '40', max: '250', step: '10', 'aria-label': tr('Масштаб узора'),
 			oninput: function (ev) { set('bgScale', +ev.target.value); } });
+		refs.snowDensity = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Интенсивность снегопада'), oninput: function (ev) { set('snowDensity', +ev.target.value); } });
+		refs.snowWind = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Сила ветра'), oninput: function (ev) { set('snowWind', +ev.target.value); } });
+		refs.snowPile = h('input', { type: 'range', min: '10', max: '200', step: '5', 'aria-label': tr('Высота сугроба'), oninput: function (ev) { set('snowPile', +ev.target.value); } });
+		refs.snowInteraction = h('input', { type: 'checkbox', onchange: function (ev) { set('snowInteraction', ev.target.checked); } });
+		refs.snowSec = h('div', { 'class': 'nf-pop-sec nf-snow-settings', hidden: true }, [
+			h('div', { 'class': 'nf-pop-l', text: tr('Интерактивный снег') }),
+			h('div', { 'class': 'nf-pop-note', text: tr('Снег накапливается в сугроб. Проведите мышью или пальцем, чтобы расчистить дорожку.') }),
+			rng(tr('Интенсивность снегопада'), refs.snowDensity, '%'),
+			rng(tr('Сила ветра'), refs.snowWind, '%'),
+			rng(tr('Высота сугроба'), refs.snowPile, '%'),
+			h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Разрешить расчистку мышью и касанием') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.snowInteraction ]) ])
+		]);
 
 		function seg2(key, label, items, grid) {
 			var m = refs[key] = {};
@@ -1477,7 +1480,7 @@
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
 			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
-		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'net', tr('Созвездия') ], [ 'fire', tr('Светлячки') ], [ 'bubbles', tr('Пузыри') ], [ 'snow', tr('Снег') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
@@ -1529,6 +1532,7 @@
 			h('div', { 'class': 'nf-pop-note', text: tr('Приложение: в Chrome и Edge установка работает по HTTPS, на iPhone — «Поделиться → На экран Домой».') })
 		]));
 
+		
 		refs.motion = h('input', { type: 'checkbox', onchange: function (ev) { set('motion', ev.target.checked); } });
 		refs.liteAuto = h('input', { type: 'checkbox', onchange: function (ev) { set('liteAuto', ev.target.checked); } });
 
@@ -1559,7 +1563,7 @@
 			]),
 			pane('look', [
 				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), bgseg,
-				rng(tr('Масштаб узора'), refs.scale, '%'),
+				rng(tr('Масштаб узора'), refs.scale, '%'), refs.snowSec,
 				refs.wxSec = h('div', { 'class': 'nf-pop-sec', hidden: true }, [
 					h('div', { 'class': 'nf-pop-l', text: tr('Погода для фона') }),
 					h('div', { 'class': 'nf-pop-note', text: tr('Фон меняется по погоде у вас: солнце, облака, дождь, снег, туман, гроза. Выберите город или введите координаты. Данные берутся в вашем браузере из бесплатных сервисов Open-Meteo и wttr.in, регистрация не нужна, роутер ничего не отправляет. Если оба закрыты у вашего провайдера, нужен VPN на устройстве.') }),
@@ -1650,7 +1654,7 @@
 	 * Окно с цветами, скруглением, шрифтом и тенями. Страница вокруг и есть предпросмотр: всё применяется сразу.
 	 * Тему можно отправить другому текстом-кодом (одна строка) и применить у него. */
 	var ed = null, edRefs = {};
-	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
+	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'snowDensity', 'snowWind', 'snowPile', 'snowInteraction', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
 	function themeCode() {
 		var o = {}; CODE_KEYS.forEach(function (k) { o[k] = prefs[k]; });
 		var js = JSON.stringify(o), b;
@@ -1665,6 +1669,7 @@
 		var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
 		if (!clean) return tr('В коде нет настроек темы.');
 		var out = {}; CODE_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(clean, k)) out[k] = clean[k]; });
+		normalizeLegacyAnimation(out);
 		Object.assign(prefs, out, { preset: '' }); save(); applyAll(); refreshPanel(); refreshEditor();
 		return '';
 	}
@@ -2422,6 +2427,11 @@
 		refs.scale.value = String(prefs.bgScale);
 		refs.scale.disabled = prefs.bg === 'mica' || prefs.bg === 'flat' || prefs.bg === 'aurora' || prefs.bg === 'waves' || prefs.bg === 'mesh' || prefs.bg === 'sunset' || prefs.bg === 'ocean' || prefs.bg === 'tod' || prefs.bg === 'weather';
 		if (refs.wxSec) refs.wxSec.hidden = prefs.bg !== 'weather';
+		if (refs.snowSec) refs.snowSec.hidden = prefs.bg !== 'snow';
+		refs.snowDensity.value = String(prefs.snowDensity == null ? 55 : prefs.snowDensity);
+		refs.snowWind.value = String(prefs.snowWind == null ? 30 : prefs.snowWind);
+		refs.snowPile.value = String(prefs.snowPile == null ? 150 : prefs.snowPile);
+		refs.snowInteraction.checked = prefs.snowInteraction !== false;
 		if (refs.wxLat) { refs.wxLat.value = prefs.wxLat || ''; refs.wxLon.value = prefs.wxLon || ''; }
 		refs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
 		[ [ 'density', 'normal' ], [ 'font', 'md' ], [ 'fontFam', '' ], [ 'icStyle', 'line' ], [ 'radius', 'md' ], [ 'glass', 'on' ], [ 'chart', 'area' ], [ 'chartPal', 'accent' ], [ 'chartW', '2' ], [ 'loginBg', 'mica' ], [ 'constKind', 'net' ], [ 'glassTone', 'auto' ], [ 'ovSize', 'md' ] ].forEach(function (k) {
