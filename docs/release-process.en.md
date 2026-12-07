@@ -14,7 +14,7 @@ Before merging:
 - Add a top section to root `CHANGELOG.md`: `## vX.Y.Z · Short description`, followed by at least one `- ...` item.
 - Add the English changelog section in the established format.
 - Synchronize Russian, English, and Chinese README/FAQ files when features, installation, or requirements change.
-- `build-release.sh` copies the root changelog to `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md`; the copies must stay aligned.
+- Keep root `CHANGELOG.md` and `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md` byte-for-byte identical. The latter is packaged by LuCI/APK builds; CI verifies the copies. `build-release.sh` also copies the root changelog into the TAR.GZ.
 
 `tools/check-release.sh` validates the tag format, the first changelog heading, and the presence of change bullets.
 
@@ -22,11 +22,11 @@ Before merging:
 1. Confirm PR CI passes and the test build has been reviewed.
 2. Merge the PR into `main`. The release workflow verifies that the tagged commit is already in `origin/main`; a tag on an unmerged branch fails.
 3. Use `vMAJOR.MINOR.PATCH` for a stable release and a suffix such as `v1.30.7-rc.1` for a pre-release.
-4. Pushing a `v*` tag starts the Release workflow. Do not create a manual release that bypasses it.
+4. Publish a GitHub Release with a `v*` tag through Releases → Draft a new release → Publish release. The published event starts the Release workflow even when the tag already existed. Direct tag pushes are also supported. Duplicate events for the same tag are coalesced, and release edits made by GitHub Actions do not start a recursive build.\n5. If the version in `version.json` already has a published Release but its archive, SHA-256, signature, notes, or `latest.json` update is missing, the next push to `main` automatically recovers the release. Drafts, pre-releases, and complete releases are skipped.
 
 ## 4. Automated publication
 The Release workflow:
-1. Runs the complete reusable CI from `check.yml`.
+1. On a published Release or tag push, runs the complete reusable CI from `check.yml`; on a push to `main`, first checks whether an already-published but incomplete release needs recovery.
 2. Validates CHANGELOG with `tools/check-release.sh`.
 3. Confirms the tag points to a commit already contained in `main`.
 4. Builds release notes from the top changelog section.
