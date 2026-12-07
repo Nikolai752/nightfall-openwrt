@@ -788,7 +788,7 @@
 		cst = null;
 	}
 
-	var CONST_KINDS = [ 'off', 'net', 'fire', 'bubbles', 'meteors', 'rain', 'sparks', 'matrix', 'petals', 'ripples', 'orbits', 'confetti' ];
+	var CONST_KINDS = [ 'off', 'net', 'bubbles', 'meteors', 'rain', 'sparks', 'matrix', 'petals', 'ripples', 'orbits', 'confetti' ];
 
 	function startConst(mode, kind) {
 		var cv = document.createElement('canvas'), ctx = cv.getContext && cv.getContext('2d');
@@ -803,7 +803,6 @@
 
 		function mk(first) {
 			var x = rnd() * W, y = rnd() * H;
-			if (kind === 'fire') return { x: x, y: y, ang: rnd() * 6.28, sp: .15 + rnd() * .35, ph: rnd() * 6.28, tw: .6 + rnd() * 1.4, r: 3 + rnd() * 6 };
 			if (kind === 'bubbles') return { x: x, y: first ? y : H + 40, r: 5 + rnd() * (login ? 30 : 22), vy: .25 + rnd() * .7, ph: rnd() * 6.28, wob: .25 + rnd() * .6 };
 			if (kind === 'snow') { var r = .8 + rnd() * 2.4; return { x: x, y: first ? y : -10, r: r, vy: .3 + r * .28, ph: rnd() * 6.28, sw: .3 + rnd() * .6 }; }
 			if (kind === 'meteors') return { x: x, y: y, r: .6 + rnd() * 1.4, ph: rnd() * 6.28, tw: .5 + rnd() * 1.6 };
@@ -822,8 +821,7 @@
 			cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			var area = W * H, n;
-			if (kind === 'fire') n = Math.max(18, Math.min(44, Math.round(area / 40000)));
-			else if (kind === 'bubbles') n = Math.max(12, Math.min(34, Math.round(area / 55000)));
+			if (kind === 'bubbles') n = Math.max(12, Math.min(34, Math.round(area / 55000)));
 			else if (kind === 'snow') n = Math.max(50, Math.min(170, Math.round(area / 12000)));
 			else if (kind === 'meteors') n = Math.max(40, Math.min(130, Math.round(area / 16000)));
 			else if (kind === 'rain') n = Math.max(60, Math.min(200, Math.round(area / 9000)));
@@ -869,26 +867,6 @@
 			}
 			ctx.fillStyle = 'rgba(' + rgb + ',' + (login ? .85 : .5) + ')';
 			for (i = 0; i < pts.length; i++) { a = pts[i]; ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.2832); ctx.fill(); }
-		}
-
-		/* fireflies: soft glowing dots that drift, pulse and lean toward the cursor */
-		function frameFire(t) {
-			var rgb = col.join(','), i, a, dx, dy, d, g, al;
-			for (i = 0; i < pts.length; i++) {
-				a = pts[i];
-				a.ang += Math.sin(t * .0004 + a.ph) * .03;
-				dx = mouse.x - a.x; dy = mouse.y - a.y; d = Math.sqrt(dx * dx + dy * dy);
-				if (d < 220 && d > 1) { a.x += dx / d * .35; a.y += dy / d * .35; }
-				a.x += Math.cos(a.ang) * a.sp; a.y += Math.sin(a.ang) * a.sp;
-				if (a.x < -20) a.x = W + 20; else if (a.x > W + 20) a.x = -20;
-				if (a.y < -20) a.y = H + 20; else if (a.y > H + 20) a.y = -20;
-				al = .25 + .75 * Math.pow(Math.sin(t * .001 * a.tw + a.ph) * .5 + .5, 2);
-				g = ctx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r * 3.2);
-				g.addColorStop(0, 'rgba(' + rgb + ',' + (al * (login ? .95 : .55)).toFixed(3) + ')');
-				g.addColorStop(.35, 'rgba(' + rgb + ',' + (al * .28).toFixed(3) + ')');
-				g.addColorStop(1, 'rgba(' + rgb + ',0)');
-				ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, a.r * 3.2, 0, 6.2832); ctx.fill();
-			}
 		}
 
 		/* bubbles: translucent rings rise with a gentle sway; the cursor pushes them away */
@@ -1054,7 +1032,7 @@
 			}
 		}
 
-		var DRAW = { net: frameNet, fire: frameFire, bubbles: frameBubbles, snow: frameSnow, meteors: frameMeteors, rain: frameRain, sparks: frameSparks, matrix: frameMatrix, petals: framePetals, ripples: frameRipples, orbits: frameOrbits, confetti: frameConfetti }[kind] || frameNet;
+		var DRAW = { net: frameNet, bubbles: frameBubbles, snow: frameSnow, meteors: frameMeteors, rain: frameRain, sparks: frameSparks, matrix: frameMatrix, petals: framePetals, ripples: frameRipples, orbits: frameOrbits, confetti: frameConfetti }[kind] || frameNet;
 
 		function frame(t) {
 			S.raf = window.requestAnimationFrame(frame);
@@ -1498,7 +1476,7 @@
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
 			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
-		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'fire', tr('Светлячки') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
