@@ -232,9 +232,15 @@ elif read_json "$tmp/block.json" "$BLOCKBIN" list && read_json "$tmp/groups.json
 			grep -q 'chain forward' "$tmp/block.nft" &&
 			grep -Eq 'ether[[:space:]]+saddr[[:space:]]+@blocked[[:space:]]+counter[[:space:]]+drop' "$tmp/block.nft"; then
 			awk '
-				/set blocked[[:space:]]*\{/ { inside=1; next }
-				inside && /}/ { inside=0 }
-				inside { gsub(/[{},]/, " "); for (i=1; i<=NF; i++) print tolower($i) }
+				/set blocked[[:space:]]*\{/ { inside=1; sub(/^.*set blocked[[:space:]]*\{/, "") }
+				inside {
+					line=$0
+					closed=(line ~ /}/)
+					if (closed) sub(/}.*/, "", line)
+					gsub(/[{},]/, " ", line)
+					for (i=1; i<=NF; i++) print tolower($i)
+					if (closed) inside=0
+				}
 			' "$tmp/block.nft" > "$tmp/blocked-elements"
 			block_missing=0
 			while IFS= read -r mac; do grep -Fxqi "$mac" "$tmp/blocked-elements" || block_missing=1; done < "$tmp/active-macs"
