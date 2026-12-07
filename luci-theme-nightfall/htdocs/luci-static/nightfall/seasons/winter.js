@@ -19,6 +19,12 @@
 			f.drift = rnd(.012, .035); f.phase = rnd(0, 6.28); f.alpha = .28 + depth * .62;
 			f.twinkle = Math.random() < .24 ? rnd(.8, 1.6) : 0; f.tw = rnd(0, 6.28);
 		}
+		function puff(x, y, n) {
+			for (var i = 0; i < n && dust.length < 70; i++) {
+				var a = rnd(Math.PI, Math.PI * 2), speed = rnd(.5, 2.4);
+				dust.push({ x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - rnd(.2, 1.2), r: rnd(.7, 1.8), life: 26 });
+			}
+		}
 		function ground(x) { return terrain[clamp(Math.floor(x / 8), 0, cols - 1)] || 0; }
 		function add(x, amount) {
 			var at = Math.floor(x / 8);
@@ -49,8 +55,8 @@
 			update:function(dt,now,animate,pointer,cfg){
 				if(!animate)return;
 				spawn+=dt*cfg.density*.022;while(spawn>=1&&flakes.length<210){var f={};seed(f,false);flakes.push(f);spawn--;}windTime+=dt;
-				for(var i=flakes.length-1;i>=0;i--){var p=flakes[i];p.phase+=dt*p.drift;p.tw+=dt*2.4;p.x+=(Math.sin(p.phase)*.42*p.depth+Math.sin(windTime*.008)*cfg.wind*.012)*dt;p.y+=p.v*dt*(1+cfg.wind*.002);if(p.y>=h-ground(p.x)-p.r&&p.y<h){add(p.x,.3+p.depth*.55);seed(p,false);}if(p.x < -16)p.x=w+8;if(p.x>w+16)p.x=-8;}
-				for(var d=dust.length-1;d>=0;d--){dust[d].x+=dust[d].vx*dt;dust[d].y+=dust[d].vy*dt;dust[d].life-=dt;if(dust[d].life<=0)dust.splice(d,1);}relax(dt);
+				for(var i=flakes.length-1;i>=0;i--){var p=flakes[i];p.phase+=dt*p.drift;p.tw+=dt*2.4;p.x+=(Math.sin(p.phase)*.42*p.depth+Math.sin(windTime*.008)*cfg.wind*.012)*dt;p.y+=p.v*dt*(1+cfg.wind*.002);if(p.y>=h-ground(p.x)-p.r&&p.y<h){add(p.x,.3+p.depth*.55);if(p.depth>.72&&Math.random()>.86)puff(p.x,h-ground(p.x),3);seed(p,false);}if(p.x < -16)p.x=w+8;if(p.x>w+16)p.x=-8;}
+				for(var d=dust.length-1;d>=0;d--){dust[d].x+=dust[d].vx*dt;dust[d].y+=dust[d].vy*dt;dust[d].vy+=.07*dt;dust[d].life-=dt;if(dust[d].life<=0)dust.splice(d,1);}relax(dt);
 				if(pointer.active&&cfg.interaction&&(pointer.type==='mouse'||pointer.type==='pen'))clear(pointer.x,pointer.y,34);
 				if(pointer.active&&pointer.down&&cfg.interaction&&pointer.type==='touch')clear(pointer.x,pointer.y,42);
 			},
@@ -58,6 +64,8 @@
 				var dark=api.root.getAttribute('data-darkmode')==='true';
 				if(dark){var glow=ctx.createLinearGradient(0,0,w*.5,h*.7);glow.addColorStop(0,'rgba(24,83,137,.12)');glow.addColorStop(1,'rgba(70,57,137,.02)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h*.65);ctx.save();ctx.beginPath();ctx.rect(0,0,w,Math.min(h*.075,54));ctx.clip();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.075;for(var a=0;a<2;a++){ctx.beginPath();for(var xx=-20;xx<=w+20;xx+=24){var yy=h*(.018+a*.022)+Math.sin(xx*.003+a*1.7+now*.00012)*7+Math.sin(xx*.007+a+now*.00008)*3;if(xx===-20)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}ctx.strokeStyle=['#4be0bd','#54b8ef'][a];ctx.lineWidth=9;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=12;ctx.stroke();}ctx.restore();ctx.fillStyle='rgba(225,242,255,.72)';for(var st=0;st<26;st++){var sx=(st*137.5)%w,sy=(st*47.3)%Math.max(1,h*.42);ctx.globalAlpha=.35+(st%4)*.12;ctx.beginPath();ctx.arc(sx,sy,st%7===0?1.5:.8,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}else{var sun=ctx.createRadialGradient(w*.82,h*.12,2,w*.82,h*.12,Math.min(w,h)*.34);sun.addColorStop(0,'rgba(255,239,190,.24)');sun.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sun;ctx.fillRect(w*.48,0,w*.52,h*.58);}
 				for(var i=0;i<flakes.length;i++){var f=flakes[i],pulse=f.twinkle ? .88+.12*Math.sin(f.tw*f.twinkle) : 1;ctx.globalAlpha=f.alpha*pulse;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();if(f.depth>.78){ctx.globalAlpha=f.alpha*.16;ctx.beginPath();ctx.arc(f.x,f.y,f.r*2.1,0,Math.PI*2);ctx.fill();}}
+				ctx.globalAlpha=1;
+				for(var d=0;d<dust.length;d++){var q=dust[d];ctx.globalAlpha=Math.min(1,q.life/26);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
 				ctx.globalAlpha=1;drawGround(ctx,cfg.pile);
 				if(w>520){tree(ctx,w*.035,h-Math.min(ground(w*.035),h*.24)+5,.65,dark);tree(ctx,w*.965,h-Math.min(ground(w*.965),h*.24)+5,.72,dark);tree(ctx,w*.115,h-Math.min(ground(w*.115),h*.24)+5,.42,dark);tree(ctx,w*.885,h-Math.min(ground(w*.885),h*.24)+5,.45,dark);snowman(ctx,w*.075,h-Math.min(ground(w*.075),h*.24)+5,.72);snowman(ctx,w*.925,h-Math.min(ground(w*.925),h*.24)+5,.76);lamp(ctx,w*.16,h-Math.min(ground(w*.16),h*.24)+3,.72,dark);lamp(ctx,w*.84,h-Math.min(ground(w*.84),h*.24)+3,.72,dark);}else snowman(ctx,w*.12,h-Math.min(ground(w*.12),h*.24)+5,.62);
 			}
