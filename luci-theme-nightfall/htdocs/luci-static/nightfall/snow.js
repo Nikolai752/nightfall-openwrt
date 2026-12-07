@@ -203,6 +203,11 @@
 		p.vx = rnd(-.45, .45); p.vy = rnd(.35, 1.25); p.phase = rnd(0, 6.28);
 		p.rot = rnd(0, 6.28); p.spin = rnd(-.045, .045); p.size = rnd(4, 10);
 		p.alpha = rnd(.48, .92); p.color = Math.floor(rnd(0, 5));
+		if (season === 'summer') {
+			p.homeX = p.x; p.homeY = p.y; p.orbit = rnd(12, 42);
+			p.orbitSpeed = rnd(.00035, .00105) * (Math.random() < .5 ? -1 : 1);
+			p.size = rnd(3.2, 5.4); p.alpha = rnd(.72, 1);
+		}
 	}
 	function initSeason() {
 		seasonal = []; seasonDust = [];
@@ -223,12 +228,12 @@
 		ctx.restore();
 	}
 	function drawFirefly(p, now) {
-		var pulse = .45 + .55 * (Math.sin(now * .003 + p.phase) * .5 + .5);
+		var pulse = .28 + .72 * (Math.sin(now * .004 + p.phase) * .5 + .5);
 		ctx.save(); ctx.globalAlpha = p.alpha * pulse;
-		var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.2);
-		glow.addColorStop(0, 'rgba(255,239,145,.95)'); glow.addColorStop(.35, 'rgba(255,220,100,.38)'); glow.addColorStop(1, 'rgba(255,220,100,0)');
-		ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 3.2, 0, Math.PI * 2); ctx.fill();
-		ctx.fillStyle = '#fff3a6'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.2, p.size * .35), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+		var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 7.5);
+		glow.addColorStop(0, 'rgba(255,250,190,1)'); glow.addColorStop(.18, 'rgba(255,239,145,.9)'); glow.addColorStop(.48, 'rgba(255,220,100,.42)'); glow.addColorStop(1, 'rgba(255,220,100,0)');
+		ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 7.5, 0, Math.PI * 2); ctx.fill();
+		ctx.fillStyle = '#fffbd0'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.8, p.size * .55), 0, Math.PI * 2); ctx.fill(); ctx.restore();
 	}
 	function seasonFrame(now) {
 		var dt = clamp((last ? now - last : 16.67) / 16.67, .5, 2.5); last = now;
@@ -246,30 +251,50 @@
 		}
 		for (var i = seasonal.length - 1; i >= 0; i--) {
 			var p = seasonal[i];
-			if (moving()) {
-				p.phase += .025 * dt; p.rot += p.spin * dt;
-				var breeze = Math.sin(now * .00035 + p.phase) * (season === 'autumn' ? .9 : .48);
-				p.vx += breeze * .012 * dt; p.vx *= .992;
-				p.vy += (season === 'autumn' ? .006 : .002) * dt;
-				p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.phase) * .28) * dt;
-				/* The pointer creates a local gust. Touch drags produce a stronger, brief swirl. */
-				if (pointer.active) {
-					var dx = p.x - pointer.x, dy = p.y - pointer.y, dist = Math.sqrt(dx*dx + dy*dy), radius = pointer.down ? 150 : 92;
-					if (dist < radius && dist > 1) {
-						var force = (1 - dist / radius) * (pointer.down ? 1.9 : .78);
-						p.vx += dx / dist * force * dt + pointer.vx * .018;
-						p.vy += dy / dist * force * .012 + pointer.vy * .008;
-						p.rot += (dx >= 0 ? 1 : -1) * force * .045;
+			if (season === 'summer') {
+				/* Fireflies orbit their own home point, drift independently, then return after a pointer repulsion. */
+				if (moving()) {
+					p.phase += p.orbitSpeed * 16.67 * dt;
+					var homeX = p.homeX + Math.cos(now * p.orbitSpeed + p.phase) * p.orbit;
+					var homeY = p.homeY + Math.sin(now * p.orbitSpeed * .8 + p.phase) * p.orbit * .62;
+					p.vx += (homeX - p.x) * .012 * dt + Math.sin(now * .0011 + p.phase) * .035 * dt;
+					p.vy += (homeY - p.y) * .012 * dt + Math.cos(now * .0009 + p.phase) * .025 * dt;
+					if (pointer.active) {
+						var fx = p.x - pointer.x, fy = p.y - pointer.y;
+						var fd = Math.sqrt(fx * fx + fy * fy), fr = pointer.down ? 190 : 155;
+						if (fd < fr && fd > 1) {
+							var push = (1 - fd / fr) * (pointer.down ? 3.8 : 2.5);
+							p.vx += fx / fd * push * dt + pointer.vx * .035;
+							p.vy += fy / fd * push * dt + pointer.vy * .035;
+						}
+					}
+					p.vx *= .965; p.vy *= .965;
+					p.x += p.vx * dt; p.y += p.vy * dt;
+				}
+				drawFirefly(p, now);
+			} else {
+				if (moving()) {
+					p.phase += .025 * dt; p.rot += p.spin * dt;
+					var breeze = Math.sin(now * .00035 + p.phase) * (season === 'autumn' ? 1.15 : .62);
+					p.vx += breeze * .018 * dt; p.vx *= .994;
+					p.vy += (season === 'autumn' ? .006 : .002) * dt;
+					p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.phase) * .28) * dt;
+					/* A broad radial gust plus tangential swirl makes hover and touch interaction visible. */
+					if (pointer.active) {
+						var dx = p.x - pointer.x, dy = p.y - pointer.y;
+						var dist = Math.sqrt(dx * dx + dy * dy), radius = pointer.down ? 205 : 165;
+						if (dist < radius && dist > 1) {
+							var force = (1 - dist / radius) * (pointer.down ? 4.8 : 3.2);
+							var tangent = (pointer.down ? .95 : .62) * force;
+							p.vx += dx / dist * force * dt - dy / dist * tangent * dt + pointer.vx * .035;
+							p.vy += dy / dist * force * dt + dx / dist * tangent * dt + pointer.vy * .025;
+							p.rot += (dx >= 0 ? 1 : -1) * force * .11;
+						}
 					}
 				}
+				if (season === 'autumn') drawLeaf(p);
+				else drawPetal(p);
 			}
-			if (season === 'summer') {
-				/* Fireflies hover and regroup around a gentle center after a pointer gust. */
-				var cx = w * (.18 + (i % 5) * .16), cy = h * (.28 + (i % 4) * .13);
-				if (moving()) { p.vx += (cx - p.x) * .00012 * dt; p.vy += (cy - p.y) * .00012 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .994; p.vy *= .994; }
-				drawFirefly(p, now);
-			} else if (season === 'autumn') drawLeaf(p);
-			else drawPetal(p);
 			if (season !== 'summer' && (p.y > h + 24 || p.x < -40 || p.x > w + 40)) {
 				/* Fallen leaves/petals settle briefly near the bottom, then return to the breeze. */
 				if (season === 'autumn' && p.y > h + 24 && Math.random() < .55) {
@@ -327,9 +352,10 @@
 	}
 	function sync() {
 		if (!enabled()) { stop(); season = ''; return; }
+		init(); read();
 		var nextSeason = currentSeason();
 		if (season !== nextSeason) { season = nextSeason; initSeason(); }
-		init(); read(); active = true; last = 0;
+		active = true; last = 0;
 		if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 	}
 	function stopClearing() {
