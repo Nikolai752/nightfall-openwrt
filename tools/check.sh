@@ -65,7 +65,7 @@ for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js se
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
 grep -q "modules.spring" "$T/nightfall/seasons/spring.js" || err "весенняя сцена не зарегистрирована"
 grep -q "modules.autumn" "$T/nightfall/seasons/autumn.js" || err "осенняя сцена не зарегистрирована"
-grep -q "modules.winter" "$T/nightfall/seasons/winter.js" || err "зимняя сцена не зарегистрирована"
+grep -q "register.winter" "$T/nightfall/seasons/winter.js" || err "зимняя сцена не зарегистрирована"
 if grep -q "Светлячки" "$T/nightfall/nightfall.js" || grep -q "frameFire" "$T/nightfall/nightfall.js"; then
   err "анимация светлячков осталась в меню экрана входа"
 fi
