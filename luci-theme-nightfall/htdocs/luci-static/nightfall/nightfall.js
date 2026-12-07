@@ -1666,7 +1666,7 @@
 	 * Окно с цветами, скруглением, шрифтом и тенями. Страница вокруг и есть предпросмотр: всё применяется сразу.
 	 * Тему можно отправить другому текстом-кодом (одна строка) и применить у него. */
 	var ed = null, edRefs = {};
-	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
+	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'snowDensity', 'snowWind', 'snowPile', 'snowInteraction', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
 	function themeCode() {
 		var o = {}; CODE_KEYS.forEach(function (k) { o[k] = prefs[k]; });
 		var js = JSON.stringify(o), b;
