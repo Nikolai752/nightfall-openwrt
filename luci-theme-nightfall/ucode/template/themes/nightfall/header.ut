@@ -20,7 +20,7 @@
 		<meta charset="utf-8">
 		<title>{{ striptags(`${boardinfo.hostname ?? '?'}${dispatched?.title ? ` | ${_(dispatched.title)}` : ''}`) }}</title>
 		<script src="{{ media }}/nightfall.js?v=20261207-snow1"></script>
-		<script src="{{ media }}/snow.js?v=20261207-snow1" defer></script>
+		<script src="{{ media }}/snow.js?v=20261207-snow2" defer></script>
 		<script src="{{ media }}/nightfall-empty.js?v=20261207s" defer></script>
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 		<meta name="darkreader-lock">
