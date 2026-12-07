@@ -7508,10 +7508,8 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 html[data-nf-bg="snow"] #nf-snow-canvas { display: block; }
 html[data-nf-bg="snow"] body::before,
 html[data-nf-bg="snow"] body::after { background-image: none !important; animation: none !important; }
-body > header, body > #maincontent, body > footer {
-	position: relative;
-	z-index: 1;
-}
+body > header { z-index: 1; }
+body > #maincontent, body > footer { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
 	html[data-nf-bg="snow"] #nf-snow-canvas { animation: none !important; }
 }
