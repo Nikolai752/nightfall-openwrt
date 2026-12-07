@@ -31,7 +31,7 @@
 	function init() {
 		if (canvas || !document.body) return;
 		canvas = document.createElement('canvas'); canvas.id = 'nf-snow-canvas'; canvas.setAttribute('aria-hidden', 'true');
-		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
+		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2501';
 		document.body.appendChild(canvas); ctx = canvas.getContext('2d', { alpha: true }); resize();
 		for (var i = 0; i < 18; i++) flakes.push({ x: rnd(0, w), y: rnd(0, h * .82), r: rnd(.8, 2), v: rnd(.5, 1.5), d: rnd(-.3, .3), p: rnd(0, 6.28), a: rnd(.35, .8) });
 	}
