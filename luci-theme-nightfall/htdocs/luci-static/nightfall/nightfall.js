@@ -49,6 +49,31 @@
 		[ 'deepsea', 'Подводный мир', { style: '', mode: 'dark', accent: '#4fd1e8', bg: 'underwater', loginBg: 'underwater', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 	];
 	var BGS = [ [ 'snow', '❄ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
+	var BG_CATEGORIES = [
+		[ 'seasons', 'Сезоны', [ 'snow', 'leaves', 'spring', 'summer' ] ],
+		[ 'nature', 'Природа', [ 'ocean', 'mountains', 'forest', 'underwater', 'lava' ] ],
+		[ 'weather', 'Погода и атмосфера', [ 'weather', 'rain', 'rainglass', 'fogmount', 'tod' ] ],
+		[ 'light', 'Свет и эффекты', [ 'aurora', 'waves', 'mesh', 'drift', 'neon', 'sunset', 'garland' ] ],
+		[ 'patterns', 'Узоры и материалы', [ 'mica', 'flat', 'dots', 'grid', 'stars' ] ],
+		[ 'worlds', 'Миры и фантастика', [ 'city', 'space', 'cyber', 'live' ] ]
+	];
+	var BG_LIBRARY_KEY = 'nightfall-bg-library-v1';
+	var bgLibrary = (function () {
+		try {
+			var d = JSON.parse(window.localStorage.getItem(BG_LIBRARY_KEY) || 'null') || {};
+			return { favorites: Array.isArray(d.favorites) ? d.favorites.filter(function (k) { return BGS.some(function (b) { return b[0] === k; }); }).slice(0, 30) : [],
+				recent: Array.isArray(d.recent) ? d.recent.filter(function (k, i, a) { return BGS.some(function (b) { return b[0] === k; }) && a.indexOf(k) === i; }).slice(0, 8) : [],
+				category: BG_CATEGORIES.some(function (c) { return c[0] === d.category; }) ? d.category : 'seasons' };
+		} catch (e) { return { favorites: [], recent: [], category: 'seasons' }; }
+	})();
+	function saveBgLibrary() {
+		try { window.localStorage.setItem(BG_LIBRARY_KEY, JSON.stringify(bgLibrary)); } catch (e) { /* private mode or storage quota */ }
+	}
+	function rememberBg(key) {
+		bgLibrary.recent = [ key ].concat(bgLibrary.recent.filter(function (k) { return k !== key; })).slice(0, 8);
+		saveBgLibrary();
+	}
+
 
 	var ACCENTS = [
 		[ '', 'Синий (по умолчанию)', '#0067c0' ],
@@ -1283,6 +1308,7 @@
 
 	function set(key, value) {
 		if (key !== 'wxLat' && key !== 'wxLon') themeFade();
+		if (key === 'bg') rememberBg(value);
 		prefs[key] = value;
 		if (key === 'radius') prefs.cusRadius = 0;
 		if (key === 'ovOrder' || key === 'ovHide') prefs.ovLay = '';
@@ -1348,9 +1374,59 @@
 			oninput: function (ev) { set('accent', ev.target.value); } });
 
 		refs.bg = {};
-		var bgseg = h('div', { 'class': 'nf-seg nf-seg-wrap', role: 'group', 'aria-label': tr('Фон') }, BGS.map(function (b) {
-			return refs.bg[b[0]] = h('button', { type: 'button', text: tr(b[1]), onclick: function () { set('bg', b[0]); } });
-		}));
+		refs.bgCatalog = h('div', { 'class': 'nf-bg-catalog' });
+		refs.bgSearch = h('input', { type: 'search', 'class': 'nf-bg-search', placeholder: tr('Поиск фона…'), 'aria-label': tr('Поиск фона'), oninput: function () { renderBgCatalog(); } });
+		function bgCard(key) {
+			var item = BGS.filter(function (b) { return b[0] === key; })[0];
+			if (!item) return null;
+			var card = h('div', { 'class': 'nf-bg-item' });
+			var original = null;
+			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', text: tr(item[1]), 'aria-label': tr(item[1]),
+				onclick: function () { rememberBg(key); set('bg', key); },
+				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
+				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } },
+				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
+				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } }
+			});
+			var star = h('button', { type: 'button', 'class': 'nf-bg-star', text: bgLibrary.favorites.indexOf(key) >= 0 ? '★' : '☆',
+				'aria-label': bgLibrary.favorites.indexOf(key) >= 0 ? tr('Убрать из избранного') : tr('В избранное'),
+				'aria-pressed': String(bgLibrary.favorites.indexOf(key) >= 0), onclick: function () {
+					var i = bgLibrary.favorites.indexOf(key);
+					if (i >= 0) bgLibrary.favorites.splice(i, 1); else bgLibrary.favorites.unshift(key);
+					saveBgLibrary(); renderBgCatalog();
+				}
+			});
+			card.appendChild(choose); card.appendChild(star); return card;
+		}
+		function bgGroup(title, keys, open, id) {
+			var section = h('section', { 'class': 'nf-bg-group' });
+			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head', 'aria-expanded': String(open),
+				text: title + ' · ' + keys.length + '  ' + (open ? '−' : '+'), onclick: function () {
+					if (id) bgLibrary.category = bgLibrary.category === id ? '' : id;
+					saveBgLibrary(); renderBgCatalog();
+				}
+			});
+			section.appendChild(head);
+			if (open) section.appendChild(h('div', { 'class': 'nf-bg-grid' }, keys.map(bgCard).filter(Boolean)));
+			return section;
+		}
+		function renderBgCatalog() {
+			if (!refs.bgCatalog) return;
+			refs.bgCatalog.textContent = '';
+			var query = (refs.bgSearch.value || '').trim().toLocaleLowerCase();
+			if (query) {
+				var matches = BGS.filter(function (b) { return tr(b[1]).toLocaleLowerCase().indexOf(query) >= 0; });
+				refs.bgCatalog.appendChild(h('div', { 'class': 'nf-bg-caption', text: tr('Результаты поиска') + ' · ' + matches.length }));
+				refs.bgCatalog.appendChild(h('div', { 'class': 'nf-bg-grid' }, matches.map(function (b) { return bgCard(b[0]); })));
+				return;
+			}
+			if (bgLibrary.favorites.length) refs.bgCatalog.appendChild(bgGroup(tr('Избранное'), bgLibrary.favorites, true, ''));
+			if (bgLibrary.recent.length) refs.bgCatalog.appendChild(bgGroup(tr('Недавно использованные'), bgLibrary.recent, true, ''));
+			BG_CATEGORIES.forEach(function (c) {
+				refs.bgCatalog.appendChild(bgGroup(tr(c[1]), c[2], bgLibrary.category === c[0], c[0]));
+			});
+		}
+		renderBgCatalog();
 		refs.scale = h('input', { type: 'range', min: '40', max: '250', step: '10', 'aria-label': tr('Масштаб узора'),
 			oninput: function (ev) { set('bgScale', +ev.target.value); } });
 		refs.snowDensity = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Интенсивность снегопада'), oninput: function (ev) { set('snowDensity', +ev.target.value); } });
@@ -1562,7 +1638,7 @@
 				h('label', { 'class': 'nf-pop-c' }, [ h('span', { text: tr('Свой цвет') }), refs.color ])
 			]),
 			pane('look', [
-				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), bgseg,
+				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), refs.bgSearch, refs.bgCatalog,
 				rng(tr('Масштаб узора'), refs.scale, '%'), refs.snowSec,
 				refs.wxSec = h('div', { 'class': 'nf-pop-sec', hidden: true }, [
 					h('div', { 'class': 'nf-pop-l', text: tr('Погода для фона') }),
@@ -2424,6 +2500,7 @@
 
 		refs.sw.forEach(function (p) { p[1].setAttribute('aria-pressed', String(prefs.accent === p[0])); });
 		Object.keys(refs.bg).forEach(function (k) { refs.bg[k].setAttribute('aria-pressed', String(prefs.bg === k)); });
+		if (refs.bgCatalog) renderBgCatalog();
 		refs.scale.value = String(prefs.bgScale);
 		refs.scale.disabled = prefs.bg === 'mica' || prefs.bg === 'flat' || prefs.bg === 'aurora' || prefs.bg === 'waves' || prefs.bg === 'mesh' || prefs.bg === 'sunset' || prefs.bg === 'ocean' || prefs.bg === 'tod' || prefs.bg === 'weather';
 		if (refs.wxSec) refs.wxSec.hidden = prefs.bg !== 'weather';
