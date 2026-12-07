@@ -81,4 +81,12 @@ vv=$(sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' luci-theme-nightfall/htdocs/l
 echo "CHANGELOG: $cv, version.json: $vv"
 [ -n "$cv" ] && [ "$cv" = "$vv" ] || err "version.json ($vv) не совпадает с верхней записью CHANGELOG.md ($cv)"
 
+echo "== Синхронизация CHANGELOG для LuCI/APK =="
+PACKAGED_CHANGELOG=luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md
+if [ -f "$PACKAGED_CHANGELOG" ]; then
+  cmp -s CHANGELOG.md "$PACKAGED_CHANGELOG" || err "корневой CHANGELOG.md отличается от $PACKAGED_CHANGELOG"
+else
+  err "нет $PACKAGED_CHANGELOG"
+fi
+
 [ $fail = 0 ] && echo "ВСЁ В ПОРЯДКЕ" || { echo "ЕСТЬ ОШИБКИ"; exit 1; }
