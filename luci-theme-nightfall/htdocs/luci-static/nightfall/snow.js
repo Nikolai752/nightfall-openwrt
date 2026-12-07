@@ -84,14 +84,37 @@
 	}
 	function drawGround() {
 		var max = Math.max(18, h * .105 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
-		grad.addColorStop(0, 'rgba(249,252,255,.91)'); grad.addColorStop(.4, 'rgba(226,239,253,.96)'); grad.addColorStop(1, 'rgba(185,211,240,.98)');
-		ctx.beginPath(); ctx.moveTo(0, h);
-		for (var i = 0; i < cols; i++) { var x = i * 8, y = h - Math.min(terrain[i] || 0, max); if (!i) ctx.lineTo(x, y); else { var prevX = (i - 1) * 8, prevY = h - Math.min(terrain[i - 1] || 0, max); ctx.quadraticCurveTo(prevX, prevY, (prevX + x) / 2, (prevY + y) / 2); } }
+		var pts = [], i, x, y, mid, px, py;
+		grad.addColorStop(0, 'rgba(249,252,255,.98)');
+		grad.addColorStop(.34, 'rgba(239,247,255,.99)');
+		grad.addColorStop(.7, 'rgba(213,231,250,.98)');
+		grad.addColorStop(1, 'rgba(179,207,239,.98)');
+		for (i = 0; i < cols; i++) pts.push([i * 8, h - Math.min(terrain[i] || 0, max)]);
+		ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(pts[0][0], pts[0][1]);
+		for (i = 1; i < pts.length; i++) {
+			mid = (pts[i - 1][0] + pts[i][0]) * .5;
+			ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], mid, (pts[i - 1][1] + pts[i][1]) * .5);
+		}
 		ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
-		ctx.beginPath();
-		for (var j = 0; j < cols; j++) { var x = j * 8, y = h - Math.min(terrain[j] || 0, max); if (!j) ctx.moveTo(x, y); else { var px = (j - 1) * 8, py = h - Math.min(terrain[j - 1] || 0, max); ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); } }
-		ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.stroke();
-		ctx.strokeStyle = 'rgba(117,163,213,.22)'; ctx.lineWidth = 5; ctx.stroke();
+		ctx.save();
+		ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+		for (i = 1; i < pts.length; i++) {
+			mid = (pts[i - 1][0] + pts[i][0]) * .5;
+			ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], mid, (pts[i - 1][1] + pts[i][1]) * .5);
+		}
+		ctx.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+		ctx.strokeStyle = 'rgba(255,255,255,.96)'; ctx.lineWidth = 2.4;
+		ctx.shadowColor = 'rgba(88,131,184,.35)'; ctx.shadowBlur = 7; ctx.shadowOffsetY = -1; ctx.stroke();
+		ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+		ctx.strokeStyle = 'rgba(105,145,194,.18)'; ctx.lineWidth = 1; ctx.stroke();
+		ctx.restore();
+		/* A subtle inner highlight makes the drift read as soft powder rather than a flat strip. */
+		ctx.save(); ctx.globalAlpha = .22; ctx.fillStyle = '#fff';
+		for (i = 0; i < cols; i += 5) {
+			x = i * 8; y = h - Math.min(terrain[i] || 0, max);
+			ctx.beginPath(); ctx.ellipse(x, y + 8, rnd(7, 18), 1.2, 0, 0, Math.PI * 2); ctx.fill();
+		}
+		ctx.restore();
 	}
 
 	function drawTree(x, base, scale, dark) {
