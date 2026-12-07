@@ -379,9 +379,14 @@ mkdir -p "$T/tg-test-async"
 : > "$T/calls"
 NF_CONF="$T/conf" NF_DIR="$T" NF_TG_TEST_DIR="$T/tg-test-async" NF_CURL="$T/curl" sh "$L/nightfall-notify" test-start > "$T/tg-test-start"
 grep -q '"state":"running"' "$T/tg-test-start" && ok "Telegram test: start returns immediately" || bad "Telegram test: start did not return running state"
-for n in 1 2 3 4 5 6 7 8; do
+# The worker publishes result and done in separate atomic renames. A status
+# poll can land in the tiny interval between them, so retry transient
+# "no final result" responses instead of treating the first one as terminal.
+for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 	NF_CONF="$T/conf" NF_DIR="$T" NF_TG_TEST_DIR="$T/tg-test-async" NF_CURL="$T/curl" sh "$L/nightfall-notify" test-status > "$T/tg-test-status"
-	grep -q '"state":"running"' "$T/tg-test-status" || break
+	if grep -q '"ok":true' "$T/tg-test-status" && ! grep -q '"state":"running"' "$T/tg-test-status"; then
+		break
+	fi
 	sleep 1
 done
 grep -q '"ok":true' "$T/tg-test-status" && ! grep -q '"state":"running"' "$T/tg-test-status" && ok "Telegram test: status returns final API result" || bad "Telegram test: no final result: $(cat "$T/tg-test-status")"
