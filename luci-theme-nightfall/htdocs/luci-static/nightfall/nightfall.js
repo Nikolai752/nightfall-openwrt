@@ -12,7 +12,7 @@
 	var KEY = 'nightfall-prefs-v1';
 	var root = document.documentElement;
 	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
-		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', snowDensity: 55, snowWind: 30, snowPile: 65, snowInteraction: true, ovLive: true, ovBadges: true,
+		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', snowDensity: 55, snowWind: 30, snowPile: 150, snowInteraction: true, ovLive: true, ovBadges: true,
 		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
 		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
 
@@ -761,7 +761,7 @@
 		root.style.setProperty('--nf-bgs', String(Math.max(40, Math.min(250, +prefs.bgScale || 100)) / 100));
 		root.setAttribute('data-nf-snow-density', String(Math.max(0, Math.min(100, prefs.snowDensity == null ? 55 : +prefs.snowDensity))));
 		root.setAttribute('data-nf-snow-wind', String(Math.max(0, Math.min(100, +prefs.snowWind || 0))));
-		root.setAttribute('data-nf-snow-pile', String(Math.max(10, Math.min(100, +prefs.snowPile || 65))));
+		root.setAttribute('data-nf-snow-pile', String(Math.max(10, Math.min(200, +prefs.snowPile || 150))));
 		root.setAttribute('data-nf-snow-interaction', prefs.snowInteraction === false ? 'off' : 'on');
 	}
 
@@ -1368,7 +1368,7 @@
 			oninput: function (ev) { set('bgScale', +ev.target.value); } });
 		refs.snowDensity = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Интенсивность снегопада'), oninput: function (ev) { set('snowDensity', +ev.target.value); } });
 		refs.snowWind = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Сила ветра'), oninput: function (ev) { set('snowWind', +ev.target.value); } });
-		refs.snowPile = h('input', { type: 'range', min: '10', max: '100', step: '5', 'aria-label': tr('Высота сугроба'), oninput: function (ev) { set('snowPile', +ev.target.value); } });
+		refs.snowPile = h('input', { type: 'range', min: '10', max: '200', step: '5', 'aria-label': tr('Высота сугроба'), oninput: function (ev) { set('snowPile', +ev.target.value); } });
 		refs.snowInteraction = h('input', { type: 'checkbox', onchange: function (ev) { set('snowInteraction', ev.target.checked); } });
 		refs.snowSec = h('div', { 'class': 'nf-pop-sec nf-snow-settings', hidden: true }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Интерактивный снег') }),
@@ -2442,7 +2442,7 @@
 		if (refs.snowSec) refs.snowSec.hidden = prefs.bg !== 'snow';
 		refs.snowDensity.value = String(prefs.snowDensity == null ? 55 : prefs.snowDensity);
 		refs.snowWind.value = String(prefs.snowWind == null ? 30 : prefs.snowWind);
-		refs.snowPile.value = String(prefs.snowPile == null ? 65 : prefs.snowPile);
+		refs.snowPile.value = String(prefs.snowPile == null ? 150 : prefs.snowPile);
 		refs.snowInteraction.checked = prefs.snowInteraction !== false;
 		if (refs.wxLat) { refs.wxLat.value = prefs.wxLat || ''; refs.wxLon.value = prefs.wxLon || ''; }
 		refs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
