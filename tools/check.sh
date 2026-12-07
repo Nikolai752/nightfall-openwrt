@@ -57,6 +57,15 @@ sh tools/test-dns-map.sh || err "проверка DNS-карты приложе�
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 
+echo "== Сезонные фоны =="
+for season in snow leaves spring summer; do
+  grep -q "html\\[data-nf-bg=\"$season\"\\] #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas скрыт для сезона $season"
+done
+grep -q "function drawSummerFireflies" "$T/nightfall/snow.js" || err "летний фон не использует анимацию светлячков"
+if grep -q "Светлячки" "$T/nightfall/nightfall.js" || grep -q "frameFire" "$T/nightfall/nightfall.js"; then
+  err "анимация светлячков осталась в меню экрана входа"
+fi
+
 echo "== Версия кэша =="
 b=$(grep -o '[0-9]\{8\}[a-z]' luci-theme-nightfall/ucode/template/themes/nightfall/header.ut | sort -u)
 echo "$b"
