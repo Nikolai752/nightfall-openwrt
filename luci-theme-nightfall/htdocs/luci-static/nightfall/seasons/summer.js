@@ -47,11 +47,11 @@
 			sky.addColorStop(0,'#071629');sky.addColorStop(.42,'#102b3c');sky.addColorStop(.72,'#183c43');sky.addColorStop(1,'#102c2b');
 			ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
 			/* Moon halo and a softly lit crescent. */
-			var mx=w*.77,my=h*.19,mr=Math.min(w,h)*.19;
+			var mx=w*.77,my=h*.19,mr=Math.min(w,h)*.105;
 			var halo=ctx.createRadialGradient(mx,my,2,mx,my,mr*1.65);
 			halo.addColorStop(0,'rgba(177,220,224,.22)');halo.addColorStop(.35,'rgba(119,181,194,.10)');halo.addColorStop(1,'rgba(70,130,150,0)');
 			ctx.fillStyle=halo;ctx.fillRect(mx-mr*1.7,my-mr*1.7,mr*3.4,mr*3.4);
-			ctx.save();ctx.shadowColor='rgba(204,239,231,.55)';ctx.shadowBlur=22;ctx.fillStyle='#d9eee0';ctx.beginPath();ctx.moveTo(mx+mr*.13,my-mr*.34);ctx.quadraticCurveTo(mx-mr*.12,my,mx+mr*.13,my+mr*.34);ctx.quadraticCurveTo(mx+mr*.47,my,mx+mr*.13,my-mr*.34);ctx.fill();ctx.restore();
+			ctx.save();ctx.shadowColor='rgba(204,239,231,.72)';ctx.shadowBlur=25;ctx.fillStyle='#e2f4e8';ctx.beginPath();ctx.moveTo(mx,my-mr);ctx.arc(mx,my,mr,-Math.PI/2,Math.PI/2,false);ctx.quadraticCurveTo(mx+mr*.48,my,mx,my-mr);ctx.closePath();ctx.fill();ctx.restore();
 			/* Sparse stars, with a restrained shimmer. */
 			for(var st=0;st<78;st++){
 				var sx=(st*139.7+23)%w,sy=(st*71.3+11)%(h*.48),tw=.45+.55*(Math.sin(now*.001+(st*1.71))*.5+.5);
