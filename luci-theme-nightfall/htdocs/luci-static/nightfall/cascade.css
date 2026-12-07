@@ -7578,3 +7578,5 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 
 
 /* Snow clearing uses hover and never changes selection or cursor behavior. */
+
+/* Seasonal canvas integration marker: will be replaced by the full seasonal rules. */
