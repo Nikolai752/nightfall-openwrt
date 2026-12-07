@@ -22,7 +22,8 @@ Before merging:
 1. Confirm PR CI passes and the test build has been reviewed.
 2. Merge the PR into `main`. The release workflow verifies that the tagged commit is already in `origin/main`; a tag on an unmerged branch fails.
 3. Use `vMAJOR.MINOR.PATCH` for a stable release and a suffix such as `v1.30.7-rc.1` for a pre-release.
-4. Publish a GitHub Release with a `v*` tag through Releases → Draft a new release → Publish release. The published event starts the Release workflow even when the tag already existed. Direct tag pushes are also supported. Duplicate events for the same tag are coalesced, and release edits made by GitHub Actions do not start a recursive build.\n5. If the version in `version.json` already has a published Release but its archive, SHA-256, signature, notes, or `latest.json` update is missing, the next push to `main` automatically recovers the release. Drafts, pre-releases, and complete releases are skipped.
+4. Publish a GitHub Release with a `v*` tag through Releases → Draft a new release → Publish release. The published event starts the Release workflow even when the tag already existed. Direct tag pushes are also supported. Duplicate events for the same tag are coalesced, and release edits made by GitHub Actions do not start a recursive build.
+5. If the version in `version.json` already has a published Release but its archive, SHA-256, signature, notes, or `latest.json` update is missing, the next push to `main` automatically recovers the release. Drafts, pre-releases, and complete releases are skipped.
 
 ## 4. Automated publication
 The Release workflow:
