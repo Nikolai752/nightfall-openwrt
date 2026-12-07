@@ -1401,14 +1401,23 @@
 		}
 		function bgGroup(title, keys, open, id) {
 			var section = h('section', { 'class': 'nf-bg-group' });
-			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head', 'aria-expanded': String(open),
-				text: title + ' · ' + keys.length + '  ' + (open ? '−' : '+'), onclick: function (ev) {
+			var collapsible = !!id;
+			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head' + (collapsible ? ' is-collapsible' : ' is-static'),
+				'aria-expanded': collapsible ? String(open) : null,
+				'aria-label': collapsible ? title + ', ' + keys.length + ', ' + (open ? tr('Свернуть') : tr('Развернуть')) : title + ', ' + keys.length,
+				onclick: function (ev) {
 					ev.stopPropagation();
-					if (!id) return;
+					if (!collapsible) return;
 					bgLibrary.category = bgLibrary.category === id ? '' : id;
 					saveBgLibrary(); renderBgCatalog();
 				}
-			});
+			}, [
+				h('span', { 'class': 'nf-bg-group-title', text: title }),
+				h('span', { 'class': 'nf-bg-group-meta' }, [
+					h('span', { 'class': 'nf-bg-group-count', text: String(keys.length) }),
+					collapsible ? h('span', { 'class': 'nf-bg-group-chevron', 'aria-hidden': 'true' }) : null
+				])
+			]);
 			section.appendChild(head);
 			if (open) section.appendChild(h('div', { 'class': 'nf-bg-grid' }, keys.map(bgCard).filter(Boolean)));
 			return section;
