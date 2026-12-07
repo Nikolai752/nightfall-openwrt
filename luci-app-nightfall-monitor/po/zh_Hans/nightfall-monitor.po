@@ -4951,3 +4951,771 @@ msgstr "应用细分比设备总计多出 %s（%s）。请确认比较的是同�
 
 msgid "По устройствам: %s; в разбивке по приложениям: %s — на %s меньше. Если учёт приложений включили в течение дня, предшествующий трафик не попадает в эту разбивку."
 msgstr "设备总计：%s；应用细分：%s——少了 %s。如果应用统计是当天才开启的，开启前的流量不会进入该细分。"
+
+msgid "Telegram-уведомления отключены. Изменения не выполнялись."
+msgstr "Telegram 通知已禁用，未执行任何更改。"
+
+msgid "Было: "
+msgstr "修复前："
+
+msgid "Исправить компоненты"
+msgstr "修复组件"
+
+msgid "Исправлено: "
+msgstr "修复后："
+
+msgid "Локальные системные компоненты готовы. Режим: "
+msgstr "本地系统组件已就绪。模式："
+
+msgid "Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов."
+msgstr "点击“检查”查看本地组件状态。"
+
+msgid "Найдено"
+msgstr "已找到"
+
+msgid "Не определён"
+msgstr "未知"
+
+msgid "Не требуется"
+msgstr "无需"
+
+msgid "Не удалось запустить фоновую проверку"
+msgstr "无法启动后台检查"
+
+msgid "Не удалось исправить все компоненты"
+msgstr "未能修复所有组件"
+
+msgid "Не удалось получить отчёт"
+msgstr "无法获取报告"
+
+msgid "Некорректно"
+msgstr "无效"
+
+msgid "Обнаружены отсутствующие или некорректные компоненты. Режим: "
+msgstr "发现缺失或无效的组件。模式："
+
+msgid "Отсутствует"
+msgstr "缺失"
+
+msgid "Ошибка подготовки: "
+msgstr "准备错误："
+
+msgid "Подробности проверки"
+msgstr "检查详情"
+
+msgid "Пользователь nightfall-tg"
+msgstr "用户 nightfall-tg"
+
+msgid "Проверить"
+msgstr "检查"
+
+msgid "Проверка выполняется дольше ожидаемого. Повторите запрос позже."
+msgstr "检查耗时超出预期，请稍后重试。"
+
+msgid "Проверка и подготовка компонентов…"
+msgstr "正在检查并准备组件…"
+
+msgid "Проверка компонентов…"
+msgstr "正在检查组件…"
+
+msgid "Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются."
+msgstr "检查仅读取本地状态。“修复”可能更新软件包索引并通过 apk/opkg 安装缺失的软件包。不会检查或更改 Telegram API、VPN、Steer 和路由。"
+
+msgid "Проверьте подключение и повторите запрос."
+msgstr "请检查连接后重试。"
+
+msgid "Системные компоненты Telegram"
+msgstr "Telegram 系统组件"
+
+msgid "Фоновая проверка прервалась или задача исчезла"
+msgstr "后台检查中断或任务已消失"
+
+msgid " — проверка выполняется в фоне…"
+msgstr "——后台检测中…"
+
+msgid "%d мин"
+msgstr "%d 分钟"
+
+msgid "%d мин %d с"
+msgstr "%d 分钟 %d 秒"
+
+msgid "%d с"
+msgstr "%d 秒"
+
+msgid "%d ч"
+msgstr "%d 小时"
+
+msgid "%d ч %d мин"
+msgstr "%d 小时 %d 分钟"
+
+msgid " (тайм-аут)"
+msgstr "（超时）"
+
+msgid "<1 с"
+msgstr "<1 秒"
+
+msgid "API доступен"
+msgstr "API 可用"
+
+msgid "ID не заданы"
+msgstr "未设置 ID"
+
+msgid "ID не требуются"
+msgstr "无需 ID"
+
+msgid "ID участников группы — только если требуется доступ в группе"
+msgstr "群组成员 ID——仅在需要群组内访问时填写"
+
+msgid "Policy routing"
+msgstr "策略路由"
+
+msgid "RPC: загружаю историю Telegram API… период "
+msgstr "RPC：正在加载 Telegram API 历史…周期 "
+
+msgid "RPC: история получена, записей API: "
+msgstr "RPC：已获取历史，API 记录数："
+
+msgid "RPC: ответ истории получен, но не прошёл проверку структуры. "
+msgstr "RPC：已收到历史响应，但未通过结构校验。"
+
+msgid "RPC: тайм-аут загрузки истории за 20 секунд. Период "
+msgstr "RPC：历史加载 20 秒超时。周期 "
+
+msgid "TELEGRAM ДОСТУПЕН"
+msgstr "TELEGRAM 可用"
+
+msgid "Telegram API"
+msgstr "Telegram API"
+
+msgid "Telegram API доступен"
+msgstr "Telegram API 可用"
+
+msgid "Telegram API доступен через "
+msgstr "Telegram API 可用，经 "
+
+msgid "Telegram ID пользователей, которым разрешено управлять ботом"
+msgstr "允许控制机器人的用户 Telegram ID"
+
+msgid "Telegram bot"
+msgstr "Telegram bot"
+
+msgid "VPN-МЕНЕДЖЕР"
+msgstr "VPN 管理器"
+
+msgid "nightfall-config get не ответил за 15 секунд."
+msgstr "nightfall-config get 15 秒未响应。"
+
+msgid " · запросы Telegram идут по очереди"
+msgstr " · Telegram 请求排队处理"
+
+msgid " · ожидает проверки"
+msgstr " · 等待检查"
+
+msgid " · проверен, не применён"
+msgstr " · 已检查，未应用"
+
+msgid "Бот Telegram"
+msgstr "Telegram 机器人"
+
+msgid "Бот и уведомления отключены."
+msgstr "机器人和通知已禁用。"
+
+msgid "Бот не получает команды уже "
+msgstr "机器人未接收命令已 "
+
+msgid "Бот отвечает владельцу; группа не настроена."
+msgstr "机器人仅回复所有者；未配置群组。"
+
+msgid "Включите Telegram-уведомления, чтобы начать проверку бота и API."
+msgstr "启用 Telegram 通知以开始检查机器人和 API。"
+
+msgid "Владелец авторизован"
+msgstr "所有者已授权"
+
+msgid "Время и длительность рассчитаны по фактическим отметкам bot.health."
+msgstr "时间和时长根据 bot.health 的实际记录计算。"
+
+msgid "Выход Telegram"
+msgstr "Telegram 出口"
+
+msgid "Выход не выбран"
+msgstr "未选择出口"
+
+msgid "ГРУППОВОЙ ДОСТУП"
+msgstr "群组访问"
+
+msgid "Диагностика RPC: "
+msgstr "RPC 诊断："
+
+msgid "Диагностика RPC: code="
+msgstr "RPC 诊断：code="
+
+msgid "Диагностика RPC: загружаю конфигурацию Telegram… запрос "
+msgstr "RPC 诊断：正在加载 Telegram 配置…请求 "
+
+msgid "Для доступа к управлению в группе добавьте числовые ID пользователей через запятую."
+msgstr "如需群组内管理权限，请添加数字用户 ID，以逗号分隔。"
+
+msgid "Для каждого выхода проверяются маршрут и реальный ответ Telegram API."
+msgstr "对每个出口检查路由和 Telegram API 的真实响应。"
+
+msgid "Для личного чата оставьте список пустым; для группы укажите Telegram ID через запятую."
+msgstr "私聊请留空；群聊请填写 Telegram ID，以逗号分隔。"
+
+msgid "Для личного чата список пользователей не требуется."
+msgstr "私聊无需用户列表。"
+
+msgid "Для части этапов curl не вернул отдельное время; доступные измерения показаны выше."
+msgstr "部分阶段 curl 未返回单独计时；上方显示可用的测量值。"
+
+msgid "Доступ в группе ограничивается списком Telegram ID."
+msgstr "群组访问由 Telegram ID 列表限制。"
+
+msgid "Доступны для проверки"
+msgstr "可用于检查"
+
+msgid "За последние 24 часа сбоев не зафиксировано."
+msgstr "最近 24 小时未记录到故障。"
+
+msgid "Загрузка статистики API…"
+msgstr "正在加载 API 统计…"
+
+msgid "Запрос истории Telegram API не ответил за 20 секунд."
+msgstr "Telegram API 历史请求 20 秒未响应。"
+
+msgid "Запускается"
+msgstr "启动中"
+
+msgid "Запускаю проверку всех обнаруженных VPN-выходов…"
+msgstr "正在检查所有已发现的 VPN 出口…"
+
+msgid "Изолированный UID"
+msgstr "隔离 UID"
+
+msgid "Интерактивный статус в личном чате"
+msgstr "私聊中的交互式状态"
+
+msgid "Интерфейсы и группы найдены в системе"
+msgstr "系统中已找到接口和分组"
+
+msgid "История доступности"
+msgstr "可用性历史"
+
+msgid "История и расписание фоновых проверок ещё не загружены."
+msgstr "后台检查的历史和计划尚未加载。"
+
+msgid "История или расписание не обновлены: "
+msgstr "历史或计划未更新："
+
+msgid "Источник трафика"
+msgstr "流量来源"
+
+msgid "Количество найденных VPN-выходов"
+msgstr "发现的 VPN 出口数量"
+
+msgid "Команды"
+msgstr "命令"
+
+msgid "Конфигурация загружена, запускаю историю Telegram API…"
+msgstr "配置已加载，正在获取 Telegram API 历史…"
+
+msgid "Конфигурация получена, проверяю структуру ответа…"
+msgstr "已获取配置，正在校验响应结构…"
+
+msgid "ЛИЧНЫЙ ЧАТ"
+msgstr "私聊"
+
+msgid "МАРШРУТ ЕСТЬ · API НЕТ"
+msgstr "路由存在 · API 不可达"
+
+msgid "МАРШРУТ НЕ ПРОЙДЕН"
+msgstr "路由检查未通过"
+
+msgid "МАРШРУТ ПРОВЕРЕН"
+msgstr "路由已验证"
+
+msgid "Маршрут OpenWrt"
+msgstr "OpenWrt 路由"
+
+msgid "Меню команд и действий"
+msgstr "命令和操作菜单"
+
+msgid "НАЙДЕНО"
+msgstr "已找到"
+
+msgid "Назначение"
+msgstr "目标"
+
+msgid "Найдено VPN-выходов: "
+msgstr "发现的 VPN 出口数："
+
+msgid "Настроенный прокси"
+msgstr "已配置的代理"
+
+msgid "Не используется"
+msgstr "未使用"
+
+msgid "Не удалось загрузить настройки Telegram."
+msgstr "无法加载 Telegram 设置。"
+
+msgid "Не удалось запустить отложенную загрузку истории: "
+msgstr "无法启动延迟历史加载："
+
+msgid "Не удалось запустить проверку"
+msgstr "无法启动检查"
+
+msgid "Не удалось полностью обновить мониторинг Telegram API: "
+msgstr "无法完全更新 Telegram API 监控："
+
+msgid "Не удалось получить историю API: "
+msgstr "无法获取 API 历史："
+
+msgid "Не удалось получить ответ health-log через LuCI RPC."
+msgstr "无法通过 LuCI RPC 获取 health-log 响应。"
+
+msgid "Не удалось прочитать состояние проверки"
+msgstr "无法读取检查状态"
+
+msgid "Не удалось разобрать ответ nightfall-config: "
+msgstr "无法解析 nightfall-config 响应："
+
+msgid "Некорректный JSON health-log: "
+msgstr "health-log JSON 无效："
+
+msgid "Нет данных о расписании фоновых проверок."
+msgstr "暂无后台检查计划数据。"
+
+msgid "Нет ответа"
+msgstr "无响应"
+
+msgid "Нет успешных ответов от Telegram; интервал ещё открыт"
+msgstr "尚无 Telegram 成功响应；故障仍在持续"
+
+msgid "ОБНАРУЖЕН"
+msgstr "已发现"
+
+msgid "ОШИБКА"
+msgstr "错误"
+
+msgid "Обнаружение проверяет конфигурацию и policy routing; доступность Telegram подтверждается отдельным API-запросом."
+msgstr "检测会检查配置和策略路由；Telegram 可用性由单独的 API 请求确认。"
+
+msgid "Ожидаю данные первой проверки Telegram API…"
+msgstr "等待 Telegram API 首次检查数据…"
+
+msgid "Ожидаю историю доступности бота…"
+msgstr "等待机器人可用性历史…"
+
+msgid "Ожидаю первую проверку Telegram API…"
+msgstr "等待 Telegram API 首次检查…"
+
+msgid "Ожидаю первую проверку бота…"
+msgstr "等待机器人首次检查…"
+
+msgid "Ожидаю первый опрос Telegram после запуска"
+msgstr "等待启动后的首次 Telegram 轮询"
+
+msgid "Ожидаю первый ответ бота…"
+msgstr "等待机器人首次响应…"
+
+msgid "Определяю режим доступа…"
+msgstr "正在确定访问模式…"
+
+msgid "Опросы за 24 ч"
+msgstr "24 小时轮询次数"
+
+msgid "Основной endpoint"
+msgstr "主端点"
+
+msgid "Ответ есть"
+msgstr "有响应"
+
+msgid "Отдельные VPN-интерфейсы не обнаружены. Для TProxy/REDIRECT-менеджера нужен адаптер, который публикует его список выходов."
+msgstr "未发现独立 VPN 接口。TProxy/REDIRECT 管理器需要一个发布其出口列表的适配器。"
+
+msgid "Ошибка RPC health-log: "
+msgstr "RPC health-log 错误："
+
+msgid "Ошибка загрузки конфигурации Telegram: "
+msgstr "Telegram 配置加载错误："
+
+msgid "Ошибка проверки Telegram API: "
+msgstr "Telegram API 检查错误："
+
+msgid "Ошибки за 24 ч"
+msgstr "24 小时错误次数"
+
+msgid "ПРОВЕРЯЕТСЯ"
+msgstr "检查中"
+
+msgid "Период графика"
+msgstr "图表周期"
+
+msgid "Подтверждено ядром"
+msgstr "已由内核确认"
+
+msgid "Подтверждены по Telegram API"
+msgstr "已通过 Telegram API 确认"
+
+msgid "Пока нет данных по этапам задержки. Последняя успешная проверка не вернула полный тайминг curl."
+msgstr "暂无延迟阶段数据。最近一次成功检查未返回完整的 curl 计时。"
+
+msgid "Показаны фактические этапы последнего запроса к Telegram API."
+msgstr "显示最近一次 Telegram API 请求的实际阶段。"
+
+msgid "Последние события · 24 часа"
+msgstr "最近事件 · 24 小时"
+
+msgid "Последний опрос команд завершился ошибкой"
+msgstr "最近一次命令轮询以错误结束"
+
+msgid "Последняя проверка API: "
+msgstr "最近 API 检查："
+
+msgid "Последняя проверка завершилась с ошибкой."
+msgstr "最近检查以错误结束。"
+
+msgid "Последняя проверка: Telegram API доступен через "
+msgstr "最近检查：Telegram API 可用，经 "
+
+msgid "Проверить все выходы"
+msgstr "检查所有出口"
+
+msgid "Проверить все выходы ещё раз"
+msgstr "重新检查所有出口"
+
+msgid "Проверка "
+msgstr "检查中 "
+
+msgid "Проверка Telegram API не ответила за 20 секунд."
+msgstr "Telegram API 检查 20 秒未响应。"
+
+msgid "Проверка всех выходов по очереди временно направляет запрос Telegram API через каждого кандидата и затем восстанавливает исходный маршрут. Сообщения в чат не отправляются; обычные Telegram-запросы на время проверки блокируются."
+msgstr "依次检查所有出口会临时将 Telegram API 请求导向每个候选出口，然后恢复原路由。不会向聊天发送消息；检查期间普通 Telegram 请求会被阻塞。"
+
+msgid "Проверка завершилась с ошибкой."
+msgstr "检查以错误结束。"
+
+msgid "Проверка не запущена: "
+msgstr "检查未启动："
+
+msgid "Проверка продолжается на роутере. Обновите вкладку позже, чтобы увидеть итог."
+msgstr "检查仍在路由器上进行。稍后刷新标签页查看结果。"
+
+msgid "Проверки API ещё не было"
+msgstr "尚未进行 API 检查"
+
+msgid "Проверок Telegram API пока нет."
+msgstr "暂无 Telegram API 检查记录。"
+
+msgid "Проверьте список: нужны только числовые ID через запятую без пробелов."
+msgstr "请检查列表：只需数字 ID，以逗号分隔，不含空格。"
+
+msgid "Проверяется"
+msgstr "检查中"
+
+msgid "Проверяю выходы: "
+msgstr "正在检查出口："
+
+msgid "Разбивка задержки"
+msgstr "延迟细分"
+
+msgid "Разрешено ID: "
+msgstr "允许的 ID："
+
+msgid "Расписание фоновых проверок пока недоступно: "
+msgstr "后台检查计划暂不可用："
+
+msgid "Режим Telegram"
+msgstr "Telegram 模式"
+
+msgid "Режим доступа: "
+msgstr "访问模式："
+
+msgid "Режим доступа: Chat ID не задан"
+msgstr "访问模式：未设置 Chat ID"
+
+msgid "Сбои за период были, но интервалы недоступности нельзя восстановить по сохранённым данным."
+msgstr "该周期内发生过故障，但保存的数据不足以还原故障时间段。"
+
+msgid "Сбой продолжается"
+msgstr "故障持续中"
+
+msgid "Сбой → восстановлено"
+msgstr "故障 → 已恢复"
+
+msgid "Связь восстановлена, опросы Telegram продолжаются"
+msgstr "连接已恢复，Telegram 轮询继续"
+
+msgid "Следующий фоновый опрос примерно через "
+msgstr "下次后台轮询约 "
+
+msgid "Служба вернула неполную историю Telegram API (нет bot/stat/api)."
+msgstr "服务返回的 Telegram API 历史不完整（缺少 bot/stat/api）。"
+
+msgid "Служба настроек не вернула конфигурацию."
+msgstr "设置服务未返回配置。"
+
+msgid "Текущий режим"
+msgstr "当前模式"
+
+msgid "Транспорт"
+msgstr "传输"
+
+msgid "Удаление старых ответов бота"
+msgstr "清理机器人的旧回复"
+
+msgid "Укажите Chat ID, чтобы определить, кто может управлять ботом."
+msgstr "填写 Chat ID 以确定谁可以控制机器人。"
+
+msgid "Управление ботом разрешено указанным пользователям."
+msgstr "仅允许指定用户控制机器人。"
+
+msgid "Успешный ответ через выбранные выходы"
+msgstr "通过所选出口的成功响应"
+
+msgid "Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут."
+msgstr "后台检查每 5 分钟一次（故障时每分钟一次）；标签页打开时约每 5 分钟额外刷新一次。"
+
+msgid "Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке."
+msgstr "后台检查已禁用（TG_PROBE=0）：仅在标签页打开时产生新数据点。"
+
+msgid "Фоновый опрос запустится после запуска службы"
+msgstr "后台轮询将在服务启动后开始"
+
+msgid "Фоновый опрос отключён"
+msgstr "后台轮询已禁用"
+
+msgid "Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения. "
+msgstr "部分阶段不受当前连接方式支持；已显示所有可用测量值。"
+
+msgid "Через OpenWrt"
+msgstr "经由 OpenWrt"
+
+msgid "Через прокси"
+msgstr "经由代理"
+
+msgid "Читаю Chat ID"
+msgstr "正在读取 Chat ID"
+
+msgid "Ядро проверяет отдельные правила для процесса Telegram; остальной трафик роутера остаётся без изменений."
+msgstr "内核仅检查 Telegram 进程的独立规则；路由器其余流量不受影响。"
+
+msgid "в среднем за "
+msgstr "平均近 "
+
+msgid " выходов. Исходный маршрут восстановлен."
+msgstr " 个出口。原路由已恢复。"
+
+msgid "групповой чат"
+msgstr "群聊"
+
+msgid "личный чат"
+msgstr "私聊"
+
+msgid "нет подробностей"
+msgstr "无详情"
+
+msgid "последний запрос · "
+msgstr "最近一次 · "
+
+msgid " сек."
+msgstr " 秒"
+
+msgid "Узел Адрес Потери Среднее"
+msgstr "节点  地址  丢包  平均"
+
+msgid "("
+msgstr "（"
+
+msgid "дн"
+msgstr " 天 "
+
+msgid "мс."
+msgstr " 毫秒"
+
+msgid "назад"
+msgstr "前"
+
+msgid ", TLS"
+msgstr "，TLS "
+
+msgid ", ответ"
+msgstr "，响应 "
+
+msgid ", соединение"
+msgstr "，连接 "
+
+msgid "Steer"
+msgstr "Steer "
+
+msgid "Telegram API недоступен:"
+msgstr "Telegram API 不可达："
+
+msgid "Групповой чат: управлять ботом разрешено пользователям:"
+msgstr "群组聊天：允许以下用户控制机器人："
+
+msgid "Дольше всего:"
+msgstr "耗时最长："
+
+msgid "Нет опросов уже"
+msgstr "已无轮询 "
+
+msgid "Нужны только числовые id через запятую без пробелов. Проверьте:"
+msgstr "只需填写数字 id，逗号分隔，不带空格。请检查："
+
+msgid "Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN."
+msgstr "大部分时间消耗在 DNS 和 TLS 握手上，而非响应本身：这不一定是 VPN 慢。"
+
+msgid "Последний опрос"
+msgstr "最后轮询 "
+
+msgid "Последняя ошибка в"
+msgstr "最后错误发生于 "
+
+msgid "Последняя проверка: DNS"
+msgstr "最后检查：DNS "
+
+msgid "Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется."
+msgstr "检查是通过当前 Telegram 路由的轻量 getMe 请求；不发送消息，不改变路由。"
+
+msgid "Связь с Telegram API потеряна с"
+msgstr "与 Telegram API 的连接中断于 "
+
+msgid "Связь с Telegram API пропадала с"
+msgstr "与 Telegram API 的连接自 "
+
+msgid "в среднем за 24 ч ·"
+msgstr "24 小时平均 · "
+
+msgid "всего"
+msgstr "共 "
+
+msgid "ош."
+msgstr "错误 "
+
+msgid "Было:"
+msgstr "修复前："
+
+msgid "Исправлено:"
+msgstr "修复后："
+
+msgid "Локальные системные компоненты готовы. Режим:"
+msgstr "本地系统组件已就绪。模式："
+
+msgid "Обнаружены отсутствующие или некорректные компоненты. Режим:"
+msgstr "发现缺失或无效的组件。模式："
+
+msgid "Ошибка подготовки:"
+msgstr "准备错误："
+
+msgid "— проверка выполняется в фоне…"
+msgstr "——后台检测中…"
+
+msgid "(тайм-аут)"
+msgstr "（超时）"
+
+msgid "RPC: загружаю историю Telegram API… период"
+msgstr "RPC：正在加载 Telegram API 历史…周期 "
+
+msgid "RPC: история получена, записей API:"
+msgstr "RPC：已获取历史，API 记录数："
+
+msgid "RPC: ответ истории получен, но не прошёл проверку структуры."
+msgstr "RPC：已收到历史响应，但未通过结构校验。"
+
+msgid "RPC: тайм-аут загрузки истории за 20 секунд. Период"
+msgstr "RPC：历史加载 20 秒超时。周期 "
+
+msgid "Telegram API доступен через"
+msgstr "Telegram API 可用，经 "
+
+msgid "· запросы Telegram идут по очереди"
+msgstr " · Telegram 请求排队处理"
+
+msgid "· ожидает проверки"
+msgstr " · 等待检查"
+
+msgid "· проверен, не применён"
+msgstr " · 已检查，未应用"
+
+msgid "Бот не получает команды уже"
+msgstr "机器人未接收命令已 "
+
+msgid "Диагностика RPC:"
+msgstr "RPC 诊断："
+
+msgid "Диагностика RPC: загружаю конфигурацию Telegram… запрос"
+msgstr "RPC 诊断：正在加载 Telegram 配置…请求 "
+
+msgid "История или расписание не обновлены:"
+msgstr "历史或计划未更新："
+
+msgid "Найдено VPN-выходов:"
+msgstr "发现的 VPN 出口数："
+
+msgid "Не удалось запустить отложенную загрузку истории:"
+msgstr "无法启动延迟历史加载："
+
+msgid "Не удалось полностью обновить мониторинг Telegram API:"
+msgstr "无法完全更新 Telegram API 监控："
+
+msgid "Не удалось получить историю API:"
+msgstr "无法获取 API 历史："
+
+msgid "Не удалось разобрать ответ nightfall-config:"
+msgstr "无法解析 nightfall-config 响应："
+
+msgid "Некорректный JSON health-log:"
+msgstr "health-log JSON 无效："
+
+msgid "Ошибка RPC health-log:"
+msgstr "RPC health-log 错误："
+
+msgid "Ошибка загрузки конфигурации Telegram:"
+msgstr "Telegram 配置加载错误："
+
+msgid "Ошибка проверки Telegram API:"
+msgstr "Telegram API 检查错误："
+
+msgid "Последняя проверка API:"
+msgstr "最近 API 检查："
+
+msgid "Последняя проверка: Telegram API доступен через"
+msgstr "最近检查：Telegram API 可用，经 "
+
+msgid "Проверка"
+msgstr "检查中 "
+
+msgid "Проверка не запущена:"
+msgstr "检查未启动："
+
+msgid "Проверяю выходы:"
+msgstr "正在检查出口："
+
+msgid "Разрешено ID:"
+msgstr "允许的 ID："
+
+msgid "Расписание фоновых проверок пока недоступно:"
+msgstr "后台检查计划暂不可用："
+
+msgid "Режим доступа:"
+msgstr "访问模式："
+
+msgid "Следующий фоновый опрос примерно через"
+msgstr "下次后台轮询约 "
+
+msgid "Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения."
+msgstr "部分阶段不受当前连接方式支持；已显示所有可用测量值。"
+
+msgid "в среднем за"
+msgstr "平均近 "
+
+msgid "выходов. Исходный маршрут восстановлен."
+msgstr " 个出口。原路由已恢复。"
+
+msgid "последний запрос ·"
+msgstr "最近一次 · "
+
+msgid "сек."
+msgstr " 秒"

@@ -7,6 +7,10 @@
 # Получение команд: длинный опрос getUpdates (запросы идут туда же, куда и уведомления: прокси или интерфейс VPN).
 # Для тестов: NF_DIR, NF_PROC, NF_LEASES, NF_NOTIFY, NF_ONCE=1 (обработать один ответ и выйти), NF_NOSLEEP.
 DIR=${NF_DIR:-/tmp/nightfall}
+TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
+NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
+TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
@@ -687,11 +691,18 @@ last=$(printf '%s' "$r" | parse | tail -n 1 | cut -d'|' -f1)
 [ -n "$last" ] && off=$((last + 1))
 
 fails=0
-# пульс бота: результат каждого опроса getUpdates для графика доступности во вкладке TG Bot (только запись в /tmp)
+# Пульс бота хранится рядом с историей API: USB при наличии, иначе /tmp.
 hb() {
-	printf '%s %s\n' "$(date +%s)" "$1" >> "$DIR/bot.health" 2>/dev/null
+	tg_store_lock || return 0
+	_tgdata=$(tg_store_dir)
+	[ -n "$_tgdata" ] || _tgdata=$DIR
+	printf '%s %s\n' "$(date +%s)" "$1" >> "$_tgdata/bot.health" 2>/dev/null
 	HBN=$(( ${HBN:-0} + 1 ))
-	[ $((HBN % 200)) -ne 0 ] || { tail -n 5000 "$DIR/bot.health" > "$DIR/bot.health.t" 2>/dev/null && mv "$DIR/bot.health.t" "$DIR/bot.health"; }
+	if [ $((HBN % 200)) -eq 0 ]; then
+		_hb_tmp=$(mktemp "$_tgdata/.bot.health.XXXXXX" 2>/dev/null)
+		[ -z "$_hb_tmp" ] || { tail -n 25000 "$_tgdata/bot.health" > "$_hb_tmp" 2>/dev/null && mv "$_hb_tmp" "$_tgdata/bot.health" || rm -f "$_hb_tmp"; }
+	fi
+	tg_store_unlock
 	return 0
 }
 while :; do

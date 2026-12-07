@@ -1,0 +1,73 @@
+#!/bin/sh
+# Select persistent USB storage for Telegram history; use /tmp when it is absent.
+ROOT=${NF_TG_FALLBACK_DIR:-${NF_DIR:-/tmp/nightfall}}
+[ -n "$NF_TG_DATA_DIR" ] && { printf '%s\n' "$NF_TG_DATA_DIR"; exit 0; }
+NF_TG_STORE_BIN=${NF_TG_STORE_BIN:-$0}; export NF_TG_STORE_BIN
+TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
+[ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
+_TG_STORE_OWN_LOCK=0
+if [ "${NF_TG_STORE_LOCKED:-0}" != 1 ]; then
+	tg_store_lock || exit 1
+	_TG_STORE_OWN_LOCK=1
+fi
+trap 'if [ "$_TG_STORE_OWN_LOCK" = 1 ]; then tg_store_unlock; fi' EXIT
+# Tests and callers with an explicit data directory must remain isolated.
+[ -n "$NF_DIR" ] && { printf '%s\n' "$ROOT"; exit 0; }
+mkdir -p "$ROOT" 2>/dev/null
+DEST=$ROOT
+MOUNTS=${NF_TG_MOUNTS:-/proc/mounts}
+for mp in $(awk '$4 ~ /(^|,)rw(,|$)/ && $3 != "tmpfs" && $3 != "ramfs" && $3 != "overlay" && $3 != "squashfs" { print $2 }' "$MOUNTS" 2>/dev/null | sed 's/\\040/ /g'); do
+	case "$mp" in
+		/mnt/*|/media/*) ;;
+		*) test_root=${NF_TG_TEST_MOUNT_ROOT:-}; [ -n "$test_root" ] || continue
+			case "$mp" in "$test_root"/*) ;; *) continue ;; esac ;;
+	esac
+	candidate="$mp/nightfall/telegram"
+	# Create the directory only when first needed. Do not write and unlink a
+	# probe file on every notify invocation: health polling would otherwise
+	# cause needless USB flash activity every few seconds.
+	mkdir -p "$candidate" 2>/dev/null || continue
+	[ -d "$candidate" ] && [ -w "$candidate" ] || continue
+	DEST=$candidate
+	break
+done
+ACTIVE="$ROOT/tg.store.active"
+PREV=$(cat "$ACTIVE" 2>/dev/null)
+# Merge the temporary fallback into USB on the next successful mount. Deduplicate
+# exact rows so repeated reconnects do not duplicate the history.
+if [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
+	# Append-only histories are merged by exact row, not timestamp: several
+	# Telegram API calls can legitimately share the same second.
+	for name in tg.health bot.health tg.calls; do
+		[ -s "$ROOT/$name" ] || continue
+		if [ -s "$DEST/$name" ]; then
+			merge_tmp=$(mktemp "$DEST/.$name.merge.XXXXXX" 2>/dev/null) || exit 1
+			cat "$DEST/$name" "$ROOT/$name" 2>/dev/null | awk '!seen[$0]++' | sort -n > "$merge_tmp" &&
+				mv "$merge_tmp" "$DEST/$name" || { rm -f "$merge_tmp"; exit 1; }
+		else
+			cp "$ROOT/$name" "$DEST/$name" 2>/dev/null || exit 1
+		fi
+	done
+	# These are state files, not append-only histories. The fallback copy
+	# represents the state observed while USB was unavailable.
+	[ ! -s "$ROOT/tg.outage" ] || cp "$ROOT/tg.outage" "$DEST/tg.outage" 2>/dev/null || exit 1
+	if [ -s "$ROOT/tg.probe.last" ]; then
+		if [ -s "$DEST/tg.probe.last" ]; then
+			probe_tmp=$(mktemp "$DEST/.tg.probe.last.merge.XXXXXX" 2>/dev/null) || exit 1
+			awk 'NF && $1 ~ /^[0-9]+$/ { if (!seen || $1 > max) max = $1; seen = 1 }
+				END { if (seen) print max }' "$DEST/tg.probe.last" "$ROOT/tg.probe.last" > "$probe_tmp" &&
+				mv "$probe_tmp" "$DEST/tg.probe.last" || { rm -f "$probe_tmp"; exit 1; }
+		else
+			cp "$ROOT/tg.probe.last" "$DEST/tg.probe.last" 2>/dev/null || exit 1
+		fi
+	fi
+fi
+# Deterministic race hook for the isolated storage regression test only.
+if [ -n "$NF_TG_TEST_MERGE_READY" ] && [ "$DEST" != "$ROOT" ] && [ "$PREV" != "$DEST" ]; then
+	: > "$NF_TG_TEST_MERGE_READY"
+	case "$NF_TG_TEST_MIGRATION_PAUSE" in ''|*[!0-9]*) ;; *) sleep "$NF_TG_TEST_MIGRATION_PAUSE" ;; esac
+fi
+if [ "$PREV" != "$DEST" ]; then
+	printf '%s\n' "$DEST" > "$ACTIVE" 2>/dev/null
+fi
+printf '%s\n' "$DEST"
