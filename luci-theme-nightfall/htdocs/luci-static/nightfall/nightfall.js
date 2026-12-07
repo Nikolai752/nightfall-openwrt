@@ -1385,8 +1385,8 @@
 				onclick: function () { original = null; rememberBg(key); set('bg', key); },
 				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
 				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } },
-				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
-				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } }
+				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } }
 			});
 			var star = h('button', { type: 'button', 'class': 'nf-bg-star', text: bgLibrary.favorites.indexOf(key) >= 0 ? '★' : '☆',
 				'aria-label': bgLibrary.favorites.indexOf(key) >= 0 ? tr('Убрать из избранного') : tr('В избранное'),
