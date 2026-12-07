@@ -37,10 +37,12 @@
 	}
 	function ground(x) { return terrain[clamp(Math.floor(x / 3), 0, cols - 1)] || 0; }
 	function add(x, amount) {
-		var at = Math.floor(x / 3), radius = 2;
+		/* Broad Gaussian footprint creates rounded drifts, not needle peaks. */
+		var at = Math.floor(x / 3), radius = 16;
 		for (var j = -radius; j <= radius; j++) {
 			var k = at + j; if (k < 0 || k >= cols) continue;
-			terrain[k] = Math.min(h * .22, (terrain[k] || 0) + amount * 2.8 * (1 - Math.abs(j) / 3));
+			var weight = Math.exp(-(j * j) / 72);
+			terrain[k] = Math.min(h * .105, (terrain[k] || 0) + amount * .42 * weight);
 		}
 	}
 	function flake() {
@@ -66,7 +68,7 @@
 		return hit;
 	}
 	function drawGround() {
-		var max = Math.max(24, h * .16 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
+		var max = Math.max(18, h * .105 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
 		grad.addColorStop(0, 'rgba(249,252,255,.91)'); grad.addColorStop(.4, 'rgba(226,239,253,.96)'); grad.addColorStop(1, 'rgba(185,211,240,.98)');
 		ctx.beginPath(); ctx.moveTo(0, h);
 		for (var i = 0; i < cols; i++) ctx.lineTo(i * 3, h - Math.min(terrain[i] || 0, max));
@@ -108,7 +110,7 @@
 	}
 	function drawWinterScene() {
 		var dark = root.getAttribute('data-darkmode') === 'true';
-		var edge = Math.min(1, w / 900), leftBase = h - ground(w * .075), rightBase = h - ground(w * .925);
+		var edge = Math.min(1, w / 900), leftBase = h - 3, rightBase = h - 3;
 		if (dark) {
 			var glow = ctx.createLinearGradient(0, 0, w * .5, h * .7);
 			glow.addColorStop(0, 'rgba(24,83,137,.12)'); glow.addColorStop(.55, 'rgba(34,114,153,.07)'); glow.addColorStop(1, 'rgba(70,57,137,.02)');
@@ -134,15 +136,15 @@
 		if (w > 520) {
 			drawTree(w*.035, leftBase + 2, .65*edge, dark);
 			drawTree(w*.965, rightBase + 2, .72*edge, dark);
-			drawTree(w*.115, h-ground(w*.115)+2, .42*edge, dark);
-			drawTree(w*.885, h-ground(w*.885)+2, .45*edge, dark);
+			drawTree(w*.115, h-3, .42*edge, dark);
+			drawTree(w*.885, h-3, .45*edge, dark);
 			drawSnowman(w*.075, leftBase + 1, .72*edge, dark);
 			drawSnowman(w*.925, rightBase + 1, .76*edge, dark);
-			drawLamp(w*.16, h-ground(w*.16)+1, .72*edge, dark);
-			drawLamp(w*.84, h-ground(w*.84)+1, .72*edge, dark);
+			drawLamp(w*.16, h-3, .72*edge, dark);
+			drawLamp(w*.84, h-3, .72*edge, dark);
 		} else {
-			drawSnowman(w*.12, leftBase + 1, .52, dark);
-			drawTree(w*.94, rightBase + 1, .5, dark);
+			drawSnowman(w*.12, h-3, .52, dark);
+			drawTree(w*.94, h-3, .5, dark);
 		}
 	}
 	function frame(now) {
@@ -163,7 +165,7 @@
 			if (q.life <= 0) { dust.splice(p, 1); continue; }
 			ctx.globalAlpha = Math.min(1, q.life / 26); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
 		}
-		ctx.globalAlpha = 1; drawGround(); drawWinterScene();
+		ctx.globalAlpha = 1; drawWinterScene(); drawGround();
 		if (animate) raf = requestAnimationFrame(frame);
 	}
 	function stop() {
