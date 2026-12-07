@@ -1382,9 +1382,9 @@
 			var card = h('div', { 'class': 'nf-bg-item' });
 			var original = null;
 			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', 'data-bg': key, text: tr(item[1]), 'aria-label': tr(item[1]),
-				onclick: function () { rememberBg(key); set('bg', key); },
-				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
-				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } },
+				onclick: function () { original = null; rememberBg(key); set('bg', key); },
+				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } },
 				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); },
 				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; } }
 			});
