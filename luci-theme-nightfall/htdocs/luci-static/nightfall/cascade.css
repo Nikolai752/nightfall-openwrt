@@ -7579,4 +7579,45 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 
 /* Snow clearing uses hover and never changes selection or cursor behavior. */
 
-/* Seasonal canvas integration marker: will be replaced by the full seasonal rules. */
+
+/* Seasonal canvas visibility: the shared canvas must be visible for every animated season.
+   Winter remains a foreground overlay; other seasons sit behind page content. */
+html[data-nf-bg="leaves"] #nf-snow-canvas,
+html[data-nf-bg="spring"] #nf-snow-canvas,
+html[data-nf-bg="summer"] #nf-snow-canvas {
+	display: block;
+	z-index: 0 !important;
+	pointer-events: none;
+}
+
+/* Summer: a warm blue-hour sky over layered meadow silhouettes.
+   Fireflies themselves are rendered by the shared seasonal canvas. */
+html[data-nf-bg="summer"] body::before {
+	background:
+		radial-gradient(circle at 78% 24%, rgba(255,225,164,.92) 0 25px, rgba(255,212,145,.24) 27px 86px, transparent 176px),
+		radial-gradient(ellipse 75% 34% at 50% 77%, rgba(218,139,112,.25), transparent 76%),
+		linear-gradient(180deg, #10283f 0%, #244c60 40%, #a66f68 72%, #486b50 100%);
+}
+html:not([data-darkmode="true"])[data-nf-bg="summer"] body::before {
+	background:
+		radial-gradient(circle at 78% 24%, rgba(255,235,174,.98) 0 27px, rgba(255,218,148,.34) 29px 96px, transparent 184px),
+		radial-gradient(ellipse 75% 34% at 50% 77%, rgba(239,160,119,.3), transparent 76%),
+		linear-gradient(180deg, #8bc5df 0%, #b7d8d6 40%, #edb18a 72%, #9ab67b 100%);
+}
+html[data-nf-bg="summer"] body::after {
+	opacity: 1;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 360'%3E%3Cpath fill='%233e694b' d='M0 175 Q170 115 320 175 T650 165 T950 150 T1200 170 L1200 360 L0 360Z'/%3E%3Cpath fill='%23264f3b' d='M0 224 Q170 155 350 220 T710 208 T1000 190 T1200 215 L1200 360 L0 360Z'/%3E%3Cpath fill='%2316382c' d='M0 266 Q170 220 350 260 T700 250 T1000 238 T1200 255 L1200 360 L0 360Z'/%3E%3Cg fill='%23132f27'%3E%3Cpath d='M72 264l28-90 28 90h-18v30H90v-30zM200 258l22-72 24 72h-15v28h-16v-28zM1020 252l30-104 32 104h-20v37h-21v-37zM1110 260l24-82 25 82h-16v30h-17v-30z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23102d25' stroke-width='5' stroke-linecap='round'%3E%3Cpath d='M0 350q18-44 34-82m-16 43l-15-16m15 16l18-21M150 360q15-52 29-78m-13 40l-17-15m17 15l17-19M850 360q13-48 24-72m-12 38l-15-14m15 14l16-18M1160 360q12-43 23-63m-12 34l-14-12m14 12l15-16'/%3E%3C/g%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: center bottom;
+	background-size: 100% 46%;
+	animation: none !important;
+}
+html[data-nf-motion="off"][data-nf-bg="summer"] body::before,
+html[data-nf-motion="off"][data-nf-bg="summer"] body::after {
+	animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-nf-bg="summer"] body::before,
+	html[data-nf-bg="summer"] body::after { animation: none !important; }
+}
+
