@@ -58,10 +58,7 @@
 				ctx.globalAlpha=(st%9===0?.85:.48)*tw;ctx.fillStyle='#d8edf0';ctx.beginPath();ctx.arc(sx,sy,st%13===0?1.35:.7,0,Math.PI*2);ctx.fill();
 			}
 			ctx.globalAlpha=1;
-			/* Cool moonbeams break through the canopy. */
-			ctx.save();ctx.globalAlpha=.075;ctx.fillStyle='#a9d8d8';
-			for(var b=-2;b<=2;b++){ctx.beginPath();ctx.moveTo(mx+b*18,my+8);ctx.lineTo(mx+b*95+35,h*.82);ctx.lineTo(mx+b*95+65,h*.82);ctx.lineTo(mx+b*18+9,my+8);ctx.closePath();ctx.fill();}
-			ctx.restore();
+			/* No hard-edged moonbeams: keep the night lighting diffuse and atmospheric. */
 			hill(ctx,h*.48,'#1c4148',h*.035,.4);hill(ctx,h*.58,'#153b3d',h*.045,1.7);hill(ctx,h*.69,'#102f32',h*.04,2.4);
 			for(var i=0;i<trees.length;i++){
 				var t=trees[i],base=h*(t.layer===0?.68:t.layer===1?.79:.9),scale=t.s*(t.layer===0?.68:t.layer===1?.88:1);
