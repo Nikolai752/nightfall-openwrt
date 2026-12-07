@@ -6,12 +6,13 @@
 (function () {
 	'use strict';
 	var root = document.documentElement, canvas = null, ctx = null, raf = 0, active = false;
-	var flakes = [], dust = [], terrain = [], target = [], cols = 0, w = 0, h = 0, dpr = 1, last = 0, spawn = 0, windTime = 0;
+	var flakes = [], dust = [], terrain = [], target = [], seasonal = [], seasonDust = [], cols = 0, w = 0, h = 0, dpr = 1, last = 0, spawn = 0, windTime = 0, season = '', pointer = { x: -1000, y: -1000, active: false, down: false, vx: 0, vy: 0 };
 	var cfg = { density: 55, wind: 30, pile: 150, interaction: true }, down = false, lastPoint = null;
 	var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var rnd = function (a, b) { return a + Math.random() * (b - a); };
-	function enabled() { return root.getAttribute('data-nf-bg') === 'snow'; }
+	function enabled() { var bg = root.getAttribute('data-nf-bg') || ''; return bg === 'snow' || bg === 'leaves' || bg === 'spring' || bg === 'summer'; }
+	function currentSeason() { var bg = root.getAttribute('data-nf-bg'); return bg === 'snow' ? 'winter' : bg === 'leaves' ? 'autumn' : bg === 'spring' ? 'spring' : bg === 'summer' ? 'summer' : ''; }
 	function moving() { return !reduced && root.getAttribute('data-nf-motion') !== 'off' && !document.hidden; }
 	function read() {
 		cfg.density = clamp(+(root.getAttribute('data-nf-snow-density') || 55), 0, 100);
@@ -196,8 +197,101 @@
 			drawTree(w*.94, baseAt(w*.94, 5), .58, dark);
 		}
 	}
+
+	function seedSeasonParticle(p, initial) {
+		p.x = rnd(0, w); p.y = initial ? rnd(0, h) : rnd(-24, -4);
+		p.vx = rnd(-.45, .45); p.vy = rnd(.35, 1.25); p.phase = rnd(0, 6.28);
+		p.rot = rnd(0, 6.28); p.spin = rnd(-.045, .045); p.size = rnd(4, 10);
+		p.alpha = rnd(.48, .92); p.color = Math.floor(rnd(0, 5));
+	}
+	function initSeason() {
+		seasonal = []; seasonDust = [];
+		var count = season === 'autumn' ? 62 : season === 'spring' ? 48 : 34;
+		for (var i = 0; i < count; i++) { var p = {}; seedSeasonParticle(p, true); seasonal.push(p); }
+	}
+	function drawLeaf(p) {
+		var colors = ['#d9480f', '#f59f00', '#c92a2a', '#e67700', '#a8431a'];
+		ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.size / 9, p.size / 9);
+		ctx.globalAlpha = p.alpha; ctx.fillStyle = colors[p.color];
+		ctx.beginPath(); ctx.moveTo(0, -10); ctx.bezierCurveTo(10, -7, 10, 6, 0, 11); ctx.bezierCurveTo(-10, 6, -10, -7, 0, -10); ctx.fill();
+		ctx.strokeStyle = 'rgba(65,35,15,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, 9); ctx.stroke(); ctx.restore();
+	}
+	function drawPetal(p) {
+		ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.size / 8, p.size / 8);
+		ctx.globalAlpha = p.alpha; ctx.fillStyle = ['#ffc1d5', '#ffd8e5', '#f6a9c5', '#fff0f4', '#f8b7cc'][p.color];
+		ctx.beginPath(); ctx.moveTo(0, -9); ctx.bezierCurveTo(9, -8, 10, 4, 0, 10); ctx.bezierCurveTo(-10, 4, -9, -8, 0, -9); ctx.fill();
+		ctx.restore();
+	}
+	function drawFirefly(p, now) {
+		var pulse = .45 + .55 * (Math.sin(now * .003 + p.phase) * .5 + .5);
+		ctx.save(); ctx.globalAlpha = p.alpha * pulse;
+		var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3.2);
+		glow.addColorStop(0, 'rgba(255,239,145,.95)'); glow.addColorStop(.35, 'rgba(255,220,100,.38)'); glow.addColorStop(1, 'rgba(255,220,100,0)');
+		ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * 3.2, 0, Math.PI * 2); ctx.fill();
+		ctx.fillStyle = '#fff3a6'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.2, p.size * .35), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+	}
+	function seasonFrame(now) {
+		var dt = clamp((last ? now - last : 16.67) / 16.67, .5, 2.5); last = now;
+		ctx.clearRect(0, 0, w, h);
+		var dark = root.getAttribute('data-darkmode') === 'true';
+		/* Soft environmental light; deliberately subtle behind dashboard content. */
+		if (season === 'autumn') {
+			var sun = ctx.createRadialGradient(w*.82,h*.16,2,w*.82,h*.16,Math.min(w,h)*.45);
+			sun.addColorStop(0, dark ? 'rgba(255,173,75,.16)' : 'rgba(255,195,105,.22)'); sun.addColorStop(1,'rgba(255,255,255,0)');
+			ctx.fillStyle = sun; ctx.fillRect(w*.4,0,w*.6,h*.72);
+		} else if (season === 'spring') {
+			var bloom = ctx.createRadialGradient(w*.5,0,2,w*.5,0,Math.min(w,h)*.65);
+			bloom.addColorStop(0, dark ? 'rgba(255,153,194,.12)' : 'rgba(255,176,205,.19)'); bloom.addColorStop(1,'rgba(255,255,255,0)');
+			ctx.fillStyle = bloom; ctx.fillRect(0,0,w,h*.7);
+		}
+		for (var i = seasonal.length - 1; i >= 0; i--) {
+			var p = seasonal[i];
+			if (moving()) {
+				p.phase += .025 * dt; p.rot += p.spin * dt;
+				var breeze = Math.sin(now * .00035 + p.phase) * (season === 'autumn' ? .9 : .48);
+				p.vx += breeze * .012 * dt; p.vx *= .992;
+				p.vy += (season === 'autumn' ? .006 : .002) * dt;
+				p.x += p.vx * dt; p.y += (p.vy + Math.sin(p.phase) * .28) * dt;
+				/* The pointer creates a local gust. Touch drags produce a stronger, brief swirl. */
+				if (pointer.active) {
+					var dx = p.x - pointer.x, dy = p.y - pointer.y, dist = Math.sqrt(dx*dx + dy*dy), radius = pointer.down ? 150 : 92;
+					if (dist < radius && dist > 1) {
+						var force = (1 - dist / radius) * (pointer.down ? 1.9 : .78);
+						p.vx += dx / dist * force * dt + pointer.vx * .018;
+						p.vy += dy / dist * force * .012 + pointer.vy * .008;
+						p.rot += (dx >= 0 ? 1 : -1) * force * .045;
+					}
+				}
+			}
+			if (season === 'summer') {
+				/* Fireflies hover and regroup around a gentle center after a pointer gust. */
+				var cx = w * (.18 + (i % 5) * .16), cy = h * (.28 + (i % 4) * .13);
+				if (moving()) { p.vx += (cx - p.x) * .00012 * dt; p.vy += (cy - p.y) * .00012 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .994; p.vy *= .994; }
+				drawFirefly(p, now);
+			} else if (season === 'autumn') drawLeaf(p);
+			else drawPetal(p);
+			if (season !== 'summer' && (p.y > h + 24 || p.x < -40 || p.x > w + 40)) {
+				/* Fallen leaves/petals settle briefly near the bottom, then return to the breeze. */
+				if (season === 'autumn' && p.y > h + 24 && Math.random() < .55) {
+					p.y = h - rnd(3, 18); p.x = clamp(p.x, 0, w); p.vx = 0; p.vy = 0;
+				} else seedSeasonParticle(p, false);
+			}
+		}
+		/* A thin, irregular carpet makes autumn accumulation visible without obscuring controls. */
+		if (season === 'autumn') {
+			ctx.save(); ctx.globalAlpha = .55;
+			for (var k = 0; k < 34; k++) {
+				var lx = (k * 71.7) % w, ly = h - 3 - (Math.sin(k * 2.3) + 1) * 5;
+				ctx.save(); ctx.translate(lx, ly); ctx.rotate(k * 1.7); ctx.fillStyle = ['#b94b18','#e28b16','#a93b25'][k % 3];
+				ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+			}
+			ctx.restore();
+		}
+		if (moving()) raf = requestAnimationFrame(frame);
+	}
 	function frame(now) {
 		raf = 0; if (!active || !enabled() || document.hidden) return;
+		if (season !== 'winter') { seasonFrame(now); return; }
 		var animate = moving(), elapsed = last ? now - last : 16.67;
 		/* Keep ordinary delayed frames from being discarded; that caused visible snowfall hitches. */
 		var dt = clamp(elapsed / 16.67, .5, 3); last = now;
@@ -232,7 +326,9 @@
 		if (ctx) ctx.clearRect(0, 0, w, h);
 	}
 	function sync() {
-		if (!enabled()) { stop(); return; }
+		if (!enabled()) { stop(); season = ''; return; }
+		var nextSeason = currentSeason();
+		if (season !== nextSeason) { season = nextSeason; initSeason(); }
 		init(); read(); active = true; last = 0;
 		if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 	}
@@ -240,6 +336,7 @@
 		down = false; lastPoint = null;
 	}
 	document.addEventListener('pointerdown', function (ev) {
+		if (active && season !== 'winter') { pointer.x = ev.clientX; pointer.y = ev.clientY; pointer.active = true; pointer.down = true; pointer.vx = 0; pointer.vy = 0; return; }
 		/* Touch devices clear on contact; mouse and pen use hover only. */
 		if (!active || !cfg.interaction || ev.pointerType !== 'touch') return;
 		var x = ev.clientX, y = ev.clientY;
@@ -248,6 +345,13 @@
 		clear(x, y, 42);
 	}, { passive: true });
 	document.addEventListener('pointermove', function (ev) {
+		if (active && season !== 'winter') {
+			var sx = ev.clientX, sy = ev.clientY, dxs = sx - pointer.x, dys = sy - pointer.y;
+			pointer.vx = clamp(dxs, -36, 36); pointer.vy = clamp(dys, -36, 36);
+			pointer.x = sx; pointer.y = sy; pointer.active = true;
+			if (ev.pointerType === 'touch') pointer.down = true;
+			return;
+		}
 		if (!active || !cfg.interaction) return;
 		var x = ev.clientX, y = ev.clientY;
 		if (ev.pointerType === 'mouse' || ev.pointerType === 'pen') {
@@ -262,9 +366,10 @@
 		for (var i = 1; i <= steps; i++) clear(lastPoint.x + dx * i / steps, lastPoint.y + dy * i / steps, 42);
 		lastPoint = { x: x, y: y };
 	}, { passive: true });
-	['pointerup', 'pointercancel', 'blur'].forEach(function (name) { window.addEventListener(name, stopClearing); });
+	['pointerup', 'pointercancel', 'blur'].forEach(function (name) { window.addEventListener(name, function () { stopClearing(); pointer.down = false; pointer.active = false; pointer.vx = 0; pointer.vy = 0; }); });
+	document.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') pointer.active = false; });
 	document.addEventListener('visibilitychange', function () {
-		if (document.hidden) { stopClearing(); if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
+		if (document.hidden) { stopClearing(); pointer.active = false; pointer.down = false; if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
 		else if (active && moving()) raf = requestAnimationFrame(frame);
 	});
 	window.addEventListener('resize', function () { if (active) { resize(); if (!raf) raf = requestAnimationFrame(frame); } }, { passive: true });
