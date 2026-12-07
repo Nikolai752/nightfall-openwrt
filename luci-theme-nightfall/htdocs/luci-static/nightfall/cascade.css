@@ -5740,6 +5740,68 @@ html[data-nf-bg="leaves"] body::after {
 }
 @keyframes nf-leaves { to { background-position: -60px 230px; } }
 @keyframes nf-leaves2 { to { background-position: 40px 150px; } }
+
+/* ======== Seasonal scenes: spring and summer; winter and autumn reuse the dedicated snow and leaf scenes ======== */
+html[data-nf-bg="spring"] body::before, html[data-nf-login-bg="spring"] body.nf-blank::before {
+	content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+	background:
+		radial-gradient(ellipse 42% 30% at 18% 0%, rgba(255,190,210,.32), transparent 75%),
+		radial-gradient(ellipse 36% 28% at 86% 8%, rgba(255,220,170,.28), transparent 75%),
+		linear-gradient(180deg, #24364a 0%, #354b55 48%, #263d36 100%);
+	animation: nf-spring-sky 22s ease-in-out infinite alternate;
+}
+html[data-nf-bg="spring"] body::after, html[data-nf-login-bg="spring"] body.nf-blank::after {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .72;
+	background-image:
+		radial-gradient(ellipse 5px 9px at 8% 18%, rgba(255,190,213,.9) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 31% 63%, rgba(255,220,230,.85) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 57% 27%, rgba(255,177,204,.82) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 78% 71%, rgba(255,220,230,.82) 0 65%, transparent 100%),
+		radial-gradient(ellipse 4px 7px at 92% 39%, rgba(255,198,215,.85) 0 65%, transparent 100%);
+	background-size: 310px 270px, 390px 330px, 350px 290px, 430px 360px, 280px 240px;
+	animation: nf-spring-petals 25s linear infinite;
+}
+@keyframes nf-spring-sky { to { background-position: 24px 0, -18px 8px, 0 0; } }
+@keyframes nf-spring-petals { to { background-position: -45px 270px, 36px 330px, -28px 290px, 52px 360px, -24px 240px; } }
+html:not([data-darkmode="true"])[data-nf-bg="spring"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="spring"] body.nf-blank::before {
+	background:
+		radial-gradient(ellipse 42% 30% at 18% 0%, rgba(255,190,210,.42), transparent 75%),
+		radial-gradient(ellipse 36% 28% at 86% 8%, rgba(255,220,170,.4), transparent 75%),
+		linear-gradient(180deg, #b8d9ef 0%, #e6e9e0 55%, #d6e7d0 100%);
+}
+html:not([data-darkmode="true"])[data-nf-bg="spring"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="spring"] body.nf-blank::after { opacity: .56; }
+
+html[data-nf-bg="summer"] body::before, html[data-nf-login-bg="summer"] body.nf-blank::before {
+	content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+	background:
+		radial-gradient(circle at 82% 14%, rgba(255,220,130,.75) 0 26px, rgba(255,211,120,.22) 28px 95px, transparent 180px),
+		linear-gradient(180deg, #18334a 0%, #286276 48%, #315b48 82%, #203e32 100%);
+}
+html[data-nf-bg="summer"] body::after, html[data-nf-login-bg="summer"] body.nf-blank::after {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+	background:
+		radial-gradient(circle at 14% 28%, rgba(255,235,140,.95) 0 1px, rgba(255,220,100,.18) 2px 5px, transparent 13px),
+		radial-gradient(circle at 37% 64%, rgba(255,240,160,.9) 0 1px, rgba(255,220,100,.16) 2px 5px, transparent 13px),
+		radial-gradient(circle at 68% 42%, rgba(255,235,140,.95) 0 1px, rgba(255,220,100,.18) 2px 5px, transparent 13px),
+		radial-gradient(circle at 88% 76%, rgba(255,240,160,.9) 0 1px, rgba(255,220,100,.16) 2px 5px, transparent 13px),
+		linear-gradient(180deg, transparent 72%, rgba(22,55,38,.24) 100%);
+	background-size: 240px 220px, 310px 270px, 270px 240px, 350px 300px, 100% 100%;
+	animation: nf-summer-lights 8s ease-in-out infinite alternate;
+}
+@keyframes nf-summer-lights { from { opacity: .38; } to { opacity: .82; } }
+html:not([data-darkmode="true"])[data-nf-bg="summer"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="summer"] body.nf-blank::before {
+	background:
+		radial-gradient(circle at 82% 14%, rgba(255,220,130,.85) 0 26px, rgba(255,211,120,.28) 28px 95px, transparent 180px),
+		linear-gradient(180deg, #a9d8f2 0%, #d5edeb 48%, #b4d2a1 82%, #739a68 100%);
+}
+html:not([data-darkmode="true"])[data-nf-bg="summer"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="summer"] body.nf-blank::after { opacity: .48; }
+html[data-nf-motion="off"][data-nf-bg="spring"] body::before, html[data-nf-motion="off"][data-nf-bg="spring"] body::after,
+html[data-nf-motion="off"][data-nf-bg="summer"] body::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+	html[data-nf-bg="spring"] body::before, html[data-nf-bg="spring"] body::after,
+	html[data-nf-bg="summer"] body::after { animation: none !important; }
+}
+
 html[data-nf-motion="off"][data-nf-bg="garland"] body::before, html[data-nf-motion="off"][data-nf-bg="leaves"] body::before,
 html[data-nf-motion="off"][data-nf-bg="garland"] body::after, html[data-nf-motion="off"][data-nf-bg="leaves"] body::after { animation: none; }
 
