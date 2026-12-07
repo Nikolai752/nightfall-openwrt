@@ -1492,7 +1492,7 @@
 		}
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
-			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
+			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон')), sw('motion', tr('Анимации интерфейса'))
 		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'net', tr('Созвездия') ], [ 'fire', tr('Светлячки') ], [ 'bubbles', tr('Пузыри') ], [ 'snow', tr('Снег') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
@@ -1545,7 +1545,7 @@
 			h('div', { 'class': 'nf-pop-note', text: tr('Приложение: в Chrome и Edge установка работает по HTTPS, на iPhone — «Поделиться → На экран Домой».') })
 		]));
 
-		refs.motion = h('input', { type: 'checkbox', onchange: function (ev) { set('motion', ev.target.checked); } });
+		
 		refs.liteAuto = h('input', { type: 'checkbox', onchange: function (ev) { set('liteAuto', ev.target.checked); } });
 
 		var TABS = [ [ 'theme', tr('Тема') ], [ 'look', tr('Вид') ], [ 'login', tr('Вход') ], [ 'ov', tr('Обзор') ], [ 'more', tr('Ещё') ] ];
@@ -1602,7 +1602,7 @@
 					refs.wxNote = h('div', { 'class': 'nf-pop-ionote', role: 'status' })
 				]),
 				h('div', { 'class': 'nf-pop-sec' }, look),
-				h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Анимации') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.motion ]) ]),
+				
 				h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Выключать анимации на слабых телефонах') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.liteAuto ]) ])
 			]),
 			pane('login', [ more ]),
