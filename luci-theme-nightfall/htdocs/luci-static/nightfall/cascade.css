@@ -7503,9 +7503,9 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 }
 
 
-/* Nightfall Snow: interactive snowdrift layer, below all LuCI content. */
+/* Nightfall Snow: foreground overlay above the tab bar; pointer-events stay disabled so controls remain usable. */
 #nf-snow-canvas { display: none; }
-html[data-nf-bg="snow"] #nf-snow-canvas { display: block; }
+html[data-nf-bg="snow"] #nf-snow-canvas { display: block; z-index: 2501 !important; pointer-events: none; }
 html[data-nf-bg="snow"] body::before,
 html[data-nf-bg="snow"] body::after { background-image: none !important; animation: none !important; }
 body > header { z-index: 1; }
