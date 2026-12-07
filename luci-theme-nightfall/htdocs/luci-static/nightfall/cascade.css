@@ -7600,8 +7600,14 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 .nf-bg-search { width: 100%; margin: 0 0 8px; }
 .nf-bg-catalog { display: flex; flex-direction: column; gap: 7px; }
 .nf-bg-group { border: 1px solid var(--nf-stroke); border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--nf-card) 72%, transparent); }
-.nf-bg-group-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 34px; padding: 6px 10px; text-align: left; color: var(--nf-text); background: var(--nf-card-alt); border: 0; font-size: calc(12.5px * var(--nf-fsz, 1)); font-weight: 600; cursor: pointer; }
+.nf-bg-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; text-align: left; color: var(--nf-text); background: var(--nf-card-alt); border: 0; font-size: calc(12.5px * var(--nf-fsz, 1)); font-weight: 600; cursor: pointer; }
 .nf-bg-group-head:hover { background: var(--nf-hover); }
+.nf-bg-group-head.is-static { cursor: default; }
+.nf-bg-group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-bg-group-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+.nf-bg-group-count { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border: 1px solid var(--nf-stroke); border-radius: 999px; color: var(--nf-text-dim); background: color-mix(in srgb, var(--nf-card) 75%, transparent); font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.nf-bg-group-chevron { position: relative; width: 8px; height: 8px; margin-right: 2px; border-right: 1.5px solid var(--nf-text-dim); border-bottom: 1.5px solid var(--nf-text-dim); transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
+.nf-bg-group-head[aria-expanded="true"] .nf-bg-group-chevron { transform: rotate(225deg) translate(-1px, -1px); }
 .nf-bg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 7px; }
 .nf-bg-item { position: relative; min-width: 0; }
 .nf-bg-card { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 30px 6px 9px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--nf-text); background: var(--nf-ctrl); border: 1px solid var(--nf-stroke) !important; border-radius: 7px; font-size: calc(12px * var(--nf-fsz, 1)); cursor: pointer; }
