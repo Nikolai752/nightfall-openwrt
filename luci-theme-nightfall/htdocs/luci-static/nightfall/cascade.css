@@ -7501,3 +7501,31 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
     display:inline-flex !important; flex:none !important; margin:0 !important;
   }
 }
+/* Nightfall: mobile dropdown width fix */
+@media screen and (max-width: 899px) {
+
+    html .modal .cbi-dropdown {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    html .modal .cbi-dropdown[open] > ul.dropdown {
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        max-height: 45vh !important;
+    }
+
+    html .modal .cbi-dropdown[open] > ul.dropdown > li {
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        min-width: 0 !important;
+    }
+}
+
