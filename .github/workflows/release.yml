@@ -1,44 +1,173 @@
 name: Release
-# A release tag is published only after the complete reusable CI workflow succeeds.
+# Release publication is the primary trigger. Tag pushes are also supported.
+# Main pushes only recover an already-published release that is incomplete.
 on:
   push:
+    branches: [main]
     tags: [ 'v*' ]
+    paths-ignore:
+      - latest.json
+  release:
+    types: [published, edited]
+
 permissions:
   contents: write
+
+# A GitHub UI release can emit both tag-push and release events.
+# Keep one active run per release tag; bot edits made by this workflow are ignored below.
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
+  prepare:
+    name: Определить тег и необходимость выпуска
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_run: ${{ steps.resolve.outputs.should_run }}
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Определить причину запуска
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+          EVENT_SENDER: ${{ github.event.sender.login || '' }}
+        run: |
+          set -eu
+          TAG=
+          SHOULD_RUN=false
+
+          case "$EVENT_NAME" in
+            release)
+              # Do not recursively rebuild when softprops/action-gh-release updates
+              # the release with assets and generated notes using GITHUB_TOKEN.
+              if [ "$EVENT_SENDER" = "github-actions[bot]" ]; then
+                echo "Изменение Release сделано GitHub Actions; повторный запуск не нужен."
+                exit 0
+              fi
+              TAG=$RELEASE_TAG
+              [ -n "$TAG" ] || { echo "::error::В событии Release отсутствует tag_name."; exit 1; }
+              SHOULD_RUN=true
+              ;;
+
+            push)
+              if [ "$REF_TYPE" = "tag" ]; then
+                TAG=$REF_NAME
+                SHOULD_RUN=true
+              elif [ "$REF_NAME" = "main" ]; then
+                VERSION=$(node -p "require('./luci-theme-nightfall/htdocs/luci-static/nightfall/version.json').version")
+                TAG="v$VERSION"
+
+                # A main-branch push is a recovery trigger only: never create a release
+                # merely because version.json changed. The published Release must exist.
+                case "$TAG" in
+                  *-*)
+                    echo "Pre-release не восстанавливается по push в main."
+                    exit 0
+                    ;;
+                esac
+
+                API_URL="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$TAG"
+                RELEASE_JSON=$(mktemp)
+                if ! curl --fail --silent --show-error \
+                  -H "Accept: application/vnd.github+json" \
+                  -H "Authorization: Bearer $GH_TOKEN" \
+                  "$API_URL" -o "$RELEASE_JSON"; then
+                  rm -f "$RELEASE_JSON"
+                  echo "Для $TAG ещё нет опубликованного GitHub Release; пропускаю восстановление."
+                  exit 0
+                fi
+
+                DRAFT=$(jq -r '.draft' "$RELEASE_JSON")
+                NAME=$(jq -r '.name // ""' "$RELEASE_JSON")
+                BODY=$(jq -r '.body // ""' "$RELEASE_JSON")
+                ASSETS_OK=$(jq -r '
+                  ([.assets[].name] | index("nightfall-root.tar.gz") != null) and
+                  ([.assets[].name] | index("nightfall-root.tar.gz.sha256") != null) and
+                  ([.assets[].name] | index("nightfall-root.tar.gz.sig") != null)
+                ' "$RELEASE_JSON")
+                rm -f "$RELEASE_JSON"
+
+                LATEST=$(node -p "require('./latest.json').version" 2>/dev/null || true)
+                if [ "$DRAFT" = "false" ] &&
+                   [ -n "$NAME" ] &&
+                   [ -n "$BODY" ] &&
+                   [ "$ASSETS_OK" = "true" ] &&
+                   [ "$LATEST" = "$VERSION" ]; then
+                  echo "Release $TAG уже полностью опубликован; восстановление не требуется."
+                  exit 0
+                fi
+
+                echo "Найден опубликованный, но неполный Release $TAG; запускаю автоматическое восстановление."
+                SHOULD_RUN=true
+              else
+                echo "Событие push не относится к main или релизному тегу; пропускаю."
+                exit 0
+              fi
+              ;;
+          esac
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
+          echo "Решение: should_run=$SHOULD_RUN, tag=$TAG"
+
   tests:
     name: Полный CI перед публикацией
+    needs: prepare
+    if: needs.prepare.outputs.should_run == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/check.yml
 
   build:
     name: Build, sign and publish release
-    needs: tests
+    needs: [prepare, tests]
+    if: needs.prepare.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
           fetch-depth: 0
 
       - name: Подготовить официальный компилятор переводов LuCI
         run: |
           PO2LMO_PATH="$(sh tools/prepare-po2lmo.sh)"
           echo "PO2LMO=$PO2LMO_PATH" >> "$GITHUB_ENV"
+
       - name: Проверить CHANGELOG перед выпуском
-        run: sh tools/check-release.sh "${GITHUB_REF_NAME}"
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: sh tools/check-release.sh "$RELEASE_TAG"
+
       - name: Убедиться, что тег выпущен из main
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -eu
           git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+          TAG_SHA=$(git rev-parse "${RELEASE_TAG}^{commit}")
+          git merge-base --is-ancestor "$TAG_SHA" origin/main || {
             echo "::error::Релизный тег должен указывать на коммит, уже находящийся в main."
             exit 1
           }
+
       - name: Подготовить заметки релиза из CHANGELOG
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${RELEASE_TAG#v}"
           awk -v version="$VERSION" '
             /^## v[0-9]/ {
               line=$0
@@ -65,9 +194,15 @@ jobs:
           test -s release-notes.md
           grep -q '^## English$' release-notes.md
           grep -q '^## 中文$' release-notes.md
+
       - name: Собрать архив релиза
-        run: VERSION="${GITHUB_REF_NAME}" sh build-release.sh
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: VERSION="$RELEASE_TAG" sh build-release.sh
+
       - name: Проверить архив и контрольную сумму
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -eu
           test -s dist/nightfall-root.tar.gz
@@ -77,13 +212,14 @@ jobs:
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo'
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo'
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'etc/uci-defaults/41_luci-i18n-nightfall-zh-cn'
-          EXPECTED_VERSION="${GITHUB_REF_NAME#v}"
+          EXPECTED_VERSION="${RELEASE_TAG#v}"
           ARCHIVE_VERSION=$(tar -xOf dist/nightfall-root.tar.gz ./www/luci-static/nightfall/version.json | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
           test -n "$ARCHIVE_VERSION"
           test "$ARCHIVE_VERSION" = "$EXPECTED_VERSION" || {
             echo "::error::Версия в архиве ($ARCHIVE_VERSION) не совпадает с тегом ($EXPECTED_VERSION)."
             exit 1
           }
+
       # Подпись usign тем же инструментом, которым проверяет архив роутер.
       - name: Подписать архив
         env:
@@ -100,27 +236,36 @@ jobs:
           /tmp/usign/b/usign -S -m dist/nightfall-root.tar.gz -s /tmp/nf.key -x dist/nightfall-root.tar.gz.sig
           rm -f /tmp/nf.key
           /tmp/usign/b/usign -V -m dist/nightfall-root.tar.gz -p luci-theme-nightfall/root/etc/nightfall-release.pub -x dist/nightfall-root.tar.gz.sig
+
       - name: Опубликовать GitHub Release
         uses: softprops/action-gh-release@v2
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         with:
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Nightfall ${{ needs.prepare.outputs.tag }}
+          prerelease: ${{ contains(needs.prepare.outputs.tag, '-') }}
           files: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
             dist/nightfall-root.tar.gz.sig
           body_path: release-notes.md
           generate_release_notes: false
+
       - name: Обновить latest.json для стабильного релиза
-        if: ${{ !contains(github.ref_name, '-') }}
+        if: ${{ !contains(needs.prepare.outputs.tag, '-') }}
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -eu
+          VERSION="${RELEASE_TAG#v}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git checkout -B main origin/main
-          printf '{ "version": "%s" }\n' "${GITHUB_REF_NAME#v}" > latest.json
+          printf '{ "version": "%s" }\n' "$VERSION" > latest.json
           git add latest.json
           git diff --cached --quiet || {
-            git commit -m "latest.json: ${GITHUB_REF_NAME}"
+            git commit -m "latest.json: ${RELEASE_TAG}"
             git push origin main
           }
