@@ -76,6 +76,75 @@
 		ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2; ctx.stroke();
 		ctx.strokeStyle = 'rgba(117,163,213,.22)'; ctx.lineWidth = 5; ctx.stroke();
 	}
+
+	function drawTree(x, base, scale, dark) {
+		ctx.save(); ctx.translate(x, base); ctx.scale(scale, scale);
+		ctx.fillStyle = dark ? '#142c45' : '#477c79';
+		ctx.beginPath(); ctx.moveTo(0, -92); ctx.lineTo(-27, -47); ctx.lineTo(-14, -48); ctx.lineTo(-36, -15); ctx.lineTo(-20, -17); ctx.lineTo(-42, 0); ctx.lineTo(42, 0); ctx.lineTo(20, -17); ctx.lineTo(36, -15); ctx.lineTo(14, -48); ctx.lineTo(27, -47); ctx.closePath(); ctx.fill();
+		ctx.strokeStyle = dark ? 'rgba(218,239,255,.9)' : 'rgba(255,255,255,.96)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+		ctx.beginPath(); ctx.moveTo(0, -88); ctx.lineTo(-8, -70); ctx.moveTo(-18, -43); ctx.lineTo(3, -49); ctx.moveTo(-25, -12); ctx.lineTo(8, -20); ctx.stroke();
+		ctx.fillStyle = '#705a48'; ctx.fillRect(-3, -2, 6, 9);
+		ctx.restore();
+	}
+	function drawSnowman(x, base, scale, dark) {
+		ctx.save(); ctx.translate(x, base); ctx.scale(scale, scale);
+		ctx.shadowColor = dark ? 'rgba(83,178,255,.38)' : 'rgba(81,129,176,.18)'; ctx.shadowBlur = dark ? 14 : 5;
+		ctx.fillStyle = dark ? '#e4f2ff' : '#fff'; ctx.strokeStyle = dark ? 'rgba(116,174,224,.9)' : 'rgba(170,199,222,.9)'; ctx.lineWidth = 1.5;
+		ctx.beginPath(); ctx.arc(0, -22, 22, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+		ctx.beginPath(); ctx.arc(0, -57, 15, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+		ctx.shadowBlur = 0;
+		ctx.fillStyle = '#25384b'; ctx.beginPath(); ctx.arc(-5, -60, 1.7, 0, Math.PI*2); ctx.arc(5, -60, 1.7, 0, Math.PI*2); ctx.fill();
+		ctx.fillStyle = '#ef9a43'; ctx.beginPath(); ctx.moveTo(0,-55); ctx.lineTo(12,-52); ctx.lineTo(0,-50); ctx.closePath(); ctx.fill();
+		ctx.fillStyle = '#c94d58'; ctx.fillRect(-14,-47,28,5); ctx.fillRect(5,-49,6,13);
+		ctx.fillStyle = '#354b62'; ctx.beginPath(); ctx.arc(0,-31,2,0,Math.PI*2); ctx.arc(0,-23,2,0,Math.PI*2); ctx.arc(0,-15,2,0,Math.PI*2); ctx.fill();
+		ctx.fillStyle = dark ? '#172b43' : '#334b63'; ctx.fillRect(-11,-75,22,4); ctx.fillRect(-8,-89,16,15);
+		ctx.restore();
+	}
+	function drawLamp(x, base, scale, dark) {
+		ctx.save(); ctx.translate(x,base); ctx.scale(scale,scale);
+		ctx.strokeStyle = dark ? '#9eb9d5' : '#71899e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-66); ctx.lineTo(11,-72); ctx.lineTo(11,-62); ctx.stroke();
+		ctx.fillStyle = dark ? 'rgba(255,211,126,.24)' : 'rgba(255,220,150,.2)'; ctx.beginPath(); ctx.arc(11,-58,22,0,Math.PI*2); ctx.fill();
+		ctx.fillStyle = '#ffd88a'; ctx.fillRect(7,-64,8,12); ctx.restore();
+	}
+	function drawWinterScene() {
+		var dark = root.getAttribute('data-darkmode') === 'true';
+		var edge = Math.min(1, w / 900), leftBase = h - ground(w * .075), rightBase = h - ground(w * .925);
+		if (dark) {
+			var glow = ctx.createLinearGradient(0, 0, w * .5, h * .7);
+			glow.addColorStop(0, 'rgba(24,83,137,.12)'); glow.addColorStop(.55, 'rgba(34,114,153,.07)'); glow.addColorStop(1, 'rgba(70,57,137,.02)');
+			ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h * .65);
+			ctx.save(); ctx.globalAlpha = .2;
+			for (var a = 0; a < 3; a++) {
+				ctx.beginPath();
+				for (var x = -20; x <= w + 20; x += 18) {
+					var y = h * (.12 + a * .055) + Math.sin(x * .004 + a * 1.7) * 23 + Math.sin(x * .009 + a) * 10;
+					if (x === -20) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+				}
+				ctx.strokeStyle = ['#4be0bd','#54b8ef','#9d8cf5'][a]; ctx.lineWidth = 16; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 22; ctx.stroke();
+			}
+			ctx.restore();
+			ctx.fillStyle = 'rgba(225,242,255,.72)';
+			for (var st = 0; st < 26; st++) { var sx = (st * 137.5) % w, sy = (st * 47.3) % Math.max(1,h*.42); ctx.globalAlpha = .35 + (st % 4) * .12; ctx.beginPath(); ctx.arc(sx,sy,st%7===0?1.5:.8,0,Math.PI*2); ctx.fill(); }
+			ctx.globalAlpha = 1;
+		} else {
+			var sun = ctx.createRadialGradient(w*.82,h*.12,2,w*.82,h*.12,Math.min(w,h)*.34);
+			sun.addColorStop(0,'rgba(255,239,190,.24)'); sun.addColorStop(1,'rgba(255,255,255,0)');
+			ctx.fillStyle = sun; ctx.fillRect(w*.48,0,w*.52,h*.58);
+		}
+		if (w > 520) {
+			drawTree(w*.035, leftBase + 2, .65*edge, dark);
+			drawTree(w*.965, rightBase + 2, .72*edge, dark);
+			drawTree(w*.115, h-ground(w*.115)+2, .42*edge, dark);
+			drawTree(w*.885, h-ground(w*.885)+2, .45*edge, dark);
+			drawSnowman(w*.075, leftBase + 1, .72*edge, dark);
+			drawSnowman(w*.925, rightBase + 1, .76*edge, dark);
+			drawLamp(w*.16, h-ground(w*.16)+1, .72*edge, dark);
+			drawLamp(w*.84, h-ground(w*.84)+1, .72*edge, dark);
+		} else {
+			drawSnowman(w*.12, leftBase + 1, .52, dark);
+			drawTree(w*.94, rightBase + 1, .5, dark);
+		}
+	}
 	function frame(now) {
 		raf = 0; if (!active || !enabled() || document.hidden) return;
 		var animate = moving(), dt = last ? Math.min(2, (now - last) / 16.67) : 1; last = now;
@@ -94,7 +163,7 @@
 			if (q.life <= 0) { dust.splice(p, 1); continue; }
 			ctx.globalAlpha = Math.min(1, q.life / 26); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
 		}
-		ctx.globalAlpha = 1; drawGround();
+		ctx.globalAlpha = 1; drawGround(); drawWinterScene();
 		if (animate) raf = requestAnimationFrame(frame);
 	}
 	function stop() {
