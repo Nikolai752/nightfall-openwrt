@@ -7501,3 +7501,18 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
     display:inline-flex !important; flex:none !important; margin:0 !important;
   }
 }
+
+
+/* Nightfall Snow: interactive snowdrift layer, below all LuCI content. */
+#nf-snow-canvas { display: none; }
+html[data-nf-bg="snow"] #nf-snow-canvas { display: block; }
+html[data-nf-bg="snow"] body::before,
+html[data-nf-bg="snow"] body::after { background-image: none !important; animation: none !important; }
+body > header, body > #maincontent, body > footer, body > .nf-pop, body > .nf-toast,
+body > .nf-overlay, body > .modal, body > .modal-backdrop {
+	position: relative;
+	z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+	html[data-nf-bg="snow"] #nf-snow-canvas { animation: none !important; }
+}
