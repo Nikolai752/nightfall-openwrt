@@ -27,7 +27,7 @@
 			var sky=ctx.createLinearGradient(0,0,0,h);
 			sky.addColorStop(0,'#83c8e8');sky.addColorStop(.48,'#d7e8d2');sky.addColorStop(.78,'#f3c28e');sky.addColorStop(1,'#78945d');
 			ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-			var sx=w*.76,sy=h*.2,sun=ctx.createRadialGradient(sx,sy,4,sx,sy,Math.min(w,h)*.34);
+			var sx=w*.91,sy=h*.15,sun=ctx.createRadialGradient(sx,sy,4,sx,sy,Math.min(w,h)*.34);
 			sun.addColorStop(0,'rgba(255,250,205,.95)');sun.addColorStop(.18,'rgba(255,225,151,.55)');sun.addColorStop(1,'rgba(255,210,145,0)');
 			ctx.fillStyle=sun;ctx.fillRect(sx-Math.min(w,h)*.36,0,Math.min(w,h)*.72,Math.min(w,h)*.72);
 			ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle='#fff4c4';ctx.lineWidth=2;
