@@ -7513,3 +7513,11 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
 	html[data-nf-bg="snow"] #nf-snow-canvas { animation: none !important; }
 }
+
+
+/* Prevent accidental text selection only while the user is clearing the snowdrift. */
+html.nf-snow-clearing, html.nf-snow-clearing * {
+	-webkit-user-select: none !important;
+	user-select: none !important;
+}
+html.nf-snow-clearing { cursor: crosshair; }
