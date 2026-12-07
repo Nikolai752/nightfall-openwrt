@@ -51,8 +51,7 @@
 			var halo=ctx.createRadialGradient(mx,my,2,mx,my,mr*1.65);
 			halo.addColorStop(0,'rgba(177,220,224,.22)');halo.addColorStop(.35,'rgba(119,181,194,.10)');halo.addColorStop(1,'rgba(70,130,150,0)');
 			ctx.fillStyle=halo;ctx.fillRect(mx-mr*1.7,my-mr*1.7,mr*3.4,mr*3.4);
-			ctx.save();ctx.shadowColor='rgba(204,239,231,.55)';ctx.shadowBlur=22;ctx.fillStyle='#d9eee0';ctx.beginPath();ctx.arc(mx,my,mr*.34,0,Math.PI*2);ctx.fill();
-			ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(mx+mr*.17,my-mr*.12,mr*.31,0,Math.PI*2);ctx.fill();ctx.restore();
+			ctx.save();ctx.shadowColor='rgba(204,239,231,.55)';ctx.shadowBlur=22;ctx.fillStyle='#d9eee0';ctx.beginPath();ctx.moveTo(mx+mr*.13,my-mr*.34);ctx.quadraticCurveTo(mx-mr*.12,my,mx+mr*.13,my+mr*.34);ctx.quadraticCurveTo(mx+mr*.47,my,mx+mr*.13,my-mr*.34);ctx.fill();ctx.restore();
 			/* Sparse stars, with a restrained shimmer. */
 			for(var st=0;st<78;st++){
 				var sx=(st*139.7+23)%w,sy=(st*71.3+11)%(h*.48),tw=.45+.55*(Math.sin(now*.001+(st*1.71))*.5+.5);
