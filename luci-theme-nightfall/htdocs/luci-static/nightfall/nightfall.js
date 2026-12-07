@@ -1382,7 +1382,7 @@
 			var card = h('div', { 'class': 'nf-bg-item' });
 			var original = null;
 			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', 'data-bg': key, text: tr(item[1]), 'aria-label': tr(item[1]),
-				onclick: function () { original = null; rememberBg(key); set('bg', key); },
+				onclick: function (ev) { ev.stopPropagation(); original = null; rememberBg(key); set('bg', key); },
 				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
 				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } },
 				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
@@ -1390,7 +1390,8 @@
 			});
 			var star = h('button', { type: 'button', 'class': 'nf-bg-star', text: bgLibrary.favorites.indexOf(key) >= 0 ? '★' : '☆',
 				'aria-label': bgLibrary.favorites.indexOf(key) >= 0 ? tr('Убрать из избранного') : tr('В избранное'),
-				'aria-pressed': String(bgLibrary.favorites.indexOf(key) >= 0), onclick: function () {
+				'aria-pressed': String(bgLibrary.favorites.indexOf(key) >= 0), onclick: function (ev) {
+					ev.stopPropagation();
 					var i = bgLibrary.favorites.indexOf(key);
 					if (i >= 0) bgLibrary.favorites.splice(i, 1); else bgLibrary.favorites.unshift(key);
 					saveBgLibrary(); renderBgCatalog();
@@ -1401,7 +1402,8 @@
 		function bgGroup(title, keys, open, id) {
 			var section = h('section', { 'class': 'nf-bg-group' });
 			var head = h('button', { type: 'button', 'class': 'nf-bg-group-head', 'aria-expanded': String(open),
-				text: title + ' · ' + keys.length + '  ' + (open ? '−' : '+'), onclick: function () {
+				text: title + ' · ' + keys.length + '  ' + (open ? '−' : '+'), onclick: function (ev) {
+					ev.stopPropagation();
 					if (!id) return;
 					bgLibrary.category = bgLibrary.category === id ? '' : id;
 					saveBgLibrary(); renderBgCatalog();
@@ -2596,7 +2598,10 @@
 
 		btn.addEventListener('click', function (ev) { ev.stopPropagation(); toggle(); });
 		document.addEventListener('click', function (ev) {
-			if (pop && pop.classList.contains('open') && !pop.contains(ev.target)) toggle(false);
+			if (!pop || !pop.classList.contains('open')) return;
+			/* Catalog clicks can rebuild their own DOM during bubbling; the original target may be detached. */
+			var path = ev.composedPath ? ev.composedPath() : [];
+			if (path.indexOf(pop) < 0 && !pop.contains(ev.target)) toggle(false);
 		});
 		document.addEventListener('keydown', function (ev) {
 			if (ev.key === 'Escape' && pop && pop.classList.contains('open')) { toggle(false); btn.focus(); }
