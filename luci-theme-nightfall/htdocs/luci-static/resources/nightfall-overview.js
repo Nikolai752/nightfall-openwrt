@@ -433,7 +433,11 @@ function liveStrip() {
 			tile('cpu', tr('Процессор'), null,
 				R.cpuV = E('div', { class: 'nf-tile-v' }, '–'), R.cpuS = E('div', { class: 'nf-tile-s' }, ' '), sp.cpu.el),
 			tile('temp', tr('Температура'), R.tempBadge,
-				R.tempV = E('div', { class: 'nf-tile-v' }, '–'), R.tempS = E('div', { class: 'nf-tile-s' }, ' '), sp.temp.el),
+				R.tempV = E('div', { class: 'nf-tile-v' }, '–'), R.tempS = E('div', { class: 'nf-tile-s' }, ' '),
+				R.tempFan = E('div', { class: 'nf-tile-s nf-tile-fan', hidden: true }, [
+					R.tempFanIcon = E('span', { class: 'nf-tile-fan-icon', 'aria-hidden': 'true' }, '✥'),
+					R.tempFanText = E('span', { class: 'nf-tile-fan-text' }, '')
+				]), sp.temp.el),
 			tile('mem', tr('Память'), null,
 				R.memV = E('div', { class: 'nf-tile-v' }, '–'), R.memS = E('div', { class: 'nf-tile-s' }, ' '), sp.mem.el),
 			tile('ct', tr('Соединения'), null,
@@ -588,6 +592,12 @@ function liveStrip() {
 		}
 	}
 
+	function pickFan(list) {
+		if (!Array.isArray(list)) return null;
+		return list.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100
+			&& Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) || null;
+	}
+
 	function pickTemp(list) {
 		let main = null, first = null, wifi = null;
 		for (const [ n, v ] of list || []) {
@@ -659,7 +669,19 @@ function liveStrip() {
 		setLvl(R.cpuV, cpu, ...thr('cpu', 60, 85));
 		sp.cpu.update(S.t, [ S.cpu ], 100);
 
-		/* temperature */
+		/* temperature and optional fan telemetry */
+		const fan = pickFan(d.fans);
+		R.tempFan.hidden = !fan;
+		if (fan) {
+			const pct = Math.max(0, Math.min(100, +fan.percent));
+			const speed = pct > 0 ? (2.5 - 2.25 * pct / 100) : 0;
+			R.tempFanIcon.style.animationDuration = speed > 0 ? speed.toFixed(2) + 's' : '0s';
+			R.tempFanIcon.classList.toggle('is-stopped', pct === 0);
+			R.tempFanText.textContent = tr('Вентилятор ') + nf0.format(pct) + '% (' + nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + ')' +
+				(fan.rpm != null && Number.isFinite(+fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : '');
+		} else {
+			R.tempFanText.textContent = '';
+		}
 		const t = lastOf(S.temp);
 		if (t != null) {
 			setNum(R.tempV, nf1.format(t) + ' °C');
