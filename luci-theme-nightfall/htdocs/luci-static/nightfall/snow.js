@@ -26,7 +26,7 @@
 		canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		cols = Math.ceil(w / 8) + 1; terrain = new Array(cols); target = new Array(cols);
-		for (var i = 0; i < cols; i++) terrain[i] = target[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : Math.max(0, 2 + Math.sin(i * .11) * 1.2 + Math.sin(i * .027) * 1.5);
+		for (var i = 0; i < cols; i++) terrain[i] = target[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : 0;
 	}
 	function init() {
 		if (canvas || !document.body) return;
@@ -38,24 +38,24 @@
 	function ground(x) { return terrain[clamp(Math.floor(x / 8), 0, cols - 1)] || 0; }
 	function add(x, amount) {
 		/* Broad Gaussian footprint creates rounded drifts, not needle peaks. */
-		var at = Math.floor(x / 8), radius = 10;
+		var at = Math.floor(x / 8), radius = 18;
 		for (var j = -radius; j <= radius; j++) {
 			var k = at + j; if (k < 0 || k >= cols) continue;
-			var weight = Math.exp(-(j * j) / 30);
-			target[k] = Math.min(h * .105, (target[k] || 0) + amount * 1.8 * weight);
+			var weight = Math.exp(-(j * j) / 128);
+			target[k] = Math.min(h * .105, (target[k] || 0) + amount * 1.1 * weight);
 		}
 	}
 	function flake() {
 		if (flakes.length >= 210) return;
 		var z = Math.random(), depth = .28 + z * .72;
 		flakes.push({ x: rnd(-8, w + 8), y: rnd(-h * .2, -2), r: .65 + z * 2.05, v: (22 + depth * 62 + rnd(0, 10)) / 60,
-			depth: depth, drift: rnd(.3, 1.1), phase: rnd(0, 6.28), alpha: .28 + depth * .62, twinkle: Math.random() < .24 ? rnd(.8, 1.6) : 0, tw: rnd(0, 6.28) });
+			depth: depth, drift: rnd(.012, .035), phase: rnd(0, 6.28), alpha: .28 + depth * .62, twinkle: Math.random() < .24 ? rnd(.8, 1.6) : 0, tw: rnd(0, 6.28) });
 	}
 	function seedFlakeAgain(f) {
 		var depth = f.depth;
 		f.x = rnd(-8, w + 8); f.y = rnd(-h * .18, -4);
 		f.depth = depth; f.r = .65 + depth * 2.05; f.v = (22 + depth * 62 + rnd(0, 10)) / 60;
-		f.drift = rnd(.3, 1.1); f.phase = rnd(0, 6.28); f.alpha = .28 + depth * .62;
+		f.drift = rnd(.012, .035); f.phase = rnd(0, 6.28); f.alpha = .28 + depth * .62;
 		f.twinkle = Math.random() < .24 ? rnd(.8, 1.6) : 0; f.tw = rnd(0, 6.28);
 	}
 	function puff(x, y, n) {
@@ -69,18 +69,21 @@
 		var at = Math.floor(x / 8), span = Math.ceil(radius / 8), hit = false;
 		for (var i = Math.max(0, at - span); i <= Math.min(cols - 1, at + span); i++) {
 			var dist = Math.abs(i * 8 - x);
-			if (dist <= radius && terrain[i] > 0) { target[i] = Math.max(0, target[i] - (1 - dist / radius) * 1.9); hit = true; }
+			if (dist <= radius && Math.max(terrain[i], target[i]) > .15) { target[i] = Math.max(0, target[i] - (1 - dist / radius) * 2.4); hit = true; }
 		}
 		if (hit && Math.random() > .5) puff(x, y, 2);
 		return hit;
 	}
 	function relaxSnow(dt) {
-		var k = Math.min(.12, dt * 1.8), next = target.slice();
-		for (var i = 1; i < cols - 1; i++) {
-			var smooth = (target[i - 1] + target[i] * 2 + target[i + 1]) * .25;
-			next[i] = target[i] + (smooth - target[i]) * .035;
+		var next = target.slice(), blend = 1 - Math.pow(.78, dt), follow = 1 - Math.pow(.91, dt);
+		for (var i = 2; i < cols - 2; i++) {
+			var smooth = (target[i - 2] + 4 * target[i - 1] + 6 * target[i] + 4 * target[i + 1] + target[i + 2]) / 16;
+			next[i] = target[i] + (smooth - target[i]) * blend;
 		}
-		for (var j = 0; j < cols; j++) terrain[j] += (next[j] - terrain[j]) * k;
+		for (var j = 0; j < cols; j++) {
+			target[j] = next[j];
+			terrain[j] += (target[j] - terrain[j]) * follow;
+		}
 	}
 	function drawGround() {
 		var max = Math.max(18, h * .105 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
@@ -197,8 +200,8 @@
 		if (animate) { spawn += dt * cfg.density * .022; while (spawn >= 1) { flake(); spawn--; } windTime += dt; }
 		for (var i = flakes.length - 1; i >= 0; i--) {
 			var f = flakes[i];
-			if (animate) { f.phase += dt * f.drift; f.tw += dt * 2.4; f.x += (Math.sin(f.phase) * 8 * f.depth + Math.sin(windTime * .7) * cfg.wind * .24) * dt; f.y += f.v * dt * (1 + cfg.wind * .002); }
-			if (f.y >= h - ground(f.x) - f.r && f.y < h) { add(f.x, .45 + f.depth * .9); if (animate && f.depth > .72 && Math.random() > .86) puff(f.x, h - ground(f.x), 3); seedFlakeAgain(f); continue; }
+			if (animate) { f.phase += dt * f.drift; f.tw += dt * 2.4; f.x += (Math.sin(f.phase) * .42 * f.depth + Math.sin(windTime * .008) * cfg.wind * .012) * dt; f.y += f.v * dt * (1 + cfg.wind * .002); }
+			if (f.y >= h - ground(f.x) - f.r && f.y < h) { add(f.x, .3 + f.depth * .55); if (animate && f.depth > .72 && Math.random() > .86) puff(f.x, h - ground(f.x), 3); seedFlakeAgain(f); continue; }
 			if (f.x < -16) f.x = w + 8; if (f.x > w + 16) f.x = -8;
 			var pulse = f.twinkle ? .88 + .12 * Math.sin(f.tw * f.twinkle) : 1;
 			ctx.globalAlpha = f.alpha * pulse;
