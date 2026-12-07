@@ -193,6 +193,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		TG_HEALTH_LOG_DELAY_MS = 0; TG_HEALTH_LOG_RANGES.length = 0;
 		CFG_SET_CALLS.length = 0;
 		const mobile = vn !== 'desktop';
+		// Each viewport starts with an available PWM sensor; the preceding viewport removes it to test disappearance.
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: mobile, hasTouch: mobile });
 		const errs = [];
 		p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -256,7 +258,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			bad(vn + ': поля ручного sysfs-источника не переключаются по режиму: ' + JSON.stringify(fanModeUI));
 		const fanCardCount = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-metric')).filter(x => x.textContent.includes('Вентилятор')).length);
 		if (fanCardCount) bad(vn + ': лишняя карточка вентилятора вместо серии графика');
-		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));
+		fs.rmSync(path.join(FAN_HW, 'pwm1'), { force: true });
 		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
 		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
@@ -643,7 +645,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				}
 				const cardOverflow = geometry.cards.filter(x => x.right > geometry.viewportWidth + 1 || x.scroll > x.client + 3);
 				if (cardOverflow.length) bad(vn + ': карточка истории выходит за границы или обрезает содержимое: ' + JSON.stringify(cardOverflow));
-				if (geometry.cfgGroups !== 6) bad(vn + ': сетка настроек истории должна содержать шесть основных групп');
+				if (geometry.cfgGroups !== 7) bad(vn + ': сетка настроек должна содержать семь основных групп, включая «Вентилятор»');
 				for (const dark of [ false, true ]) {
 					await p.evaluate(d => d ? document.documentElement.setAttribute('data-darkmode', 'true') : document.documentElement.removeAttribute('data-darkmode'), dark);
 					await p.evaluate(isDark => {
