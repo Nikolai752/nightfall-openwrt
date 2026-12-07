@@ -7,7 +7,7 @@
 	'use strict';
 	var root = document.documentElement, canvas = null, ctx = null, raf = 0, active = false;
 	var flakes = [], dust = [], terrain = [], target = [], cols = 0, w = 0, h = 0, dpr = 1, last = 0, spawn = 0, windTime = 0;
-	var cfg = { density: 55, wind: 30, pile: 65, interaction: true }, down = false, lastPoint = null;
+	var cfg = { density: 55, wind: 30, pile: 150, interaction: true }, down = false, lastPoint = null;
 	var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var rnd = function (a, b) { return a + Math.random() * (b - a); };
@@ -16,7 +16,7 @@
 	function read() {
 		cfg.density = clamp(+(root.getAttribute('data-nf-snow-density') || 55), 0, 100);
 		cfg.wind = clamp(+(root.getAttribute('data-nf-snow-wind') || 30), 0, 100);
-		cfg.pile = clamp(+(root.getAttribute('data-nf-snow-pile') || 65), 10, 100);
+		cfg.pile = clamp(+(root.getAttribute('data-nf-snow-pile') || 150), 10, 200);
 		cfg.interaction = root.getAttribute('data-nf-snow-interaction') !== 'off';
 	}
 	function resize() {
@@ -42,7 +42,7 @@
 		for (var j = -radius; j <= radius; j++) {
 			var k = at + j; if (k < 0 || k >= cols) continue;
 			var weight = Math.exp(-(j * j) / 128);
-			target[k] = Math.min(h * .105, (target[k] || 0) + amount * 1.1 * weight);
+			target[k] = Math.min(h * .24, (target[k] || 0) + amount * 1.1 * weight);
 		}
 	}
 	function flake() {
@@ -86,7 +86,7 @@
 		}
 	}
 	function drawGround() {
-		var max = Math.max(18, h * .105 * cfg.pile / 65), grad = ctx.createLinearGradient(0, h - max, 0, h);
+		var max = Math.max(18, h * .24 * cfg.pile / 200), grad = ctx.createLinearGradient(0, h - max, 0, h);
 		var pts = [], i, x, y, mid, px, py;
 		grad.addColorStop(0, 'rgba(249,252,255,.98)');
 		grad.addColorStop(.34, 'rgba(239,247,255,.99)');
@@ -177,18 +177,23 @@
 			sun.addColorStop(0,'rgba(255,239,190,.24)'); sun.addColorStop(1,'rgba(255,255,255,0)');
 			ctx.fillStyle = sun; ctx.fillRect(w*.48,0,w*.52,h*.58);
 		}
+	}
+	function drawWinterDecorations() {
+		var dark = root.getAttribute('data-darkmode') === 'true';
+		var edge = Math.min(1, w / 900);
+		function baseAt(x, inset) { return h - Math.min(ground(x), h * .24) + (inset || 3); }
 		if (w > 520) {
-			drawTree(w*.035, leftBase + 2, .65*edge, dark);
-			drawTree(w*.965, rightBase + 2, .72*edge, dark);
-			drawTree(w*.115, h-9, .42*edge, dark);
-			drawTree(w*.885, h-9, .45*edge, dark);
-			drawSnowman(w*.075, leftBase + 1, .72*edge, dark);
-			drawSnowman(w*.925, rightBase + 1, .76*edge, dark);
-			drawLamp(w*.16, h-9, .72*edge, dark);
-			drawLamp(w*.84, h-9, .72*edge, dark);
+			drawTree(w*.035, baseAt(w*.035, 5), .65*edge, dark);
+			drawTree(w*.965, baseAt(w*.965, 5), .72*edge, dark);
+			drawTree(w*.115, baseAt(w*.115, 5), .42*edge, dark);
+			drawTree(w*.885, baseAt(w*.885, 5), .45*edge, dark);
+			drawSnowman(w*.075, baseAt(w*.075, 5), .72*edge, dark);
+			drawSnowman(w*.925, baseAt(w*.925, 5), .76*edge, dark);
+			drawLamp(w*.16, baseAt(w*.16, 3), .72*edge, dark);
+			drawLamp(w*.84, baseAt(w*.84, 3), .72*edge, dark);
 		} else {
-			drawSnowman(w*.12, h-9, .62, dark);
-			drawTree(w*.94, h-9, .58, dark);
+			drawSnowman(w*.12, baseAt(w*.12, 5), .62, dark);
+			drawTree(w*.94, baseAt(w*.94, 5), .58, dark);
 		}
 	}
 	function frame(now) {
@@ -219,7 +224,7 @@
 			if (q.life <= 0) { dust.splice(p, 1); continue; }
 			ctx.globalAlpha = Math.min(1, q.life / 26); ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
 		}
-		ctx.globalAlpha = 1; drawWinterScene(now); drawGround();
+		ctx.globalAlpha = 1; drawWinterScene(now); drawGround(); drawWinterDecorations();
 		if (animate) raf = requestAnimationFrame(frame);
 	}
 	function stop() {
