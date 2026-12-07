@@ -759,7 +759,7 @@
 		var ok = BGS.some(function (b) { return b[0] === prefs.bg; });
 		root.setAttribute('data-nf-bg', ok ? prefs.bg : 'mica');
 		root.style.setProperty('--nf-bgs', String(Math.max(40, Math.min(250, +prefs.bgScale || 100)) / 100));
-		root.setAttribute('data-nf-snow-density', String(Math.max(0, Math.min(100, +prefs.snowDensity || 55))));
+		root.setAttribute('data-nf-snow-density', String(Math.max(0, Math.min(100, prefs.snowDensity == null ? 55 : +prefs.snowDensity))));
 		root.setAttribute('data-nf-snow-wind', String(Math.max(0, Math.min(100, +prefs.snowWind || 0))));
 		root.setAttribute('data-nf-snow-pile', String(Math.max(10, Math.min(100, +prefs.snowPile || 65))));
 		root.setAttribute('data-nf-snow-interaction', prefs.snowInteraction === false ? 'off' : 'on');
