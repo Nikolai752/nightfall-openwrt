@@ -1,0 +1,103 @@
+name: Build combined Nightfall APK
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-nightfall-apk.yml"
+      - "build-release.sh"
+      - "luci-theme-nightfall/**"
+      - "luci-app-nightfall-monitor/**"
+      - "tools/**"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to package, or auto to use version.json"
+        required: true
+        default: "auto"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build combined APK for OpenWrt 25.12.6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Prepare LuCI translation compiler
+        run: |
+          PO2LMO_PATH="$(sh tools/prepare-po2lmo.sh)"
+          echo "PO2LMO=$PO2LMO_PATH" >> "$GITHUB_ENV"
+
+      - name: Determine package version
+        id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          VERSION="${RELEASE_TAG:-$REQUESTED_VERSION}"
+          if [ -z "$VERSION" ] || [ "$VERSION" = "auto" ]; then
+            VERSION="$(jq -r '.version' luci-theme-nightfall/htdocs/luci-static/nightfall/version.json)"
+          fi
+          VERSION="${VERSION#v}"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build complete release payload
+        env:
+          VERSION: v${{ steps.version.outputs.version }}
+        run: sh ./build-release.sh
+
+      - name: Download OpenWrt SDK
+        run: |
+          set -eu
+          SDK_ARCHIVE="$RUNNER_TEMP/openwrt-sdk.tar.zst"
+          SDK_URL="https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          curl --fail --location --silent --show-error "$SDK_URL" -o "$SDK_ARCHIVE"
+          tar --zstd -xf "$SDK_ARCHIVE" -C "$RUNNER_TEMP"
+          echo "SDK_DIR=$RUNNER_TEMP/openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64" >> "$GITHUB_ENV"
+
+      - name: Build single APK
+        env:
+          NIGHTFALL_VERSION: ${{ steps.version.outputs.version }}
+          NIGHTFALL_ROOT_ARCHIVE: ${{ github.workspace }}/dist/nightfall-root.tar.gz
+        run: |
+          set -eu
+          mkdir -p "$SDK_DIR/package/nightfall-bundle"
+          cp tools/nightfall-apk/Makefile "$SDK_DIR/package/nightfall-bundle/Makefile"
+          make -C "$SDK_DIR" package/nightfall-bundle/compile V=s
+          PACKAGE="$SDK_DIR/bin/packages/aarch64_cortex-a53/luci/luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk"
+          test -s "$PACKAGE"
+          mkdir -p dist
+          cp "$PACKAGE" "dist/luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk"
+          (cd dist && sha256sum "luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk" > "luci-theme-nightfall-${NIGHTFALL_VERSION}-r1.apk.sha256")
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: luci-theme-nightfall-${{ steps.version.outputs.version }}-r1
+          path: |
+            dist/luci-theme-nightfall-${{ steps.version.outputs.version }}-r1.apk
+            dist/luci-theme-nightfall-${{ steps.version.outputs.version }}-r1.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach APK to GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release upload "v${VERSION}" \
+            "dist/luci-theme-nightfall-${VERSION}-r1.apk" \
+            "dist/luci-theme-nightfall-${VERSION}-r1.apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
