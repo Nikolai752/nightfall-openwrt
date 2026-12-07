@@ -56,6 +56,8 @@ echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
 echo "== Fan overheat Telegram alert ==\n"
 sh tools/test-fan-alert.sh || err "проверка предупреждений о перегреве вентилятора"
+echo "== Fan source selection ==\n"
+sh tools/test-fan-source.sh || err "проверка выбора источника вентилятора"
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 

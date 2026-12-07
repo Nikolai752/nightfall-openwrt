@@ -61,6 +61,14 @@ NEWDEV=1
 # укажите прокси, например socks5h://127.0.0.1:1080 (нужен curl: apk add curl).
 TG=0
 TG_ALERTS=1
+# Fan telemetry source: auto (hwmon discovery), manual (configured sysfs path), or off.
+FAN_MODE=auto
+# Manual PWM path; used only when FAN_MODE=manual. Must be inside /sys.
+FAN_PWM_PATH=
+# Fallback PWM maximum when the adjacent pwmN_max file is unavailable.
+FAN_PWM_MAX=255
+# Optional manual RPM path; empty means no RPM reading in manual mode.
+FAN_RPM_PATH=
 # Optional fan-overheat Telegram alert: 1 = enabled. Requires a detected PWM channel and a rising temperature trend.
 FAN_ALERTS=0
 # Alert when PWM is at or above this percentage (1–100).

@@ -19,6 +19,8 @@ fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
+const FAN_CONF = path.join(T, 'fan.conf');
+fs.writeFileSync(FAN_CONF, 'FAN_MODE=auto\nFAN_PWM_PATH=\nFAN_PWM_MAX=255\nFAN_RPM_PATH=\n');
 const CFG_SET_CALLS = [];
 let TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 let TG_ROUTE_ACTIVE = true;
@@ -29,7 +31,7 @@ let TG_HEALTH_LOG_GATE = null;
 const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
-const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log') });
+const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log'), NIGHTFALL_SYS: FAN_SYS, NF_CONF: FAN_CONF });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = async (cmd, args) => {
@@ -101,7 +103,7 @@ const EXEC = async (cmd, args) => {
 		if (value) TG_ROUTE_OUTPUT = value.slice('TG_ROUTE_OUTPUT='.length);
 		return '{"ok":true}';
 	}
-	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
+	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
 	if (n === 'nightfall-history') return args[0] === 'apps' ? JSON.stringify({ enabled: 1, lite: 0, today: '20261118', day: [["192.168.1.20", "ВКонтакте", "VPN", 1048576, 51200], ["192.168.1.20", "Прочее · okcdn.ru", "Direct", 2097152, 1024], ["192.168.1.20", "Прочее · Нет DNS-имени", "Unknown", 512000, 1000], ["192.168.1.20", "Telegram", "VPN", 256000, 1000]], hist: [] }) : args[0] === 'devices' ? JSON.stringify({ now: NOW, ts: NOW - 10, rate: [], day: [["192.168.1.20", 5000000, 1000000]], yday: [], neigh: [["192.168.1.20", "aa:bb:cc:dd:ee:01"]], info: {} }) : args[0] === 'wifi' && !args[1] ? JSON.stringify({ now: NOW, rows: [], events: [[NOW - 60, "aa:bb:cc:dd:ee:01", "join", "phy0"], [NOW - 120, "aa:bb:cc:dd:ee:01", "leave", "phy0"]] }) : args[0] === 'extip' ? JSON.stringify({ now: NOW, rows: [[NOW - 86400, "203.0.113.7", 0], [NOW - 60, "100.64.3.9", 1]] }) : args[0] === 'procmem' ? JSON.stringify({ now: NOW, rows: Array.from({ length: 8 }, (_, i) => [NOW - (7 - i) * 900, [["dnsmasq", 10000 + i * 3000], ["uhttpd", 3000]]]) }) : args[0] === 'known' ? '{"now":1794786100,"rows":[["AA:BB:CC:DD:EE:01","x",1794700000]]}' : args[0] === 'mode' ? '{"mode":"full","step":15}' : args[0] === 'journal' ? JSON.stringify({ now: NOW, rows: [[ NOW - 120, 'outage', 120, 'нет интернета' ], [ NOW - 600, 'boot', 0, 'Загрузка роутера' ]] }) : '{}';
@@ -234,6 +236,24 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.waitForTimeout(2500);
 		const fanLegendVisible = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
 		if (!fanLegendVisible) bad(vn + ': в легенде графика нет серии Вентилятор, %');
+		const fanModeUI = await p.evaluate(() => {
+			const select = document.querySelector('select[aria-label="Источник данных вентилятора"]');
+			const pwm = document.querySelector('input[aria-label="Путь к файлу PWM"]');
+			const max = document.querySelector('input[aria-label="Максимальное значение PWM"]');
+			const rpm = document.querySelector('input[aria-label="Путь к RPM (необязательно)"]');
+			if (!select || !pwm || !max || !rpm) return { missing: true };
+			const rows = [ pwm, max, rpm ].map(el => el.closest('.nfm-cfg-i'));
+			const visibility = () => rows.map(el => getComputedStyle(el).display !== 'none');
+			const auto = visibility();
+			select.value = 'manual'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			const manual = visibility();
+			select.value = 'off'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			const off = visibility();
+			select.value = 'auto'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			return { auto, manual, off };
+		});
+		if (fanModeUI.missing || fanModeUI.auto.some(Boolean) || fanModeUI.manual.some(v => !v) || fanModeUI.off.some(Boolean))
+			bad(vn + ': поля ручного sysfs-источника не переключаются по режиму: ' + JSON.stringify(fanModeUI));
 		const fanCardCount = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-metric')).filter(x => x.textContent.includes('Вентилятор')).length);
 		if (fanCardCount) bad(vn + ': лишняя карточка вентилятора вместо серии графика');
 		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));

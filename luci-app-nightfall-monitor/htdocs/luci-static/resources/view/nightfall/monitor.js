@@ -1733,6 +1733,10 @@ return view.extend({
 			[ 'NEWDEV', _('Сообщать о новых устройствах (0/1)'), '' ],
 			[ 'LITE', _('Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)'), '' ],
 			[ 'APPS', _('Учёт трафика по приложениям (0/1)'), '' ],
+			[ 'FAN_MODE', _('Источник данных вентилятора'), '', 'select', '', [ [ 'auto', _('Автоматический') ], [ 'manual', _('Ручной') ], [ 'off', _('Выключен') ] ] ],
+			[ 'FAN_PWM_PATH', _('Путь к файлу PWM'), '', 'text', _('/sys/class/hwmon/hwmon2/pwm1') ],
+			[ 'FAN_PWM_MAX', _('Максимальное значение PWM'), '', 'number', '255' ],
+			[ 'FAN_RPM_PATH', _('Путь к RPM (необязательно)'), '', 'text', _('/sys/class/hwmon/hwmon2/fan1_input') ],
 			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ],
 			[ 'FAN_ALERTS', _('Предупреждать о перегреве при максимальном PWM (0/1)'), '' ],
 			[ 'FAN_ALERT_PWM', _('Порог PWM для предупреждения'), '%' ], [ 'FAN_ALERT_HOLD', _('Время непрерывного максимального PWM'), _('сек') ],
@@ -1743,6 +1747,7 @@ return view.extend({
 			[ 'TG_IFACE', _('Или интерфейс VPN для Telegram'), '', 'text', _('например wg0') ]
 		];
 		const cfgInputs = {};
+		const cfgRows = {};
 		const cfgMsg = E('span', { class: 'nfm-note-s' });
 		const backupMsg = E('span', { class: 'nfm-note-s' });
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */
@@ -1923,13 +1928,17 @@ return view.extend({
 		function cfgField(k) {
 			const field = CFG_FIELDS.find(f => f[0] === k);
 			if (!field) return null;
-			const [ key, label, unit, type, placeholder ] = field;
+			const [ key, label, unit, type, placeholder, options ] = field;
 			if (cfgBoolKeys.has(key)) {
 				cfgInputs[key] = E('input', { class: 'nfm-toggle', type: 'checkbox', role: 'switch', 'aria-label': label });
-				return E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
+				return cfgRows[key] = E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
 			}
-			cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '' });
-			return E('label', { class: 'nfm-cfg-i' }, [ label,
+			if (type === 'select') {
+				cfgInputs[key] = E('select', { class: 'nfm-sel nfm-in', 'aria-label': label }, (options || []).map(([ value, text ]) => E('option', { value }, text)));
+			} else {
+				cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '', 'aria-label': label });
+			}
+			return cfgRows[key] = E('label', { class: 'nfm-cfg-i' }, [ label,
 				E('span', { class: 'nfm-cfg-f' }, [ cfgInputs[key], unit ? E('em', {}, unit) : '' ]) ]);
 		}
 		function cfgGroup(title, keys, extra, cls) {
@@ -1987,6 +1996,18 @@ return view.extend({
 				])
 			]);
 		}
+		const fanSettingsHint = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
+		function renderFanSettings() {
+			const mode = cfgInputs.FAN_MODE.value || 'auto';
+			const manual = mode === 'manual';
+			for (const key of [ 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ])
+				if (cfgRows[key]) cfgRows[key].style.display = manual ? '' : 'none';
+			fanSettingsHint.textContent = mode === 'auto'
+				? _('Nightfall сам ищет доступные PWM-каналы hwmon и соответствующий RPM, если он предоставляется драйвером.')
+				: mode === 'manual'
+					? _('Укажите PWM-путь внутри /sys. Максимум берётся из соседнего файла *_max; если его нет — из поля ниже. RPM-путь необязателен. Все значения только читаются.')
+					: _('Сбор данных вентилятора отключён. График и плитка не будут показывать значения вентилятора.');
+		}
 		const cfgCard = card(_('Настройки предупреждений'), E('div', {}, [
 			E('div', { class: 'nfm-cfg-layout' }, [
 				cfgGroup(_('Температура и память'), [ 'TEMP_WARN', 'TEMP_CRIT', 'MEM_MIN_PCT', 'FLASH_MAX_PCT' ]),
@@ -1994,7 +2015,8 @@ return view.extend({
 				cfgGroup(_('Проверка интернета'), [ 'PING_TARGET', 'PING_TARGET2' ]),
 				cfgGroup(_('Замер скорости'), [ 'SPEED_URL', 'SPEED_STREAMS' ]),
 				cfgGroup(_('Хранение истории и резервные копии'), [ 'PERSIST_DIR', 'PERSIST_HOURS', 'HIST_DAYS', 'BACKUP_KEEP', 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST' ]),
-				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ])
+				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ]),
+				cfgGroup(_('Вентилятор'), [ 'FAN_MODE', 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ], fanSettingsHint)
 			]),
 
 			E('div', { class: 'nfm-cfg-actions' }, [
@@ -2015,6 +2037,8 @@ return view.extend({
 				E('div', {}, _('Для честного разделения трафика укажите известные VPN-серверы в формате IP:порт (через запятую): их внешний трафик будет показан как «VPN». Содержимое внутри зашифрованного туннеля определить нельзя. Пустой адрес 1 отключает проверку интернета. Историю безопаснее хранить на USB/SD. Путь внутри /overlay разрешается только при включённом переключателе внутренней флеш-памяти: это ускоряет износ и может заполнить системный раздел, поэтому оставляйте запас свободного места. Корневой / и /rom всегда запрещены. Резервные копии лежат отдельно в nightfall-backups; если USB отключён, копия временно создаётся в /tmp. После сохранения сборщик перезапускается, накопленная история не теряется.'))
 			])
 		]), 'nfm-cfg-settings-card');
+		cfgInputs.FAN_MODE.addEventListener('change', renderFanSettings);
+		renderFanSettings();
 
 		/* ---- Telegram control centre: settings moved here from History. ---- */
 		cfgInputs.TG_IFACE = E('input', { type: 'hidden', value: '' });
@@ -4898,6 +4922,7 @@ return view.extend({
 				if (cfgBoolKeys.has(k)) cfgInputs[k].checked = String(v[k] == null ? '0' : v[k]) === '1';
 				else cfgInputs[k].value = v[k] != null ? v[k] : '';
 			}
+			renderFanSettings();
 		}
 
 		function saveCfg() {
