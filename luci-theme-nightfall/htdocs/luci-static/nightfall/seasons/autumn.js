@@ -14,7 +14,7 @@
 		return{resize:resize,update:function(dt,now,animate,pointer){
 			if(!animate)return;wind=Math.sin(now*.00019)*.18+Math.sin(now*.00043)*.1;
 			for(var i=0;i<leaves.length;i++){var p=leaves[i];if(p.settled)continue;p.phase+=.02*dt;p.rot+=p.spin*dt;p.vx+=(wind+Math.sin(p.phase)*.12-p.vx)*.012*dt;p.vy+=(.55-p.vy)*.004*dt;
-				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<170&&dist>1){var f=(1-dist/170)*.8;p.vx+=(-dy/dist)*f*.016*dt+pointer.vx*.0015;p.vy+=(dx/dist)*f*.012*dt;}}
+				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<235&&dist>1){var f=(1-dist/235);p.vx+=(dx/dist)*f*.19*dt+(-dy/dist)*f*.075*dt+pointer.vx*.004*f;p.vy+=(dy/dist)*f*.13*dt+(dx/dist)*f*.06*dt+pointer.vy*.003*f;}}
 				p.vx=clamp(p.vx,-.95,.95);p.vy=clamp(p.vy,.22,.92);p.x+=p.vx*dt;p.y+=p.vy*dt;
 				if(p.y>h-8){settle(p);seed(p,false);}
 				if(p.x<-35)p.x=w+25;if(p.x>w+35)p.x=-25;

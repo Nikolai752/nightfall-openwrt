@@ -63,6 +63,10 @@
 		last = now;
 		var animate = motionAllowed();
 		if (active.update) active.update(dt, now, animate, pointer, settings());
+		/* Pointer velocity is an impulse, not a permanent force while the cursor is still. */
+		pointer.vx *= 0.72; pointer.vy *= 0.72;
+		if (Math.abs(pointer.vx) < 0.05) pointer.vx = 0;
+		if (Math.abs(pointer.vy) < 0.05) pointer.vy = 0;
 		if (ctx) {
 			ctx.clearRect(0, 0, width, height);
 			if (active.draw) active.draw(ctx, width, height, now, pointer, settings());

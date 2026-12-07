@@ -13,7 +13,7 @@
 		return{resize:resize,update:function(dt,now,animate,pointer){
 			if(!animate)return;wind=Math.sin(now*.00022)*.16+Math.sin(now*.00051)*.08;
 			for(var i=0;i<petals.length;i++){var p=petals[i];p.phase+=.018*dt;p.rot+=p.spin*dt;p.vx+=(wind+Math.sin(p.phase)*.12-p.vx)*.018*dt;p.vy+=(.42-p.vy)*.006*dt;
-				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<150&&dist>1){var force=(1-dist/150)*.7;p.vx+=(-dy/dist)*force*.018*dt+pointer.vx*.001;p.vy+=(dx/dist)*force*.012*dt;}}
+				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<205&&dist>1){var force=(1-dist/205);p.vx+=(dx/dist)*force*.14*dt+(-dy/dist)*force*.055*dt+pointer.vx*.003*force;p.vy+=(dy/dist)*force*.10*dt+(dx/dist)*force*.045*dt+pointer.vy*.002*force;}}
 				p.vx=clamp(p.vx,-.85,.85);p.vy=clamp(p.vy,.16,.85);p.x+=p.vx*dt;p.y+=(p.vy+Math.sin(p.phase)*.16)*dt;
 				if(p.y>h+35||p.x<-45||p.x>w+45)seed(p,false);
 			}},draw:function(ctx){
