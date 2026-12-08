@@ -73,8 +73,8 @@ if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "п
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 
 echo "== Сезонные фоны =="
-for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean; do
-  grep -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas не изолирован для сезона $season"
+for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean mountains waves forest space; do
+  grep -R -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall" --include='*.css' || err "canvas не изолирован для сезона $season"
 done
 for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js seasons/aurora.js seasons/fogmount.js seasons/rain.js seasons/underwater.js seasons/stars.js seasons/sunset-ocean.js seasons/worlds.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
