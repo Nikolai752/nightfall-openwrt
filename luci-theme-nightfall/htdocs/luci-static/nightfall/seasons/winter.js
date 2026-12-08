@@ -110,9 +110,8 @@
 				if (detail) {
 					ctx.strokeStyle = snow; ctx.lineWidth = Math.max(.7, size*.018); ctx.lineCap = 'round';
 					ctx.beginPath();
-					ctx.moveTo(-size*.16,-size*.66);ctx.lineTo(size*.01,-size*.72);
-					ctx.moveTo(-size*.27,-size*.40);ctx.lineTo(size*.04,-size*.47);
-					ctx.moveTo(-size*.39,-size*.13);ctx.lineTo(size*.07,-size*.21);
+					ctx.moveTo(-size*.12,-size*.67);ctx.lineTo(-size*.01,-size*.70);
+					ctx.moveTo(-size*.22,-size*.40);ctx.lineTo(-size*.07,-size*.44);
 					ctx.stroke();
 				}
 				ctx.restore();
@@ -130,8 +129,8 @@
 				}
 				ctx.restore();
 			}
-			forest(h*.755, 19, h*.045, h*.095, dark?.48:.28, dark?'#183d5d':'#557e9b', 'rgba(221,241,255,.55)', false);
-			forest(h*.825, 31, h*.075, h*.145, dark?.68:.43, dark?'#102f4c':'#345f7d', 'rgba(224,241,255,.78)', true);
+			forest(h*.755, 36, h*.045, h*.09, dark?.36:.22, dark?'#183d5d':'#557e9b', 'rgba(221,241,255,.42)', false);
+			forest(h*.825, 53, h*.075, h*.13, dark?.62:.38, dark?'#102f4c':'#345f7d', 'rgba(224,241,255,.66)', true);
 			/* Soft rolling snowbanks form the foreground behind LuCI panels. */
 			function snowbank(y, amp, fill, line) {
 				ctx.beginPath(); ctx.moveTo(0,h); ctx.lineTo(0,y);
