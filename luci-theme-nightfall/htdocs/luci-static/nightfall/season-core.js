@@ -26,10 +26,19 @@
 			interaction: root.getAttribute('data-nf-snow-interaction') !== 'off'
 		};
 	}
+	function mobileSafeAreaBottom() {
+		if (!window.matchMedia || !window.matchMedia('(max-width: 767px)').matches || !document.body) return 0;
+		var probe = document.createElement('div');
+		probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px)';
+		document.body.appendChild(probe);
+		var value = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
+		probe.parentNode.removeChild(probe);
+		return value;
+	}
 	function resize() {
 		if (!canvas) return;
 		width = Math.max(1, window.innerWidth || 1);
-		height = Math.max(1, window.innerHeight || 1);
+		height = Math.max(1, window.innerHeight || 1) + mobileSafeAreaBottom();
 		dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 		canvas.width = Math.round(width * dpr);
 		canvas.height = Math.round(height * dpr);
