@@ -45,50 +45,50 @@ html[data-nf-login-bg="rain"] body.nf-blank::after { content: ""; position: fixe
 
 html[data-nf-login-bg="rain"] .nf-lock, html[data-nf-login-bg="rain"] .nf-lock span { color: #e8efff; }
 
-html[data-nf-bg="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="storm"] body::before {
+html[data-nf-bg="rain"] body:not(.nf-blank)::before, html[data-nf-bg="weather"][data-nf-wx="rain"] body:not(.nf-blank)::before, html[data-nf-bg="weather"][data-nf-wx="storm"] body:not(.nf-blank)::before {
 	--s: color-mix(in srgb, #9fb8e8 70%, var(--nf-accent));
 	background-image: radial-gradient(1px 22px at 20px 30px, var(--s), transparent), radial-gradient(1px 28px at 70px 90px, var(--s), transparent), radial-gradient(1px 18px at 120px 10px, var(--s), transparent), radial-gradient(1px 26px at 160px 130px, var(--s), transparent), radial-gradient(1px 20px at 40px 150px, var(--s), transparent);
 	background-size: 180px 170px; opacity: .55; transform: rotate(8deg) scale(1.2); transform-origin: center; animation: nf-rain .9s linear infinite; will-change: background-position;
 }
 
-html[data-nf-bg="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after {
+html[data-nf-bg="rain"] body:not(.nf-blank)::after, html[data-nf-bg="weather"][data-nf-wx="rain"] body:not(.nf-blank)::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body:not(.nf-blank)::after {
 	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; --s: color-mix(in srgb, #9fb8e8 55%, var(--nf-accent)); opacity: .35;
 	background-image: radial-gradient(1px 30px at 50px 60px, var(--s), transparent), radial-gradient(1px 24px at 130px 20px, var(--s), transparent), radial-gradient(1px 34px at 100px 110px, var(--s), transparent);
 	background-size: 150px 140px; transform: rotate(8deg) scale(1.2); animation: nf-rain 1.3s linear infinite;
 }
 
 /* время суток */
-html[data-nf-bg="tod"] body::before, html[data-nf-bg="weather"] body::before { transition: opacity 1s; }
+html[data-nf-bg="tod"] body:not(.nf-blank)::before, html[data-nf-bg="weather"] body:not(.nf-blank)::before { transition: opacity 1s; }
 
-html[data-nf-bg="tod"] body::before { inset: 0; opacity: .75; }
+html[data-nf-bg="tod"] body:not(.nf-blank)::before { inset: 0; opacity: .75; }
 
-html[data-nf-bg="tod"][data-nf-tod="dawn"] body::before { background: linear-gradient(180deg, rgba(255, 183, 120, .55), rgba(255, 140, 170, .3) 55%, transparent); }
+html[data-nf-bg="tod"][data-nf-tod="dawn"] body:not(.nf-blank)::before { background: linear-gradient(180deg, rgba(255, 183, 120, .55), rgba(255, 140, 170, .3) 55%, transparent); }
 
-html[data-nf-bg="tod"][data-nf-tod="day"] body::before { background: linear-gradient(180deg, rgba(110, 180, 255, .4), rgba(180, 220, 255, .14) 55%, transparent); }
+html[data-nf-bg="tod"][data-nf-tod="day"] body:not(.nf-blank)::before { background: linear-gradient(180deg, rgba(110, 180, 255, .4), rgba(180, 220, 255, .14) 55%, transparent); }
 
-html[data-nf-bg="tod"][data-nf-tod="dusk"] body::before { background: linear-gradient(180deg, rgba(255, 130, 90, .5), rgba(160, 90, 200, .32) 55%, transparent); }
+html[data-nf-bg="tod"][data-nf-tod="dusk"] body:not(.nf-blank)::before { background: linear-gradient(180deg, rgba(255, 130, 90, .5), rgba(160, 90, 200, .32) 55%, transparent); }
 
-html[data-nf-bg="tod"][data-nf-tod="night"] body::before { background: linear-gradient(180deg, rgba(20, 30, 90, .6), rgba(60, 40, 120, .25) 60%, transparent); }
+html[data-nf-bg="tod"][data-nf-tod="night"] body:not(.nf-blank)::before { background: linear-gradient(180deg, rgba(20, 30, 90, .6), rgba(60, 40, 120, .25) 60%, transparent); }
 
-html[data-nf-bg="tod"]:not([data-darkmode="true"]) body::before { opacity: .55; }
+html[data-nf-bg="tod"]:not([data-darkmode="true"]) body:not(.nf-blank)::before { opacity: .55; }
 
 /* погода: цвет неба + осадки поверх */
-html[data-nf-bg="weather"] body::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .7; }
+html[data-nf-bg="weather"] body:not(.nf-blank)::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .7; }
 
-html[data-nf-bg="weather"][data-nf-wx="sun"] body::after { background: radial-gradient(60% 50% at 85% 0%, rgba(255, 200, 80, .5), transparent 70%), linear-gradient(180deg, rgba(110, 180, 255, .25), transparent 60%); }
+html[data-nf-bg="weather"][data-nf-wx="sun"] body:not(.nf-blank)::after { background: radial-gradient(60% 50% at 85% 0%, rgba(255, 200, 80, .5), transparent 70%), linear-gradient(180deg, rgba(110, 180, 255, .25), transparent 60%); }
 
-html[data-nf-bg="weather"][data-nf-wx="clear"] body::after { background: linear-gradient(180deg, rgba(20, 30, 90, .55), rgba(60, 40, 120, .2) 60%, transparent); }
+html[data-nf-bg="weather"][data-nf-wx="clear"] body:not(.nf-blank)::after { background: linear-gradient(180deg, rgba(20, 30, 90, .55), rgba(60, 40, 120, .2) 60%, transparent); }
 
-html[data-nf-bg="weather"][data-nf-wx="cloud"] body::after { background: linear-gradient(180deg, rgba(140, 150, 170, .45), rgba(140, 150, 170, .12) 60%, transparent); }
+html[data-nf-bg="weather"][data-nf-wx="cloud"] body:not(.nf-blank)::after { background: linear-gradient(180deg, rgba(140, 150, 170, .45), rgba(140, 150, 170, .12) 60%, transparent); }
 
-html[data-nf-bg="weather"][data-nf-wx="fog"] body::after { background: linear-gradient(180deg, rgba(200, 205, 215, .5), rgba(200, 205, 215, .25)); }
+html[data-nf-bg="weather"][data-nf-wx="fog"] body:not(.nf-blank)::after { background: linear-gradient(180deg, rgba(200, 205, 215, .5), rgba(200, 205, 215, .25)); }
 
-html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { z-index: -1; }
+html[data-nf-bg="weather"][data-nf-wx="rain"] body:not(.nf-blank)::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body:not(.nf-blank)::after { z-index: -1; }
 
-html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { z-index: -1; }
+html[data-nf-bg="weather"][data-nf-wx="snow"] body:not(.nf-blank)::after { z-index: -1; }
 
-html[data-nf-bg="weather"][data-nf-wx="storm"] body { animation: nf-flash 7s ease-in-out infinite; }
+html[data-nf-bg="weather"][data-nf-wx="storm"] body:not(.nf-blank) { animation: nf-flash 7s ease-in-out infinite; }
 
-html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { background-color: rgba(90, 105, 135, .22); }
+html[data-nf-bg="weather"][data-nf-wx="rain"] body:not(.nf-blank)::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body:not(.nf-blank)::after { background-color: rgba(90, 105, 135, .22); }
 
-html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { background-color: rgba(170, 190, 220, .16); }
+html[data-nf-bg="weather"][data-nf-wx="snow"] body:not(.nf-blank)::after { background-color: rgba(170, 190, 220, .16); }
