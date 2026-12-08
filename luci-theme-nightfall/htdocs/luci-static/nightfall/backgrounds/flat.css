@@ -1,4 +1,5 @@
-/* Nightfall background module: flat. Original selectors and declarations preserved. */
+/* Nightfall background module: flat. Selectors and declarations retained from cascade.css. */
+
 html[data-nf-bg="flat"] body { background: var(--nf-bg); }
 
 html[data-nf-login-bg="flat"] body.nf-blank { background: var(--nf-bg); }
