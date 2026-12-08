@@ -28,11 +28,11 @@
 		}
 		function cloudBankY(n, layer) {
 			var drift = phase * (layer === 0 ? .16 : -.12) + layer * 1.4;
-			return h * (.465 + layer * .065
-				+ Math.sin(n * 5.4 + drift) * .027
-				+ Math.sin(n * 10.8 - drift * .7) * .012
-				+ Math.sin(n * 2.6 + drift * .45) * .018
-				+ pointer.y * (layer + 1) * .012);
+			return h * (.385 + layer * .045
+				+ Math.sin(n * 5.4 + drift) * .021
+				+ Math.sin(n * 10.8 - drift * .7) * .009
+				+ Math.sin(n * 2.6 + drift * .45) * .014
+				+ pointer.y * (layer + 1) * .010);
 		}
 		return {
 			resize: resize,
@@ -64,12 +64,12 @@
 				ctx.globalCompositeOperation = 'source-over';
 				/* Soft, mountain-shaped cloud banks sit behind the original ridges. */
 				var cloudColors = [
-					['rgba(188,214,238,.15)', 'rgba(125,161,199,.045)'],
-					['rgba(174,205,232,.12)', 'rgba(113,151,192,.035)']
+					['rgba(188,214,238,.13)', 'rgba(125,161,199,.035)'],
+					['rgba(174,205,232,.10)', 'rgba(113,151,192,.025)']
 				];
 				for (var cloudLayer = 0; cloudLayer < 2; cloudLayer++) {
 					var cloudStep = Math.max(8, w / 100);
-					var cloudGrad = ctx.createLinearGradient(0, h * .43, 0, h * .68);
+					var cloudGrad = ctx.createLinearGradient(0, h * .36, 0, h * .57);
 					cloudGrad.addColorStop(0, cloudColors[cloudLayer][0]);
 					cloudGrad.addColorStop(1, cloudColors[cloudLayer][1]);
 					ctx.beginPath();
@@ -78,16 +78,16 @@
 							+ pointer.x * w * (cloudLayer + 1) * .003;
 						if (cx <= 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
 					}
-					ctx.lineTo(w + cloudStep, h * .69);
-					ctx.lineTo(-cloudStep, h * .69);
+					ctx.lineTo(w + cloudStep, h * .57);
+					ctx.lineTo(-cloudStep, h * .57);
 					ctx.closePath();
 					ctx.fillStyle = cloudGrad;
 					ctx.fill();
 				}
 				var palettes = [
-					['rgba(111,151,190,.34)', 'rgba(52,86,127,.56)'],
-					['rgba(126,166,199,.40)', 'rgba(61,101,145,.72)'],
-					['rgba(154,188,211,.48)', 'rgba(75,112,151,.84)']
+					['rgba(111,151,190,.36)', 'rgba(42,72,111,.66)'],
+					['rgba(126,166,199,.46)', 'rgba(48,83,126,.80)'],
+					['rgba(170,202,224,.58)', 'rgba(35,65,105,.94)']
 				];
 				for (var layer = 0; layer < 3; layer++) {
 					var step = Math.max(8, w / 100);
