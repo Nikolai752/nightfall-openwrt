@@ -11,6 +11,39 @@
 		var clamp = api.clamp;
 		/* Cloud banks are the only cloud layer; avoid rectangular radial haze. */
 		function resize(width, height) { w = width; h = height; }
+		function ridgeY(n, layer) {
+			var shift = phase * (layer === 0 ? .10 : layer === 1 ? -.075 : .045);
+			var peaks = Math.abs(Math.sin(n * (layer === 0 ? 8.2 : 6.4) + shift + layer * 1.7));
+			var detail = Math.abs(Math.sin(n * 17.5 - shift * 1.8 + layer * 2.4));
+			var base = layer === 0 ? .47 : layer === 1 ? .57 : .67;
+			var amp = layer === 0 ? .18 : layer === 1 ? .16 : .145;
+			return h * (base - peaks * amp - detail * amp * .22
+				+ pointer.y * (layer + 1) * .024);
+		}
+		function drawDistantMountains(ctx) {
+			var palettes = [
+				['rgba(111,151,190,.25)', 'rgba(42,72,111,.42)'],
+				['rgba(126,166,199,.31)', 'rgba(48,83,126,.54)'],
+				['rgba(154,188,211,.38)', 'rgba(75,112,151,.66)']
+			];
+			for (var layer = 0; layer < 3; layer++) {
+				var step = Math.max(8, w / 100);
+				var grad = ctx.createLinearGradient(0, h * (layer === 0 ? .42 : layer === 1 ? .55 : .67), 0, h);
+				grad.addColorStop(0, palettes[layer][0]);
+				grad.addColorStop(1, palettes[layer][1]);
+				ctx.beginPath();
+				for (var x = -step; x <= w + step; x += step) {
+					var y = ridgeY(x / Math.max(1, w), layer)
+						+ pointer.x * w * (layer + 1) * .009;
+					if (x <= 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+				}
+				ctx.lineTo(w + step, h);
+				ctx.lineTo(-step, h);
+				ctx.closePath();
+				ctx.fillStyle = grad;
+				ctx.fill();
+			}
+		}
 		/* Original foreground mountain silhouette from backgrounds/scenes.css (1600x300 SVG).
 		   The original silhouette is the sole mountain range in this scene. */
 		var originalFrontPoints = "0,300 0,220 10,225 20,228 30,228 40,227 50,224 60,219 70,213 80,208 90,208 100,208 110,213 120,223 130,231 140,237 150,241 160,243 170,244 180,243 190,240 200,235 210,237 220,238 230,238 240,235 250,231 260,224 270,216 280,205 290,193 300,179 310,164 320,148 330,137 340,137 350,139 360,141 370,142 380,141 390,139 400,135 410,134 420,141 430,146 440,150 450,156 460,166 470,175 480,182 490,188 500,191 510,193 520,193 530,192 540,189 550,184 560,179 570,184 580,198 590,211 600,222 610,233 620,241 630,248 640,252 650,254 660,255 670,253 680,249 690,244 700,243 710,243 720,242 730,239 740,234 750,227 760,218 770,208 780,196 790,183 800,180 810,177 820,177 830,181 840,184 850,185 860,185 870,183 880,179 890,173 900,165 910,156 920,144 930,132 940,119 950,127 960,134 970,140 980,144 990,147 1000,149 1010,149 1020,150 1030,159 1040,168 1050,176 1060,183 1070,195 1080,208 1090,220 1100,230 1110,238 1120,244 1130,248 1140,249 1150,249 1160,246 1170,242 1180,236 1190,232 1200,232 1210,231 1220,228 1230,224 1240,218 1250,214 1260,217 1270,219 1280,219 1290,217 1300,215 1310,213 1320,216 1330,218 1340,218 1350,217 1360,214 1370,208 1380,201 1390,191 1400,180 1410,166 1420,152 1430,137 1440,127 1450,119 1460,109 1470,99 1480,103 1490,116 1500,129 1510,140 1520,150 1530,159 1540,166 1550,172 1560,181 1570,193 1580,204 1590,213 1600,220 1600,300";
@@ -89,7 +122,9 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'source-over';
 				drawClouds(ctx);
-				/* The original SVG mountain range is the only mountain silhouette in this scene. */
+				/* Restore the three animated distant mountain layers from the previous version. */
+				drawDistantMountains(ctx);
+				/* The original SVG mountain range stays in front of both mountains and clouds. */
 				drawOriginalFront(ctx);
 				ctx.restore();
 			}
