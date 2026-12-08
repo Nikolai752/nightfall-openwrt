@@ -1,4 +1,4 @@
-/* Nightfall background module: Sunset and Ocean. Original declarations preserved. */
+/* Nightfall background module: sunset-ocean. Selectors and declarations retained from cascade.css. */
 
 html[data-nf-login-bg="sunset"] body.nf-blank { background: linear-gradient(180deg, #1f1b4d 0%, #6b2d7a 34%, #e0566b 64%, #ffb36b 100%); }
 
