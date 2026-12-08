@@ -76,8 +76,8 @@
 		function seed(f, initial) {
 			var depth = f.depth || (.22 + Math.random() * .78);
 			f.x = rnd(-8, w + 8); f.y = initial ? rnd(-h * .2, -2) : rnd(-h * .18, -4);
-			f.depth = depth; f.r = .85 + depth * 2.35; f.v = (28 + depth * 78 + rnd(0, 12)) / 60;
-			f.drift = rnd(.012, .035); f.phase = rnd(0, 6.28); f.alpha = .38 + depth * .58;
+			f.depth = depth; f.r = .48 + depth * 1.32; f.v = (34 + depth * 92 + rnd(0, 14)) / 60;
+			f.drift = rnd(.012, .035); f.phase = rnd(0, 6.28); f.alpha = .28 + depth * .58;
 			f.twinkle = Math.random() < .24 ? rnd(.8, 1.6) : 0; f.tw = rnd(0, 6.28);
 		}
 		function puff(x, y, n) {
@@ -143,33 +143,42 @@
 
 			/* Natural mountain silhouettes built from separate asymmetric peaks. */
 			function ridge(base, peaks, fill, snow, far) {
-				var step = Math.max(8, w / 150), points = [], x;
+				var step = Math.max(3, w / 340), points = [], x;
 				for (x = -step; x <= w + step; x += step) {
 					var lift = 0;
 					for (var p = 0; p < peaks.length; p++) {
-						var dx = (x / w - peaks[p][0]) / peaks[p][2];
-						lift += peaks[p][1] * Math.exp(-dx * dx * (peaks[p][3] || 1.7));
+						var raw = x / w - peaks[p][0];
+						var width = peaks[p][2] * (raw < 0 ? 1.18 : .82);
+						var dx = raw / width;
+						var shoulder = Math.exp(-dx * dx * (peaks[p][3] || 1.45));
+						lift += peaks[p][1] * shoulder;
 					}
-					var rolling = Math.sin(x / w * Math.PI * 2 + (far ? .4 : 1.6)) * h * (far ? .012 : .009);
+					var rolling = Math.sin(x / w * Math.PI * 2 + (far ? .4 : 1.6)) * h * (far ? .009 : .007)
+						+ Math.sin(x * .006 + (far ? 1.2 : 2.7)) * h * .0025;
 					points.push([x, base - lift * h + rolling]);
 				}
 				ctx.beginPath(); ctx.moveTo(points[0][0], h * .90); ctx.lineTo(points[0][0], points[0][1]);
-				for (var i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+				for (var i = 1; i < points.length; i++) {
+					var mx = (points[i - 1][0] + points[i][0]) * .5;
+					var my = (points[i - 1][1] + points[i][1]) * .5;
+					ctx.quadraticCurveTo(points[i - 1][0], points[i - 1][1], mx, my);
+				}
 				ctx.lineTo(w + step, h * .90); ctx.closePath();
 				var grad = ctx.createLinearGradient(0, base - h * .24, 0, h * .90);
 				grad.addColorStop(0, fill[0]); grad.addColorStop(1, fill[1]); ctx.fillStyle = grad; ctx.fill();
-				ctx.save(); ctx.globalAlpha = dark ? .72 : .64; ctx.fillStyle = snow;
+				ctx.save(); ctx.globalAlpha = dark ? .68 : .58; ctx.fillStyle = snow;
 				for (var q = 0; q < peaks.length; q++) {
 					var px = peaks[q][0] * w, py = base - peaks[q][1] * h;
-					var width = peaks[q][2] * w * .58, cap = h * (far ? .025 : .032);
-					ctx.beginPath(); ctx.moveTo(px - width, py + cap * 1.8);
-					ctx.lineTo(px - width * .25, py + cap * .56);
-					ctx.lineTo(px, py - cap * .22);
-					ctx.lineTo(px + width * .22, py + cap * .54);
-					ctx.lineTo(px + width, py + cap * 1.85);
-					ctx.lineTo(px + width * .34, py + cap * 1.25);
-					ctx.lineTo(px, py + cap * 1.55);
-					ctx.lineTo(px - width * .34, py + cap * 1.18); ctx.closePath(); ctx.fill();
+					var width = peaks[q][2] * w * .34, cap = h * (far ? .019 : .024);
+					/* Rounded snow caps follow the mountain shoulders instead of forming sharp triangles. */
+					ctx.beginPath();
+					ctx.moveTo(px - width, py + cap * 1.9);
+					ctx.quadraticCurveTo(px - width * .56, py + cap * .72, px - width * .12, py + cap * .44);
+					ctx.quadraticCurveTo(px, py + cap * .05, px + width * .12, py + cap * .46);
+					ctx.quadraticCurveTo(px + width * .62, py + cap * .82, px + width, py + cap * 1.9);
+					ctx.quadraticCurveTo(px + width * .48, py + cap * 1.38, px, py + cap * 1.58);
+					ctx.quadraticCurveTo(px - width * .48, py + cap * 1.35, px - width, py + cap * 1.9);
+					ctx.closePath(); ctx.fill();
 				}
 				ctx.restore();
 			}
@@ -273,7 +282,14 @@
 				var dark=api.root.getAttribute('data-darkmode')==='true';
 				drawWinterLandscape(ctx, now, dark);
 				if(dark){var glow=ctx.createLinearGradient(0,0,w*.5,h*.7);glow.addColorStop(0,'rgba(24,83,137,.12)');glow.addColorStop(1,'rgba(70,57,137,.02)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h*.65);ctx.save();ctx.beginPath();ctx.rect(0,0,w,Math.min(h*.075,54));ctx.clip();ctx.globalCompositeOperation='screen';ctx.globalAlpha=.075;for(var a=0;a<2;a++){ctx.beginPath();for(var xx=-20;xx<=w+20;xx+=24){var yy=h*(.018+a*.022)+Math.sin(xx*.003+a*1.7+now*.00012)*7+Math.sin(xx*.007+a+now*.00008)*3;if(xx===-20)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}ctx.strokeStyle=['#4be0bd','#54b8ef'][a];ctx.lineWidth=9;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=12;ctx.stroke();}ctx.restore();ctx.fillStyle='rgba(225,242,255,.72)';for(var st=0;st<26;st++){var sx=(st*137.5)%w,sy=(st*47.3)%Math.max(1,h*.42);ctx.globalAlpha=.35+(st%4)*.12;ctx.beginPath();ctx.arc(sx,sy,st%7===0?1.5:.8,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}else{var sun=ctx.createRadialGradient(w*.82,h*.12,2,w*.82,h*.12,Math.min(w,h)*.34);sun.addColorStop(0,'rgba(255,239,190,.24)');sun.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sun;ctx.fillRect(w*.48,0,w*.52,h*.58);}
-				for(var i=0;i<flakes.length;i++){var f=flakes[i],pulse=f.twinkle ? .88+.12*Math.sin(f.tw*f.twinkle) : 1;ctx.globalAlpha=f.alpha*pulse;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(f.x,f.y,f.r*(.82+f.depth*.18),f.r*(1.12+f.depth*.28),-.12,0,Math.PI*2);ctx.fill();if(f.depth>.68){ctx.globalAlpha=f.alpha*.22;ctx.beginPath();ctx.arc(f.x,f.y,f.r*2.35,0,Math.PI*2);ctx.fill();}}
+				for(var i=0;i<flakes.length;i++){
+					var f=flakes[i],pulse=f.twinkle ? .92+.08*Math.sin(f.tw*f.twinkle) : 1;
+					var sway=Math.sin(f.phase)*.24*f.depth, length=f.r*(1.9+f.depth*1.5);
+					ctx.globalAlpha=f.alpha*pulse;
+					ctx.strokeStyle='rgba(248,252,255,.96)';ctx.lineWidth=Math.max(.65,f.r*(.48+f.depth*.18));ctx.lineCap='round';
+					ctx.beginPath();ctx.moveTo(f.x-sway,f.y-length*.5);ctx.lineTo(f.x+sway,f.y+length*.5);ctx.stroke();
+					if(f.depth>.9){ctx.globalAlpha=f.alpha*.09;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r*1.65,0,Math.PI*2);ctx.fill();}
+				}
 				ctx.globalAlpha=1;
 				for(var d=0;d<dust.length;d++){var q=dust[d];ctx.globalAlpha=Math.min(1,q.life/26);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
 				ctx.globalAlpha=1;drawGround(ctx,cfg.pile);drawForegroundSnow(dark,cfg.pile);
