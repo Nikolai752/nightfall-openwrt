@@ -1,8 +1,6 @@
-/* Nightfall Aurora and Waves backgrounds.
- * Original selectors/declarations preserved in source order.
- * Shared prefers-reduced-motion policy remains in cascade.css.
- */
-{
+/* Nightfall background module: aurora-waves. Selectors and declarations retained from cascade.css. */
+
+html[data-nf-bg="aurora"] body::before {
 	inset: -18%; opacity: .85; filter: blur(46px) saturate(1.25);
 	background:
 		radial-gradient(38% 44% at 14% 22%, color-mix(in srgb, var(--nf-accent) 46%, transparent), transparent 70%),
@@ -12,38 +10,39 @@
 	animation: nf-aurora 32s ease-in-out infinite alternate; will-change: transform;
 }
 
-{ opacity: .55; }
+html[data-nf-bg="aurora"]:not([data-darkmode="true"]) body::before { opacity: .55; }
 
-{ content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+html[data-nf-bg="waves"] body::before, html[data-nf-bg="waves"] body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
 
-{
+html[data-nf-bg="waves"] body::before {
 	top: auto; height: 42vh; inset: auto 0 0 0; background: linear-gradient(180deg, color-mix(in srgb, var(--nf-accent) 26%, transparent), color-mix(in srgb, var(--nf-accent) 6%, transparent));
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 200' preserveAspectRatio='none'%3E%3Cpath d='M0 100C150 40 300 40 450 100S750 160 900 100V200H0z'/%3E%3C/svg%3E");
 	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 200' preserveAspectRatio='none'%3E%3Cpath d='M0 100C150 40 300 40 450 100S750 160 900 100V200H0z'/%3E%3C/svg%3E");
 	-webkit-mask-size: 900px 100%; mask-size: 900px 100%; animation: nf-wave-a 46s linear infinite;
 }
 
-{
+html[data-nf-bg="waves"] body::after {
 	height: 34vh; background: linear-gradient(180deg, rgba(168, 85, 247, .2), rgba(20, 184, 166, .05));
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1300 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110C200 170 450 170 650 110S1100 50 1300 110V200H0z'/%3E%3C/svg%3E");
 	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1300 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110C200 170 450 170 650 110S1100 50 1300 110V200H0z'/%3E%3C/svg%3E");
 	-webkit-mask-size: 1300px 100%; mask-size: 1300px 100%; animation: nf-wave-b 64s linear infinite;
 }
 
-{ animation: none !important; }
+html[data-nf-motion="off"][data-nf-bg="aurora"] body::before, html[data-nf-motion="off"][data-nf-bg="waves"] body::before, html[data-nf-motion="off"][data-nf-bg="waves"] body::after { animation: none !important; }
 
-{ content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none; opacity: .9; filter: blur(46px) saturate(1.25);
+/* ======== фон экрана входа: аврора и волны ======== */
+html[data-nf-login-bg="aurora"] body.nf-blank::before { content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none; opacity: .9; filter: blur(46px) saturate(1.25);
 	background: radial-gradient(38% 44% at 14% 22%, color-mix(in srgb, var(--nf-accent) 46%, transparent), transparent 70%), radial-gradient(34% 42% at 84% 14%, rgba(168, 85, 247, .38), transparent 70%), radial-gradient(42% 46% at 72% 88%, rgba(20, 184, 166, .34), transparent 70%), radial-gradient(30% 36% at 28% 82%, rgba(244, 114, 182, .26), transparent 70%);
 	animation: nf-aurora 32s ease-in-out infinite alternate; }
 
-{ content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+html[data-nf-login-bg="waves"] body.nf-blank::before, html[data-nf-login-bg="waves"] body.nf-blank::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: -1; pointer-events: none; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
 
-{ height: 42vh; background: linear-gradient(180deg, color-mix(in srgb, var(--nf-accent) 30%, transparent), color-mix(in srgb, var(--nf-accent) 6%, transparent));
+html[data-nf-login-bg="waves"] body.nf-blank::before { height: 42vh; background: linear-gradient(180deg, color-mix(in srgb, var(--nf-accent) 30%, transparent), color-mix(in srgb, var(--nf-accent) 6%, transparent));
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 200' preserveAspectRatio='none'%3E%3Cpath d='M0 100C150 40 300 40 450 100S750 160 900 100V200H0z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 200' preserveAspectRatio='none'%3E%3Cpath d='M0 100C150 40 300 40 450 100S750 160 900 100V200H0z'/%3E%3C/svg%3E");
 	-webkit-mask-size: 900px 100%; mask-size: 900px 100%; animation: nf-wave-a 46s linear infinite; }
 
-{ height: 34vh; background: linear-gradient(180deg, rgba(168, 85, 247, .22), rgba(20, 184, 166, .05));
+html[data-nf-login-bg="waves"] body.nf-blank::after { height: 34vh; background: linear-gradient(180deg, rgba(168, 85, 247, .22), rgba(20, 184, 166, .05));
 	-webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1300 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110C200 170 450 170 650 110S1100 50 1300 110V200H0z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1300 200' preserveAspectRatio='none'%3E%3Cpath d='M0 110C200 170 450 170 650 110S1100 50 1300 110V200H0z'/%3E%3C/svg%3E");
 	-webkit-mask-size: 1300px 100%; mask-size: 1300px 100%; animation: nf-wave-b 64s linear infinite; }
 
-{ animation: none !important; }
+html[data-nf-motion="off"][data-nf-login-bg="aurora"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="waves"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="waves"] body.nf-blank::after { animation: none !important; }
