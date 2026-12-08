@@ -55,6 +55,26 @@ if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
   errors.push('cascade.css: background picker must fit inside the personalisation flyout');
 }
 
+const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
+if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
+    !seasonCore.includes("if (login && value === 'off') return '';")) {
+  errors.push('season-core.js: login season must be independent from the theme season');
+}
+if (!js.includes("loginSeason: 'off'") ||
+    !js.includes("data-nf-login-season") ||
+    !js.includes("seg2('loginSeason'") ||
+    !js.includes("'❄️ ' + tr('Зима')") ||
+    !js.includes("'🌸 ' + tr('Весна')") ||
+    !js.includes("'☀️ ' + tr('Лето')") ||
+    !js.includes("'🍂 ' + tr('Осень')")) {
+  errors.push('nightfall.js: independent seasonal login selector or colored season labels are missing');
+}
+for (const season of ['winter', 'spring', 'summer', 'autumn']) {
+  if (!cascade.includes('html[data-nf-login-season="' + season + '"] body.nf-blank > #nf-snow-canvas')) {
+    errors.push('cascade.css: login canvas is not enabled for season ' + season);
+  }
+}
+
 const js = fs.readFileSync(jsPath, 'utf8');
 const loginBackgrounds = ['mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset',
   'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount',
