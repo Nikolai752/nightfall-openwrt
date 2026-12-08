@@ -69,7 +69,8 @@ if (!js.includes("loginSeason: 'off'") ||
     !js.includes("'❄️ ' + tr('Зима')") ||
     !js.includes("'🌸 ' + tr('Весна')") ||
     !js.includes("'☀️ ' + tr('Лето')") ||
-    !js.includes("'🍂 ' + tr('Осень')")) {
+    !js.includes("'🍂 ' + tr('Осень')") ||
+    !js.includes("[ 'loginSeason', 'off' ]")) {
   errors.push('nightfall.js: independent seasonal login selector or colored season labels are missing');
 }
 for (const season of ['winter', 'spring', 'summer', 'autumn']) {
