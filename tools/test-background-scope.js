@@ -36,6 +36,21 @@ for (const file of cssFiles) {
   }
 }
 
+const cascade = fs.readFileSync(path.join(cssRoot, 'cascade.css'), 'utf8');
+const seasonalCanvasRules = [
+  /html\\[data-nf-bg="snow"\\] body:not\\(\\.nf-blank\\) > #nf-snow-canvas/,
+  /html\\[data-nf-bg="leaves"\\] body:not\\(\\.nf-blank\\) > #nf-snow-canvas/,
+  /html\\[data-nf-bg="spring"\\] body:not\\(\\.nf-blank\\) > #nf-snow-canvas/,
+  /html\\[data-nf-bg="summer"\\] body:not\\(\\.nf-blank\\) > #nf-snow-canvas/
+];
+for (const rule of seasonalCanvasRules) {
+  if (!rule.test(cascade)) errors.push('cascade.css: seasonal canvas is not restricted to non-login pages: ' + rule);
+}
+if (!/\\.nf-pop \\{[^}]*box-sizing:\\s*border-box/s.test(cascade) ||
+    !/\\.nf-bg-search \\{[^}]*max-width:\\s*100%/s.test(cascade)) {
+  errors.push('cascade.css: background picker must fit inside the personalisation flyout');
+}
+
 const js = fs.readFileSync(jsPath, 'utf8');
 const loginBackgrounds = ['mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset',
   'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount',
