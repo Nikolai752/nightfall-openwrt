@@ -89,35 +89,6 @@
 			ctx.fillStyle = cloud;
 			ctx.fill();
 		}
-		function drawMobileMountains(ctx) {
-			/* Independent portrait composition: quiet open sky with low layered hills. */
-			var layers = [
-				{ base: .80, amp: .060, freq: 5.2, speed: .055, color: ['rgba(91,126,161,.28)', 'rgba(42,70,105,.48)'] },
-				{ base: .855, amp: .052, freq: 6.4, speed: -.042, color: ['rgba(112,151,185,.38)', 'rgba(48,79,116,.66)'] },
-				{ base: .91, amp: .040, freq: 7.1, speed: .028, color: ['rgba(143,178,207,.48)', 'rgba(53,86,126,.82)'] }
-			];
-			for (var layer = 0; layer < layers.length; layer++) {
-				var item = layers[layer];
-				var step = Math.max(5, w / 90);
-				var gradient = ctx.createLinearGradient(0, h * item.base, 0, h);
-				gradient.addColorStop(0, item.color[0]);
-				gradient.addColorStop(1, item.color[1]);
-				ctx.beginPath();
-				for (var x = -step; x <= w + step; x += step) {
-					var n = x / Math.max(1, w);
-					var drift = phase * item.speed + layer * 1.3;
-					var peaks = Math.abs(Math.sin(n * item.freq + drift));
-					var detail = Math.sin(n * item.freq * 2.1 - drift * .7) * .012;
-					var y = h * (item.base - peaks * item.amp + detail);
-					if (x <= 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-				}
-				ctx.lineTo(w + step, h);
-				ctx.lineTo(-step, h);
-				ctx.closePath();
-				ctx.fillStyle = gradient;
-				ctx.fill();
-			}
-		}
 		function drawClouds(ctx) {
 			/* Clouds occupy the distant sky behind the original foreground mountains. */
 			var drift = (phase * w * .004) % (w * .34);
