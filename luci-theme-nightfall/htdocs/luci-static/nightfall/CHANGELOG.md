@@ -8,6 +8,7 @@
 - [Улучшено] **Персонализация**: отображается выбранный сезонный режим; добавлены цветные значки сезонов.
 - [Тесты] Добавлены регрессионные проверки изоляции сезонных эффектов, каталога и модульной загрузки стилей.
 
+### English
 ## v1.30.17 · Background library and login seasonal effects
 
 - [Added] **Background library**: a catalog of 30 backgrounds with categories, search, favorites, and recently used items.
