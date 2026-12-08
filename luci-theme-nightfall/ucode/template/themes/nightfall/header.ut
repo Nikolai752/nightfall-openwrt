@@ -29,6 +29,8 @@
 		<link rel="stylesheet" href="{{ media }}/backgrounds/grid.css?v=20261208a">
 		<link rel="stylesheet" href="{{ media }}/backgrounds/stars.css?v=20261208a">
 		<link rel="stylesheet" href="{{ media }}/backgrounds/scenes.css?v=20261208a">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/scenes.css?v=20261208a">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/aurora-waves.css?v=20261208a">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v=20261208c">
 		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/mobile.css?v=20261207x" />
 		<link rel="icon" href="{{ media }}/logo_48.png" sizes="48x48">
