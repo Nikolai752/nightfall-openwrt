@@ -28,7 +28,8 @@
 		function ground(x) { return terrain[clamp(Math.floor(x / 8), 0, cols - 1)] || 0; }
 		function add(x, amount) {
 			var at = Math.floor(x / 8);
-			for (var j = -18; j <= 18; j++) { var k = at + j; if (k < 0 || k >= cols) continue; target[k] = Math.min(h * .24, (target[k] || 0) + amount * 1.1 * Math.exp(-(j * j) / 128)); }
+			var accumulationRate = w <= 767 ? .35 : 1;
+			for (var j = -18; j <= 18; j++) { var k = at + j; if (k < 0 || k >= cols) continue; target[k] = Math.min(h * .24, (target[k] || 0) + amount * 1.1 * accumulationRate * Math.exp(-(j * j) / 128)); }
 		}
 		function clear(x, y, radius) {
 			if (!api.settings().interaction || y < h - Math.max(ground(x) + 54, 76)) return false;
@@ -87,7 +88,8 @@
 				ctx.globalAlpha=1;
 				for(var d=0;d<dust.length;d++){var q=dust[d];ctx.globalAlpha=Math.min(1,q.life/26);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
 				ctx.globalAlpha=1;drawGround(ctx,cfg.pile);
-				if(w>520){tree(ctx,w*.035,h-Math.min(ground(w*.035),h*.24)+5,.65,dark);tree(ctx,w*.965,h-Math.min(ground(w*.965),h*.24)+5,.72,dark);tree(ctx,w*.115,h-Math.min(ground(w*.115),h*.24)+5,.42,dark);tree(ctx,w*.885,h-Math.min(ground(w*.885),h*.24)+5,.45,dark);snowman(ctx,w*.075,h-Math.min(ground(w*.075),h*.24)+5,.72);snowman(ctx,w*.925,h-Math.min(ground(w*.925),h*.24)+5,.76);lamp(ctx,w*.16,h-Math.min(ground(w*.16),h*.24)+3,.72,dark);lamp(ctx,w*.84,h-Math.min(ground(w*.84),h*.24)+3,.72,dark);}else snowman(ctx,w*.12,h-Math.min(ground(w*.12),h*.24)+5,.62);
+				/* Static edge decorations stay on desktop; mobile keeps snowfall and ground only. */
+				if(!document.body.classList.contains('nf-blank') && w>767){tree(ctx,w*.035,h-Math.min(ground(w*.035),h*.24)+5,.65,dark);tree(ctx,w*.965,h-Math.min(ground(w*.965),h*.24)+5,.72,dark);tree(ctx,w*.115,h-Math.min(ground(w*.115),h*.24)+5,.42,dark);tree(ctx,w*.885,h-Math.min(ground(w*.885),h*.24)+5,.45,dark);snowman(ctx,w*.075,h-Math.min(ground(w*.075),h*.24)+5,.72);snowman(ctx,w*.925,h-Math.min(ground(w*.925),h*.24)+5,.76);lamp(ctx,w*.16,h-Math.min(ground(w*.16),h*.24)+3,.72,dark);lamp(ctx,w*.84,h-Math.min(ground(w*.84),h*.24)+3,.72,dark);}
 			}
 		};
 	};

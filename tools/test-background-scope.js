@@ -48,14 +48,21 @@ const seasonalCanvasRules = [
   'html[data-nf-bg="underwater"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="stars"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="sunset"] body:not(.nf-blank) > #nf-snow-canvas',
-  'html[data-nf-bg="ocean"] body:not(.nf-blank) > #nf-snow-canvas'
+  'html[data-nf-bg="ocean"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="mountains"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="waves"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="forest"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="space"] body:not(.nf-blank) > #nf-snow-canvas'
 ];
 if (!cascade.includes('#nf-snow-canvas { display: none; }') ||
-    !cascade.includes('display: block; z-index: 2501 !important;')) {
+    !cascade.includes('display: block; z-index: 0 !important;') ||
+    !cascade.includes('body > header { z-index: 800; }') ||
+    !cascade.includes('body > #maincontent, body > footer { position: relative; z-index: 1; }')) {
   errors.push('cascade.css: seasonal canvas default/active display rules are inconsistent');
 }
+const allBackgroundCss = cssFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 for (const rule of seasonalCanvasRules) {
-  if (!cascade.includes(rule)) errors.push('cascade.css: seasonal canvas is not restricted to non-login pages: ' + rule);
+  if (!allBackgroundCss.includes(rule)) errors.push('background CSS: seasonal canvas is not restricted to non-login pages: ' + rule);
 }
 if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
     !cascade.includes('width: calc(100% - 8px) !important;') || !cascade.includes('overflow-x: hidden;')) {
@@ -69,7 +76,8 @@ const seasonLoader = fs.readFileSync(path.join(cssRoot, 'seasons/loader.js'), 'u
 const canvasModules = [
   ['aurora', 'aurora.js'], ['fogmount', 'fogmount.js'], ['rain', 'rain.js'],
   ['underwater', 'underwater.js'], ['stars', 'stars.js'],
-  ['sunset', 'sunset-ocean.js'], ['ocean', 'sunset-ocean.js']
+  ['sunset', 'sunset-ocean.js'], ['ocean', 'sunset-ocean.js'],
+  ['mountains', 'worlds.js'], ['waves', 'worlds.js'], ['forest', 'worlds.js'], ['space', 'worlds.js']
 ];
 for (const [moduleName, fileName] of canvasModules) {
   const modulePath = path.join(cssRoot, 'seasons', fileName);
