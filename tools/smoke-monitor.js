@@ -245,16 +245,16 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
 		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
-		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\\s+/g, '');
+		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
 		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Вентилятор:45%(115/255)'))
 			bad(vn + ': легенда PWM не показывает актуальное значение 45% (115/255): ' + initialFanLegend);
 
 		/* Exercise the dynamic legend at the boundaries and midpoint of the PWM range. */
 		for (const sample of [ { pwm: 0, label: 'Вентилятор:0%(0/255)' }, { pwm: 128, label: 'Вентилятор:50%(128/255)' }, { pwm: 255, label: 'Вентилятор:100%(255/255)' } ]) {
-			fs.writeFileSync(path.join(FAN_HW, 'pwm1'), sample.pwm + '\\n');
+			fs.writeFileSync(path.join(FAN_HW, 'pwm1'), sample.pwm + '\n');
 			await p.evaluate(() => window.__runMonitorTick());
 			await p.waitForTimeout(150);
-			const value = (await p.locator(fanLegendSelector).textContent()).replace(/\\s+/g, '');
+			const value = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
 			if (!value.includes(sample.label)) bad(vn + ': PWM ' + sample.pwm + ' не обновил числовую подпись: ' + value);
 		}
 
