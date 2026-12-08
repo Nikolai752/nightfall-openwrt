@@ -18,16 +18,21 @@
 		function resize(width, height) { w = width; h = height; }
 		function ridgeY(n, layer) {
 			var shift = phase * (layer === 0 ? .10 : layer === 1 ? -.075 : .045);
-			/* Asymmetric triangular ridges keep the silhouette recognisably mountainous. */
-			var frequency = layer === 0 ? 3.35 : layer === 1 ? 4.25 : 5.1;
-			var cycle = ((n * frequency + layer * .29 + shift * .16) % 1 + 1) % 1;
-			var peak = cycle < .39 ? cycle / .39 : (1 - cycle) / .61;
-			var height = .82 + .18 * (.5 + .5 * Math.sin(n * 8.7 + layer * 2.1));
+			/* Restore the original rounded mountain profile from the first version. */
+			var peaks = Math.abs(Math.sin(n * (layer === 0 ? 8.2 : 6.4) + shift + layer * 1.7));
 			var detail = Math.abs(Math.sin(n * 17.5 - shift * 1.8 + layer * 2.4));
-			var base = layer === 0 ? .59 : layer === 1 ? .71 : .82;
-			var amp = layer === 0 ? .235 : layer === 1 ? .175 : .125;
-			return h * (base - peak * height * amp - detail * amp * .10
+			var base = layer === 0 ? .57 : layer === 1 ? .68 : .79;
+			var amp = layer === 0 ? .17 : layer === 1 ? .135 : .105;
+			return h * (base - peaks * amp - detail * amp * .22
 				+ pointer.y * (layer + 1) * .024);
+		}
+		function cloudBankY(n, layer) {
+			var drift = phase * (layer === 0 ? .16 : -.12) + layer * 1.4;
+			return h * (.465 + layer * .065
+				+ Math.sin(n * 5.4 + drift) * .027
+				+ Math.sin(n * 10.8 - drift * .7) * .012
+				+ Math.sin(n * 2.6 + drift * .45) * .018
+				+ pointer.y * (layer + 1) * .012);
 		}
 		return {
 			resize: resize,
@@ -57,6 +62,28 @@
 					ctx.fillRect(cx - w * c.r, cy - h * .06, w * c.r * 2, h * .12);
 				}
 				ctx.globalCompositeOperation = 'source-over';
+				/* Soft, mountain-shaped cloud banks sit behind the original ridges. */
+				var cloudColors = [
+					['rgba(188,214,238,.15)', 'rgba(125,161,199,.045)'],
+					['rgba(174,205,232,.12)', 'rgba(113,151,192,.035)']
+				];
+				for (var cloudLayer = 0; cloudLayer < 2; cloudLayer++) {
+					var cloudStep = Math.max(8, w / 100);
+					var cloudGrad = ctx.createLinearGradient(0, h * .43, 0, h * .68);
+					cloudGrad.addColorStop(0, cloudColors[cloudLayer][0]);
+					cloudGrad.addColorStop(1, cloudColors[cloudLayer][1]);
+					ctx.beginPath();
+					for (var cx = -cloudStep; cx <= w + cloudStep; cx += cloudStep) {
+						var cy = cloudBankY(cx / Math.max(1, w), cloudLayer)
+							+ pointer.x * w * (cloudLayer + 1) * .003;
+						if (cx <= 0) ctx.moveTo(cx, cy); else ctx.lineTo(cx, cy);
+					}
+					ctx.lineTo(w + cloudStep, h * .69);
+					ctx.lineTo(-cloudStep, h * .69);
+					ctx.closePath();
+					ctx.fillStyle = cloudGrad;
+					ctx.fill();
+				}
 				var palettes = [
 					['rgba(111,151,190,.34)', 'rgba(52,86,127,.56)'],
 					['rgba(126,166,199,.40)', 'rgba(61,101,145,.72)'],
