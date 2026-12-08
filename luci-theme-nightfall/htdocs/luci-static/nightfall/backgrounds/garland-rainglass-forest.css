@@ -1,4 +1,4 @@
-/* Nightfall background module: Garland, RainGlass and Forest. Original rules preserved. */
+/* Nightfall background module: garland-rainglass-forest. Selectors and declarations retained from cascade.css. */
 
 /* сезонные фоны: гирлянда (Новый год) и листопад (осень) */
 html[data-nf-bg="garland"] body::before {
