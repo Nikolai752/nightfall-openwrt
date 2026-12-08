@@ -35,7 +35,7 @@
 		probe.parentNode.removeChild(probe);
 		/* iOS Safari can report a zero safe-area inset when viewport-fit is not cover.
 		   Keep the winter snow canvas extending below the visual viewport in that case. */
-		return Math.max(safe, 48);
+		return Math.max(safe, 120);
 	}
 	function resize() {
 		if (!canvas) return;
