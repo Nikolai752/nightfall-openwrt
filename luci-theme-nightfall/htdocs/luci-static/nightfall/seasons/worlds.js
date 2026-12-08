@@ -9,53 +9,61 @@
 	modules.mountains = function (api) {
 		var w = api.width, h = api.height, phase = 0, pointer = { x: 0, y: 0 };
 		var clamp = api.clamp;
-		var ridges = [
-			{ y: .48, amp: .075, speed: .10, alpha: .10, color: '#b8d8ef' },
-			{ y: .59, amp: .060, speed: -.075, alpha: .14, color: '#d3e9f8' },
-			{ y: .70, amp: .045, speed: .055, alpha: .11, color: '#91b9d8' }
-		];
 		var clouds = [];
-		for (var i = 0; i < 7; i++) clouds.push({
-			x: api.random(-.1, 1.1), y: api.random(.16, .43),
-			r: api.random(.045, .105), speed: api.random(.00012, .00028),
-			alpha: api.random(.035, .075)
+		for (var i = 0; i < 6; i++) clouds.push({
+			x: api.random(-.12, 1.08), y: api.random(.13, .36),
+			r: api.random(.07, .15), speed: api.random(.00010, .00022),
+			alpha: api.random(.07, .13)
 		});
 		function resize(width, height) { w = width; h = height; }
+		function ridgeY(n, layer) {
+			var shift = phase * (layer === 0 ? .10 : layer === 1 ? -.075 : .045);
+			var peaks = Math.abs(Math.sin(n * (layer === 0 ? 8.2 : 6.4) + shift + layer * 1.7));
+			var detail = Math.abs(Math.sin(n * 17.5 - shift * 1.8 + layer * 2.4));
+			var base = layer === 0 ? .57 : layer === 1 ? .68 : .79;
+			var amp = layer === 0 ? .17 : layer === 1 ? .135 : .105;
+			return h * (base - peaks * amp - detail * amp * .22
+				+ pointer.y * (layer + 1) * .018);
+		}
 		return {
 			resize: resize,
 			update: function (dt, now, animate, p) {
-				if (animate) phase += dt * .003;
-				pointerOffset(pointer, dt, p, w, h, clamp, .012);
+				if (animate) phase += dt * .0018;
+				pointerOffset(pointer, dt, p, w, h, clamp, .018);
 				if (animate) for (var i = 0; i < clouds.length; i++) {
 					clouds[i].x += clouds[i].speed * dt;
-					if (clouds[i].x > 1.18) clouds[i].x = -.18;
+					if (clouds[i].x > 1.2) clouds[i].x = -.2;
 				}
 			},
 			draw: function (ctx) {
 				ctx.save();
 				ctx.globalCompositeOperation = 'screen';
 				for (var i = 0; i < clouds.length; i++) {
-					var c = clouds[i], x = w * (c.x + pointer.x * .025), y = h * (c.y + pointer.y * .012);
-					var g = ctx.createRadialGradient(x, y, 0, x, y, w * c.r);
-					g.addColorStop(0, 'rgba(220,239,255,' + c.alpha + ')');
-					g.addColorStop(1, 'rgba(220,239,255,0)');
-					ctx.fillStyle = g;
-					ctx.fillRect(x - w * c.r, y - h * .045, w * c.r * 2, h * .09);
+					var c = clouds[i], cx = w * (c.x + pointer.x * .035), cy = h * (c.y + pointer.y * .018);
+					var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * c.r);
+					cg.addColorStop(0, 'rgba(225,241,255,' + c.alpha + ')');
+					cg.addColorStop(1, 'rgba(225,241,255,0)');
+					ctx.fillStyle = cg;
+					ctx.fillRect(cx - w * c.r, cy - h * .06, w * c.r * 2, h * .12);
 				}
-				for (var r = 0; r < ridges.length; r++) {
-					var ridge = ridges[r], base = h * ridge.y, amp = h * ridge.amp;
+				ctx.globalCompositeOperation = 'source-over';
+				var palettes = [
+					['rgba(111,151,190,.34)', 'rgba(52,86,127,.56)'],
+					['rgba(126,166,199,.40)', 'rgba(61,101,145,.72)'],
+					['rgba(154,188,211,.48)', 'rgba(75,112,151,.84)']
+				];
+				for (var layer = 0; layer < 3; layer++) {
+					var step = Math.max(8, w / 100);
+					var grad = ctx.createLinearGradient(0, h * (layer === 0 ? .42 : layer === 1 ? .55 : .67), 0, h);
+					grad.addColorStop(0, palettes[layer][0]);
+					grad.addColorStop(1, palettes[layer][1]);
 					ctx.beginPath();
-					for (var x = 0; x <= w + 16; x += Math.max(20, w / 30)) {
-						var n = x / Math.max(1, w);
-						var y = base - Math.abs(Math.sin(n * 8.5 + phase * ridge.speed * 8 + r * 1.8)) * amp
-							- Math.abs(Math.sin(n * 17 + r)) * amp * .24
-							+ pointer.y * h * .012 * (r + 1);
-						if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					for (var x = -step; x <= w + step; x += step) {
+						var y = ridgeY(x / Math.max(1, w), layer) + pointer.x * w * (layer + 1) * .006;
+						if (x <= 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 					}
-					ctx.strokeStyle = ridge.color;
-					ctx.globalAlpha = ridge.alpha;
-					ctx.lineWidth = 1.2 + r * .5;
-					ctx.stroke();
+					ctx.lineTo(w + step, h); ctx.lineTo(-step, h); ctx.closePath();
+					ctx.fillStyle = grad; ctx.fill();
 				}
 				ctx.restore();
 			}
@@ -66,44 +74,62 @@
 		var w = api.width, h = api.height, phase = 0, px = 0;
 		var clamp = api.clamp;
 		function resize(width, height) { w = width; h = height; }
+		function waveY(n, layer) {
+			var drift = phase * (layer % 2 ? -.52 : .38) + layer * 1.9;
+			var amp = h * (layer === 0 ? .055 : layer === 1 ? .075 : .095);
+			return h * (.55 + layer * .115)
+				+ Math.sin(n * 5.2 + drift) * amp
+				+ Math.sin(n * 10.4 - drift * .55) * amp * .24
+				+ px * h * (.018 + layer * .012);
+		}
 		return {
 			resize: resize,
 			update: function (dt, now, animate, pointer) {
-				if (animate) phase += dt * .012;
+				if (animate) phase += dt * .0019;
 				if (pointer.active && (pointer.type === 'mouse' || pointer.type === 'pen')) {
-					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .018 * dt;
-				} else px *= Math.pow(.99, dt);
+					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .012 * dt;
+				} else px *= Math.pow(.992, dt);
 			},
 			draw: function (ctx) {
 				ctx.save();
-				ctx.globalCompositeOperation = 'screen';
-				for (var layer = 0; layer < 9; layer++) {
-					var base = h * (.43 + layer * .052);
-					var amp = h * (.006 + layer * .0014);
-					var drift = phase * (layer % 2 ? -.7 : .55) + layer * 1.35;
+				var water = ctx.createLinearGradient(0, h * .48, 0, h);
+				water.addColorStop(0, 'rgba(35,111,151,.08)');
+				water.addColorStop(.45, 'rgba(27,100,145,.22)');
+				water.addColorStop(1, 'rgba(13,49,91,.42)');
+				ctx.fillStyle = water;
+				ctx.fillRect(0, h * .48, w, h * .52);
+				var colors = [
+					['rgba(93,190,215,.12)', 'rgba(31,111,157,.10)'],
+					['rgba(62,157,194,.18)', 'rgba(25,92,145,.20)'],
+					['rgba(42,123,169,.24)', 'rgba(16,65,116,.30)']
+				];
+				for (var layer = 0; layer < 3; layer++) {
+					var step = Math.max(8, w / 100);
+					var grad = ctx.createLinearGradient(0, h * (.48 + layer * .12), 0, h);
+					grad.addColorStop(0, colors[layer][0]);
+					grad.addColorStop(1, colors[layer][1]);
 					ctx.beginPath();
-					for (var x = 0; x <= w + 12; x += Math.max(14, w / 42)) {
-						var n = x / Math.max(1, w);
-						var y = base + Math.sin(n * 9 + drift) * amp
-							+ Math.sin(n * 19 - drift * .65) * amp * .28
-							+ px * h * (.006 + layer * .001);
-						if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+					for (var x = -step; x <= w + step; x += step) {
+						var y = waveY(x / Math.max(1, w), layer);
+						if (x <= 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 					}
-					ctx.globalAlpha = .075 + layer * .012;
-					ctx.strokeStyle = layer % 3 === 0 ? '#e5fbff' : '#9de9f7';
-					ctx.lineWidth = .8 + (layer % 3) * .45;
-					ctx.stroke();
+					ctx.lineTo(w + step, h); ctx.lineTo(-step, h); ctx.closePath();
+					ctx.fillStyle = grad; ctx.fill();
 				}
-				var glowX = w * (.5 + px * .18);
-				var glow = ctx.createRadialGradient(glowX, h * .55, 0, glowX, h * .55, Math.max(w, h) * .48);
-				glow.addColorStop(0, 'rgba(151,235,255,.075)');
-				glow.addColorStop(1, 'rgba(151,235,255,0)');
-				ctx.globalAlpha = 1;
-				ctx.fillStyle = glow;
-				ctx.fillRect(0, 0, w, h);
+				ctx.globalCompositeOperation = 'screen';
+				for (var i = 0; i < 3; i++) {
+					var gx = w * (.22 + i * .29) + Math.sin(phase * .7 + i * 2) * w * .035 + px * w * .08;
+					var gy = h * (.66 + i * .075);
+					var radius = Math.max(w, h) * .19;
+					var shine = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius);
+					shine.addColorStop(0, 'rgba(169,236,247,.11)');
+					shine.addColorStop(1, 'rgba(169,236,247,0)');
+					ctx.fillStyle = shine;
+					ctx.fillRect(gx - radius, gy - radius, radius * 2, radius * 2);
+				}
 				ctx.restore();
 			}
-		};
+		}; 
 	};
 
 	modules.forest = function (api) {
