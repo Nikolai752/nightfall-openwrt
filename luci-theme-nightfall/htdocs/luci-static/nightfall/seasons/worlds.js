@@ -29,7 +29,13 @@
 			resize: resize,
 			update: function (dt, now, animate, p) {
 				if (animate) phase += dt * .0018;
-				pointerOffset(pointer, dt, p, w, h, clamp, .032);
+				if (p.active && (p.type === 'mouse' || p.type === 'pen')) {
+					pointer.x += (clamp(p.x / Math.max(1, w) - .5, -.5, .5) - pointer.x) * .075 * dt;
+					pointer.y += (clamp(p.y / Math.max(1, h) - .5, -.5, .5) - pointer.y) * .075 * dt;
+				} else {
+					pointer.x *= Math.pow(.94, dt);
+					pointer.y *= Math.pow(.94, dt);
+				}
 				if (animate) for (var i = 0; i < clouds.length; i++) {
 					clouds[i].x += clouds[i].speed * dt;
 					if (clouds[i].x > 1.2) clouds[i].x = -.2;
@@ -177,8 +183,8 @@
 					p.phase += dt * .012;
 					var dx = p.x - mouseX, dy = p.y - mouseY;
 					var influence = mouseActive ? Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / (Math.max(w, h) * .24)) : 0;
-					p.x += (p.drift + px * .24 + (mouseActive ? dx * influence * .00012 : 0)) * dt;
-					p.y += (-p.speed + (mouseActive ? dy * influence * .00010 : 0)) * dt;
+					p.x += (p.drift + px * .24 + (mouseActive ? dx * influence * .0018 : 0)) * dt;
+					p.y += (-p.speed + (mouseActive ? dy * influence * .0015 : 0)) * dt;
 					if (p.y < -8) { p.y = h + 8; p.x = api.random(0, w); }
 					if (p.x < -8) p.x = w + 8;
 					if (p.x > w + 8) p.x = -8;
@@ -188,7 +194,7 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'screen';
 				for (var ray = 0; ray < 4; ray++) {
-					var x = w * (.18 + ray * .22) + Math.sin(phase * .7 + ray * 1.6) * w * .035 + px * w * .045;
+					var x = w * (.18 + ray * .22) + Math.sin(phase * .7 + ray * 1.6) * w * .035 + px * w * .13;
 					var grad = ctx.createLinearGradient(x, 0, x + w * .17, h * .78);
 					grad.addColorStop(0, 'rgba(191,239,174,0)');
 					grad.addColorStop(.48, 'rgba(191,239,174,.055)');
@@ -205,7 +211,7 @@
 					ctx.fillStyle = '#d9f6b8';
 					ctx.shadowColor = '#b7ef8c';
 					ctx.shadowBlur = 7;
-					ctx.beginPath(); ctx.arc(p.x + px * 12, p.y + py * 9, p.r, 0, Math.PI * 2); ctx.fill();
+					ctx.beginPath(); ctx.arc(p.x + px * 28, p.y + py * 22, p.r, 0, Math.PI * 2); ctx.fill();
 				}
 				ctx.globalAlpha = 1; ctx.shadowBlur = 0;
 				ctx.restore();
@@ -247,8 +253,8 @@
 					[.52, .22, .22, 'rgba(194,104,202,.055)']
 				];
 				for (var i = 0; i < centers.length; i++) {
-					var c = centers[i], x = w * (c[0] + px * .065 + Math.sin(phase + i * 2) * .012);
-					var y = h * (c[1] + py * .045 + Math.cos(phase * .7 + i) * .012);
+					var c = centers[i], x = w * (c[0] + px * .15 + Math.sin(phase + i * 2) * .012);
+					var y = h * (c[1] + py * .11 + Math.cos(phase * .7 + i) * .012);
 					var radius = Math.max(w, h) * c[2];
 					var nebula = ctx.createRadialGradient(x, y, 0, x, y, radius);
 					nebula.addColorStop(0, c[3]); nebula.addColorStop(1, 'rgba(100,100,180,0)');
@@ -258,7 +264,7 @@
 					var p = dust[j], tw = .55 + .45 * Math.sin(p.phase);
 					ctx.globalAlpha = p.alpha * tw;
 					ctx.fillStyle = '#e8eaff';
-					ctx.beginPath(); ctx.arc(p.x + px * 30, p.y + py * 22, p.r, 0, Math.PI * 2); ctx.fill();
+					ctx.beginPath(); ctx.arc(p.x + px * 46, p.y + py * 34, p.r, 0, Math.PI * 2); ctx.fill();
 				}
 				ctx.restore();
 			}
