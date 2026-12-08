@@ -7298,9 +7298,10 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 }
 
 
-/* Keep the Stars canvas behind LuCI panels and navigation. */
+/* Keep the Stars canvas behind LuCI panels and navigation without
+   overriding the desktop fixed sidebar or the mobile sticky header. */
 html[data-nf-bg="stars"] #maincontent { position: relative; z-index: 1; }
-html[data-nf-bg="stars"] header { position: relative; z-index: 5; }
+html[data-nf-bg="stars"] header { z-index: 5; }
 
 /* Nightfall seasonal canvas layers.
    Winter is a foreground effect; the other scenes remain behind LuCI content. */
@@ -7341,7 +7342,7 @@ html[data-nf-bg="summer"] body:not(.nf-blank)::after {
 	background: none !important; background-image: none !important;
 	animation: none !important; opacity: 0 !important;
 }
-body > header { z-index: 1; }
+body > header { z-index: 800; }
 body > #maincontent, body > footer { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
 	html[data-nf-bg="snow"] #nf-snow-canvas,
