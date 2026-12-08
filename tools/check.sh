@@ -66,6 +66,7 @@ sh tools/test-vpn-accounting.sh || err "проверка VPN accounting"
 
 echo "== Application catalog ==\n"
 sh tools/test-app-catalog.sh || err "проверка каталога приложений"
+if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
