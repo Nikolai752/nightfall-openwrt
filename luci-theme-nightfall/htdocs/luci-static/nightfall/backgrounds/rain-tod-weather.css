@@ -1,4 +1,4 @@
-/* Nightfall background module: Rain, Time of Day and Weather. Original rules preserved. */
+/* Nightfall background module: rain-tod-weather. Selectors and declarations retained from cascade.css. */
 
 /* ======== v20261104a: фон входа по времени суток, плавное появление графиков, размеры карточек ======== */
 :root[data-nf-login-bg="tod"][data-nf-tod] body.nf-blank { background: var(--tod-bg, linear-gradient(180deg, #2b3a67, #101828)); }
