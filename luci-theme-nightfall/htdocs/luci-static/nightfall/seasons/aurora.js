@@ -39,7 +39,8 @@
 					pointerY * h * .035 + pointerX * h * .045;
 				ctx.lineTo(x, y);
 			}
-			ctx.lineTo(w, h * .72); ctx.lineTo(0, h * .72); ctx.closePath();
+			/* Extend the translucent ribbon beyond the viewport so its fill never ends in a hard horizontal seam. */
+			ctx.lineTo(w, h + amp * 2.5); ctx.lineTo(0, h + amp * 2.5); ctx.closePath();
 			ctx.fillStyle = grad; ctx.fill();
 			ctx.save(); ctx.globalCompositeOperation = 'screen';
 			ctx.strokeStyle = colors[1]; ctx.globalAlpha = .32; ctx.lineWidth = 1.4;
