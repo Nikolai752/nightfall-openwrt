@@ -74,7 +74,7 @@ if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || er
 
 echo "== Сезонные фоны =="
 for season in snow leaves spring summer; do
-  grep -q "html\\[data-nf-bg=\"$season\"\\] #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas скрыт для сезона $season"
+  grep -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas не изолирован для сезона $season"
 done
 for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
