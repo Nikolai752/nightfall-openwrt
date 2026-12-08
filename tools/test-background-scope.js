@@ -66,13 +66,19 @@ const js = fs.readFileSync(jsPath, 'utf8');
 
 const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
 const seasonLoader = fs.readFileSync(path.join(cssRoot, 'seasons/loader.js'), 'utf8');
-for (const moduleName of ['aurora', 'fogmount', 'rain', 'underwater', 'stars', 'sunset', 'ocean']) {
-  const modulePath = path.join(cssRoot, 'seasons', moduleName + '.js');
+const canvasModules = [
+  ['aurora', 'aurora.js'], ['fogmount', 'fogmount.js'], ['rain', 'rain.js'],
+  ['underwater', 'underwater.js'], ['stars', 'stars.js'],
+  ['sunset', 'sunset-ocean.js'], ['ocean', 'sunset-ocean.js']
+];
+for (const [moduleName, fileName] of canvasModules) {
+  const modulePath = path.join(cssRoot, 'seasons', fileName);
   if (!fs.existsSync(modulePath)) errors.push('seasons: missing Canvas module ' + moduleName);
-  else if (!fs.readFileSync(modulePath, 'utf8').includes('register.' + moduleName)) {
+  else if (!fs.readFileSync(modulePath, 'utf8').includes('modules.' + moduleName) &&
+           !fs.readFileSync(modulePath, 'utf8').includes('register.' + moduleName)) {
     errors.push('seasons: Canvas module is not registered: ' + moduleName);
   }
-  if (!seasonLoader.includes("'seasons/" + moduleName + ".js'")) {
+  if (!seasonLoader.includes("'seasons/" + fileName + "'")) {
     errors.push('seasons/loader.js: Canvas module is not loaded: ' + moduleName);
   }
 }
