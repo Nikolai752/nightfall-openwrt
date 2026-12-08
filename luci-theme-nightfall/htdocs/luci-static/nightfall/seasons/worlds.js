@@ -121,11 +121,9 @@
 			draw: function (ctx) {
 				ctx.save();
 				ctx.globalCompositeOperation = 'source-over';
-				/* Portrait keeps the three layered mountain ridges shown in the approved phone preview.
-				   No cloud blobs and no oversized SVG foreground on narrow screens. */
-				if (w < h * .85) {
-					drawDistantMountains(ctx);
-				} else {
+				/* Portrait uses the original low CSS mountain landscape only.
+				   Keep the middle Canvas ridges disabled on narrow screens. */
+				if (w >= h * .85) {
 					drawClouds(ctx);
 					drawDistantMountains(ctx);
 					drawOriginalFront(ctx);
