@@ -7298,6 +7298,10 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 }
 
 
+/* Keep the Stars canvas behind LuCI panels and navigation. */
+html[data-nf-bg="stars"] #maincontent { position: relative; z-index: 1; }
+html[data-nf-bg="stars"] header { position: relative; z-index: 5; }
+
 /* Nightfall seasonal canvas layers.
    Winter is a foreground effect; the other scenes remain behind LuCI content. */
 /* Seasonal canvas belongs to the theme pages only. The login screen has
