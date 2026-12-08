@@ -17,7 +17,8 @@
 					r:size,depth:rnd(.2,1),
 					phase:rnd(0,6.28),speed:rnd(.004,.014),
 					alpha:rnd(.32,.88),
-					color:roll>.88?'#b9d8ff':(roll>.68?'#d9d4ff':'#f1f6ff'),
+					darkColor:roll>.88?'#b9d8ff':(roll>.68?'#d9d4ff':'#f1f6ff'),
+					lightColor:roll>.88?'#496f9d':(roll>.68?'#68749e':'#42536d'),
 					glow:roll>.91
 				});
 			}
@@ -41,9 +42,11 @@
 					var s=stars[i],tw=.62+.38*(.5+.5*Math.sin(s.phase));
 					var x=s.x+px*30*s.depth,y=s.y+py*22*s.depth;
 					ctx.globalAlpha=s.alpha*tw;
-					ctx.fillStyle=s.color;
+					var lightMode=document.documentElement.getAttribute('data-darkmode')!=='true';
+					var starColor=lightMode?s.lightColor:s.darkColor;
+					ctx.fillStyle=starColor;
 					if(s.glow) {
-						ctx.shadowColor=s.color;
+						ctx.shadowColor=starColor;
 						ctx.shadowBlur=7+5*tw;
 					}
 					ctx.beginPath();
@@ -52,7 +55,7 @@
 					if(s.glow) {
 						ctx.shadowBlur=0;
 						ctx.globalAlpha*=.3;
-						ctx.strokeStyle=s.color;
+						ctx.strokeStyle=starColor;
 						ctx.lineWidth=.55;
 						ctx.beginPath();
 						ctx.moveTo(x-3.5,y);ctx.lineTo(x+3.5,y);
