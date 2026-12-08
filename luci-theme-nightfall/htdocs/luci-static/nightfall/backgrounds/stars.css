@@ -1,10 +1,23 @@
 /* Nightfall background module: stars. A quiet deep-space palette; stars are drawn by Canvas. */
-html[data-nf-bg="stars"] body:not(.nf-blank)::before {
+html[data-darkmode="true"][data-nf-bg="stars"] body:not(.nf-blank)::before {
 	background-image:
 		radial-gradient(ellipse 44% 38% at 17% 23%, rgba(30, 91, 150, .24) 0%, rgba(18, 54, 94, .12) 42%, transparent 100%),
 		radial-gradient(ellipse 38% 34% at 82% 18%, rgba(89, 61, 143, .19) 0%, rgba(53, 42, 105, .09) 48%, transparent 100%),
 		radial-gradient(ellipse 48% 42% at 55% 78%, rgba(20, 91, 111, .14) 0%, rgba(13, 54, 77, .07) 48%, transparent 100%),
 		linear-gradient(180deg, #080f1c 0%, #0b1220 48%, #080e19 100%);
+	background-repeat: no-repeat;
+	background-size: cover;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+
+/* Light Stars: a bright, airy sky with subtle blue/lilac nebulae and dark readable stars. */
+html:not([data-darkmode="true"])[data-nf-bg="stars"] body:not(.nf-blank)::before {
+	background-image:
+		radial-gradient(ellipse 44% 38% at 17% 23%, rgba(104, 164, 220, .22) 0%, rgba(154, 190, 225, .10) 44%, transparent 100%),
+		radial-gradient(ellipse 38% 34% at 82% 18%, rgba(164, 145, 211, .18) 0%, rgba(195, 183, 225, .08) 48%, transparent 100%),
+		radial-gradient(ellipse 48% 42% at 55% 78%, rgba(93, 171, 190, .15) 0%, rgba(166, 207, 220, .07) 48%, transparent 100%),
+		linear-gradient(180deg, #edf4fc 0%, #e8eef8 48%, #f2f5fb 100%);
 	background-repeat: no-repeat;
 	background-size: cover;
 	-webkit-mask-image: none;
