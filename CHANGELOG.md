@@ -1,3 +1,26 @@
+## v1.30.18 · Новые живые фоны и восстановление зимнего оформления
+
+- [Добавлено] **Семь живых Canvas-эффектов**: добавлены динамические фоновые эффекты с анимацией и реакцией на указатель.
+- [Добавлено] **Живые фоны мира**: Mountains, Waves, Forest и Space получили отдельные анимированные Canvas-сцены.
+- [Улучшено] **Общая архитектура Canvas**: новые сцены используют общую инфраструктуру жизненного цикла и отрисовки.
+- [Исправлено] **Зимнее оформление входа**: восстановлены сезонные украшения на экране авторизации — ёлка, снеговик и фонари; обновлён кэш сезонного модуля.
+
+### English
+## v1.30.18 · New live backgrounds and restored winter decorations
+
+- [Added] **Seven live Canvas effects**: new animated background effects with pointer interaction.
+- [Added] **Live world backgrounds**: Mountains, Waves, Forest, and Space now have dedicated animated Canvas scenes.
+- [Improved] **Shared Canvas architecture**: the new scenes use the common lifecycle and rendering infrastructure.
+- [Fixed] **Winter login decorations**: restored seasonal decorations on the login screen, including the tree, snowman, and lanterns; refreshed the seasonal module cache.
+
+### 中文
+## v1.30.18 · 新增动态背景并恢复冬季装饰
+
+- [新增] **七种动态 Canvas 特效**：新增支持动画和指针交互的动态背景效果。
+- [新增] **动态世界背景**：Mountains、Waves、Forest 和 Space 现已拥有独立的动画 Canvas 场景。
+- [改进] **统一 Canvas 架构**：新场景采用共享的生命周期与渲染基础设施。
+- [修复] **登录页面冬季装饰**：恢复登录页面的季节装饰，包括圣诞树、雪人和灯笼，并更新季节模块缓存。
+
 ## v1.30.17 · Библиотека фонов и сезонные эффекты на экране входа
 
 - [Добавлено] **Библиотека фоновых изображений**: каталог из 30 фонов с категориями, поиском, избранным и недавно использованными вариантами.
