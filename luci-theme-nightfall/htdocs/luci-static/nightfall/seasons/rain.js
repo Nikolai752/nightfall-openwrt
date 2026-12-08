@@ -9,16 +9,16 @@
 		var drops = [], beads = [], phase = 0, px = 0, py = 0;
 		function seed(p, initial) {
 			p.x = rnd(-20, w + 20); p.y = initial ? rnd(0, h) : rnd(-50, -8);
-			p.len = rnd(8, 28); p.speed = rnd(5.5, 12); p.drift = rnd(-1.1, .6);
-			p.alpha = rnd(.12, .34); p.width = rnd(.6, 1.25);
+			p.len = rnd(13, 36); p.speed = rnd(7, 14); p.drift = rnd(-1.5, .8);
+			p.alpha = rnd(.28, .58); p.width = rnd(.8, 1.45);
 		}
 		function resize(width, height) {
 			w = width; h = height;
-			var count = clamp(Math.round(w * h / 18000), 34, 105);
+			var count = clamp(Math.round(w * h / 11500), 65, 155);
 			while (drops.length < count) { var p = {}; seed(p, true); drops.push(p); }
 			if (drops.length > count) drops.length = count;
 		}
-		for (var i = 0; i < 72; i++) { var p = {}; seed(p, true); drops.push(p); }
+		for (var i = 0; i < 110; i++) { var p = {}; seed(p, true); drops.push(p); }
 		return {
 			resize: resize,
 			update: function (dt, now, animate, pointer) {
@@ -32,7 +32,7 @@
 					var d = drops[j]; d.x += (d.drift + px * 1.8) * dt; d.y += d.speed * dt;
 					if (d.y > h + 35 || d.x < -35 || d.x > w + 35) seed(d, false);
 				}
-				if (beads.length < 16 && Math.random() < .025 * dt) beads.push({ x: rnd(0,w), y: rnd(0,h), r: rnd(1.5,4), life: rnd(80,150), max: 150 });
+				if (beads.length < 24 && Math.random() < .045 * dt) beads.push({ x: rnd(0,w), y: rnd(0,h), r: rnd(2,5), life: rnd(80,150), max: 150 });
 				for (var b = beads.length - 1; b >= 0; b--) { beads[b].life -= dt; if (beads[b].life <= 0) beads.splice(b,1); }
 			},
 			draw: function (ctx) {
@@ -45,13 +45,13 @@
 					ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.drift * 1.8, d.y + d.len); ctx.stroke();
 				}
 				for (var b = 0; b < beads.length; b++) {
-					var q = beads[b], a = Math.min(1, q.life / 24) * .16;
+					var q = beads[b], a = Math.min(1, q.life / 24) * .32;
 					ctx.globalAlpha = a; ctx.fillStyle = '#e8f7ff'; ctx.shadowColor = '#b7e5ff'; ctx.shadowBlur = 9;
 					ctx.beginPath(); ctx.ellipse(q.x, q.y, q.r * .7, q.r * 1.25, -.25, 0, Math.PI * 2); ctx.fill();
 				}
 				ctx.globalAlpha = 1; ctx.shadowBlur = 0;
 				var sheen = ctx.createLinearGradient(0, h * (.2 + py * .05), w, h);
-				sheen.addColorStop(0, 'rgba(190,225,255,0)'); sheen.addColorStop(.52, 'rgba(190,225,255,.035)'); sheen.addColorStop(1, 'rgba(190,225,255,0)');
+				sheen.addColorStop(0, 'rgba(190,225,255,0)'); sheen.addColorStop(.52, 'rgba(190,225,255,.075)'); sheen.addColorStop(1, 'rgba(190,225,255,0)');
 				ctx.fillStyle = sheen; ctx.fillRect(0, 0, w, h);
 				ctx.restore();
 			}
