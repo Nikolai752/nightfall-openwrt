@@ -10,7 +10,7 @@
 	function load(index) {
 		if (index >= files.length) return;
 		var script = document.createElement('script');
-		script.src = base + files[index] + '?v=20261208r';
+		script.src = base + files[index] + '?v=20261208s';
 		script.async = false;
 		script.onload = function () { load(index + 1); };
 		script.onerror = function () { if (window.console) console.error('Nightfall season module failed:', script.src); load(index + 1); };
