@@ -23,13 +23,13 @@
 			var base = layer === 0 ? .57 : layer === 1 ? .68 : .79;
 			var amp = layer === 0 ? .17 : layer === 1 ? .135 : .105;
 			return h * (base - peaks * amp - detail * amp * .22
-				+ pointer.y * (layer + 1) * .018);
+				+ pointer.y * (layer + 1) * .024);
 		}
 		return {
 			resize: resize,
 			update: function (dt, now, animate, p) {
 				if (animate) phase += dt * .0018;
-				pointerOffset(pointer, dt, p, w, h, clamp, .018);
+				pointerOffset(pointer, dt, p, w, h, clamp, .032);
 				if (animate) for (var i = 0; i < clouds.length; i++) {
 					clouds[i].x += clouds[i].speed * dt;
 					if (clouds[i].x > 1.2) clouds[i].x = -.2;
@@ -39,7 +39,7 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'screen';
 				for (var i = 0; i < clouds.length; i++) {
-					var c = clouds[i], cx = w * (c.x + pointer.x * .035), cy = h * (c.y + pointer.y * .018);
+					var c = clouds[i], cx = w * (c.x + pointer.x * .055), cy = h * (c.y + pointer.y * .026);
 					var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * c.r);
 					cg.addColorStop(0, 'rgba(225,241,255,' + c.alpha + ')');
 					cg.addColorStop(1, 'rgba(225,241,255,0)');
@@ -59,7 +59,7 @@
 					grad.addColorStop(1, palettes[layer][1]);
 					ctx.beginPath();
 					for (var x = -step; x <= w + step; x += step) {
-						var y = ridgeY(x / Math.max(1, w), layer) + pointer.x * w * (layer + 1) * .006;
+						var y = ridgeY(x / Math.max(1, w), layer) + pointer.x * w * (layer + 1) * .009;
 						if (x <= 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
 					}
 					ctx.lineTo(w + step, h); ctx.lineTo(-step, h); ctx.closePath();
