@@ -151,10 +151,9 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'source-over';
 				drawClouds(ctx);
-				/* Portrait has its own restrained composition, independent of desktop layers. */
-				if (w < h * .85) {
-					drawMobileMountains(ctx);
-				} else {
+				/* Portrait: keep the existing low CSS mountain landscape only.
+				   Do not paint an extra Canvas ridge in the middle of the phone screen. */
+				if (w >= h * .85) {
 					drawClouds(ctx);
 					drawDistantMountains(ctx);
 					drawOriginalFront(ctx);
