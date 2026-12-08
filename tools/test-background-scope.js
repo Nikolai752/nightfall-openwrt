@@ -65,6 +65,7 @@ if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
 if (!js.includes("loginSeason: 'off'") ||
     !js.includes("data-nf-login-season") ||
     !js.includes("seg2('loginSeason'") ||
+    !js.includes("], true)).concat(seg2('loginSeason'") ||
     !js.includes("'❄️ ' + tr('Зима')") ||
     !js.includes("'🌸 ' + tr('Весна')") ||
     !js.includes("'☀️ ' + tr('Лето')") ||
