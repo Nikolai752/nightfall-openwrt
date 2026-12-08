@@ -36,7 +36,15 @@ const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') return run('nightfall-stats', args);
+	if (n === 'nightfall-stats') {
+		const raw = run('nightfall-stats', args);
+		try {
+			const data = JSON.parse(raw);
+			/* Keep the temperature series deterministic in this browser fixture. */
+			data.temps = [ [ 'cpu-thermal', 52000 ] ];
+			return JSON.stringify(data);
+		} catch (e) { return raw; }
+	}
 	if (n === 'nightfall-telegram-route') {
 		if (args[0] === 'inspect') return JSON.stringify({ ok: true, steer: { found: true, version: '2.1.4' }, outputs: [
 			{ id: 'steer:zm_vpn2', label: 'zm_vpn2 · group · wg2', table: 304, mark: '0x00500000', device: 'wg2', ready: true },
@@ -236,8 +244,32 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst CHARTS_SRC = ' + JSON.stringify(CHARTS_SRC) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
-		const fanLegendVisible = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
-		if (!fanLegendVisible) bad(vn + ': в легенде графика нет серии Вентилятор, %');
+		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
+		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\\s+/g, '');
+		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Вентилятор:45%(115/255)'))
+			bad(vn + ': легенда PWM не показывает актуальное значение 45% (115/255): ' + initialFanLegend);
+
+		/* Exercise the dynamic legend at the boundaries and midpoint of the PWM range. */
+		for (const sample of [ { pwm: 0, label: 'Вентилятор:0%(0/255)' }, { pwm: 128, label: 'Вентилятор:50%(128/255)' }, { pwm: 255, label: 'Вентилятор:100%(255/255)' } ]) {
+			fs.writeFileSync(path.join(FAN_HW, 'pwm1'), sample.pwm + '\\n');
+			await p.evaluate(() => window.__runMonitorTick());
+			await p.waitForTimeout(150);
+			const value = (await p.locator(fanLegendSelector).textContent()).replace(/\\s+/g, '');
+			if (!value.includes(sample.label)) bad(vn + ': PWM ' + sample.pwm + ' не обновил числовую подпись: ' + value);
+		}
+
+		/* The fan series must not replace or hide CPU, memory, or temperature. */
+		const otherSeries = await p.evaluate(() => {
+			const plot = document.querySelector('.nfm-chart .nfm-plot');
+			return [ 'cpu', 'mem', 'temp' ].map(key => {
+				const legend = Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).find(el => el.querySelector('.c-' + key));
+				const line = plot && plot.querySelector('.nfm-line.c-' + key);
+				return { key, legendVisible: !!legend && !legend.hidden, linePresent: !!line, lineData: !!line && !!line.getAttribute('d') };
+			});
+		});
+		for (const item of otherSeries)
+			if (!item.legendVisible || !item.linePresent || !item.lineData)
+				bad(vn + ': серия ' + item.key + ' затронута добавлением PWM: ' + JSON.stringify(item));
 		const fanModeUI = await p.evaluate(() => {
 			const select = document.querySelector('select[aria-label="Источник данных вентилятора"]');
 			const pwm = document.querySelector('input[aria-label="Путь к файлу PWM"]');
@@ -260,7 +292,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		if (fanCardCount) bad(vn + ': лишняя карточка вентилятора вместо серии графика');
 		fs.rmSync(path.join(FAN_HW, 'pwm1'), { force: true });
 		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
-		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => !x.hidden && x.textContent.includes('Вентилятор, %')));
+		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => x.querySelector('.c-fan') && !x.hidden));
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
 		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
 		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
