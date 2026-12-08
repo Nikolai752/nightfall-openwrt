@@ -18,11 +18,15 @@
 		function resize(width, height) { w = width; h = height; }
 		function ridgeY(n, layer) {
 			var shift = phase * (layer === 0 ? .10 : layer === 1 ? -.075 : .045);
-			var peaks = Math.abs(Math.sin(n * (layer === 0 ? 8.2 : 6.4) + shift + layer * 1.7));
+			/* Asymmetric triangular ridges keep the silhouette recognisably mountainous. */
+			var frequency = layer === 0 ? 3.35 : layer === 1 ? 4.25 : 5.1;
+			var cycle = ((n * frequency + layer * .29 + shift * .16) % 1 + 1) % 1;
+			var peak = cycle < .39 ? cycle / .39 : (1 - cycle) / .61;
+			var height = .82 + .18 * (.5 + .5 * Math.sin(n * 8.7 + layer * 2.1));
 			var detail = Math.abs(Math.sin(n * 17.5 - shift * 1.8 + layer * 2.4));
-			var base = layer === 0 ? .57 : layer === 1 ? .68 : .79;
-			var amp = layer === 0 ? .17 : layer === 1 ? .135 : .105;
-			return h * (base - peaks * amp - detail * amp * .22
+			var base = layer === 0 ? .59 : layer === 1 ? .71 : .82;
+			var amp = layer === 0 ? .235 : layer === 1 ? .175 : .125;
+			return h * (base - peak * height * amp - detail * amp * .10
 				+ pointer.y * (layer + 1) * .024);
 		}
 		return {
