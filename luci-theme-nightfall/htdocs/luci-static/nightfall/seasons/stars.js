@@ -65,12 +65,13 @@
 						var x1=p1.x+px*42,y1=p1.y+py*30,x2=p2.x+px*42,y2=p2.y+py*30;
 						ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
 					}
-					ctx.strokeStyle='#b9d5ff';ctx.globalAlpha=.27;ctx.lineWidth=1;ctx.stroke();
+					ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='#8fc5ff';ctx.shadowBlur=10;ctx.strokeStyle='#9dcaff';ctx.globalAlpha=.78;ctx.lineWidth=1.65;ctx.stroke();ctx.restore();
 					for(var n=0;n<fig.points.length;n++){
 						var star=fig.points[n],tw=.82+.18*(.5+.5*Math.sin(star.phase));
 						var sx=star.x+px*42,sy=star.y+py*30;
-						ctx.globalAlpha=.24;ctx.fillStyle='#a9ceff';ctx.beginPath();ctx.arc(sx,sy,5.2,0,Math.PI*2);ctx.fill();
-						ctx.globalAlpha=.82*tw;ctx.fillStyle='#f3f8ff';ctx.beginPath();ctx.arc(sx,sy,1.8+tw*.65,0,Math.PI*2);ctx.fill();
+						ctx.save();ctx.globalAlpha=.48;ctx.fillStyle='#8fc5ff';ctx.shadowColor='#78baff';ctx.shadowBlur=13;ctx.beginPath();ctx.arc(sx,sy,8,0,Math.PI*2);ctx.fill();ctx.restore();
+						ctx.globalAlpha=.98*tw;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(sx,sy,2.8+tw*.75,0,Math.PI*2);ctx.fill();
+						ctx.save();ctx.globalAlpha=.72*tw;ctx.strokeStyle='#d9edff';ctx.shadowColor='#ffffff';ctx.shadowBlur=7;ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(sx-5,sy);ctx.lineTo(sx+5,sy);ctx.moveTo(sx,sy-5);ctx.lineTo(sx,sy+5);ctx.stroke();ctx.restore();
 					}
 				}
 				ctx.restore();
