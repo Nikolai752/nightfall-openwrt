@@ -7309,7 +7309,7 @@ html[data-nf-bg="stars"] header { z-index: 5; }
    its own loginBg and must never inherit the selected theme season. */
 #nf-snow-canvas { display: none; }
 html[data-nf-bg="snow"] body:not(.nf-blank) > #nf-snow-canvas {
-	display: block; z-index: 0 !important; pointer-events: none;
+	display: block; z-index: 2501 !important; pointer-events: none;
 }
 html[data-nf-bg="leaves"] body:not(.nf-blank) > #nf-snow-canvas,
 html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas,
