@@ -1,6 +1,6 @@
 /* Nightfall background module: dots. Selectors and declarations retained from cascade.css. */
 
-html[data-nf-bg="dots"] body:not(.nf-blank):not(.nf-blank)::before {
+html[data-nf-bg="dots"] body:not(.nf-blank)::before {
 	background-image: radial-gradient(circle, color-mix(in srgb, var(--nf-text) 20%, transparent) 1px, transparent 1.7px);
 	background-size: calc(22px * var(--nf-bgs, 1)) calc(22px * var(--nf-bgs, 1));
 	-webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 78%); mask-image: linear-gradient(160deg, #000 0%, transparent 78%);
