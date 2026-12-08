@@ -6009,6 +6009,8 @@ return view.extend({
 
 			const fan = pickFan(d.fans);
 			fanLegend.hidden = !fan;
+			if (fan && fanLegend.lastChild)
+				fanLegend.lastChild.nodeValue = ' ' + _('Вентилятор') + ': ' + nf0.format(fan.percent) + '% (' + nf0.format(fan.pwm) + '/' + nf0.format(fan.max) + ')';
 
 			const tp = S.temps;
 			if (tp.main != null) {
