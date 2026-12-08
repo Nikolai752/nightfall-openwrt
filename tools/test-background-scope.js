@@ -41,7 +41,9 @@ const seasonalCanvasRules = [
   'html[data-nf-bg="snow"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="leaves"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas',
-  'html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas'
+  'html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="aurora"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="fogmount"] body:not(.nf-blank) > #nf-snow-canvas'
 ];
 if (!cascade.includes('#nf-snow-canvas { display: none; }') ||
     !cascade.includes('display: block; z-index: 2501 !important;')) {
@@ -58,6 +60,20 @@ if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
 const js = fs.readFileSync(jsPath, 'utf8');
 
 const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
+const seasonLoader = fs.readFileSync(path.join(cssRoot, 'seasons/loader.js'), 'utf8');
+for (const moduleName of ['aurora', 'fogmount']) {
+  const modulePath = path.join(cssRoot, 'seasons', moduleName + '.js');
+  if (!fs.existsSync(modulePath)) errors.push('seasons: missing Canvas module ' + moduleName);
+  else if (!fs.readFileSync(modulePath, 'utf8').includes('register.' + moduleName)) {
+    errors.push('seasons: Canvas module is not registered: ' + moduleName);
+  }
+  if (!seasonLoader.includes("'seasons/" + moduleName + ".js'")) {
+    errors.push('seasons/loader.js: Canvas module is not loaded: ' + moduleName);
+  }
+}
+if (seasonLoader.indexOf("'seasons/fogmount.js'") > seasonLoader.indexOf("'season-core.js'")) {
+  errors.push('seasons/loader.js: Canvas modules must load before the shared lifecycle');
+}
 if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
     !seasonCore.includes("if (login && value === 'off') return '';")) {
   errors.push('season-core.js: login season must be independent from the theme season');
