@@ -1,0 +1,94 @@
+/* Nightfall background module: Rain, Time of Day and Weather. Original rules preserved. */
+
+/* ======== v20261104a: фон входа по времени суток, плавное появление графиков, размеры карточек ======== */
+:root[data-nf-login-bg="tod"][data-nf-tod] body.nf-blank { background: var(--tod-bg, linear-gradient(180deg, #2b3a67, #101828)); }
+
+html[data-nf-login-bg="tod"][data-nf-tod="dawn"] body.nf-blank { --tod-bg: linear-gradient(180deg, #ffd6a5 0%, #ffb3c1 38%, #9ec5ff 100%); --tod-glow: #fff3b0; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="day"] body.nf-blank { --tod-bg: linear-gradient(180deg, #5ab2ff 0%, #9bd4ff 55%, #e2f3ff 100%); --tod-glow: #fff7c2; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="dusk"] body.nf-blank { --tod-bg: linear-gradient(180deg, #3a2a6a 0%, #c2507c 52%, #ffb36b 100%); --tod-glow: #ffd8a8; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank { --tod-bg: radial-gradient(900px 600px at 80% 12%, #2d3b78 0%, transparent 60%), linear-gradient(180deg, #0b1230 0%, #131a3f 60%, #1b2350 100%); --tod-glow: #dfe6ff; }
+
+html[data-nf-login-bg="tod"] body.nf-blank::before { content: ""; position: fixed; z-index: -1; pointer-events: none; width: 220px; height: 220px; left: auto; right: 12%; top: 9%; border-radius: 50%;
+	background: radial-gradient(circle, var(--tod-glow, #fff) 0 28%, transparent 70%); opacity: .75; filter: blur(2px); animation: nf-tod-float 24s ease-in-out infinite alternate; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank::before { width: 90px; height: 90px; background: radial-gradient(circle at 35% 35%, #fff 0 55%, #cdd6ff 70%, transparent 72%); opacity: .9; filter: none; box-shadow: 0 0 60px 18px rgba(200, 212, 255, .35); }
+
+html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .8;
+	background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 33% 68%, #fff, transparent), radial-gradient(1px 1px at 55% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 71% 46%, #fff, transparent), radial-gradient(1px 1px at 88% 78%, #fff, transparent), radial-gradient(1px 1px at 22% 88%, #fff, transparent), radial-gradient(1.5px 1.5px at 94% 30%, #fff, transparent);
+	animation: nf-tod-twinkle 6s ease-in-out infinite alternate; }
+
+html[data-nf-motion="off"][data-nf-login-bg="tod"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="tod"] body.nf-blank::after { animation: none !important; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock span { color: #10243f; text-shadow: none; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock span { color: #3a2340; text-shadow: none; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock span, html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock span { opacity: .75; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock span { color: #eef1ff; }
+
+html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock span { opacity: .75; }
+
+html[data-nf-login-bg="tod"] body.nf-blank .modal.login label.cbi-value-title, html[data-nf-login-bg="tod"] body.nf-blank .modal.login .nf-row label { color: var(--nf-text); opacity: .88; }
+
+/* ---- фоны экрана входа: дождь, закат, своё фото ---- */
+html[data-nf-login-bg="rain"] body.nf-blank { background: linear-gradient(180deg, #2b3548 0%, #151b28 100%); }
+
+html[data-nf-login-bg="rain"] body.nf-blank::before { content: ""; position: fixed; inset: -20% 0 0 0; z-index: -1; pointer-events: none; opacity: .55;
+	background: repeating-linear-gradient(104deg, transparent 0 22px, rgba(190, 215, 255, .5) 22px 23px, transparent 23px 47px), repeating-linear-gradient(104deg, transparent 0 61px, rgba(190, 215, 255, .35) 61px 62px, transparent 62px 97px);
+	background-size: 160px 220px, 240px 340px; animation: nf-rain 0.8s linear infinite; }
+
+html[data-nf-login-bg="rain"] body.nf-blank::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(900px 400px at 50% 110%, rgba(120, 150, 210, .28), transparent 70%); }
+
+html[data-nf-login-bg="rain"] .nf-lock, html[data-nf-login-bg="rain"] .nf-lock span { color: #e8efff; }
+
+html[data-nf-bg="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="storm"] body::before {
+	--s: color-mix(in srgb, #9fb8e8 70%, var(--nf-accent));
+	background-image: radial-gradient(1px 22px at 20px 30px, var(--s), transparent), radial-gradient(1px 28px at 70px 90px, var(--s), transparent), radial-gradient(1px 18px at 120px 10px, var(--s), transparent), radial-gradient(1px 26px at 160px 130px, var(--s), transparent), radial-gradient(1px 20px at 40px 150px, var(--s), transparent);
+	background-size: 180px 170px; opacity: .55; transform: rotate(8deg) scale(1.2); transform-origin: center; animation: nf-rain .9s linear infinite; will-change: background-position;
+}
+
+html[data-nf-bg="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; --s: color-mix(in srgb, #9fb8e8 55%, var(--nf-accent)); opacity: .35;
+	background-image: radial-gradient(1px 30px at 50px 60px, var(--s), transparent), radial-gradient(1px 24px at 130px 20px, var(--s), transparent), radial-gradient(1px 34px at 100px 110px, var(--s), transparent);
+	background-size: 150px 140px; transform: rotate(8deg) scale(1.2); animation: nf-rain 1.3s linear infinite;
+}
+
+/* время суток */
+html[data-nf-bg="tod"] body::before, html[data-nf-bg="weather"] body::before { transition: opacity 1s; }
+
+html[data-nf-bg="tod"] body::before { inset: 0; opacity: .75; }
+
+html[data-nf-bg="tod"][data-nf-tod="dawn"] body::before { background: linear-gradient(180deg, rgba(255, 183, 120, .55), rgba(255, 140, 170, .3) 55%, transparent); }
+
+html[data-nf-bg="tod"][data-nf-tod="day"] body::before { background: linear-gradient(180deg, rgba(110, 180, 255, .4), rgba(180, 220, 255, .14) 55%, transparent); }
+
+html[data-nf-bg="tod"][data-nf-tod="dusk"] body::before { background: linear-gradient(180deg, rgba(255, 130, 90, .5), rgba(160, 90, 200, .32) 55%, transparent); }
+
+html[data-nf-bg="tod"][data-nf-tod="night"] body::before { background: linear-gradient(180deg, rgba(20, 30, 90, .6), rgba(60, 40, 120, .25) 60%, transparent); }
+
+html[data-nf-bg="tod"]:not([data-darkmode="true"]) body::before { opacity: .55; }
+
+/* погода: цвет неба + осадки поверх */
+html[data-nf-bg="weather"] body::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .7; }
+
+html[data-nf-bg="weather"][data-nf-wx="sun"] body::after { background: radial-gradient(60% 50% at 85% 0%, rgba(255, 200, 80, .5), transparent 70%), linear-gradient(180deg, rgba(110, 180, 255, .25), transparent 60%); }
+
+html[data-nf-bg="weather"][data-nf-wx="clear"] body::after { background: linear-gradient(180deg, rgba(20, 30, 90, .55), rgba(60, 40, 120, .2) 60%, transparent); }
+
+html[data-nf-bg="weather"][data-nf-wx="cloud"] body::after { background: linear-gradient(180deg, rgba(140, 150, 170, .45), rgba(140, 150, 170, .12) 60%, transparent); }
+
+html[data-nf-bg="weather"][data-nf-wx="fog"] body::after { background: linear-gradient(180deg, rgba(200, 205, 215, .5), rgba(200, 205, 215, .25)); }
+
+html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { z-index: -1; }
+
+html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { z-index: -1; }
+
+html[data-nf-bg="weather"][data-nf-wx="storm"] body { animation: nf-flash 7s ease-in-out infinite; }
+
+html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { background-color: rgba(90, 105, 135, .22); }
+
+html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { background-color: rgba(170, 190, 220, .16); }
