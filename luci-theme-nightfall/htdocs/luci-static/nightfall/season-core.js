@@ -26,24 +26,28 @@
 			interaction: root.getAttribute('data-nf-snow-interaction') !== 'off'
 		};
 	}
-	function mobileSafeAreaBottom() {
-		if (!window.matchMedia || !window.matchMedia('(max-width: 767px)').matches || !document.body) return 0;
+	function mobileSnowExtension() {
+		if (!window.matchMedia || !window.matchMedia('(max-width: 767px)').matches || seasonName() !== 'winter' || !document.body) return 0;
 		var probe = document.createElement('div');
 		probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom, 0px)';
 		document.body.appendChild(probe);
-		var value = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
+		var safe = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
 		probe.parentNode.removeChild(probe);
-		return value;
+		/* iOS Safari can report a zero safe-area inset when viewport-fit is not cover.
+		   Keep the winter snow canvas extending below the visual viewport in that case. */
+		return Math.max(safe, 48);
 	}
 	function resize() {
 		if (!canvas) return;
 		width = Math.max(1, window.innerWidth || 1);
-		height = Math.max(1, window.innerHeight || 1) + mobileSafeAreaBottom();
+		var extension = mobileSnowExtension();
+		height = Math.max(1, window.innerHeight || 1) + extension;
 		dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 		canvas.width = Math.round(width * dpr);
 		canvas.height = Math.round(height * dpr);
 		canvas.style.width = width + 'px';
 		canvas.style.height = height + 'px';
+		canvas.style.bottom = extension ? (-extension) + 'px' : '0px';
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		if (active && active.resize) active.resize(width, height, dpr);
 	}
