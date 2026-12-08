@@ -71,24 +71,34 @@
 	};
 
 	modules.waves = function (api) {
-		var w = api.width, h = api.height, phase = 0, px = 0;
+		var w = api.width, h = api.height, phase = 0, px = 0, mx = .5, my = .65, mouseActive = false;
 		var clamp = api.clamp;
 		function resize(width, height) { w = width; h = height; }
 		function waveY(n, layer) {
 			var drift = phase * (layer % 2 ? -.52 : .38) + layer * 1.9;
 			var amp = h * (layer === 0 ? .055 : layer === 1 ? .075 : .095);
+			var local = Math.exp(-Math.pow((n - mx) * 3.4, 2));
 			return h * (.55 + layer * .115)
 				+ Math.sin(n * 5.2 + drift) * amp
 				+ Math.sin(n * 10.4 - drift * .55) * amp * .24
-				+ px * h * (.018 + layer * .012);
+				+ px * h * (.026 + layer * .016)
+				+ (mouseActive ? local * Math.sin(phase * 2.8 + layer * 1.4) * h * (.012 + layer * .006) : 0);
 		}
 		return {
 			resize: resize,
 			update: function (dt, now, animate, pointer) {
 				if (animate) phase += dt * .0019;
 				if (pointer.active && (pointer.type === 'mouse' || pointer.type === 'pen')) {
-					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .012 * dt;
-				} else px *= Math.pow(.992, dt);
+					mouseActive = true;
+					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .009 * dt;
+					mx += (clamp(pointer.x / Math.max(1, w), 0, 1) - mx) * .018 * dt;
+					my += (clamp(pointer.y / Math.max(1, h), 0, 1) - my) * .018 * dt;
+				} else {
+					mouseActive = false;
+					px *= Math.pow(.994, dt);
+					mx += (.5 - mx) * .001 * dt;
+					my += (.65 - my) * .001 * dt;
+				}
 			},
 			draw: function (ctx) {
 				ctx.save();
@@ -123,7 +133,7 @@
 				}
 				ctx.globalCompositeOperation = 'screen';
 				for (var i = 0; i < 3; i++) {
-					var gx = w * (.22 + i * .29) + Math.sin(phase * .7 + i * 2) * w * .035 + px * w * .08;
+					var gx = w * (.22 + i * .29) + Math.sin(phase * .7 + i * 2) * w * .035 + px * w * .12 + (mouseActive ? (mx - .5) * w * .045 : 0);
 					var gy = h * (.66 + i * .075);
 					var radius = Math.max(w, h) * .19;
 					var shine = ctx.createRadialGradient(gx, gy, 0, gx, gy, radius);
@@ -138,7 +148,7 @@
 	};
 
 	modules.forest = function (api) {
-		var w = api.width, h = api.height, phase = 0, px = 0, py = 0;
+		var w = api.width, h = api.height, phase = 0, px = 0, py = 0, mouseX = 0, mouseY = 0, mouseActive = false;
 		var clamp = api.clamp, particles = [];
 		function resize(width, height) {
 			w = width; h = height;
@@ -158,14 +168,17 @@
 				if (!animate) return;
 				phase += dt * .004;
 				if (pointer.active && (pointer.type === 'mouse' || pointer.type === 'pen')) {
-					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .012 * dt;
-					py += (clamp(pointer.y / Math.max(1, h) - .5, -.5, .5) - py) * .012 * dt;
-				} else { px *= Math.pow(.994, dt); py *= Math.pow(.994, dt); }
+					mouseActive = true; mouseX = pointer.x; mouseY = pointer.y;
+					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .009 * dt;
+					py += (clamp(pointer.y / Math.max(1, h) - .5, -.5, .5) - py) * .009 * dt;
+				} else { mouseActive = false; px *= Math.pow(.996, dt); py *= Math.pow(.996, dt); }
 				for (var i = 0; i < particles.length; i++) {
 					var p = particles[i];
 					p.phase += dt * .012;
-					p.x += (p.drift + px * .18) * dt;
-					p.y -= p.speed * dt;
+					var dx = p.x - mouseX, dy = p.y - mouseY;
+					var influence = mouseActive ? Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / (Math.max(w, h) * .24)) : 0;
+					p.x += (p.drift + px * .24 + (mouseActive ? dx * influence * .00012 : 0)) * dt;
+					p.y += (-p.speed + (mouseActive ? dy * influence * .00010 : 0)) * dt;
 					if (p.y < -8) { p.y = h + 8; p.x = api.random(0, w); }
 					if (p.x < -8) p.x = w + 8;
 					if (p.x > w + 8) p.x = -8;
@@ -175,7 +188,7 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'screen';
 				for (var ray = 0; ray < 4; ray++) {
-					var x = w * (.18 + ray * .22) + Math.sin(phase * .7 + ray * 1.6) * w * .035 + px * w * .025;
+					var x = w * (.18 + ray * .22) + Math.sin(phase * .7 + ray * 1.6) * w * .035 + px * w * .045;
 					var grad = ctx.createLinearGradient(x, 0, x + w * .17, h * .78);
 					grad.addColorStop(0, 'rgba(191,239,174,0)');
 					grad.addColorStop(.48, 'rgba(191,239,174,.055)');
@@ -220,8 +233,8 @@
 				if (!animate) return;
 				phase += dt * .0025;
 				if (pointer.active && (pointer.type === 'mouse' || pointer.type === 'pen')) {
-					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .01 * dt;
-					py += (clamp(pointer.y / Math.max(1, h) - .5, -.5, .5) - py) * .01 * dt;
+					px += (clamp(pointer.x / Math.max(1, w) - .5, -.5, .5) - px) * .014 * dt;
+					py += (clamp(pointer.y / Math.max(1, h) - .5, -.5, .5) - py) * .014 * dt;
 				} else { px *= Math.pow(.995, dt); py *= Math.pow(.995, dt); }
 				for (var i = 0; i < dust.length; i++) dust[i].phase += dust[i].speed * dt;
 			},
@@ -234,8 +247,8 @@
 					[.52, .22, .22, 'rgba(194,104,202,.055)']
 				];
 				for (var i = 0; i < centers.length; i++) {
-					var c = centers[i], x = w * (c[0] + px * .035 + Math.sin(phase + i * 2) * .012);
-					var y = h * (c[1] + py * .025 + Math.cos(phase * .7 + i) * .012);
+					var c = centers[i], x = w * (c[0] + px * .065 + Math.sin(phase + i * 2) * .012);
+					var y = h * (c[1] + py * .045 + Math.cos(phase * .7 + i) * .012);
 					var radius = Math.max(w, h) * c[2];
 					var nebula = ctx.createRadialGradient(x, y, 0, x, y, radius);
 					nebula.addColorStop(0, c[3]); nebula.addColorStop(1, 'rgba(100,100,180,0)');
@@ -245,7 +258,7 @@
 					var p = dust[j], tw = .55 + .45 * Math.sin(p.phase);
 					ctx.globalAlpha = p.alpha * tw;
 					ctx.fillStyle = '#e8eaff';
-					ctx.beginPath(); ctx.arc(p.x + px * 18, p.y + py * 12, p.r, 0, Math.PI * 2); ctx.fill();
+					ctx.beginPath(); ctx.arc(p.x + px * 30, p.y + py * 22, p.r, 0, Math.PI * 2); ctx.fill();
 				}
 				ctx.restore();
 			}
