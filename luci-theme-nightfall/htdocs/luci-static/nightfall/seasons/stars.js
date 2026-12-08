@@ -8,11 +8,11 @@
 		var w=api.width,h=api.height,rnd=api.random,clamp=api.clamp,stars=[],px=0,py=0;
 		/* Normalized star maps: Ursa Major, Cassiopeia, Orion, Cygnus and Lyra. */
 		var patterns=[
-			{name:'Ursa Major',box:[.10,.15,.29,.34],points:[[0,.55],[.23,.38],[.43,.48],[.63,.18],[.79,.10],[.88,.42],[.67,.66]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,2]]},
-			{name:'Cassiopeia',box:[.66,.10,.24,.25],points:[[0,.38],[.24,.68],[.49,.18],[.73,.63],[1,.30]],edges:[[0,1],[1,2],[2,3],[3,4]]},
-			{name:'Orion',box:[.38,.43,.24,.36],points:[[.12,.10],[.78,.08],[.38,.38],[.50,.40],[.63,.42],[.25,.78],[.78,.82]],edges:[[0,2],[2,3],[3,4],[4,1],[2,5],[4,6]]},
-			{name:'Cygnus',box:[.68,.46,.23,.34],points:[[.50,0],[.50,.28],[.12,.50],[.88,.50],[.50,.72],[.50,1]],edges:[[0,1],[1,2],[1,3],[1,4],[4,5]]},
-			{name:'Lyra',box:[.12,.57,.17,.22],points:[[.50,0],[.15,.42],[.85,.42],[.50,.70],[.50,1]],edges:[[0,1],[0,2],[1,3],[2,3],[3,4]]}
+			{name:'Ursa Major',box:[.08,.14,.15,.20],points:[[0,.55],[.23,.38],[.43,.48],[.63,.18],[.79,.10],[.88,.42],[.67,.66]],edges:[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,2]]},
+			{name:'Cassiopeia',box:[.78,.10,.13,.16],points:[[0,.38],[.24,.68],[.49,.18],[.73,.63],[1,.30]],edges:[[0,1],[1,2],[2,3],[3,4]]},
+			{name:'Orion',box:[.42,.70,.14,.20],points:[[.12,.10],[.78,.08],[.38,.38],[.50,.40],[.63,.42],[.25,.78],[.78,.82]],edges:[[0,2],[2,3],[3,4],[4,1],[2,5],[4,6]]},
+			{name:'Cygnus',box:[.82,.64,.12,.21],points:[[.50,0],[.50,.28],[.12,.50],[.88,.50],[.50,.72],[.50,1]],edges:[[0,1],[1,2],[1,3],[1,4],[4,5]]},
+			{name:'Lyra',box:[.18,.68,.09,.15],points:[[.50,0],[.15,.42],[.85,.42],[.50,.70],[.50,1]],edges:[[0,1],[0,2],[1,3],[2,3],[3,4]]}
 		];
 		var figures=[];
 		function layoutFigures(){
@@ -65,13 +65,13 @@
 						var x1=p1.x+px*42,y1=p1.y+py*30,x2=p2.x+px*42,y2=p2.y+py*30;
 						ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
 					}
-					ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='#78bfff';ctx.shadowBlur=16;ctx.strokeStyle='#c5e3ff';ctx.globalAlpha=.96;ctx.lineWidth=2.6;ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#f0f8ff';ctx.globalAlpha=.72;ctx.lineWidth=1.05;ctx.stroke();ctx.restore();
+					ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='#78bfff';ctx.shadowBlur=7;ctx.strokeStyle='#b9dcff';ctx.globalAlpha=.72;ctx.lineWidth=1.15;ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#e7f4ff';ctx.globalAlpha=.58;ctx.lineWidth=.65;ctx.stroke();ctx.restore();
 					for(var n=0;n<fig.points.length;n++){
 						var star=fig.points[n],tw=.82+.18*(.5+.5*Math.sin(star.phase));
 						var sx=star.x+px*42,sy=star.y+py*30;
-						ctx.save();ctx.globalAlpha=.72;ctx.fillStyle='#73baff';ctx.shadowColor='#65b5ff';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(sx,sy,11,0,Math.PI*2);ctx.fill();ctx.restore();
-						ctx.globalAlpha=1;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(sx,sy,3.8+tw,0,Math.PI*2);ctx.fill();
-						ctx.save();ctx.globalAlpha=.9*tw;ctx.strokeStyle='#ffffff';ctx.shadowColor='#ffffff';ctx.shadowBlur=10;ctx.lineWidth=1.25;ctx.beginPath();ctx.moveTo(sx-7,sy);ctx.lineTo(sx+7,sy);ctx.moveTo(sx,sy-7);ctx.lineTo(sx,sy+7);ctx.stroke();ctx.restore();
+						ctx.save();ctx.globalAlpha=.38;ctx.fillStyle='#80bfff';ctx.shadowColor='#65b5ff';ctx.shadowBlur=9;ctx.beginPath();ctx.arc(sx,sy,5.5,0,Math.PI*2);ctx.fill();ctx.restore();
+						ctx.globalAlpha=.94*tw;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(sx,sy,2.1+tw*.35,0,Math.PI*2);ctx.fill();
+						ctx.save();ctx.globalAlpha=.48*tw;ctx.strokeStyle='#e8f5ff';ctx.shadowColor='#ffffff';ctx.shadowBlur=4;ctx.lineWidth=.65;ctx.beginPath();ctx.moveTo(sx-3.5,sy);ctx.lineTo(sx+3.5,sy);ctx.moveTo(sx,sy-3.5);ctx.lineTo(sx,sy+3.5);ctx.stroke();ctx.restore();
 					}
 				}
 				ctx.restore();
