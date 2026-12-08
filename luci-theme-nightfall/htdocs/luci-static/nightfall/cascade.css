@@ -7311,6 +7311,15 @@ html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas,
 html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas {
 	display: block; z-index: 0 !important; pointer-events: none;
 }
+/* The same seasonal renderer is reused on the login screen, but only when
+   a separate login season has been selected. */
+html[data-nf-login-season="winter"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="spring"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="summer"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="autumn"] body.nf-blank > #nf-snow-canvas {
+	display: block !important; z-index: 0 !important; pointer-events: none;
+}
+
 html[data-nf-bg="snow"] body:not(.nf-blank)::before,
 html[data-nf-bg="snow"] body:not(.nf-blank)::after {
 	background-image: none !important; animation: none !important;
