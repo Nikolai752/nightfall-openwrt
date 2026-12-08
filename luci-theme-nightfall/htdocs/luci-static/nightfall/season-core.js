@@ -12,9 +12,7 @@
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var random = function (a, b) { return a + Math.random() * (b - a); };
 	function seasonName() {
-		var login = document.body && document.body.classList.contains('nf-blank');
-		var value = login ? (root.getAttribute('data-nf-login-season') || 'off') : (root.getAttribute('data-nf-bg') || '');
-		if (login && value === 'off') return '';
+		var value = root.getAttribute('data-nf-bg') || '';
 		return value === 'snow' ? 'winter' : value === 'leaves' ? 'autumn' : value;
 	}
 	function motionAllowed() { return !reduced && root.getAttribute('data-nf-motion') !== 'off' && !document.hidden; }
