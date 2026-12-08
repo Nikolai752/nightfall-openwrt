@@ -12,7 +12,9 @@
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var random = function (a, b) { return a + Math.random() * (b - a); };
 	function seasonName() {
-		var value = root.getAttribute('data-nf-bg') || '';
+		var login = document.body && document.body.classList.contains('nf-blank');
+		var value = login ? (root.getAttribute('data-nf-login-season') || 'off') : (root.getAttribute('data-nf-bg') || '');
+		if (login && value === 'off') return '';
 		return value === 'snow' ? 'winter' : value === 'leaves' ? 'autumn' : value;
 	}
 	function motionAllowed() { return !reduced && root.getAttribute('data-nf-motion') !== 'off' && !document.hidden; }
@@ -41,7 +43,7 @@
 		canvas = document.createElement('canvas');
 		canvas.id = 'nf-snow-canvas';
 		canvas.setAttribute('aria-hidden', 'true');
-		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1';
+		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
 		document.body.appendChild(canvas);
 		ctx = canvas.getContext('2d', { alpha: true });
 		if (ctx) resize();
