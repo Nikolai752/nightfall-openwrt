@@ -43,7 +43,12 @@ const seasonalCanvasRules = [
   'html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="aurora"] body:not(.nf-blank) > #nf-snow-canvas',
-  'html[data-nf-bg="fogmount"] body:not(.nf-blank) > #nf-snow-canvas'
+  'html[data-nf-bg="fogmount"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="rain"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="underwater"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="stars"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="sunset"] body:not(.nf-blank) > #nf-snow-canvas',
+  'html[data-nf-bg="ocean"] body:not(.nf-blank) > #nf-snow-canvas'
 ];
 if (!cascade.includes('#nf-snow-canvas { display: none; }') ||
     !cascade.includes('display: block; z-index: 2501 !important;')) {
@@ -61,7 +66,7 @@ const js = fs.readFileSync(jsPath, 'utf8');
 
 const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
 const seasonLoader = fs.readFileSync(path.join(cssRoot, 'seasons/loader.js'), 'utf8');
-for (const moduleName of ['aurora', 'fogmount']) {
+for (const moduleName of ['aurora', 'fogmount', 'rain', 'underwater', 'stars', 'sunset', 'ocean']) {
   const modulePath = path.join(cssRoot, 'seasons', moduleName + '.js');
   if (!fs.existsSync(modulePath)) errors.push('seasons: missing Canvas module ' + moduleName);
   else if (!fs.readFileSync(modulePath, 'utf8').includes('register.' + moduleName)) {
@@ -71,7 +76,7 @@ for (const moduleName of ['aurora', 'fogmount']) {
     errors.push('seasons/loader.js: Canvas module is not loaded: ' + moduleName);
   }
 }
-if (seasonLoader.indexOf("'seasons/fogmount.js'") > seasonLoader.indexOf("'season-core.js'")) {
+if (seasonLoader.indexOf("'seasons/sunset-ocean.js'") > seasonLoader.indexOf("'season-core.js'")) {
   errors.push('seasons/loader.js: Canvas modules must load before the shared lifecycle');
 }
 if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
