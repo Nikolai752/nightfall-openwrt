@@ -55,7 +55,9 @@ const seasonalCanvasRules = [
   'html[data-nf-bg="space"] body:not(.nf-blank) > #nf-snow-canvas'
 ];
 if (!cascade.includes('#nf-snow-canvas { display: none; }') ||
-    !cascade.includes('display: block; z-index: 2501 !important;')) {
+    !cascade.includes('display: block; z-index: 0 !important;') ||
+    !cascade.includes('body > header { z-index: 1; }') ||
+    !cascade.includes('body > #maincontent, body > footer { position: relative; z-index: 1; }')) {
   errors.push('cascade.css: seasonal canvas default/active display rules are inconsistent');
 }
 const allBackgroundCss = cssFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
