@@ -51,7 +51,7 @@ for (const rule of seasonalCanvasRules) {
   if (!cascade.includes(rule)) errors.push('cascade.css: seasonal canvas is not restricted to non-login pages: ' + rule);
 }
 if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
-    !cascade.includes('.nf-bg-search { display: block; width: 100%; min-width: 0; max-width: 100%; }')) {
+    !cascade.includes('width: calc(100% - 8px) !important;') || !cascade.includes('overflow-x: hidden;')) {
   errors.push('cascade.css: background picker must fit inside the personalisation flyout');
 }
 
