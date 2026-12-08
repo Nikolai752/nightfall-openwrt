@@ -22,6 +22,30 @@
 			return h * (base - peaks * amp - detail * amp * .22
 				+ pointer.y * (layer + 1) * .024);
 		}
+		/* Original foreground mountain silhouette from backgrounds/scenes.css (1600x300 SVG).
+		   Keep the existing live ridges behind it; this crisp profile is the front range. */
+		var originalFrontPoints = "0,300 0,220 10,225 20,228 30,228 40,227 50,224 60,219 70,213 80,208 90,208 100,208 110,213 120,223 130,231 140,237 150,241 160,243 170,244 180,243 190,240 200,235 210,237 220,238 230,238 240,235 250,231 260,224 270,216 280,205 290,193 300,179 310,164 320,148 330,137 340,137 350,139 360,141 370,142 380,141 390,139 400,135 410,134 420,141 430,146 440,150 450,156 460,166 470,175 480,182 490,188 500,191 510,193 520,193 530,192 540,189 550,184 560,179 570,184 580,198 590,211 600,222 610,233 620,241 630,248 640,252 650,254 660,255 670,253 680,249 690,244 700,243 710,243 720,242 730,239 740,234 750,227 760,218 770,208 780,196 790,183 800,180 810,177 820,177 830,181 840,184 850,185 860,185 870,183 880,179 890,173 900,165 910,156 920,144 930,132 940,119 950,127 960,134 970,140 980,144 990,147 1000,149 1010,149 1020,150 1030,159 1040,168 1050,176 1060,183 1070,195 1080,208 1090,220 1100,230 1110,238 1120,244 1130,248 1140,249 1150,249 1160,246 1170,242 1180,236 1190,232 1200,232 1210,231 1220,228 1230,224 1240,218 1250,214 1260,217 1270,219 1280,219 1290,217 1300,215 1310,213 1320,216 1330,218 1340,218 1350,217 1360,214 1370,208 1380,201 1390,191 1400,180 1410,166 1420,152 1430,137 1440,127 1450,119 1460,109 1470,99 1480,103 1490,116 1500,129 1510,140 1520,150 1530,159 1540,166 1550,172 1560,181 1570,193 1580,204 1590,213 1600,220 1600,300";
+		var originalFront = originalFrontPoints.split(" ").map(function (point) {
+			var pair = point.split(",");
+			return [Number(pair[0]) / 1600, Number(pair[1]) / 300];
+		});
+		function drawOriginalFront(ctx) {
+			var ridgeHeight = h * .50, ridgeBase = h * .50;
+			var offset = pointer.x * w * .014 + Math.sin(phase * .22) * w * .002;
+			var grad = ctx.createLinearGradient(0, ridgeBase, 0, h);
+			grad.addColorStop(0, 'rgba(151,187,218,.54)');
+			grad.addColorStop(.42, 'rgba(91,133,174,.68)');
+			grad.addColorStop(1, 'rgba(34,66,108,.86)');
+			ctx.beginPath();
+			for (var i = 0; i < originalFront.length; i++) {
+				var px = originalFront[i][0] * w + offset;
+				var py = ridgeBase + originalFront[i][1] * ridgeHeight;
+				if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+			}
+			ctx.closePath();
+			ctx.fillStyle = grad;
+			ctx.fill();
+		}
 		function cloudBankY(n, layer) {
 			var drift = phase * (layer === 0 ? .16 : -.12) + layer * 1.4;
 			return h * (.385 + layer * .045
@@ -86,6 +110,7 @@
 					ctx.lineTo(w + step, h); ctx.lineTo(-step, h); ctx.closePath();
 					ctx.fillStyle = grad; ctx.fill();
 				}
+				drawOriginalFront(ctx);
 				ctx.restore();
 			}
 		};
