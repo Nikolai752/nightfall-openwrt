@@ -5,12 +5,73 @@
 	'use strict';
 	var register = window.NFSeasonModules = window.NFSeasonModules || {};
 	register.winter = function (api) {
-		var flakes = [], dust = [], terrain = [], target = [], cols = 0, w = api.width, h = api.height, spawn = 0, windTime = 0, touchLastX = -1, touchLastY = -1;
+		var flakes = [], dust = [], terrain = [], target = [], cols = 0, w = api.width, h = api.height, spawn = 0, windTime = 0, touchLastX = -1, touchLastY = -1, foregroundCanvas = null, foregroundCtx = null, foregroundDpr = 1;
 		var rnd = api.random, clamp = api.clamp;
 		function resize(width, height) {
 			var old = terrain, oldCols = cols; w = width; h = height;
-			cols = Math.ceil(w / 8) + 1; terrain = new Array(cols); target = new Array(cols);
+			cols = Math.ceil(w / 8) + 1; terrain = new Array(cols); target = new Array(cols); resizeForeground();
 			for (var i = 0; i < cols; i++) terrain[i] = target[i] = oldCols ? (old[clamp(Math.round(i * oldCols / cols), 0, oldCols - 1)] || 0) : 0;
+		}
+		function ensureForeground() {
+			if (foregroundCanvas || !window.document || !document.body) return;
+			foregroundCanvas = document.createElement('canvas');
+			foregroundCanvas.id = 'nf-winter-snow-foreground';
+			foregroundCanvas.setAttribute('aria-hidden', 'true');
+			foregroundCanvas.style.cssText = 'position:fixed;left:0;right:0;bottom:0;width:100%;height:100%;pointer-events:none;z-index:2600';
+			document.body.appendChild(foregroundCanvas);
+			foregroundCtx = foregroundCanvas.getContext('2d', { alpha: true });
+			resizeForeground();
+		}
+		function resizeForeground() {
+			if (!foregroundCanvas || !foregroundCtx) return;
+			foregroundDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+			foregroundCanvas.width = Math.round(w * foregroundDpr);
+			foregroundCanvas.height = Math.round(h * foregroundDpr);
+			foregroundCanvas.style.width = w + 'px';
+			foregroundCanvas.style.height = h + 'px';
+			foregroundCtx.setTransform(foregroundDpr, 0, 0, foregroundDpr, 0, 0);
+		}
+		function drawForegroundSnow(dark, pile) {
+			ensureForeground();
+			if (!foregroundCtx) return;
+			var ctx = foregroundCtx, band = Math.min(112, Math.max(76, h * .12));
+			ctx.clearRect(0, 0, w, h);
+			ctx.save();
+			ctx.beginPath(); ctx.rect(0, h - band, w, band); ctx.clip();
+			var grad = ctx.createLinearGradient(0, h - band, 0, h);
+			grad.addColorStop(0, 'rgba(249,253,255,.98)');
+			grad.addColorStop(.28, 'rgba(237,247,255,.99)');
+			grad.addColorStop(.72, 'rgba(211,231,250,.99)');
+			grad.addColorStop(1, 'rgba(177,207,239,.99)');
+			var base = Math.max(18, h * .022), max = Math.min(band - 5, h * .24 * pile / 200);
+			ctx.beginPath(); ctx.moveTo(0, h);
+			for (var i = 0; i < cols; i++) {
+				var accumulated = Math.min(max, terrain[i] || 0);
+				var wave = Math.sin(i * .19) * 2.2 + Math.sin(i * .071 + 1.3) * 3.2;
+				var y = h - Math.max(base, base + accumulated * .72 + wave);
+				ctx.lineTo(i * 8, y);
+			}
+			ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+			ctx.beginPath();
+			for (var j = 0; j < cols; j++) {
+				var acc = Math.min(max, terrain[j] || 0);
+				var edge = h - Math.max(base, base + acc * .72 + Math.sin(j * .19) * 2.2 + Math.sin(j * .071 + 1.3) * 3.2);
+				if (j === 0) ctx.moveTo(0, edge); else ctx.lineTo(j * 8, edge);
+			}
+			ctx.strokeStyle = 'rgba(255,255,255,.98)'; ctx.lineWidth = 2.4;
+			ctx.shadowColor = 'rgba(110,153,196,.34)'; ctx.shadowBlur = 9; ctx.stroke();
+			ctx.shadowBlur = 0; ctx.restore();
+			/* Fine ice glints make the foreground snow read as a continuous soft drift. */
+			ctx.save(); ctx.globalAlpha = dark ? .42 : .3; ctx.fillStyle = '#fff';
+			for (var k = 0; k < Math.floor(w / 38); k++) {
+				var sx = (k * 73.7 + 19) % w, sy = h - 8 - (k % 4) * 5;
+				ctx.beginPath(); ctx.arc(sx, sy, k % 5 === 0 ? 1.3 : .7, 0, Math.PI * 2); ctx.fill();
+			}
+			ctx.restore();
+		}
+		function removeForeground() {
+			if (foregroundCanvas && foregroundCanvas.parentNode) foregroundCanvas.parentNode.removeChild(foregroundCanvas);
+			foregroundCanvas = foregroundCtx = null;
 		}
 		function seed(f, initial) {
 			var depth = f.depth || (.22 + Math.random() * .78);
@@ -215,9 +276,10 @@
 				for(var i=0;i<flakes.length;i++){var f=flakes[i],pulse=f.twinkle ? .88+.12*Math.sin(f.tw*f.twinkle) : 1;ctx.globalAlpha=f.alpha*pulse;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(f.x,f.y,f.r*(.82+f.depth*.18),f.r*(1.12+f.depth*.28),-.12,0,Math.PI*2);ctx.fill();if(f.depth>.68){ctx.globalAlpha=f.alpha*.22;ctx.beginPath();ctx.arc(f.x,f.y,f.r*2.35,0,Math.PI*2);ctx.fill();}}
 				ctx.globalAlpha=1;
 				for(var d=0;d<dust.length;d++){var q=dust[d];ctx.globalAlpha=Math.min(1,q.life/26);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
-				ctx.globalAlpha=1;drawGround(ctx,cfg.pile);
+				ctx.globalAlpha=1;drawGround(ctx,cfg.pile);drawForegroundSnow(dark,cfg.pile);
 				if(w>520){tree(ctx,w*.035,h-Math.min(ground(w*.035),h*.24)+5,.65,dark);tree(ctx,w*.965,h-Math.min(ground(w*.965),h*.24)+5,.72,dark);tree(ctx,w*.115,h-Math.min(ground(w*.115),h*.24)+5,.42,dark);tree(ctx,w*.885,h-Math.min(ground(w*.885),h*.24)+5,.45,dark);snowman(ctx,w*.075,h-Math.min(ground(w*.075),h*.24)+5,.72);snowman(ctx,w*.925,h-Math.min(ground(w*.925),h*.24)+5,.76);lamp(ctx,w*.16,h-Math.min(ground(w*.16),h*.24)+3,.72,dark);lamp(ctx,w*.84,h-Math.min(ground(w*.84),h*.24)+3,.72,dark);}else snowman(ctx,w*.12,h-Math.min(ground(w*.12),h*.24)+5,.62);
-			}
+			},
+			destroy: function () { removeForeground(); }
 		};
 	};
 })(window);
