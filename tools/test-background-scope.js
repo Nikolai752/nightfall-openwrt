@@ -62,6 +62,16 @@ if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
   errors.push('cascade.css: background picker must fit inside the personalisation flyout');
 }
 
+const starsModule = fs.readFileSync(path.join(cssRoot, 'seasons/stars.js'), 'utf8');
+if (/\\brnd\\(\\s*\\)/.test(starsModule)) {
+  errors.push('seasons/stars.js: random() must receive explicit bounds from season-core');
+}
+if (!starsModule.includes('modules.stars = function (api)') ||
+    !starsModule.includes('figures.push({points:pts,edges:def.edges})') ||
+    !starsModule.includes('ctx.lineTo(x2,y2)')) {
+  errors.push('seasons/stars.js: constellation module or line rendering is incomplete');
+}
+
 const js = fs.readFileSync(jsPath, 'utf8');
 
 const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
