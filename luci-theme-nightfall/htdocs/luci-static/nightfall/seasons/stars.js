@@ -23,7 +23,7 @@
 				var pts=[];
 				for(var j=0;j<def.points.length;j++){
 					var q=def.points[j];
-					pts.push({x:bx+q[0]*bw+(rnd()-.5)*unit*.009,y:by+q[1]*bh+(rnd()-.5)*unit*.009,phase:rnd(0,6.28),speed:rnd(.004,.012)});
+					pts.push({x:bx+q[0]*bw+(rnd(0,1)-.5)*unit*.009,y:by+q[1]*bh+(rnd(0,1)-.5)*unit*.009,phase:rnd(0,6.28),speed:rnd(.004,.012)});
 				}
 				figures.push({points:pts,edges:def.edges});
 			}
