@@ -19,24 +19,24 @@
 	<head>
 		<meta charset="utf-8">
 		<title>{{ striptags(`${boardinfo.hostname ?? '?'}${dispatched?.title ? ` | ${_(dispatched.title)}` : ''}`) }}</title>
-		<script src="{{ media }}/nightfall.js?v=20261208o"></script>
-		<script src="{{ media }}/seasons/loader.js?v=20261208o" defer></script>
-		<script src="{{ media }}/nightfall-empty.js?v=20261208o" defer></script>
+		<script src="{{ media }}/nightfall.js?v=20261208p"></script>
+		<script src="{{ media }}/seasons/loader.js?v=20261208p" defer></script>
+		<script src="{{ media }}/nightfall-empty.js?v=20261208p" defer></script>
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 		<meta name="darkreader-lock">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/flat.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/dots.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/grid.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/stars.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/scenes.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/aurora-waves.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/mesh-drift-neon.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/sunset-ocean.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/rain-tod-weather.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/garland-rainglass-forest.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/backgrounds/fogmount-underwater-live.css?v=20261208o">
-		<link rel="stylesheet" href="{{ media }}/cascade.css?v=20261208o">
-		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/mobile.css?v=20261208o" />
+		<link rel="stylesheet" href="{{ media }}/backgrounds/flat.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/dots.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/grid.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/stars.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/scenes.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/aurora-waves.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/mesh-drift-neon.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/sunset-ocean.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/rain-tod-weather.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/garland-rainglass-forest.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/fogmount-underwater-live.css?v=20261208p">
+		<link rel="stylesheet" href="{{ media }}/cascade.css?v=20261208p">
+		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/mobile.css?v=20261208p" />
 		<link rel="icon" href="{{ media }}/logo_48.png" sizes="48x48">
 		<link rel="icon" href="{{ media }}/logo.svg" sizes="any">
 		<link rel="manifest" href="{{ media }}/manifest.json">
