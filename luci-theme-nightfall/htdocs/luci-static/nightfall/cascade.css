@@ -5182,25 +5182,8 @@ html[data-nf-ov-block="off"] .nf-block { display: none !important; }
 .nf-blk-log .bad { color: var(--nf-bad, #ff6b6b); }
 .nf-blk-log .ok { color: var(--nf-ok, #3ecf8e); }
 .nf-blk-log i { color: var(--nf-text-dim); font-style: normal; }
-
-/* ======== v20261104a: фон входа по времени суток, плавное появление графиков, размеры карточек ======== */
-:root[data-nf-login-bg="tod"][data-nf-tod] body.nf-blank { background: var(--tod-bg, linear-gradient(180deg, #2b3a67, #101828)); }
-html[data-nf-login-bg="tod"][data-nf-tod="dawn"] body.nf-blank { --tod-bg: linear-gradient(180deg, #ffd6a5 0%, #ffb3c1 38%, #9ec5ff 100%); --tod-glow: #fff3b0; }
-html[data-nf-login-bg="tod"][data-nf-tod="day"] body.nf-blank { --tod-bg: linear-gradient(180deg, #5ab2ff 0%, #9bd4ff 55%, #e2f3ff 100%); --tod-glow: #fff7c2; }
-html[data-nf-login-bg="tod"][data-nf-tod="dusk"] body.nf-blank { --tod-bg: linear-gradient(180deg, #3a2a6a 0%, #c2507c 52%, #ffb36b 100%); --tod-glow: #ffd8a8; }
-html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank { --tod-bg: radial-gradient(900px 600px at 80% 12%, #2d3b78 0%, transparent 60%), linear-gradient(180deg, #0b1230 0%, #131a3f 60%, #1b2350 100%); --tod-glow: #dfe6ff; }
-html[data-nf-login-bg="tod"] body.nf-blank::before { content: ""; position: fixed; z-index: -1; pointer-events: none; width: 220px; height: 220px; left: auto; right: 12%; top: 9%; border-radius: 50%;
-	background: radial-gradient(circle, var(--tod-glow, #fff) 0 28%, transparent 70%); opacity: .75; filter: blur(2px); animation: nf-tod-float 24s ease-in-out infinite alternate; }
-html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank::before { width: 90px; height: 90px; background: radial-gradient(circle at 35% 35%, #fff 0 55%, #cdd6ff 70%, transparent 72%); opacity: .9; filter: none; box-shadow: 0 0 60px 18px rgba(200, 212, 255, .35); }
-html[data-nf-login-bg="tod"][data-nf-tod="night"] body.nf-blank::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .8;
-	background-image: radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 33% 68%, #fff, transparent), radial-gradient(1px 1px at 55% 14%, #fff, transparent), radial-gradient(1.5px 1.5px at 71% 46%, #fff, transparent), radial-gradient(1px 1px at 88% 78%, #fff, transparent), radial-gradient(1px 1px at 22% 88%, #fff, transparent), radial-gradient(1.5px 1.5px at 94% 30%, #fff, transparent);
-	animation: nf-tod-twinkle 6s ease-in-out infinite alternate; }
 @keyframes nf-tod-float { from { transform: translate(0, 0); } to { transform: translate(-6vw, 4vh); } }
 @keyframes nf-tod-twinkle { from { opacity: .45; } to { opacity: .9; } }
-html[data-nf-motion="off"][data-nf-login-bg="tod"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="tod"] body.nf-blank::after { animation: none !important; }
-html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock span { color: #10243f; text-shadow: none; }
-html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock span { color: #3a2340; text-shadow: none; }
-html[data-nf-login-bg="tod"][data-nf-tod="day"] .nf-lock span, html[data-nf-login-bg="tod"][data-nf-tod="dawn"] .nf-lock span { opacity: .75; }
 
 /* графики и столбцы плавно «вырастают» при первом показе */
 @keyframes nf-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -5230,8 +5213,6 @@ html[data-nf-style="glass"] .modal.login .cbi-section, html[data-nf-style="glass
 @media (min-width: 900px) { html[data-nf-ov-wide="on"] #view:has(> .cbi-section.fade-in) { grid-template-columns: minmax(0, 1fr); } }
 
 html[data-nf-logo="custom"] body.nf-blank .modal.login::before { background: var(--nf-logo) center / contain no-repeat; border-radius: 0; box-shadow: none; width: 88px; height: 88px; margin-left: -44px; top: 20px; }
-html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock, html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock span { color: #eef1ff; }
-html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock span { opacity: .75; }
 .nf-sel { max-width: 58%; height: 30px; padding: 0 8px; border-radius: 6px; font: inherit; font-size: calc(13px * var(--nf-fsz, 1)); }
 .nf-logo-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 2px; }
 .nf-stats[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
@@ -5241,7 +5222,6 @@ html[data-nf-login-bg="tod"][data-nf-tod="night"] .nf-lock span { opacity: .75; 
 .nf-st b { font-variant-numeric: tabular-nums; }
 .nf-st-speed b { letter-spacing: -.2px; }
 .nf-st span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[data-nf-login-bg="tod"] body.nf-blank .modal.login label.cbi-value-title, html[data-nf-login-bg="tod"] body.nf-blank .modal.login .nf-row label { color: var(--nf-text); opacity: .88; }
 /* без привязки к классу из JS: LuCI пересобирает строки каждые 5 секунд, и пока скрипт не успел их пометить, таблица «прыгала» */
 #view .table:has(.nf-nw, .td[data-title*="MAC"], .td[data-title*="IPv4"]) .td, #view .table:has(.nf-nw, .td[data-title*="MAC"], .td[data-title*="IPv4"]) .th { overflow-wrap: normal !important; white-space: nowrap; }
 #view .table:has(.nf-nw, .td[data-title*="MAC"], .td[data-title*="IPv4"]) .td:first-child { width: auto; }
@@ -5350,15 +5330,7 @@ html[data-nf-style="mac"] .nf-seg button[aria-pressed="true"] { background: var(
 :root[data-nf-gpal="mono"] { --nf-g-down: var(--nf-text); --nf-g-up: var(--nf-text-dim); --nf-g-3: color-mix(in srgb, var(--nf-text) 45%, transparent); --nf-g-4: color-mix(in srgb, var(--nf-text) 28%, transparent);  --nf-g-temp: color-mix(in srgb, var(--nf-text) 60%, transparent);}
 :root[data-nf-gpal="warm"] { --nf-g-down: #f97316; --nf-g-up: #eab308; --nf-g-3: #ef4444; --nf-g-4: #ec4899;  --nf-g-temp: #f59e0b;}
 :root[data-nf-gpal="cool"] { --nf-g-down: #06b6d4; --nf-g-up: #6366f1; --nf-g-3: #14b8a6; --nf-g-4: #8b5cf6;  --nf-g-temp: #0ea5e9;}
-
-/* ---- фоны экрана входа: дождь, закат, своё фото ---- */
-html[data-nf-login-bg="rain"] body.nf-blank { background: linear-gradient(180deg, #2b3548 0%, #151b28 100%); }
-html[data-nf-login-bg="rain"] body.nf-blank::before { content: ""; position: fixed; inset: -20% 0 0 0; z-index: -1; pointer-events: none; opacity: .55;
-	background: repeating-linear-gradient(104deg, transparent 0 22px, rgba(190, 215, 255, .5) 22px 23px, transparent 23px 47px), repeating-linear-gradient(104deg, transparent 0 61px, rgba(190, 215, 255, .35) 61px 62px, transparent 62px 97px);
-	background-size: 160px 220px, 240px 340px; animation: nf-rain 0.8s linear infinite; }
-html[data-nf-login-bg="rain"] body.nf-blank::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(900px 400px at 50% 110%, rgba(120, 150, 210, .28), transparent 70%); }
 @keyframes nf-rain { to { background-position: -64px 220px, -96px 340px; } }
-html[data-nf-login-bg="rain"] .nf-lock, html[data-nf-login-bg="rain"] .nf-lock span { color: #e8efff; }
 @keyframes nf-sun { from { transform: translateY(0); } to { transform: translateY(-26px); } }
 html[data-nf-login-bg="photo"] body.nf-blank { background: #101418 var(--nf-photo, none) center / cover no-repeat fixed; }
 html[data-nf-login-bg="photo"] body.nf-blank::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(0, 0, 0, .12), rgba(0, 0, 0, .42)); }
@@ -5547,40 +5519,11 @@ html[data-nf-bg="snow"] body::after, html[data-nf-bg="weather"][data-nf-wx="snow
 }
 @keyframes nf-snow { to { background-position: 40px 180px; } }
 @keyframes nf-snow2 { to { background-position: -30px 120px; } }
-html[data-nf-bg="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="rain"] body::before, html[data-nf-bg="weather"][data-nf-wx="storm"] body::before {
-	--s: color-mix(in srgb, #9fb8e8 70%, var(--nf-accent));
-	background-image: radial-gradient(1px 22px at 20px 30px, var(--s), transparent), radial-gradient(1px 28px at 70px 90px, var(--s), transparent), radial-gradient(1px 18px at 120px 10px, var(--s), transparent), radial-gradient(1px 26px at 160px 130px, var(--s), transparent), radial-gradient(1px 20px at 40px 150px, var(--s), transparent);
-	background-size: 180px 170px; opacity: .55; transform: rotate(8deg) scale(1.2); transform-origin: center; animation: nf-rain .9s linear infinite; will-change: background-position;
-}
-html[data-nf-bg="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after {
-	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; --s: color-mix(in srgb, #9fb8e8 55%, var(--nf-accent)); opacity: .35;
-	background-image: radial-gradient(1px 30px at 50px 60px, var(--s), transparent), radial-gradient(1px 24px at 130px 20px, var(--s), transparent), radial-gradient(1px 34px at 100px 110px, var(--s), transparent);
-	background-size: 150px 140px; transform: rotate(8deg) scale(1.2); animation: nf-rain 1.3s linear infinite;
-}
 @keyframes nf-rain { to { background-position: 0 170px; } }
-/* время суток */
-html[data-nf-bg="tod"] body::before, html[data-nf-bg="weather"] body::before { transition: opacity 1s; }
-html[data-nf-bg="tod"] body::before { inset: 0; opacity: .75; }
-html[data-nf-bg="tod"][data-nf-tod="dawn"] body::before { background: linear-gradient(180deg, rgba(255, 183, 120, .55), rgba(255, 140, 170, .3) 55%, transparent); }
-html[data-nf-bg="tod"][data-nf-tod="day"] body::before { background: linear-gradient(180deg, rgba(110, 180, 255, .4), rgba(180, 220, 255, .14) 55%, transparent); }
-html[data-nf-bg="tod"][data-nf-tod="dusk"] body::before { background: linear-gradient(180deg, rgba(255, 130, 90, .5), rgba(160, 90, 200, .32) 55%, transparent); }
-html[data-nf-bg="tod"][data-nf-tod="night"] body::before { background: linear-gradient(180deg, rgba(20, 30, 90, .6), rgba(60, 40, 120, .25) 60%, transparent); }
-html[data-nf-bg="tod"]:not([data-darkmode="true"]) body::before { opacity: .55; }
-/* погода: цвет неба + осадки поверх */
-html[data-nf-bg="weather"] body::after { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .7; }
-html[data-nf-bg="weather"][data-nf-wx="sun"] body::after { background: radial-gradient(60% 50% at 85% 0%, rgba(255, 200, 80, .5), transparent 70%), linear-gradient(180deg, rgba(110, 180, 255, .25), transparent 60%); }
-html[data-nf-bg="weather"][data-nf-wx="clear"] body::after { background: linear-gradient(180deg, rgba(20, 30, 90, .55), rgba(60, 40, 120, .2) 60%, transparent); }
-html[data-nf-bg="weather"][data-nf-wx="cloud"] body::after { background: linear-gradient(180deg, rgba(140, 150, 170, .45), rgba(140, 150, 170, .12) 60%, transparent); }
-html[data-nf-bg="weather"][data-nf-wx="fog"] body::after { background: linear-gradient(180deg, rgba(200, 205, 215, .5), rgba(200, 205, 215, .25)); }
-html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { z-index: -1; }
-html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { z-index: -1; }
-html[data-nf-bg="weather"][data-nf-wx="storm"] body { animation: nf-flash 7s ease-in-out infinite; }
 @keyframes nf-flash { 0%, 92%, 100% { filter: none; } 93% { filter: brightness(1.35); } 94% { filter: none; } 96% { filter: brightness(1.25); } }
 html[data-nf-motion="off"][data-nf-bg] body::before, html[data-nf-motion="off"][data-nf-bg] body::after, html[data-nf-motion="off"][data-nf-bg] body { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { html[data-nf-bg] body::before, html[data-nf-bg] body::after, html[data-nf-bg] body { animation: none !important; } }
 .nf-pop [hidden] { display: none !important; }
-html[data-nf-bg="weather"][data-nf-wx="rain"] body::after, html[data-nf-bg="weather"][data-nf-wx="storm"] body::after { background-color: rgba(90, 105, 135, .22); }
-html[data-nf-bg="weather"][data-nf-wx="snow"] body::after { background-color: rgba(170, 190, 220, .16); }
 
 /* координаты погоды и выбор города */
 .nf-wx-ll { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
