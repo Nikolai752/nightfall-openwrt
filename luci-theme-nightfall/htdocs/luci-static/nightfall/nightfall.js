@@ -12,7 +12,7 @@
 	var KEY = 'nightfall-prefs-v1';
 	var root = document.documentElement;
 	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
-		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', snowDensity: 55, snowWind: 30, snowPile: 150, snowInteraction: true, ovLive: true, ovBadges: true,
+		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', loginSeason: 'off', snowDensity: 55, snowWind: 30, snowPile: 150, snowInteraction: true, ovLive: true, ovBadges: true,
 		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
 		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
 
@@ -1177,6 +1177,7 @@
 		root.setAttribute('data-nf-login-clock', on(prefs.loginClock));
 		root.setAttribute('data-nf-login-info', on(prefs.loginInfo));
 		root.setAttribute('data-nf-login-bg', pick(prefs.loginBg, [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
+		root.setAttribute('data-nf-login-season', pick(prefs.loginSeason, [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
 		root.setAttribute('data-nf-tod', todPart());
 		root.setAttribute('data-nf-ov-wide', prefs.ovWide ? 'on' : 'off');
 		root.setAttribute('data-nf-ov-cols', pick(String(prefs.ovCols), [ '0', '1', '2', '3' ], '0'));
@@ -1570,7 +1571,7 @@
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
 			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
-		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(loginExtras()));
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)), seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true).concat(loginExtras()));
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
