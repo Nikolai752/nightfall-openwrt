@@ -55,6 +55,8 @@ if (!cascade.includes('.nf-pop { box-sizing: border-box;') ||
   errors.push('cascade.css: background picker must fit inside the personalisation flyout');
 }
 
+const js = fs.readFileSync(jsPath, 'utf8');
+
 const seasonCore = fs.readFileSync(path.join(cssRoot, 'season-core.js'), 'utf8');
 if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
     !seasonCore.includes("if (login && value === 'off') return '';")) {
@@ -75,7 +77,6 @@ for (const season of ['winter', 'spring', 'summer', 'autumn']) {
   }
 }
 
-const js = fs.readFileSync(jsPath, 'utf8');
 const loginBackgrounds = ['mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset',
   'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount',
   'underwater', 'photo'];
