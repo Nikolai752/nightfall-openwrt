@@ -98,3 +98,13 @@ html:not([data-darkmode="true"])[data-nf-bg="lava"] body:not(.nf-blank)::before,
 html:not([data-darkmode="true"])[data-nf-bg="cyber"] body:not(.nf-blank)::before, html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::before { opacity: 1; }
 
 html:not([data-darkmode="true"])[data-nf-bg="cyber"] body:not(.nf-blank)::after, html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::after { opacity: 1; }
+
+/* Mobile Mountains: hide the legacy static SVG ridge stack.
+   The portrait Canvas scene draws its own three low mountain layers. */
+@media (max-width: 767px) {
+	html[data-nf-bg="mountains"] body:not(.nf-blank)::before {
+		background-image: none !important;
+		opacity: 0 !important;
+		filter: none !important;
+	}
+}
