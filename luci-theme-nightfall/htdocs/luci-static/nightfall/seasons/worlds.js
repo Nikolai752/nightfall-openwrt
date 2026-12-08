@@ -6,16 +6,6 @@
 	'use strict';
 	var modules = window.NFSeasonModules = window.NFSeasonModules || {};
 
-	function pointerOffset(state, dt, pointer, width, height, clamp, strength) {
-		if (pointer.active && (pointer.type === 'mouse' || pointer.type === 'pen')) {
-			state.x += (clamp(pointer.x / Math.max(1, width) - .5, -.5, .5) - state.x) * strength * dt;
-			state.y += (clamp(pointer.y / Math.max(1, height) - .5, -.5, .5) - state.y) * strength * dt;
-		} else {
-			state.x *= Math.pow(.992, dt);
-			state.y *= Math.pow(.992, dt);
-		}
-	}
-
 	modules.mountains = function (api) {
 		var w = api.width, h = api.height, phase = 0, pointer = { x: 0, y: 0 };
 		var clamp = api.clamp;
@@ -27,7 +17,7 @@
 		var clouds = [];
 		for (var i = 0; i < 7; i++) clouds.push({
 			x: api.random(-.1, 1.1), y: api.random(.16, .43),
-			r: api.random(.045, .105), speed: api.random(.000025, .00007),
+			r: api.random(.045, .105), speed: api.random(.00012, .00028),
 			alpha: api.random(.035, .075)
 		});
 		function resize(width, height) { w = width; h = height; }
