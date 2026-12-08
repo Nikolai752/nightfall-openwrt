@@ -7302,7 +7302,7 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
    Winter is a foreground effect; the other scenes remain behind LuCI content. */
 /* Seasonal canvas belongs to the theme pages only. The login screen has
    its own loginBg and must never inherit the selected theme season. */
-#nf-snow-canvas { display: none !important; }
+#nf-snow-canvas { display: none; }
 html[data-nf-bg="snow"] body:not(.nf-blank) > #nf-snow-canvas {
 	display: block; z-index: 2501 !important; pointer-events: none;
 }
