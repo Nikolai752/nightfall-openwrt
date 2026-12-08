@@ -6,7 +6,7 @@ fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
 M=luci-app-nightfall-monitor/htdocs/luci-static
-FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
+FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/seasons/aurora.js $T/nightfall/seasons/fogmount.js $T/nightfall/seasons/rain.js $T/nightfall/seasons/underwater.js $T/nightfall/seasons/stars.js $T/nightfall/seasons/sunset-ocean.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
 
 prev=${1:-$(git tag --sort=-v:refname 2>/dev/null | head -1)}
 echo "== Размеры (сравнение с ${prev:-—}) =="
@@ -73,14 +73,21 @@ if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "п
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 
 echo "== Сезонные фоны =="
-for season in snow leaves spring summer; do
+for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean; do
   grep -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas не изолирован для сезона $season"
 done
-for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
+for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js seasons/aurora.js seasons/fogmount.js seasons/rain.js seasons/underwater.js seasons/stars.js seasons/sunset-ocean.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
 grep -q "modules.spring" "$T/nightfall/seasons/spring.js" || err "весенняя сцена не зарегистрирована"
 grep -q "modules.autumn" "$T/nightfall/seasons/autumn.js" || err "осенняя сцена не зарегистрирована"
 grep -q "register.winter" "$T/nightfall/seasons/winter.js" || err "зимняя сцена не зарегистрирована"
+grep -q "register.aurora" "$T/nightfall/seasons/aurora.js" || err "Canvas-сцена Aurora не зарегистрирована"
+grep -q "register.fogmount" "$T/nightfall/seasons/fogmount.js" || err "Canvas-сцена FogMount не зарегистрирована"
+grep -q "modules.rain" "$T/nightfall/seasons/rain.js" || err "Canvas-сцена Rain не зарегистрирована"
+grep -q "modules.underwater" "$T/nightfall/seasons/underwater.js" || err "Canvas-сцена Underwater не зарегистрирована"
+grep -q "modules.stars" "$T/nightfall/seasons/stars.js" || err "Canvas-сцена Stars не зарегистрирована"
+grep -q "modules.sunset" "$T/nightfall/seasons/sunset-ocean.js" || err "Canvas-сцена Sunset не зарегистрирована"
+grep -q "modules.ocean" "$T/nightfall/seasons/sunset-ocean.js" || err "Canvas-сцена Ocean не зарегистрирована"
 if grep -q "Светлячки" "$T/nightfall/nightfall.js" || grep -q "frameFire" "$T/nightfall/nightfall.js"; then
   err "анимация светлячков осталась в меню экрана входа"
 fi
