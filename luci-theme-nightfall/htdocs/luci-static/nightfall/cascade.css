@@ -7342,7 +7342,7 @@ html[data-nf-bg="summer"] body:not(.nf-blank)::after {
 	background: none !important; background-image: none !important;
 	animation: none !important; opacity: 0 !important;
 }
-body > header { z-index: 1; }
+body > header { z-index: 800; }
 body > #maincontent, body > footer { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) {
 	html[data-nf-bg="snow"] #nf-snow-canvas,
