@@ -122,10 +122,14 @@
 				ctx.save();
 				ctx.globalCompositeOperation = 'source-over';
 				drawClouds(ctx);
-				/* Restore the three animated distant mountain layers from the previous version. */
-				drawDistantMountains(ctx);
-				/* The original SVG mountain range stays in front of both mountains and clouds. */
-				drawOriginalFront(ctx);
+				/* Portrait layouts use the earlier layered-ridge composition.
+				   The original SVG foreground is kept for wider desktop layouts only. */
+				if (w < h * .85) {
+					drawDistantMountains(ctx);
+				} else {
+					drawDistantMountains(ctx);
+					drawOriginalFront(ctx);
+				}
 				ctx.restore();
 			}
 		};
