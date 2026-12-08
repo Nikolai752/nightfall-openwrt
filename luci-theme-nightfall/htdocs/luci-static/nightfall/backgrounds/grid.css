@@ -1,0 +1,9 @@
+/* Nightfall background module: grid. Selectors and declarations retained from cascade.css. */
+
+html[data-nf-bg="grid"] body:not(.nf-blank)::before {
+	background-image:
+		linear-gradient(color-mix(in srgb, var(--nf-text) 9%, transparent) 1px, transparent 1px),
+		linear-gradient(90deg, color-mix(in srgb, var(--nf-text) 9%, transparent) 1px, transparent 1px);
+	background-size: calc(32px * var(--nf-bgs, 1)) calc(32px * var(--nf-bgs, 1));
+	-webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 80%); mask-image: linear-gradient(160deg, #000 0%, transparent 80%);
+}

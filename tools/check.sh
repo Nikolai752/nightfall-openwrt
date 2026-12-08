@@ -6,7 +6,7 @@ fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
 M=luci-app-nightfall-monitor/htdocs/luci-static
-FILES="$T/nightfall/cascade.css $T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
+FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
 
 prev=${1:-$(git tag --sort=-v:refname 2>/dev/null | head -1)}
 echo "== Размеры (сравнение с ${prev:-—}) =="
@@ -20,8 +20,22 @@ for f in $FILES; do
   if [ "$old" -gt 0 ] && [ $((now * 100 / old)) -lt 90 ]; then err "$f уменьшился более чем на 10%"; fi
 done
 
+# Background CSS is split across cascade.css and backgrounds/*.css.
+# Compare the combined size with the previous monolithic cascade.css to
+# detect truncation without treating intentional modularization as data loss.
+css_now=$(wc -c < "$T/nightfall/cascade.css")
+for f in "$T"/nightfall/backgrounds/*.css; do
+  [ -f "$f" ] && css_now=$((css_now + $(wc -c < "$f")))
+done
+css_old=0
+[ -n "$prev" ] && css_old=$(git show "$prev:$T/nightfall/cascade.css" 2>/dev/null | wc -c)
+echo "Background CSS total: $css_now (предыдущий cascade.css: $css_old)"
+if [ "$css_old" -gt 0 ] && [ $((css_now * 100 / css_old)) -lt 90 ]; then
+  err "суммарный CSS фонов уменьшился более чем на 10%"
+fi
+
 echo "== Баланс скобок CSS =="
-for f in $T/nightfall/*.css; do
+for f in $(find "$T/nightfall" -type f -name "*.css"); do
   o=$(tr -cd '{' < "$f" | wc -c); c=$(tr -cd '}' < "$f" | wc -c)
   [ "$o" = "$c" ] && echo "$f: ok ($o)" || err "$f: { = $o, } = $c"
 done
@@ -52,6 +66,7 @@ sh tools/test-vpn-accounting.sh || err "проверка VPN accounting"
 
 echo "== Application catalog ==\n"
 sh tools/test-app-catalog.sh || err "проверка каталога приложений"
+if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
@@ -59,7 +74,7 @@ if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || er
 
 echo "== Сезонные фоны =="
 for season in snow leaves spring summer; do
-  grep -q "html\\[data-nf-bg=\"$season\"\\] #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas скрыт для сезона $season"
+  grep -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall/cascade.css" || err "canvas не изолирован для сезона $season"
 done
 for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
