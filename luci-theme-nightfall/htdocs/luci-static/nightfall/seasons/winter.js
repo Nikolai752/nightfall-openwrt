@@ -28,7 +28,7 @@
 		function ground(x) { return terrain[clamp(Math.floor(x / 8), 0, cols - 1)] || 0; }
 		function add(x, amount) {
 			var at = Math.floor(x / 8);
-			var accumulationRate = w <= 767 ? .55 : 1;
+			var accumulationRate = w <= 767 ? .35 : 1;
 			for (var j = -18; j <= 18; j++) { var k = at + j; if (k < 0 || k >= cols) continue; target[k] = Math.min(h * .24, (target[k] || 0) + amount * 1.1 * accumulationRate * Math.exp(-(j * j) / 128)); }
 		}
 		function clear(x, y, radius) {
