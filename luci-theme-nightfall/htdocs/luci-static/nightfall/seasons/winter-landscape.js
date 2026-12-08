@@ -7,7 +7,8 @@
 	var root = document.documentElement, canvas = null, ctx = null, raf = 0;
 	var w = 1, h = 1, dpr = 1;
 	function enabled() {
-		return !!(document.body && !document.body.classList.contains('nf-blank') &&
+		var mobile = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+		return !!(!mobile && document.body && !document.body.classList.contains('nf-blank') &&
 			root.getAttribute('data-nf-bg') === 'snow');
 	}
 	function motionAllowed() {
