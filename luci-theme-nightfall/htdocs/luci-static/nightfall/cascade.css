@@ -7300,13 +7300,15 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 
 /* Nightfall seasonal canvas layers.
    Winter is a foreground effect; the other scenes remain behind LuCI content. */
-#nf-snow-canvas { display: none; }
-html[data-nf-bg="snow"] #nf-snow-canvas {
+/* Seasonal canvas belongs to the theme pages only. The login screen has
+   its own loginBg and must never inherit the selected theme season. */
+#nf-snow-canvas { display: none !important; }
+html[data-nf-bg="snow"] body:not(.nf-blank) > #nf-snow-canvas {
 	display: block; z-index: 2501 !important; pointer-events: none;
 }
-html[data-nf-bg="leaves"] #nf-snow-canvas,
-html[data-nf-bg="spring"] #nf-snow-canvas,
-html[data-nf-bg="summer"] #nf-snow-canvas {
+html[data-nf-bg="leaves"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas {
 	display: block; z-index: 0 !important; pointer-events: none;
 }
 html[data-nf-bg="snow"] body:not(.nf-blank)::before,
@@ -7351,3 +7353,11 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 .nf-bg-caption { padding: 4px 2px; color: var(--nf-text-dim); font-size: 11px; }
 @media (max-width: 420px) { .nf-bg-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .nf-bg-card, .nf-bg-group-head { transition: none !important; } }
+
+
+/* Keep the background catalogue inside the personalisation flyout,
+   including the search input's native padding and border. */
+.nf-pop { box-sizing: border-box; max-width: calc(100vw - 24px); min-width: 0; }
+.nf-pop *, .nf-pop *::before, .nf-pop *::after { box-sizing: border-box; }
+.nf-pop-sec, .nf-bg-catalog, .nf-bg-group, .nf-bg-grid, .nf-bg-item { min-width: 0; max-width: 100%; }
+.nf-bg-search { display: block; width: 100%; min-width: 0; max-width: 100%; }
