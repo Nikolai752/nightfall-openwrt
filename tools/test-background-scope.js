@@ -43,6 +43,10 @@ const seasonalCanvasRules = [
   'html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas',
   'html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas'
 ];
+if (!cascade.includes('#nf-snow-canvas { display: none; }') ||
+    !cascade.includes('display: block; z-index: 2501 !important;')) {
+  errors.push('cascade.css: seasonal canvas default/active display rules are inconsistent');
+}
 for (const rule of seasonalCanvasRules) {
   if (!cascade.includes(rule)) errors.push('cascade.css: seasonal canvas is not restricted to non-login pages: ' + rule);
 }
