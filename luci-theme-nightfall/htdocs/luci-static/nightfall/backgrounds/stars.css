@@ -1,4 +1,5 @@
-/* Nightfall background module: stars. Original selectors and declarations preserved. */
+/* Nightfall background module: stars. Selectors and declarations retained from cascade.css. */
+
 html[data-nf-bg="stars"] body::before {
 	--s: color-mix(in srgb, var(--nf-text) 55%, transparent);
 	background-image:
