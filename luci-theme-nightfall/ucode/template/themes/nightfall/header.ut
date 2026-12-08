@@ -24,6 +24,10 @@
 		<script src="{{ media }}/nightfall-empty.js?v=20261207x" defer></script>
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 		<meta name="darkreader-lock">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/flat.css?v=20261208a">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/dots.css?v=20261208a">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/grid.css?v=20261208a">
+		<link rel="stylesheet" href="{{ media }}/backgrounds/stars.css?v=20261208a">
 		<link rel="stylesheet" href="{{ media }}/cascade.css?v=20261207x">
 		<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="{{ media }}/mobile.css?v=20261207x" />
 		<link rel="icon" href="{{ media }}/logo_48.png" sizes="48x48">
