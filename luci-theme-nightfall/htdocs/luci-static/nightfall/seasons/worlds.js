@@ -92,12 +92,17 @@
 			},
 			draw: function (ctx) {
 				ctx.save();
-				var water = ctx.createLinearGradient(0, h * .48, 0, h);
-				water.addColorStop(0, 'rgba(35,111,151,.08)');
-				water.addColorStop(.45, 'rgba(27,100,145,.22)');
+				// Fade the open-water wash in gradually so the sea has no hard
+				// horizontal top edge against the page background.
+				var water = ctx.createLinearGradient(0, h * .46, 0, h);
+				water.addColorStop(0, 'rgba(35,111,151,0)');
+				water.addColorStop(.12, 'rgba(35,111,151,.012)');
+				water.addColorStop(.28, 'rgba(35,111,151,.055)');
+				water.addColorStop(.48, 'rgba(27,100,145,.15)');
+				water.addColorStop(.72, 'rgba(20,77,126,.28)');
 				water.addColorStop(1, 'rgba(13,49,91,.42)');
 				ctx.fillStyle = water;
-				ctx.fillRect(0, h * .48, w, h * .52);
+				ctx.fillRect(0, h * .46, w, h * .54);
 				var colors = [
 					['rgba(93,190,215,.12)', 'rgba(31,111,157,.10)'],
 					['rgba(62,157,194,.18)', 'rgba(25,92,145,.20)'],
