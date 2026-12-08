@@ -9,20 +9,16 @@
 	modules.mountains = function (api) {
 		var w = api.width, h = api.height, phase = 0, pointer = { x: 0, y: 0 };
 		var clamp = api.clamp;
-		var clouds = [];
-		for (var i = 0; i < 6; i++) clouds.push({
-			x: api.random(-.12, 1.08), y: api.random(.13, .36),
-			r: api.random(.07, .15), speed: api.random(.00010, .00022),
-			alpha: api.random(.07, .13)
-		});
+		/* Cloud banks are the only cloud layer; avoid rectangular radial haze. */
 		function resize(width, height) { w = width; h = height; }
 		function ridgeY(n, layer) {
 			var shift = phase * (layer === 0 ? .10 : layer === 1 ? -.075 : .045);
 			/* Restore the original rounded mountain profile from the first version. */
 			var peaks = Math.abs(Math.sin(n * (layer === 0 ? 8.2 : 6.4) + shift + layer * 1.7));
 			var detail = Math.abs(Math.sin(n * 17.5 - shift * 1.8 + layer * 2.4));
-			var base = layer === 0 ? .57 : layer === 1 ? .68 : .79;
-			var amp = layer === 0 ? .17 : layer === 1 ? .135 : .105;
+			/* Lift the three original rounded ridges so the foreground reads clearly. */
+			var base = layer === 0 ? .47 : layer === 1 ? .57 : .67;
+			var amp = layer === 0 ? .18 : layer === 1 ? .16 : .145;
 			return h * (base - peaks * amp - detail * amp * .22
 				+ pointer.y * (layer + 1) * .024);
 		}
@@ -45,22 +41,10 @@
 					pointer.x *= Math.pow(.94, dt);
 					pointer.y *= Math.pow(.94, dt);
 				}
-				if (animate) for (var i = 0; i < clouds.length; i++) {
-					clouds[i].x += clouds[i].speed * dt;
-					if (clouds[i].x > 1.2) clouds[i].x = -.2;
-				}
+
 			},
 			draw: function (ctx) {
 				ctx.save();
-				ctx.globalCompositeOperation = 'screen';
-				for (var i = 0; i < clouds.length; i++) {
-					var c = clouds[i], cx = w * (c.x + pointer.x * .055), cy = h * (c.y + pointer.y * .026);
-					var cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * c.r);
-					cg.addColorStop(0, 'rgba(225,241,255,' + c.alpha + ')');
-					cg.addColorStop(1, 'rgba(225,241,255,0)');
-					ctx.fillStyle = cg;
-					ctx.fillRect(cx - w * c.r, cy - h * .06, w * c.r * 2, h * .12);
-				}
 				ctx.globalCompositeOperation = 'source-over';
 				/* Soft, mountain-shaped cloud banks sit behind the original ridges. */
 				var cloudColors = [
