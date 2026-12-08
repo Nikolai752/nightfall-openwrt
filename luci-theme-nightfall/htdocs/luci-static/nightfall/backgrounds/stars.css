@@ -1,11 +1,12 @@
-/* Nightfall background module: stars. Selectors and declarations retained from cascade.css. */
-
+/* Nightfall background module: stars. A quiet deep-space palette; stars are drawn by Canvas. */
 html[data-nf-bg="stars"] body:not(.nf-blank)::before {
-	--s: color-mix(in srgb, var(--nf-text) 55%, transparent);
 	background-image:
-		radial-gradient(1.2px 1.2px at 22px 34px, var(--s), transparent), radial-gradient(1px 1px at 96px 118px, var(--s), transparent),
-		radial-gradient(1.6px 1.6px at 150px 52px, var(--s), transparent), radial-gradient(1px 1px at 58px 160px, var(--s), transparent),
-		radial-gradient(1.2px 1.2px at 128px 20px, var(--s), transparent), radial-gradient(1px 1px at 190px 140px, var(--s), transparent);
-	background-size: calc(210px * var(--nf-bgs, 1)) calc(190px * var(--nf-bgs, 1));
-	-webkit-mask-image: linear-gradient(170deg, #000 0%, transparent 85%); mask-image: linear-gradient(170deg, #000 0%, transparent 85%);
+		radial-gradient(ellipse 44% 38% at 17% 23%, rgba(30, 91, 150, .24) 0%, rgba(18, 54, 94, .12) 42%, transparent 100%),
+		radial-gradient(ellipse 38% 34% at 82% 18%, rgba(89, 61, 143, .19) 0%, rgba(53, 42, 105, .09) 48%, transparent 100%),
+		radial-gradient(ellipse 48% 42% at 55% 78%, rgba(20, 91, 111, .14) 0%, rgba(13, 54, 77, .07) 48%, transparent 100%),
+		linear-gradient(180deg, #080f1c 0%, #0b1220 48%, #080e19 100%);
+	background-repeat: no-repeat;
+	background-size: cover;
+	-webkit-mask-image: none;
+	mask-image: none;
 }
