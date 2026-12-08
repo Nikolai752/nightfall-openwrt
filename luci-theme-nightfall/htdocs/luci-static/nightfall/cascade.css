@@ -7311,6 +7311,11 @@ html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas,
 html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas,
 html[data-nf-bg="aurora"] body:not(.nf-blank) > #nf-snow-canvas,
 html[data-nf-bg="fogmount"] body:not(.nf-blank) > #nf-snow-canvas {
+html[data-nf-bg="rain"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="underwater"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="stars"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="sunset"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="ocean"] body:not(.nf-blank) > #nf-snow-canvas,
 	display: block; z-index: 0 !important; pointer-events: none;
 }
 /* The same seasonal renderer is reused on the login screen, but only when
