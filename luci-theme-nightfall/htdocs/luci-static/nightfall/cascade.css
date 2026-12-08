@@ -3629,10 +3629,6 @@ input[type="range"]:active::-webkit-slider-thumb { box-shadow: inset 0 0 0 6px v
 /* ======== background patterns (Personalisation → Фон) ======== */
 body { position: relative; z-index: 0; }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-
-
-
-
 .nf-seg-wrap { flex-wrap: wrap; }
 .nf-seg-wrap button { flex: 1 1 30%; }
 .nf-pop-scale input[type="range"] { width: 130px; }
@@ -3935,7 +3931,6 @@ html[data-nf-login-clock="off"] .nf-lock { display: none; }
 html[data-nf-login-clock="off"] body.nf-blank #modal_overlay { padding-top: 24px; }
 html[data-nf-login-info="off"] .nf-stats { display: none; }
 
-
 html[data-nf-ov-live="off"] .nf-live { display: none; }
 html[data-nf-ov-badges="off"] .ifacebadge .nf-badge { display: none; }
 html[data-nf-ov-badges="off"] .nf-badge { background: none; border: 0; padding: 0; color: inherit; font-weight: inherit; }
@@ -4118,20 +4113,8 @@ html[data-nf-motion="off"]::view-transition-group(*), html[data-nf-motion="off"]
 
 /* ======== новые фоны: аврора и волны ======== */
 @keyframes nf-aurora { 0% { transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1); } 50% { transform: translate3d(5%, 3%, 0) rotate(6deg) scale(1.12); } 100% { transform: translate3d(-2%, 5%, 0) rotate(-5deg) scale(1.05); } }
-html[data-nf-bg="aurora"] body::before 
-
-html[data-nf-bg="aurora"]:not([data-darkmode="true"]) body::before 
-
 @keyframes nf-wave-a { to { -webkit-mask-position: -900px 100%; mask-position: -900px 100%; } }
 @keyframes nf-wave-b { to { -webkit-mask-position: 1300px 100%; mask-position: 1300px 100%; } }
-html[data-nf-bg="waves"] body::before, html[data-nf-bg="waves"] body::after 
-
-html[data-nf-bg="waves"] body::before 
-
-html[data-nf-bg="waves"] body::after 
-
-html[data-nf-motion="off"][data-nf-bg="aurora"] body::before, html[data-nf-motion="off"][data-nf-bg="waves"] body::before, html[data-nf-motion="off"][data-nf-bg="waves"] body::after 
-
 @media (prefers-reduced-motion: reduce) { html[data-nf-bg="aurora"] body::before, html[data-nf-bg="waves"] body::before, html[data-nf-bg="waves"] body::after { animation: none; } }
 
 /* ======== мобильный вид: нижняя панель и шторка ======== */
@@ -4250,18 +4233,6 @@ html[data-nf-style="glass"][data-nf-gtone="light"] { --nf-glass-bd: rgba(255, 25
 html[data-nf-style="glass"][data-nf-gtone="dark"] { --nf-glass-bd: rgba(255, 255, 255, .14); --nf-glass-in: rgba(255, 255, 255, .18); --nf-glass-fill: rgba(14, 16, 26, calc(.5 * var(--nf-gk, 1))); }
 html[data-nf-style="glass"][data-nf-gtone="auto"]:not([data-darkmode="true"]) { --nf-glass-fill: rgba(255, 255, 255, calc(.42 * var(--nf-gk, 1))); }
 html[data-nf-style="glass"][data-nf-gtone="auto"][data-darkmode="true"] { --nf-glass-fill: rgba(30, 34, 52, calc(.46 * var(--nf-gk, 1))); }
-
-/* ======== фон экрана входа: аврора и волны ======== */
-html[data-nf-login-bg="aurora"] body.nf-blank::before 
-
-html[data-nf-login-bg="waves"] body.nf-blank::before, html[data-nf-login-bg="waves"] body.nf-blank::after 
-
-html[data-nf-login-bg="waves"] body.nf-blank::before 
-
-html[data-nf-login-bg="waves"] body.nf-blank::after 
-
-html[data-nf-motion="off"][data-nf-login-bg="aurora"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="waves"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="waves"] body.nf-blank::after 
-
 
 /* ======== подсказки по терминам ======== */
 .nf-hint { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; vertical-align: middle; font-size: 11px; font-weight: 700; line-height: 1; font-style: normal; color: var(--nf-text-dim); border: 1px solid var(--nf-stroke-strong); cursor: help; user-select: none; }
@@ -5456,23 +5427,9 @@ html:not([data-nf-motion="off"]):not([data-nf-settled]) .cbi-progressbar > div {
 :root[data-nf-gpal="pastel"] { --nf-g-down: #8ecae6; --nf-g-up: #ffb5a7; --nf-g-3: #b7e4c7; --nf-g-4: #cdb4db; --nf-g-temp: #ffd6a5; }
 :root[data-nf-gpal="nord"] { --nf-g-down: #88c0d0; --nf-g-up: #a3be8c; --nf-g-3: #b48ead; --nf-g-4: #ebcb8b; --nf-g-temp: #d08770; }
 :root[data-nf-gpal="dracula"] { --nf-g-down: #8be9fd; --nf-g-up: #50fa7b; --nf-g-3: #ff79c6; --nf-g-4: #f1fa8c; --nf-g-temp: #ffb86c; }
-
-/* ---- живые фоны ---- */
-html[data-nf-bg="mesh"] body::before 
-
-html[data-nf-bg="mesh"]:not([data-darkmode="true"]) body::before 
-
 @keyframes nf-mesh { 0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); } 50% { transform: translate3d(4%, -3%, 0) rotate(8deg) scale(1.08); } 100% { transform: translate3d(-4%, 3%, 0) rotate(-6deg) scale(1.02); } }
-html[data-nf-bg="drift"] body::before 
-
-html[data-nf-bg="drift"] body::after 
-
 @keyframes nf-drift { to { background-position: 280px -440px; } }
-html[data-nf-bg="neon"] body::before 
-
 @keyframes nf-neon { to { background-position: 0 0, 0 0, 0 64px; } }
-html[data-nf-motion="off"][data-nf-bg="mesh"] body::before, html[data-nf-motion="off"][data-nf-bg="drift"] body::before, html[data-nf-motion="off"][data-nf-bg="drift"] body::after, html[data-nf-motion="off"][data-nf-bg="neon"] body::before 
-
 @media (prefers-reduced-motion: reduce) { html[data-nf-bg="mesh"] body::before, html[data-nf-bg="drift"] body::before, html[data-nf-bg="drift"] body::after, html[data-nf-bg="neon"] body::before { animation: none; } }
 
 /* ---- графики: линия «дорисовывается» при открытии страницы ---- */
@@ -5707,89 +5664,17 @@ html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="ct"], html:not([data-
 .nf-pop .nf-seg.nf-seg-grid button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(12.5px * var(--nf-fsz, 1)); padding-left: 4px; padding-right: 4px; }
 .nf-pop .nf-pop-io button { width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .nf-pop .nf-pop-io:has(> button:only-child) { grid-template-columns: 1fr; }
-
-/* ======== сцены: горы, город, космос, лава, синтвейв (фон страниц и входа) ======== */
-html[data-nf-bg="mountains"] body::before, html[data-nf-login-bg="mountains"] body.nf-blank::before 
-
-html[data-nf-bg="mountains"] body::after, html[data-nf-login-bg="mountains"] body.nf-blank::after 
-
 @keyframes nf-mtn { to { background-position: 0 0, -900px 100%, -1200px 100%, -1600px 100%; } }
-html[data-nf-bg="city"] body::before, html[data-nf-login-bg="city"] body.nf-blank::before 
-
-html[data-nf-bg="city"] body::after, html[data-nf-login-bg="city"] body.nf-blank::after 
-
 @keyframes nf-city { to { background-position: -1100px 100%, -1400px 100%, 0 0; } }
-html[data-nf-bg="space"] body::before, html[data-nf-login-bg="space"] body.nf-blank::before 
-
-html[data-nf-bg="space"] body::after, html[data-nf-login-bg="space"] body.nf-blank::after 
-
 @keyframes nf-space { to { background-position: -600px 600px, 0 0, 0 0, 0 0; } }
 @keyframes nf-twinkle { from { opacity: .25; } to { opacity: .9; } }
-html[data-nf-bg="lava"] body::before, html[data-nf-login-bg="lava"] body.nf-blank::before 
-
 @keyframes nf-lava { 0% { transform: translate3d(-4%, 3%, 0) scale(1); } 50% { transform: translate3d(5%, -4%, 0) scale(1.14) rotate(4deg); } 100% { transform: translate3d(-2%, -6%, 0) scale(1.06) rotate(-4deg); } }
-html[data-nf-bg="cyber"] body::before, html[data-nf-login-bg="cyber"] body.nf-blank::before 
-
-html[data-nf-bg="cyber"] body::after, html[data-nf-login-bg="cyber"] body.nf-blank::after 
-
 @keyframes nf-grid { to { background-position: 0 36px, 56px 0; } }
-html:not([data-darkmode="true"])[data-nf-bg="mountains"] body::before, html:not([data-darkmode="true"])[data-nf-bg="mountains"] body::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="city"] body::before, html:not([data-darkmode="true"])[data-nf-bg="city"] body::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="space"] body::before, html:not([data-darkmode="true"])[data-nf-bg="space"] body::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="lava"] body::before, html:not([data-darkmode="true"])[data-nf-bg="lava"] body::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="cyber"] body::before, html:not([data-darkmode="true"])[data-nf-bg="cyber"] body::after 
-
-html[data-nf-motion="off"][data-nf-bg="mountains"] body::before, html[data-nf-motion="off"][data-nf-bg="mountains"] body::after, html[data-nf-motion="off"][data-nf-login-bg="mountains"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="mountains"] body.nf-blank::after,
-html[data-nf-motion="off"][data-nf-bg="city"] body::before, html[data-nf-motion="off"][data-nf-bg="city"] body::after, html[data-nf-motion="off"][data-nf-login-bg="city"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="city"] body.nf-blank::after,
-html[data-nf-motion="off"][data-nf-bg="space"] body::before, html[data-nf-motion="off"][data-nf-bg="space"] body::after, html[data-nf-motion="off"][data-nf-login-bg="space"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="space"] body.nf-blank::after,
-html[data-nf-motion="off"][data-nf-bg="lava"] body::before, html[data-nf-motion="off"][data-nf-bg="lava"] body::after, html[data-nf-motion="off"][data-nf-login-bg="lava"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="lava"] body.nf-blank::after,
-html[data-nf-motion="off"][data-nf-bg="cyber"] body::before, html[data-nf-motion="off"][data-nf-bg="cyber"] body::after, html[data-nf-motion="off"][data-nf-login-bg="cyber"] body.nf-blank::before, html[data-nf-motion="off"][data-nf-login-bg="cyber"] body.nf-blank::after 
-
 @media (prefers-reduced-motion: reduce) { html[data-nf-bg="mountains"] body::before, html[data-nf-bg="mountains"] body::after, html[data-nf-login-bg="mountains"] body.nf-blank::before, html[data-nf-login-bg="mountains"] body.nf-blank::after,
 html[data-nf-bg="city"] body::before, html[data-nf-bg="city"] body::after, html[data-nf-login-bg="city"] body.nf-blank::before, html[data-nf-login-bg="city"] body.nf-blank::after,
 html[data-nf-bg="space"] body::before, html[data-nf-bg="space"] body::after, html[data-nf-login-bg="space"] body.nf-blank::before, html[data-nf-login-bg="space"] body.nf-blank::after,
 html[data-nf-bg="lava"] body::before, html[data-nf-bg="lava"] body::after, html[data-nf-login-bg="lava"] body.nf-blank::before, html[data-nf-login-bg="lava"] body.nf-blank::after,
 html[data-nf-bg="cyber"] body::before, html[data-nf-bg="cyber"] body::after, html[data-nf-login-bg="cyber"] body.nf-blank::before, html[data-nf-login-bg="cyber"] body.nf-blank::after { animation: none !important; } }
-html[data-darkmode="true"][data-nf-login-bg="mountains"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="mountains"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="mountains"] body.nf-blank::before, html:not([data-darkmode="true"])[data-nf-login-bg="mountains"] body.nf-blank::after 
-
-html[data-darkmode="true"][data-nf-login-bg="city"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="city"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="city"] body.nf-blank::before, html:not([data-darkmode="true"])[data-nf-login-bg="city"] body.nf-blank::after 
-
-html[data-darkmode="true"][data-nf-login-bg="space"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::before, html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::after 
-
-html[data-darkmode="true"][data-nf-login-bg="lava"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="lava"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="lava"] body.nf-blank::before, html:not([data-darkmode="true"])[data-nf-login-bg="lava"] body.nf-blank::after 
-
-html[data-darkmode="true"][data-nf-login-bg="cyber"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::before, html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::after 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::after 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::after 
-
 
 /* ======== Обзор: живее карточки и плитки ======== */
 html[data-nf-ov-live="on"] .nf-tile, html .nf-live-grid .nf-tile {
@@ -5956,26 +5841,6 @@ html .nfm .nfm-table tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 v
 	html #view .cbi-section:has(.cbi-tooltip-container:hover), html #view .cbi-section:has(.ifacebox:hover) { z-index: 30; }
 	html #view .ifacebox .cbi-tooltip { z-index: 1200; }
 }
-
-/* ======== v1.11: светлые варианты старых сценических фонов ======== */
-html:not([data-darkmode="true"])[data-nf-bg="mountains"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="mountains"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-bg="mountains"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="mountains"] body.nf-blank::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="city"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="city"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-bg="city"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="city"] body.nf-blank::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="space"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-bg="space"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="space"] body.nf-blank::after 
-
-html:not([data-darkmode="true"])[data-nf-bg="lava"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="lava"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-bg="cyber"] body::before, html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::before 
-
-html:not([data-darkmode="true"])[data-nf-bg="cyber"] body::after, html:not([data-darkmode="true"])[data-nf-login-bg="cyber"] body.nf-blank::after 
-
 
 /* ======== v1.11.0: плашка нового устройства, переключатель «Топ клиентов», кольца без данных, гостевая сеть, переходы страниц ======== */
 .nf-newdev { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #e0a800 55%, transparent);
