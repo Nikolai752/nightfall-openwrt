@@ -1,4 +1,5 @@
-/* Nightfall background module: grid. Original selectors and declarations preserved. */
+/* Nightfall background module: grid. Selectors and declarations retained from cascade.css. */
+
 html[data-nf-bg="grid"] body::before {
 	background-image:
 		linear-gradient(color-mix(in srgb, var(--nf-text) 9%, transparent) 1px, transparent 1px),
