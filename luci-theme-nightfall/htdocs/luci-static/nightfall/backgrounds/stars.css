@@ -1,6 +1,6 @@
 /* Nightfall background module: stars. Selectors and declarations retained from cascade.css. */
 
-html[data-nf-bg="stars"] body::before {
+html[data-nf-bg="stars"] body:not(.nf-blank)::before {
 	--s: color-mix(in srgb, var(--nf-text) 55%, transparent);
 	background-image:
 		radial-gradient(1.2px 1.2px at 22px 34px, var(--s), transparent), radial-gradient(1px 1px at 96px 118px, var(--s), transparent),
