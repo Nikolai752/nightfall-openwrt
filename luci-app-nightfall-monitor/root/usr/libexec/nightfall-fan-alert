@@ -90,7 +90,12 @@ delta=$((temp10 - base))
 [ "$elapsed" -ge "$hold" ] && [ "$delta" -ge "$rise10" ] || exit 0
 [ "$sent" -eq 0 ] || [ $((now - sent)) -ge "$cooldown" ] || exit 0
 
-message="⚠️ Перегрев: вентилятор работает на PWM ${pwm}%, а температура выросла на $((delta / 10)).$((delta % 10)) °C за $((elapsed / 60)) мин. Проверьте охлаждение и радиатор."
+# Telegram alert language is explicit and independent of the LuCI browser locale.
+case "${FAN_ALERT_LANG:-ru}" in
+	 en) message="⚠️ Fan overheating: the fan is running at PWM ${pwm}%, and the temperature has risen by $((delta / 10)).$((delta % 10)) °C in $((elapsed / 60)) min. Check the cooling system and heatsink." ;;
+	 zh) message="⚠️ 风扇过热：风扇 PWM 为 ${pwm}%，温度在 $((elapsed / 60)) 分钟内上升了 $((delta / 10)).$((delta % 10)) °C。请检查散热系统和散热片。" ;;
+	 *) message="⚠️ Перегрев: вентилятор работает на PWM ${pwm}%, а температура выросла на $((delta / 10)).$((delta % 10)) °C за $((elapsed / 60)) мин. Проверьте охлаждение и радиатор." ;;
+esac
 if [ -x "$NOTIFY" ]; then
 	"$NOTIFY" send "$message" >/dev/null 2>&1
 	rc=$?
