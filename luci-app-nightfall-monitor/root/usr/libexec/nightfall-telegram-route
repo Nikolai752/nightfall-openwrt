@@ -690,12 +690,12 @@ apply_route() {
 			;;
 		steer:*)
 			probe_steer_output || { err "$ERR"; return 1; }
-			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить предыдущий маршрут Forkop"; return 1; }
+			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Steer"; return 1; }
 			apply_steer
 			;;
 		iface:*)
 			probe_interface_output || { err "$ERR"; return 1; }
-			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить предыдущий маршрут Forkop"; return 1; }
+			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на интерфейс"; return 1; }
 			apply_interface
 			;;
 		*) err "Выберите доступный VPN-выход"; return 1 ;;
