@@ -53,6 +53,8 @@ jobs:
 
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
+      - name: Изоляция маршрута Telegram через Forkop
+        run: sh tools/test-telegram-forkop.sh
 
       - name: История температур по датчикам
         run: sh tools/test-temps.sh
