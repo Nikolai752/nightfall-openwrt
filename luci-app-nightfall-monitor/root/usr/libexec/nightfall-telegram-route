@@ -29,14 +29,14 @@ num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 block_route() {
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
-	if [ -x "$FORKOP_ROUTE" ]; then
-		"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить маршрут Forkop перед блокировкой"; return 1; }
-	fi
 	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
 	remove_previous
 	MODE=fail; FAIL=1; DEV=; MARK=; PREF=; TABLE=0; OWN=0
 	write_state && nft_install || { unlock; err "Не удалось включить защитную блокировку Telegram"; return 1; }
 	unlock
+	if [ -x "$FORKOP_ROUTE" ]; then
+		"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Telegram заблокирован, но не удалось очистить конфигурацию Forkop"; return 1; }
+	fi
 	printf '{"ok":true,"blocked":true}\n'
 }
 matrix_status() {
@@ -670,15 +670,21 @@ apply_route() {
 		forkop:*)
 			result=$("$FORKOP_ROUTE" probe "$OUTPUT" 2>/dev/null)
 			case "$result" in *'"verified":true'*) ;; *) err "Выход Forkop не прошёл проверку"; return 1 ;; esac
-			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
-			remove_previous
-			if table_exists; then
-				"$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || { unlock; err "Не удалось очистить предыдущие правила маршрутизации"; return 1; }
-			fi
-			unlock
+			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Forkop"; return 1; }
 			result=$("$FORKOP_ROUTE" apply "$OUTPUT" 2>/dev/null)
-			case "$result" in *'"ok":true'*) printf '%s\n' "$result"; return 0 ;; esac
-			"$0" block >/dev/null 2>&1 || :
+			case "$result" in
+				*'"ok":true'*)
+					lock || { "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :; err "Маршрут Forkop применён, но не удалось снять временную блокировку"; return 1; }
+					if table_exists; then
+						"$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || { unlock; "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :; err "Не удалось снять временную блокировку Telegram"; return 1; }
+					fi
+					remove_previous
+					unlock
+					printf '%s\n' "$result"
+					return 0
+					;;
+			esac
+			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
 			case "$result" in \{*\}) printf '%s\n' "$result" ;; *) err "Не удалось применить выход Forkop; Telegram заблокирован" ;; esac
 			return 1
 			;;
@@ -696,6 +702,10 @@ apply_route() {
 	esac
 }
 	route_status() {
+		if read_state && [ "$S_FAIL" = 1 ]; then
+			printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s"}\n' "$(esc "$S_OUTPUT")"
+			return 0
+		fi
 		if [ -x "$FORKOP_ROUTE" ]; then
 			forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
 			case "$forkop_status" in *'"active":true'*|*'"blocked":true'*) printf '%s\n' "$forkop_status"; return 0 ;; esac
