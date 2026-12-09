@@ -670,10 +670,23 @@ apply_route() {
 		forkop:*)
 			result=$("$FORKOP_ROUTE" probe "$OUTPUT" 2>/dev/null)
 			case "$result" in *'"verified":true'*) ;; *) err "Выход Forkop не прошёл проверку"; return 1 ;; esac
-			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Forkop"; return 1; }
+			REUSE_FORKOP=0
+			forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
+			case "$forkop_status" in
+				*'"active":true'*)
+					printf '%s' "$forkop_status" | grep -Fq "\"output\":\"$OUTPUT\"" && REUSE_FORKOP=1
+					;;
+			esac
+			if [ "$REUSE_FORKOP" != 1 ]; then
+				"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Forkop"; return 1; }
+			fi
 			result=$("$FORKOP_ROUTE" apply "$OUTPUT" 2>/dev/null)
 			case "$result" in
 				*'"ok":true'*)
+					if [ "$REUSE_FORKOP" = 1 ]; then
+						printf '%s\n' "$result"
+						return 0
+					fi
 					lock || { "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :; err "Маршрут Forkop применён, но не удалось снять временную блокировку"; return 1; }
 					if table_exists; then
 						"$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || { unlock; "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :; err "Не удалось снять временную блокировку Telegram"; return 1; }
@@ -685,6 +698,7 @@ apply_route() {
 					;;
 			esac
 			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+			if [ "$REUSE_FORKOP" = 1 ]; then "$0" block >/dev/null 2>&1 || :; fi
 			case "$result" in \{*\}) printf '%s\n' "$result" ;; *) err "Не удалось применить выход Forkop; Telegram заблокирован" ;; esac
 			return 1
 			;;
