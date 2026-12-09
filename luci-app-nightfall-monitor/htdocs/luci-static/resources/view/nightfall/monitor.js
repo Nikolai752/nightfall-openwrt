@@ -43,6 +43,7 @@ const HOT_WARN = 80, HOT_CRIT = 90, HOT_SECONDS = 60;
 const BANDS = { '2g': _('2,4 ГГц'), '5g': _('5 ГГц'), '6g': _('6 ГГц'), '60g': _('60 ГГц') };
 
 const NF_LOC = (document.documentElement.lang || 'en').replace(/_/g, '-');
+const FAN_LABEL = /^en/i.test(NF_LOC) ? 'Fan' : _('Кулер');
 const nf1 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -1493,12 +1494,12 @@ return view.extend({
 			])
 		]);
 
-		const fanLegend = legendDot('c-fan', _('Вентилятор, %'));
+		const fanLegend = legendDot('c-fan', FAN_LABEL + ', %');
 		fanLegend.hidden = true;
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
-				{ key: 'fan', cls: 'c-fan', label: _('Вентилятор, %'), fmt: v => nf0.format(v) + '%' },
+				{ key: 'fan', cls: 'c-fan', label: FAN_LABEL + ', %', fmt: v => nf0.format(v) + '%' },
 				{ key: 'temp', cls: 'c-temp', axis: 'right', fill: .12, label: _('Температура'), fmt: v => nf1.format(v) + ' °C' } ],
 			fmtLeft: v => nf0.format(v) + '%', fmtRight: v => nf0.format(v) + '°'
 		});
@@ -6010,7 +6011,7 @@ return view.extend({
 			const fan = pickFan(d.fans);
 			fanLegend.hidden = !fan;
 			if (fan && fanLegend.lastChild)
-				fanLegend.lastChild.nodeValue = ' ' + _('Вентилятор') + ': ' + nf0.format(fan.percent) + '% (' + nf0.format(fan.pwm) + '/' + nf0.format(fan.max) + ')';
+				fanLegend.lastChild.nodeValue = ' ' + FAN_LABEL + ': ' + nf0.format(fan.percent) + '% (' + nf0.format(fan.pwm) + '/' + nf0.format(fan.max) + ')';
 
 			const tp = S.temps;
 			if (tp.main != null) {
