@@ -147,7 +147,7 @@ function chart(opts) {
 		const rows = [ E('div', { class: 'nfm-tip-t' }, label) ];
 		opts.series.forEach((s, i) => {
 			const vals = data[s.key] || [];
-			if (s.hideWhenEmpty && !vals.some(v => v != null)) {
+			if (s.hideWhenEmpty && (!vals.length || vals[vals.length - 1] == null)) {
 				pts[i].setAttribute('hidden', '');
 				return;
 			}
