@@ -471,7 +471,8 @@ candidate_probe_error() {
 		_forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
 		case "$_forkop_status" in *'"active":true'*) err "$ERR; другой активный выход сохранён"; return 1 ;; esac
 	fi
-	err "$ERR"
+	"$0" block >/dev/null 2>&1 || { err "$ERR; не удалось включить защитную блокировку"; return 1; }
+	err "$ERR; Telegram заблокирован до восстановления VPN-выхода"
 	return 1
 }
 probe_output() {
