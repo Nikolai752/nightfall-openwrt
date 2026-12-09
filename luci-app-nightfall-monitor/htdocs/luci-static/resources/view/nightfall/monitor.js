@@ -1499,7 +1499,7 @@ return view.extend({
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
-				{ key: 'fan', cls: 'c-fan', label: FAN_LABEL + ', %', fmt: v => nf0.format(v) + '%', hideWhenEmpty: true },
+				{ key: 'fan', cls: 'c-fan', label: FAN_LABEL + ', %', fmt: v => nf0.format(v) + '%', hideWhenEmpty: true, gaps: true },
 				{ key: 'temp', cls: 'c-temp', axis: 'right', fill: .12, label: _('Температура'), fmt: v => nf1.format(v) + ' °C' } ],
 			fmtLeft: v => nf0.format(v) + '%', fmtRight: v => nf0.format(v) + '°'
 		});
