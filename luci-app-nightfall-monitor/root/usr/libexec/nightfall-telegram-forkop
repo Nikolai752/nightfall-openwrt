@@ -282,7 +282,8 @@ add table inet $NFT_TABLE
 add chain inet $NFT_TABLE mark_output { type route hook output priority -151; policy accept; }
 add chain inet $NFT_TABLE output_guard { type filter hook output priority -149; policy accept; }
 add chain inet $NFT_TABLE tproxy_input { type filter hook prerouting priority -101; policy accept; }
-add rule inet $NFT_TABLE mark_output meta skuid $UID_TG meta l4proto { tcp, udp } meta mark set meta mark | $MARK comment "nightfall-forkop-mark-telegram-uid"
+add rule inet $NFT_TABLE mark_output meta skuid $UID_TG ip daddr != 127.0.0.0/8 meta l4proto { tcp, udp } meta mark set meta mark | $MARK comment "nightfall-forkop-mark-telegram-uid-v4"
+add rule inet $NFT_TABLE mark_output meta skuid $UID_TG ip6 daddr != ::1 meta l4proto { tcp, udp } meta mark set meta mark | $MARK comment "nightfall-forkop-mark-telegram-uid-v6"
 add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto tcp tproxy ip to :$PORT4 counter accept comment "nightfall-forkop-tproxy-v4"
 add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto udp tproxy ip to :$PORT4 counter accept comment "nightfall-forkop-tproxy-v4-udp"
 add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto tcp tproxy ip6 to [::1]:$PORT6 counter accept comment "nightfall-forkop-tproxy-v6"
@@ -357,7 +358,7 @@ apply() {
 }
 guard_ready() {
 	[ -n "$UID_TG" ] && "$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 || return 1
-	"$NFT" list chain inet "$NFT_TABLE" mark_output 2>/dev/null | grep -Fq 'nightfall-forkop-mark-telegram-uid' &&
+	"$NFT" list chain inet "$NFT_TABLE" mark_output 2>/dev/null | grep -Fq 'nightfall-forkop-mark-telegram-uid-v4' &&
 	"$NFT" list chain inet "$NFT_TABLE" tproxy_input 2>/dev/null | grep -Fq 'nightfall-forkop-tproxy-v4' &&
 	"$NFT" list chain inet "$NFT_TABLE" output_guard 2>/dev/null | grep -Fq 'nightfall-forkop-no-direct-egress' &&
 	"$IP" -4 route show table "$TABLE" 2>/dev/null | grep -Fq 'local default dev lo' &&
