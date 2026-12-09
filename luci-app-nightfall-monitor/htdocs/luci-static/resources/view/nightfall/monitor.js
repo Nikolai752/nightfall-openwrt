@@ -2105,12 +2105,13 @@ return view.extend({
 		function allTgOutputs() {
 			const info = S.tgInfo || {};
 			const steer = info.outputs || [];
+			const forkop = info.forkop && info.forkop.outputs || [];
 			const devices = new Set(steer.map(item => item.device).filter(Boolean));
-			const outputs = steer.concat((info.interfaces || []).filter(item => !devices.has(item.device)));
+			const outputs = steer.concat(forkop, (info.interfaces || []).filter(item => !devices.has(item.device)));
 			const runtime = S.tgRouteRuntime || {};
 			/* Never show an empty selector while the kernel confirms a live route. */
 			if (runtime.active && runtime.output && !outputs.some(item => item.id === runtime.output)) {
-				outputs.unshift({ id: runtime.output, label: runtime.output.replace(/^(steer:|iface:)/, '') + ' · ' + _('текущий маршрут'), device: runtime.device || '', table: runtime.table || 0, mark: runtime.mark || '', ready: true, verified: true, activeOnly: true });
+				outputs.unshift({ id: runtime.output, label: runtime.output.replace(/^(steer:|iface:|forkop:)/, '') + ' · ' + _('текущий маршрут'), device: runtime.device || '', table: runtime.table || 0, mark: runtime.mark || '', ready: true, verified: true, activeOnly: true });
 			}
 			return outputs;
 		}
