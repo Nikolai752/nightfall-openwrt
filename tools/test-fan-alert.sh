@@ -23,13 +23,19 @@ chmod +x "$T/notify"
 run() {
 	NF_CONF="$T/conf" NF_DIR="$T/state" NF_NOTIFY="$T/notify" sh "$HELPER" "$1" "$2" "$3"
 }
+run_with_conf() {
+	NF_CONF="$1" NF_DIR="$2" NF_NOTIFY="$T/notify" sh "$HELPER" "$3" "$4" "$5"
+}
 count() { [ -f "$T/sent" ] && wc -l < "$T/sent" | tr -d ' ' || echo 0; }
 
 # First high-PWM sample starts the observation window; a rise after 60 s alerts.
 run 100 50.0 1000
 [ "$(count)" = 0 ] || { echo "FAIL: early alert"; exit 1; }
+run -1 51.0 1030
 run 100 52.0 1060
-[ "$(count)" = 1 ] || { echo "FAIL: sustained rise did not alert"; exit 1; }
+[ "$(count)" = 0 ] || { echo "FAIL: missing PWM sensor did not reset the observation window"; exit 1; }
+run 100 54.0 1120
+[ "$(count)" = 1 ] || { echo "FAIL: sustained rise did not alert after a fresh observation window"; exit 1; }
 
 # Repeated samples do not spam; the helper starts a fresh observation window.
 run 100 53.0 1120
@@ -60,5 +66,14 @@ run 100 52.0 4060
 run 100 52..8 5000
 run 100 52.8.1 5060
 [ "$(count)" = 3 ] || { echo "FAIL: malformed temperature triggered an alert"; exit 1; }
+
+# Disabling Telegram fan alerts must also discard an in-progress observation window.
+sed 's/^FAN_ALERTS=1$/FAN_ALERTS=0/' "$T/conf" > "$T/conf-disabled"
+run_with_conf "$T/conf" "$T/disabled-state" 100 50.0 6000
+run_with_conf "$T/conf-disabled" "$T/disabled-state" 100 51.0 6030
+run_with_conf "$T/conf" "$T/disabled-state" 100 52.0 6060
+[ "$(count)" = 3 ] || { echo "FAIL: re-enabling alerts reused a disabled observation window"; exit 1; }
+run_with_conf "$T/conf" "$T/disabled-state" 100 54.0 6120
+[ "$(count)" = 4 ] || { echo "FAIL: fresh observation window after re-enabling did not alert"; exit 1; }
 
 echo "OK: fan alert decimal parsing, sustained condition, reset, cooldown and missing-sensor tests"

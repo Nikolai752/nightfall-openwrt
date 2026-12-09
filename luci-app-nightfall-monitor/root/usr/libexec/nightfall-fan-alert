@@ -6,15 +6,29 @@ DIR=${NF_DIR:-/tmp/nightfall}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 [ -r "$CONF" ] && . "$CONF"
 
-[ "${FAN_ALERTS:-0}" = 1 ] || exit 0
-[ "${TG:-0}" = 1 ] && [ "${TG_ALERTS:-1}" = 1 ] || exit 0
+# A disabled alert or a missing/invalid sensor must end the current
+# observation window. Preserve the last-send timestamp for cooldown.
+clear_observation() {
+	state="$DIR/fan-alert.state"
+	if [ -r "$state" ]; then
+		sent=$(cut -d'|' -f3 "$state" 2>/dev/null)
+		case "$sent" in ''|*[!0-9]*) sent=0 ;; esac
+		printf '0|0|%s\n' "$sent" > "$state"
+	fi
+	exit 0
+}
+
+[ "$FAN_ALERTS" = 1 ] || clear_observation
+[ "$TG" = 1 ] && [ "$TG_ALERTS" = 1 ] || clear_observation
 
 pwm=${1:--1}; temp=${2:--1}; now=${3:-$(date +%s)}
-case "$pwm:$now" in *[!0-9:]*|:*|*:) exit 0 ;; esac
+case "$now" in ''|*[!0-9]*) clear_observation ;; esac
+case "$pwm" in ''|*[!0-9]*) clear_observation ;; esac
+[ "$pwm" -le 100 ] 2>/dev/null || clear_observation
 # Temperatures are non-negative Celsius values; reject malformed decimals before
 # arithmetic so shell expansion can never evaluate an invalid numeric token.
-case "$temp" in ''|*[!0-9.]*|.*|*.) exit 0 ;; esac
-case "$temp" in *.*.*) exit 0 ;; esac
+case "$temp" in ''|*[!0-9.]*|.*|*.) clear_observation ;; esac
+case "$temp" in *.*.*) clear_observation ;; esac
 
 limit=${FAN_ALERT_PWM:-100}
 hold=${FAN_ALERT_HOLD:-300}
