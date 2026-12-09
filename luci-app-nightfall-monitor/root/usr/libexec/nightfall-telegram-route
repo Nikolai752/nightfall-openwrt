@@ -29,6 +29,7 @@ num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 block_route() {
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	[ -x "$FORKOP_ROUTE" ] && "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
 	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
 	remove_previous
 	MODE=fail; FAIL=1; DEV=; MARK=; PREF=; TABLE=0; OWN=0
@@ -299,13 +300,15 @@ remove_previous() {
 	rm -f "$STATE" "$STATE.tmp"
 }
 clear_all() {
-	[ -x "$FORKOP_ROUTE" ] && "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+	if [ -x "$FORKOP_ROUTE" ]; then
+		"$FORKOP_ROUTE" clear >/dev/null 2>&1 || return 1
+	fi
 	remove_previous
 	if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
 }
 clear_route() {
 	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
-	clear_all
+	clear_all || { unlock; err "Не удалось полностью очистить маршрут Telegram"; return 1; }
 	unlock
 	printf '{"ok":true,"active":false}\n'
 }
@@ -654,7 +657,8 @@ apply_route() {
 		system|proxy)
 			[ "$mode" != proxy ] || [ -n "$proxy" ] || { err "Для режима через прокси укажите адрес"; return 1; }
 			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
-			clear_all; unlock
+			clear_all || { unlock; err "Не удалось отключить предыдущий маршрут Telegram"; return 1; }
+			unlock
 			printf '{"ok":true,"mode":"%s"}\n' "$mode"; return 0 ;;
 		vpn) ;;
 		*) err "Неизвестный режим маршрутизации Telegram"; return 1 ;;
@@ -676,12 +680,12 @@ apply_route() {
 			;;
 		steer:*)
 			probe_steer_output || { err "$ERR"; return 1; }
-			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить предыдущий маршрут Forkop"; return 1; }
 			apply_steer
 			;;
 		iface:*)
 			probe_interface_output || { err "$ERR"; return 1; }
-			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить предыдущий маршрут Forkop"; return 1; }
 			apply_interface
 			;;
 		*) err "Выберите доступный VPN-выход"; return 1 ;;
