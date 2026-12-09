@@ -36,12 +36,12 @@ rise=${FAN_ALERT_RISE:-2}
 cooldown=${FAN_ALERT_COOLDOWN:-21600}
 for pair in "limit:$limit" "hold:$hold" "rise:$rise" "cooldown:$cooldown"; do
 	key=${pair%%:*}; value=${pair#*:}
-	case "$value" in ''|*[!0-9]*) exit 0 ;; esac
+	case "$value" in ''|*[!0-9]*) clear_observation ;; esac
 done
-[ "$limit" -ge 1 ] && [ "$limit" -le 100 ] || exit 0
-[ "$hold" -ge 60 ] && [ "$hold" -le 3600 ] || exit 0
-[ "$rise" -ge 1 ] && [ "$rise" -le 30 ] || exit 0
-[ "$cooldown" -ge 600 ] && [ "$cooldown" -le 604800 ] || exit 0
+[ "$limit" -ge 1 ] && [ "$limit" -le 100 ] || clear_observation
+[ "$hold" -ge 60 ] && [ "$hold" -le 3600 ] || clear_observation
+[ "$rise" -ge 1 ] && [ "$rise" -le 30 ] || clear_observation
+[ "$cooldown" -ge 600 ] && [ "$cooldown" -le 604800 ] || clear_observation
 
 # Convert decimal Celsius to tenths to avoid floating-point shell arithmetic.
 # Accept integer readings as well as one/two decimal places; only the first
@@ -50,8 +50,8 @@ case "$temp" in
 	*.*) whole=${temp%%.*}; frac=${temp#*.} ;;
 	*) whole=$temp; frac=0 ;;
 esac
-case "$whole:$frac" in *[!0-9:]*|:*|*:) exit 0 ;; esac
-[ "${#frac}" -le 2 ] || exit 0
+case "$whole:$frac" in *[!0-9:]*|:*|*:) clear_observation ;; esac
+[ "${#frac}" -le 2 ] || clear_observation
 frac=${frac%"${frac#?}"}
 [ -n "$frac" ] || frac=0
 temp10=$((whole * 10 + frac))
