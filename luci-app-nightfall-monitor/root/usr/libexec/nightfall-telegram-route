@@ -29,7 +29,9 @@ num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 block_route() {
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
-	[ -x "$FORKOP_ROUTE" ] && "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+	if [ -x "$FORKOP_ROUTE" ]; then
+		"$FORKOP_ROUTE" clear >/dev/null 2>&1 || { err "Не удалось отключить маршрут Forkop перед блокировкой"; return 1; }
+	fi
 	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
 	remove_previous
 	MODE=fail; FAIL=1; DEV=; MARK=; PREF=; TABLE=0; OWN=0
@@ -670,7 +672,9 @@ apply_route() {
 			case "$result" in *'"verified":true'*) ;; *) err "Выход Forkop не прошёл проверку"; return 1 ;; esac
 			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
 			remove_previous
-			if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
+			if table_exists; then
+				"$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || { unlock; err "Не удалось очистить предыдущие правила маршрутизации"; return 1; }
+			fi
 			unlock
 			result=$("$FORKOP_ROUTE" apply "$OUTPUT" 2>/dev/null)
 			case "$result" in *'"ok":true'*) printf '%s\n' "$result"; return 0 ;; esac
