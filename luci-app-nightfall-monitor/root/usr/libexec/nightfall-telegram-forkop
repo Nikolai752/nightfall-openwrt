@@ -234,12 +234,12 @@ restore_config() {
 	if [ "$HAD4" = 1 ]; then
 		"$UCI" -q set "forkop.$SERVER4.routing_section=$OLD4" 2>/dev/null || :
 	else
-		owned_server "$SERVER4" && "$UCI" -q delete "forkop.$SERVER4" 2>/dev/null || :
+		"$UCI" -q delete "forkop.$SERVER4" 2>/dev/null || :
 	fi
 	if [ "$HAD6" = 1 ]; then
 		"$UCI" -q set "forkop.$SERVER6.routing_section=$OLD6" 2>/dev/null || :
 	else
-		owned_server "$SERVER6" && "$UCI" -q delete "forkop.$SERVER6" 2>/dev/null || :
+		"$UCI" -q delete "forkop.$SERVER6" 2>/dev/null || :
 	fi
 	"$UCI" commit forkop >/dev/null 2>&1 || :
 	"$FORKOP_INIT" reload on_config_change >/dev/null 2>&1 || :
