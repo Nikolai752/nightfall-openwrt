@@ -250,7 +250,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			bad(vn + ': легенда PWM не показывает актуальное значение 45% (115/255): ' + initialFanLegend);
 
 		/* The fan tooltip row is present while the sensor supplies readings. */
-		const plotBoxWithFan = await p.locator('.nfm-chart .nfm-plotw').boundingBox();
+		const plotBoxWithFan = await p.locator('.nfm-chart .nfm-plotw').first().boundingBox();
 		if (plotBoxWithFan) await p.mouse.move(plotBoxWithFan.x + plotBoxWithFan.width - 2, plotBoxWithFan.y + plotBoxWithFan.height / 2);
 		const fanTipWithSensor = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan')));
 		if (!fanTipWithSensor) bad(vn + ': подсказка не показывает PWM при наличии датчика');
@@ -302,7 +302,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
 
 		/* With no samples from the sensor, omit only the fan row from the tooltip. */
-		const plotBoxWithoutFan = await p.locator('.nfm-chart .nfm-plotw').boundingBox();
+		const plotBoxWithoutFan = await p.locator('.nfm-chart .nfm-plotw').first().boundingBox();
 		if (plotBoxWithoutFan) await p.mouse.move(plotBoxWithoutFan.x + plotBoxWithoutFan.width - 2, plotBoxWithoutFan.y + plotBoxWithoutFan.height / 2);
 		const fanTipWithoutSensor = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan')));
 		if (fanTipWithoutSensor) bad(vn + ': подсказка продолжает показывать PWM при отсутствии датчика');
