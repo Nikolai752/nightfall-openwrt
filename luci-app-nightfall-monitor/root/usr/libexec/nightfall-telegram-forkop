@@ -173,7 +173,7 @@ remove_config() {
 	if owned_server "$SERVER6"; then "$UCI" -q delete "forkop.$SERVER6" && _changed=1; fi
 	if [ "$_changed" = 1 ]; then
 		"$UCI" commit forkop >/dev/null 2>&1 || return 1
-		forkop_running && "$FORKOP_INIT" reload >/dev/null 2>&1 || :
+		forkop_running && "$FORKOP_INIT" reload on_config_change >/dev/null 2>&1 || :
 	fi
 }
 clear_route() {
@@ -241,7 +241,7 @@ restore_config() {
 		owned_server "$SERVER6" && "$UCI" -q delete "forkop.$SERVER6" 2>/dev/null || :
 	fi
 	"$UCI" commit forkop >/dev/null 2>&1 || :
-	"$FORKOP_INIT" reload >/dev/null 2>&1 || :
+	"$FORKOP_INIT" reload on_config_change >/dev/null 2>&1 || :
 }
 configure_inbounds() {
 	HAD4=0; HAD6=0; OLD4=; OLD6=
@@ -253,10 +253,10 @@ configure_inbounds() {
 		owned_server "$SERVER6" || { ERROR="Секция forkop.$SERVER6 уже существует и не принадлежит Nightfall"; return 1; }
 		HAD6=1; OLD6=$("$UCI" -q get "forkop.$SERVER6.routing_section" 2>/dev/null)
 	fi
-	set_server "$SERVER4" "$LABEL4" "{\"type\":\"tproxy\",\"listen\":\"0.0.0.0\",\"listen_port\":$PORT4}" "$SECTION" || { restore_config; return 1; }
-	set_server "$SERVER6" "$LABEL6" "{\"type\":\"tproxy\",\"listen\":\"::1\",\"listen_port\":$PORT6}" "$SECTION" || { restore_config; return 1; }
+	set_server "$SERVER4" "$LABEL4" "{\"type\":\"tproxy\",\"listen\":\"0.0.0.0\",\"listen_port\":$PORT4,\"network\":\"tcp,udp\"}" "$SECTION" || { restore_config; return 1; }
+	set_server "$SERVER6" "$LABEL6" "{\"type\":\"tproxy\",\"listen\":\"::1\",\"listen_port\":$PORT6,\"network\":\"tcp,udp\"}" "$SECTION" || { restore_config; return 1; }
 	"$UCI" commit forkop >/dev/null 2>&1 || { ERROR='Не удалось сохранить конфигурацию Forkop'; restore_config; return 1; }
-	"$FORKOP_INIT" reload >/dev/null 2>&1 || { ERROR='Forkop не принял выделенные Telegram-inbound'; restore_config; return 1; }
+	"$FORKOP_INIT" reload on_config_change >/dev/null 2>&1 || { ERROR='Forkop не принял выделенные Telegram-inbound'; restore_config; return 1; }
 	load_config || { ERROR='Не удалось проверить обновлённую конфигурацию Forkop'; restore_config; return 1; }
 	_tags=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].tag' 2>/dev/null)
 	_rules_in=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.route.rules[*].inbound' 2>/dev/null)
