@@ -1,3 +1,32 @@
+## v1.30.20 · Полная китайская локализация библиотеки фонов и экрана входа
+
+- [Улучшено] **Упрощённая китайская локализация темы**: добавлены переводы категорий библиотеки фонов, сезонных режимов, элементов поиска и избранного, настроек снега и интерактивных эффектов.
+- [Улучшено] **Экран входа**: переведены подсказки восстановления доступа, сообщения об ошибке авторизации, предупреждения Caps Lock и раскладки клавиатуры, а также связанные элементы персонализации.
+- [Улучшено] **Статус Telegram**: добавлены китайские подписи состояния бота и доступности Bot API в интерфейсе обзора.
+- [Улучшено] **Мониторинг вентилятора**: дополнены китайские переводы заголовка предупреждения о перегреве, порога PWM, условия предупреждения при максимальном PWM и роста температуры.
+- [Проверка] Автор PR #282 выполнил проверку покрытия кириллических строк JavaScript темы и проверил компиляцию каталога po2lmo на устройстве с v1.30.18.
+- [Благодарность] **@ntbowen**: за вклад в китайскую локализацию Nightfall.
+
+### English
+## v1.30.20 · Expanded Simplified Chinese localization for backgrounds and login
+
+- [Improved] **Simplified Chinese theme localization**: added translations for background-library categories, seasonal modes, search and favorites, snow controls, and interactive effects.
+- [Improved] **Login page**: translated password-recovery guidance, authentication error messages, Caps Lock and keyboard-layout warnings, and related personalization labels.
+- [Improved] **Telegram status**: added Chinese labels for bot status and Bot API availability in the overview.
+- [Improved] **Fan monitoring**: completed Chinese translations for the overheating warning section, PWM warning threshold, maximum-PWM warning condition, and temperature-rise label.
+- [Verification] The author of PR #282 performed a coverage scan of Cyrillic strings in the theme JavaScript and verified po2lmo catalog compilation on a v1.30.18 device.
+- [Thanks] **@ntbowen** for contributing Simplified Chinese localization to Nightfall.
+
+### 中文
+## v1.30.20 · 扩展背景库与登录页面的简体中文本地化
+
+- [改进] **主题简体中文本地化**：新增背景库分类、季节模式、搜索与收藏、降雪控制及交互特效相关翻译。
+- [改进] **登录页面**：补充密码恢复说明、登录错误提示、Caps Lock 和键盘布局警告，以及相关个性化选项的翻译。
+- [改进] **Telegram 状态**：为概览页面中的机器人状态和 Bot API 可用性添加中文标签。
+- [改进] **风扇监控**：补全过热警告标题、PWM 警告阈值、最大 PWM 警告条件和温升标签的中文翻译。
+- [验证] PR #282 作者对主题 JavaScript 中的西里尔字母字符串进行了覆盖检查，并在运行 v1.30.18 的设备上验证了 po2lmo 语言目录编译。
+- [致谢] 感谢 **@ntbowen** 为 Nightfall 简体中文本地化作出的贡献。
+
 ## v1.30.19 · Мониторинг вентилятора и Telegram-предупреждения
 
 - [Добавлено] **Мониторинг PWM/RPM вентилятора**: автоматическое обнаружение доступных каналов hwmon, отображение текущего PWM и доступных оборотов.
