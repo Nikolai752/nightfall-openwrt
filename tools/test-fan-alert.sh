@@ -9,6 +9,7 @@ cat > "$T/conf" <<'EOF'
 TG=1
 TG_ALERTS=1
 FAN_ALERTS=1
+FAN_ALERT_LANG=ru
 FAN_ALERT_PWM=100
 FAN_ALERT_HOLD=60
 FAN_ALERT_RISE=2
@@ -81,5 +82,24 @@ sed '/^TG_ALERTS=/d' "$T/conf" > "$T/conf-legacy"
 run_with_conf "$T/conf-legacy" "$T/legacy-state" 100 50.0 7000
 run_with_conf "$T/conf-legacy" "$T/legacy-state" 100 52.0 7060
 [ "$(count)" = 5 ] || { echo "FAIL: legacy config without TG_ALERTS lost the default alert behavior"; exit 1; }
+
+# Alert text follows the explicit language setting and keeps live measurements.
+for lang in en zh; do
+	sed "s/^FAN_ALERT_LANG=.*/FAN_ALERT_LANG=$lang/" "$T/conf" > "$T/conf-$lang"
+	run_with_conf "$T/conf-$lang" "$T/lang-$lang" 100 50.0 8000
+	run_with_conf "$T/conf-$lang" "$T/lang-$lang" 100 52.0 8060
+done
+[ "$(count)" = 7 ] || { echo "FAIL: localized fan alerts were not sent"; exit 1; }
+grep -F "Fan overheating" "$T/sent" >/dev/null || { echo "FAIL: English alert text missing"; exit 1; }
+grep -F "PWM 100%" "$T/sent" >/dev/null || { echo "FAIL: English alert lost PWM value"; exit 1; }
+grep -F "风扇过热" "$T/sent" >/dev/null || { echo "FAIL: Chinese alert text missing"; exit 1; }
+grep -F "PWM 为 100%" "$T/sent" >/dev/null || { echo "FAIL: Chinese alert lost PWM value"; exit 1; }
+
+# Unknown or absent language values safely fall back to Russian.
+sed 's/^FAN_ALERT_LANG=.*/FAN_ALERT_LANG=invalid/' "$T/conf" > "$T/conf-invalid-lang"
+run_with_conf "$T/conf-invalid-lang" "$T/lang-invalid" 100 50.0 9000
+run_with_conf "$T/conf-invalid-lang" "$T/lang-invalid" 100 52.0 9060
+[ "$(count)" = 8 ] || { echo "FAIL: invalid language fallback did not alert"; exit 1; }
+grep -F "Перегрев: вентилятор работает" "$T/sent" >/dev/null || { echo "FAIL: invalid language did not fall back to Russian"; exit 1; }
 
 echo "OK: fan alert decimal parsing, sustained condition, reset, cooldown and missing-sensor tests"
