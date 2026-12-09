@@ -1,3 +1,35 @@
+## v1.30.19 · Мониторинг вентилятора и Telegram-предупреждения
+
+- [Добавлено] **Мониторинг PWM/RPM вентилятора**: автоматическое обнаружение доступных каналов hwmon, отображение текущего PWM и доступных оборотов.
+- [Добавлено] **Режимы источника вентилятора**: автоматический поиск, ручное указание sysfs-путей и полное отключение сбора показателей.
+- [Добавлено] **График и обзор**: текущие значения вентилятора отображаются в обзоре; история PWM выводится отдельной линией, а легенда и подсказка показывают актуальное значение.
+- [Добавлено] **Telegram-предупреждения о перегреве**: опциональное уведомление при длительной работе вентилятора на высоком PWM и продолжающемся росте температуры; настраиваются порог, длительность, рост температуры и пауза между повторными сообщениями.
+- [Улучшено] **Отказоустойчивость**: отсутствие датчика, недоступные sysfs-пути и выключенный режим не мешают сбору остальных показателей монитора.
+- [Документация] Добавлено руководство по режимам вентилятора, ручной настройке PWM/RPM и условиям Telegram-предупреждений: `docs/fan-monitoring.md`.
+- [Тесты] Добавлены проверки источников PWM/RPM, Telegram-предупреждений и браузерные проверки отображения вентилятора на настольных и мобильных экранах.
+
+### English
+## v1.30.19 · Fan monitoring and Telegram alerts
+
+- [Added] **Fan PWM/RPM monitoring**: automatically discover available hwmon channels and display current PWM and available fan speed.
+- [Added] **Fan source modes**: automatic discovery, manual sysfs paths, or fully disabled fan telemetry.
+- [Added] **Charts and overview**: show current fan readings in the overview; plot PWM history as a separate series, with live values in the legend and tooltip.
+- [Added] **Telegram overheating alerts**: optional notification when the fan remains at a high PWM level while temperature continues to rise; configure the PWM threshold, hold time, temperature rise, and repeat cooldown.
+- [Improved] **Fault tolerance**: missing sensors, unavailable sysfs paths, and disabled fan monitoring do not interrupt other monitor metrics.
+- [Documentation] Added a guide to fan modes, manual PWM/RPM configuration, and Telegram alert conditions: `docs/fan-monitoring.md`.
+- [Tests] Added PWM/RPM source tests, Telegram alert tests, and browser checks for fan display on desktop and mobile layouts.
+
+### 中文
+## v1.30.19 · 风扇监控与 Telegram 告警
+
+- [新增] **风扇 PWM/RPM 监控**：自动发现可用的 hwmon 通道，并显示当前 PWM 和可读取的风扇转速。
+- [新增] **风扇数据源模式**：支持自动发现、手动指定 sysfs 路径，或完全关闭风扇数据采集。
+- [新增] **图表与概览**：在概览中显示当前风扇数据；将 PWM 历史记录绘制为独立曲线，并在图例和提示框中显示实时数值。
+- [新增] **Telegram 过热告警**：当风扇长时间保持高 PWM 且温度持续上升时，可选择发送通知；支持配置 PWM 阈值、持续时间、温升和重复通知冷却时间。
+- [改进] **故障容错**：传感器缺失、sysfs 路径不可用或关闭风扇监控时，不会影响其他监控指标。
+- [文档] 新增风扇模式、PWM/RPM 手动配置和 Telegram 告警条件说明：`docs/fan-monitoring.md`。
+- [测试] 新增 PWM/RPM 数据源测试、Telegram 告警测试，以及桌面和移动端风扇显示浏览器测试。
+
 ## v1.30.18 · Новые живые фоны и восстановление зимнего оформления
 
 - [Добавлено] **Семь живых Canvas-эффектов**: добавлены динамические фоновые эффекты с анимацией и реакцией на указатель.
