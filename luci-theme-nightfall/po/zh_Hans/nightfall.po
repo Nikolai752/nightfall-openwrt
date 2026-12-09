@@ -3324,5 +3324,155 @@ msgstr "需要授权"
 msgid "Logging in…"
 msgstr "正在登录…"
 
+
+msgid "API недоступен"
+msgstr "API 不可达"
+
+msgid "Telegram-бот и связь с Bot API; подробности на вкладке TG Bot"
+msgstr "Telegram 机器人与 Bot API 连接状态；详见 TG Bot 标签页"
+
+msgid "Бот не отвечает"
+msgstr "机器人无响应"
+
+msgid "Бот онлайн"
+msgstr "机器人在线"
+
+msgid "В избранное"
+msgstr "收藏"
+
+msgid "Введены русские буквы — проверьте раскладку"
+msgstr "输入了俄文字母——请检查键盘布局"
+
+msgid "Весна"
+msgstr "春"
+
+msgid "Включён Caps Lock"
+msgstr "Caps Lock 已开启"
+
+msgid "Высота сугроба"
+msgstr "雪堆高度"
+
+msgid "Доступа нет"
+msgstr "无访问权限"
+
+msgid "Есть SSH-доступ"
+msgstr "有 SSH 访问权限"
+
+msgid "Забыли пароль?"
+msgstr "忘记密码？"
+
+msgid "Замер скорости"
+msgstr "测速"
+
+msgid "Запомнить имя"
+msgstr "记住用户名"
+
+msgid "Зима"
+msgstr "冬"
+
+msgid "Избранное"
+msgstr "收藏夹"
+
+msgid "Интенсивность снегопада"
+msgstr "降雪强度"
+
+msgid "Интерактивный снег"
+msgstr "交互式积雪"
+
+msgid "Как войти без пароля"
+msgstr "无密码如何登录"
+
+msgid "Лето"
+msgstr "夏"
+
+msgid "Миры и фантастика"
+msgstr "世界与幻想"
+
+msgid "Неверное имя или пароль. Проверьте раскладку и Caps Lock."
+msgstr "用户名或密码错误。请检查键盘布局和 Caps Lock。"
+
+msgid "Недавно использованные"
+msgstr "最近使用"
+
+msgid "Ничего не помогло"
+msgstr "都不管用"
+
+msgid "Перезагрузите роутер, в начале загрузки, пока быстро мигает индикатор, нажмите reset (кнопка зависит от модели). Подключитесь по кабелю к 192.168.1.1 через telnet и выполните: mount_root; passwd; reboot"
+msgstr "重启路由器，在启动初期指示灯快速闪烁时按下 reset 键（按钮因型号而异）。用网线连接 192.168.1.1，通过 telnet 执行：mount_root; passwd; reboot"
+
+msgid "Погода и атмосфера"
+msgstr "天气与氛围"
+
+msgid "Подключитесь и выполните: passwd"
+msgstr "连接后执行：passwd"
+
+msgid "Поиск фона"
+msgstr "搜索背景"
+
+msgid "Поиск фона…"
+msgstr "搜索背景…"
+
+msgid "Природа"
+msgstr "自然"
+
+msgid "Работает"
+msgstr "运行中"
+
+msgid "Развернуть"
+msgstr "展开"
+
+msgid "Разрешить расчистку мышью и касанием"
+msgstr "允许用鼠标或触摸清扫积雪"
+
+msgid "Результаты поиска"
+msgstr "搜索结果"
+
+msgid "Сброс к заводским настройкам кнопкой reset (около 10 секунд). Все настройки будут потеряны."
+msgstr "按住 reset 键恢复出厂设置（约 10 秒）。所有设置都将丢失。"
+
+msgid "Свернуть"
+msgstr "收起"
+
+msgid "Свет и эффекты"
+msgstr "光效"
+
+msgid "Сезонный эффект входа"
+msgstr "登录季节特效"
+
+msgid "Сезоны"
+msgstr "季节"
+
+msgid "Сила ветра"
+msgstr "风力"
+
+msgid "Скорость"
+msgstr "速度"
+
+msgid "Снег накапливается в сугроб. Проведите мышью или пальцем, чтобы расчистить дорожку."
+msgstr "雪会堆积成雪堆。用鼠标或手指滑动可以扫出一条路。"
+
+msgid "Убрать из избранного"
+msgstr "取消收藏"
+
+msgid "Узоры и материалы"
+msgstr "图案与材质"
+
+msgid "Устройств"
+msgstr "台设备"
+
+msgid "есть"
+msgstr "在线"
+
+msgid "☀️ Лето"
+msgstr "☀️ 夏"
+
+msgid "❄️ Зима"
+msgstr "❄️ 冬"
+
+msgid "🌸 Весна"
+msgstr "🌸 春"
+
+msgid "🍂 Осень"
+msgstr "🍂 秋"
 msgid "Кулер"
 msgstr "风扇"
