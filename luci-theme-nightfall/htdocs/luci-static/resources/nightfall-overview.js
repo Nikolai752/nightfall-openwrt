@@ -43,6 +43,7 @@ const callReboot = rpc.declare({ object: 'system', method: 'reboot' });
 const callBoard = rpc.declare({ object: 'system', method: 'board' });
 
 function tr(s) { var t = window._; return t ? t(s) : s; }
+const FAN_LABEL = /^en/i.test(document.documentElement.lang || '') ? 'Fan' : tr('Кулер');
 
 /* shared live numbers (filled by the live strip, read by the health card) */
 const SHARED = { mode: null, t: null, cpu: null, mem: null, temp: null, online: null, ping: null, loss: null };
@@ -677,7 +678,7 @@ function liveStrip() {
 			const speed = pct > 0 ? (2.5 - 2.25 * pct / 100) : 0;
 			R.tempFanIcon.style.animationDuration = speed > 0 ? speed.toFixed(2) + 's' : '0s';
 			R.tempFanIcon.classList.toggle('is-stopped', pct === 0);
-			R.tempFanText.textContent = tr('Вентилятор ') + nf0.format(pct) + '% (' + nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + ')' +
+			R.tempFanText.textContent = FAN_LABEL + ' ' + nf0.format(pct) + '% (' + nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + ')' +
 				(fan.rpm != null && Number.isFinite(+fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : '');
 		} else {
 			R.tempFanText.textContent = '';
