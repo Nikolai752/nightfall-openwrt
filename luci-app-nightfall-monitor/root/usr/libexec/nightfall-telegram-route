@@ -463,7 +463,7 @@ probe_interface_output() {
 	return 0
 }
 candidate_probe_error() {
-	if read_state && [ "$S_MODE" = vpn ] && [ "$S_FAIL" != 1 ] && [ -n "$S_OUTPUT" ]; then
+	if read_state && [ "$S_FAIL" != 1 ] && [ -n "$S_OUTPUT" ]; then
 		err "$ERR; другой активный выход сохранён"
 		return 1
 	fi
