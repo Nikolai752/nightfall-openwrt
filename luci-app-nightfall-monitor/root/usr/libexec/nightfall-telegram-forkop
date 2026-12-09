@@ -80,9 +80,11 @@ port_conflict() {
 	_expected=$2
 	_ports_file=$(mktemp /tmp/nightfall-forkop-ports.XXXXXX) || return 0
 	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].listen_port' 2>/dev/null > "$_ports_file"
-	_conflict=$(grep -Fqx "$_port" "$_ports_file"; printf '%s' "$?")
+	if grep -Fqx "$_port" "$_ports_file"; then
+		rm -f "$_ports_file"
+		return 0
+	fi
 	rm -f "$_ports_file"
-	[ "$_conflict" != 0 ] || return 0
 	if command -v netstat >/dev/null 2>&1 &&
 	   netstat -ln 2>/dev/null | grep -Eq "[:.]$_port[[:space:]]"; then
 		return 0
