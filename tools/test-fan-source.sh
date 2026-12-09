@@ -1,6 +1,10 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+if ! command -v node >/dev/null 2>&1; then
+	echo "SKIP: test-fan-source requires Node.js to validate the JSON response"
+	exit 0
+fi
 STATS="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-stats"
 CONFIG="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-config"
 DEF="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
