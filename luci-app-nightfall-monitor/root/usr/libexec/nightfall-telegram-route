@@ -690,12 +690,24 @@ apply_route() {
 			;;
 		steer:*)
 			probe_steer_output || { err "$ERR"; return 1; }
-			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Steer"; return 1; }
+			if [ -x "$FORKOP_ROUTE" ]; then
+				forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
+				case "$forkop_status" in *'"active":true'*|*'"blocked":true'*)
+					"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на Steer"; return 1; }
+					;;
+				esac
+			fi
 			apply_steer
 			;;
 		iface:*)
 			probe_interface_output || { err "$ERR"; return 1; }
-			"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на интерфейс"; return 1; }
+			if [ -x "$FORKOP_ROUTE" ]; then
+				forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
+				case "$forkop_status" in *'"active":true'*|*'"blocked":true'*)
+					"$0" block >/dev/null 2>&1 || { err "Не удалось включить защитную блокировку перед переключением на интерфейс"; return 1; }
+					;;
+				esac
+			fi
 			apply_interface
 			;;
 		*) err "Выберите доступный VPN-выход"; return 1 ;;
