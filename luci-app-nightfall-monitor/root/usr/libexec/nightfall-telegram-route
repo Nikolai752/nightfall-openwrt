@@ -462,6 +462,18 @@ probe_interface_output() {
 	PROBE_SOURCE=interface; PROBE_DEVICE=$DEV
 	return 0
 }
+candidate_probe_error() {
+	if read_state && [ "$S_MODE" = vpn ] && [ "$S_FAIL" != 1 ] && [ -n "$S_OUTPUT" ]; then
+		err "$ERR; другой активный выход сохранён"
+		return 1
+	fi
+	if [ -x "$FORKOP_ROUTE" ]; then
+		_forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
+		case "$_forkop_status" in *'"active":true'*) err "$ERR; другой активный выход сохранён"; return 1 ;; esac
+	fi
+	err "$ERR"
+	return 1
+}
 probe_output() {
 	OUTPUT=$2
 	case "$OUTPUT" in
@@ -703,7 +715,7 @@ apply_route() {
 			return 1
 			;;
 		steer:*)
-			probe_steer_output || { err "$ERR"; return 1; }
+			probe_steer_output || { candidate_probe_error; return 1; }
 			if [ -x "$FORKOP_ROUTE" ]; then
 				forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
 				case "$forkop_status" in *'"active":true'*|*'"blocked":true'*)
@@ -714,7 +726,7 @@ apply_route() {
 			apply_steer
 			;;
 		iface:*)
-			probe_interface_output || { err "$ERR"; return 1; }
+			probe_interface_output || { candidate_probe_error; return 1; }
 			if [ -x "$FORKOP_ROUTE" ]; then
 				forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
 				case "$forkop_status" in *'"active":true'*|*'"blocked":true'*)
