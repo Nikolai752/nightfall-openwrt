@@ -32,8 +32,6 @@ fi
 SH
 chmod +x "$T/curl"
 export T
-# Keep this test suite's Telegram storage lock isolated from other tests on the runner.
-export NF_TG_STORE_LOCK="$T/tg-store.lock"
 
 conf() {  # conf CHAT USERS [PROXY] [TG_CLEAN] [TG_WIDGETS]
 	printf 'TG=1\nTG_TOKEN=123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nTG_CHAT=%s\nTG_USERS=%s\nTG_PROXY=%s\nTG_CLEAN=%s\nTG_WIDGETS=%s\n' "$1" "$2" "$3" "${4:-1}" "${5:-0}" > "$T/conf"
@@ -310,7 +308,7 @@ form() {   # form ФАЙЛ_ПО_УМОЛЧАНИЮ: форма как на ст�
 		printf '%s=%s\n' "$k" "$v"
 	done
 }
-form "$T/def.old" | grep -x 'PERSIST_ANY=' >/dev/null && ok "форма настроек (старый файл по умолчанию): PERSIST_ANY приходит пустым, как у пользователя" || bad "форма настроек: не воспроизвелась пустое поле"
+form "$T/def.old" | grep -qx 'PERSIST_ANY=' && ok "форма настроек (старый файл по умолчанию): PERSIST_ANY приходит пустым, как у пользователя" || bad "форма настроек: не воспроизвелась пустое поле"
 cp "$T/user.conf" "$T/user.keep"
 r=$(form "$T/def.old" | NF_CONF="$T/user.conf" NF_DEF="$T/def.old" NF_NORESTART=1 xargs -d '\n' sh "$L/nightfall-config" set)
 case "$r" in *'"ok":true'*) ok "форма настроек: сохраняется, хотя PERSIST_ANY пустой" ;; *) bad "форма настроек: $r" ;; esac
