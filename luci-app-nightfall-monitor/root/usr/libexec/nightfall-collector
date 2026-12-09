@@ -976,6 +976,7 @@ while :; do
 				*) return 1 ;;
 			esac
 		}
+		if [ "${FAN_ALERTS:-0}" = 1 ] && [ "${TG:-0}" = 1 ] && [ "${TG_ALERTS:-1}" = 1 ]; then
 		case "${FAN_MODE:-auto}" in
 			off) fan_pct=-1 ;;
 			manual)
@@ -992,6 +993,7 @@ while :; do
 				done ;;
 			*) fan_pct=-1 ;;
 		esac
+		fi
 		NF_CONF="$CONF" NF_DIR="$DIR" NF_NOTIFY="$NOTIFY" sh /usr/libexec/nightfall-fan-alert "$fan_pct" "$temp" "$now" >/dev/null 2>&1
 	fi
 	# WAN-интерфейс и шлюз (маршрут по умолчанию)
