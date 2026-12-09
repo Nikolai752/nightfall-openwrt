@@ -146,7 +146,12 @@ function chart(opts) {
 			: d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 		const rows = [ E('div', { class: 'nfm-tip-t' }, label) ];
 		opts.series.forEach((s, i) => {
-			const v = (data[s.key] || [])[best];
+			const vals = data[s.key] || [];
+			if (s.hideWhenEmpty && (!vals.length || vals[vals.length - 1] == null)) {
+				pts[i].setAttribute('hidden', '');
+				return;
+			}
+			const v = vals[best];
 			const m = (s.axis === 'right' ? max.right : max.left) || 1;
 			rows.push(E('div', { class: 'nfm-tip-r' }, [ E('i', { class: 'nfm-dot ' + s.cls }), (s.label || s.key) + ': ',
 				E('b', {}, v == null ? '—' : (s.fmt ? s.fmt(v) : nf1.format(v))) ]));
