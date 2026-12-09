@@ -24,7 +24,7 @@ esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
 num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
 section_name_ok() {
-	case "$1" in ''|*[!A-Za-z0-9_]*) return 1 ;; esac
+	case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
 	[ "$(printf '%s' "$1" | wc -c | tr -d ' ')" -le 31 ]
 }
 lock() {
@@ -95,7 +95,7 @@ discover_outputs() {
 	OUTPUTS=
 	forkop_running || return 0
 	load_config || return 0
-	_sections=$("$UCI" -q show forkop 2>/dev/null | sed -n 's/^forkop\.\([A-Za-z0-9_][A-Za-z0-9_]*\)=section$/\1/p')
+	_sections=$("$UCI" -q show forkop 2>/dev/null | sed -n 's/^forkop\.\([A-Za-z0-9_-][A-Za-z0-9_-]*\)=section$/\1/p')
 	for _section in $_sections; do
 		[ "$("$UCI" -q get "forkop.$_section.action" 2>/dev/null)" = connection ] || continue
 		[ "$("$UCI" -q get "forkop.$_section.enabled" 2>/dev/null)" != 0 ] || continue
