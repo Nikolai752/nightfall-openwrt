@@ -249,11 +249,19 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Кулер:45%(115/255)'))
 			bad(vn + ': легенда PWM не показывает актуальное значение 45% (115/255): ' + initialFanLegend);
 
+		/* The live chart needs at least one poll after the initial snapshot to have a time-series sample. */
+		await p.evaluate(() => window.__runMonitorTick());
+		await p.waitForTimeout(100);
+
 		/* The fan tooltip row is present while the sensor supplies readings. */
-		const plotBoxWithFan = await p.locator('.nfm-chart .nfm-plotw').first().boundingBox();
-		if (plotBoxWithFan) await p.mouse.move(plotBoxWithFan.x + plotBoxWithFan.width - 2, plotBoxWithFan.y + plotBoxWithFan.height / 2);
-		const fanTipWithSensor = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan')));
-		if (!fanTipWithSensor) bad(vn + ': подсказка не показывает PWM при наличии датчика');
+		const plotWithFan = p.locator('.nfm-chart .nfm-plotw').first();
+		const plotBoxWithFan = await plotWithFan.boundingBox();
+		if (plotBoxWithFan) await p.mouse.move(plotBoxWithFan.x + plotBoxWithFan.width / 2, plotBoxWithFan.y + plotBoxWithFan.height / 2);
+		const fanTipWithSensor = await p.evaluate(() => {
+			const tip = document.querySelector('.nfm-chart .nfm-tip');
+			return !!tip && !tip.hidden && Array.from(tip.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan'));
+		});
+		if (!fanTipWithSensor) bad(vn + ': всплывающая подсказка графика «Последние 5 минут» не показывает PWM при наличии датчика');
 
 		/* Exercise the dynamic legend at the boundaries and midpoint of the PWM range. */
 		for (const sample of [ { pwm: 0, label: 'Кулер:0%(0/255)' }, { pwm: 128, label: 'Кулер:50%(128/255)' }, { pwm: 255, label: 'Кулер:100%(255/255)' } ]) {
@@ -302,11 +310,15 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
 
 		/* With no samples from the sensor, omit only the fan row from the tooltip. */
-		const plotBoxWithoutFan = await p.locator('.nfm-chart .nfm-plotw').first().boundingBox();
-		if (plotBoxWithoutFan) await p.mouse.move(plotBoxWithoutFan.x + plotBoxWithoutFan.width - 2, plotBoxWithoutFan.y + plotBoxWithoutFan.height / 2);
-		const fanTipWithoutSensor = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan')));
-		if (fanTipWithoutSensor) bad(vn + ': подсказка продолжает показывать PWM при отсутствии датчика');
-		const otherTipRows = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tip-r')).map(row => row.textContent));
+		const plotBoxWithoutFan = await plotWithFan.boundingBox();
+		if (plotBoxWithoutFan) await p.mouse.move(plotBoxWithoutFan.x + plotBoxWithoutFan.width / 2, plotBoxWithoutFan.y + plotBoxWithoutFan.height / 2);
+		const tipStateWithoutSensor = await p.evaluate(() => {
+			const tip = document.querySelector('.nfm-chart .nfm-tip');
+			return { visible: !!tip && !tip.hidden, rows: tip ? Array.from(tip.querySelectorAll('.nfm-tip-r')).map(row => ({ text: row.textContent, fan: !!row.querySelector('.c-fan') })) : [] };
+		});
+		if (!tipStateWithoutSensor.visible) bad(vn + ': всплывающая подсказка графика «Последние 5 минут» не открылась без датчика вентилятора');
+		if (tipStateWithoutSensor.rows.some(row => row.fan)) bad(vn + ': подсказка продолжает показывать PWM при отсутствии датчика');
+		const otherTipRows = tipStateWithoutSensor.rows.map(row => row.text);
 		for (const label of [ 'Процессор', 'Память', 'Температура' ])
 			if (!otherTipRows.some(row => row.includes(label))) bad(vn + ': при отсутствии вентилятора пропала строка ' + label + ' из подсказки');
 		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
