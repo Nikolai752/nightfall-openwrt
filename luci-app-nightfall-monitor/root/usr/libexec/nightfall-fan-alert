@@ -19,7 +19,7 @@ clear_observation() {
 }
 
 [ "$FAN_ALERTS" = 1 ] || clear_observation
-[ "$TG" = 1 ] && [ "$TG_ALERTS" = 1 ] || clear_observation
+[ "${TG:-0}" = 1 ] && [ "${TG_ALERTS:-1}" = 1 ] || clear_observation
 
 pwm=${1:--1}; temp=${2:--1}; now=${3:-$(date +%s)}
 case "$now" in ''|*[!0-9]*) clear_observation ;; esac

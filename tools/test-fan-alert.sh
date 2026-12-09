@@ -76,4 +76,10 @@ run_with_conf "$T/conf" "$T/disabled-state" 100 52.0 6060
 run_with_conf "$T/conf" "$T/disabled-state" 100 54.0 6120
 [ "$(count)" = 4 ] || { echo "FAIL: fresh observation window after re-enabling did not alert"; exit 1; }
 
+# Older configurations may not have TG_ALERTS; preserve the historical default of enabled.
+sed '/^TG_ALERTS=/d' "$T/conf" > "$T/conf-legacy"
+run_with_conf "$T/conf-legacy" "$T/legacy-state" 100 50.0 7000
+run_with_conf "$T/conf-legacy" "$T/legacy-state" 100 52.0 7060
+[ "$(count)" = 5 ] || { echo "FAIL: legacy config without TG_ALERTS lost the default alert behavior"; exit 1; }
+
 echo "OK: fan alert decimal parsing, sustained condition, reset, cooldown and missing-sensor tests"
