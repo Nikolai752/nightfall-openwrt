@@ -27,7 +27,21 @@ section_name_ok() {
 	case "$1" in ''|*[!A-Za-z0-9_]*) return 1 ;; esac
 	[ "$(printf '%s' "$1" | wc -c | tr -d ' ')" -le 31 ]
 }
-lock() { mkdir -p "$(dirname "$LOCK")" 2>/dev/null && mkdir "$LOCK" 2>/dev/null; }
+lock() {
+	mkdir -p "$(dirname "$LOCK")" 2>/dev/null || return 1
+	if mkdir "$LOCK" 2>/dev/null; then
+		printf '%s\n' "$" > "$LOCK/pid"
+		return 0
+	fi
+	_lock_pid=$(cat "$LOCK/pid" 2>/dev/null)
+	if ! num "$_lock_pid" || ! kill -0 "$_lock_pid" 2>/dev/null; then
+		rm -rf "$LOCK"
+		mkdir "$LOCK" 2>/dev/null || return 1
+		printf '%s\n' "$" > "$LOCK/pid"
+		return 0
+	fi
+	return 1
+}
 unlock() { rm -rf "$LOCK"; }
 owned_server() { [ "$("$UCI" -q get "forkop.$1.nightfall_managed" 2>/dev/null)" = 1 ]; }
 server_exists() { [ -n "$("$UCI" -q get "forkop.$1" 2>/dev/null)" ]; }
@@ -64,17 +78,11 @@ section_valid() {
 port_conflict() {
 	_port=$1
 	_expected=$2
-	_tags_file=$(mktemp /tmp/nightfall-forkop-tags.XXXXXX) || return 0
-	_ports_file=$(mktemp /tmp/nightfall-forkop-ports.XXXXXX) || { rm -f "$_tags_file"; return 0; }
-	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].tag' 2>/dev/null > "$_tags_file"
+	_ports_file=$(mktemp /tmp/nightfall-forkop-ports.XXXXXX) || return 0
 	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].listen_port' 2>/dev/null > "$_ports_file"
-	_conflict=$(awk -v wanted="$_port" -v expected="$_expected" '
-		FNR==NR { tags[FNR]=$0; next }
-		$0==wanted && tags[FNR]!=expected { found=1 }
-		END { print found+0 }
-	' "$_tags_file" "$_ports_file")
-	rm -f "$_tags_file" "$_ports_file"
-	[ "$_conflict" != 1 ] || return 0
+	_conflict=$(grep -Fqx "$_port" "$_ports_file"; printf '%s' "$?")
+	rm -f "$_ports_file"
+	[ "$_conflict" != 0 ] || return 0
 	if command -v netstat >/dev/null 2>&1 &&
 	   netstat -ln 2>/dev/null | grep -Eq "[:.]$_port[[:space:]]"; then
 		return 0
@@ -303,7 +311,9 @@ apply() {
 	probe_output "$OUTPUT" || { err "$ERROR"; return 1; }
 	SECTION=$(printf '%s' "$OUTPUT" | sed 's/^forkop://')
 	if ! read_state && ! "$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 &&
-	   "$NFT" list ruleset 2>/dev/null | grep -Fq "$MARK"; then
+	   { "$NFT" list ruleset 2>/dev/null | grep -Fq "$MARK" ||
+	     "$IP" -4 rule show 2>/dev/null | grep -Fq "$MARK" ||
+	     "$IP" -6 rule show 2>/dev/null | grep -Fq "$MARK"; }; then
 		err 'Метка маршрутизации Forkop уже используется другим компонентом'; return 1
 	fi
 	configure_inbounds || { err "$ERROR"; return 1; }
