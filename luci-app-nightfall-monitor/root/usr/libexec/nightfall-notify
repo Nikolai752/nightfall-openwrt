@@ -234,7 +234,7 @@ tg_outage() {  # сериализует чтение и изменение со�
 	[ -z "$o_a" ] || [ -z "$o_b" ] || o_txt="$o_txt (с $o_a до $o_b)"
 	[ -n "$o_r" ] || o_r="нет ответа от api.telegram.org"
 	o_txt="$o_txt. Причина: $o_r."
-	o_out=$(cfg TG_ROUTE_OUTPUT); [ "$(cfg TG_ROUTE_MODE)" = vpn ] && [ -n "$o_out" ] && o_txt="$o_txt Выход: ${o_out#steer:}."
+	o_out=$(cfg TG_ROUTE_OUTPUT); case "$o_out" in steer:*|iface:*|forkop:*) o_out=${o_out#*:} ;; esac; [ "$(cfg TG_ROUTE_MODE)" = vpn ] && [ -n "$o_out" ] && o_txt="$o_txt Выход: $o_out."
 	# Держим блокировку до фиксации результата отправки, чтобы миграция не оставила временный файл .s на старом носителе.
 	mv "$OUTAGE" "$OUTAGE.s" 2>/dev/null || { tg_store_unlock; return 0; }
 	o_src=$NF_SRC; NF_SRC=notify
