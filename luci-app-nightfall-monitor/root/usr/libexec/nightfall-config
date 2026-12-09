@@ -6,7 +6,7 @@
 #   nightfall-config disks                  — подключённые накопители (JSON)
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DEF=${NF_DEF:-/usr/share/nightfall/nightfall-monitor.conf.default}
-KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES PING_TARGET PING_TARGET2 PERSIST_DIR PERSIST_HOURS HIST_DAYS BACKUP_KEEP PERSIST_ANY JOURNAL WIFI_HIST SPEED_HOURS SPEED_URL SPEED_STREAMS APPS LITE NEWDEV TG TG_ALERTS TG_PROBE TG_OUTAGE_MIN TG_TOKEN TG_CHAT TG_USERS TG_PROXY TG_IFACE TG_ROUTE_MODE TG_ROUTE_OUTPUT TG_BOT TG_CLEAN TG_UPDATES TG_SEC TG_WIDGETS TG_REPORT"
+KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES PING_TARGET PING_TARGET2 PERSIST_DIR PERSIST_HOURS HIST_DAYS BACKUP_KEEP PERSIST_ANY JOURNAL WIFI_HIST SPEED_HOURS SPEED_URL SPEED_STREAMS APPS LITE NEWDEV TG TG_ALERTS FAN_ALERTS FAN_ALERT_PWM FAN_ALERT_HOLD FAN_ALERT_RISE FAN_ALERT_COOLDOWN FAN_MODE FAN_PWM_PATH FAN_PWM_MAX FAN_RPM_PATH TG_PROBE TG_OUTAGE_MIN TG_TOKEN TG_CHAT TG_USERS TG_PROXY TG_IFACE TG_ROUTE_MODE TG_ROUTE_OUTPUT TG_BOT TG_CLEAN TG_UPDATES TG_SEC TG_WIDGETS TG_REPORT"
 
 val() {     # val FILE KEY
 	[ -r "$1" ] && sed -n "s/^$2=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$1" | head -n 1
@@ -73,7 +73,7 @@ set)
 	while [ "$n" -gt 0 ]; do
 		kv=$1; shift; n=$((n - 1)); k=${kv%%=*}; v=${kv#*=}
 		case "$k" in
-		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
+		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
 			if [ -z "$v" ]; then v=$(val "$DEF" "$k"); [ -n "$v" ] || v=0; kv="$k=$v"; fi ;;
 		esac
 		set -- "$@" "$kv"
@@ -111,7 +111,19 @@ set)
 				'') ;;
 				*) fail "TG_ROUTE_OUTPUT: ожидался steer:NAME или iface:NAME" ;;
 			esac ;;
-		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC) case "$v" in 0|1) ;; *) fail "$k: допустимо 0 или 1" ;; esac ;;
+		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC) case "$v" in 0|1) ;; *) fail "$k: допустимо 0 или 1" ;; esac ;;
+		FAN_ALERT_PWM) range "$k" "$v" 1 100 ;;
+		FAN_ALERT_HOLD) range "$k" "$v" 60 3600 ;;
+		FAN_ALERT_RISE) range "$k" "$v" 1 30 ;;
+		FAN_ALERT_COOLDOWN) range "$k" "$v" 600 604800 ;;
+		FAN_MODE) case "$v" in auto|manual|off) ;; *) fail "FAN_MODE: допустимы auto, manual или off" ;; esac ;;
+		FAN_PWM_PATH|FAN_RPM_PATH)
+			if [ -n "$v" ]; then
+				case "$v" in /sys/*) ;; *) fail "$k: укажите абсолютный путь внутри /sys" ;; esac
+				case "$v" in *..*|*[!A-Za-z0-9_./-]*|*/) fail "$k: недопустимый sysfs-путь" ;; esac
+				[ ${#v} -le 192 ] || fail "$k: путь слишком длинный"
+			fi ;;
+		FAN_PWM_MAX) range "$k" "$v" 1 65535 ;;
 		TG_OUTAGE_MIN) range "$k" "$v" 1 240 ;;
 		SPEED_HOURS) range "$k" "$v" 0 168 ;;
 		SPEED_STREAMS) range "$k" "$v" 1 8 ;;
@@ -133,6 +145,10 @@ set)
 	[ -f "$CONF" ] || cp "$DEF" "$CONF" 2>/dev/null || : > "$CONF"
 	tw=${new_TEMP_WARN:-$(val "$CONF" TEMP_WARN)}; tc=${new_TEMP_CRIT:-$(val "$CONF" TEMP_CRIT)}
 	[ -z "$tw" ] || [ -z "$tc" ] || [ "$tw" -lt "$tc" ] || fail "TEMP_WARN должен быть меньше TEMP_CRIT"
+	if [ "${new_FAN_MODE+x}" = x ]; then fan_mode=$new_FAN_MODE; else fan_mode=$(val "$CONF" FAN_MODE); fi
+	[ -n "$fan_mode" ] || fan_mode=$(val "$DEF" FAN_MODE)
+	if [ "${new_FAN_PWM_PATH+x}" = x ]; then fan_path=$new_FAN_PWM_PATH; else fan_path=$(val "$CONF" FAN_PWM_PATH); fi
+	[ "$fan_mode" != manual ] || [ -n "$fan_path" ] || fail "FAN_PWM_PATH: укажите путь к PWM для ручного режима"
 	cp "$CONF" "$CONF.tmp" || fail "не удалось записать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}

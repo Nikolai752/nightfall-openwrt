@@ -55,6 +55,71 @@ for h in /sys/class/hwmon/hwmon*; do
 done
 printf ']'
 
+# Read-only fan telemetry. PWM is a control value, not measured fan speed.
+# Only files inside sysfs are eligible; all values are validated before JSON output.
+SYS_FAN="${NIGHTFALL_SYS:-/sys}"
+FAN_CONF="${NF_CONF:-/etc/nightfall-monitor.conf}"
+fan_cfg() { awk -F= -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$FAN_CONF" 2>/dev/null; }
+fan_mode=${FAN_MODE:-$(fan_cfg FAN_MODE)}; [ -n "$fan_mode" ] || fan_mode=auto
+fan_pwm_path=${FAN_PWM_PATH:-$(fan_cfg FAN_PWM_PATH)}
+fan_rpm_path=${FAN_RPM_PATH:-$(fan_cfg FAN_RPM_PATH)}
+fan_pwm_max=${FAN_PWM_MAX:-$(fan_cfg FAN_PWM_MAX)}
+case "$fan_pwm_max" in ''|*[!0-9]*|0|??????*) fan_pwm_max=255 ;; esac
+[ "$fan_pwm_max" -le 65535 ] 2>/dev/null || fan_pwm_max=255
+case "$fan_mode" in auto|manual|off) ;; *) fan_mode=off ;; esac
+
+map_sysfs_path() {
+	case "$1" in
+		/sys/*)
+			case "$1" in *..*|*[!A-Za-z0-9_./-]*) return 1 ;; esac
+			printf '%s/%s' "${SYS_FAN%/}" "${1#/sys/}" ;;
+		*) return 1 ;;
+	esac
+}
+append_fan() {
+	pwm_file=$1; fan_name=$2; fan_channel=$3; max_fallback=$4; rpm_file=$5
+	[ -r "$pwm_file" ] && [ ! -d "$pwm_file" ] || return 0
+	pv=""; read -r pv < "$pwm_file" 2>/dev/null || return 0
+	case "$pv" in ''|*[!0-9]*) return 0 ;; esac
+	mx="$max_fallback"
+	if [ -r "${pwm_file}_max" ]; then
+		read -r mx < "${pwm_file}_max" 2>/dev/null
+		case "$mx" in ''|*[!0-9]*|0|??????*) mx="$max_fallback" ;; esac
+	fi
+	case "$mx" in ''|*[!0-9]*|0|??????*) mx=255 ;; esac
+	[ "$mx" -le 65535 ] 2>/dev/null || mx=255
+	[ "$pv" -le "$mx" ] 2>/dev/null || return 0
+	pct=$((pv * 100 / mx))
+	rpm=""
+	[ -z "$rpm_file" ] || { [ -r "$rpm_file" ] && read -r rpm < "$rpm_file" 2>/dev/null; }
+	case "$rpm" in ''|*[!0-9]*|??????????*) rpm= ;; esac
+	printf '%s{"name":"%s","channel":%s,"pwm":%s,"max":%s,"percent":%s' "$fan_sep" "$(clean "$fan_name")" "$fan_channel" "$pv" "$mx" "$pct"
+	[ -z "$rpm" ] || printf ',"rpm":%s' "$rpm"
+	printf '}'
+	fan_sep=","
+}
+
+printf ',"fans":['
+fan_sep=""
+case "$fan_mode" in
+	auto)
+		for h in "$SYS_FAN"/class/hwmon/hwmon*; do
+			[ -d "$h" ] || continue
+			hname="hwmon"; read -r hname < "$h/name" 2>/dev/null
+			i=1
+			while [ "$i" -le 8 ]; do
+				append_fan "$h/pwm$i" "$hname" "$i" 255 "$h/fan${i}_input"
+				i=$((i + 1))
+			done
+		done ;;
+	manual)
+		pwm_file=$(map_sysfs_path "$fan_pwm_path" 2>/dev/null)
+		rpm_file=""
+		[ -z "$fan_rpm_path" ] || rpm_file=$(map_sysfs_path "$fan_rpm_path" 2>/dev/null)
+		[ -n "$pwm_file" ] && append_fan "$pwm_file" manual 1 "$fan_pwm_max" "$rpm_file" ;;
+	off) ;;
+esac
+printf ']'
 printf ',"net":['
 awk 'NR > 2 { gsub(/:/, " "); if ($1 == "lo") next
 	printf "%s[\"%s\",%s,%s,%s,%s,%s,%s,%s,%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $10, $11, $12, $13 }' /proc/net/dev

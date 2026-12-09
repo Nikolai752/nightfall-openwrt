@@ -950,6 +950,52 @@ while :; do
 
 	temp=$(read_temp)
 
+	# Optional fan-overheat Telegram alert; use the same selected source as the UI.
+	if [ -f /usr/libexec/nightfall-fan-alert ]; then
+		fan_pct=-1
+		read_pwm_pct() {
+			pwm_file=$1; fallback_max=$2
+			[ -r "$pwm_file" ] && [ ! -d "$pwm_file" ] || return 1
+			pwm_value=""; read -r pwm_value < "$pwm_file" 2>/dev/null || return 1
+			case "$pwm_value" in ''|*[!0-9]*) return 1 ;; esac
+			pwm_max=$fallback_max
+			if [ -r "${pwm_file}_max" ]; then
+				read -r pwm_max < "${pwm_file}_max" 2>/dev/null
+				case "$pwm_max" in ''|*[!0-9]*|0|??????*) pwm_max="$fallback_max" ;; esac
+			fi
+			case "$pwm_max" in ''|*[!0-9]*|0|??????*) pwm_max=255 ;; esac
+			[ "$pwm_max" -le 65535 ] 2>/dev/null || pwm_max=255
+			[ "$pwm_value" -le "$pwm_max" ] 2>/dev/null || return 1
+			printf '%s' "$((pwm_value * 100 / pwm_max))"
+		}
+		map_fan_sysfs() {
+			case "$1" in
+				/sys/*)
+					case "$1" in *..*|*[!A-Za-z0-9_./-]*) return 1 ;; esac
+					printf '%s/%s' "${SYS%/}" "${1#/sys/}" ;;
+				*) return 1 ;;
+			esac
+		}
+		if [ "${FAN_ALERTS:-0}" = 1 ] && [ "${TG:-0}" = 1 ] && [ "${TG_ALERTS:-1}" = 1 ]; then
+		case "${FAN_MODE:-auto}" in
+			off) fan_pct=-1 ;;
+			manual)
+				manual_pwm=$(map_fan_sysfs "$FAN_PWM_PATH" 2>/dev/null)
+				if [ -n "$manual_pwm" ]; then fan_pct=$(read_pwm_pct "$manual_pwm" "${FAN_PWM_MAX:-255}") || fan_pct=-1; fi ;;
+			auto)
+				for h in "$SYS"/class/hwmon/hwmon*; do
+					[ -d "$h" ] || continue
+					i=1
+					while [ "$i" -le 8 ]; do
+						pwm_pct=$(read_pwm_pct "$h/pwm$i" 255) && { fan_pct=$pwm_pct; break 2; }
+						i=$((i + 1))
+					done
+				done ;;
+			*) fan_pct=-1 ;;
+		esac
+		fi
+		NF_CONF="$CONF" NF_DIR="$DIR" NF_NOTIFY="$NOTIFY" sh /usr/libexec/nightfall-fan-alert "$fan_pct" "$temp" "$now" >/dev/null 2>&1
+	fi
 	# WAN-интерфейс и шлюз (маршрут по умолчанию)
 	if [ -n "$NF_WAN_DEV" ]; then wdev=$NF_WAN_DEV; gw=${NF_GW:-}
 	else

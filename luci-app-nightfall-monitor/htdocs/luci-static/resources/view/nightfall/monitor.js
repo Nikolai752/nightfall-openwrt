@@ -43,6 +43,7 @@ const HOT_WARN = 80, HOT_CRIT = 90, HOT_SECONDS = 60;
 const BANDS = { '2g': _('2,4 ГГц'), '5g': _('5 ГГц'), '6g': _('6 ГГц'), '60g': _('60 ГГц') };
 
 const NF_LOC = (document.documentElement.lang || 'en').replace(/_/g, '-');
+const FAN_LABEL = /^en/i.test(NF_LOC) ? 'Fan' : _('Кулер');
 const nf1 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 0 });
 const nf2 = new Intl.NumberFormat(NF_LOC, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -885,14 +886,14 @@ const CSS = `
 .nfm { --nfm-card: var(--nf-card, var(--background-color-medium, var(--nfm-fb-card, #fff))); --nfm-card2: var(--nf-card-alt, var(--background-color-low, var(--nfm-fb-card2, #f4f4f4)));
   --nfm-border: var(--nf-stroke, var(--nfm-fb-border, rgba(128,128,128,.22))); --nfm-text: var(--text-color-highest, var(--nfm-fb-text, inherit)); --nfm-dim: var(--text-color-medium, var(--nfm-fb-dim, #666));
   --nfm-accent: var(--nf-accent, var(--primary-color-high, #0067c0)); --nfm-r: var(--nf-radius, 8px);
-  --c-cpu: var(--nf-accent, #0078d4); --c-mem: #7a5cc7; --c-temp: #e8710a; --c-flash: #00a0b0; --c-down: var(--nf-accent, #0078d4); --c-up: #13a10e;
+  --c-cpu: var(--nf-accent, #0078d4); --c-mem: #7a5cc7; --c-temp: #e8710a; --c-fan: #0f9d8a; --c-flash: #00a0b0; --c-down: var(--nf-accent, #0078d4); --c-up: #13a10e;
   --g1:#00a3b5; --g2:#7a5cc7; --g3:#d6479b; --g4:#e8a30a; --g5:#0f8ee9; --g6:#2fa64a; --g7:#7d8aa0; --gx:#9aa5b4;
   color: var(--nfm-text); }
-:root[data-darkmode="true"] .nfm, .nfm.nfm-dark { --c-cpu:var(--nf-accent, #4cc2ff); --c-mem:#b39bff; --c-temp:#ffa94d; --c-flash:#4fd8e6; --c-down:var(--nf-accent, #4cc2ff); --c-up:#6ccb5f;
+:root[data-darkmode="true"] .nfm, .nfm.nfm-dark { --c-cpu:var(--nf-accent, #4cc2ff); --c-mem:#b39bff; --c-temp:#ffa94d; --c-fan:#42cbb5; --c-flash:#4fd8e6; --c-down:var(--nf-accent, #4cc2ff); --c-up:#6ccb5f;
   --g1:#3dd0e0; --g2:#b39bff; --g3:#ff7fbf; --g4:#ffc552; --g5:#5cb7ff; --g6:#6ccb5f; --g7:#9aa7bf; --gx:#7d8798; }
 .nfm.nfm-dark { --nfm-fb-card:#24262d; --nfm-fb-card2:#1b1d23; --nfm-fb-text:#e4e6ea; --nfm-fb-dim:#969da8; --nfm-fb-border:rgba(255,255,255,.14); }
 .nfm *, .nfm *::before, .nfm *::after { box-sizing: border-box; }
-.nfm .c-cpu { --c: var(--c-cpu); } .nfm .c-mem { --c: var(--c-mem); } .nfm .c-temp { --c: var(--c-temp); }
+.nfm .c-cpu { --c: var(--c-cpu); } .nfm .c-mem { --c: var(--c-mem); } .nfm .c-temp { --c: var(--c-temp); } .nfm .c-fan { --c: var(--c-fan); }
 .nfm .c-base { --c: var(--nfm-dim); }
 .nfm .nfm-line.c-base { stroke-dasharray: 5 4; stroke-width: 1.4; opacity: .75; }
 .nfm .c-flash { --c: var(--c-flash); } .nfm .c-down { --c: var(--c-down); } .nfm .c-up { --c: var(--c-up); }
@@ -1357,7 +1358,7 @@ return view.extend({
 		}
 
 		const S = {
-			times: [], cpu: [], mem: [], temp: [], cores: [], net: {},
+			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: {},
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
 				at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
@@ -1390,7 +1391,7 @@ return view.extend({
 				const cut = Date.now() / 1000 - WINDOW;
 				const keep = saved.times.map((t, i) => t >= cut ? i : -1).filter(i => i >= 0);
 				S.times = keep.map(i => saved.times[i]);
-				for (const k of [ 'cpu', 'mem', 'temp' ]) S[k] = keep.map(i => saved[k][i]);
+				for (const k of [ 'cpu', 'mem', 'temp', 'fan' ]) S[k] = keep.map(i => saved[k] && saved[k][i] != null ? saved[k][i] : null);
 				for (const n in saved.net)
 					S.net[n] = { rx: keep.map(i => saved.net[n].rx[i]), tx: keep.map(i => saved.net[n].tx[i]) };
 			}
@@ -1493,9 +1494,12 @@ return view.extend({
 			])
 		]);
 
+		const fanLegend = legendDot('c-fan', FAN_LABEL + ', %');
+		fanLegend.hidden = true;
 		const mainChart = chart({
 			right: true,
 			series: [ { key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf0.format(v) + '%' }, { key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf0.format(v) + '%' },
+				{ key: 'fan', cls: 'c-fan', label: FAN_LABEL + ', %', fmt: v => nf0.format(v) + '%', hideWhenEmpty: true, gaps: true },
 				{ key: 'temp', cls: 'c-temp', axis: 'right', fill: .12, label: _('Температура'), fmt: v => nf1.format(v) + ' °C' } ],
 			fmtLeft: v => nf0.format(v) + '%', fmtRight: v => nf0.format(v) + '°'
 		});
@@ -1530,7 +1534,7 @@ return view.extend({
 			verdictBox, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid nfm-g21' }, [
 				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
-					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
+					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
 				card(_('Сейчас больше всех'), top3Box)
 			]),
 			card(_('Сеть сейчас'), netLine),
@@ -1730,18 +1734,26 @@ return view.extend({
 			[ 'NEWDEV', _('Сообщать о новых устройствах (0/1)'), '' ],
 			[ 'LITE', _('Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)'), '' ],
 			[ 'APPS', _('Учёт трафика по приложениям (0/1)'), '' ],
-			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
+			[ 'FAN_MODE', _('Источник данных вентилятора'), '', 'select', '', [ [ 'auto', _('Автоматический') ], [ 'manual', _('Ручной') ], [ 'off', _('Выключен') ] ] ],
+			[ 'FAN_PWM_PATH', _('Путь к файлу PWM'), '', 'text', _('/sys/class/hwmon/hwmon2/pwm1') ],
+			[ 'FAN_PWM_MAX', _('Максимальное значение PWM'), '', 'number', '255' ],
+			[ 'FAN_RPM_PATH', _('Путь к RPM (необязательно)'), '', 'text', _('/sys/class/hwmon/hwmon2/fan1_input') ],
+			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ],
+			[ 'FAN_ALERTS', _('Предупреждать о перегреве при максимальном PWM (0/1)'), '' ],
+			[ 'FAN_ALERT_PWM', _('Порог PWM для предупреждения'), '%' ], [ 'FAN_ALERT_HOLD', _('Время непрерывного максимального PWM'), _('сек') ],
+			[ 'FAN_ALERT_RISE', _('Рост температуры за это время'), '°C' ], [ 'FAN_ALERT_COOLDOWN', _('Пауза между повторными предупреждениями'), _('сек') ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
 			[ 'TG_TOKEN', _('Токен бота (от @BotFather)'), '', 'password', _('не задан') ], [ 'TG_CHAT', 'Chat id', '', 'text', _('число, определяется кнопкой') ],
 			[ 'TG_USERS', _('Кому управлять ботом в группе (id через запятую)'), '', 'text', _('нужно, только если chat id группы') ],
 			[ 'TG_PROXY', _('Прокси для Telegram (если он закрыт)'), '', 'text', _('например socks5h://127.0.0.1:1080') ],
 			[ 'TG_IFACE', _('Или интерфейс VPN для Telegram'), '', 'text', _('например wg0') ]
 		];
 		const cfgInputs = {};
+		const cfgRows = {};
 		const cfgMsg = E('span', { class: 'nfm-note-s' });
 		const backupMsg = E('span', { class: 'nfm-note-s' });
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */
 		const tgMsg = E('div', { class: 'nfm-note-s', style: 'margin-top:6px' });
-		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
+		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'FAN_ALERT_PWM', 'FAN_ALERT_HOLD', 'FAN_ALERT_RISE', 'FAN_ALERT_COOLDOWN', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
 		const saveTelegramConfig = () => {
 			const args = [ 'set' ].concat(TG_CFG_KEYS.map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
 			return callCfg(args).then(r => {
@@ -1913,17 +1925,21 @@ return view.extend({
 			}));
 		}
 
-		const cfgBoolKeys = new Set([ 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST', 'NEWDEV', 'LITE', 'APPS', 'TG', 'TG_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS' ]);
+		const cfgBoolKeys = new Set([ 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST', 'NEWDEV', 'LITE', 'APPS', 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS' ]);
 		function cfgField(k) {
 			const field = CFG_FIELDS.find(f => f[0] === k);
 			if (!field) return null;
-			const [ key, label, unit, type, placeholder ] = field;
+			const [ key, label, unit, type, placeholder, options ] = field;
 			if (cfgBoolKeys.has(key)) {
 				cfgInputs[key] = E('input', { class: 'nfm-toggle', type: 'checkbox', role: 'switch', 'aria-label': label });
-				return E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
+				return cfgRows[key] = E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
 			}
-			cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '' });
-			return E('label', { class: 'nfm-cfg-i' }, [ label,
+			if (type === 'select') {
+				cfgInputs[key] = E('select', { class: 'nfm-sel nfm-in', 'aria-label': label }, (options || []).map(([ value, text ]) => E('option', { value }, text)));
+			} else {
+				cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '', 'aria-label': label });
+			}
+			return cfgRows[key] = E('label', { class: 'nfm-cfg-i' }, [ label,
 				E('span', { class: 'nfm-cfg-f' }, [ cfgInputs[key], unit ? E('em', {}, unit) : '' ]) ]);
 		}
 		function cfgGroup(title, keys, extra, cls) {
@@ -1981,6 +1997,18 @@ return view.extend({
 				])
 			]);
 		}
+		const fanSettingsHint = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
+		function renderFanSettings() {
+			const mode = cfgInputs.FAN_MODE.value || 'auto';
+			const manual = mode === 'manual';
+			for (const key of [ 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ])
+				if (cfgRows[key]) cfgRows[key].style.display = manual ? '' : 'none';
+			fanSettingsHint.textContent = mode === 'auto'
+				? _('Nightfall сам ищет доступные PWM-каналы hwmon и соответствующий RPM, если он предоставляется драйвером.')
+				: mode === 'manual'
+					? _('Укажите PWM-путь внутри /sys. Максимум берётся из соседнего файла *_max; если его нет — из поля ниже. RPM-путь необязателен. Все значения только читаются.')
+					: _('Сбор данных вентилятора отключён. График и плитка не будут показывать значения вентилятора.');
+		}
 		const cfgCard = card(_('Настройки предупреждений'), E('div', {}, [
 			E('div', { class: 'nfm-cfg-layout' }, [
 				cfgGroup(_('Температура и память'), [ 'TEMP_WARN', 'TEMP_CRIT', 'MEM_MIN_PCT', 'FLASH_MAX_PCT' ]),
@@ -1988,7 +2016,8 @@ return view.extend({
 				cfgGroup(_('Проверка интернета'), [ 'PING_TARGET', 'PING_TARGET2' ]),
 				cfgGroup(_('Замер скорости'), [ 'SPEED_URL', 'SPEED_STREAMS' ]),
 				cfgGroup(_('Хранение истории и резервные копии'), [ 'PERSIST_DIR', 'PERSIST_HOURS', 'HIST_DAYS', 'BACKUP_KEEP', 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST' ]),
-				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ])
+				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ]),
+				cfgGroup(_('Вентилятор'), [ 'FAN_MODE', 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ], fanSettingsHint)
 			]),
 
 			E('div', { class: 'nfm-cfg-actions' }, [
@@ -2009,6 +2038,8 @@ return view.extend({
 				E('div', {}, _('Для честного разделения трафика укажите известные VPN-серверы в формате IP:порт (через запятую): их внешний трафик будет показан как «VPN». Содержимое внутри зашифрованного туннеля определить нельзя. Пустой адрес 1 отключает проверку интернета. Историю безопаснее хранить на USB/SD. Путь внутри /overlay разрешается только при включённом переключателе внутренней флеш-памяти: это ускоряет износ и может заполнить системный раздел, поэтому оставляйте запас свободного места. Корневой / и /rom всегда запрещены. Резервные копии лежат отдельно в nightfall-backups; если USB отключён, копия временно создаётся в /tmp. После сохранения сборщик перезапускается, накопленная история не теряется.'))
 			])
 		]), 'nfm-cfg-settings-card');
+		cfgInputs.FAN_MODE.addEventListener('change', renderFanSettings);
+		renderFanSettings();
 
 		/* ---- Telegram control centre: settings moved here from History. ---- */
 		cfgInputs.TG_IFACE = E('input', { type: 'hidden', value: '' });
@@ -2422,7 +2453,8 @@ return view.extend({
 			tgOpt('TG_ALERTS', 'bell', _('Предупреждения и перезагрузки'), _('Сообщения о проблемах роутера и о его перезагрузке.')),
 			tgOpt('TG_UPDATES', 'send', _('Новые версии темы'), _('Сообщать в Telegram, когда вышла новая версия Nightfall.')),
 			tgOpt('TG_SEC', 'shield', _('Неудачные входы'), _('Сообщать о всплеске неудачных попыток входа в роутер.')),
-			E('div', { class: 'nfm-cfg' }, [ cfgField('TG_REPORT') ])
+			tgOpt('FAN_ALERTS', 'fan', _('Перегрев вентилятора'), _('Предупреждать, если PWM долго на максимуме, а температура продолжает расти.')),
+			E('div', { class: 'nfm-cfg' }, [ cfgField('FAN_ALERT_PWM'), cfgField('FAN_ALERT_HOLD'), cfgField('FAN_ALERT_RISE'), cfgField('FAN_ALERT_COOLDOWN'), cfgField('TG_REPORT') ])
 		]), 'nfm-tg-notify-card');
 		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyCard, tgRouteStatusCard ]);
 		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);
@@ -4891,6 +4923,7 @@ return view.extend({
 				if (cfgBoolKeys.has(k)) cfgInputs[k].checked = String(v[k] == null ? '0' : v[k]) === '1';
 				else cfgInputs[k].value = v[k] != null ? v[k] : '';
 			}
+			renderFanSettings();
 		}
 
 		function saveCfg() {
@@ -5497,6 +5530,12 @@ return view.extend({
 			};
 		}
 
+		function pickFan(list) {
+			if (!Array.isArray(list)) return null;
+			return list.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100
+				&& Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) || null;
+		}
+
 		function pickTemps(list) {
 			const wifi = [], cpu = [];
 			for (const [ n, v ] of list || []) {
@@ -5543,7 +5582,9 @@ return view.extend({
 				S.times.push(now);
 				S.cpu.push(cpuNow.pct);
 				S.mem.push(100 * memUsed / d.mem.total);
+				const fan = pickFan(d.fans);
 				S.temp.push(tp.main);
+				S.fan.push(fan ? fan.percent : null);
 				for (const n of d.net) {
 					const h = S.net[n[0]] || (S.net[n[0]] = { rx: [], tx: [] });
 					while (h.rx.length < S.times.length - 1) { h.rx.unshift(null); h.tx.unshift(null); }
@@ -5551,11 +5592,11 @@ return view.extend({
 					h.tx.push(rates[n[0]] ? rates[n[0]].tx : null);
 				}
 				while (S.times.length && S.times[0] < now - WINDOW) {
-					S.times.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift();
+					S.times.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift(); S.fan.shift();
 					for (const n in S.net) { S.net[n].rx.shift(); S.net[n].tx.shift(); }
 				}
 				try {
-					window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ times: S.times, cpu: S.cpu, mem: S.mem, temp: S.temp, net: S.net }));
+					window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ times: S.times, cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan, net: S.net }));
 				} catch (e) {}
 			}
 
@@ -5967,6 +6008,11 @@ return view.extend({
 			T.cpuCores.textContent = _('%s %s').format(cn, cn === 1 ? _('ядро') : (cn < 5 ? _('ядра') : _('ядер')));
 			T.cpuLoad.textContent = _('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
 
+			const fan = pickFan(d.fans);
+			fanLegend.hidden = !fan;
+			if (fan && fanLegend.lastChild)
+				fanLegend.lastChild.nodeValue = ' ' + FAN_LABEL + ': ' + nf0.format(fan.percent) + '% (' + nf0.format(fan.pwm) + '/' + nf0.format(fan.max) + ')';
+
 			const tp = S.temps;
 			if (tp.main != null) {
 				const cls = tp.main >= 85 ? 'hot' : tp.main >= 70 ? 'warn' : '';
@@ -5994,7 +6040,7 @@ return view.extend({
 			}
 
 			/* charts */
-			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp };
+			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan };
 			mainChart.update(S.times, dataMain, seriesMax());
 
 			/* cores */

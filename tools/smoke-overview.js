@@ -1,15 +1,47 @@
 // Браузерный тест страницы «Статус → Обзор» (v1.26.0): запускает настоящий nightfall-overview.js с имитацией LuCI и проверяет
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
-const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const cp = require('child_process');
+const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
 const LIB = path.join(ROOT, 'luci-app-nightfall-monitor/root/usr/libexec');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nfoverview-'));
+const FAN_SYS = path.join(T, 'sys');
+const FAN_HW = path.join(FAN_SYS, 'class', 'hwmon', 'hwmon2');
+fs.mkdirSync(FAN_HW, { recursive: true });
+fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
+fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
+let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') { try { return cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { timeout: 20000 }).toString(); } catch (e) { return ''; } }
+	if (n === 'nightfall-stats') {
+		try {
+			let raw = '';
+			try {
+				raw = cp.execFileSync('sh', [path.join(LIB, 'nightfall-stats')].concat(args), { env: Object.assign({}, process.env, { NIGHTFALL_SYS: FAN_SYS }), timeout: 20000, stdio: [ 'ignore', 'pipe', 'pipe' ] }).toString();
+			} catch (e) {
+				// LuCI's fs.exec exposes stdout even when a command exits non-zero;
+				// keep the browser fixture faithful and only fail when no JSON was emitted.
+				raw = e && e.stdout ? e.stdout.toString() : '';
+				if (!raw) throw e;
+			}
+			const data = JSON.parse(raw);
+			// This browser test isolates rendering: keep the real stats script covered
+			// by smoke-monitor, and supply a deterministic fan payload here.
+			const pwmPath = path.join(FAN_HW, 'pwm1');
+			const pwmExists = fs.existsSync(pwmPath);
+			const pwmValue = pwmExists ? +fs.readFileSync(pwmPath, 'utf8').trim() : null;
+			data.fans = pwmExists ? [ { name: 'pwmfan', channel: 1, pwm: pwmValue, max: 255, percent: Math.floor(pwmValue * 100 / 255), rpm: 1200 } ] : [];
+			console.log('[overview fixture] pwmExists=' + pwmExists + ' pwm=' + pwmValue + ' fans=' + JSON.stringify(data.fans));
+			return JSON.stringify(data);
+		} catch (e) {
+			statsExecError = (e && e.message ? e.message : String(e)) + (e && e.stdout ? '\\nstdout: ' + e.stdout.toString().slice(0, 500) : '') + (e && e.stderr ? '\\nstderr: ' + e.stderr.toString().slice(0, 500) : '');
+			return '';
+		}
+	}
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
@@ -39,6 +71,7 @@ window.__mod = mod; mod.__init__();
 (async () => {
 	const b = await chromium.launch();
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile' });
 		const errs = []; p.on('pageerror', e => errs.push(e.message));
 		await p.exposeFunction('__exec', (c, a) => EXEC(c, a));
@@ -54,6 +87,29 @@ window.__mod = mod; mod.__init__();
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
 		await p.waitForTimeout(3500);
+		const fanLine = p.locator('.nf-tile[data-tile="temp"] .nf-tile-fan');
+		const fanIcon = fanLine.locator('.nf-tile-fan-icon');
+		// Intl number formatting may insert NBSP/narrow-NBSP group separators (e.g. "1 200 RPM").
+		// Ignore whitespace only for comparisons; keep the assertions on the actual PWM and RPM values.
+		const initialFanText = (await fanLine.textContent()).replace(/\s+/g, '');
+		if (!(await fanLine.isVisible()) || !initialFanText.includes('Кулер') || !/45%/.test(initialFanText) || !/115\/255/.test(initialFanText) || !/1200RPM/.test(initialFanText)) {
+			const state = await fanLine.evaluate(el => ({ hidden: el.hidden, display: getComputedStyle(el).display, text: el.textContent, html: el.outerHTML }));
+			bad(vn + ': карточка температуры не показала PWM/RPM; state=' + JSON.stringify(state));
+		}
+		const initialSpin = await fanIcon.evaluate(el => getComputedStyle(el).animationDuration);
+		if (initialSpin === '0s' || initialSpin === 'none') bad(vn + ': значок вентилятора не вращается при PWM > 0');
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '180\n');
+		await p.waitForTimeout(3500);
+		if (!/Кулер/.test(await fanLine.textContent()) || !/70%/.test(await fanLine.textContent()) || !/180 \/ 255/.test(await fanLine.textContent())) bad(vn + ': показатели PWM не обновились после изменения sysfs');
+		const fasterSpin = await fanIcon.evaluate(el => getComputedStyle(el).animationDuration);
+		if (fasterSpin === initialSpin) bad(vn + ': скорость анимации не изменилась вместе с PWM');
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '0\n');
+		await p.waitForTimeout(3500);
+		const stopped = await fanIcon.evaluate(el => el.classList.contains('is-stopped') && getComputedStyle(el).animationName === 'none');
+		if (!stopped) bad(vn + ': значок не остановился при PWM 0%');
+		fs.unlinkSync(path.join(FAN_HW, 'pwm1'));
+		await p.waitForTimeout(3500);
+		if (await fanLine.isVisible()) bad(vn + ': строка вентилятора осталась видимой без PWM-датчика');
 		if (await p.locator('.ifacebox .nf-port-edit').count() !== 1) bad(vn + ': не появилась кнопка переименования порта с текстовым заголовком LuCI');
 		await p.evaluate(() => { window.prompt = () => 'Тестовый порт'; });
 		await p.click('.ifacebox .nf-port-edit');
@@ -97,5 +153,6 @@ window.__mod = mod; mod.__init__();
 		await p.close();
 	}
 	await b.close();
+	if (statsExecError) bad('nightfall-stats не смог подготовить фикстуру: ' + statsExecError);
 	console.log(fail ? 'ТЕСТ ОБЗОРА НЕ ПРОЙДЕН' : 'ТЕСТ ОБЗОРА ПРОЙДЕН'); process.exit(fail);
 })();
