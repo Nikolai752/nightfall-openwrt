@@ -48,6 +48,9 @@ jobs:
       - name: Хранилище истории Telegram (USB и /tmp)
         run: sh tools/test-tg-data-dir.sh
 
+      - name: Установщик: таймауты, зеркала и проверка скачанного
+        run: sh tools/test-install.sh
+
       - name: Мониторинг Telegram (задержка, простой, фоновая проверка)
         run: sh tools/test-tg-health.sh
 
