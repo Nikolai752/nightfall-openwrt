@@ -255,6 +255,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 
 		/* The fan tooltip row is present while the sensor supplies readings. */
 		const plotWithFan = p.locator('.nfm-chart .nfm-plotw').first();
+		/* On mobile, the chart is below the first viewport. Scroll it into the hit-test area before moving the pointer. */
+		await plotWithFan.scrollIntoViewIfNeeded();
 		const plotBoxWithFan = await plotWithFan.boundingBox();
 		if (plotBoxWithFan) await p.mouse.move(plotBoxWithFan.x + plotBoxWithFan.width / 2, plotBoxWithFan.y + plotBoxWithFan.height / 2);
 		const fanTipWithSensor = await p.evaluate(() => {
@@ -310,6 +312,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
 
 		/* With no samples from the sensor, omit only the fan row from the tooltip. */
+		await plotWithFan.scrollIntoViewIfNeeded();
 		const plotBoxWithoutFan = await plotWithFan.boundingBox();
 		if (plotBoxWithoutFan) await p.mouse.move(plotBoxWithoutFan.x + plotBoxWithoutFan.width / 2, plotBoxWithoutFan.y + plotBoxWithoutFan.height / 2);
 		const tipStateWithoutSensor = await p.evaluate(() => {
