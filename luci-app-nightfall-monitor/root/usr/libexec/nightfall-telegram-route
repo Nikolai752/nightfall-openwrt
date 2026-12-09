@@ -16,6 +16,7 @@ MATRIX_LOCK=${NF_TG_MATRIX_LOCK:-/var/lock/nightfall-telegram-matrix.lock}
 MATRIX_STATE=${NF_TG_MATRIX_STATE:-/var/run/nightfall-telegram-matrix.json}
 NOTIFY_BIN=${NF_TG_NOTIFY_BIN:-/usr/libexec/nightfall-notify}
 JSONFILTER=${NF_JSONFILTER:-jsonfilter}
+FORKOP_ROUTE=${NF_TG_FORKOP_BIN:-/usr/libexec/nightfall-telegram-forkop}
 # Steer 2.1.4 (OpenWrt): preserve unrelated packet marks outside the output field and zapret opt-out.
 STEER_MARK_MASK=0x0ff00000
 ZAPRET_SKIP_MARK=0x40000000
@@ -115,8 +116,9 @@ matrix_worker() {
 	interface_ids=$(awk 'FILENAME==ARGV[1] { device[FNR]=$0; next } { print device[FNR], $0 }' "$MATRIX_WORK/interface-devices" "$MATRIX_WORK/interface-ids" | while read iface_device iface_id; do
 		case " $steer_devices " in *" $iface_device "*) ;; *) printf '%s\n' "$iface_id" ;; esac
 	done)
-	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\n' "$interface_ids")
-	case "$MATRIX_ORIG_OUTPUT" in steer:*|iface:*)
+	forkop_ids=$("$JSONFILTER" -i "$MATRIX_WORK/inspect.json" -e '@.forkop.outputs[*].id' 2>/dev/null)
+	ids=$(cat "$MATRIX_WORK/output-ids"; printf '%s\n' "$interface_ids"; printf '%s\n' "$forkop_ids")
+	case "$MATRIX_ORIG_OUTPUT" in steer:*|iface:*|forkop:*)
 		if [ "$MATRIX_ORIG_ACTIVE" = true ] && ! printf '%s\n' "$ids" | grep -Fqx "$MATRIX_ORIG_OUTPUT"; then
 			ids=$(printf '%s\n%s\n' "$ids" "$MATRIX_ORIG_OUTPUT")
 		fi ;;
@@ -131,7 +133,7 @@ matrix_worker() {
 	i=0
 	for candidate in $ids; do
 		i=$((i + 1))
-		case "$candidate" in steer:*|iface:*) ;; *) continue ;; esac
+		case "$candidate" in steer:*|iface:*|forkop:*) ;; *) continue ;; esac
 		probe=$(NF_TG_NO_PROVISION=1 "$0" probe "$candidate" 2>/dev/null)
 		case "$probe" in *'"verified":true'*)
 			if ! matrix_make_conf "$candidate" "$MATRIX_WORK/candidate.conf"; then
@@ -297,6 +299,7 @@ remove_previous() {
 	rm -f "$STATE" "$STATE.tmp"
 }
 clear_all() {
+	[ -x "$FORKOP_ROUTE" ] && "$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
 	remove_previous
 	if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
 }
@@ -459,12 +462,19 @@ probe_output() {
 	case "$OUTPUT" in
 		steer:*) probe_steer_output ;;
 		iface:*) probe_interface_output ;;
+		forkop:*)
+			result=$("$FORKOP_ROUTE" probe "$OUTPUT" 2>/dev/null) || { ERR="Не удалось проверить выход Forkop"; return 1; }
+			case "$result" in *'"verified":true'*) PROBE_SOURCE=forkop; PROBE_DEVICE="Forkop · sing-box"; PROBE_TABLE=0; PROBE_MARK=0x20000000; return 0 ;; esac
+			ERR=$(printf '%s' "$result" | "$JSONFILTER" -e '@.error' 2>/dev/null)
+			[ -n "$ERR" ] || ERR="Forkop не подтвердил выбранный выход"
+			return 1
+			;;
 		*) ERR="Неизвестный тип VPN-выхода"; return 1 ;;
 	esac
 }
 probe_action() {
 	command -v "$IP" >/dev/null 2>&1 || { err "Команда ip не найдена"; return 1; }
-	case "$2" in steer:*|iface:*) ;; *) err "Укажите VPN-выход для проверки"; return 1 ;; esac
+	case "$2" in steer:*|iface:*|forkop:*) ;; *) err "Укажите VPN-выход для проверки"; return 1 ;; esac
 	OUTPUT=$2
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
@@ -490,8 +500,13 @@ inspect() {
 	discover_interfaces > "$tmp"
 	interfaces=$(sed '$s/,$//' "$tmp" | tr -d '\n')
 	rm -f "$tmp"
-	printf '{"ok":true,"steer":{"found":%s,"version":"%s"},"outputs":[%s],"interfaces":[%s],"selected_mode":"%s","selected_output":"%s"}\n' \
-		"$steer_found" "$(esc "$steer_version")" "$outputs" "$interfaces" \
+	forkop_info='{"found":false,"outputs":[]}'
+	if [ -x "$FORKOP_ROUTE" ]; then
+		forkop_result=$("$FORKOP_ROUTE" inspect 2>/dev/null)
+		case "$forkop_result" in *'"outputs":['*) forkop_info=$forkop_result ;; esac
+	fi
+	printf '{"ok":true,"steer":{"found":%s,"version":"%s"},"outputs":[%s],"interfaces":[%s],"forkop":%s,"selected_mode":"%s","selected_output":"%s"}\n' \
+		"$steer_found" "$(esc "$steer_version")" "$outputs" "$interfaces" "$forkop_info" \
 		"$(esc "$(cfg TG_ROUTE_MODE)")" "$(esc "$(cfg TG_ROUTE_OUTPUT)")"
 }
 install_drop() {
@@ -645,9 +660,38 @@ apply_route() {
 		*) err "Неизвестный режим маршрутизации Telegram"; return 1 ;;
 	esac
 	prepare_user || { err "$ERR"; return 1; }
-	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+	case "$OUTPUT" in
+		forkop:*)
+			result=$("$FORKOP_ROUTE" probe "$OUTPUT" 2>/dev/null)
+			case "$result" in *'"verified":true'*) ;; *) err "Выход Forkop не прошёл проверку"; return 1 ;; esac
+			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+			remove_previous
+			if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
+			unlock
+			result=$("$FORKOP_ROUTE" apply "$OUTPUT" 2>/dev/null)
+			case "$result" in *'"ok":true'*) printf '%s\n' "$result"; return 0 ;; esac
+			"$0" block >/dev/null 2>&1 || :
+			case "$result" in \{*\}) printf '%s\n' "$result" ;; *) err "Не удалось применить выход Forkop; Telegram заблокирован" ;; esac
+			return 1
+			;;
+		steer:*)
+			probe_steer_output || { err "$ERR"; return 1; }
+			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+			apply_steer
+			;;
+		iface:*)
+			probe_interface_output || { err "$ERR"; return 1; }
+			"$FORKOP_ROUTE" clear >/dev/null 2>&1 || :
+			apply_interface
+			;;
+		*) err "Выберите доступный VPN-выход"; return 1 ;;
+	esac
 }
 	route_status() {
+		if [ -x "$FORKOP_ROUTE" ]; then
+			forkop_status=$("$FORKOP_ROUTE" status 2>/dev/null)
+			case "$forkop_status" in *'"active":true'*|*'"blocked":true'*) printf '%s\n' "$forkop_status"; return 0 ;; esac
+		fi
 		if ! read_state; then
 			printf '{"ok":true,"active":false}\n'
 			return 0
