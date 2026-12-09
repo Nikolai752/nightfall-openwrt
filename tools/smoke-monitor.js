@@ -12,6 +12,15 @@ const CHARTS_SRC = fs.readFileSync(path.join(ROOT, 'luci-app-nightfall-monitor/h
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'nfmon-'));
+const FAN_SYS = path.join(T, 'sys');
+const FAN_HW = path.join(FAN_SYS, 'class', 'hwmon', 'hwmon2');
+fs.mkdirSync(FAN_HW, { recursive: true });
+fs.writeFileSync(path.join(FAN_HW, 'name'), 'pwmfan\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
+fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
+fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
+const FAN_CONF = path.join(T, 'fan.conf');
+fs.writeFileSync(FAN_CONF, 'FAN_MODE=auto\nFAN_PWM_PATH=\nFAN_PWM_MAX=255\nFAN_RPM_PATH=\n');
 const CFG_SET_CALLS = [];
 let TG_ROUTE_OUTPUT = 'steer:zm_vpn2';
 let TG_ROUTE_ACTIVE = true;
@@ -22,12 +31,20 @@ let TG_HEALTH_LOG_GATE = null;
 const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
-const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log') });
+const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log'), NIGHTFALL_SYS: FAN_SYS, NF_CONF: FAN_CONF });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
-	if (n === 'nightfall-stats') return run('nightfall-stats', args);
+	if (n === 'nightfall-stats') {
+		const raw = run('nightfall-stats', args);
+		try {
+			const data = JSON.parse(raw);
+			/* Keep the temperature series deterministic in this browser fixture. */
+			data.temps = [ [ 'cpu-thermal', 52000 ] ];
+			return JSON.stringify(data);
+		} catch (e) { return raw; }
+	}
 	if (n === 'nightfall-telegram-route') {
 		if (args[0] === 'inspect') return JSON.stringify({ ok: true, steer: { found: true, version: '2.1.4' }, outputs: [
 			{ id: 'steer:zm_vpn2', label: 'zm_vpn2 · group · wg2', table: 304, mark: '0x00500000', device: 'wg2', ready: true },
@@ -94,7 +111,7 @@ const EXEC = async (cmd, args) => {
 		if (value) TG_ROUTE_OUTPUT = value.slice('TG_ROUTE_OUTPUT='.length);
 		return '{"ok":true}';
 	}
-	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
+	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
 	if (n === 'nightfall-history') return args[0] === 'apps' ? JSON.stringify({ enabled: 1, lite: 0, today: '20261118', day: [["192.168.1.20", "ВКонтакте", "VPN", 1048576, 51200], ["192.168.1.20", "Прочее · okcdn.ru", "Direct", 2097152, 1024], ["192.168.1.20", "Прочее · Нет DNS-имени", "Unknown", 512000, 1000], ["192.168.1.20", "Telegram", "VPN", 256000, 1000]], hist: [] }) : args[0] === 'devices' ? JSON.stringify({ now: NOW, ts: NOW - 10, rate: [], day: [["192.168.1.20", 5000000, 1000000]], yday: [], neigh: [["192.168.1.20", "aa:bb:cc:dd:ee:01"]], info: {} }) : args[0] === 'wifi' && !args[1] ? JSON.stringify({ now: NOW, rows: [], events: [[NOW - 60, "aa:bb:cc:dd:ee:01", "join", "phy0"], [NOW - 120, "aa:bb:cc:dd:ee:01", "leave", "phy0"]] }) : args[0] === 'extip' ? JSON.stringify({ now: NOW, rows: [[NOW - 86400, "203.0.113.7", 0], [NOW - 60, "100.64.3.9", 1]] }) : args[0] === 'procmem' ? JSON.stringify({ now: NOW, rows: Array.from({ length: 8 }, (_, i) => [NOW - (7 - i) * 900, [["dnsmasq", 10000 + i * 3000], ["uhttpd", 3000]]]) }) : args[0] === 'known' ? '{"now":1794786100,"rows":[["AA:BB:CC:DD:EE:01","x",1794700000]]}' : args[0] === 'mode' ? '{"mode":"full","step":15}' : args[0] === 'journal' ? JSON.stringify({ now: NOW, rows: [[ NOW - 120, 'outage', 120, 'нет интернета' ], [ NOW - 600, 'boot', 0, 'Загрузка роутера' ]] }) : '{}';
@@ -184,6 +201,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		TG_HEALTH_LOG_DELAY_MS = 0; TG_HEALTH_LOG_RANGES.length = 0;
 		CFG_SET_CALLS.length = 0;
 		const mobile = vn !== 'desktop';
+		// Each viewport starts with an available PWM sensor; the preceding viewport removes it to test disappearance.
+		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: mobile, hasTouch: mobile });
 		const errs = [];
 		p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
@@ -225,6 +244,83 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst CHARTS_SRC = ' + JSON.stringify(CHARTS_SRC) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
+		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
+		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
+		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Кулер:45%(115/255)'))
+			bad(vn + ': легенда PWM не показывает актуальное значение 45% (115/255): ' + initialFanLegend);
+
+		/* The live chart needs at least one poll after the initial snapshot to have a time-series sample. */
+		await p.evaluate(() => window.__runMonitorTick());
+		await p.waitForTimeout(100);
+
+		/* The fan tooltip row is present while the sensor supplies readings. */
+		const plotWithFan = p.locator('.nfm-chart .nfm-plotw').first();
+		const plotBoxWithFan = await plotWithFan.boundingBox();
+		if (plotBoxWithFan) await p.mouse.move(plotBoxWithFan.x + plotBoxWithFan.width / 2, plotBoxWithFan.y + plotBoxWithFan.height / 2);
+		const fanTipWithSensor = await p.evaluate(() => {
+			const tip = document.querySelector('.nfm-chart .nfm-tip');
+			return !!tip && !tip.hidden && Array.from(tip.querySelectorAll('.nfm-tip-r')).some(row => row.querySelector('.c-fan'));
+		});
+		if (!fanTipWithSensor) bad(vn + ': всплывающая подсказка графика «Последние 5 минут» не показывает PWM при наличии датчика');
+
+		/* Exercise the dynamic legend at the boundaries and midpoint of the PWM range. */
+		for (const sample of [ { pwm: 0, label: 'Кулер:0%(0/255)' }, { pwm: 128, label: 'Кулер:50%(128/255)' }, { pwm: 255, label: 'Кулер:100%(255/255)' } ]) {
+			fs.writeFileSync(path.join(FAN_HW, 'pwm1'), sample.pwm + '\n');
+			await p.evaluate(() => window.__runMonitorTick());
+			await p.waitForTimeout(150);
+			const value = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
+			if (!value.includes(sample.label)) bad(vn + ': PWM ' + sample.pwm + ' не обновил числовую подпись: ' + value);
+		}
+
+		/* The fan series must not replace or hide CPU, memory, or temperature. */
+		const otherSeries = await p.evaluate(() => {
+			const plot = document.querySelector('.nfm-chart .nfm-plot');
+			return [ 'cpu', 'mem', 'temp' ].map(key => {
+				const legend = Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).find(el => el.querySelector('.c-' + key));
+				const line = plot && plot.querySelector('.nfm-line.c-' + key);
+				return { key, legendVisible: !!legend && !legend.hidden, linePresent: !!line, lineData: !!line && !!line.getAttribute('d') };
+			});
+		});
+		for (const item of otherSeries)
+			if (!item.legendVisible || !item.linePresent || !item.lineData)
+				bad(vn + ': серия ' + item.key + ' затронута добавлением PWM: ' + JSON.stringify(item));
+		const fanModeUI = await p.evaluate(() => {
+			const select = document.querySelector('select[aria-label="Источник данных вентилятора"]');
+			const pwm = document.querySelector('input[aria-label="Путь к файлу PWM"]');
+			const max = document.querySelector('input[aria-label="Максимальное значение PWM"]');
+			const rpm = document.querySelector('input[aria-label="Путь к RPM (необязательно)"]');
+			if (!select || !pwm || !max || !rpm) return { missing: true };
+			const rows = [ pwm, max, rpm ].map(el => el.closest('.nfm-cfg-i'));
+			const visibility = () => rows.map(el => getComputedStyle(el).display !== 'none');
+			const auto = visibility();
+			select.value = 'manual'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			const manual = visibility();
+			select.value = 'off'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			const off = visibility();
+			select.value = 'auto'; select.dispatchEvent(new Event('change', { bubbles: true }));
+			return { auto, manual, off };
+		});
+		if (fanModeUI.missing || fanModeUI.auto.some(Boolean) || fanModeUI.manual.some(v => !v) || fanModeUI.off.some(Boolean))
+			bad(vn + ': поля ручного sysfs-источника не переключаются по режиму: ' + JSON.stringify(fanModeUI));
+		const fanCardCount = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-metric')).filter(x => x.textContent.includes('Вентилятор')).length);
+		if (fanCardCount) bad(vn + ': лишняя карточка вентилятора вместо серии графика');
+		fs.rmSync(path.join(FAN_HW, 'pwm1'), { force: true });
+		await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(300);
+		const fanLegendHidden = await p.evaluate(() => !Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).some(x => x.querySelector('.c-fan') && !x.hidden));
+		if (!fanLegendHidden) bad(vn + ': легенда PWM осталась видимой без датчика');
+
+		/* With no samples from the sensor, omit only the fan row from the tooltip. */
+		const plotBoxWithoutFan = await plotWithFan.boundingBox();
+		if (plotBoxWithoutFan) await p.mouse.move(plotBoxWithoutFan.x + plotBoxWithoutFan.width / 2, plotBoxWithoutFan.y + plotBoxWithoutFan.height / 2);
+		const tipStateWithoutSensor = await p.evaluate(() => {
+			const tip = document.querySelector('.nfm-chart .nfm-tip');
+			return { visible: !!tip && !tip.hidden, rows: tip ? Array.from(tip.querySelectorAll('.nfm-tip-r')).map(row => ({ text: row.textContent, fan: !!row.querySelector('.c-fan') })) : [] };
+		});
+		if (!tipStateWithoutSensor.visible) bad(vn + ': всплывающая подсказка графика «Последние 5 минут» не открылась без датчика вентилятора');
+		if (tipStateWithoutSensor.rows.some(row => row.fan)) bad(vn + ': подсказка продолжает показывать PWM при отсутствии датчика');
+		const otherTipRows = tipStateWithoutSensor.rows.map(row => row.text);
+		for (const label of [ 'Процессор', 'Память', 'Температура' ])
+			if (!otherTipRows.some(row => row.includes(label))) bad(vn + ': при отсутствии вентилятора пропала строка ' + label + ' из подсказки');
 		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
 		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
 		const navLayout = await p.$eval('.nfm-top .nfm-tabs', el => {
@@ -532,7 +628,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				await p.locator('.nfm-tg-disclosure').evaluateAll(els => els.forEach(el => { el.open = true; }));
 				const tgSwitches = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm-tg-page .nfm-cfg-toggle input.nfm-toggle'))
 					.filter(el => el.getClientRects().length > 0).map(el => { const r = el.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
-				if (tgSwitches.length !== 7) bad(vn + ': TG Bot должен содержать семь переключателей в раскрытых разделах, найдено=' + tgSwitches.length);
+				if (tgSwitches.length !== 8) bad(vn + ': TG Bot должен содержать восемь переключателей в раскрытых разделах, найдено=' + tgSwitches.length);
+				if (!await p.locator('.nfm-tg-page input.nfm-toggle[aria-label*="Предупреждать о перегреве при максимальном PWM"]').count()) bad(vn + ': отсутствует отдельный переключатель FAN_ALERTS в настройках Telegram');
 				if (tgSwitches.some(x => Math.abs(x.width - 40) > 1 || Math.abs(x.height - 23) > 1))
 					bad(vn + ': переключатели TG Bot имеют неправильный размер: ' + JSON.stringify(tgSwitches));
 				await p.locator('.nfm-tg-disclosure').evaluateAll(els => els.forEach(el => { el.open = false; }));
@@ -607,7 +704,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				}
 				const cardOverflow = geometry.cards.filter(x => x.right > geometry.viewportWidth + 1 || x.scroll > x.client + 3);
 				if (cardOverflow.length) bad(vn + ': карточка истории выходит за границы или обрезает содержимое: ' + JSON.stringify(cardOverflow));
-				if (geometry.cfgGroups !== 6) bad(vn + ': сетка настроек истории должна содержать шесть основных групп');
+				if (geometry.cfgGroups !== 7) bad(vn + ': сетка настроек должна содержать семь основных групп, включая «Вентилятор»');
 				for (const dark of [ false, true ]) {
 					await p.evaluate(d => d ? document.documentElement.setAttribute('data-darkmode', 'true') : document.documentElement.removeAttribute('data-darkmode'), dark);
 					await p.evaluate(isDark => {
