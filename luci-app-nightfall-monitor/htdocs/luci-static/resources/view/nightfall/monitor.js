@@ -1740,6 +1740,7 @@ return view.extend({
 			[ 'FAN_RPM_PATH', _('Путь к RPM (необязательно)'), '', 'text', _('/sys/class/hwmon/hwmon2/fan1_input') ],
 			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ],
 			[ 'FAN_ALERTS', _('Предупреждать о перегреве при максимальном PWM (0/1)'), '' ],
+			[ 'FAN_ALERT_LANG', _('Язык предупреждений вентилятора'), '', 'select', '', [ [ 'ru', _('Русский') ], [ 'en', _('English') ], [ 'zh', _('简体中文') ] ] ],
 			[ 'FAN_ALERT_PWM', _('Порог PWM для предупреждения'), '%' ], [ 'FAN_ALERT_HOLD', _('Время непрерывного максимального PWM'), _('сек') ],
 			[ 'FAN_ALERT_RISE', _('Рост температуры за это время'), '°C' ], [ 'FAN_ALERT_COOLDOWN', _('Пауза между повторными предупреждениями'), _('сек') ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
 			[ 'TG_TOKEN', _('Токен бота (от @BotFather)'), '', 'password', _('не задан') ], [ 'TG_CHAT', 'Chat id', '', 'text', _('число, определяется кнопкой') ],
@@ -1753,7 +1754,7 @@ return view.extend({
 		const backupMsg = E('span', { class: 'nfm-note-s' });
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */
 		const tgMsg = E('div', { class: 'nfm-note-s', style: 'margin-top:6px' });
-		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'FAN_ALERT_PWM', 'FAN_ALERT_HOLD', 'FAN_ALERT_RISE', 'FAN_ALERT_COOLDOWN', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
+		const TG_CFG_KEYS = [ 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'FAN_ALERT_LANG', 'FAN_ALERT_PWM', 'FAN_ALERT_HOLD', 'FAN_ALERT_RISE', 'FAN_ALERT_COOLDOWN', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS', 'TG_REPORT', 'TG_TOKEN', 'TG_CHAT', 'TG_USERS', 'TG_PROXY', 'TG_IFACE', 'TG_ROUTE_MODE', 'TG_ROUTE_OUTPUT' ];
 		const saveTelegramConfig = () => {
 			const args = [ 'set' ].concat(TG_CFG_KEYS.map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
 			return callCfg(args).then(r => {
@@ -2454,7 +2455,7 @@ return view.extend({
 			tgOpt('TG_UPDATES', 'send', _('Новые версии темы'), _('Сообщать в Telegram, когда вышла новая версия Nightfall.')),
 			tgOpt('TG_SEC', 'shield', _('Неудачные входы'), _('Сообщать о всплеске неудачных попыток входа в роутер.')),
 			tgOpt('FAN_ALERTS', 'fan', _('Перегрев вентилятора'), _('Предупреждать, если PWM долго на максимуме, а температура продолжает расти.')),
-			E('div', { class: 'nfm-cfg' }, [ cfgField('FAN_ALERT_PWM'), cfgField('FAN_ALERT_HOLD'), cfgField('FAN_ALERT_RISE'), cfgField('FAN_ALERT_COOLDOWN'), cfgField('TG_REPORT') ])
+			E('div', { class: 'nfm-cfg' }, [ cfgField('FAN_ALERT_LANG'), cfgField('FAN_ALERT_PWM'), cfgField('FAN_ALERT_HOLD'), cfgField('FAN_ALERT_RISE'), cfgField('FAN_ALERT_COOLDOWN'), cfgField('TG_REPORT') ])
 		]), 'nfm-tg-notify-card');
 		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyCard, tgRouteStatusCard ]);
 		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);

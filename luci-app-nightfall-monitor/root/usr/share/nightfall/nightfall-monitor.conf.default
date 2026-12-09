@@ -71,6 +71,8 @@ FAN_PWM_MAX=255
 FAN_RPM_PATH=
 # Optional fan-overheat Telegram alert: 1 = enabled. Requires a detected PWM channel and a rising temperature trend.
 FAN_ALERTS=0
+# Telegram language for fan-overheat alerts: ru (default), en, or zh.
+FAN_ALERT_LANG=ru
 # Alert when PWM is at or above this percentage (1–100).
 FAN_ALERT_PWM=100
 # Required observation time at high PWM (seconds, 60–3600).
