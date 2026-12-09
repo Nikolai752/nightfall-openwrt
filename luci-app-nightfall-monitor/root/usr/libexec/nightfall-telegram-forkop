@@ -30,14 +30,14 @@ section_name_ok() {
 lock() {
 	mkdir -p "$(dirname "$LOCK")" 2>/dev/null || return 1
 	if mkdir "$LOCK" 2>/dev/null; then
-		printf '%s\n' "$" > "$LOCK/pid"
+		printf '%s\n' "$$" > "$LOCK/pid"
 		return 0
 	fi
 	_lock_pid=$(cat "$LOCK/pid" 2>/dev/null)
 	if ! num "$_lock_pid" || ! kill -0 "$_lock_pid" 2>/dev/null; then
 		rm -rf "$LOCK"
 		mkdir "$LOCK" 2>/dev/null || return 1
-		printf '%s\n' "$" > "$LOCK/pid"
+		printf '%s\n' "$$" > "$LOCK/pid"
 		return 0
 	fi
 	return 1
