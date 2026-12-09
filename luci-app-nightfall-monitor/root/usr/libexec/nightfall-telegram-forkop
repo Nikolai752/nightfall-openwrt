@@ -22,7 +22,364 @@ MASK=0x20000000
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
 num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
-section_name_ok() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_]{1,31}$'; }
+section_name_ok() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_]{1,31}
+owned_server() { [ "$("$UCI" -q get "forkop.$1.nightfall_managed" 2>/dev/null)" = 1 ]; }
+server_exists() { [ -n "$("$UCI" -q get "forkop.$1" 2>/dev/null)" ]; }
+forkop_running() {
+	command -v "$FORKOP" >/dev/null 2>&1 || return 1
+	[ -x "$FORKOP_INIT" ] && "$FORKOP_INIT" status >/dev/null 2>&1
+}
+load_config() {
+	CONFIG_JSON=$("$FORKOP" show_sing_box_config masked 2>/dev/null) || return 1
+	[ -n "$CONFIG_JSON" ] || return 1
+	CONFIG_TMP=$(mktemp /tmp/nightfall-forkop-config.XXXXXX) || return 1
+	printf '%s' "$CONFIG_JSON" > "$CONFIG_TMP"
+}
+unload_config() { [ -n "$CONFIG_TMP" ] && rm -f "$CONFIG_TMP"; CONFIG_TMP=; }
+has_outbound() {
+	section_name_ok "$1" || return 1
+	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.outbounds[*].tag' 2>/dev/null | grep -Fqx "$1"
+}
+section_valid() {
+	section_name_ok "$1" || { ERROR='Некорректный идентификатор секции Forkop'; return 1; }
+	[ "$("$UCI" -q get "forkop.$1.action" 2>/dev/null)" = connection ] || {
+		ERROR='Выбранная секция Forkop не является подключением'; return 1;
+	}
+	[ "$("$UCI" -q get "forkop.$1.enabled" 2>/dev/null)" != 0 ] || {
+		ERROR='Выбранная секция Forkop отключена'; return 1;
+	}
+	has_outbound "$1" || {
+		ERROR='В выбранной секции Forkop не найден активный sing-box outbound'; return 1;
+	}
+	return 0
+}
+port_conflict() {
+	_port=$1; _expected=$2
+	_tags_file=$(mktemp /tmp/nightfall-forkop-tags.XXXXXX) || return 0
+	_ports_file=$(mktemp /tmp/nightfall-forkop-ports.XXXXXX) || { rm -f "$_tags_file"; return 0; }
+	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].tag' 2>/dev/null > "$_tags_file"
+	"$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].listen_port' 2>/dev/null > "$_ports_file"
+	_conflict=$(awk -v wanted="$_port" -v expected="$_expected" '
+		FNR==NR { tags[FNR]=$0; next }
+		$0==wanted && tags[FNR]!=expected { found=1 }
+		END { print found+0 }
+	' "$_tags_file" "$_ports_file")
+	rm -f "$_tags_file" "$_ports_file"
+	[ "$_conflict" != 1 ] || return 0
+	if command -v netstat >/dev/null 2>&1 &&
+	   netstat -ln 2>/dev/null | grep -Eq "[:.]$_port[[:space:]]"; then
+		return 0
+	fi
+	return 1
+}
+discover_outputs() {
+	OUTPUTS=
+	forkop_running || return 0
+	load_config || return 0
+	_sections=$("$UCI" -q show forkop 2>/dev/null | sed -n 's/^forkop\.\([A-Za-z0-9_][A-Za-z0-9_]*\)=section$/\1/p')
+	for _section in $_sections; do
+		[ "$("$UCI" -q get "forkop.$_section.action" 2>/dev/null)" = connection ] || continue
+		[ "$("$UCI" -q get "forkop.$_section.enabled" 2>/dev/null)" != 0 ] || continue
+		has_outbound "$_section" || continue
+		_label=$("$UCI" -q get "forkop.$_section.label" 2>/dev/null)
+		[ -n "$_label" ] || _label=$_section
+		_item=$(printf '{"id":"forkop:%s","label":"%s · Forkop","device":"Forkop · sing-box","table":0,"mark":"%s","ready":true}' \
+			"$(esc "$_section")" "$(esc "$_label")" "$MARK")
+		if [ -n "$OUTPUTS" ]; then OUTPUTS="$OUTPUTS,$_item"; else OUTPUTS=$_item; fi
+	done
+	unload_config
+}
+inspect() {
+	_found=false
+	if command -v "$FORKOP" >/dev/null 2>&1; then _found=true; fi
+	discover_outputs
+	printf '{"found":%s,"outputs":[%s]}\n' "$_found" "$OUTPUTS"
+}
+read_state() {
+	S_UID= S_TABLE= S_PREF= S_OUTPUT= S_IPV6=
+	[ -r "$STATE" ] || return 1
+	while IFS='=' read -r _k _v; do
+		case "$_k" in
+			UID) S_UID=$_v ;;
+			TABLE) S_TABLE=$_v ;;
+			PREF) S_PREF=$_v ;;
+			OUTPUT) S_OUTPUT=$_v ;;
+			IPV6) S_IPV6=$_v ;;
+		esac
+	done < "$STATE"
+	num "$S_UID" && num "$S_TABLE" && num "$S_PREF"
+}
+write_state() {
+	umask 077
+	printf 'UID=%s\nTABLE=%s\nPREF=%s\nOUTPUT=%s\nIPV6=%s\n' \
+		"$UID_TG" "$TABLE" "$PREF" "$OUTPUT" "$IPV6" > "$STATE.tmp" &&
+		mv "$STATE.tmp" "$STATE"
+}
+find_table() {
+	_used=$( { "$IP" -4 rule show; "$IP" -6 rule show; "$IP" -4 route show table all; "$IP" -6 route show table all; } 2>/dev/null |
+		awk '{for(i=1;i<=NF;i++) if($i=="lookup" || $i=="table") print $(i+1)}' | sort -u)
+	TABLE=42000
+	while [ "$TABLE" -le 42100 ]; do
+		if ! printf '%s\n' "$_used" | grep -qx "$TABLE" &&
+		   ! "$IP" -4 route show table "$TABLE" 2>/dev/null | grep -q . &&
+		   ! "$IP" -6 route show table "$TABLE" 2>/dev/null | grep -q .; then return 0; fi
+		TABLE=$((TABLE + 1))
+	done
+	return 1
+}
+find_priority() {
+	_used=$( { "$IP" -4 rule show; "$IP" -6 rule show; } 2>/dev/null |
+		awk -F: '/^[0-9]+:/ {gsub(/[[:space:]]/,"",$1); print $1}' | sort -u)
+	PREF=18000
+	while [ "$PREF" -lt 20000 ]; do
+		if ! printf '%s\n' "$_used" | grep -qx "$PREF"; then return 0; fi
+		PREF=$((PREF + 1))
+	done
+	return 1
+}
+remove_policy() {
+	[ -n "$S_PREF" ] && [ -n "$S_TABLE" ] || return 0
+	"$IP" -4 rule del priority "$S_PREF" fwmark "$MARK/$MASK" lookup "$S_TABLE" 2>/dev/null || :
+	"$IP" -6 rule del priority "$S_PREF" fwmark "$MARK/$MASK" lookup "$S_TABLE" 2>/dev/null || :
+	"$IP" -4 route flush table "$S_TABLE" 2>/dev/null || :
+	"$IP" -6 route flush table "$S_TABLE" 2>/dev/null || :
+}
+remove_nft() {
+	"$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 &&
+		"$NFT" delete table inet "$NFT_TABLE" >/dev/null 2>&1 || :
+}
+remove_config() {
+	_changed=0
+	if owned_server "$SERVER4"; then "$UCI" -q delete "forkop.$SERVER4" && _changed=1; fi
+	if owned_server "$SERVER6"; then "$UCI" -q delete "forkop.$SERVER6" && _changed=1; fi
+	if [ "$_changed" = 1 ]; then
+		"$UCI" commit forkop >/dev/null 2>&1 || return 1
+		forkop_running && "$FORKOP_INIT" reload >/dev/null 2>&1 || :
+	fi
+}
+clear_route() {
+	lock || { err 'Не удалось получить блокировку Forkop-маршрута'; return 1; }
+	read_state || { S_UID= S_TABLE= S_PREF= S_OUTPUT= S_IPV6=; }
+	remove_nft
+	remove_policy
+	rm -f "$STATE" "$STATE.tmp"
+	remove_config
+	unlock
+	printf '{"ok":true,"active":false}\n'
+}
+check_ports() {
+	owned_server "$SERVER4" || {
+		port_conflict "$PORT4" "$LABEL4" && { ERROR="Порт $PORT4 уже занят другим inbound Forkop"; return 1; }
+	}
+	owned_server "$SERVER6" || {
+		port_conflict "$PORT6" "$LABEL6" && { ERROR="Порт $PORT6 уже занят другим inbound Forkop"; return 1; }
+	}
+	return 0
+}
+probe_output() {
+	OUTPUT=$1
+	case "$OUTPUT" in forkop:*) SECTION=$(printf '%s' "$OUTPUT" | sed 's/^forkop://') ;; *) ERROR='Неизвестный тип выхода Forkop'; return 1 ;; esac
+	forkop_running || { ERROR='Служба Forkop не запущена'; return 1; }
+	load_config || { ERROR='Не удалось получить сгенерированную конфигурацию Forkop'; return 1; }
+	section_valid "$SECTION" || { unload_config; return 1; }
+	check_ports || { unload_config; return 1; }
+	unload_config
+	id "$USER_NAME" >/dev/null 2>&1 || { ERROR='Не создан системный пользователь Telegram'; return 1; }
+	return 0
+}
+probe() {
+	probe_output "$2" || { err "$ERROR"; return 1; }
+	printf '{"ok":true,"verified":true,"mode":"vpn","source":"forkop","output":"%s","device":"Forkop · sing-box","table":0,"mark":"%s"}\n' \
+		"$(esc "$OUTPUT")" "$MARK"
+}
+set_server() {
+	_name=$1; _label=$2; _json=$3; _section=$4
+	if server_exists "$_name"; then
+		owned_server "$_name" || { ERROR="Секция forkop.$_name уже существует и не принадлежит Nightfall"; return 1; }
+	else
+		"$UCI" -q set "forkop.$_name=server" || { ERROR='Не удалось создать inbound Forkop'; return 1; }
+	fi
+	"$UCI" -q set "forkop.$_name.nightfall_managed=1" &&
+	"$UCI" -q set "forkop.$_name.label=$_label" &&
+	"$UCI" -q set "forkop.$_name.enabled=1" &&
+	"$UCI" -q set "forkop.$_name.protocol=json_inbound" &&
+	"$UCI" -q set "forkop.$_name.inbound_json=$_json" &&
+	"$UCI" -q set "forkop.$_name.open_firewall=0" &&
+	"$UCI" -q set "forkop.$_name.routing_mode=section" &&
+	"$UCI" -q set "forkop.$_name.routing_section=$_section" || {
+		ERROR='Не удалось записать настройки выделенного inbound Forkop'; return 1;
+	}
+}
+restore_config() {
+	if [ "$HAD4" = 1 ]; then
+		"$UCI" -q set "forkop.$SERVER4.routing_section=$OLD4" 2>/dev/null || :
+	else
+		owned_server "$SERVER4" && "$UCI" -q delete "forkop.$SERVER4" 2>/dev/null || :
+	fi
+	if [ "$HAD6" = 1 ]; then
+		"$UCI" -q set "forkop.$SERVER6.routing_section=$OLD6" 2>/dev/null || :
+	else
+		owned_server "$SERVER6" && "$UCI" -q delete "forkop.$SERVER6" 2>/dev/null || :
+	fi
+	"$UCI" commit forkop >/dev/null 2>&1 || :
+	"$FORKOP_INIT" reload >/dev/null 2>&1 || :
+}
+configure_inbounds() {
+	HAD4=0; HAD6=0; OLD4=; OLD6=
+	if server_exists "$SERVER4"; then
+		owned_server "$SERVER4" || { ERROR="Секция forkop.$SERVER4 уже существует и не принадлежит Nightfall"; return 1; }
+		HAD4=1; OLD4=$("$UCI" -q get "forkop.$SERVER4.routing_section" 2>/dev/null)
+	fi
+	if server_exists "$SERVER6"; then
+		owned_server "$SERVER6" || { ERROR="Секция forkop.$SERVER6 уже существует и не принадлежит Nightfall"; return 1; }
+		HAD6=1; OLD6=$("$UCI" -q get "forkop.$SERVER6.routing_section" 2>/dev/null)
+	fi
+	set_server "$SERVER4" "$LABEL4" "{\"type\":\"tproxy\",\"listen\":\"0.0.0.0\",\"listen_port\":$PORT4}" "$SECTION" || return 1
+	set_server "$SERVER6" "$LABEL6" "{\"type\":\"tproxy\",\"listen\":\"::1\",\"listen_port\":$PORT6}" "$SECTION" || { restore_config; return 1; }
+	"$UCI" commit forkop >/dev/null 2>&1 || { ERROR='Не удалось сохранить конфигурацию Forkop'; restore_config; return 1; }
+	"$FORKOP_INIT" reload >/dev/null 2>&1 || { ERROR='Forkop не принял выделенные Telegram-inbound'; restore_config; return 1; }
+	load_config || { ERROR='Не удалось проверить обновлённую конфигурацию Forkop'; restore_config; return 1; }
+	_tags=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].tag' 2>/dev/null)
+	_rules_in=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.route.rules[*].inbound' 2>/dev/null)
+	_rules_out=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.route.rules[*].outbound' 2>/dev/null)
+	if ! printf '%s\n' "$_tags" | grep -Fqx "$LABEL4" ||
+	   ! printf '%s\n' "$_tags" | grep -Fqx "$LABEL6" ||
+	   ! printf '%s\n' "$_rules_in" | grep -Fqx "$LABEL4" ||
+	   ! printf '%s\n' "$_rules_in" | grep -Fqx "$LABEL6" ||
+	   ! printf '%s\n' "$_rules_out" | grep -Fqx "$SECTION"; then
+		unload_config
+		ERROR='В конфигурации sing-box не подтверждены отдельные inbound и маршрут на выбранную секцию'
+		restore_config
+		return 1
+	fi
+	unload_config
+	return 0
+}
+install_nft() {
+	{
+		"$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 && echo "delete table inet $NFT_TABLE"
+		cat <<EOF
+add table inet $NFT_TABLE
+add chain inet $NFT_TABLE mark_output { type route hook output priority -151; policy accept; }
+add chain inet $NFT_TABLE output_guard { type filter hook output priority -149; policy accept; }
+add chain inet $NFT_TABLE tproxy_input { type filter hook prerouting priority -101; policy accept; }
+add rule inet $NFT_TABLE mark_output meta skuid $UID_TG meta l4proto { tcp, udp } meta mark set meta mark | $MARK comment "nightfall-forkop-mark-telegram-uid"
+add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto tcp tproxy ip to :$PORT4 counter accept comment "nightfall-forkop-tproxy-v4"
+add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto udp tproxy ip to :$PORT4 counter accept comment "nightfall-forkop-tproxy-v4-udp"
+add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto tcp tproxy ip6 to [::1]:$PORT6 counter accept comment "nightfall-forkop-tproxy-v6"
+add rule inet $NFT_TABLE tproxy_input iifname "lo" meta mark & $MASK == $MARK meta l4proto udp tproxy ip6 to [::1]:$PORT6 counter accept comment "nightfall-forkop-tproxy-v6-udp"
+add rule inet $NFT_TABLE output_guard meta skuid $UID_TG oifname != "lo" counter drop comment "nightfall-forkop-no-direct-egress"
+EOF
+	} | "$NFT" -f - >/dev/null 2>&1
+}
+install_policy() {
+	"$IP" -4 route replace local 0.0.0.0/0 dev lo table "$TABLE" 2>/dev/null || return 1
+	"$IP" -4 rule del priority "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE" 2>/dev/null || :
+	"$IP" -4 rule add priority "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE" 2>/dev/null || return 1
+	IPV6=0
+	if [ -r /proc/sys/net/ipv6/conf/all/disable_ipv6 ] &&
+	   [ "$(cat /proc/sys/net/ipv6/conf/all/disable_ipv6 2>/dev/null)" = 0 ]; then
+		"$IP" -6 route replace local ::/0 dev lo table "$TABLE" 2>/dev/null || return 1
+		"$IP" -6 rule del priority "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE" 2>/dev/null || :
+		"$IP" -6 rule add priority "$PREF" fwmark "$MARK/$MASK" lookup "$TABLE" 2>/dev/null || return 1
+		IPV6=1
+	fi
+}
+apply() {
+	OUTPUT=$2
+	lock || { err 'Не удалось получить блокировку Forkop-маршрута'; return 1; }
+	trap 'unlock' EXIT
+	probe_output "$OUTPUT" || { err "$ERROR"; return 1; }
+	SECTION=$(printf '%s' "$OUTPUT" | sed 's/^forkop://')
+	if ! read_state && ! "$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 &&
+	   "$NFT" list ruleset 2>/dev/null | grep -Fq "$MARK"; then
+		err 'Метка маршрутизации Forkop уже используется другим компонентом'; return 1
+	fi
+	configure_inbounds || { err "$ERROR"; return 1; }
+	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	REUSE=0
+	if read_state && [ "$S_UID" = "$UID_TG" ]; then
+		TABLE=$S_TABLE; PREF=$S_PREF; REUSE=1
+	else
+		if read_state; then remove_policy; fi
+		find_table && find_priority || { restore_config; err 'Не удалось выделить параметры policy routing для Forkop'; return 1; }
+	fi
+	install_policy && install_nft || {
+		if [ "$REUSE" != 1 ]; then
+			remove_nft
+			S_TABLE=$TABLE; S_PREF=$PREF; remove_policy
+		fi
+		restore_config
+		err 'Не удалось установить изолированный TProxy-маршрут Forkop для Telegram'
+		return 1
+	}
+	lookup=$("$IP" -4 route get 149.154.167.220 mark "$MARK" uid "$UID_TG" 2>&1)
+	if ! printf '%s\n' "$lookup" | grep -Fq "table $TABLE" ||
+	   ! printf '%s\n' "$lookup" | grep -Fq 'dev lo'; then
+		if [ "$REUSE" != 1 ]; then
+			remove_nft
+			S_TABLE=$TABLE; S_PREF=$PREF; remove_policy
+		fi
+		restore_config
+		err 'Ядро не подтвердило отдельную TProxy-таблицу Forkop'
+		return 1
+	fi
+	write_state || {
+		if [ "$REUSE" != 1 ]; then remove_nft; S_TABLE=$TABLE; S_PREF=$PREF; remove_policy; fi
+		restore_config
+		err 'Не удалось сохранить состояние маршрута Forkop'; return 1;
+	}
+	printf '{"ok":true,"mode":"vpn","source":"forkop","output":"%s","device":"Forkop · sing-box","table":%s,"mark":"%s"}\n' \
+		"$(esc "$OUTPUT")" "$TABLE" "$MARK"
+}
+guard_ready() {
+	[ -n "$UID_TG" ] && "$NFT" list table inet "$NFT_TABLE" >/dev/null 2>&1 || return 1
+	"$NFT" list chain inet "$NFT_TABLE" mark_output 2>/dev/null | grep -Fq 'nightfall-forkop-mark-telegram-uid' &&
+	"$NFT" list chain inet "$NFT_TABLE" tproxy_input 2>/dev/null | grep -Fq 'nightfall-forkop-tproxy-v4' &&
+	"$NFT" list chain inet "$NFT_TABLE" output_guard 2>/dev/null | grep -Fq 'nightfall-forkop-no-direct-egress' &&
+	"$IP" -4 route show table "$TABLE" 2>/dev/null | grep -Fq 'local default dev lo' &&
+	"$IP" -4 rule show 2>/dev/null | grep -Fq "$MARK" &&
+	forkop_running || return 1
+	load_config || return 1
+	_tags=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.inbounds[*].tag' 2>/dev/null)
+	_rules_in=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.route.rules[*].inbound' 2>/dev/null)
+	_rules_out=$("$JSONFILTER" -i "$CONFIG_TMP" -e '@.route.rules[*].outbound' 2>/dev/null)
+	SECTION=$(printf '%s' "$OUTPUT" | sed 's/^forkop://')
+	_ready=1
+	printf '%s\n' "$_tags" | grep -Fqx "$LABEL4" || _ready=0
+	printf '%s\n' "$_tags" | grep -Fqx "$LABEL6" || _ready=0
+	printf '%s\n' "$_rules_in" | grep -Fqx "$LABEL4" || _ready=0
+	printf '%s\n' "$_rules_in" | grep -Fqx "$LABEL6" || _ready=0
+	printf '%s\n' "$_rules_out" | grep -Fqx "$SECTION" || _ready=0
+	unload_config
+	[ "$_ready" = 1 ]
+}
+status() {
+	if ! read_state; then printf '{"ok":true,"active":false}\n'; return 0; fi
+	UID_TG=$S_UID; TABLE=$S_TABLE; PREF=$S_PREF; OUTPUT=$S_OUTPUT
+	if ! guard_ready; then
+		printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","source":"forkop","output":"%s"}\n' "$(esc "$OUTPUT")"
+		return 0
+	fi
+	lookup=$("$IP" -4 route get 149.154.167.220 mark "$MARK" uid "$UID_TG" 2>/dev/null)
+	if ! printf '%s\n' "$lookup" | grep -Fq "table $TABLE" || ! printf '%s\n' "$lookup" | grep -Fq 'dev lo'; then
+		printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","source":"forkop","output":"%s"}\n' "$(esc "$OUTPUT")"
+		return 0
+	fi
+	printf '{"ok":true,"active":true,"mode":"vpn","source":"forkop","uid":%s,"table":%s,"device":"Forkop · sing-box","mark":"%s","output":"%s"}\n' \
+		"$UID_TG" "$TABLE" "$MARK" "$(esc "$OUTPUT")"
+}
+case "$1" in
+	inspect) inspect ;;
+	probe) probe "$@" ;;
+	apply) apply "$@" ;;
+	status) status ;;
+	clear) clear_route ;;
+	*) err 'Использование: nightfall-telegram-forkop inspect|probe|apply|status|clear' ;;
+esac
+; }
+lock() { mkdir -p "$(dirname "$LOCK")" 2>/dev/null && mkdir "$LOCK" 2>/dev/null; }
+unlock() { rm -rf "$LOCK"; }
 owned_server() { [ "$("$UCI" -q get "forkop.$1.nightfall_managed" 2>/dev/null)" = 1 ]; }
 server_exists() { [ -n "$("$UCI" -q get "forkop.$1" 2>/dev/null)" ]; }
 forkop_running() {
