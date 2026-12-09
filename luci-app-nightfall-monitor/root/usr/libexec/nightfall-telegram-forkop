@@ -52,7 +52,8 @@ forkop_running() {
 	case "$_running" in 1|true) return 0 ;; *) return 1 ;; esac
 }
 load_config() {
-	CONFIG_JSON=$("$FORKOP" show_sing_box_config masked 2>/dev/null) || return 1
+	# Parse the raw config only in a root-owned temporary file; never log or return it.
+	CONFIG_JSON=$("$FORKOP" show_sing_box_config raw 2>/dev/null) || return 1
 	[ -n "$CONFIG_JSON" ] || return 1
 	CONFIG_TMP=$(mktemp /tmp/nightfall-forkop-config.XXXXXX) || return 1
 	printf '%s' "$CONFIG_JSON" > "$CONFIG_TMP"
