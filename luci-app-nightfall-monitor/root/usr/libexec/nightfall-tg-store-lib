@@ -11,8 +11,11 @@ tg_store_lock() {
 		_owner=$(cat "$NF_TG_STORE_LOCK/pid" 2>/dev/null)
 		case "$_owner" in
 			''|*[!0-9]*)
+				# mkdir is atomic, but the owner writes pid immediately afterwards.
+				# Give that initialization window time to complete; removing a freshly
+				# created lock directory here can race the owner before pid is written.
 				_wait=$((_wait + 1))
-				if [ "$_wait" -ge 20 ]; then rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null; _wait=0; fi
+				if [ "$_wait" -ge 200 ]; then rm -rf "$NF_TG_STORE_LOCK" 2>/dev/null; _wait=0; fi
 				;;
 			*)
 				if ! kill -0 "$_owner" 2>/dev/null; then
