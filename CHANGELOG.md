@@ -1,3 +1,26 @@
+## v1.30.21 · Надёжное скачивание обновлений через зеркала GitHub
+
+- [Улучшено] **Устойчивость загрузки релизов**: при сбое прямого доступа к GitHub установщик и обновлятор LuCI используют резервные публичные зеркала; успешное зеркало сохраняется в /tmp для последующих загрузок.
+- [Улучшено] **Проверка обновлений**: если GitHub Releases API недоступен, обновлятор использует резервный latest.json из репозитория.
+- [Безопасность] **Целостность и подлинность релиза**: загрузка через зеркало не отменяет проверку SHA-256 и подписи usign; архив с неверной контрольной суммой или подписью не устанавливается.
+- [Исправлено] **Переводы ошибок Telegram API**: сообщения об ошибках, поступающие от backend, проходят через систему локализации, включая карточки текущего состояния и истории.
+
+### English
+## v1.30.21 · Reliable update downloads through GitHub mirrors
+
+- [Improved] **Release download resilience**: when direct GitHub access fails, the installer and LuCI updater fall back to public mirrors; a working mirror is cached in /tmp for subsequent downloads.
+- [Improved] **Update checks**: if the GitHub Releases API is unavailable, the updater falls back to the repository's latest.json.
+- [Security] **Release integrity and authenticity**: mirror downloads still undergo SHA-256 and usign signature verification; archives with an invalid checksum or signature are rejected.
+- [Fixed] **Telegram API error localization**: backend-sourced error messages now pass through the translation system, including live status and history cards.
+
+### 中文
+## v1.30.21 · 通过 GitHub 镜像提高更新下载可靠性
+
+- [改进] **发布包下载可靠性**：直接访问 GitHub 失败时，安装程序和 LuCI 更新器会回退到公共镜像；可用镜像会缓存在 /tmp 中，供后续下载使用。
+- [改进] **更新检查**：如果 GitHub Releases API 不可用，更新器会改用仓库中的 latest.json。
+- [安全] **发布包完整性与真实性**：通过镜像下载的文件仍会进行 SHA-256 和 usign 签名验证；校验和或签名无效的归档不会安装。
+- [修复] **Telegram API 错误本地化**：来自后端的错误消息现在会经过翻译系统处理，包括实时状态卡片和历史记录卡片。
+
 ## v1.30.20 · Полная китайская локализация библиотеки фонов и экрана входа
 
 - [Улучшено] **Упрощённая китайская локализация темы**: добавлены переводы категорий библиотеки фонов, сезонных режимов, элементов поиска и избранного, настроек снега и интерактивных эффектов.
