@@ -620,7 +620,7 @@ function sumMonitorDestinationTraffic(data, days, deviceIps) {
 		const ip = String(dst || '').toLowerCase();
 		if (!ip) return;
 		route = [ 'VPN', 'Direct', 'Unknown' ].includes(route) ? route : 'Unknown';
-		const key = ip + '\\u001f' + route;
+		const key = ip + '\u001f' + route;
 		const row = rows[key] || (rows[key] = { ip, route, down: 0, up: 0, total: 0 });
 		const d = Number(down), u = Number(up);
 		row.down += Number.isFinite(d) && d > 0 ? d : 0;
@@ -630,7 +630,7 @@ function sumMonitorDestinationTraffic(data, days, deviceIps) {
 	for (const r of data.ipday || []) add(r[0], r[1], r[2], r[3], r[4]);
 	if (days > 1) {
 		const today = String(data.today || '');
-		const base = /^\\d{8}$/.test(today) ? new Date(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) : new Date();
+		const base = /^\d{8}$/.test(today) ? new Date(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) : new Date();
 		base.setDate(base.getDate() - (days - 1));
 		const from = base.getFullYear() * 10000 + (base.getMonth() + 1) * 100 + base.getDate();
 		for (const r of data.iphist || []) if (+r[0] >= from) add(r[1], r[2], r[3], r[4], r[5]);
