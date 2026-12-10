@@ -296,84 +296,6 @@ validate_archive_scripts() {
 grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector$' "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
 validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
 
-# Validate the package-owned manifest. Only explicitly tracked Nightfall paths may
-# be pruned; user configuration and persistent data are deliberately outside its scope.
-MANIFEST=usr/share/nightfall/installed-files.list
-NEW_MANIFEST="$WORK/new-manifest"
-OLD_MANIFEST="$ROOT/$MANIFEST"
-STALE="$WORK/stale.list"
-: > "$STALE"
-MANIFEST_MODE=0
-
-owned_path() {
-	awk '
-	function owned(p) {
-		return p ~ /^usr\/libexec\/nightfall-[A-Za-z0-9._-]+$/ ||
-		       p ~ /^usr\/sbin\/nightfall-dns-observer$/ ||
-		       p ~ /^etc\/init.d\/nightfall-collector$/ ||
-		       p ~ /^etc\/nightfall-release\.pub$/ ||
-		       p ~ /^etc\/uci-defaults\/(30_luci-theme-nightfall|40_nightfall-collector|41_luci-i18n-nightfall-zh-cn)$/ ||
-		       p ~ /^lib\/upgrade\/keep\.d\/nightfall-monitor$/ ||
-		       p ~ /^usr\/lib\/lua\/luci\/i18n\/nightfall(-monitor)?\.zh-cn\.lmo$/ ||
-		       p ~ /^usr\/share\/nightfall\/[A-Za-z0-9._\/-]+$/ ||
-		       p ~ /^usr\/share\/luci\/menu\.d\/luci-(theme-nightfall|app-nightfall-monitor)\.json$/ ||
-		       p ~ /^usr\/share\/rpcd\/acl\.d\/luci-app-nightfall-monitor\.json$/ ||
-		       p ~ /^usr\/share\/ucode\/luci\/template\/themes\/nightfall\/[A-Za-z0-9._\/-]+$/ ||
-		       p ~ /^usr\/share\/ucode\/luci\/template\/themes\/nightfall-(dark|light)$/ ||
-		       p ~ /^www\/luci-static\/nightfall\/[A-Za-z0-9._\/-]+$/ ||
-		       p ~ /^www\/luci-static\/nightfall-(dark|light)$/ ||
-		       p ~ /^www\/luci-static\/resources\/menu-nightfall\.js$/ ||
-		       p ~ /^www\/luci-static\/resources\/nightfall-[A-Za-z0-9._-]+\.js$/ ||
-		       p ~ /^www\/luci-static\/resources\/view\/nightfall\/[A-Za-z0-9._-]+\.js$/
-	}
-	{
-		p=$0
-		if (p == "" || p ~ /[[:space:]]/ || substr(p,1,1) == "/" ||
-		    p ~ /(^|\/)\.\.?($|\/)/ || p == "usr/share/nightfall/installed-files.list" ||
-		    !owned(p) || seen[p]++) bad=1
-	}
-	END { exit bad }
-	' "$1"
-}
-
-# New releases contain the manifest; legacy archives remain installable but cannot
-# safely prune anything. Their old manifest is retired to avoid stale tracking data.
-if grep -Fqx "./$MANIFEST" "$WORK/all.list" || grep -Fqx "$MANIFEST" "$WORK/all.list"; then
-	if ! tar -xOzf "$ARCH" "./$MANIFEST" > "$NEW_MANIFEST" 2>/dev/null; then
-		tar -xOzf "$ARCH" "$MANIFEST" > "$NEW_MANIFEST" 2>/dev/null || die "не удалось прочитать манифест файлов архива"
-	fi
-	[ -s "$NEW_MANIFEST" ] || die "манифест файлов архива пуст"
-	owned_path "$NEW_MANIFEST" || die "манифест содержит недопустимые или повторяющиеся пути"
-	awk '
-	{
-		p=$0
-		sub(/^\.\//, "", p)
-		if (p != "" && substr(p,length(p),1) != "/" && p != "usr/share/nightfall/installed-files.list") print p
-	}
-	' "$WORK/all.list" | LC_ALL=C sort > "$WORK/archive-files.list"
-	LC_ALL=C sort "$NEW_MANIFEST" > "$WORK/manifest-sorted.list"
-	cmp -s "$WORK/archive-files.list" "$WORK/manifest-sorted.list" || die "манифест не совпадает с составом архива"
-	MANIFEST_MODE=1
-fi
-
-if [ -f "$OLD_MANIFEST" ] && [ ! -L "$OLD_MANIFEST" ]; then
-	owned_path "$OLD_MANIFEST" || die "старый манифест повреждён или содержит посторонние пути; очистка отменена, система не изменена"
-	if [ "$MANIFEST_MODE" = 1 ]; then
-		while IFS= read -r oldpath; do
-			grep -Fqx "$oldpath" "$NEW_MANIFEST" || {
-				if [ -f "$ROOT/$oldpath" ] || [ -L "$ROOT/$oldpath" ]; then
-					echo "$oldpath" >> "$STALE"
-				fi
-			}
-		done < "$OLD_MANIFEST"
-	else
-		echo "$MANIFEST" >> "$STALE"
-	fi
-elif [ -L "$OLD_MANIFEST" ]; then
-	die "старый манифест является ссылкой; очистка отменена, система не изменена"
-fi
-
-
 if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
 	exit 0
@@ -399,10 +321,6 @@ sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
 while IFS= read -r f; do
 	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
 done < "$WORK/files.list"
-while IFS= read -r f; do
-	[ -f "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
-	echo "$f" >> "$WORK/exist.list"
-done < "$STALE"
 LC_ALL=C sort -u "$WORK/exist.list" -o "$WORK/exist.list"
 HAVEBAK=0
 if [ -s "$WORK/exist.list" ]; then
@@ -428,21 +346,6 @@ if ! tar -xzf "$ARCH" -C "${ROOT:-/}"; then
 	fi
 	die "не удалось распаковать архив (нет места в /overlay? проверьте: df -h)"
 fi
-
-# Remove only paths recorded by the previous Nightfall manifest. They are already
-# included in the rollback archive; rm -f never follows a symlink target.
-while IFS= read -r f; do
-	[ -f "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
-	if ! rm -f "$ROOT/$f"; then
-		say "Не удалось удалить устаревший файл $f; возвращаю прежнюю установку…"
-		while IFS= read -r added; do rm -rf "${ROOT:-}/$added"; done < "$WORK/added.list"
-		if [ "$HAVEBAK" = 1 ]; then
-			tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null || die "КРИТИЧЕСКАЯ ОШИБКА: не удалось восстановить резервную копию после ошибки очистки"
-		fi
-		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
-		die "очистка отменена; прежняя установка восстановлена"
-	fi
-done < "$STALE"
 
 # Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
 NOW=$(installed)
