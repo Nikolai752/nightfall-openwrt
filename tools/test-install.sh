@@ -23,7 +23,7 @@ mkrel() { # версия [версия_внутри_архива]
 	echo "css $v" > "$s/www/luci-static/nightfall/cascade.css"
 	printf '#!/bin/sh\necho %s\n' "$v" > "$s/usr/libexec/nightfall-config"
 	mkdir -p "$s/usr/sbin"
-	printf 'observer %s\\n' "$v" > "$s/usr/sbin/nightfall-dns-observer"
+	printf 'observer %s\n' "$v" > "$s/usr/sbin/nightfall-dns-observer"
 	chmod 755 "$s/usr/sbin/nightfall-dns-observer"
 	printf '#!/bin/sh\n' > "$s/etc/init.d/nightfall-collector"
 	printf '#!/bin/sh\necho collector %s\n' "$v" > "$s/usr/libexec/nightfall-collector"
