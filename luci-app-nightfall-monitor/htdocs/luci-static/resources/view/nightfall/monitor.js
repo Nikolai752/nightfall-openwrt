@@ -3136,7 +3136,7 @@ return view.extend({
 						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error ? trCfgErr(now.error) : _('нет ответа'))) : null
 					].filter(Boolean));
 				} else {
-					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
+					const message = tgHealthError ? trCfgErr(tgHealthError) : (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
 					tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' + (tgHealthError ? ' is-bad' : '') }, message));
 				}
 				const d = S.tgHealthRpcDiag || {};
