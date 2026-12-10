@@ -338,13 +338,19 @@ owned_path() {
 
 # New releases contain the manifest; legacy archives remain installable but cannot
 # safely prune anything. Their old manifest is retired to avoid stale tracking data.
-if grep -q '^\\./usr/share/nightfall/installed-files.list$\\|^usr/share/nightfall/installed-files.list$' "$WORK/all.list"; then
+if grep -Fqx "./$MANIFEST" "$WORK/all.list" || grep -Fqx "$MANIFEST" "$WORK/all.list"; then
 	if ! tar -xOzf "$ARCH" "./$MANIFEST" > "$NEW_MANIFEST" 2>/dev/null; then
 		tar -xOzf "$ARCH" "$MANIFEST" > "$NEW_MANIFEST" 2>/dev/null || die "не удалось прочитать манифест файлов архива"
 	fi
 	[ -s "$NEW_MANIFEST" ] || die "манифест файлов архива пуст"
 	owned_path "$NEW_MANIFEST" || die "манифест содержит недопустимые или повторяющиеся пути"
-	sed 's|^\\./||; /\\/$/d; /^$/d; /^usr\\/share\\/nightfall\\/installed-files.list$/d' "$WORK/all.list" | LC_ALL=C sort > "$WORK/archive-files.list"
+	awk '
+	{
+		p=$0
+		sub(/^\.\//, "", p)
+		if (p != "" && substr(p,length(p),1) != "/" && p != "usr/share/nightfall/installed-files.list") print p
+	}
+	' "$WORK/all.list" | LC_ALL=C sort > "$WORK/archive-files.list"
 	LC_ALL=C sort "$NEW_MANIFEST" > "$WORK/manifest-sorted.list"
 	cmp -s "$WORK/archive-files.list" "$WORK/manifest-sorted.list" || die "манифест не совпадает с составом архива"
 	MANIFEST_MODE=1
