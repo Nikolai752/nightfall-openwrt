@@ -69,6 +69,8 @@ sh tools/test-app-catalog.sh || err "проверка каталога прил�
 if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
+echo "== Passive DNS Observer ==\\n"
+sh tools/test-dns-observer.sh || err "проверка пассивного DNS Observer"
 echo "== Fan overheat Telegram alert ==\n"
 sh tools/test-fan-alert.sh || err "проверка предупреждений о перегреве вентилятора"
 echo "== Fan source selection ==\n"
