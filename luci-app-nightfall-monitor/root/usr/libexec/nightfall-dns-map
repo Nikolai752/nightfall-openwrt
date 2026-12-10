@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build a bounded, time-aware IP -> application map from dnsmasq query/reply logs.
-# Format: ip|application|last_seen_epoch|queried_hostname. Legacy rows without a hostname are discarded.
+# Build bounded DNS-to-application maps from dnsmasq logs or passive Observer answers.
+# dnsmasq format: ip|application|last_seen_epoch|queried_hostname.
+# observer format: ip|application|expires_epoch|queried_hostname|client_ip.
 set -eu
 RULES=${1:-/usr/share/nightfall/apps.list}
 USER_RULES=${2:-/etc/nightfall-apps.list}
@@ -48,10 +49,11 @@ function sld(n,   p,k) {
   if (length(p[k])==2 && p[k-1] ~ /^(co|com|net|org|gov|edu|ac)$/) return p[k-2] "." p[k-1] "." p[k]
   return p[k-1] "." p[k]
 }
-function put(ip,app,stamp,host,key) {
+function put(ip,app,stamp,host,client,key) {
   if (ip=="" || app=="" || host=="") return
   host=tolower(host); sub(/\.$/,"",host)
-  key=ip SUBSEP host
+  client=(mode=="observer" ? client : "")
+  key=ip SUBSEP host SUBSEP client
   stamp=(stamp=="" ? now : stamp+0)
   if (!(key in seen) || stamp>seen[key]) { seen[key]=stamp; seen_app[key]=app }
 }
@@ -62,14 +64,14 @@ BEGIN {
   # Legacy rows without a hostname are dropped because their old attribution cannot be audited.
   while ((getline l < map)>0) {
     n=split(l,a,"|")
-    if (n>=4 && a[3] ~ /^[0-9]+$/ && (mode=="observer" ? a[3]+0>now : a[3]+0>=now-21600) && a[1]!="" && a[4]!="") {
+    if (n>=(mode=="observer" ? 5 : 4) && a[3] ~ /^[0-9]+$/ && (mode=="observer" ? a[3]+0>now : a[3]+0>=now-21600) && a[1]!="" && a[4]!="" && (mode!="observer" || a[5] ~ /^[0-9a-fA-F:.]+$/)) {
       host=tolower(a[4]); sub(/\.$/,"",host)
       app=cls(host)
       if (app=="") {
         fallback=sld(host)
         if (fallback!="" && fallback ~ /\./) app="Прочее · " fallback
       }
-      put(tolower(a[1]),app,a[3],host)
+      put(tolower(a[1]),app,a[3],host,a[5])
     }
   }
   close(map)
@@ -77,11 +79,11 @@ BEGIN {
 {
   if (mode == "observer") {
     n=split($0,a,"|")
-    if (n < 5 || a[3] !~ /^[0-9]+$/ || a[3]+0 <= now || a[1] !~ /^[0-9a-fA-F:.]+$/ || a[2] == "") next
+    if (n < 5 || a[3] !~ /^[0-9]+$/ || a[3]+0 <= now || a[1] !~ /^[0-9a-fA-F:.]+$/ || a[2] == "" || a[4] !~ /^[0-9a-fA-F:.]+$/) next
     host=tolower(a[2]); sub(/\.$/,"",host)
     app=cls(host)
     if(app=="") { fallback=sld(host); if(fallback!="" && fallback ~ /\./) app="Прочее · " fallback }
-    if(app!="") put(tolower(a[1]),app,a[3],host)
+    if(app!="") put(tolower(a[1]),app,a[3],host,a[4])
     next
   }
   k=0
@@ -98,7 +100,11 @@ BEGIN {
   if(app!="") put(tolower(v),app,now,host)
 }
 END {
-  for(k in seen) { split(k,a,SUBSEP); print a[1] "|" seen_app[k] "|" seen[k] "|" a[2] }
+  for(k in seen) {
+    split(k,a,SUBSEP)
+    if (mode=="observer") print a[1] "|" seen_app[k] "|" seen[k] "|" a[2] "|" a[3]
+    else print a[1] "|" seen_app[k] "|" seen[k] "|" a[2]
+  }
 }' | sort -t '|' -k3,3nr | head -n 20000 > "$TMP"
 mv "$TMP" "$MAP"
 trap - EXIT HUP INT TERM
