@@ -32,6 +32,8 @@ TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 KNOWN=${NF_KNOWN:-/etc/nightfall-known.list}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 DNSLOG=${NF_DNSLOG:-/tmp/nightfall-dns.log}
+DNS_OBSERVER_MAP=${NF_DNS_OBSERVER_MAP:-$DIR/dns-observer.map}
+DNS_OBSERVER_APPS=${NF_DNS_OBSERVER_APPS:-$DIR/dns-observer.apps.map}
 RULES=${NF_RULES:-/usr/share/nightfall/apps.list}
 RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
@@ -206,23 +208,31 @@ do_newdev() {
 
 # журнал DNS dnsmasq -> dns.map («адрес приложение»): по именам из ответов определяем, какому сервису принадлежит адрес
 do_dns() {
-	[ "$APPS" = 1 ] && [ -r "$DNSLOG" ] || return 0
-	size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || return 0
-	# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade:
-	# legacy IP|app|time rows cannot be safely re-attributed after catalog corrections.
-	rebuild=0
-	if [ "$(cat "$DIR/dns.map.v" 2>/dev/null)" != 2 ]; then
-		rm -f "$DIR/dns.map"; : > "$DIR/dns.off"; off=0; rebuild=1
+	[ "$APPS" = 1 ] || return 0
+	if [ -r "$DNSLOG" ]; then
+		size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || size=0
+		# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade.
+		rebuild=0
+		if [ "$(cat "$DIR/dns.map.v" 2>/dev/null)" != 2 ]; then
+			rm -f "$DIR/dns.map"; : > "$DIR/dns.off"; off=0; rebuild=1
+		fi
+		off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
+		[ "$size" -ge "$off" ] || off=0
+		if [ "$size" -gt "$off" ]; then
+			tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
+		fi
+		[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
+		# журнал не должен расти бесконечно
+		if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi
+		echo "$size" > "$DIR/dns.off"
 	fi
-	off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
-	[ "$size" -ge "$off" ] || off=0
-	if [ "$size" -gt "$off" ]; then
-		tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
+	# Passive Observer is an additional source. Keep its TTL map separate from dnsmasq's
+	# last-seen map so an expired answer cannot extend its lifetime.
+	if [ -r "$DNS_OBSERVER_MAP" ]; then
+		sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DNS_OBSERVER_APPS" "$now" observer < "$DNS_OBSERVER_MAP" || :
+	else
+		rm -f "$DNS_OBSERVER_APPS"
 	fi
-	[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
-	# журнал не должен расти бесконечно
-	if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi
-	echo "$size" > "$DIR/dns.off"
 }
 
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
@@ -373,7 +383,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v apps="$APPS" -v mapf="$DIR/dns.map" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -402,6 +412,8 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		close(dayf)
 		if (apps == 1) {
 			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2]) }
+			close(mapf)
+			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts) mapadd(a[1], a[2]) }
 			mapfinish()
 			close(mapf)
 			ld(urules); ld(rules)
