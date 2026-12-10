@@ -40,6 +40,14 @@ Nov 18 19:11:12 dnsmasq[1]: query[A] widget-ru.tiktokv.com.ttdns2.com from 127.0
 Nov 18 19:11:12 dnsmasq[1]: reply widget-ru.tiktokv.com.ttdns2.com is 203.0.113.24
 Nov 18 19:11:13 dnsmasq[1]: query[A] api.apple-cloudkit.com from 127.0.0.1
 Nov 18 19:11:13 dnsmasq[1]: reply api.apple-cloudkit.com is 203.0.113.25
+Nov 18 19:11:14 dnsmasq[1]: query[A] play.googleapis.com from 127.0.0.1
+Nov 18 19:11:14 dnsmasq[1]: reply play.googleapis.com is 203.0.113.26
+Nov 18 19:11:15 dnsmasq[1]: query[A] meet.google.com from 127.0.0.1
+Nov 18 19:11:15 dnsmasq[1]: reply meet.google.com is 203.0.113.27
+Nov 18 19:11:16 dnsmasq[1]: query[A] drive.google.com from 127.0.0.1
+Nov 18 19:11:16 dnsmasq[1]: reply drive.google.com is 203.0.113.28
+Nov 18 19:11:17 dnsmasq[1]: query[A] gsa.idms-apple.com.akadns.net from 127.0.0.1
+Nov 18 19:11:17 dnsmasq[1]: reply gsa.idms-apple.com.akadns.net is 203.0.113.29
 LOG
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/map" "$NOW" < "$TMP/dns.log"
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
@@ -64,4 +72,8 @@ has "203.0.113.21|Viber|$NOW|aloha46.viber.com"
 has "203.0.113.22|Xiaomi|$NOW|us.appbackupapi.micloud.xiaomi.net"
 has "203.0.113.23|Huawei|$NOW|grs.dbankcloud.com"
 has "203.0.113.25|Apple|$NOW|api.apple-cloudkit.com"
+has "203.0.113.26|Google Play|$NOW|play.googleapis.com"
+has "203.0.113.27|Google Meet|$NOW|meet.google.com"
+has "203.0.113.28|Google Drive|$NOW|drive.google.com"
+has "203.0.113.29|Apple|$NOW|gsa.idms-apple.com.akadns.net"
 echo "DNS application map tests: all passed."
