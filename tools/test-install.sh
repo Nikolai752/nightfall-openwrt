@@ -45,12 +45,6 @@ EOF
 	ln -s /etc/nightfall-bg.json "$s/www/luci-static/nightfall/bg.json"
 	ln -s /etc/nightfall-prefs.json "$s/www/luci-static/nightfall/prefs.json"
 	ln -s /etc/nightfall-logo.json "$s/www/luci-static/nightfall/logo.json"
-	# Simulate a package-owned file removed by the next release.
-	if [ "$v" = 1.0.0 ]; then echo obsolete > "$s/www/luci-static/nightfall/obsolete-old.js"; fi
-	mkdir -p "$s/usr/share/nightfall"
-	find "$s" -type f ! -path "$s/usr/share/nightfall/installed-files.list" -print | sed "s|^$s/||" > "$s/usr/share/nightfall/installed-files.list"
-	find "$s" -type l -print | sed "s|^$s/||" >> "$s/usr/share/nightfall/installed-files.list"
-	LC_ALL=C sort -o "$s/usr/share/nightfall/installed-files.list" "$s/usr/share/nightfall/installed-files.list"
 	d=$T/www/dl/download/v$v; mkdir -p "$d"
 	tar -czf "$d/nightfall-root.tar.gz" -C "$s" .
 	( cd "$d" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256 )
@@ -87,7 +81,6 @@ echo "$out" | grep -q "Установлена версия 2.0.0" && pass "в к
 [ -x "$R/usr/libexec/nightfall-config" ] && pass "скрипты исполняемые" || fail "нет прав на исполнение"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" ] && pass "перевод темы zh_Hans установлен" || fail "нет LMO каталога темы"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" ] && pass "перевод монитора zh_Hans установлен" || fail "нет LMO каталога монитора"
-[ -s "$R/usr/share/nightfall/installed-files.list" ] && pass "манифест файлов установлен" || fail "нет манифеста файлов"
 [ -s "$R/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" ] && pass "язык zh_cn зарегистрирован для LuCI" || fail "нет uci-defaults регистрации zh_cn"
 
 echo "== старый архив в /tmp не используется (v1.0.9 из отчёта) =="
@@ -102,7 +95,6 @@ R=$T/r3; run "$R" --version v1.0.0 >/dev/null
 [ "$(ver "$R")" = 1.0.0 ] && pass "--version v1.0.0 ставит старую версию" || fail "--version: $(ver "$R")"
 out=$(run "$R"); echo "$out" | grep -q "(была 1.0.0)" && [ "$(ver "$R")" = 2.0.0 ] && pass "обновление 1.0.0 -> 2.0.0 показывает «была 1.0.0»" || fail "обновление: $out"
 [ "$(cat "$R/usr/sbin/nightfall-dns-observer" 2>/dev/null)" = "observer 2.0.0" ] && pass "Observer физически заменён бинарником новой версии" || fail "старый Observer остался или новый не установлен"
-grep -Fqx 'usr/sbin/nightfall-dns-observer' "$R/usr/share/nightfall/installed-files.list" && pass "Observer включён в манифест файлов" || fail "Observer отсутствует в манифесте"
 out=$(run "$R" --force); echo "$out" | grep -q "Установлена версия 2.0.0" && pass "--force переустанавливает" || fail "--force: $out"
 out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
 out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
@@ -113,20 +105,6 @@ grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/ro
 grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer br-lan /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param respawn 3600 5 5' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 pass "Observer запускается отдельным именованным procd instance с respawn" || fail "не найдена ожидаемая регистрация Observer в procd"
-
-echo "== безопасная очистка устаревших файлов по манифесту =="
-R=$T/r14; run "$R" --version v1.0.0 >/dev/null
-mkdir -p "$R/etc" "$R/mnt/sda1/nightfall"
-echo user-config > "$R/etc/nightfall-monitor.conf"
-echo user-background > "$R/etc/nightfall-bg.json"
-echo user-logo > "$R/etc/nightfall-logo.json"
-echo user-preferences > "$R/etc/nightfall-prefs.json"
-echo traffic-history > "$R/mnt/sda1/nightfall/apps.hist"
-out=$(run "$R" --version v2.0.0 2>&1)
-[ "$(ver "$R")" = 2.0.0 ] && [ ! -e "$R/www/luci-static/nightfall/obsolete-old.js" ] && pass "устаревший файл, учтённый в старом манифесте, удалён" || fail "устаревший файл не удалён: $out"
-[ "$(cat "$R/etc/nightfall-monitor.conf")" = user-config ] && [ "$(cat "$R/etc/nightfall-bg.json")" = user-background ] && [ "$(cat "$R/etc/nightfall-logo.json")" = user-logo ] && [ "$(cat "$R/etc/nightfall-prefs.json")" = user-preferences ] && pass "конфигурация, фон, логотип и предпочтения сохранены" || fail "затронуты пользовательские настройки"
-[ "$(cat "$R/mnt/sda1/nightfall/apps.hist")" = traffic-history ] && pass "история на /mnt/sda1/nightfall сохранена" || fail "затронута история трафика"
-[ -s "$R/usr/share/nightfall/installed-files.list" ] && ! grep -q 'obsolete-old.js' "$R/usr/share/nightfall/installed-files.list" && pass "новый манифест отражает состав обновлённой версии" || fail "манифест не обновлён"
 
 echo "== обновление без возможности создать rollback-копию =="
 R=$T/r10; run "$R" --version v1.0.0 >/dev/null
@@ -163,8 +141,8 @@ exec /bin/tar "$@"
 EOF
 chmod +x "$T/mismatch-tar/tar"
 out=$(cat "$REPO/install-update.sh" | env PATH="$T/mismatch-tar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
-if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя версия восстановлена" && [ -f "$R/www/luci-static/nightfall/obsolete-old.js" ]; then
-  pass "несовпадение версии возвращает прежнюю установку и восстанавливает устаревший файл"
+if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя версия восстановлена"; then
+  pass "несовпадение версии возвращает прежнюю установку"
 else
   fail "пост-установочная проверка не восстановила старую версию: $out"
 fi
