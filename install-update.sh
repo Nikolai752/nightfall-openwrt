@@ -393,6 +393,11 @@ sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
 while IFS= read -r f; do
 	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
 done < "$WORK/files.list"
+while IFS= read -r f; do
+	[ -f "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
+	echo "$f" >> "$WORK/exist.list"
+done < "$STALE"
+LC_ALL=C sort -u "$WORK/exist.list" -o "$WORK/exist.list"
 HAVEBAK=0
 if [ -s "$WORK/exist.list" ]; then
 	if tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
@@ -417,6 +422,21 @@ if ! tar -xzf "$ARCH" -C "${ROOT:-/}"; then
 	fi
 	die "не удалось распаковать архив (нет места в /overlay? проверьте: df -h)"
 fi
+
+# Remove only paths recorded by the previous Nightfall manifest. They are already
+# included in the rollback archive; rm -f never follows a symlink target.
+while IFS= read -r f; do
+	[ -f "$ROOT/$f" ] || [ -L "$ROOT/$f" ] || continue
+	if ! rm -f "$ROOT/$f"; then
+		say "Не удалось удалить устаревший файл $f; возвращаю прежнюю установку…"
+		while IFS= read -r added; do rm -rf "${ROOT:-}/$added"; done < "$WORK/added.list"
+		if [ "$HAVEBAK" = 1 ]; then
+			tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null || die "КРИТИЧЕСКАЯ ОШИБКА: не удалось восстановить резервную копию после ошибки очистки"
+		fi
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		die "очистка отменена; прежняя установка восстановлена"
+	fi
+done < "$STALE"
 
 # Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
 NOW=$(installed)
