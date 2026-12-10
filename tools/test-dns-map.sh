@@ -48,6 +48,10 @@ Nov 18 19:11:16 dnsmasq[1]: query[A] drive.google.com from 127.0.0.1
 Nov 18 19:11:16 dnsmasq[1]: reply drive.google.com is 203.0.113.28
 Nov 18 19:11:17 dnsmasq[1]: query[A] gsa.idms-apple.com.akadns.net from 127.0.0.1
 Nov 18 19:11:17 dnsmasq[1]: reply gsa.idms-apple.com.akadns.net is 203.0.113.29
+Nov 18 19:11:18 dnsmasq[1]: query[A] cdn.majestic-files.net from 127.0.0.1
+Nov 18 19:11:18 dnsmasq[1]: reply cdn.majestic-files.net is 203.0.113.30
+Nov 18 19:11:19 dnsmasq[1]: query[A] sentry-majestic.com from 127.0.0.1
+Nov 18 19:11:19 dnsmasq[1]: reply sentry-majestic.com is 203.0.113.31
 LOG
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/map" "$NOW" < "$TMP/dns.log"
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
@@ -71,6 +75,7 @@ cat > "$TMP/observer.map" <<EOF
 203.0.113.22|www.youtube.com|$((NOW+180))|192.168.1.214|04:7c:16:17:ab:ea
 203.0.113.22|mail.google.com|$((NOW+180))|192.168.1.110|de:0d:ab:73:aa:8e
 203.0.113.23|expired.youtube.com|$((NOW-1))|192.168.1.214|04:7c:16:17:ab:ea
+203.0.113.22|cdn.majestic-files.net|$((NOW+180))|192.168.1.180|04:7c:16:17:ab:ea
 EOF
 printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
@@ -78,6 +83,7 @@ grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com|192.168.1.
 grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com|192.168.1.214" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|Majestic RolePlay|$((NOW+180))|cdn.majestic-files.net|192.168.1.180" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Majestic association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 if grep -Fq '203.0.113.23|' "$TMP/observer-apps.map" || grep -Fq '192.0.2.99|' "$TMP/observer-apps.map"; then
   echo "FAIL: expired Observer associations were retained" >&2; cat "$TMP/observer-apps.map" >&2; exit 1
 fi
@@ -93,4 +99,6 @@ has "203.0.113.26|Google Play|$NOW|play.googleapis.com"
 has "203.0.113.27|Google Meet|$NOW|meet.google.com"
 has "203.0.113.28|Google Drive|$NOW|drive.google.com"
 has "203.0.113.29|Apple|$NOW|gsa.idms-apple.com.akadns.net"
+has "203.0.113.30|Majestic RolePlay|$NOW|cdn.majestic-files.net"
+has "203.0.113.31|Majestic RolePlay|$NOW|sentry-majestic.com"
 echo "DNS application map tests: all passed."
