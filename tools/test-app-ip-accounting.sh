@@ -9,6 +9,11 @@ grep -Fq 'aipd[ik] += dr_; aipu[ik] += do_' "$COLLECTOR" || { echo "FAIL: destin
 grep -Fq 'apps.ip.day apps.ip.hist' "$COLLECTOR" || { echo "FAIL: destination ledger is not in persistent file set" >&2; exit 1; }
 grep -Fq 'apps.ip.day.tmp' "$COLLECTOR" || { echo "FAIL: destination ledger is not atomically replaced" >&2; exit 1; }
 grep -Fq 'apps.ip.hist' "$COLLECTOR" || { echo "FAIL: destination history is not archived" >&2; exit 1; }
+HISTORY="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-history"
+APPS="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-apps"
+grep -Fq '"ipday":[' "$HISTORY" || { echo "FAIL: daily destination ledger is not exposed to the monitor" >&2; exit 1; }
+grep -Fq '"iphist":[' "$HISTORY" || { echo "FAIL: historical destination ledger is not exposed to the monitor" >&2; exit 1; }
+grep -Fq '"$DIR/apps.ip.day" "$DIR/apps.ip.hist"' "$APPS" || { echo "FAIL: clear does not remove destination ledger files" >&2; exit 1; }
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
