@@ -293,7 +293,10 @@ validate_archive_scripts() {
 	return 0
 }
 
-grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector
+grep -q '^\\./usr/libexec/nightfall-collector$\\|^usr/libexec/nightfall-collector$' "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
+validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
+
+if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
 	exit 0
 fi
