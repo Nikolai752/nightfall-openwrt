@@ -1,129 +1,198 @@
 #!/bin/sh
-# Tests for install.sh download hardening: timeouts, mirror failover and
-# validation of the downloaded install-update.sh before execution.
-set -eu
-cd "$(dirname "$0")/.."
-T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT HUP INT TERM
-PASS=0; FAIL=0
-ok() { PASS=$((PASS + 1)); echo "ok: $1"; }
-bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
+# Тесты install-update.sh, install.sh и uninstall.sh без роутера: корень «роутера» — временная папка (NF_ROOT),
+# «GitHub» — локальный http-сервер. Запуск из корня репозитория: sh tools/test-install.sh
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+T=$(mktemp -d); PIDF=$T/srv.pid
+trap 'kill $(cat "$PIDF" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
+ok=0; bad=0
+pass() { ok=$((ok + 1)); echo "ok   $*"; }
+fail() { bad=$((bad + 1)); echo "FAIL $*"; }
+check() { # описание, команда...
+	d=$1; shift
+	if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
+}
+has() { grep -q -- "$2" "$1" 2>/dev/null; }
 
-mkdir -p "$T/bin" "$T/work"
-# install-update.sh payload served by the "mirrors": executing it must create
-# the marker file, so the test can tell a real run apart from a partial/garbage one.
-cat > "$T/payload" <<'PL'
+# --- «релизы»: версия N -> архив с version.json и парой файлов ---
+mkrel() { # версия [версия_внутри_архива]
+	v=$1; inner=${2:-$1}
+	s=$T/stage.$v; rm -rf "$s"
+	mkdir -p "$s/www/luci-static/nightfall" "$s/usr/libexec" "$s/etc/init.d" "$s/usr/share/luci/menu.d"
+	printf '{ "version": "%s" }\n' "$inner" > "$s/www/luci-static/nightfall/version.json"
+	echo "css $v" > "$s/www/luci-static/nightfall/cascade.css"
+	printf '#!/bin/sh\necho %s\n' "$v" > "$s/usr/libexec/nightfall-config"
+	printf '#!/bin/sh\n' > "$s/etc/init.d/nightfall-collector"
+	echo '{}' > "$s/usr/share/luci/menu.d/luci-theme-nightfall.json"
+	mkdir -p "$s/usr/share/ucode/luci/template/themes" "$s/www/luci-static"
+	mkdir -p "$s/usr/lib/lua/luci/i18n" "$s/etc/uci-defaults"
+	printf "theme zh-cn catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo"
+	printf "monitor zh-cn catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo"
+	cat > "$s/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" <<'EOF'
 #!/bin/sh
-# nightfall install-update payload (test fixture)
-echo ran > /tmp/nightfall-test-payload-ran.$$
-PL
+uci -q set luci.languages.zh_cn='简体中文 (Simplified Chinese)'
+uci -q commit luci
+EOF
+	chmod 755 "$s/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn"
+	ln -s nightfall "$s/usr/share/ucode/luci/template/themes/nightfall-dark"
+	ln -s nightfall "$s/usr/share/ucode/luci/template/themes/nightfall-light"
+	ln -s nightfall "$s/www/luci-static/nightfall-dark"
+	ln -s nightfall "$s/www/luci-static/nightfall-light"
+	ln -s /etc/nightfall-bg.json "$s/www/luci-static/nightfall/bg.json"
+	ln -s /etc/nightfall-prefs.json "$s/www/luci-static/nightfall/prefs.json"
+	ln -s /etc/nightfall-logo.json "$s/www/luci-static/nightfall/logo.json"
+	d=$T/www/dl/download/v$v; mkdir -p "$d"
+	tar -czf "$d/nightfall-root.tar.gz" -C "$s" .
+	( cd "$d" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256 )
+}
+mkrel 1.0.0; mkrel 2.0.0; mkrel 3.0.0 2.0.0   # у релиза v3.0.0 внутри лежит архив версии 2.0.0 (ошибка публикации)
+mkdir -p "$T/www/dl/latest"; cp -r "$T/www/dl/download/v2.0.0" "$T/www/dl/latest/download"
+printf '{ "tag_name": "v2.0.0", "name": "v2.0.0" }\n' > "$T/www/api.json"
+printf '{ "version": "2.0.0" }\n' > "$T/www/latest.json"
 
-# Stub download clients. They log their args and behave per scenario file:
-#   direct = hang | fail | partial | ok
-# Behaviour of wget and curl is identical for simplicity; curl acts as backup.
-make_clients() {
-	for c in wget curl; do
-		cat > "$T/bin/$c" <<CL
+PORT=$((20000 + $$ % 20000))
+( cd "$T/www" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 ) &
+echo $! > "$PIDF"
+i=0; while [ $i -lt 30 ]; do curl -fs "http://127.0.0.1:$PORT/api.json" >/dev/null 2>&1 && break; sleep 0.2; i=$((i + 1)); done
+B="http://127.0.0.1:$PORT"
+
+# запуск как «wget -qO- URL | sh -s -- ...»: скрипт приходит со stdin, $0 = sh
+run() { # корень, параметры...
+	r=$1; shift
+	mkdir -p "$r" "$T/tmp"
+	cat "$REPO/install-update.sh" | NF_ROOT="$r" NF_TMP="$T/tmp" NF_API="${API:-$B/api.json}" NF_RAW="$B" NF_DL="$B/dl" sh -s -- "$@" 2>&1
+}
+ver() { sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$1/www/luci-static/nightfall/version.json" 2>/dev/null; }
+
+printf '[ { "tag_name": "v2.0.0" }, { "tag_name": "v1.9.0" } ]\n' > "$T/www/list.json"
+echo "== список версий =="
+out=$(NF_ROOT="$T/rl" NF_TMP="$T/tmp" NF_APILIST="$B/list.json" sh "$REPO/install-update.sh" --list 2>&1)
+case "$out" in *v2.0.0*v1.9.0*) pass "--list показывает версии" ;; *) fail "--list: $out" ;; esac
+
+echo "== установка с нуля =="
+R=$T/r1
+out=$(run "$R"); echo "$out" | sed 's/^/   | /'
+[ "$(ver "$R")" = 2.0.0 ] && pass "ставится последняя версия 2.0.0" || fail "версия после установки: $(ver "$R")"
+echo "$out" | grep -q "Установлена версия 2.0.0" && pass "в конце сказано, какая версия установлена" || fail "нет строки об установленной версии"
+[ -x "$R/usr/libexec/nightfall-config" ] && pass "скрипты исполняемые" || fail "нет прав на исполнение"
+[ -s "$R/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" ] && pass "перевод темы zh_Hans установлен" || fail "нет LMO каталога темы"
+[ -s "$R/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" ] && pass "перевод монитора zh_Hans установлен" || fail "нет LMO каталога монитора"
+[ -s "$R/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" ] && pass "язык zh_cn зарегистрирован для LuCI" || fail "нет uci-defaults регистрации zh_cn"
+
+echo "== старый архив в /tmp не используется (v1.0.9 из отчёта) =="
+R=$T/r2
+mkdir -p "$T/tmp"; cp "$T/www/dl/download/v1.0.0/nightfall-root.tar.gz" "$T/tmp/nightfall-root.tar.gz"; cp "$T/www/dl/download/v1.0.0/nightfall-root.tar.gz" "$T/tmp/nightfall-root_tar.gz"
+run "$R" >/dev/null
+[ "$(ver "$R")" = 2.0.0 ] && pass "несмотря на старый архив в /tmp, поставлена 2.0.0" || fail "поставлена $(ver "$R") (использован старый архив?)"
+
+echo "== повторный запуск и обновление =="
+out=$(run "$R"); echo "$out" | grep -q "Уже установлена" && pass "повтор: «уже установлена»" || fail "повтор не распознан: $out"
+R=$T/r3; run "$R" --version v1.0.0 >/dev/null
+[ "$(ver "$R")" = 1.0.0 ] && pass "--version v1.0.0 ставит старую версию" || fail "--version: $(ver "$R")"
+out=$(run "$R"); echo "$out" | grep -q "(была 1.0.0)" && [ "$(ver "$R")" = 2.0.0 ] && pass "обновление 1.0.0 -> 2.0.0 показывает «была 1.0.0»" || fail "обновление: $out"
+out=$(run "$R" --force); echo "$out" | grep -q "Установлена версия 2.0.0" && pass "--force переустанавливает" || fail "--force: $out"
+out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
+out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
+
+echo "== обновление без возможности создать rollback-копию =="
+R=$T/r10; run "$R" --version v1.0.0 >/dev/null
+mkdir -p "$T/failtar"
+cat > "$T/failtar/tar" <<'EOF'
 #!/bin/sh
-echo "$c \$@" >> "$T/clients.log"
-out=
-prev=
-for a in "\$@"; do
-	[ "\$prev" = "-O" -o "\$prev" = "-o" ] && out="\$a"
-	prev="\$a"
-done
-mode=\$(cat "$T/mode" 2>/dev/null || echo fail)
-mirror=ok
-case "\$*" in *ghfast.top*) mirror=ok;; *) mirror=fail;; esac
-if [ "\$mode" = hang ] && [ "\$mirror" = fail ]; then
-	sleep 30
-	exit 1
-fi
-case "\$mode" in
-partial) echo '#!/bin/sh' > "\$out"; echo 'incomplete-night' >> "\$out"; exit 0 ;;
-html)    echo '<html>502 Bad Gateway</html>' > "\$out"; exit 0 ;;
+case "$1:$2" in
+  -czf:*backup.tar.gz) exit 1 ;;
 esac
-if [ "\$mirror" = fail ]; then
-	exit 1
-fi
-cp "$T/payload" "\$out" && exit 0
-exit 1
-CL
-		chmod +x "$T/bin/$c"
-	done
-}
+exec /bin/tar "$@"
+EOF
+chmod +x "$T/failtar/tar"
+out=$(cat "$REPO/install-update.sh" | env PATH="$T/failtar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
+echo "$out" | grep -q "обновление отменено" && [ "$(ver "$R")" = 1.0.0 ] && pass "ошибка backup останавливает обновление до замены файлов" || fail "обновление продолжилось или изменило версию: $out"
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-run_install() {
-	rm -f "$T/clients.log" /tmp/nightfall-test-payload-ran.* 2>/dev/null
-	rm -f /tmp/nightfall-test-payload-ran.*
-	mkdir -p "$T/iso"
-	cp "$ROOT/install.sh" "$T/iso/install.sh"
-	( cd "$T/work" && PATH="$T/bin:/usr/bin:/bin" NF_DL_TIMEOUT=2 NF_MIRRORS="https://ghfast.top/" \
-		sh "$T/iso/install.sh" > "$T/out.log" 2>&1 )
-}
-
-# 1. Direct fails, mirror succeeds -> payload executed via mirror.
-echo fail > "$T/mode"; make_clients
-run_install && ls /tmp/nightfall-test-payload-ran.* >/dev/null 2>&1 && \
-grep -q 'ghfast.top' "$T/clients.log" \
-	&& ok "mirror fallback executes payload" || bad "mirror fallback executes payload"
-rm -f /tmp/nightfall-test-payload-ran.*
-
-# 2. All sources fail leaving a non-empty partial file -> NOT executed, error shown.
-echo partial > "$T/mode"; make_clients
-if run_install; then
-	bad "partial download must not execute"
-else
-	ls /tmp/nightfall-test-payload-ran.* >/dev/null 2>&1 && \
-		bad "partial download executed payload" || ok "partial download not executed"
-	grep -q 'Не удалось скачать' "$T/out.log" && ok "error message on total failure" \
-		|| bad "error message on total failure"
-fi
-
-# 3. Mirror serves an HTML error page with exit 0 -> rejected by content check.
-echo html > "$T/mode"; make_clients
-run_install && bad "HTML error page must not execute" || ok "HTML error page rejected"
-
-# 4. Timeout flags are passed to both download clients.
-echo fail > "$T/mode"; make_clients
-run_install 2>/dev/null
-grep -q 'wget .*-T 2' "$T/clients.log" && ok "wget receives -T timeout" || bad "wget receives -T timeout"
-grep -q 'curl .*--connect-timeout 2' "$T/clients.log" && ok "curl receives --connect-timeout" \
-	|| bad "curl receives --connect-timeout"
-
-# 5. Real blackhole stall with real wget: a silent TCP listener that accepts
-#    but never answers. NF_INSTALL_URL points the script at it; the mirror list
-#    also points at it, so every attempt stalls and must time out. The whole
-#    script must finish in bounded time instead of hanging forever.
-if command -v nc >/dev/null 2>&1 && command -v wget >/dev/null 2>&1; then
-	nc -l 127.0.0.1 18099 >/dev/null 2>&1 &
-	NC_PID=$!
-	sleep 0.3
-	rm -f "$T/bin/wget"   # use the real wget; curl stays a fast-failing stub
-	cat > "$T/bin/curl" <<'CL'
+echo "== откат при несовпадении версии после распаковки =="
+R=$T/r11; run "$R" --version v1.0.0 >/dev/null
+mkdir -p "$T/mismatch-tar"
+cat > "$T/mismatch-tar/tar" <<'EOF'
 #!/bin/sh
-exit 1
-CL
-	chmod +x "$T/bin/curl"
-	mkdir -p "$T/iso"
-	cp "$ROOT/install.sh" "$T/iso/install.sh"
-	start=$(date +%s)
-	( cd "$T/work" && PATH="$T/bin:/usr/bin:/bin" NF_DL_TIMEOUT=2 \
-		NF_INSTALL_URL="http://127.0.0.1:18099/install-update.sh" \
-		NF_MIRRORS="http://127.0.0.1:18099/" \
-		timeout 60 sh "$T/iso/install.sh" > "$T/out.log" 2>&1 ) || true
-	kill $NC_PID 2>/dev/null || true
-	end=$(date +%s)
-	elapsed=$((end - start))
-	# 2 stalls x wget(-T 2) ~= 4-8s expected; 60s ceiling proves no infinite hang.
-	[ "$elapsed" -lt 30 ] && ok "stalled connection times out in bounded time (${elapsed}s)" \
-		|| bad "stalled connection times out in bounded time (${elapsed}s)"
-	grep -q 'Не удалось скачать' "$T/out.log" && ok "stall ends with proper error" \
-		|| bad "stall ends with proper error"
+case "$1:$2" in
+  -xzf:*nightfall-root.tar.gz)
+    archive=$2; shift 2
+    /bin/tar -xzf "$archive" "$@" || exit $?
+    while [ $# -gt 0 ]; do
+      if [ "$1" = -C ]; then root=$2; break; fi
+      shift
+    done
+    printf '{ "version": "9.9.9" }\\n' > "$root/www/luci-static/nightfall/version.json"
+    exit 0
+    ;;
+esac
+exec /bin/tar "$@"
+EOF
+chmod +x "$T/mismatch-tar/tar"
+out=$(cat "$REPO/install-update.sh" | env PATH="$T/mismatch-tar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
+if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя версия восстановлена"; then
+  pass "несовпадение итоговой версии возвращает предыдущую установку"
 else
-	echo "skip: blackhole test needs nc and wget"
+  fail "пост-установочная проверка не восстановила старую версию: $out"
 fi
 
-echo "passed: $PASS, failed: $FAIL"
-[ "$FAIL" -eq 0 ]
+echo "== защита от битых релизов =="
+R=$T/r4; run "$R" --version v1.0.0 >/dev/null
+out=$(run "$R" --version v3.0.0); echo "$out" | grep -q "лежит архив версии 2.0.0" && [ "$(ver "$R")" = 1.0.0 ] && pass "архив не той версии отклонён, файлы не тронуты" || fail "не той версии: $out ($(ver "$R"))"
+mkdir -p "$T/bad" && cp -r "$T/www/dl/download/v2.0.0" "$T/www/dl/download/v4.0.0" && echo "0000000000000000000000000000000000000000000000000000000000000000  nightfall-root.tar.gz" > "$T/www/dl/download/v4.0.0/nightfall-root.tar.gz.sha256"
+out=$(run "$R" --version v4.0.0); echo "$out" | grep -q "контрольная сумма не совпала" && [ "$(ver "$R")" = 1.0.0 ] && pass "неверная sha256 отклонена" || fail "sha256: $out"
+out=$(run "$R" --version v9.9.9); echo "$out" | grep -q "не удалось скачать" && pass "несуществующая версия: понятная ошибка" || fail "нет версии: $out"
+
+echo "== источники версии =="
+R=$T/r5; API="$B/нет.json" run "$R" >/dev/null; [ "$(ver "$R")" = 2.0.0 ] && pass "API недоступен -> версия из latest.json" || fail "запасной источник: $(ver "$R")"
+R=$T/r6; API="$B/нет.json" NF_RAW="$B/нет" run "$R" >/dev/null; [ "$(ver "$R")" = 2.0.0 ] && pass "версия не определилась -> архив из latest, версия проверена по архиву" || fail "latest/download: $(ver "$R")"
+
+echo "== локальный файл =="
+R=$T/r7; mkdir -p "$T/loc"; cp "$T/www/dl/download/v1.0.0/nightfall-root.tar.gz" "$T/loc/"; cp install-update.sh "$T/loc/"
+out=$(cd "$T/loc" && NF_ROOT="$R" NF_TMP="$T/tmp" sh ./install-update.sh 2>&1); [ "$(ver "$R")" = 1.0.0 ] && pass "архив рядом со скриптом ставится без интернета" || fail "локальная установка: $out"
+R=$T/r8; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" sh install-update.sh --file "$T/www/dl/download/v2.0.0/nightfall-root.tar.gz" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "--file" || fail "--file: $out"
+
+echo "== install.sh (обёртка) =="
+R=$T/r9; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh install.sh 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "install.sh вызывает install-update.sh" || fail "install.sh: $out"
+
+echo "== удаление: настоящий архив релиза =="
+rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
+ARCH=$REPO/dist/nightfall-root.tar.gz
+[ -s "$ARCH" ] || fail "не собран реальный архив"
+tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод темы zh_Hans"
+tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора zh_Hans"
+tar -xOf "$ARCH" ./etc/uci-defaults/41_luci-i18n-nightfall-zh-cn >/dev/null || fail "в реальном архиве отсутствует регистрация zh_cn"
+mkfs() { r=$1; rm -rf "$r"; mkdir -p "$r/tmp" "$r/etc"; tar -xzf "$ARCH" -C "$r"; for f in monitor.conf prefs.json logo.json bg.json known.list block.list; do echo x > "$r/etc/nightfall-$f"; done; echo x > "$r/tmp/nightfall-root.tar.gz"; mkdir -p "$r/tmp/nightfall"; }
+un() { r=$1; shift; NF_ROOT="$r" sh uninstall.sh "$@" 2>&1; }
+left() { find "$1" -iname '*nightfall*' 2>/dev/null | grep -v '/etc/nightfall-'; }
+
+R=$T/u1; mkfs "$R"
+[ -n "$(left "$R")" ] && pass "до удаления файлы Nightfall на месте" || fail "тестовая установка пуста"
+out=$(un "$R"); echo "$out" | sed 's/^/   | /'
+[ -z "$(left "$R")" ] && pass "по умолчанию удалены ВСЕ файлы темы, монитора, меню и ACL" || { fail "после удаления остались:"; left "$R"; }
+[ -f "$R/etc/nightfall-monitor.conf" ] && pass "настройки сохранены" || fail "настройки удалены без --wipe"
+[ ! -e "$R/usr/share/luci/menu.d/luci-theme-nightfall.json" ] && pass "пункт меню «Nightfall: все элементы» убран" || fail "осталось меню галереи"
+[ ! -e "$R/tmp/nightfall-root.tar.gz" ] && pass "старые архивы в /tmp убраны" || fail "архив в /tmp остался"
+R=$T/u2; mkfs "$R"; un "$R" --wipe >/dev/null
+[ -z "$(find "$R" -iname '*nightfall*')" ] && pass "--wipe: не осталось ничего, даже настроек" || { fail "--wipe оставил:"; find "$R" -iname '*nightfall*'; }
+R=$T/u3; mkfs "$R"; un "$R" --theme-only >/dev/null
+[ -n "$(left "$R")" ] && pass "--theme-only файлы не трогает" || fail "--theme-only удалил файлы"
+R=$T/u4; mkfs "$R"; un "$R" --purge >/dev/null; [ -z "$(left "$R")" ] && pass "--purge (старое имя) работает как полное удаление" || fail "--purge"
+R=$T/u5; mkfs "$R"; un "$R" >/dev/null; un "$R" >/dev/null && pass "повторное удаление не падает" || fail "повторное удаление"
+un "$T/u5" --нет >/dev/null 2>&1; [ $? -eq 2 ] && pass "неизвестный параметр -> код 2" || fail "код при неизвестном параметре"
+echo "== безопасность архива: штатные ссылки разрешены, посторонние запрещены =="
+R=$T/r12; run "$R" --version v1.0.0 >/dev/null
+mkdir -p "$T/malicious/www/luci-static/nightfall"
+cp "$T/stage.2.0.0/www/luci-static/nightfall/version.json" "$T/malicious/www/luci-static/nightfall/version.json"
+ln -s ../../../../etc/passwd "$T/malicious/www/luci-static/nightfall/escape"
+tar -czf "$T/malicious.tar.gz" -C "$T/malicious" .
+out=$(run "$R" --file "$T/malicious.tar.gz" 2>&1 || true)
+if [ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "недопустимые ссылки или специальные файлы"; then
+  pass "посторонний symlink отклонён, штатные ссылки не ослабили защиту"
+else
+  fail "архив с symlink не был отклонён: $out (версия $(ver "$R"))"
+fi
+
+rm -rf dist
+
+echo; echo "ИТОГО: ok=$ok, ошибок=$bad"
+[ "$bad" -eq 0 ]

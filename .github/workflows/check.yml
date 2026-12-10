@@ -49,7 +49,7 @@ jobs:
         run: sh tools/test-tg-data-dir.sh
 
       - name: Установщик: таймауты, зеркала и проверка скачанного
-        run: sh tools/test-install.sh
+        run: sh tools/test-install-bootstrap.sh
 
       - name: Мониторинг Telegram (задержка, простой, фоновая проверка)
         run: sh tools/test-tg-health.sh
