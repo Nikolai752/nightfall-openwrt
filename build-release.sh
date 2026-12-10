@@ -117,6 +117,11 @@ for f in "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collecto
 done
 [ -s "$STAGE/usr/libexec/nightfall-collector" ] || { echo "ОШИБКА: отсутствует nightfall-collector." >&2; exit 1; }
 
+# Manifest of package-owned files. The updater uses the previous manifest to prune
+# only files that an earlier Nightfall archive explicitly installed.
+mkdir -p "$STAGE/usr/share/nightfall"
+find "$STAGE" \\( -type f -o -type l \\) -print | sed "s|^$STAGE/||" | LC_ALL=C sort > "$STAGE/usr/share/nightfall/installed-files.list"
+
 mkdir -p "$OUT"
 # Владелец root:root, чтобы файлы на роутере не получили чужой uid.
 tar --owner=0 --group=0 --numeric-owner -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" . 2>/dev/null \
