@@ -1,10 +1,29 @@
 # Nightfall DNS Observer
 
-Passive LAN DNS response observer for OpenWrt. It listens on the selected bridge (normally `br-lan`) and records DNS answers seen for **all clients on that bridge**. It does not redirect DNS, alter dnsmasq/Steer, add firewall rules, or change routing.
+Nightfall DNS Observer is a passive LAN DNS response collector integrated with the Resource Monitor application accounting. It observes DNS answers on the LAN bridge (normally `br-lan`) and enriches the existing application classifier. It does not redirect DNS, alter dnsmasq/Steer, add firewall rules, or change routing.
 
-## What it records
+## Product integration
 
-The separate map is written atomically every five seconds and on clean shutdown:
+- The `nightfall-dns-observer` OpenWrt package builds the C observer for the target architecture.
+- `luci-app-nightfall-monitor` depends on that package.
+- The collector supervises the observer only when application accounting is enabled (`APPS=1`) and Lite mode is off.
+- The observer writes `/tmp/nightfall/dns-observer.map`.
+- The collector imports active observer records into the separate `/tmp/nightfall/dns-observer.apps.map` using the same `apps.list` and user-rule classifier as dnsmasq records.
+- The conntrack accounting pipeline merges both sources before classifying destination IPs. Conflicting services on a shared CDN/anycast IP remain marked as a shared-IP ambiguity; the last DNS response does not win.
+- The existing `dns.map` and dnsmasq offset are not replaced or reset by Observer integration.
+
+## Responsibility boundaries
+
+1. **DNS Observer** collects IP, hostname, TTL expiry, client IP and observed Ethernet destination MAC.
+2. **Device Resolver** remains authoritative for endpoint identity. It prefers current DHCP IP-to-MAC leases, then uses safe host-hint and neighbor fallbacks. The Observer's Ethernet MAC is diagnostic only: a repeater can proxy or rewrite the L2 identity.
+3. **Application classifier** uses the built-in `apps.list` and optional `/etc/nightfall-apps.list` rules.
+4. **Monitor** attributes conntrack traffic to its LAN source IP, resolves that IP to a device with the existing resolver, and shows application totals. The Wi-Fi client list can label a downstream endpoint as being behind a repeater only when the existing station/neighbour correlation supports it.
+
+For Cudy RE3000-style deployments, do not treat a shared neighbour MAC as the identity of every downstream device. DHCP leases take precedence. Existing regression tests cover four downstream clients sharing one repeater neighbour MAC while retaining their own DHCP MACs and names.
+
+## Observer map
+
+The map is written atomically every five seconds and on clean shutdown:
 
 ```text
 IP|hostname|expires_epoch|client_ip|client_mac
@@ -20,34 +39,42 @@ IP|hostname|expires_epoch|client_ip|client_mac
 - Map permissions are set to `0600`; replacement uses a temporary file and atomic rename.
 - A coarse classic-BPF filter in the kernel drops non-IP/non-VLAN Ethernet frames. Detailed UDP/DNS validation remains in the parser to preserve IPv6 extension-header support.
 
+The Observer map is separate from the application map. The importer keeps only unexpired records and reuses the same domain rules as the existing dnsmasq parser. It preserves multiple hostname rows for a shared IP so the accounting classifier can detect ambiguity.
+
 ## Build and tests
+
+Host parser/cache tests:
 
 ```sh
 sh tools/test-dns-observer.sh
+sh tools/test-dns-map.sh
+node tools/test-monitor-device-identity.js
 ```
 
-The tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. Both parser-test and production binaries compile with `-Wall -Wextra -Werror`.
+The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency.
 
-## Run on OpenWrt
+The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, shared-IP associations and expiry. Device identity tests cover DHCP authority and RE3000 proxy neighbours.
+
+## Manual run for diagnostics
+
+The package-managed collector starts the observer automatically when `APPS=1`. For isolated diagnostics, stop the collector first, then run:
 
 ```sh
 mkdir -p /tmp/nightfall
-/tmp/nightfall-dns-observer br-lan /tmp/nightfall/dns-observer.map
+/usr/sbin/nightfall-dns-observer br-lan /tmp/nightfall/dns-observer.map
 ```
 
-Stop with Ctrl-C or SIGTERM. The process prints counters to stderr at shutdown. The map is refreshed while it runs, so it can also be inspected from another shell:
+Stop with Ctrl-C or SIGTERM. The map can be inspected from another shell:
 
 ```sh
 cat /tmp/nightfall/dns-observer.map
+cat /tmp/nightfall/dns-observer.apps.map
 ```
-
-The default map path, when the second argument is omitted, is `/tmp/nightfall/dns-observer.map`.
 
 ## Scope and limitations
 
 - Capture is interface-wide: no client IP allowlist is used. Devices connected by Ethernet, Wi-Fi, or a bridged access point are included when their DNS response frames traverse the selected bridge.
 - This version parses unfragmented UDP DNS responses from source port 53 or 5300. IPv4/IPv6 fragmented packets and DNS over TCP are not decoded yet.
 - DoH, DoT, and DoQ are encrypted transports and cannot be decoded by passive DNS packet observation. Devices using them may not contribute DNS mappings unless they also issue ordinary DNS queries.
-- The MAC is taken from the Ethernet destination address of the observed response. This is the client MAC on the normal bridged LAN egress path; deployments with unusual L2 encapsulation should verify it. Device display names are deliberately not inferred here; a later collector integration can join the recorded IP/MAC to DHCP leases and IPv6 neighbor data.
-- The observer map is intentionally separate from `dns.map`; no collector integration is included until live router validation is complete.
-- The map contains DNS-derived IP/name associations, not proof that every subsequent connection to a shared CDN IP belongs to one hostname. Keep all associations; do not collapse a shared IP to a single application.
+- The Ethernet destination MAC is not guaranteed to be the endpoint MAC behind every repeater. On a proxy bridge it can identify the repeater station. Use DHCP/Device Resolver for endpoint identity.
+- A DNS answer is an IP/name association, not proof that every subsequent connection to a shared CDN IP belongs to one hostname. Conflicting app associations are deliberately treated as ambiguous.
