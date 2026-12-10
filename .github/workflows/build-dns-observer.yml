@@ -68,7 +68,7 @@ jobs:
             exit 1
           fi
           chmod 0755 dist/nightfall-dns-observer
-          sha256sum dist/nightfall-dns-observer | tee dist/SHA256SUMS
+          (cd dist && sha256sum nightfall-dns-observer > SHA256SUMS)
           {
             echo "OpenWrt: 25.12.6"
             echo "Target: mediatek/filogic"
