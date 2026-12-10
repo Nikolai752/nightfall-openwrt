@@ -35,6 +35,9 @@ jobs:
       - name: Run parser, cache and host build tests
         run: sh tools/test-dns-observer.sh
 
+      - name: Verify OpenWrt package source is in sync
+        run: cmp tools/nightfall-dns-observer.c nightfall-dns-observer/src/nightfall-dns-observer.c
+
       - name: Download pinned OpenWrt 25.12.6 toolchain
         shell: bash
         run: |
@@ -68,6 +71,15 @@ jobs:
             exit 1
           fi
           chmod 0755 dist/nightfall-dns-observer
+
+          # Also compile the dynamically linked binary exactly as the feed package does.
+          PACKAGE_BIN="${RUNNER_TEMP}/nightfall-dns-observer-package"
+          "${GCC}" -std=c99 -Os -Wall -Wextra -Werror \
+            -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+            tools/nightfall-dns-observer.c -o "${PACKAGE_BIN}"
+          readelf -h "${PACKAGE_BIN}" | grep -q 'AArch64'
+          readelf -l "${PACKAGE_BIN}" | grep -q 'INTERP'
+
           (cd dist && sha256sum nightfall-dns-observer > SHA256SUMS)
           {
             echo "OpenWrt: 25.12.6"
