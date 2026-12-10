@@ -20,7 +20,7 @@ const bin = path.join(dir, 'bin');
 fs.mkdirSync(bin);
 const ip = path.join(bin, 'ip');
 fs.writeFileSync(ip, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-fs.writeFileSync(path.join(dir, 'info'), 'router_ips=192.168.1.1\nrouter_nets=192.168.1.0/24\n');
+fs.writeFileSync(path.join(dir, 'info'), 'router_ips=192.168.1.1\nrouter_nets=\n');
 fs.writeFileSync(path.join(dir, 'day.date'), '20261210\n');
 fs.writeFileSync(path.join(dir, 'apps.day'), [
   '192.168.1.110|Large RX|VPN|4015832144|160577107',
