@@ -34,6 +34,7 @@ check(all.routes.VPN === 1445, 'VPN total across today and history');
 check(all.routes.Direct === 1370, 'Direct total across today and history');
 check(all.routes.Unknown === 320, 'Unknown route total');
 check(all.total === 3135, 'grand total');
+check(all.categories.reduce((sum, category) => sum + category.total, 0) === all.total, 'category totals reconcile with grand total');
 check(all.categories.find(x => x.name === 'Социальные сети').total === 940, 'social category aggregation');
 check(all.categories.find(x => x.name === 'CDN и инфраструктура').total === 950, 'shared CDN stays infrastructure, not a social app');
 check(all.categories.find(x => x.name === 'Реклама и аналитика').total === 105, 'ad and analytics classification');
@@ -146,6 +147,7 @@ check(api.appTrafficCategory('Прочее · rtcdn.ru') === 'Видео и ра
 check(api.appTrafficCategory('Прочее · apptracer.ru') === 'Реклама и аналитика', 'application telemetry is grouped with analytics');
 check(api.appTrafficDisplayName('Прочее · Нет DNS-имени') === 'IP без DNS-имени', 'missing DNS label is user friendly');
 check(api.appTrafficDisplayName('Прочее · Общий IP (CDN)') === 'Общий IP / CDN', 'shared CDN label is explicit');
+check(source.includes('...(coverageNote ? [ coverageNote ] : [])'), 'empty coverage note is omitted instead of rendering literal null');
 // Presentation and responsive-layout assertions belong to the browser smoke tests.
 // Keep this unit test focused on production data aggregation and classification logic.
 console.log('Resource monitor application traffic logic tests: all passed.');

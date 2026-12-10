@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+'use strict';
+
+// Exercise the production apps JSON serializer with counters beyond signed 32-bit.
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const root = path.join(__dirname, '..');
+const history = path.join(root, 'luci-app-nightfall-monitor/root/usr/libexec/nightfall-history');
+const source = fs.readFileSync(history, 'utf8');
+const apps = source.split('\napps)')[1]?.split('\njournal)')[0] || '';
+assert(apps.includes('%.0f,%.0f'), 'apps day/history serializers must use %.0f for RX/TX');
+assert(!apps.includes('%d,%d'), 'apps day/history serializers must not use %d for RX/TX');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nightfall-apps-json-'));
+const bin = path.join(dir, 'bin');
+fs.mkdirSync(bin);
+const ip = path.join(bin, 'ip');
+fs.writeFileSync(ip, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+fs.writeFileSync(path.join(dir, 'info'), 'router_ips=192.168.1.1\nrouter_nets=\n');
+fs.writeFileSync(path.join(dir, 'day.date'), '20261210\n');
+fs.writeFileSync(path.join(dir, 'apps.day'), [
+  '192.168.1.110|Large RX|VPN|4015832144|160577107',
+  '192.168.1.214|Large TX|Direct|73376931|3148133191',
+  '192.168.1.132|Boundary|Direct|2147483648|2147483647'
+].join('\n') + '\n');
+fs.writeFileSync(path.join(dir, 'apps.hist'), [
+  '20261209|192.168.1.110|History RX|VPN|25160614811|414815153',
+  '20261209|192.168.1.214|History TX|Direct|2541146251|5769244553'
+].join('\n') + '\n');
+const conf = path.join(dir, 'monitor.conf');
+fs.writeFileSync(conf, 'APPS=1\n');
+
+try {
+  const output = execFileSync('sh', [history, 'apps'], {
+    encoding: 'utf8',
+    env: { ...process.env, NF_DIR: dir, NF_IP: ip, NF_CONF: conf }
+  });
+  const result = JSON.parse(output);
+  assert.strictEqual(result.day.length, 3, 'all daily app rows must be serialized');
+  assert.strictEqual(result.hist.length, 2, 'all historical app rows must be serialized');
+  const daily = Object.fromEntries(result.day.map(row => [row[1], row]));
+  assert.deepStrictEqual(daily['Large RX'].slice(2), ['VPN', 4015832144, 160577107],
+    'daily RX above 2 GiB must remain exact');
+  assert.deepStrictEqual(daily['Large TX'].slice(2), ['Direct', 73376931, 3148133191],
+    'daily TX above 2 GiB must remain exact');
+  assert.deepStrictEqual(daily.Boundary.slice(2), ['Direct', 2147483648, 2147483647],
+    'both sides of signed 32-bit boundary must remain exact');
+  assert.strictEqual(result.hist[0][4], 25160614811, 'historical RX above 2 GiB must remain exact');
+  assert.strictEqual(result.hist[1][5], 5769244553, 'historical TX above 2 GiB must remain exact');
+  assert.strictEqual(result.day[0][0], '192.168.1.110', 'daily row schema/IP must remain unchanged');
+  assert.strictEqual(result.hist[0][3], 'VPN', 'historical route must remain unchanged');
+  console.log('OK: apps day/history JSON preserves RX/TX counters above signed 32-bit range.');
+} finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+}

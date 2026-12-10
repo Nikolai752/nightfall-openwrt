@@ -4368,7 +4368,7 @@ return view.extend({
 			appTrafficBody.replaceChildren(
 				E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]),
 				summary,
-				coverageNote,
+				...(coverageNote ? [ coverageNote ] : []),
 				E('div', { class: 'nfm-grid' }, [
 					card(_('Распределение по категориям'), donutBox)
 				]),
