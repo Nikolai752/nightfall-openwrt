@@ -3,8 +3,10 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 RULES="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list"
+YOUTUBE_FIXTURE="$ROOT/tools/fixtures/youtube-domains.txt"
 [ -r "$RULES" ] || { echo "Missing app catalog: $RULES" >&2; exit 1; }
-awk -v rules="$RULES" '
+[ -r "$YOUTUBE_FIXTURE" ] || { echo "Missing YouTube domain fixture: $YOUTUBE_FIXTURE" >&2; exit 1; }
+awk -v rules="$RULES" -v fixture="$YOUTUBE_FIXTURE" '
 function load(f, line, a, d, n, i) {
   while ((getline line < f) > 0) {
     if (line ~ /^#/ || line == "") continue
@@ -41,6 +43,17 @@ BEGIN {
   load(rules)
   check("www.youtube.com", "YouTube")
   check("rr1---sn.googlevideo.com", "YouTube")
+  check("notyoutube.com", "")
+  check("googlevideo.com.evil", "")
+  check("youtube.com.evil", "")
+  check("mail.google.com", "Google")
+  check("lh3.googleusercontent.com", "Google")
+  check("yt3.googleusercontent.com", "YouTube")
+  check("youtube.googleapis.com", "YouTube")
+  check("youtubeembeddedplayer.googleapis.com", "YouTube")
+  check("jnn-pa.googleapis.com", "YouTube")
+  check("wide-youtube.l.google.com", "YouTube")
+  check("yt-video-upload.l.google.com", "YouTube")
   check("video.rutube.ru", "RuTube")
   check("cdn.rtbcdn.ru", "")
   check("video.vkvideo.ru", "VK Видео")
@@ -87,6 +100,12 @@ BEGIN {
   check("download.kaspersky.com", "Kaspersky")
   check("githubassets.com", "GitHub")
   check("unmapped.cdn77.org", "")
+  while ((getline host < fixture) > 0) {
+    expected = (host == "lh3.googleusercontent.com") ? "Google" : "YouTube"
+    check(host, expected)
+    check("probe." host, expected)
+  }
+  close(fixture)
   if (failed) exit 1
 }'
 echo "Application catalog tests: all passed."
