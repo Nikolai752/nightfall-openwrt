@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/dns-observer-v2
+      - 'feature/dns-observer-*'
     paths:
       - "tools/nightfall-dns-observer.c"
       - "tools/test-dns-observer.sh"
