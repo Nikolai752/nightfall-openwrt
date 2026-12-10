@@ -55,6 +55,10 @@ for f in luci-app-nightfall-monitor/root/usr/libexec/* *.sh; do
   sh -n "$f" 2>/dev/null || err "sh: $f"
 done
 
+sh -n luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector || err "sh: init nightfall-collector"
+grep -q '+nightfall-dns-observer' luci-app-nightfall-monitor/Makefile || err "монитор не зависит от пакета DNS Observer"
+grep -q 'TARGET_CC' nightfall-dns-observer/Makefile || err "пакет DNS Observer не использует target compiler"
+
 echo "== Параметры монитора: у каждого есть значение по умолчанию =="
 DEFC=luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default
 for k in $(sed -n 's/^KEYS="\(.*\)"/\1/p' luci-app-nightfall-monitor/root/usr/libexec/nightfall-config); do
@@ -78,6 +82,7 @@ sh tools/test-fan-source.sh || err "проверка выбора источни
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-json.js || err "проверка сериализации трафика приложений"; fi
+if command -v node >/dev/null; then node tools/test-monitor-device-identity.js || err "проверка идентификации устройств и ретрансляторов"; fi
 
 echo "== Сезонные фоны =="
 for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean mountains waves forest space; do
