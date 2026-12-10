@@ -204,7 +204,9 @@ Use the same command as for installation. Your settings are kept. If the version
 
 When a new version is released, the theme shows a "New version available" dialog. Press "Update": the router downloads the release, verifies its sha256 checksum and installs it; on any error the files are restored from a backup. Since v1.0.11 releases are also signed with a usign key: the router checks the signature against `/etc/nightfall-release.pub` and refuses an archive with a bad signature. The first update to a signed version (v1.0.11) goes by sha256 and brings the public key; after that the signature is always required. See [CHANGELOG.md](CHANGELOG.md) for the history. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
 
-The router needs **curl** to download the release (`apk add curl`, or `opkg install curl` on older releases) and `usign` to verify signatures (already present in OpenWrt 25.12).
+If direct GitHub access fails, the installer and LuCI updater automatically try public fallback mirrors. A working mirror is cached in `/tmp` for subsequent downloads. If the GitHub Releases API is unavailable, version checks fall back to the repository's `latest.json`. Mirror downloads do not weaken release security: SHA-256 and `usign` signature checks still run, and an archive with an invalid checksum or signature is rejected.
+
+The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 
 ## Uninstalling
 
