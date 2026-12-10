@@ -48,6 +48,6 @@ The default map path, when the second argument is omitted, is `/tmp/nightfall/dn
 - Capture is interface-wide: no client IP allowlist is used. Devices connected by Ethernet, Wi-Fi, or a bridged access point are included when their DNS response frames traverse the selected bridge.
 - This version parses unfragmented UDP DNS responses from source port 53 or 5300. IPv4/IPv6 fragmented packets and DNS over TCP are not decoded yet.
 - DoH, DoT, and DoQ are encrypted transports and cannot be decoded by passive DNS packet observation. Devices using them may not contribute DNS mappings unless they also issue ordinary DNS queries.
-- The MAC is taken from the Ethernet destination address of the observed response. This is the client MAC on the normal bridged LAN egress path; deployments with unusual L2 encapsulation should verify it.
+- The MAC is taken from the Ethernet destination address of the observed response. This is the client MAC on the normal bridged LAN egress path; deployments with unusual L2 encapsulation should verify it. Device display names are deliberately not inferred here; a later collector integration can join the recorded IP/MAC to DHCP leases and IPv6 neighbor data.
 - The observer map is intentionally separate from `dns.map`; no collector integration is included until live router validation is complete.
 - The map contains DNS-derived IP/name associations, not proof that every subsequent connection to a shared CDN IP belongs to one hostname. Keep all associations; do not collapse a shared IP to a single application.
