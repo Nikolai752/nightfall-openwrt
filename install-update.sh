@@ -293,7 +293,219 @@ validate_archive_scripts() {
 	return 0
 }
 
-grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collectorif [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
+grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector
+	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
+	exit 0
+fi
+
+# --- runtime dependencies ---
+if [ -z "$ROOT" ]; then ensure_base64; fi
+
+# --- остановить сборщик и бота перед заменой файлов ---
+if [ -z "$ROOT" ]; then
+	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
+	for p in /proc/[0-9]*; do
+		pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
+		cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
+		case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot"*|"sh /usr/libexec/nightfall-bot"*) kill "$pid" 2>/dev/null ;; esac
+	done
+	sleep 1
+fi
+
+# --- копия заменяемых файлов, чтобы вернуть всё при сбое ---
+sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
+: > "$WORK/exist.list"; : > "$WORK/added.list"
+while IFS= read -r f; do
+	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
+done < "$WORK/files.list"
+HAVEBAK=0
+if [ -s "$WORK/exist.list" ]; then
+	if tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
+		HAVEBAK=1
+	else
+		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
+	fi
+fi
+
+[ -n "$ROOT" ] && mkdir -p "$ROOT"
+say "Устанавливаю версию $NEW…"
+if ! tar -xzf "$ARCH" -C "${ROOT:-/}"; then
+	say "Ошибка распаковки, возвращаю прежние файлы…"
+	while IFS= read -r f; do rm -rf "${ROOT:?}/$f"; done < "$WORK/added.list"
+	if [ "$HAVEBAK" = 1 ]; then
+		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
+			die "КРИТИЧЕСКАЯ ОШИБКА: обновление не установлено, но автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
+		fi
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+	fi
+	die "не удалось распаковать архив (нет места в /overlay? проверьте: df -h)"
+fi
+
+# Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
+NOW=$(installed)
+if [ "$NOW" = "$NEW" ]; then
+	[ -s "$ROOT/usr/libexec/nightfall-collector" ] || NOW=""
+	for f in "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector; do
+		[ -f "$f" ] || continue
+		[ -s "$f" ] && sh -n "$f" >/dev/null 2>&1 || { NOW=""; break; }
+	done
+fi
+if [ "$NOW" != "$NEW" ]; then
+	say "После распаковки обнаружена версия ${NOW:-не определена}, ожидалась $NEW. Возвращаю прежние файлы…"
+	while IFS= read -r f; do rm -rf "${ROOT:-}/$f"; done < "$WORK/added.list"
+	if [ "$HAVEBAK" = 1 ]; then
+		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
+			die "КРИТИЧЕСКАЯ ОШИБКА: версия не совпала, автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
+		fi
+	fi
+	[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
+fi
+
+# --- права и регистрация ---
+chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
+# Repair local Telegram prerequisites after both fresh installs and updates.
+# The helper is a no-op when Telegram notifications are disabled.
+if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
+	if ! /usr/libexec/nightfall-tg-provision ensure; then
+		say "Предупреждение: не удалось автоматически подготовить системные компоненты Telegram. Сборка Nightfall установлена; бот не будет запущен до исправления причины (см. logread)."
+	fi
+fi
+rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
+if [ -z "$ROOT" ]; then
+	for f in /etc/uci-defaults/30_luci-theme-nightfall /etc/uci-defaults/40_nightfall-collector /etc/uci-defaults/41_luci-i18n-nightfall-zh-cn; do
+		[ -f "$f" ] && { sh "$f"; rm -f "$f"; }
+	done
+	if [ "$ACTIVATE" = 1 ]; then
+		uci set luci.main.mediaurlbase=/luci-static/nightfall
+		uci commit luci
+	fi
+	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
+	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
+	/etc/init.d/nightfall-collector restart 2>/dev/null
+fi
+
+# --- итог: версия после установки ---
+NOW=$(installed)
+if [ "$NOW" != "$NEW" ]; then
+	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
+fi
+say "Готово. Установлена версия $NOW${OLD:+ (была $OLD)}."
+say "Выйдите из LuCI и войдите снова (права обновляются при входе), затем Ctrl+F5."
+say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
+[ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
+exit 0
+ "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
+validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
+if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
+	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
+	exit 0
+fi
+
+# --- runtime dependencies ---
+if [ -z "$ROOT" ]; then ensure_base64; fi
+
+# --- остановить сборщик и бота перед заменой файлов ---
+if [ -z "$ROOT" ]; then
+	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
+	for p in /proc/[0-9]*; do
+		pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
+		cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
+		case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot"*|"sh /usr/libexec/nightfall-bot"*) kill "$pid" 2>/dev/null ;; esac
+	done
+	sleep 1
+fi
+
+# --- копия заменяемых файлов, чтобы вернуть всё при сбое ---
+sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
+: > "$WORK/exist.list"; : > "$WORK/added.list"
+while IFS= read -r f; do
+	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
+done < "$WORK/files.list"
+HAVEBAK=0
+if [ -s "$WORK/exist.list" ]; then
+	if tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
+		HAVEBAK=1
+	else
+		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
+	fi
+fi
+
+[ -n "$ROOT" ] && mkdir -p "$ROOT"
+say "Устанавливаю версию $NEW…"
+if ! tar -xzf "$ARCH" -C "${ROOT:-/}"; then
+	say "Ошибка распаковки, возвращаю прежние файлы…"
+	while IFS= read -r f; do rm -rf "${ROOT:?}/$f"; done < "$WORK/added.list"
+	if [ "$HAVEBAK" = 1 ]; then
+		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
+			die "КРИТИЧЕСКАЯ ОШИБКА: обновление не установлено, но автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
+		fi
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+	fi
+	die "не удалось распаковать архив (нет места в /overlay? проверьте: df -h)"
+fi
+
+# Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
+NOW=$(installed)
+if [ "$NOW" = "$NEW" ]; then
+	for f in "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector; do
+		[ -f "$f" ] || continue
+		[ -s "$f" ] && sh -n "$f" >/dev/null 2>&1 || { NOW=""; break; }
+	done
+fi
+if [ "$NOW" != "$NEW" ]; then
+	say "После распаковки обнаружена версия ${NOW:-не определена}, ожидалась $NEW. Возвращаю прежние файлы…"
+	while IFS= read -r f; do rm -rf "${ROOT:-}/$f"; done < "$WORK/added.list"
+	if [ "$HAVEBAK" = 1 ]; then
+		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
+			die "КРИТИЧЕСКАЯ ОШИБКА: версия не совпала, автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
+		fi
+	fi
+	[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
+fi
+
+# --- права и регистрация ---
+chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
+# Repair local Telegram prerequisites after both fresh installs and updates.
+# The helper is a no-op when Telegram notifications are disabled.
+if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
+	if ! /usr/libexec/nightfall-tg-provision ensure; then
+		say "Предупреждение: не удалось автоматически подготовить системные компоненты Telegram. Сборка Nightfall установлена; бот не будет запущен до исправления причины (см. logread)."
+	fi
+fi
+rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
+if [ -z "$ROOT" ]; then
+	for f in /etc/uci-defaults/30_luci-theme-nightfall /etc/uci-defaults/40_nightfall-collector /etc/uci-defaults/41_luci-i18n-nightfall-zh-cn; do
+		[ -f "$f" ] && { sh "$f"; rm -f "$f"; }
+	done
+	if [ "$ACTIVATE" = 1 ]; then
+		uci set luci.main.mediaurlbase=/luci-static/nightfall
+		uci commit luci
+	fi
+	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
+	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
+	/etc/init.d/nightfall-collector restart 2>/dev/null
+fi
+
+# --- итог: версия после установки ---
+NOW=$(installed)
+if [ "$NOW" != "$NEW" ]; then
+	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
+fi
+say "Готово. Установлена версия $NOW${OLD:+ (была $OLD)}."
+say "Выйдите из LuCI и войдите снова (права обновляются при входе), затем Ctrl+F5."
+say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
+[ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
+exit 0
+ "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
+validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
+
+if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
 	exit 0
 fi
