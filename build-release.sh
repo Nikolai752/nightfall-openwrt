@@ -109,6 +109,14 @@ H="$STAGE/usr/share/ucode/luci/template/themes/nightfall/header.ut"
 # Права на исполнение (в git на Windows они теряются).
 chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
 
+# Reject incomplete staging trees before creating a release archive.
+for f in "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector; do
+	[ -f "$f" ] || continue
+	[ -s "$f" ] || { echo "ОШИБКА: пустой обязательный скрипт: $f" >&2; exit 1; }
+	sh -n "$f" || { echo "ОШИБКА: повреждённый shell-скрипт: $f" >&2; exit 1; }
+done
+[ -s "$STAGE/usr/libexec/nightfall-collector" ] || { echo "ОШИБКА: отсутствует nightfall-collector." >&2; exit 1; }
+
 mkdir -p "$OUT"
 # Владелец root:root, чтобы файлы на роутере не получили чужой uid.
 tar --owner=0 --group=0 --numeric-owner -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" . 2>/dev/null \
