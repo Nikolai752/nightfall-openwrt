@@ -52,6 +52,14 @@ Nov 18 19:11:18 dnsmasq[1]: query[A] cdn.majestic-files.net from 127.0.0.1
 Nov 18 19:11:18 dnsmasq[1]: reply cdn.majestic-files.net is 203.0.113.30
 Nov 18 19:11:19 dnsmasq[1]: query[A] sentry-majestic.com from 127.0.0.1
 Nov 18 19:11:19 dnsmasq[1]: reply sentry-majestic.com is 203.0.113.31
+Nov 18 19:11:20 dnsmasq[1]: query[A] api.5ka.ru from 127.0.0.1
+Nov 18 19:11:20 dnsmasq[1]: reply api.5ka.ru is 203.0.113.32
+Nov 18 19:11:21 dnsmasq[1]: query[A] api.x5.ru from 127.0.0.1
+Nov 18 19:11:21 dnsmasq[1]: reply api.x5.ru is 203.0.113.33
+Nov 18 19:11:22 dnsmasq[1]: query[A] club.x5club.ru from 127.0.0.1
+Nov 18 19:11:22 dnsmasq[1]: reply club.x5club.ru is 203.0.113.34
+Nov 18 19:11:23 dnsmasq[1]: query[A] media.x5media.ru from 127.0.0.1
+Nov 18 19:11:23 dnsmasq[1]: reply media.x5media.ru is 203.0.113.35
 LOG
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/map" "$NOW" < "$TMP/dns.log"
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
@@ -76,6 +84,10 @@ cat > "$TMP/observer.map" <<EOF
 203.0.113.22|mail.google.com|$((NOW+180))|192.168.1.110|de:0d:ab:73:aa:8e
 203.0.113.23|expired.youtube.com|$((NOW-1))|192.168.1.214|04:7c:16:17:ab:ea
 203.0.113.22|cdn.majestic-files.net|$((NOW+180))|192.168.1.180|04:7c:16:17:ab:ea
+203.0.113.40|api.5ka.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
+203.0.113.41|api.x5.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
+203.0.113.42|club.x5club.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
+203.0.113.43|media.x5media.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
 EOF
 printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
@@ -101,4 +113,12 @@ has "203.0.113.28|Google Drive|$NOW|drive.google.com"
 has "203.0.113.29|Apple|$NOW|gsa.idms-apple.com.akadns.net"
 has "203.0.113.30|Majestic RolePlay|$NOW|cdn.majestic-files.net"
 has "203.0.113.31|Majestic RolePlay|$NOW|sentry-majestic.com"
+has "203.0.113.32|X5|$NOW|api.5ka.ru"
+has "203.0.113.33|X5|$NOW|api.x5.ru"
+has "203.0.113.34|X5|$NOW|club.x5club.ru"
+has "203.0.113.35|X5|$NOW|media.x5media.ru"
+grep -Fqx "203.0.113.40|X5|$((NOW+180))|api.5ka.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer 5ka.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.41|X5|$((NOW+180))|api.x5.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.42|X5|$((NOW+180))|club.x5club.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5club.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.43|X5|$((NOW+180))|media.x5media.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5media.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 echo "DNS application map tests: all passed."
