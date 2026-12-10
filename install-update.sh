@@ -275,6 +275,25 @@ if [ -n "$TAG" ] && [ "$NEW" != "${TAG#v}" ]; then
 	die "в релизе $TAG лежит архив версии $NEW. Сообщите об этом в Issues, установка остановлена."
 fi
 say "Версия в архиве: $NEW"
+# Validate packaged executables before touching the installed system.
+validate_archive_scripts() {
+	while IFS= read -r entry; do
+		f=$(printf '%s' "$entry" | sed 's|^\./||')
+		case "$f" in
+			usr/libexec/nightfall-*|etc/init.d/nightfall-collector)
+				check="$WORK/check-script"
+				if ! tar -xOzf "$ARCH" "./$f" > "$check" 2>/dev/null; then
+					tar -xOzf "$ARCH" "$f" > "$check" 2>/dev/null || return 1
+				fi
+				[ -s "$check" ] || { say "В архиве пустой обязательный скрипт: $f"; return 1; }
+				sh -n "$check" >/dev/null 2>&1 || { say "В архиве повреждён shell-скрипт: $f"; return 1; }
+				;;
+		esac
+	done < "$WORK/all.list"
+	return 0
+}
+
+validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
 if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
 	exit 0
@@ -327,6 +346,12 @@ fi
 
 # Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
 NOW=$(installed)
+if [ "$NOW" = "$NEW" ]; then
+	for f in "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector; do
+		[ -f "$f" ] || continue
+		[ -s "$f" ] && sh -n "$f" >/dev/null 2>&1 || { NOW=""; break; }
+	done
+fi
 if [ "$NOW" != "$NEW" ]; then
 	say "После распаковки обнаружена версия ${NOW:-не определена}, ожидалась $NEW. Возвращаю прежние файлы…"
 	while IFS= read -r f; do rm -rf "${ROOT:-}/$f"; done < "$WORK/added.list"
