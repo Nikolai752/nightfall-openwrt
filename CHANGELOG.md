@@ -62,6 +62,7 @@
 - [Улучшено] **Отказоустойчивость**: отсутствие датчика, недоступные sysfs-пути и выключенный режим не мешают сбору остальных показателей монитора.
 - [Документация] Добавлено руководство по режимам вентилятора, ручной настройке PWM/RPM и условиям Telegram-предупреждений: `docs/fan-monitoring.md`.
 - [Тесты] Добавлены проверки источников PWM/RPM, Telegram-предупреждений и браузерные проверки отображения вентилятора на настольных и мобильных экранах.
+- [Благодарность] **@rn777**: за аппаратное тестирование мониторинга PWM/RPM и проверку интерфейса на Banana Pi BPI-R4 Pro 8X.
 
 ### English
 ## v1.30.19 · Fan monitoring and Telegram alerts
@@ -73,6 +74,7 @@
 - [Improved] **Fault tolerance**: missing sensors, unavailable sysfs paths, and disabled fan monitoring do not interrupt other monitor metrics.
 - [Documentation] Added a guide to fan modes, manual PWM/RPM configuration, and Telegram alert conditions: `docs/fan-monitoring.md`.
 - [Tests] Added PWM/RPM source tests, Telegram alert tests, and browser checks for fan display on desktop and mobile layouts.
+- [Thanks] **@rn777** for hardware testing of PWM/RPM monitoring and UI verification on the Banana Pi BPI-R4 Pro 8X.
 
 ### 中文
 ## v1.30.19 · 风扇监控与 Telegram 告警
@@ -84,6 +86,7 @@
 - [改进] **故障容错**：传感器缺失、sysfs 路径不可用或关闭风扇监控时，不会影响其他监控指标。
 - [文档] 新增风扇模式、PWM/RPM 手动配置和 Telegram 告警条件说明：`docs/fan-monitoring.md`。
 - [测试] 新增 PWM/RPM 数据源测试、Telegram 告警测试，以及桌面和移动端风扇显示浏览器测试。
+- [致谢] 感谢 **@rn777** 在 Banana Pi BPI-R4 Pro 8X 上对 PWM/RPM 监控功能和界面进行硬件测试。
 
 ## v1.30.18 · Новые живые фоны и восстановление зимнего оформления
 
