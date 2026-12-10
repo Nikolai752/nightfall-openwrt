@@ -609,6 +609,35 @@ function sumMonitorAppTraffic(data, days, ip) {
 		total: routes.VPN + routes.Direct + routes.Unknown };
 }
 
+
+function sumMonitorDestinationTraffic(data, days, deviceIps) {
+	const selected = new Set();
+	if (deviceIps && typeof deviceIps.forEach === 'function') deviceIps.forEach(ip => selected.add(normalizeMonitorIp(ip)));
+	else if (deviceIps) selected.add(normalizeMonitorIp(deviceIps));
+	const rows = {};
+	const add = (client, dst, route, down, up) => {
+		if (selected.size && !selected.has(normalizeMonitorIp(client))) return;
+		const ip = String(dst || '').toLowerCase();
+		if (!ip) return;
+		route = [ 'VPN', 'Direct', 'Unknown' ].includes(route) ? route : 'Unknown';
+		const key = ip + '\\u001f' + route;
+		const row = rows[key] || (rows[key] = { ip, route, down: 0, up: 0, total: 0 });
+		const d = Number(down), u = Number(up);
+		row.down += Number.isFinite(d) && d > 0 ? d : 0;
+		row.up += Number.isFinite(u) && u > 0 ? u : 0;
+		row.total = row.down + row.up;
+	};
+	for (const r of data.ipday || []) add(r[0], r[1], r[2], r[3], r[4]);
+	if (days > 1) {
+		const today = String(data.today || '');
+		const base = /^\\d{8}$/.test(today) ? new Date(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) : new Date();
+		base.setDate(base.getDate() - (days - 1));
+		const from = base.getFullYear() * 10000 + (base.getMonth() + 1) * 100 + base.getDate();
+		for (const r of data.iphist || []) if (+r[0] >= from) add(r[1], r[2], r[3], r[4], r[5]);
+	}
+	return Object.values(rows).sort((a, b) => b.total - a.total);
+}
+
 function sumMonitorDeviceApps(data, deviceIps) {
 	const ips = new Set();
 	if (deviceIps && typeof deviceIps.forEach === 'function')
@@ -4360,6 +4389,8 @@ return view.extend({
 				E('b', {}, fmtBytes(a.total)),
 				E('small', {}, [ 'VPN', 'Direct', 'Unknown' ].filter(k => a.routes[k] > 0).map(k => (k === 'VPN' ? 'VPN' : k === 'Direct' ? _('Напрямую') : _('Неизв.')) + ': ' + fmtBytes(a.routes[k])).join(' · '))
 			])) : [ E('div', { class: 'nfm-empty' }, _('Нераспознанных записей пока нет.')) ]);
+			const destinationRows = sumMonitorDestinationTraffic(d, periodDays, selectedGroup ? selectedGroup.ips : '').slice(0, 15);
+			const destinationsBox = E('div', { class: 'nfm-app-unknown-list' }, destinationRows.length ? destinationRows.map(r => E('div', { class: 'nfm-host' }, [ E('span', {}, r.ip), E('b', {}, fmtBytes(r.total)), E('small', {}, (r.route === 'VPN' ? 'VPN' : r.route === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' · ↓ ' + fmtBytes(r.down) + ' · ↑ ' + fmtBytes(r.up)) ])) : [ E('div', { class: 'nfm-empty' }, _('Детализация по IP пока не накоплена.')) ]);
 			const appsBox = E('div', { class: 'nfm-app-top-list' }, top.length ? top.map(a => E('div', { class: 'nfm-host' }, [
 				E('span', {}, [ appTrafficDisplayName(a.name), E('small', {}, _(a.category)) ]),
 				E('b', {}, fmtBytes(a.total)),
@@ -4379,6 +4410,7 @@ return view.extend({
 					card(_('Топ приложений и доменов'), appsBox),
 					card([ _('Не распознано'), E('span', { class: 'nfm-note-s' }, unknown.length ? _('Первые 12 записей · без ложной атрибуции') : _('Проверка неизвестного трафика')) ], unknownBox)
 				]),
+				E('div', { class: 'nfm-grid' }, [ card([ _('Топ IP назначений'), E('span', { class: 'nfm-note-s' }, _('По устройству и выбранному периоду · без автоматического назначения приложения')) ], destinationsBox) ]),
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
