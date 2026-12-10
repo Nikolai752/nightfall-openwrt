@@ -293,7 +293,7 @@ validate_archive_scripts() {
 	return 0
 }
 
-grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
+grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector$' "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
 validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
 
 # Validate the package-owned manifest. Only explicitly tracked Nightfall paths may
