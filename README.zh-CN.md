@@ -178,7 +178,9 @@ GitHub Actions 测试构建没有数字签名，不是正式发布，不可安�
 
 发布新版本后，主题会显示“有新版本可用”提示。点击“更新”，路由器会下载发布归档、检查 SHA-256 校验和及签名；发生错误时会从备份恢复原文件。自 v1.0.11 起，发布归档还使用 usign 签名，路由器会通过 `/etc/nightfall-release.pub` 中的公钥验证签名。第一次升级到带签名的版本（v1.0.11）时会先通过 SHA-256 安装并获取公钥；之后始终要求签名有效。更新后会重新启动会话；再次登录后，可查看来自 `CHANGELOG.md` 的“更新内容”提示。
 
-路由器需要 **curl** 下载发布归档（`apk add curl`；较旧版本可用 `opkg install curl`），并需要 **usign** 验证签名（OpenWrt 25.12 已包含）。
+如果直接访问 GitHub 失败，安装程序和 LuCI 更新器会自动尝试公共备用镜像。可用镜像会缓存在 `/tmp` 中，供后续下载使用。如果 GitHub Releases API 不可用，版本检查会回退到仓库中的 `latest.json`。镜像下载不会削弱发布安全性：仍会执行 SHA-256 和 `usign` 签名验证，校验和或签名无效的归档会被拒绝。
+
+根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
 
 ## 卸载
 
@@ -243,6 +245,6 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 
 主题版本保存在 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`（“关于”页面也会显示该版本）。发布前应使其与 `CHANGELOG.md` 顶部版本号一致；`tools/check.sh` 会检查这一点。资源缓存版本（`header.ut` 中的 `?v=…`）无需手动修改，`build-release.sh` 会自动写入发布版本号。
 
-然后创建形如 `vX.Y.Z` 的标签并发布。GitHub Actions 会构建 `nightfall-root.tar.gz`、签名并附加 `.sha256` 和 `.sig` 文件，同时更新 `latest.json)。不要忘记在 `CHANGELOG.md` 中添加版本记录。
+将变更合并到 `main` 后，创建并推送 `vX.Y.Z` 标签。这会自动触发 Release 工作流：运行完整 CI、验证 CHANGELOG、构建并签名 `nightfall-root.tar.gz`、附加 `.sha256` 和 `.sig` 文件，并在稳定版发布后更新 `latest.json`。请勿绕过工作流手动创建 GitHub Release。详细步骤请参阅[发布流程](docs/release-process.zh-CN.md)。
 
 源码树中已经包含主题变体和配置文件所需的标准符号链接。打包程序会在暂存时保留这些链接、验证其目标，只创建缺失的链接；若路径存在冲突则停止，不会覆盖现有内容。**签名 TAR.GZ 是官方支持的主要发布和更新格式；APK 仅供手动安装，不会由标准安装程序或更新程序使用。**
