@@ -10,6 +10,7 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 cat > "$TMP/associations" <<'MAP'
 203.0.113.50|YouTube|192.168.1.214
 203.0.113.50|Google|192.168.1.110
+203.0.113.50|YouTube|192.168.1.180
 203.0.113.50|YouTube|192.168.1.132
 203.0.113.50|Google|192.168.1.132
 203.0.113.51|YouTube|192.168.1.214
@@ -52,6 +53,7 @@ END {
   check("192.168.1.110","Google")
   check("192.168.1.132","Прочее · Общий IP (CDN)")
   check("192.168.1.180","YouTube")
+  check("192.168.1.180","Прочее · Общий IP (CDN)", "203.0.113.52")
 }
 function check(client,want,got) {
   got=appof("203.0.113.50",client)
