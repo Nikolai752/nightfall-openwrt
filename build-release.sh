@@ -120,7 +120,7 @@ done
 # Manifest of package-owned files. The updater uses the previous manifest to prune
 # only files that an earlier Nightfall archive explicitly installed.
 mkdir -p "$STAGE/usr/share/nightfall"
-find "$STAGE" -type f -print | sed "s|^$STAGE/||" > "$STAGE/usr/share/nightfall/installed-files.list"
+find "$STAGE" -type f ! -path "$STAGE/usr/share/nightfall/installed-files.list" -print | sed "s|^$STAGE/||" > "$STAGE/usr/share/nightfall/installed-files.list"
 find "$STAGE" -type l -print | sed "s|^$STAGE/||" >> "$STAGE/usr/share/nightfall/installed-files.list"
 LC_ALL=C sort -o "$STAGE/usr/share/nightfall/installed-files.list" "$STAGE/usr/share/nightfall/installed-files.list"
 
