@@ -566,7 +566,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	fi
 	if [ -f "$DIR/apps.ip.day.tmp" ]; then
 		# Keep the largest destination counters; this is a bounded diagnostic ledger, not the app totals source.
-		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 10000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
+		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 5000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
 	fi
 	if [ -f "$DIR/dev.day.tmp" ]; then
 		sort -k4,4nr "$DIR/dev.day.tmp" | head -n 64 | cut -d' ' -f1-3 > "$DIR/dev.day"
@@ -854,7 +854,7 @@ restore() {
 					;;
 				apps.ip.hist)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 180000 > "$DIR/$f.merge"
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 30000 > "$DIR/$f.merge"
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
 					;;
 				apps.ip.hist)
