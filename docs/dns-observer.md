@@ -9,7 +9,7 @@ Nightfall DNS Observer is a passive LAN DNS response collector integrated with t
 - The signed Nightfall root archive also carries the pinned static AArch64 build at `/usr/sbin/nightfall-dns-observer`. Collector init starts this bundled binary only on `aarch64`/`arm64` systems; other architectures continue without the optional Observer and are not given an incompatible process to launch.
 - The collector supervises the observer only when application accounting is enabled (`APPS=1`) and Lite mode is off.
 - The observer writes `/tmp/nightfall/dns-observer.map`.
-- The collector imports active observer records into the separate `/tmp/nightfall/dns-observer.apps.map` using the same `apps.list` and user-rule classifier as dnsmasq records.
+- The collector imports active observer records into the separate `/tmp/nightfall/dns-observer.apps.map` using the same `apps.list` and user-rule classifier as dnsmasq records. Observer application associations retain the querying LAN client IP through conntrack accounting; a client-specific association takes precedence over the global dnsmasq map.
 - The conntrack accounting pipeline merges both sources before classifying destination IPs. Conflicting services on a shared CDN/anycast IP remain marked as a shared-IP ambiguity; the last DNS response does not win.
 - The existing `dns.map` and dnsmasq offset are not replaced or reset by Observer integration.
 
@@ -40,7 +40,7 @@ IP|hostname|expires_epoch|client_ip|client_mac
 - Map permissions are set to `0600`; replacement uses a temporary file and atomic rename.
 - A coarse classic-BPF filter in the kernel drops non-IP/non-VLAN Ethernet frames. Detailed UDP/DNS validation remains in the parser to preserve IPv6 extension-header support.
 
-The Observer map is separate from the application map. The importer keeps only unexpired records and reuses the same domain rules as the existing dnsmasq parser. It preserves multiple hostname rows for a shared IP so the accounting classifier can detect ambiguity.
+The Observer map is separate from the application map. The importer keeps only unexpired records and reuses the same domain rules as the existing dnsmasq parser. Its application-map format is `IP|application|expires_epoch|hostname|client_ip`; client identity is not discarded. During conntrack accounting, mappings are keyed by `(client_ip, destination_ip)`. Different clients may therefore classify the same CDN/anycast IP differently. If one client has conflicting application names for the same destination IP, that client's result remains `Прочее · Общий IP (CDN)`. The older dnsmasq map has no client identity and is used only as a global fallback when no client-scoped Observer mapping exists.
 
 ## Build and tests
 
@@ -49,12 +49,13 @@ Host parser/cache tests:
 ```sh
 sh tools/test-dns-observer.sh
 sh tools/test-dns-map.sh
+sh tools/test-dns-observer-accounting.sh
 node tools/test-monitor-device-identity.js
 ```
 
 The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency. Release and test archives additionally build and include a statically linked AArch64 binary using the pinned OpenWrt 25.12.6 MediaTek Filogic toolchain; this covers Cudy WR3000U v1 without making the universal root archive try to execute that binary on non-AArch64 routers.
 
-The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, shared-IP associations and expiry. Device identity tests cover DHCP authority and RE3000 proxy neighbours.
+The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, client identity retention, shared-IP associations and expiry. Client-scoped accounting tests verify that two RE3000 downstream clients can map the same destination IP to different apps, while conflicting domains for one client remain ambiguous. Device identity tests cover DHCP authority and RE3000 proxy neighbours.
 
 ## Manual run for diagnostics
 
