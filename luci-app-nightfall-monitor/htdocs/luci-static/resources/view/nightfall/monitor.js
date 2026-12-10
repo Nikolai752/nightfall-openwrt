@@ -1758,7 +1758,7 @@ return view.extend({
 			const args = [ 'set' ].concat(TG_CFG_KEYS.map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
 			return callCfg(args).then(r => {
 				if (!(r && r.ok)) {
-					tgMsg.textContent = _('Не сохранено: ') + ((r && r.error) || _('нет ответа'));
+					tgMsg.textContent = _('Не сохранено: ') + ((r && r.error) ? trCfgErr(r.error) : _('нет ответа'));
 					return null;
 				}
 				return r;
@@ -1862,7 +1862,7 @@ return view.extend({
 					tgTestBusy = false;
 					tgTestButton.textContent = _('Отправить проверку');
 					if (tgApiState && result) {
-						tgApiState.textContent = (result.ok ? _('Telegram API ответил успешно.') : (result.blocked ? _('Тест не отправлен: ') : _('Проверка не пройдена: ')) + (result.error || _('нет ответа'))) + ' · ' + new Date().toLocaleTimeString();
+						tgApiState.textContent = (result.ok ? _('Telegram API ответил успешно.') : (result.blocked ? _('Тест не отправлен: ') : _('Проверка не пройдена: ')) + (result.error ? trCfgErr(result.error) : _('нет ответа'))) + ' · ' + new Date().toLocaleTimeString();
 						tgApiState.classList.toggle('is-good', !!result.ok);
 						tgApiState.classList.toggle('is-bad', !result.ok);
 					}
@@ -3132,11 +3132,11 @@ return view.extend({
 						]),
 						tgLine(points, { range: S.tgRange || '24h' }),
 						tgBreakdown(now && now.parts, null, true, S.tgRange || '24h'),
-						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + tgHealthError) : null,
-						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null
+						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + trCfgErr(tgHealthError)) : null,
+						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error ? trCfgErr(now.error) : _('нет ответа'))) : null
 					].filter(Boolean));
 				} else {
-					const message = tgHealthError || (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
+					const message = tgHealthError ? trCfgErr(tgHealthError) : (enabled ? _('Ожидаю данные первой проверки Telegram API…') : _('Включите Telegram-уведомления, чтобы начать проверку бота и API.'));
 					tgHealthApiBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' + (tgHealthError ? ' is-bad' : '') }, message));
 				}
 				const d = S.tgHealthRpcDiag || {};
@@ -3151,7 +3151,7 @@ return view.extend({
 								: d.phase === 'config-running'
 						? _('Диагностика RPC: загружаю конфигурацию Telegram… запрос ') + d.requestId
 						: d.phase === 'config-error'
-							? _('Ошибка загрузки конфигурации Telegram: ') + (d.error || tgHealthError || _('нет подробностей')) + (d.timedOut ? _(' (тайм-аут)') : '') + (d.code == null ? '' : ', code=' + d.code) + (d.stdoutLength == null ? '' : ', stdout=' + d.stdoutLength) + (d.parseError ? ', parse=' + d.parseError : '')
+							? _('Ошибка загрузки конфигурации Telegram: ') + trCfgErr(d.error || tgHealthError || _('нет подробностей')) + (d.timedOut ? _(' (тайм-аут)') : '') + (d.code == null ? '' : ', code=' + d.code) + (d.stdoutLength == null ? '' : ', stdout=' + d.stdoutLength) + (d.parseError ? ', parse=' + d.parseError : '')
 							: d.phase === 'config-response'
 								? _('Конфигурация получена, проверяю структуру ответа…')
 								: d.phase === 'config-ok'
@@ -3160,7 +3160,7 @@ return view.extend({
 										? _('Диагностика RPC: ') + d.rpcError
 										: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
 				tgHealthSchedule.textContent = tgHealthError
-					? _('Расписание фоновых проверок пока недоступно: ') + tgHealthError + ' · ' + diagText
+					? _('Расписание фоновых проверок пока недоступно: ') + trCfgErr(tgHealthError) + ' · ' + diagText
 					: _('История и расписание фоновых проверок ещё не загружены.') + ' · ' + diagText;
 				tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 				tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
@@ -3207,13 +3207,13 @@ return view.extend({
 				tgLine(chartSamples, { range: S.tgRange || '24h' }),
 				tgBreakdown(tgHistoryParts(log) || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !tgHistoryParts(log) && !!(now && now.parts), S.tgRange || '24h'),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
-				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error || _('нет ответа'))) : null,
-				tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось полностью обновить мониторинг Telegram API: ') + tgHealthError) : null,
+				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error ? trCfgErr(now.error) : _('нет ответа'))) : null,
+				tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось полностью обновить мониторинг Telegram API: ') + trCfgErr(tgHealthError)) : null,
 				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
 			const probe = log.probe || {}, apiLast = Number(log.api_last || 0);
 			const lastText = apiLast ? _('Последняя проверка API: ') + tgAgo(log.now - apiLast) + _(' назад') : _('Проверки API ещё не было');
 			const nextText = !probe.enabled ? _('Фоновый опрос отключён') : probe.next ? _('Следующий фоновый опрос примерно через ') + tgAgo(probe.next - log.now) : _('Фоновый опрос запустится после запуска службы');
-			tgHealthSchedule.textContent = (tgHealthError ? _('История или расписание не обновлены: ') + tgHealthError + ' · ' : '') + lastText + ' · ' + nextText;
+			tgHealthSchedule.textContent = (tgHealthError ? _('История или расписание не обновлены: ') + trCfgErr(tgHealthError) + ' · ' : '') + lastText + ' · ' + nextText;
 			tgHealthSchedule.classList.toggle('is-bad', !probe.enabled || !!tgHealthError);
 			tgHealthNowButton.disabled = tgHealthBusy || !(cfgInputs.TG && cfgInputs.TG.checked);
 			tgHealthNowButton.textContent = tgHealthBusy ? _('Проверяю…') : _('Проверить сейчас');
@@ -4745,7 +4745,7 @@ return view.extend({
 		if ((m = /^Проверка маршрута Steer не пройдена для (\S+); другой активный выход сохранён, отказ текущего выхода заблокирован$/.exec(tx))) return _('Проверка маршрута Steer не пройдена для %s; другой активный выход сохранён, отказ текущего выхода заблокирован').format(m[1]);
 		if ((m = /^Не найден (\S+); обновите пакет Nightfall целиком$/.exec(tx))) return _('Не найден %s; обновите пакет Nightfall целиком').format(m[1]);
 		if ((m = /^Не удалось передать временный файл Telegram пользователю (\S+)$/.exec(tx))) return _('Не удалось передать временный файл Telegram пользователю %s').format(m[1]);
-		return tx;
+		return tx ? _(tx) : tx;
 	}
 
 	function trBackup(tx) {
