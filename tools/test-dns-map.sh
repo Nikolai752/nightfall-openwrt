@@ -38,4 +38,21 @@ has "203.0.113.12|YouTube|$NOW|video.youtube.com"
 has "203.0.113.14|MAX|$NOW|calls.okcdn.ru"
 has "203.0.113.15|MAX|$NOW|videostun17.okcdn.ru"
 has "203.0.113.16|MAX|$NOW|call123-abc.vkuser.net"
+# Passive Observer import: same catalog classifier, strict TTL expiry, and no DNS-log dependency.
+cat > "$TMP/observer.map" <<EOF
+203.0.113.20|rr1---sn.googlevideo.com|$((NOW+300))|192.168.1.214|04:7c:16:17:ab:ea
+203.0.113.21|api.max.ru|$((NOW+120))|192.168.1.110|de:0d:ab:73:aa:8e
+203.0.113.22|www.youtube.com|$((NOW+180))|192.168.1.214|04:7c:16:17:ab:ea
+203.0.113.22|mail.google.com|$((NOW+180))|192.168.1.110|de:0d:ab:73:aa:8e
+203.0.113.23|expired.youtube.com|$((NOW-1))|192.168.1.214|04:7c:16:17:ab:ea
+EOF
+printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
+sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
+grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+if grep -Fq '203.0.113.23|' "$TMP/observer-apps.map" || grep -Fq '192.0.2.99|' "$TMP/observer-apps.map"; then
+  echo "FAIL: expired Observer associations were retained" >&2; cat "$TMP/observer-apps.map" >&2; exit 1
+fi
 echo "DNS application map tests: all passed."
