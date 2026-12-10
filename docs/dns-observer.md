@@ -4,8 +4,9 @@ Nightfall DNS Observer is a passive LAN DNS response collector integrated with t
 
 ## Product integration
 
-- The `nightfall-dns-observer` OpenWrt package builds the C observer for the target architecture.
-- `luci-app-nightfall-monitor` depends on that package.
+- The `nightfall-dns-observer` OpenWrt feed package builds the C observer for the target architecture.
+- `luci-app-nightfall-monitor` depends on that package when installed through the OpenWrt package manager.
+- The signed Nightfall root archive also carries the pinned static AArch64 build at `/usr/sbin/nightfall-dns-observer`. Collector init starts this bundled binary only on `aarch64`/`arm64` systems; other architectures continue without the optional Observer and are not given an incompatible process to launch.
 - The collector supervises the observer only when application accounting is enabled (`APPS=1`) and Lite mode is off.
 - The observer writes `/tmp/nightfall/dns-observer.map`.
 - The collector imports active observer records into the separate `/tmp/nightfall/dns-observer.apps.map` using the same `apps.list` and user-rule classifier as dnsmasq records.
@@ -51,7 +52,7 @@ sh tools/test-dns-map.sh
 node tools/test-monitor-device-identity.js
 ```
 
-The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency.
+The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency. Release and test archives additionally build and include a statically linked AArch64 binary using the pinned OpenWrt 25.12.6 MediaTek Filogic toolchain; this covers Cudy WR3000U v1 without making the universal root archive try to execute that binary on non-AArch64 routers.
 
 The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, shared-IP associations and expiry. Device identity tests cover DHCP authority and RE3000 proxy neighbours.
 
