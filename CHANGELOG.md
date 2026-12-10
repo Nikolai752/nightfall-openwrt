@@ -4,6 +4,7 @@
 - [Улучшено] **Проверка обновлений**: если GitHub Releases API недоступен, обновлятор использует резервный latest.json из репозитория.
 - [Безопасность] **Целостность и подлинность релиза**: загрузка через зеркало не отменяет проверку SHA-256 и подписи usign; архив с неверной контрольной суммой или подписью не устанавливается.
 - [Исправлено] **Переводы ошибок Telegram API**: сообщения об ошибках, поступающие от backend, проходят через систему локализации, включая карточки текущего состояния и истории.
+- [Благодарность] **@ntbowen**: за реализацию резервных зеркал GitHub и вклад в локализацию ошибок Telegram API.
 
 ### English
 ## v1.30.21 · Reliable update downloads through GitHub mirrors
@@ -12,6 +13,7 @@
 - [Improved] **Update checks**: if the GitHub Releases API is unavailable, the updater falls back to the repository's latest.json.
 - [Security] **Release integrity and authenticity**: mirror downloads still undergo SHA-256 and usign signature verification; archives with an invalid checksum or signature are rejected.
 - [Fixed] **Telegram API error localization**: backend-sourced error messages now pass through the translation system, including live status and history cards.
+- [Thanks] **@ntbowen** for implementing GitHub mirror fallback and contributing Telegram API error localization.
 
 ### 中文
 ## v1.30.21 · 通过 GitHub 镜像提高更新下载可靠性
@@ -20,6 +22,7 @@
 - [改进] **更新检查**：如果 GitHub Releases API 不可用，更新器会改用仓库中的 latest.json。
 - [安全] **发布包完整性与真实性**：通过镜像下载的文件仍会进行 SHA-256 和 usign 签名验证；校验和或签名无效的归档不会安装。
 - [修复] **Telegram API 错误本地化**：来自后端的错误消息现在会经过翻译系统处理，包括实时状态卡片和历史记录卡片。
+- [致谢] 感谢 **@ntbowen** 实现 GitHub 镜像回退功能，并为 Telegram API 错误本地化作出贡献。
 
 ## v1.30.20 · Полная китайская локализация библиотеки фонов и экрана входа
 
