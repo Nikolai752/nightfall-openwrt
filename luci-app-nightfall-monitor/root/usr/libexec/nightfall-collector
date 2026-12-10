@@ -7,7 +7,7 @@
 #   hist.long    — длинная история (шаг 30 мин, HIST_DAYS суток); при PERSIST_DIR переживает перезагрузку
 #   wifi.hr / dev.hr — сигнал Wi-Fi и трафик по устройствам по часам (тепловая карта, мини-графики)
 #   dev.rate / dev.day / dev.yday — трафик по устройствам (из conntrack accounting)
-#   apps.day / apps.hist, dns.map — трафик по приложениям (при APPS=1; имена из журнала DNS dnsmasq)
+#   apps.day / apps.hist — трафик по приложениям; apps.ip.day / apps.ip.hist — детализация по IP назначения
 #   events.log, alerts.active    — события и активные предупреждения
 # Режим: LITE=1 (слабые роутеры) — шаг 60 с, без учёта по приложениям (APPS) и истории Wi-Fi (WIFI_HIST); текущий режим пишется в info (mode=full|lite).
 # Настройки: /etc/nightfall-monitor.conf (см. /usr/share/nightfall/nightfall-monitor.conf.default)
@@ -273,6 +273,12 @@ do_devices() {  # трафик по устройствам: разница сч�
 		if [ "$old" != "$today" ]; then
 			[ -n "$old" ] && archive_devday "$old"
 			[ -n "$old" ] && mv "$DIR/dev.day" "$DIR/dev.yday" 2>/dev/null
+			if [ -n "$old" ] && [ -s "$DIR/apps.ip.day" ]; then
+				awk -F'|' -v d="$old" '{ print d "|" $0 }' "$DIR/apps.ip.day" >> "$DIR/apps.ip.hist"
+				awk -F'|' '{ if (!($1 in s)) { s[$1] = 1; n++; ds[n] = $1 } l[NR] = $0; dt[NR] = $1 } END { for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (ds[j] > ds[i]) { t = ds[i]; ds[i] = ds[j]; ds[j] = t }
+					for (i = 1; i <= n && i <= 30; i++) keep[ds[i]] = 1
+					for (i = 1; i <= NR; i++) if (dt[i] in keep) print l[i] }' "$DIR/apps.ip.hist" > "$DIR/apps.ip.hist.tmp" && mv "$DIR/apps.ip.hist.tmp" "$DIR/apps.ip.hist"
+			fi
 			if [ -n "$old" ] && [ -s "$DIR/apps.day" ]; then
 				awk -v d="$old" '{ print d "|" $0 }' "$DIR/apps.day" >> "$DIR/apps.hist"
 				# храним последние 30 суток
@@ -281,6 +287,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 					for (i = 1; i <= NR; i++) if (dt[i] in keep) print l[i] }' "$DIR/apps.hist" > "$DIR/apps.hist.tmp" && mv "$DIR/apps.hist.tmp" "$DIR/apps.hist"
 			fi
 			: > "$DIR/apps.day"
+			: > "$DIR/apps.ip.day"
 			echo "$today" > "$DIR/day.date"
 			: > "$DIR/dev.day"
 		fi
@@ -383,7 +390,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -419,6 +426,9 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			ld(urules); ld(rules)
 			while ((getline l < appf) > 0) { split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0 }
 			close(appf)
+			# Destination-level counters are independent of app aggregates, so later DNS evidence can explain old unknown bytes.
+			while ((getline l < ipf) > 0) { split(l, a, "|"); if (a[1] != "" && a[2] != "" && a[3] != "") { k = a[1] "|" a[2] "|" a[3]; aipd[k] = a[4] + 0; aipu[k] = a[5] + 0 } }
+			close(ipf)
 		}
 	}
 	function ld(f,   l, a, n, p, i) {
@@ -520,7 +530,10 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			sk = src " " sp3[key] " " (sdp[key] == "" ? "-" : sdp[key]); sv_d[sk] += dr_; sv_u[sk] += do_
 			if (!islan(dst) && !isrouter(dst)) {
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
-				if (apps == 1) { ak = src "|" appof(tolower(dst), src) "|" route; adl[ak] += dr_; aul[ak] += do_ }
+				if (apps == 1) {
+				ak = src "|" appof(tolower(dst), src) "|" route; adl[ak] += dr_; aul[ak] += do_
+				ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
+			}
 			}
 		}
 	}
@@ -535,6 +548,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		}
 		for (ip in dd) printf "%s %.0f %.0f %.0f\n", ip, dd[ip], du[ip], dd[ip] + du[ip] > tmpf
 		if (apps == 1 && !first) { for (k in adl) printf "%s|%.0f|%.0f\n", k, adl[k], aul[k] > appn }
+		if (apps == 1) { for (k in aipd) printf "%s|%.0f|%.0f\n", k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
@@ -549,6 +563,10 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
 	if [ -f "$DIR/apps.day.tmp" ]; then
 		sort -t'|' -k4,4nr "$DIR/apps.day.tmp" | head -n 600 > "$DIR/apps.day"; rm -f "$DIR/apps.day.tmp"
+	fi
+	if [ -f "$DIR/apps.ip.day.tmp" ]; then
+		# Keep the largest destination counters; this is a bounded diagnostic ledger, not the app totals source.
+		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 10000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
 	fi
 	if [ -f "$DIR/dev.day.tmp" ]; then
 		sort -k4,4nr "$DIR/dev.day.tmp" | head -n 64 | cut -d' ' -f1-3 > "$DIR/dev.day"
@@ -650,7 +668,7 @@ persist_overlay_space_ok() {
 	[ "$free" -ge "${NF_PERSIST_MIN_FREE_KB:-2048}" ]
 }
 
-PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.v traffic.daily acct.v"
+PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
 procmem_point() {   # раз в 15 минут: память (RSS, КБ) десяти самых «толстых» программ; по ней монитор ищет утечки
 	[ "$LITE" = 1 ] && return 0
 	cat "${NF_PROCDIR:-/proc}"/[0-9]*/status 2>/dev/null | awk '
@@ -825,6 +843,18 @@ restore() {
 				apps.hist)
 					cmp -s "$f" "$DIR/$f" && continue
 					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 18000 > "$DIR/$f.merge"
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					;;
+				apps.ip.day)
+					cmp -s "$f" "$DIR/$f" && continue
+					pday=$(cat day.date 2>/dev/null); rday=$(cat "$DIR/day.date" 2>/dev/null)
+					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$DIR/$f.merge"
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					;;
+				apps.ip.hist)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 180000 > "$DIR/$f.merge"
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
 					;;
 			esac
