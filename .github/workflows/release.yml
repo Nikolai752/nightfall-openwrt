@@ -65,8 +65,13 @@ jobs:
           test -s release-notes.md
           grep -q '^## English$' release-notes.md
           grep -q '^## 中文$' release-notes.md
+      - name: Собрать статический AArch64 DNS Observer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zstd file binutils
+          sh tools/build-dns-observer-target.sh dist/nightfall-dns-observer
       - name: Собрать архив релиза
-        run: VERSION="${GITHUB_REF_NAME}" sh build-release.sh
+        run: VERSION="${GITHUB_REF_NAME}" DNS_OBSERVER_BIN=dist/nightfall-dns-observer sh build-release.sh
       - name: Проверить архив и контрольную сумму
         run: |
           set -eu
@@ -74,6 +79,13 @@ jobs:
           test -s dist/nightfall-root.tar.gz.sha256
           (cd dist && sha256sum -c nightfall-root.tar.gz.sha256)
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'www/luci-static/nightfall/version.json'
+          tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/sbin/nightfall-dns-observer'
+          tar -xOf dist/nightfall-root.tar.gz ./usr/sbin/nightfall-dns-observer > "${RUNNER_TEMP}/nightfall-dns-observer"
+          readelf -h "${RUNNER_TEMP}/nightfall-dns-observer" | grep -q 'AArch64'
+          if readelf -l "${RUNNER_TEMP}/nightfall-dns-observer" | grep -q 'INTERP'; then
+            echo "Observer archive binary is not static" >&2
+            exit 1
+          fi
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo'
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo'
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'etc/uci-defaults/41_luci-i18n-nightfall-zh-cn'
