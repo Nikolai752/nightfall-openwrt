@@ -55,23 +55,11 @@ END {
   check("192.168.1.180","YouTube")
   check("192.168.1.180","Прочее · Общий IP (CDN)", "203.0.113.52")
 }
-function check(client,want,got) {
-  got=appof("203.0.113.50",client)
+function check(client,want,ip,got) {
+  if (ip=="") ip="203.0.113.50"
+  got=appof(ip,client)
   if (got != want) { printf "FAIL: client %s -> <%s>, expected <%s>\n",client,got,want > "/dev/stderr"; failed++ }
   else printf "OK: client %s -> %s\n",client,got
-}
-' "$TMP/associations" /dev/null
-# A different destination tests that legacy dnsmasq-only global mappings remain a fallback.
-awk -F'|' '
-function mapadd(ip,name,client,key) {
-  if (client!="") { key=client SUBSEP ip; if (!(key in known)) known[key]=name; return }
-  if (!(ip in global)) global[ip]=name
-}
-function appof(ip,client,key) { key=client SUBSEP ip; return (key in known ? known[key] : (ip in global ? global[ip] : "Прочее · Нет DNS-имени")) }
-FNR==NR { mapadd($1,$2,$3); next }
-END {
-  got=appof("203.0.113.52","192.168.1.180")
-  if (got!="Прочее · Общий IP (CDN)") exit 1
 }
 ' "$TMP/associations" /dev/null
 echo "DNS Observer client-scoped accounting tests: all passed."
