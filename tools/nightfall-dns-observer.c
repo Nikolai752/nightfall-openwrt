@@ -33,7 +33,7 @@
 static volatile sig_atomic_t stopping;
 #ifndef DNS_OBSERVER_TEST
 static uint64_t packets_seen, dns_responses, records_added, records_refreshed;
-static uint64_t malformed_packets, cache_evictions;
+static uint64_t cache_evictions;
 #else
 static uint64_t records_added, records_refreshed, cache_evictions;
 #endif
@@ -442,7 +442,6 @@ int main(int argc, char **argv) {
                 packets_seen++;
                 got = parse_frame(buf, (size_t)n, &cache, now);
                 if (got > 0) dns_responses++;
-                else if (got < 0) malformed_packets++;
             } else if (n < 0 && errno != EINTR) perror("recv");
         } else if (pr < 0 && errno != EINTR) { perror("poll"); break; }
         if (now > last_flush) cache_prune(&cache, now);
@@ -453,10 +452,10 @@ int main(int argc, char **argv) {
     }
     now = (uint64_t)time(NULL); cache_prune(&cache, now);
     if (cache_flush(&cache, map_path, now) != 0) perror("final cache flush");
-    fprintf(stderr, "Observer stopped: packets=%llu dns_responses=%llu active_records=%lu added=%llu refreshed=%llu evicted=%llu malformed=%llu\n",
+    fprintf(stderr, "Observer stopped: packets=%llu dns_responses=%llu active_records=%lu added=%llu refreshed=%llu evicted=%llu\n",
         (unsigned long long)packets_seen, (unsigned long long)dns_responses, (unsigned long)cache.count,
         (unsigned long long)records_added, (unsigned long long)records_refreshed,
-        (unsigned long long)cache_evictions, (unsigned long long)malformed_packets);
+        (unsigned long long)cache_evictions);
     close(fd);
     while (cache.head) { struct entry *e = cache.head; cache.head = e->next; free(e); }
     return 0;
