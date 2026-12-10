@@ -48,10 +48,10 @@ cat > "$TMP/observer.map" <<EOF
 EOF
 printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
-grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com|192.168.1.214" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com|192.168.1.214" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 if grep -Fq '203.0.113.23|' "$TMP/observer-apps.map" || grep -Fq '192.0.2.99|' "$TMP/observer-apps.map"; then
   echo "FAIL: expired Observer associations were retained" >&2; cat "$TMP/observer-apps.map" >&2; exit 1
 fi
