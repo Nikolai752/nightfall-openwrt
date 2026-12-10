@@ -23,6 +23,7 @@ mkrel() { # версия [версия_внутри_архива]
 	echo "css $v" > "$s/www/luci-static/nightfall/cascade.css"
 	printf '#!/bin/sh\necho %s\n' "$v" > "$s/usr/libexec/nightfall-config"
 	printf '#!/bin/sh\n' > "$s/etc/init.d/nightfall-collector"
+	printf '#!/bin/sh\necho collector %s\n' "$v" > "$s/usr/libexec/nightfall-collector"
 	echo '{}' > "$s/usr/share/luci/menu.d/luci-theme-nightfall.json"
 	mkdir -p "$s/usr/share/ucode/luci/template/themes" "$s/www/luci-static"
 	mkdir -p "$s/usr/lib/lua/luci/i18n" "$s/etc/uci-defaults"
@@ -134,6 +135,15 @@ if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя 
 else
   fail "пост-установочная проверка не восстановила старую версию: $out"
 fi
+
+echo "== защита от пустых/повреждённых скриптов =="
+R=$T/r13; run "$R" --version v1.0.0 >/dev/null
+mkdir -p "$T/empty-script/usr/libexec" "$T/empty-script/www/luci-static/nightfall"
+cp "$T/stage.2.0.0/www/luci-static/nightfall/version.json" "$T/empty-script/www/luci-static/nightfall/version.json"
+: > "$T/empty-script/usr/libexec/nightfall-collector"
+tar -czf "$T/empty-script.tar.gz" -C "$T/empty-script" .
+out=$(run "$R" --file "$T/empty-script.tar.gz" 2>&1 || true)
+[ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "пустой обязательный скрипт" && pass "пустой скрипт отклонён до установки" || fail "пустой скрипт не отклонён: $out"
 
 echo "== защита от битых релизов =="
 R=$T/r4; run "$R" --version v1.0.0 >/dev/null
