@@ -22,6 +22,24 @@ Nov 18 19:11:03 dnsmasq[1]: query[A] videostun17.okcdn.ru from 127.0.0.1
 Nov 18 19:11:03 dnsmasq[1]: reply videostun17.okcdn.ru is 203.0.113.15
 Nov 18 19:11:04 dnsmasq[1]: query[A] call123-abc.vkuser.net from 127.0.0.1
 Nov 18 19:11:04 dnsmasq[1]: reply call123-abc.vkuser.net is 203.0.113.16
+Nov 18 19:11:05 dnsmasq[1]: query[A] api-vs.push-apple.com.akadns.net from 127.0.0.1
+Nov 18 19:11:05 dnsmasq[1]: reply api-vs.push-apple.com.akadns.net is 203.0.113.17
+Nov 18 19:11:06 dnsmasq[1]: query[A] usbos2.icloud-content.com from 127.0.0.1
+Nov 18 19:11:06 dnsmasq[1]: reply usbos2.icloud-content.com is 203.0.113.18
+Nov 18 19:11:07 dnsmasq[1]: query[A] login.microsoftonline.com from 127.0.0.1
+Nov 18 19:11:07 dnsmasq[1]: reply login.microsoftonline.com is 203.0.113.19
+Nov 18 19:11:08 dnsmasq[1]: query[A] res.cdn.office.net from 127.0.0.1
+Nov 18 19:11:08 dnsmasq[1]: reply res.cdn.office.net is 203.0.113.20
+Nov 18 19:11:09 dnsmasq[1]: query[A] aloha46.viber.com from 127.0.0.1
+Nov 18 19:11:09 dnsmasq[1]: reply aloha46.viber.com is 203.0.113.21
+Nov 18 19:11:10 dnsmasq[1]: query[A] us.appbackupapi.micloud.xiaomi.net from 127.0.0.1
+Nov 18 19:11:10 dnsmasq[1]: reply us.appbackupapi.micloud.xiaomi.net is 203.0.113.22
+Nov 18 19:11:11 dnsmasq[1]: query[A] grs.dbankcloud.com from 127.0.0.1
+Nov 18 19:11:11 dnsmasq[1]: reply grs.dbankcloud.com is 203.0.113.23
+Nov 18 19:11:12 dnsmasq[1]: query[A] widget-ru.tiktokv.com.ttdns2.com from 127.0.0.1
+Nov 18 19:11:12 dnsmasq[1]: reply widget-ru.tiktokv.com.ttdns2.com is 203.0.113.24
+Nov 18 19:11:13 dnsmasq[1]: query[A] api.apple-cloudkit.com from 127.0.0.1
+Nov 18 19:11:13 dnsmasq[1]: reply api.apple-cloudkit.com is 203.0.113.25
 LOG
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/map" "$NOW" < "$TMP/dns.log"
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
@@ -38,4 +56,12 @@ has "203.0.113.12|YouTube|$NOW|video.youtube.com"
 has "203.0.113.14|MAX|$NOW|calls.okcdn.ru"
 has "203.0.113.15|MAX|$NOW|videostun17.okcdn.ru"
 has "203.0.113.16|MAX|$NOW|call123-abc.vkuser.net"
+has "203.0.113.17|Apple|$NOW|api-vs.push-apple.com.akadns.net"
+has "203.0.113.18|Apple|$NOW|usbos2.icloud-content.com"
+has "203.0.113.19|Microsoft|$NOW|login.microsoftonline.com"
+has "203.0.113.20|Microsoft|$NOW|res.cdn.office.net"
+has "203.0.113.21|Viber|$NOW|aloha46.viber.com"
+has "203.0.113.22|Xiaomi|$NOW|us.appbackupapi.micloud.xiaomi.net"
+has "203.0.113.23|Huawei|$NOW|grs.dbankcloud.com"
+has "203.0.113.25|Apple|$NOW|api.apple-cloudkit.com"
 echo "DNS application map tests: all passed."
