@@ -10,7 +10,7 @@ const bytesEnd = source.indexOf('\n}', bytesStart) + 2;
 const start = source.indexOf('const APP_TRAFFIC_CATEGORIES =');
 const end = source.indexOf('\n/* ---------- widgets ---------- */', start);
 if (normStart < 0 || normEnd <= normStart || bytesStart < 0 || bytesEnd <= bytesStart || start < 0 || end < 0) throw new Error('application traffic classifier not found');
-const api = vm.runInNewContext(source.slice(normStart, normEnd) + '\n' + source.slice(bytesStart, bytesEnd) + '\n' + source.slice(start, end) + '\n;({ normalizeMonitorIp, trafficBytes, monitorDeviceOwnsHistoricalRow, appTrafficCategory, appTrafficDisplayName, sumMonitorAppTraffic, sumMonitorDeviceApps, sumMonitorAppDeviceTraffic, monitorBuildIpMacMap, sumMonitorDeviceDailyTraffic });', { _: msgid => msgid });
+const api = vm.runInNewContext(source.slice(normStart, normEnd) + '\n' + source.slice(bytesStart, bytesEnd) + '\n' + source.slice(start, end) + '\n;({ normalizeMonitorIp, trafficBytes, monitorDeviceOwnsHistoricalRow, appTrafficCategory, appTrafficDisplayName, sumMonitorAppTraffic, sumMonitorDeviceApps, sumMonitorAppDeviceTraffic, monitorBuildIpMacMap, sumMonitorDeviceDailyTraffic, sumMonitorDestinationTraffic });', { _: msgid => msgid });
 const check = (ok, message) => { if (!ok) throw new Error('FAIL: ' + message); };
 const data = {
   today: '20261118',
@@ -77,6 +77,21 @@ const weeklyDevices = api.sumMonitorAppDeviceTraffic({
 }, { has: () => false });
 check(weeklyDevices.length === 1 && weeklyDevices[0].mac === 'AA:BB:CC:DD:EE:FF', 'weekly app traffic groups all addresses by a unique MAC');
 check(weeklyDevices[0].total === 11000, 'weekly totals sum the actual byte columns, not the route label');
+const destinations = api.sumMonitorDestinationTraffic({
+  today: '20261210',
+  ipday: [
+    ['192.0.2.10', '203.0.113.10', 'VPN', 1000, 100],
+    ['192.0.2.11', '203.0.113.10', 'Direct', 500, 50],
+    ['192.0.2.10', '203.0.113.11', 'Unknown', 300, 30]
+  ],
+  iphist: [
+    ['20261209', '192.0.2.10', '203.0.113.10', 'VPN', 2000, 200],
+    ['20261201', '192.0.2.10', '203.0.113.12', 'VPN', 9000, 900]
+  ]
+}, 7, ['192.0.2.10']);
+check(destinations.length === 2, 'destination ledger filters by selected device and period');
+check(destinations[0].ip === '203.0.113.10' && destinations[0].route === 'VPN' && destinations[0].total === 3300, 'same destination and route aggregate current and historical byte counters');
+check(destinations[1].ip === '203.0.113.11' && destinations[1].route === 'Unknown' && destinations[1].total === 330, 'unknown route remains separate in destination detail');
 const dailyDevices = api.sumMonitorDeviceDailyTraffic([
   ['192.0.2.10', 1000, 100],
   ['2001:db8::10', 2000, 300],
