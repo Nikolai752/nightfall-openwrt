@@ -14,6 +14,15 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
 	[ -d "$pkg/ucode" ]  && { mkdir -p "$STAGE/usr/share/ucode/luci"; cp -a "$pkg/ucode/." "$STAGE/usr/share/ucode/luci/"; }
 done
 
+# The universal root archive may carry the optional static AArch64 Observer binary.
+# Non-AArch64 routers keep working: collector init checks the runtime architecture.
+if [ -n "${DNS_OBSERVER_BIN:-}" ]; then
+	[ -s "$DNS_OBSERVER_BIN" ] || { echo "ОШИБКА: DNS_OBSERVER_BIN не найден или пуст." >&2; exit 1; }
+	mkdir -p "$STAGE/usr/sbin"
+	cp "$DNS_OBSERVER_BIN" "$STAGE/usr/sbin/nightfall-dns-observer"
+	chmod 755 "$STAGE/usr/sbin/nightfall-dns-observer"
+fi
+
 # В исходном дереве уже есть семь штатных symlink. cp -a переносит их в staging,
 # поэтому нельзя повторно вызывать ln -s поверх этих путей. Если ссылки отсутствуют
 # (например, после нестандартной выгрузки исходников), создаём их; чужие пути не затираем.
