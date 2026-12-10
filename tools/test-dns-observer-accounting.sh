@@ -54,6 +54,7 @@ END {
   check("192.168.1.132","Прочее · Общий IP (CDN)")
   check("192.168.1.180","YouTube")
   check("192.168.1.180","Прочее · Общий IP (CDN)", "203.0.113.52")
+  if (failed) exit 1
 }
 function check(client,want,ip,got) {
   if (ip=="") ip="203.0.113.50"
