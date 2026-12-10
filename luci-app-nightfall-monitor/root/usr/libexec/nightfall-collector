@@ -411,9 +411,9 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < dayf) > 0) { split(l, a, " "); dd[a[1]] = a[2] + 0; du[a[1]] = a[3] + 0 }
 		close(dayf)
 		if (apps == 1) {
-			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2]) }
+			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2], "") }
 			close(mapf)
-			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts) mapadd(a[1], a[2]) }
+			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
 			mapfinish()
 			close(mapf)
 			ld(urules); ld(rules)
@@ -450,22 +450,36 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		return "Unknown"
 	}
 	# One public IP can serve several unrelated apps (CDN/anycast). Never let the last DNS answer win.
-	function mapadd(ip, name,   old) {
+	function mapadd(ip, name, client, key) {
 		if (ip == "" || name == "") return
+		# Observer mappings are scoped to the LAN client that made the DNS query.
+		# dnsmasq mappings have no client identity and remain a global fallback.
+		if (client != "") {
+			key = client SUBSEP ip
+			if (name !~ /^Прочее( ·|$)/) {
+				if (!(key in cam_known)) cam_known[key] = name
+				else if (cam_known[key] != name) cam_conflict[key] = 1
+			} else if (!(key in cam_fallback)) cam_fallback[key] = name
+			else if (cam_fallback[key] != name) cam_fallback_conflict[key] = 1
+			return
+		}
 		if (name !~ /^Прочее( ·|$)/) {
 			if (!(ip in am_known)) am_known[ip] = name
 			else if (am_known[ip] != name) am_conflict[ip] = 1
-		}
-		else if (!(ip in am_fallback)) am_fallback[ip] = name
+		} else if (!(ip in am_fallback)) am_fallback[ip] = name
 		else if (am_fallback[ip] != name) am_fallback_conflict[ip] = 1
 	}
-	function mapfinish(   ip) {
-		# Several known services on one address usually mean shared CDN/anycast.
-		# Keep the conflict visible instead of attributing bytes to whichever DNS reply arrived last.
+	function mapfinish(   ip, key) {
+		# Conflicts are evaluated within each client/IP pair. Different clients may
+		# legitimately resolve the same CDN address for different applications.
 		for (ip in am_known) am[ip] = (ip in am_conflict ? "Прочее · Общий IP (CDN)" : am_known[ip])
 		for (ip in am_fallback) if (!(ip in am)) am[ip] = (ip in am_fallback_conflict ? "Прочее · Несколько доменов" : am_fallback[ip])
+		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
+		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip,   i) {
+	function appof(ip, client, key, i) {
+		key = client SUBSEP ip
+		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1) return pfa[i]
 		# No recent DNS answer was observed for this destination. This does not prove
@@ -506,7 +520,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			sk = src " " sp3[key] " " (sdp[key] == "" ? "-" : sdp[key]); sv_d[sk] += dr_; sv_u[sk] += do_
 			if (!islan(dst) && !isrouter(dst)) {
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
-				if (apps == 1) { ak = src "|" appof(tolower(dst)) "|" route; adl[ak] += dr_; aul[ak] += do_ }
+				if (apps == 1) { ak = src "|" appof(tolower(dst), src) "|" route; adl[ak] += dr_; aul[ak] += do_ }
 			}
 		}
 	}
