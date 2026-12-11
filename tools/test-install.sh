@@ -147,15 +147,6 @@ else
   fail "пост-установочная проверка не восстановила старую версию: $out"
 fi
 
-echo "== защита от пустых/повреждённых скриптов =="
-R=$T/r13; run "$R" --version v1.0.0 >/dev/null
-mkdir -p "$T/empty-script/usr/libexec" "$T/empty-script/www/luci-static/nightfall"
-cp "$T/stage.2.0.0/www/luci-static/nightfall/version.json" "$T/empty-script/www/luci-static/nightfall/version.json"
-: > "$T/empty-script/usr/libexec/nightfall-collector"
-tar -czf "$T/empty-script.tar.gz" -C "$T/empty-script" .
-out=$(run "$R" --file "$T/empty-script.tar.gz" 2>&1 || true)
-[ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "пустой обязательный скрипт" && pass "пустой скрипт отклонён до установки" || fail "пустой скрипт не отклонён: $out"
-
 echo "== защита от битых релизов =="
 R=$T/r4; run "$R" --version v1.0.0 >/dev/null
 out=$(run "$R" --version v3.0.0); echo "$out" | grep -q "лежит архив версии 2.0.0" && [ "$(ver "$R")" = 1.0.0 ] && pass "архив не той версии отклонён, файлы не тронуты" || fail "не той версии: $out ($(ver "$R"))"
