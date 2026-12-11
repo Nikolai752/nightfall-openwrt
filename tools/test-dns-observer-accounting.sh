@@ -24,7 +24,7 @@ extract_function() {
 	' "$COLLECTOR" >> "$TMP/functions.awk"
 }
 : > "$TMP/functions.awk"
-for fn in hexdec normip devicekey mapadd mapfinish appof; do extract_function "$fn"; done
+for fn in pad4 hexdec normip devicekey mapadd mapfinish appof; do extract_function "$fn"; done
 cat >> "$TMP/functions.awk" <<'AWK'
 function check(ip, client, want, got) {
   got = appof(ip, client)
