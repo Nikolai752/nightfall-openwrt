@@ -89,13 +89,33 @@ function normip(s, a,b,halves,left,right,n,nl,nr,z,i,out,g) {
   return out
 }
 function ipv4(ip) { return ip !~ /:/ }
+function hexnum(s, i, v, p) {
+  v=0
+  for(i=1;i<=length(s);i++) {
+    p=index("0123456789abcdef",tolower(substr(s,i,1)))
+    if(p==0) return -1
+    v=v*16+p-1
+  }
+  return v
+}
+# Recover an endpoint MAC only from an IPv6 link-local EUI-64 IID.
+# The universal/local bit is inverted as specified for modified EUI-64.
+function eui64mac(ip, g, n, first) {
+  if(substr(ip,1,5)!="fe80:") return ""
+  n=split(ip,g,":")
+  if(n!=8 || substr(g[6],3,2)!="ff" || substr(g[7],1,2)!="fe") return ""
+  first=hexnum(substr(g[5],1,2))
+  if(first<0) return ""
+  first=(int(first/2)%2 ? first-2 : first+2)
+  return sprintf("%02X:%s:%s:%s:%s:%s",first,substr(g[5],3,2),substr(g[6],1,2),substr(g[7],3,2),substr(g[8],1,2),substr(g[8],3,2))
+}
 BEGIN {
   now=now+0
   while((getline l < leases)>0) {
     n=split(l,a,/ +/)
     if(n<3 || a[1]!~/^[0-9]+$/ || (a[1]+0!=0 && a[1]+0<=now) || !validmac(a[2])) continue
     ip=normip(a[3]); if(ip=="") continue
-    m=toupper(a[2]); lease_pair[ip SUBSEP m]=1; lease_seen[ip]=1
+    m=toupper(a[2]); lease_pair[ip SUBSEP m]=1; lease_seen[ip]=1; lease_mac_seen[m]=1
   }
   close(leases)
   for(k in lease_pair) { split(k,a,SUBSEP); lease_count[a[1]]++; lease_mac[a[1]]=a[2] }
@@ -106,11 +126,24 @@ BEGIN {
     for(i=2;i<n;i++) if(a[i]=="lladdr") { m=toupper(a[i+1]); break }
     if(ip=="" || !validmac(m)) continue
     neighbour_pair[ip SUBSEP m]=1
-    if(ipv4(ip)) neighbour_v4[m SUBSEP ip]=1
+    if(ipv4(ip)) {
+      neighbour_v4[m SUBSEP ip]=1
+    } else {
+      # A link-local EUI-64 that reconstructs a live DHCP MAC while the
+      # neighbour table reports a different L2 MAC is strong proxy evidence.
+      # Keep the recovered endpoint identity for this link-local address,
+      # and exclude the shared next-hop MAC from fallback attribution.
+      eui_mac=eui64mac(ip)
+      if(eui_mac!="" && eui_mac in lease_mac_seen) {
+        if(m!=eui_mac) proxy_mac[m]=1
+        eui64_pair[ip SUBSEP eui_mac]=1
+      }
+    }
   }
   close(neigh)
   for(k in neighbour_v4) { split(k,a,SUBSEP); proxy_count[a[1]]++ }
   for(m in proxy_count) if(proxy_count[m]>1) proxy_mac[m]=1
+  for(k in eui64_pair) { split(k,a,SUBSEP); eui64_count[a[1]]++; eui64_mac[a[1]]=a[2] }
 
   while((getline l < hints)>0) {
     n=split(l,a,"|"); if(n<2 || !validmac(a[1])) continue
@@ -125,6 +158,9 @@ BEGIN {
   for(ip in lease_count) if(lease_count[ip]==1) resolved[ip]=lease_mac[ip]
   # Host hints can link privacy IPv6 addresses to a DHCP-owned endpoint MAC.
   for(ip in hint_count) if(!(ip in lease_seen) && hint_count[ip]==1) resolved[ip]=hint_mac[ip]
+  # EUI-64 link-local identity is usable only when it matches a live DHCP MAC.
+  # Do not override a lease or any host-hint association (especially conflicts).
+  for(ip in eui64_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in hint_count) && eui64_count[ip]==1) resolved[ip]=eui64_mac[ip]
 
   # Last-resort neighbour mapping is accepted only when the MAC is not a shared
   # IPv4 next-hop and the address has exactly one observed MAC.
