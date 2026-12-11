@@ -18,29 +18,44 @@ NEIGH="$TMP/neigh"
 
 if [ -n "$HINTS_SOURCE" ]; then
 	[ -r "$HINTS_SOURCE" ] && cat "$HINTS_SOURCE" > "$HINTS"
-elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
-	# jshn expands optional internal variables through eval. Run it in an
-	# isolated subshell without nounset; DHCP resolution remains set -eu.
+elif command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
+	# Read Host Hints without sourcing jshn.sh: jshn's dynamic eval state is
+	# incompatible with the resolver's set -eu on some OpenWrt builds.
 	hints_json=$(ubus call luci-rpc getHostHints 2>/dev/null || :)
 	if [ -n "$hints_json" ]; then
-		(
-			set +e
-			set +u
-			# jshn stores optional values in dynamically scoped shell variables.
-			. "$JSHN"
-			json_load "$hints_json" || exit 0
-			json_get_keys hint_macs || exit 0
-			for hint_key in $hint_macs; do
-				json_load "$hints_json" || continue
-				json_select "$hint_key" || continue
-				json_get_values hint_ipv4 ipaddrs || hint_ipv4=
-				json_get_values hint_ipv6 ip6addrs || hint_ipv6=
-				hint_mac=$(printf '%s' "$hint_key" | tr '_' ':')
-				for hint_ip in $hint_ipv4 $hint_ipv6; do
-					[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip"
-				done
-			done
-		) > "$HINTS"
+		printf '%s\n' "$hints_json" > "$TMP/host-hints.json"
+		jsonfilter -e '@' < "$TMP/host-hints.json" 2>/dev/null |
+		awk '
+		function emit() {
+			if (mac != "") {
+				for (i=1; i<=n4; i++) print mac "|" v4[i]
+				for (i=1; i<=n6; i++) print mac "|" v6[i]
+			}
+		}
+		function unescape(s) {
+			gsub(/\\\\u003a/, ":", s)
+			return s
+		}
+		{
+			line=$0
+			if (match(line, /^"[^"]+": \\{/)) {
+				emit()
+				mac=substr(line, 2, index(line, "\\":")-2)
+				gsub(/_/, ":", mac)
+				n4=0; n6=0
+				section=""
+				next
+			}
+			if (line ~ /"ipaddrs": \\[/) { section="v4"; next }
+			if (line ~ /"ip6addrs": \\[/) { section="v6"; next }
+			if (line ~ /\\]/) { section=""; next }
+			if (section != "" && match(line, /"[^"]+"/)) {
+				value=substr(line, RSTART+1, RLENGTH-2)
+				if (section=="v4") v4[++n4]=value
+				else v6[++n6]=value
+			}
+		}
+		END { emit() }' > "$HINTS"
 		chmod 600 "$HINTS"
 	fi
 fi
