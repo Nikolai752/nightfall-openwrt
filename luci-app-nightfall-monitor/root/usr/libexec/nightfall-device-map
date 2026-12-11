@@ -19,20 +19,16 @@ NEIGH="$TMP/neigh"
 if [ -n "$HINTS_SOURCE" ]; then
 	[ -r "$HINTS_SOURCE" ] && cat "$HINTS_SOURCE" > "$HINTS"
 elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
-	# jshn expands optional internal variables through eval. Source and invoke
-	# the library in an isolated subshell without nounset; failures must not
-	# terminate the authoritative DHCP resolver.
+	# jshn expands optional internal variables through eval. Run it in an
+	# isolated subshell without nounset; DHCP resolution remains set -eu.
 	hints_json=$(ubus call luci-rpc getHostHints 2>/dev/null || :)
 	if [ -n "$hints_json" ]; then
-		hints_file="$TMP/host-hints.json"
-		printf '%s\n' "$hints_json" > "$hints_file"
 		(
 			set +u
 			. "$JSHN"
 			json_load "$hints_json" || exit 0
 			json_get_keys hint_macs || exit 0
 			for hint_key in $hint_macs; do
-				# Keep underscore-form key for jshn selection, normalize only for output.
 				json_load "$hints_json" || continue
 				json_select "$hint_key" || continue
 				json_get_values hint_ipv4 ipaddrs || hint_ipv4=
@@ -44,26 +40,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			done
 		) > "$HINTS"
 	fi
-	:
-		json_get_keys hint_macs
-		for hint_key in $hint_macs; do
-			# jshn object keys encode MAC separators as underscores
-			# (for example 04_7C_16_17_AB_EA). Keep that raw key for
-			# json_select, then normalize it for the resolver's MAC parser.
-			json_load "$hints_json" 2>/dev/null || continue
-			if json_select "$hint_key" 2>/dev/null; then
-				json_get_values hint_ipv4 ipaddrs 2>/dev/null || hint_ipv4=
-				json_get_values hint_ipv6 ip6addrs 2>/dev/null || hint_ipv6=
-				hint_mac=$(printf '%s' "$hint_key" | tr '_' ':')
-				for hint_ip in $hint_ipv4 $hint_ipv6; do
-					[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip" >> "$HINTS"
-				done
-			fi
-		done
-	fi
-	set -eu
 fi
-
 if [ -n "$NEIGH_SOURCE" ] && [ -r "$NEIGH_SOURCE" ]; then
 	cat "$NEIGH_SOURCE" > "$NEIGH"
 else
