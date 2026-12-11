@@ -8,11 +8,23 @@ grep -Fq 'devicekey(client) SUBSEP ip' "$COLLECTOR" || { echo "FAIL: collector d
 grep -Fq 'appof(tolower(dst), src)' "$COLLECTOR" || { echo "FAIL: collector does not classify by destination and source client" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-# Extract the exact production normalization and app-classification functions.
-sed -n '/function hexdec(s/,/function bitand(a/ { /function bitand(a/d; p; }' "$COLLECTOR" > "$TMP/functions.awk"
-sed -n '/function mapadd(ip/,/^[[:space:]]}/p' "$COLLECTOR" >> "$TMP/functions.awk"
-sed -n '/function mapfinish(/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
-sed -n '/function appof(ip/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
+# Extract complete production functions with brace counting, avoiding copies of classifier logic.
+extract_function() {
+	awk -v name="$1" '
+		index($0, "function " name "(") { active=1 }
+		active {
+			print
+			for (i=1; i<=length($0); i++) {
+				c=substr($0,i,1)
+				if (c=="{") depth++
+				else if (c=="}") depth--
+			}
+			if (active && depth==0) exit
+		}
+	' "$COLLECTOR" >> "$TMP/functions.awk"
+}
+: > "$TMP/functions.awk"
+for fn in hexdec normip devicekey mapadd mapfinish appof; do extract_function "$fn"; done
 cat >> "$TMP/functions.awk" <<'AWK'
 function check(ip, client, want, got) {
   got = appof(ip, client)
