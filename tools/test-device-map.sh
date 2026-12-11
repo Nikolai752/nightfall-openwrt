@@ -100,3 +100,16 @@ NEIGH
 run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
+
+# Collector must create its temp file under umask 077 before redirection,
+# and a failed refresh must not truncate the last known-good device map.
+COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
+grep -Fq 'umask 077' "$COLLECTOR" || fail 'collector does not restrict device-map temp permissions'
+grep -Fq ': > "$DEVICE_MAP.tmp"' "$COLLECTOR" || fail 'collector does not create the temp map under the restrictive umask'
+grep -Fq 'chmod 600 "$DEVICE_MAP.tmp"' "$COLLECTOR" || fail 'collector does not enforce mode 0600 before publishing the map'
+grep -Fq 'if [ ! -f "$DEVICE_MAP" ]; then' "$COLLECTOR" || fail 'collector may erase the last known-good map after a failed refresh'
+if grep -Fq ': > "$DEVICE_MAP"' "$COLLECTOR"; then
+  # The only allowed empty-map creation is guarded by the missing-file check.
+  grep -Fq '(umask 077; : > "$DEVICE_MAP")' "$COLLECTOR" || fail 'collector creates an unprotected empty map'
+fi
+pass 'collector preserves the last good map and creates private temporary files'
