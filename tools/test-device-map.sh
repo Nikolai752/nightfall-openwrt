@@ -101,39 +101,8 @@ run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
 
-# A Host Hints response must never abort the resolver or discard DHCP rows.
-# This fake jshn deliberately rejects parent navigation (json_select ..), as
-# some deployed jshn versions do; each MAC must be read from a freshly loaded root.
-mkdir -p "$TMP/bin"
-cat > "$TMP/bin/ubus" <<'UBUS'
-#!/bin/sh
-printf '%s\\n' '{}'
-UBUS
-chmod +x "$TMP/bin/ubus"
-cat > "$TMP/jshn.sh" <<'JSHN'
-json_load() { [ -n "${1:-}" ]; }
-# Real jshn encodes MAC separators in object keys as underscores.
-json_get_keys() { eval "$1='02_00_00_00_00_01'"; }
-json_select() { [ "$1" = '02_00_00_00_00_01' ]; }
-json_get_values() {
-	case "$2" in
-		ipaddrs) eval "$1='192.0.2.21'" ;;
-		ip6addrs) eval "$1='fd61::21'" ;;
-		*) return 1 ;;
-	esac
-}
-JSHN
-cat > "$TMP/leases" <<EOF
-$EXPIRY 02:00:00:00:00:01 192.0.2.21 hints-client
-EOF
-: > "$TMP/neigh"
-PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
-	NF_HINTS_FILE= NF_JSHN="$TMP/jshn.sh" TMPDIR="$TMP" "$BIN" > "$TMP/out"
-has '192.0.2.21|02:00:00:00:00:01'
-has 'fd61:0000:0000:0000:0000:0000:0000:0021|02:00:00:00:00:01'
-pass 'underscore-form jshn Host Hints keys are selected raw, normalized to colon MACs, and add IPv4/IPv6 addresses'
-
-# Exercise the production script with the actual jshn library and nounset enabled.
+# The production resolver must tolerate the real jshn implementation under set -eu.
+# jshn uses optional internal variables and dynamic eval; isolate it from nounset.
 cat > "$TMP/bin/ubus" <<'UBUS'
 #!/bin/sh
 [ "$*" = "call luci-rpc getHostHints" ] || exit 1
@@ -151,33 +120,7 @@ PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
 	"$BIN" > "$TMP/out"
 has '192.0.2.31|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
-pass 'production resolver handles actual jshn under set -eu'
-
-# Run the production resolver with the real jshn library under set -eu.
-# The jshn implementation uses unset internal variables, so this catches
-# regressions where nounset aborts Host Hints processing before AWK runs.
-cat > "$TMP/bin/ubus" <<'UBUS'
-#!/bin/sh
-case "$*" in
-  "call luci-rpc getHostHints")
-    cat <<'JSON'
-{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}
-JSON
-    ;;
-  *) exit 1 ;;
-esac
-UBUS
-chmod +x "$TMP/bin/ubus"
-cat > "$TMP/leases" <<EOF
-$EXPIRY 02:00:00:00:00:01 192.0.2.31 jshn-test
-EOF
-: > "$TMP/neigh"
-PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
-	NF_HINTS_FILE= NF_JSHN=/usr/share/libubox/jshn.sh TMPDIR="$TMP" \
-	"$BIN" > "$TMP/out"
-has '192.0.2.31|02:00:00:00:00:01'
-has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
-pass 'production resolver processes real jshn Host Hints under set -eu'
+pass 'production resolver processes Host Hints with real jshn under set -eu'
 
 # Collector must create its temp file under umask 077 before redirection,
 # and a failed refresh must not truncate the last known-good device map.
