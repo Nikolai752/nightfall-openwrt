@@ -73,7 +73,7 @@ static int dns_name(const uint8_t *m, size_t n, size_t *off, char out[DNS_NAME_L
             /* The map is pipe/newline-delimited: accept hostname-safe ASCII only. */
             if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
                   ch == '-' || ch == '_')) return -1;
-            if (ch == '-' && (i == 0 || i == c - 1)) return -1;
+            if (ch == '-' && (i == 0 || i + 1U == (unsigned)c)) return -1;
             out[used++] = (char)ch;
         }
     }
