@@ -19,6 +19,9 @@ NEIGH="$TMP/neigh"
 if [ -n "$HINTS_SOURCE" ]; then
 	[ -r "$HINTS_SOURCE" ] && cat "$HINTS_SOURCE" > "$HINTS"
 elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
+	# jshn expands unset internal variables via eval and is not nounset-safe.
+	# Isolate this legacy library from set -u; the resolver remains strict.
+	set +u
 	. "$JSHN"
 	hints_json=$(ubus call luci-rpc getHostHints 2>/dev/null || :)
 	if [ -n "$hints_json" ] && json_load "$hints_json" 2>/dev/null; then
@@ -38,6 +41,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			fi
 		done
 	fi
+	set -u
 fi
 
 if [ -n "$NEIGH_SOURCE" ] && [ -r "$NEIGH_SOURCE" ]; then
