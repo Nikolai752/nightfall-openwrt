@@ -32,7 +32,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 				json_get_values hint_ipv4 ipaddrs 2>/dev/null || hint_ipv4=
 				json_get_values hint_ipv6 ip6addrs 2>/dev/null || hint_ipv6=
 				for hint_ip in $hint_ipv4 $hint_ipv6; do
-					[ -n "$hint_ip" ] && printf '%s|%s\\n' "$hint_mac" "$hint_ip" >> "$HINTS"
+					[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip" >> "$HINTS"
 				done
 			fi
 		done
