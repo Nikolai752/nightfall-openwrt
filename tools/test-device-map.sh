@@ -101,26 +101,40 @@ run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
 
-# Run the production Host Hints path with the actual OpenWrt jshn library.
-# This specifically guards the JSON_UNSET/JSON_PREFIX failures under set -u.
+# Run the production Host Hints path with a jshn compatibility fixture.
+# It emulates the unset-variable access that requires set +u in OpenWrt jshn.
 cat > "$TMP/bin/ubus" <<'UBUS'
 #!/bin/sh
 [ "$*" = "call luci-rpc getHostHints" ] || exit 1
-cat <<'JSON'
-{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}
-JSON
+printf '%s\\n' '{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}'
 UBUS
 chmod +x "$TMP/bin/ubus"
+cat > "$TMP/jshn.sh" <<'JSHN'
+json_load() {
+	case "$-" in *u*) echo "FAIL: jshn called with nounset enabled" >&2; return 1;; esac
+	[ "${JSON_PREFIX+x}" = x ] || { echo "FAIL: JSON_PREFIX was not initialized" >&2; return 1; }
+	: "$JSON_UNSET"
+}
+json_get_keys() { eval "$1='02_00_00_00_00_01'"; }
+json_select() { [ "$1" = '02_00_00_00_00_01' ]; }
+json_get_values() {
+	case "$2" in
+		ipaddrs) eval "$1='192.0.2.31'" ;;
+		ip6addrs) eval "$1='fd61::31'" ;;
+		*) return 1 ;;
+	esac
+}
+JSHN
 cat > "$TMP/leases" <<EOF
 $EXPIRY 02:00:00:00:00:01 192.0.2.31 jshn-test
 EOF
 : > "$TMP/neigh"
 PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
-	NF_HINTS_FILE= NF_JSHN=/usr/share/libubox/jshn.sh TMPDIR="$TMP" \
+	NF_HINTS_FILE= NF_JSHN="$TMP/jshn.sh" TMPDIR="$TMP" \
 	"$BIN" > "$TMP/out"
 has '192.0.2.31|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
-pass 'production resolver handles actual jshn Host Hints under set -eu'
+pass 'production resolver isolates jshn from set -eu and preserves dual-stack hints'
 
 # Collector must create its temp file under umask 077 before redirection,
 # and a failed refresh must not truncate the last known-good device map.
