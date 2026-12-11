@@ -273,11 +273,21 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# intentionally not used: a repeater may proxy the MAC of several downstream clients.
 	if [ "$APPS" = 1 ]; then
 		mkdir -p "$DIR"
-		if [ -x "$DEVICE_MAP_BIN" ] && (umask 077; NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null); then
+		# Create the temporary map only after applying umask: shell redirections
+		# are opened before a subshell starts. Keep the last known-good map if a
+		# refresh fails; an empty/partial replacement must never erase valid data.
+		if [ -x "$DEVICE_MAP_BIN" ] && (
+			umask 077
+			: > "$DEVICE_MAP.tmp"
+			NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
+		); then
+			chmod 600 "$DEVICE_MAP.tmp"
 			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
 		else
 			rm -f "$DEVICE_MAP.tmp"
-			: > "$DEVICE_MAP"
+			if [ ! -f "$DEVICE_MAP" ]; then
+				(umask 077; : > "$DEVICE_MAP")
+			fi
 		fi
 	fi
 	today=$(date +%Y%m%d)
