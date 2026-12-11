@@ -133,6 +133,32 @@ has '192.0.2.21|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0021|02:00:00:00:00:01'
 pass 'underscore-form jshn Host Hints keys are selected raw, normalized to colon MACs, and add IPv4/IPv6 addresses'
 
+# Run the production resolver with the real jshn library under set -eu.
+# The jshn implementation uses unset internal variables, so this catches
+# regressions where nounset aborts Host Hints processing before AWK runs.
+cat > "$TMP/bin/ubus" <<'UBUS'
+#!/bin/sh
+case "$*" in
+  "call luci-rpc getHostHints")
+    cat <<'JSON'
+{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}
+JSON
+    ;;
+  *) exit 1 ;;
+esac
+UBUS
+chmod +x "$TMP/bin/ubus"
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:00:00:00:00:01 192.0.2.31 jshn-test
+EOF
+: > "$TMP/neigh"
+PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
+	NF_HINTS_FILE= NF_JSHN=/usr/share/libubox/jshn.sh TMPDIR="$TMP" \
+	"$BIN" > "$TMP/out"
+has '192.0.2.31|02:00:00:00:00:01'
+has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
+pass 'production resolver processes real jshn Host Hints under set -eu'
+
 # Collector must create its temp file under umask 077 before redirection,
 # and a failed refresh must not truncate the last known-good device map.
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
