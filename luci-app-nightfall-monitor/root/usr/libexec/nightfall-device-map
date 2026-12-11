@@ -24,7 +24,6 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 	hints_json=$(ubus call luci-rpc getHostHints 2>/dev/null || :)
 	if [ -n "$hints_json" ]; then
 		(
-			set +e
 			set +u
 			: "${JSON_PREFIX:=}"
 			. "$JSHN"
