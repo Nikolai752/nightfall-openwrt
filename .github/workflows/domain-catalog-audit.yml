@@ -1,0 +1,27 @@
+name: Domain catalog audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'research/domain-catalog-audit/**'
+      - '.github/workflows/domain-catalog-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Parser tests
+        run: python -m unittest discover -s research/domain-catalog-audit/tests -v
+      - name: Flatten upstream sources
+        run: python research/domain-catalog-audit/build_catalog.py --sources research/domain-catalog-audit/data/sources.json --out audit-output
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightfall-domain-catalog-audit
+          path: audit-output/
+          retention-days: 30
