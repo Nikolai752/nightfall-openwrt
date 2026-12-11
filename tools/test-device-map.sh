@@ -59,9 +59,12 @@ cat > "$TMP/hints" <<'HINTS'
 02:00:00:00:00:01|fd61::100
 02:00:00:00:00:02|fd61:0:0:0:0:0:0:100
 HINTS
+cat > "$TMP/neigh" <<'NEIGH'
+fd61::100 dev br-lan lladdr 02:00:00:00:00:03 REACHABLE
+NEIGH
 run_map
-[ ! -s "$TMP/out" ] || fail 'ambiguous host-hint IP was assigned to a MAC'
-pass 'ambiguous host-hint IPv6 identity stays unresolved'
+[ ! -s "$TMP/out" ] || fail 'ambiguous host-hint IP was assigned by a neighbour fallback'
+pass 'ambiguous host-hint IPv6 identity stays unresolved even when a neighbour row exists'
 
 # Two different live DHCP MACs claiming one IPv4 address are explicitly ambiguous.
 cat > "$TMP/leases" <<EOF

@@ -122,7 +122,7 @@ BEGIN {
   # IPv4 next-hop and the address has exactly one observed MAC.
   for(k in neighbour_pair) {
     split(k,a,SUBSEP); ip=a[1]; m=a[2]
-    if(ip in resolved || ip in lease_seen || m in proxy_mac) continue
+    if(ip in resolved || ip in lease_seen || (ip in hint_count && hint_count[ip]>1) || m in proxy_mac) continue
     neighbour_count[ip]++; neighbour_mac[ip]=m
   }
   for(ip in neighbour_count) if(neighbour_count[ip]==1) resolved[ip]=neighbour_mac[ip]
