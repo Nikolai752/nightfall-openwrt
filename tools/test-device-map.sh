@@ -53,6 +53,49 @@ not_has '192.168.1.191|DE:0D:AB:73:AA:8E'
 not_has 'fd61:bde8:2d8d:0000:276c:4695:2520:e8b4|DE:0D:AB:73:AA:8E'
 pass 'DHCP identity wins and the shared RE3000 next-hop MAC is not used as an endpoint'
 
+# A downstream client's stable link-local EUI-64 can expose its DHCP MAC
+# even when the neighbour table reports the repeater radio MAC (D2).
+# The repeater MAC must not be assigned to privacy IPv6 addresses behind it.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 56:30:e7:32:d4:90 192.0.2.238 I2507
+$EXPIRY 9c:fc:28:99:43:a0 192.0.2.180 iPhone
+EOF
+cat > "$TMP/neigh" <<'NEIGH'
+fe80::5430:e7ff:fe32:d490 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
+fd61::1a6:27:dfe9:d3a4 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
+fd61::4c66:33ba:b59:9155 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
+fe80::9efc:28ff:fe99:43a0 dev br-lan lladdr 9c:fc:28:99:43:a0 REACHABLE
+fd61::180 dev br-lan lladdr 9c:fc:28:99:43:a0 STALE
+NEIGH
+: > "$TMP/hints"
+run_map
+has '192.0.2.238|56:30:E7:32:D4:90'
+has 'fe80:0000:0000:0000:5430:e7ff:fe32:d490|56:30:E7:32:D4:90'
+not_has 'fe80:0000:0000:0000:5430:e7ff:fe32:d490|D2:0D:AB:73:AA:8E'
+not_has 'fd61:0000:0000:0000:01a6:0027:dfe9:d3a4|D2:0D:AB:73:AA:8E'
+not_has 'fd61:0000:0000:0000:4c66:33ba:0b59:9155|D2:0D:AB:73:AA:8E'
+has 'fe80:0000:0000:0000:9efc:28ff:fe99:43a0|9C:FC:28:99:43:A0'
+has 'fd61:0000:0000:0000:0000:0000:0000:0180|9C:FC:28:99:43:A0'
+pass 'RE3000 IPv6 proxy is excluded while the downstream DHCP endpoint is recovered from EUI-64'
+
+# Multiple privacy IPv6 neighbours behind an ordinary endpoint do not turn
+# that endpoint MAC into a proxy; each address retains its real DHCP identity.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:11:22:33:44:55 192.0.2.20 phone
+EOF
+cat > "$TMP/neigh" <<'NEIGH'
+fe80::11:22ff:fe33:4455 dev br-lan lladdr 02:11:22:33:44:55 REACHABLE
+fd61::20a dev br-lan lladdr 02:11:22:33:44:55 STALE
+fd61::20b dev br-lan lladdr 02:11:22:33:44:55 STALE
+NEIGH
+: > "$TMP/hints"
+run_map
+has '192.0.2.20|02:11:22:33:44:55'
+has 'fe80:0000:0000:0000:0011:22ff:fe33:4455|02:11:22:33:44:55'
+has 'fd61:0000:0000:0000:0000:0000:0000:020a|02:11:22:33:44:55'
+has 'fd61:0000:0000:0000:0000:0000:0000:020b|02:11:22:33:44:55'
+pass 'ordinary DHCP client with multiple IPv6 privacy addresses remains a single endpoint'
+
 # An IP claimed by two host hints remains unresolved; never pick an arbitrary MAC.
 : > "$TMP/leases"; : > "$TMP/neigh"
 cat > "$TMP/hints" <<'HINTS'
