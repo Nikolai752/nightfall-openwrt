@@ -659,6 +659,14 @@ function monitorBuildDhcpIdentity(leases) {
 	return { ipMac, ipName, ambiguous };
 }
 
+function monitorDeviceRowKey(ip, mac, isRouter) {
+	const address = normalizeMonitorIp(ip);
+	if (isRouter) return 'router';
+	if (mac) return String(mac).toUpperCase();
+	/* Do not collapse unrelated IPv6 clients into one synthetic device row. */
+	return address.indexOf(':') >= 0 ? 'v6:' + address : address;
+}
+
 function monitorDeviceDisplayName(ip, mac, hints, leases, fallbackName) {
 	const address = normalizeMonitorIp(ip), dhcp = monitorBuildDhcpIdentity(leases);
 	const custom = monitorCustomDeviceName(mac);
@@ -3664,7 +3672,7 @@ return view.extend({
 			for (const x of (S.dd && S.dd.rows) || []) { const k = x[4] && x[4] !== '-' ? up(x[4]) : x[1]; const b = base[k] = base[k] || {}; b[x[0]] = (b[x[0]] || 0) + (+x[2]) + (+x[3]); }
 			const out = [];
 			for (const r of S.devRows || []) {
-				if (r.k === 'router' || r.k === 'v6') continue;
+				if (r.k === 'router' || r.k.indexOf('v6:') === 0) continue;
 				const today = r.dd + r.du, nm = (r.mac && devName(r.mac)) || names[r.ip] || r.ip;
 				const b = base[r.mac] || base[r.ip], days = b ? Object.values(b) : [];
 				const avg = days.length >= 3 ? days.reduce((a, c) => a + c, 0) / days.length : 0;
@@ -5077,7 +5085,7 @@ return view.extend({
 
 			const rows = {};
 			const row = ip => {
-				const mac = ipMac[norm(ip)], k = routerIps.has(ip) ? 'router' : mac || (ip.indexOf(':') >= 0 ? 'v6' : ip);
+				const mac = ipMac[norm(ip)], k = monitorDeviceRowKey(ip, mac, routerIps.has(ip));
 				return rows[k] || (rows[k] = { k, mac, ip, rd: 0, ru: 0, dd: 0, du: 0 });
 			};
 			const fresh = dv.now - dv.ts <= 60;
@@ -5096,15 +5104,16 @@ return view.extend({
 			const activeWifiMacs = new Set((S.wifi || []).map(c => String(c.mac || '').toUpperCase()).filter(Boolean));
 			devBody.replaceChildren(...(list.length ? list.map(r => {
 				const h = r.mac ? hints[r.mac] || hints[String(r.mac).toLowerCase()] || {} : {};
-				const id = r.mac && r.k !== 'router' && r.k !== 'v6' ? devId(r.mac, h.name) : null;
+				const isUnmappedV6 = r.k.indexOf('v6:') === 0;
+				const id = r.mac && r.k !== 'router' && !isUnmappedV6 ? devId(r.mac, h.name) : null;
 				/* Для активной станции не используем имя, найденное только по IP:
 				 * оно может принадлежать старой аренде другого MAC. */
 				const ipName = r.mac && activeWifiMacs.has(String(r.mac).toUpperCase()) ? '' : names[r.ip];
 				const displayName = monitorDeviceDisplayName(r.ip, r.mac, hints, dv.leases, ipName);
-				const label = r.k === 'v6' ? _('Другие адреса IPv6') : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : displayName !== r.ip ? displayName : id && id.known ? (id.label || _('Устройство')) : r.ip;
-				const sub = r.k === 'v6' || r.k === 'router' ? '' : ((h.ipaddrs || [])[0] || r.ip);
-				return E('tr', { class: 'nfm-rowlink', tabindex: r.k === 'v6' || r.k === 'router' ? null : '0', title: r.k === 'v6' || r.k === 'router' ? null : _('Нажмите: карточка устройства'),
-					click: () => { if (r.k !== 'v6' && r.k !== 'router') openDevCard(r); }, keydown: ev => { if (ev.key === 'Enter' && r.k !== 'v6' && r.k !== 'router') openDevCard(r); } }, [
+				const label = isUnmappedV6 ? _('IPv6-адрес: ') + r.ip : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : displayName !== r.ip ? displayName : id && id.known ? (id.label || _('Устройство')) : r.ip;
+				const sub = isUnmappedV6 || r.k === 'router' ? '' : ((h.ipaddrs || [])[0] || r.ip);
+				return E('tr', { class: 'nfm-rowlink', tabindex: isUnmappedV6 || r.k === 'router' ? null : '0', title: isUnmappedV6 || r.k === 'router' ? null : _('Нажмите: карточка устройства'),
+					click: () => { if (!isUnmappedV6 && r.k !== 'router') openDevCard(r); }, keydown: ev => { if (ev.key === 'Enter' && !isUnmappedV6 && r.k !== 'router') openDevCard(r); } }, [
 					E('td', { title: id ? (id.hint ? id.hint + '\n' : '') + r.mac : '' }, [ id ? devIcon(id) : '', label, sub && sub !== label ? E('span', { class: 'nfm-chip' }, sub) : '',
 						id && id.vendor ? E('span', { class: 'nfm-chip' }, id.vendor) : '', id && id.priv ? E('span', { class: 'nfm-chip priv' }, _('частный MAC')) : '',
 						E('div', { class: 'nfm-bar nfm-bar-sm' }, E('div', { class: 'nfm-bar-fill c-down', style: `width:${100 * (r.dd + r.du) / mx}%` })) ]),
