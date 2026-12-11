@@ -40,6 +40,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 				done
 			done
 		) > "$HINTS"
+		chmod 600 "$HINTS"
 	fi
 fi
 if [ -n "$NEIGH_SOURCE" ] && [ -r "$NEIGH_SOURCE" ]; then
