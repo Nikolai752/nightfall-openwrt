@@ -458,7 +458,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	# Canonicalize client and destination addresses so compressed and expanded IPv6 spellings match.
 	function pad4(s) { return substr("0000" s, length(s) + 1) }
 	function normip(s, h, a, b, left, right, n, nl, nr, z, i, out, g) {
-		s = tolower(s); sub(/%.*/, "", s); sub(/\\/.*/, "", s)
+		s = tolower(s); sub(/%.*/, "", s); /* CIDR suffixes are intentionally not accepted; callers pass address literals. */
 		if (index(s, ":") == 0) {
 			n = split(s, a, "."); if (n != 4) return ""
 			for (i = 1; i <= 4; i++) if (a[i] !~ /^[0-9]+$/ || a[i] + 0 > 255) return ""
