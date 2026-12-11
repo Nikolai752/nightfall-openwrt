@@ -107,7 +107,7 @@ mkdir -p "$TMP/bin"
 cat > "$TMP/bin/ubus" <<'UBUS'
 #!/bin/sh
 [ "$*" = "call luci-rpc getHostHints" ] || exit 1
-printf '%s\\n' '{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}'
+printf '%s\n' '{"02_00_00_00_00_01":{"ipaddrs":["192.0.2.31"],"ip6addrs":["fd61::31"],"name":"jshn-test.lan"}}'
 UBUS
 chmod +x "$TMP/bin/ubus"
 cat > "$TMP/jshn.sh" <<'JSHN'
