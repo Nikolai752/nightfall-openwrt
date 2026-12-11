@@ -10,7 +10,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 # Extract the exact production normalization and app-classification functions.
 sed -n '/function hexdec(s/,/function bitand(a/ { /function bitand(a/d; p; }' "$COLLECTOR" > "$TMP/functions.awk"
-sed -n '/function mapadd(ip/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
+sed -n '/function mapadd(ip/,/^[[:space:]]\\{1\\}}/p' "$COLLECTOR" >> "$TMP/functions.awk"
 sed -n '/function mapfinish(/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
 sed -n '/function appof(ip/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
 cat >> "$TMP/functions.awk" <<'AWK'
