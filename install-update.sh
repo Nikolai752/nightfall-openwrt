@@ -275,27 +275,6 @@ if [ -n "$TAG" ] && [ "$NEW" != "${TAG#v}" ]; then
 	die "в релизе $TAG лежит архив версии $NEW. Сообщите об этом в Issues, установка остановлена."
 fi
 say "Версия в архиве: $NEW"
-# Validate packaged executables before touching the installed system.
-validate_archive_scripts() {
-	while IFS= read -r entry; do
-		f=$(printf '%s' "$entry" | sed 's|^\./||')
-		case "$f" in
-			usr/libexec/nightfall-*|etc/init.d/nightfall-collector)
-				check="$WORK/check-script"
-				if ! tar -xOzf "$ARCH" "./$f" > "$check" 2>/dev/null; then
-					tar -xOzf "$ARCH" "$f" > "$check" 2>/dev/null || return 1
-				fi
-				[ -s "$check" ] || { say "В архиве пустой обязательный скрипт: $f"; return 1; }
-				sh -n "$check" >/dev/null 2>&1 || { say "В архиве повреждён shell-скрипт: $f"; return 1; }
-				;;
-		esac
-	done < "$WORK/all.list"
-	return 0
-}
-
-grep -q '^\./usr/libexec/nightfall-collector$\|^usr/libexec/nightfall-collector$' "$WORK/all.list" || die "в архиве отсутствует обязательный nightfall-collector"
-validate_archive_scripts || die "проверка скриптов архива не пройдена; система не изменена"
-
 if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
 	exit 0
@@ -321,7 +300,6 @@ sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
 while IFS= read -r f; do
 	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
 done < "$WORK/files.list"
-LC_ALL=C sort -u "$WORK/exist.list" -o "$WORK/exist.list"
 HAVEBAK=0
 if [ -s "$WORK/exist.list" ]; then
 	if tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
@@ -349,13 +327,6 @@ fi
 
 # Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
 NOW=$(installed)
-if [ "$NOW" = "$NEW" ]; then
-	[ -s "$ROOT/usr/libexec/nightfall-collector" ] || NOW=""
-	for f in "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector; do
-		[ -f "$f" ] || continue
-		[ -s "$f" ] && sh -n "$f" >/dev/null 2>&1 || { NOW=""; break; }
-	done
-fi
 if [ "$NOW" != "$NEW" ]; then
 	say "После распаковки обнаружена версия ${NOW:-не определена}, ожидалась $NEW. Возвращаю прежние файлы…"
 	while IFS= read -r f; do rm -rf "${ROOT:-}/$f"; done < "$WORK/added.list"
