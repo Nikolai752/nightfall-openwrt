@@ -1,0 +1,537 @@
+{
+  "schema_version": 1,
+  "applications": [
+    {
+      "app_id": "2gis",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/2gis"
+      }
+    },
+    {
+      "app_id": "avito",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/avito"
+      }
+    },
+    {
+      "app_id": "dzen",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/dzen"
+      }
+    },
+    {
+      "app_id": "mailru",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/mailru-group"
+      }
+    },
+    {
+      "app_id": "ok",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ok"
+      }
+    },
+    {
+      "app_id": "okko",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/okko"
+      }
+    },
+    {
+      "app_id": "ozon",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ozon"
+      }
+    },
+    {
+      "app_id": "ru-banks",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-banks"
+      }
+    },
+    {
+      "app_id": "ru-payments",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-payments"
+      }
+    },
+    {
+      "app_id": "rutube",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/rutube"
+      }
+    },
+    {
+      "app_id": "telegram",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/telegram"
+      }
+    },
+    {
+      "app_id": "twitch",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/twitch"
+      }
+    },
+    {
+      "app_id": "vk",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/vk"
+      }
+    },
+    {
+      "app_id": "wildberries",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/wildberries"
+      }
+    },
+    {
+      "app_id": "wink",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/wink"
+      }
+    },
+    {
+      "app_id": "x5",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/x5"
+      }
+    },
+    {
+      "app_id": "yandex",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/yandex"
+      }
+    },
+    {
+      "app_id": "gosuslugi",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/category-gov-ru"
+      }
+    },
+    {
+      "app_id": "nalog",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/category-gov-ru"
+      }
+    },
+    {
+      "app_id": "aeroflot",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-transport"
+      }
+    },
+    {
+      "app_id": "s7",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-transport"
+      }
+    },
+    {
+      "app_id": "youtube",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/youtube"
+      }
+    },
+    {
+      "app_id": "netflix",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/netflix"
+      }
+    },
+    {
+      "app_id": "discord",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/discord"
+      }
+    },
+    {
+      "app_id": "spotify",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/spotify"
+      }
+    },
+    {
+      "app_id": "steam",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/steam"
+      }
+    },
+    {
+      "app_id": "openai",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/openai"
+      }
+    },
+    {
+      "app_id": "google",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/google"
+      }
+    },
+    {
+      "app_id": "icloud",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/icloud"
+      }
+    },
+    {
+      "app_id": "microsoft",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/microsoft"
+      }
+    },
+    {
+      "app_id": "github",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/github"
+      }
+    },
+    {
+      "app_id": "facebook",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/facebook"
+      }
+    },
+    {
+      "app_id": "instagram",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/instagram"
+      }
+    },
+    {
+      "app_id": "twitter",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/twitter"
+      }
+    },
+    {
+      "app_id": "tiktok",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/tiktok"
+      }
+    },
+    {
+      "app_id": "reddit",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/reddit"
+      }
+    },
+    {
+      "app_id": "whatsapp",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/whatsapp"
+      }
+    },
+    {
+      "app_id": "amazon",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/amazon"
+      }
+    },
+    {
+      "app_id": "apple-services",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/apple"
+      }
+    },
+    {
+      "app_id": "canva",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/canva"
+      }
+    },
+    {
+      "app_id": "cdek",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/cdek"
+      }
+    },
+    {
+      "app_id": "dropbox",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/dropbox"
+      }
+    },
+    {
+      "app_id": "ea",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/ea"
+      }
+    },
+    {
+      "app_id": "epic-games",
+      "source": {
+        "id": "v2fly-domain-list-community",
+        "path": "data/epicgames"
+      }
+    },
+    {
+      "app_id": "hh",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "rustore",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "magnit",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "dodo",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "vkusvill",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "samokat",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "kuper",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "lenta",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "megamarket",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "dns-shop",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "vseinstrumenti",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "pikabu",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "ivi",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "kion",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "smotrim",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "gismeteo",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "tutu",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "rzd",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "max",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "mts",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "megafon",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "beeline",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "tele2",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "rostelecom",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "kontur",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "tensor",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "pochta",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "auto-ru",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "drom",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "drive2",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "banki-ru",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    },
+    {
+      "app_id": "apteka-ru",
+      "source": {
+        "id": "ru-routing-dat",
+        "path": "data-geosite/ru-whitelist-extended"
+      }
+    }
+  ]
+}
