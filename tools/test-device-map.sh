@@ -103,6 +103,7 @@ pass 'unique IPv6 neighbour fallback is retained'
 
 # Run the production Host Hints path with a jshn compatibility fixture.
 # It emulates the unset-variable access that requires set +u in OpenWrt jshn.
+mkdir -p "$TMP/bin"
 cat > "$TMP/bin/ubus" <<'UBUS'
 #!/bin/sh
 [ "$*" = "call luci-rpc getHostHints" ] || exit 1
