@@ -28,7 +28,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			set +u
 			JSON_PREFIX=
 			JSON_UNSET=
-			JSON_CUR=
+			JSON_CUR=J_V
 			JSON_SEQ=0
 			. "$JSHN"
 			json_load "$hints_json" || exit 0
