@@ -41,7 +41,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			fi
 		done
 	fi
-	set -u
+	set -eu
 fi
 
 if [ -n "$NEIGH_SOURCE" ] && [ -r "$NEIGH_SOURCE" ]; then
