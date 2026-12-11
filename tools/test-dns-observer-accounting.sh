@@ -1,66 +1,56 @@
 #!/bin/sh
-# Integration regression: Observer DNS associations remain scoped to each LAN client.
+# Integration regression: Observer DNS associations resolve to the same endpoint across address families.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
 grep -Fq 'mapadd(a[1], a[2], a[5])' "$COLLECTOR" || { echo "FAIL: collector drops Observer client IP" >&2; exit 1; }
+grep -Fq 'devicekey(client) SUBSEP ip' "$COLLECTOR" || { echo "FAIL: collector does not use resolved endpoint identity for Observer mappings" >&2; exit 1; }
 grep -Fq 'appof(tolower(dst), src)' "$COLLECTOR" || { echo "FAIL: collector does not classify by destination and source client" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-cat > "$TMP/associations" <<'MAP'
-203.0.113.50|YouTube|192.168.1.214
-203.0.113.50|Google|192.168.1.110
-203.0.113.50|YouTube|192.168.1.180
-203.0.113.50|YouTube|192.168.1.132
-203.0.113.50|Google|192.168.1.132
-203.0.113.51|YouTube|192.168.1.214
-203.0.113.52|YouTube|
-203.0.113.52|Google|
-MAP
-awk -F'|' '
-function mapadd(ip,name,client,key) {
-  if (client != "") {
-    key=client SUBSEP ip
-    if (name !~ /^Прочее( ·|$)/) {
-      if (!(key in cam_known)) cam_known[key]=name
-      else if (cam_known[key] != name) cam_conflict[key]=1
-    } else if (!(key in cam_fallback)) cam_fallback[key]=name
-    else if (cam_fallback[key] != name) cam_fallback_conflict[key]=1
-    return
-  }
-  if (name !~ /^Прочее( ·|$)/) {
-    if (!(ip in am_known)) am_known[ip]=name
-    else if (am_known[ip] != name) am_conflict[ip]=1
-  } else if (!(ip in am_fallback)) am_fallback[ip]=name
-  else if (am_fallback[ip] != name) am_fallback_conflict[ip]=1
+# Extract the exact production normalization and app-classification functions.
+sed -n '/function hexdec(s/,/function bitand(a/ { /function bitand(a/d; p; }' "$COLLECTOR" > "$TMP/functions.awk"
+sed -n '/function mapadd(ip/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
+sed -n '/function mapfinish(/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
+sed -n '/function appof(ip/,/^[[:space:]]*}/p' "$COLLECTOR" >> "$TMP/functions.awk"
+cat >> "$TMP/functions.awk" <<'AWK'
+function check(ip, client, want, got) {
+  got = appof(ip, client)
+  if (got != want) { printf "FAIL: %s from %s -> <%s>, expected <%s>\n", ip, client, got, want > "/dev/stderr"; failed++ }
+  else printf "OK: %s from %s -> %s\n", ip, client, got
 }
-function mapfinish(ip,key) {
-  for (ip in am_known) am[ip]=(ip in am_conflict ? "Прочее · Общий IP (CDN)" : am_known[ip])
-  for (ip in am_fallback) if (!(ip in am)) am[ip]=(ip in am_fallback_conflict ? "Прочее · Несколько доменов" : am_fallback[ip])
-  for (key in cam_known) cam[key]=(key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
-  for (key in cam_fallback) if (!(key in cam)) cam[key]=(key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
-}
-function appof(ip,client,key) {
-  key=client SUBSEP ip
-  if (key in cam) return cam[key]
-  if (ip in am) return am[ip]
-  return "Прочее · Нет DNS-имени"
-}
-FNR==NR { mapadd($1,$2,$3); next }
-END {
+BEGIN {
+  # These aliases are produced by nightfall-device-map from DHCP + unique host hints.
+  devmac[normip("192.168.1.191")] = "DE:4D:0A:58:83:C1"
+  devmac[normip("fd61:bde8:2d8d:0:276c:4695:2520:e8b4")] = "DE:4D:0A:58:83:C1"
+  devmac[normip("192.168.1.180")] = "9C:FC:28:99:43:A0"
+
+  # DNS answer was observed while Redmi Pad used IPv6; conntrack later reports its IPv4.
+  mapadd("74.125.100.241", "YouTube", "fd61:bde8:2d8d:0:276c:4695:2520:e8b4")
+  # A separate endpoint may use the same CDN address for Google; it must stay separate.
+  mapadd("74.125.100.241", "Google", "192.168.1.180")
+
+  # Address textual forms must normalize equally on Observer and conntrack sides.
+  mapadd("2001:4860:4860::8888", "YouTube", "fd61:bde8:2d8d:0:276c:4695:2520:e8b4")
+
+  # The same client resolving conflicting domains for the same destination remains ambiguous.
+  mapadd("203.0.113.50", "YouTube", "192.168.1.132")
+  mapadd("203.0.113.50", "Google", "192.168.1.132")
+
+  # Global dnsmasq data remains a fallback when no client-scoped association exists.
+  mapadd("203.0.113.52", "YouTube", "")
+  mapadd("203.0.113.52", "Google", "")
   mapfinish()
-  check("192.168.1.214","YouTube")
-  check("192.168.1.110","Google")
-  check("192.168.1.132","Прочее · Общий IP (CDN)")
-  check("192.168.1.180","YouTube")
-  check("192.168.1.180","Прочее · Общий IP (CDN)", "203.0.113.52")
+
+  check("74.125.100.241", "192.168.1.191", "YouTube")
+  check("74.125.100.241", "192.168.1.180", "Google")
+  check("2001:4860:4860:0:0:0:0:8888", "192.168.1.191", "YouTube")
+  check("203.0.113.50", "192.168.1.132", "Прочее · Общий IP (CDN)")
+  check("203.0.113.52", "192.168.1.180", "Прочее · Общий IP (CDN)")
+  # A shared repeater MAC is deliberately absent from the endpoint map: no cross-device bleed.
+  check("74.125.100.241", "192.168.1.110", "Прочее · Нет DNS-имени")
   if (failed) exit 1
 }
-function check(client,want,ip,got) {
-  if (ip=="") ip="203.0.113.50"
-  got=appof(ip,client)
-  if (got != want) { printf "FAIL: client %s -> <%s>, expected <%s>\n",client,got,want > "/dev/stderr"; failed++ }
-  else printf "OK: client %s -> %s\n",client,got
-}
-' "$TMP/associations" /dev/null
-echo "DNS Observer client-scoped accounting tests: all passed."
+AWK
+awk -f "$TMP/functions.awk"
+echo "DNS Observer endpoint-scoped accounting tests: all passed."

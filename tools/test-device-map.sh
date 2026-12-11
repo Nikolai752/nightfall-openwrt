@@ -1,0 +1,89 @@
+#!/bin/sh
+# Device identity resolver regression tests: no physical test devices required.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+BIN=${NF_DEVICE_MAP_BIN:-$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-device-map}
+TMP=${TMPDIR:-/tmp}/nightfall-device-map-test.$$
+mkdir -p "$TMP"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+fail() { echo "FAIL: $*" >&2; exit 1; }
+pass() { echo "OK: $*"; }
+run_map() {
+	NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" NF_HINTS_FILE="$TMP/hints" TMPDIR="$TMP" "$BIN" > "$TMP/out"
+}
+has() { grep -Fqx "$1" "$TMP/out" || { cat "$TMP/out" >&2; fail "missing $1"; }; }
+not_has() { if grep -Fqx "$1" "$TMP/out"; then cat "$TMP/out" >&2; fail "unexpected $1"; fi; }
+
+EXPIRY=$(($(date +%s) + 3600))
+cat > "$TMP/leases" <<EOF
+$EXPIRY de:4d:0a:58:83:c1 192.168.1.191 Redmi-Pad
+$EXPIRY 9c:fc:28:99:43:a0 192.168.1.180 iPhone
+$EXPIRY 60:3d:61:c4:8a:a4 192.168.1.132 Yandex
+EOF
+cat > "$TMP/neigh" <<'NEIGH'
+192.168.1.110 dev br-lan lladdr de:0d:ab:73:aa:8e REACHABLE
+192.168.1.132 dev br-lan lladdr de:0d:ab:73:aa:8e REACHABLE
+192.168.1.180 dev br-lan lladdr de:0d:ab:73:aa:8e STALE
+192.168.1.191 dev br-lan lladdr de:0d:ab:73:aa:8e REACHABLE
+fd61:bde8:2d8d:0:276c:4695:2520:e8b4 dev br-lan lladdr de:0d:ab:73:aa:8e STALE
+192.168.1.214 dev br-lan lladdr 04:7c:16:17:ab:ea REACHABLE
+fd61:bde8:2d8d:0:1234:5678:9abc:def0 dev br-lan lladdr 04:7c:16:17:ab:ea STALE
+NEIGH
+cat > "$TMP/hints" <<'HINTS'
+DE:4D:0A:58:83:C1|192.168.1.191
+DE:4D:0A:58:83:C1|fd61:bde8:2d8d:0:276c:4695:2520:e8b4
+DE:0D:AB:73:AA:8E|192.168.1.110
+DE:0D:AB:73:AA:8E|192.168.1.132
+DE:0D:AB:73:AA:8E|192.168.1.180
+DE:0D:AB:73:AA:8E|192.168.1.191
+04:7C:16:17:AB:EA|192.168.1.214
+04:7C:16:17:AB:EA|fd61:bde8:2d8d:0:1234:5678:9abc:def0
+HINTS
+run_map
+has '192.168.1.191|DE:4D:0A:58:83:C1'
+has 'fd61:bde8:2d8d:0000:276c:4695:2520:e8b4|DE:4D:0A:58:83:C1'
+has '192.168.1.180|9C:FC:28:99:43:A0'
+has '192.168.1.132|60:3D:61:C4:8A:A4'
+has '192.168.1.214|04:7C:16:17:AB:EA'
+has 'fd61:bde8:2d8d:0000:1234:5678:9abc:def0|04:7C:16:17:AB:EA'
+not_has '192.168.1.110|DE:0D:AB:73:AA:8E'
+not_has '192.168.1.132|DE:0D:AB:73:AA:8E'
+not_has '192.168.1.180|DE:0D:AB:73:AA:8E'
+not_has '192.168.1.191|DE:0D:AB:73:AA:8E'
+not_has 'fd61:bde8:2d8d:0000:276c:4695:2520:e8b4|DE:0D:AB:73:AA:8E'
+pass 'DHCP identity wins and the shared RE3000 next-hop MAC is not used as an endpoint'
+
+# An IP claimed by two host hints remains unresolved; never pick an arbitrary MAC.
+: > "$TMP/leases"; : > "$TMP/neigh"
+cat > "$TMP/hints" <<'HINTS'
+02:00:00:00:00:01|fd61::100
+02:00:00:00:00:02|fd61:0:0:0:0:0:0:100
+HINTS
+run_map
+[ ! -s "$TMP/out" ] || fail 'ambiguous host-hint IP was assigned to a MAC'
+pass 'ambiguous host-hint IPv6 identity stays unresolved'
+
+# Two different live DHCP MACs claiming one IPv4 address are explicitly ambiguous.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:00:00:00:00:01 192.0.2.10 device-a
+$EXPIRY 02:00:00:00:00:02 192.0.2.10 device-b
+EOF
+cat > "$TMP/hints" <<'HINTS'
+02:00:00:00:00:01|192.0.2.10
+HINTS
+run_map
+[ ! -s "$TMP/out" ] || fail 'conflicting DHCP lease was assigned to one MAC'
+pass 'conflicting DHCP leases stay unresolved'
+
+# A new dual-stack client is resolved automatically from its unique host hint.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:00:00:00:00:01 192.0.2.11 device-a
+EOF
+cat > "$TMP/hints" <<'HINTS'
+02:00:00:00:00:01|192.0.2.11
+02:00:00:00:00:01|fd61::11
+HINTS
+run_map
+has '192.0.2.11|02:00:00:00:00:01'
+has 'fd61:0000:0000:0000:0000:0000:0000:0011|02:00:00:00:00:01'
+pass 'new dual-stack client addresses resolve to one endpoint without manual catalog edits'

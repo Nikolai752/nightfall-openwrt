@@ -1,0 +1,131 @@
+#!/bin/sh
+# Build an IP -> endpoint-MAC map for application attribution.
+# DHCP leases are authoritative. Host hints and neighbours are fallbacks only;
+# shared repeater/bridge MACs are deliberately excluded from those fallbacks.
+set -eu
+
+LEASES=${NF_LEASES:-/tmp/dhcp.leases}
+NEIGH_SOURCE=${NF_NEIGH:-}
+HINTS_SOURCE=${NF_HINTS_FILE:-}
+JSHN=${NF_JSHN:-/usr/share/libubox/jshn.sh}
+TMP=${TMPDIR:-/tmp}/nightfall-device-map.$$
+umask 077
+mkdir -p "$TMP"
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+HINTS="$TMP/hints"
+NEIGH="$TMP/neigh"
+: > "$HINTS"
+
+if [ -n "$HINTS_SOURCE" ]; then
+	[ -r "$HINTS_SOURCE" ] && cat "$HINTS_SOURCE" > "$HINTS"
+elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
+	. "$JSHN"
+	hints_json=$(ubus call luci-rpc getHostHints 2>/dev/null || :)
+	if [ -n "$hints_json" ] && json_load "$hints_json" 2>/dev/null; then
+		json_get_keys hint_macs
+		for hint_mac in $hint_macs; do
+			json_select "$hint_mac" 2>/dev/null || continue
+			json_get_values hint_ipv4 ipaddrs 2>/dev/null || hint_ipv4=
+			json_get_values hint_ipv6 ip6addrs 2>/dev/null || hint_ipv6=
+			json_select ..
+			for hint_ip in $hint_ipv4 $hint_ipv6; do
+				[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip" >> "$HINTS"
+			done
+		done
+	fi
+fi
+
+if [ -n "$NEIGH_SOURCE" ] && [ -r "$NEIGH_SOURCE" ]; then
+	cat "$NEIGH_SOURCE" > "$NEIGH"
+else
+	ip neigh show 2>/dev/null > "$NEIGH" || :
+fi
+
+awk -F'|' -v leases="$LEASES" -v neigh="$NEIGH" -v hints="$HINTS" -v now="$(date +%s)" '
+function pad4(s) { return substr("0000" s, length(s)+1) }
+function validmac(m, a, n, i) {
+  m=toupper(m); n=split(m,a,":"); if(n!=6) return 0
+  for(i=1;i<=6;i++) if(length(a[i])!=2 || a[i]~/[^0-9A-F]/) return 0
+  return 1
+}
+function normip(s, a,b,halves,left,right,nl,nr,z,i,out,g) {
+  s=tolower(s); sub(/%.*/,"",s); sub(/\\/.*/,"",s)
+  if(index(s,":")==0) {
+    if(s !~ /^[0-9.]+$/ || split(s,a,".")!=4) return ""
+    for(i=1;i<=4;i++) if(a[i]!~/^[0-9]+$/ || a[i]+0>255) return ""
+    return s
+  }
+  n=split(s,halves,"::"); if(n>2) return ""
+  if(n==1) {
+    nl=split(s,a,":"); if(nl!=8) return ""
+    out=""
+    for(i=1;i<=8;i++) {
+      g=a[i]; if(length(g)<1 || length(g)>4 || g~/[^0-9a-f]/) return ""
+      out=out (i==1?"":":") pad4(g)
+    }
+    return out
+  }
+  left=halves[1]; right=halves[2]
+  nl=(left==""?0:split(left,a,":")); nr=(right==""?0:split(right,b,":"))
+  z=8-nl-nr; if(z<1) return ""
+  out=""
+  for(i=1;i<=nl;i++) {
+    g=a[i]; if(length(g)<1 || length(g)>4 || g~/[^0-9a-f]/) return ""
+    out=out (out==""?"":":") pad4(g)
+  }
+  for(i=1;i<=z;i++) out=out (out==""?"":":") "0000"
+  for(i=1;i<=nr;i++) {
+    g=b[i]; if(length(g)<1 || length(g)>4 || g~/[^0-9a-f]/) return ""
+    out=out (out==""?"":":") pad4(g)
+  }
+  return out
+}
+function ipv4(ip) { return ip !~ /:/ }
+BEGIN {
+  now=now+0
+  while((getline l < leases)>0) {
+    n=split(l,a,/ +/)
+    if(n<3 || a[1]!~/^[0-9]+$/ || (a[1]+0!=0 && a[1]+0<=now) || !validmac(a[2])) continue
+    ip=normip(a[3]); if(ip=="") continue
+    m=toupper(a[2]); lease_pair[ip SUBSEP m]=1; lease_seen[ip]=1
+  }
+  close(leases)
+  for(k in lease_pair) { split(k,a,SUBSEP); lease_count[a[1]]++; lease_mac[a[1]]=a[2] }
+
+  while((getline l < neigh)>0) {
+    n=split(l,a,/[[:space:]]+/); if(n<1) continue
+    ip=normip(a[1]); m=""
+    for(i=2;i<n;i++) if(a[i]=="lladdr") { m=toupper(a[i+1]); break }
+    if(ip=="" || !validmac(m)) continue
+    neighbour_pair[ip SUBSEP m]=1
+    if(ipv4(ip)) neighbour_v4[m SUBSEP ip]=1
+  }
+  close(neigh)
+  for(k in neighbour_v4) { split(k,a,SUBSEP); proxy_count[a[1]]++ }
+  for(m in proxy_count) if(proxy_count[m]>1) proxy_mac[m]=1
+
+  while((getline l < hints)>0) {
+    n=split(l,a,"|"); if(n<2 || !validmac(a[1])) continue
+    m=toupper(a[1]); ip=normip(a[2])
+    if(ip=="" || m in proxy_mac) continue
+    hint_pair[ip SUBSEP m]=1
+  }
+  close(hints)
+  for(k in hint_pair) { split(k,a,SUBSEP); hint_count[a[1]]++; hint_mac[a[1]]=a[2] }
+
+  # Only a single, unambiguous DHCP lease may define an endpoint MAC.
+  for(ip in lease_count) if(lease_count[ip]==1) resolved[ip]=lease_mac[ip]
+  # Host hints can link privacy IPv6 addresses to a DHCP-owned endpoint MAC.
+  for(ip in hint_count) if(!(ip in lease_seen) && hint_count[ip]==1) resolved[ip]=hint_mac[ip]
+
+  # Last-resort neighbour mapping is accepted only when the MAC is not a shared
+  # IPv4 next-hop and the address has exactly one observed MAC.
+  for(k in neighbour_pair) {
+    split(k,a,SUBSEP); ip=a[1]; m=a[2]
+    if(ip in resolved || ip in lease_seen || m in proxy_mac) continue
+    neighbour_count[ip]++; neighbour_mac[ip]=m
+  }
+  for(ip in neighbour_count) if(neighbour_count[ip]==1) resolved[ip]=neighbour_mac[ip]
+
+  for(ip in resolved) print ip "|" resolved[ip]
+}' | sort -t '|' -k1,1 -k2,2

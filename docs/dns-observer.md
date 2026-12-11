@@ -16,11 +16,11 @@ Nightfall DNS Observer is a passive LAN DNS response collector integrated with t
 ## Responsibility boundaries
 
 1. **DNS Observer** collects IP, hostname, TTL expiry, client IP and observed Ethernet destination MAC.
-2. **Device Resolver** remains authoritative for endpoint identity. It prefers current DHCP IP-to-MAC leases, then uses safe host-hint and neighbor fallbacks. The Observer's Ethernet MAC is diagnostic only: a repeater can proxy or rewrite the L2 identity.
+2. **Device Resolver** is authoritative for endpoint identity. The collector rebuilds `device.ipmac.map` from live DHCP leases, LuCI host hints (IPv4 and IPv6) and neighbour data. DHCP wins; conflicting leases, ambiguous host hints and MACs shared by several IPv4 neighbours are not used to merge endpoints. The Observer's Ethernet MAC is diagnostic only: a repeater can proxy or rewrite the L2 identity.
 3. **Application classifier** uses the built-in `apps.list` and optional `/etc/nightfall-apps.list` rules.
 4. **Monitor** attributes conntrack traffic to its LAN source IP, resolves that IP to a device with the existing resolver, and shows application totals. The Wi-Fi client list can label a downstream endpoint as being behind a repeater only when the existing station/neighbour correlation supports it.
 
-For Cudy RE3000-style deployments, do not treat a shared neighbour MAC as the identity of every downstream device. DHCP leases take precedence. Existing regression tests cover four downstream clients sharing one repeater neighbour MAC while retaining their own DHCP MACs and names.
+For Cudy RE3000-style deployments, do not treat a shared neighbour MAC as the identity of every downstream device. DHCP leases take precedence. Existing UI tests cover downstream clients sharing one repeater neighbour MAC while retaining their own DHCP MACs and names. The collector uses the same conservative rules and can link a privacy IPv6 address to its DHCP-backed endpoint only when a unique host-hint association proves the relationship. Otherwise, the IPv6 address stays a separate unresolved identity; it is never merged merely because the repeater MAC matches.
 
 ## Observer map
 
@@ -40,7 +40,7 @@ IP|hostname|expires_epoch|client_ip|client_mac
 - Map permissions are set to `0600`; replacement uses a temporary file and atomic rename.
 - A coarse classic-BPF filter in the kernel drops non-IP/non-VLAN Ethernet frames. Detailed UDP/DNS validation remains in the parser to preserve IPv6 extension-header support.
 
-The Observer map is separate from the application map. The importer keeps only unexpired records and reuses the same domain rules as the existing dnsmasq parser. Its application-map format is `IP|application|expires_epoch|hostname|client_ip`; client identity is not discarded. During conntrack accounting, mappings are keyed by `(client_ip, destination_ip)`. Different clients may therefore classify the same CDN/anycast IP differently. If one client has conflicting application names for the same destination IP, that client's result remains `Прочее · Общий IP (CDN)`. The older dnsmasq map has no client identity and is used only as a global fallback when no client-scoped Observer mapping exists.
+The Observer map is separate from the application map. The importer keeps only unexpired records and reuses the same domain rules as the existing dnsmasq parser. Its application-map format is `IP|application|expires_epoch|hostname|client_ip`; client identity is not discarded. Before each application-accounting pass, the collector resolves each known endpoint address to a canonical device key: a DHCP-backed MAC when the relationship is unambiguous, otherwise the normalized IP address. IPv6 addresses are expanded to a canonical form on both the DNS and conntrack paths. Observer associations are keyed by `(device_key, destination_ip)`, so an IPv6 DNS query can explain an IPv4 conntrack flow from the same dual-stack device when host hints establish the same endpoint MAC. Different devices may still classify the same CDN/anycast IP differently. If one endpoint has conflicting application names for the same destination IP, its result remains `Прочее · Общий IP (CDN)`. The older dnsmasq map has no client identity and is used only as a global fallback when no endpoint-scoped Observer mapping exists.
 
 ## Build and tests
 
@@ -50,12 +50,13 @@ Host parser/cache tests:
 sh tools/test-dns-observer.sh
 sh tools/test-dns-map.sh
 sh tools/test-dns-observer-accounting.sh
+sh tools/test-device-map.sh
 node tools/test-monitor-device-identity.js
 ```
 
 The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency. Release and test archives additionally build and include a statically linked AArch64 binary using the pinned OpenWrt 25.12.6 MediaTek Filogic toolchain; this covers Cudy WR3000U v1 without making the universal root archive try to execute that binary on non-AArch64 routers.
 
-The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, client identity retention, shared-IP associations and expiry. Client-scoped accounting tests verify that two RE3000 downstream clients can map the same destination IP to different apps, while conflicting domains for one client remain ambiguous. Device identity tests cover DHCP authority and RE3000 proxy neighbours.
+The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, client identity retention, shared-IP associations and expiry. Endpoint-scoped accounting tests verify that an IPv6 Observer record can classify an IPv4 conntrack flow for the same DHCP-identified device, that different clients can map a shared destination IP to different apps, and that conflicting domains remain ambiguous. Device-map tests simulate new dual-stack clients, DHCP authority, ambiguous mappings and RE3000 proxy neighbours without requiring additional physical devices. UI device identity tests cover DHCP authority and repeater presentation.
 
 ## Manual run for diagnostics
 
