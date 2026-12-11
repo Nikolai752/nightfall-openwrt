@@ -43,3 +43,18 @@ CloudFront, Akamai, Fastly, Cloudflare, Azure Edge и Google shared infrastructu
 2. Сопоставить их с apps.list и клиентским контекстом.
 3. Подготовить тесты конфликтов YouTube vs Google Photos, VK vs VK Pay/Messenger, Ozon marketplace vs Bank/Travel/Seller, WB marketplace vs Wibes/Pay, X5 brand vs corporate.
 4. Только после проверки подготовить reviewed app map.
+
+## Результат первой ручной разметки (проверка CI 2026-12-11)
+
+Классификатор применил вручную описанные правила к 6 174 вхождениям domain/full:
+- service_domain: 375;
+- service_cdn: 79;
+- shared_platform: 229;
+- separate_product: 59;
+- ads_telemetry: 18;
+- ambiguous: 12;
+- unreviewed: 5 402.
+
+Высокая уверенность у 728 вхождений. Это число вхождений, не число уникальных hostname. Большая часть каталога намеренно оставлена unreviewed: ручная разметка пока охватывает YouTube, VK, Ozon, Wildberries/RWB, X5 и несколько общих инфраструктурных/рекламных зон. Не следует трактовать этот пилот как полную классификацию всех 76 приложений.
+
+CI успешно выполнил parser/classifier tests, flatten, сравнение с apps.list, ручную классификацию и загрузку отчёта. Результат — исследовательский CSV; он не подключён к runtime Nightfall.
