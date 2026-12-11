@@ -101,8 +101,8 @@ run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
 
-# The production resolver must tolerate the real jshn implementation under set -eu.
-# jshn uses optional internal variables and dynamic eval; isolate it from nounset.
+# Run the production Host Hints path with the actual OpenWrt jshn library.
+# This specifically guards the JSON_UNSET/JSON_PREFIX failures under set -u.
 cat > "$TMP/bin/ubus" <<'UBUS'
 #!/bin/sh
 [ "$*" = "call luci-rpc getHostHints" ] || exit 1
@@ -120,7 +120,7 @@ PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
 	"$BIN" > "$TMP/out"
 has '192.0.2.31|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
-pass 'production resolver processes Host Hints with real jshn under set -eu'
+pass 'production resolver handles actual jshn Host Hints under set -eu'
 
 # Collector must create its temp file under umask 077 before redirection,
 # and a failed refresh must not truncate the last known-good device map.
