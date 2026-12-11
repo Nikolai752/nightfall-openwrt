@@ -1,0 +1,515 @@
+{
+  "schema_version": 1,
+  "method": "Manual first-pass service ownership review based on source-list context and repository annotations. Labels are conservative and do not assert exclusive DNS/IP ownership unless stated.",
+  "classes": {
+    "service_domain": "Hostname namespace directly tied to the named service/product.",
+    "service_cdn": "CDN or static delivery namespace associated with the named service family; may serve multiple products in that family.",
+    "shared_platform": "Infrastructure hostname or namespace may serve multiple unrelated products; do not attribute automatically to one app.",
+    "separate_product": "Distinct product within the same corporate ecosystem; keep separate app identity.",
+    "ads_telemetry": "Advertising, analytics, measurement or telemetry endpoint; exclude from user-facing app traffic by default.",
+    "ambiguous": "Available source evidence does not establish a safe app attribution.",
+    "typosquat_or_abuse": "Lookalike or suspicious domain; never treat as app-owned traffic."
+  },
+  "rules": [
+    {
+      "id": "yt-core",
+      "app": "YouTube",
+      "match": [
+        "youtube.com",
+        "youtube.*",
+        "youtu.be",
+        "youtube-nocookie.com",
+        "youtubeeducation.com",
+        "youtubefanfest.com",
+        "youtubegaming.com",
+        "youtubego.com",
+        "youtubekids.com",
+        "youtubemobilesupport.com",
+        "withyoutube.com",
+        "yt.be",
+        "youtubei.googleapis.com",
+        "youtube.googleapis.com",
+        "youtubeembeddedplayer.googleapis.com"
+      ],
+      "class": "service_domain",
+      "confidence": "high",
+      "reason": "Explicit YouTube root list and YouTube-specific hostnames/API."
+    },
+    {
+      "id": "yt-video-cdn",
+      "app": "YouTube",
+      "match": [
+        "googlevideo.com"
+      ],
+      "class": "service_cdn",
+      "confidence": "high",
+      "reason": "Explicitly present in YouTube source list; YouTube video delivery, not generic Google app traffic."
+    },
+    {
+      "id": "yt-image-cdn",
+      "app": "YouTube",
+      "match": [
+        "ytimg.com",
+        "yt3.googleusercontent.com"
+      ],
+      "class": "service_cdn",
+      "confidence": "high",
+      "reason": "YouTube source includes ytimg and exact yt3.googleusercontent.com."
+    },
+    {
+      "id": "ggpht-shared",
+      "app": "Google platform",
+      "match": [
+        "ggpht.com",
+        "googleusercontent.com",
+        "googleapis.com",
+        "gstatic.com",
+        "google.com"
+      ],
+      "class": "shared_platform",
+      "confidence": "high",
+      "reason": "Broad Google namespaces; do not assign their parent suffixes to YouTube."
+    },
+    {
+      "id": "vk-core",
+      "app": "VK",
+      "match": [
+        "vk.com",
+        "vk.ru",
+        "vkontakte.com",
+        "vkontakte.ru",
+        "mvk.com",
+        "vk.design",
+        "vk.link",
+        "vk.company",
+        "vk.team",
+        "vk.cc",
+        "vkgo.app",
+        "vklive.app"
+      ],
+      "class": "service_domain",
+      "confidence": "high",
+      "reason": "VK source lists these as core VK namespaces."
+    },
+    {
+      "id": "vk-cdn",
+      "app": "VK",
+      "match": [
+        "cdn-vk.net",
+        "cdn-vk.ru",
+        "vk-cdn.me",
+        "vk-cdn.net",
+        "vk-portal.net",
+        "vkcache.com",
+        "vkcdnservice.com",
+        "vkcloud-static.ru",
+        "vktech-static.ru",
+        "userapi.com",
+        "userapi.ru",
+        "vkuser.net",
+        "vkusercdn.ru",
+        "vkuserphoto.ru",
+        "vkuseraudio.com",
+        "vkuseraudio.net",
+        "vkuseraudio.ru",
+        "vkuserlive.com",
+        "vkuserlive.net",
+        "vkuservideo.com",
+        "vkuservideo.net",
+        "vkuservideo.ru"
+      ],
+      "class": "service_cdn",
+      "confidence": "high",
+      "reason": "VK upstream explicitly groups these under CDNs."
+    },
+    {
+      "id": "vk-messenger",
+      "app": "VK Messenger",
+      "match": [
+        "vk.me",
+        "vkmessenger.app",
+        "vkmessenger.com"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "VK source explicitly marks a separate VK Messenger subsection."
+    },
+    {
+      "id": "vk-pay",
+      "app": "VK Pay",
+      "match": [
+        "vkpay.app",
+        "vkpay.com",
+        "vkpay.io",
+        "vkpay.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "VK source marks VK Pay separately; ru-payments also lists these domains."
+    },
+    {
+      "id": "vk-ads",
+      "app": "VK advertising/analytics",
+      "match": [
+        "adv.vk.com",
+        "analytics.vk.com",
+        "ms.vk.com",
+        "ms.vk.ru",
+        "target.vk.ru",
+        "vk-analytics.ru",
+        "adblogger.vk.com",
+        "adblogger.vk.ru",
+        "ads.vk.com",
+        "ads.vk.ru",
+        "adv.vk.ru",
+        "advk.vk.ru",
+        "analytics.vk.ru",
+        "stats.vk-portal.net",
+        "target.vk.com"
+      ],
+      "class": "ads_telemetry",
+      "confidence": "high",
+      "reason": "Explicit @ads and/or @telemetry annotations in v2fly VK source."
+    },
+    {
+      "id": "vk-unclear",
+      "app": "VK",
+      "match": [
+        "mradx.net"
+      ],
+      "class": "ambiguous",
+      "confidence": "low",
+      "reason": "Present in ru-routing-dat VK list, but reviewed sources do not describe its role."
+    },
+    {
+      "id": "ozon-marketplace",
+      "app": "Ozon marketplace",
+      "match": [
+        "ozon.ru",
+        "ozone.ru",
+        "ozonusercontent.com",
+        "ozon.by",
+        "ozon.kz",
+        "ozon.cn",
+        "ozon.com",
+        "market.ozon.ru",
+        "global.ozon.com"
+      ],
+      "class": "service_domain",
+      "confidence": "high",
+      "reason": "Ozon-branded marketplace namespaces and entry points."
+    },
+    {
+      "id": "ozon-delivery",
+      "app": "Ozon delivery/express",
+      "match": [
+        "ozonpvz.ru",
+        "ozon-express.ru",
+        "ozonexpress.ru",
+        "ozon-dostavka.ru",
+        "ozonfresh.ru",
+        "express.ozon.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "medium",
+      "reason": "Distinct delivery/express service names."
+    },
+    {
+      "id": "ozon-seller",
+      "app": "Ozon Seller",
+      "match": [
+        "ozonseller.ru",
+        "seller-api.ozon.ru",
+        "b2b-api.ozon.ru",
+        "ofd-api.ozon.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Seller and business API endpoints should not be merged into consumer marketplace usage."
+    },
+    {
+      "id": "ozon-bank",
+      "app": "Ozon Bank/Finance",
+      "match": [
+        "ozonbank.ru",
+        "ozonpay.ru",
+        "ozonfinance.ru",
+        "finance.ozon.ru",
+        "insurance.ozon.ru",
+        "insurance.ozonbank.ru",
+        "card.ozonbank.ru",
+        "auth.ozonbank.ru",
+        "api.ozonbank.ru",
+        "premium.ozon.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Bank, payment, finance and insurance product namespaces."
+    },
+    {
+      "id": "ozon-travel",
+      "app": "Ozon Travel",
+      "match": [
+        "ozon.travel",
+        "ozon-travel.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Explicit travel product namespace."
+    },
+    {
+      "id": "ozon-cdn",
+      "app": "Ozon ecosystem",
+      "match": [
+        "ocdn.me",
+        "o-cdn.com",
+        "o-static.com"
+      ],
+      "class": "service_cdn",
+      "confidence": "medium",
+      "reason": "Ozon source groups these alongside Ozon domains; keep at ecosystem level, not marketplace."
+    },
+    {
+      "id": "ozon-tech",
+      "app": "Ozon corporate/technology",
+      "match": [
+        "o3t.ru",
+        "o3tech.ru",
+        "ozon-tech.ru",
+        "o3.ru",
+        "o3team.ru",
+        "o3.team",
+        "ozon.tech",
+        "ozonpartners.ru",
+        "ev.ozon.ru"
+      ],
+      "class": "ambiguous",
+      "confidence": "medium",
+      "reason": "Corporate/technology/partner endpoints; don't count as marketplace traffic without validation."
+    },
+    {
+      "id": "wb-marketplace",
+      "app": "Wildberries marketplace",
+      "match": [
+        "wildberries.ru",
+        "wildberries.*",
+        "wb.ru",
+        "wb.am",
+        "wb.kg",
+        "wb.kz",
+        "wbr.by",
+        "wb-basket.ru",
+        "wbbasket.ru",
+        "wbcontent.net",
+        "wbstatic.net",
+        "wbstatic.ru",
+        "bx-cdn.ru",
+        "geobasket.ru"
+      ],
+      "class": "service_cdn",
+      "confidence": "high",
+      "reason": "Wildberries source groups marketplace domains and static/content/basket delivery hosts."
+    },
+    {
+      "id": "wb-holding",
+      "app": "RWB corporate",
+      "match": [
+        "rwb.ru"
+      ],
+      "class": "shared_platform",
+      "confidence": "medium",
+      "reason": "Corporate group namespace may serve several RWB businesses."
+    },
+    {
+      "id": "wb-pay",
+      "app": "WB Pay/Bank",
+      "match": [
+        "paywb.com",
+        "paywb.ru",
+        "wbpay.ru",
+        "wb-bank.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Payment and banking endpoints separate from marketplace browsing."
+    },
+    {
+      "id": "wb-wibes",
+      "app": "Wibes",
+      "match": [
+        "wibes.ru",
+        "wibes.com"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct product namespace in Wildberries source."
+    },
+    {
+      "id": "wb-ads",
+      "app": "Wildberries advertising/analytics",
+      "match": [
+        "ads-gate.wildberries.ru",
+        "ads-media.wildberries.ru",
+        "ads.wildberries.ru",
+        "advert-api.wb.ru",
+        "advert-api-sandbox.wb.ru",
+        "advert-media-api.wb.ru",
+        "advert-api.wildberries.ru",
+        "advert-api-sandbox.wildberries.ru",
+        "advert-media-api.wildberries.ru",
+        "analytics-stage.wildberries.ru",
+        "analytics.wildberries.ru",
+        "marketing-info.wildberries.ru",
+        "marketplace-sentry.wb.ru",
+        "sentry.wb.ru",
+        "web-analytics.wildberries.ru"
+      ],
+      "class": "ads_telemetry",
+      "confidence": "high",
+      "reason": "Explicit @ads and @telemetry annotations in v2fly Wildberries source."
+    },
+    {
+      "id": "x5-family",
+      "app": "X5 ecosystem",
+      "match": [
+        "x5.ru",
+        "x5.com",
+        "x5.group",
+        "x5.ai",
+        "x5.digital",
+        "x5.media",
+        "x5.team",
+        "x5.tech",
+        "x5static.net",
+        "x5id.ru",
+        "x5l.ru",
+        "x5q.ru",
+        "x5w.ru",
+        "idx5.ru",
+        "jx5.ru",
+        "keyx5.ru",
+        "dialogx5.ru",
+        "clubx5.ru",
+        "x5club.ru",
+        "x5paket.ru",
+        "mnogolososya.ru"
+      ],
+      "class": "shared_platform",
+      "confidence": "medium",
+      "reason": "Corporate, identity, loyalty and shared family domains; not one retail app."
+    },
+    {
+      "id": "x5-pyaterochka",
+      "app": "Pyaterochka",
+      "match": [
+        "5ka.ru",
+        "pyaterochka.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct retail brand domains."
+    },
+    {
+      "id": "x5-perekrestok",
+      "app": "Perekrestok",
+      "match": [
+        "perekrestok.ru",
+        "perekrestok.com"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct retail brand domains."
+    },
+    {
+      "id": "x5-chizhik",
+      "app": "Chizhik",
+      "match": [
+        "chizhik.ru",
+        "chizhik.club"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct retail brand domains."
+    },
+    {
+      "id": "x5-5post",
+      "app": "5Post",
+      "match": [
+        "5post.market",
+        "fivepost.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct delivery service domains."
+    },
+    {
+      "id": "x5-vprok",
+      "app": "Vprok",
+      "match": [
+        "vprok.ru"
+      ],
+      "class": "separate_product",
+      "confidence": "high",
+      "reason": "Distinct online retail service domain."
+    },
+    {
+      "id": "x5-okolo",
+      "app": "Okolo",
+      "match": [
+        "okolo.app"
+      ],
+      "class": "separate_product",
+      "confidence": "medium",
+      "reason": "Distinct product domain in X5 source."
+    },
+    {
+      "id": "x5-ads",
+      "app": "X5 advertising",
+      "match": [
+        "x5media.ru"
+      ],
+      "class": "ads_telemetry",
+      "confidence": "high",
+      "reason": "X5 source comment explicitly warns that x5media.ru includes advertising."
+    },
+    {
+      "id": "generic-cdn",
+      "app": "Shared infrastructure",
+      "match": [
+        "cloudfront.net",
+        "akamai.net",
+        "akamaized.net",
+        "fastly.net",
+        "cloudflare.com",
+        "cloudflare.net",
+        "azureedge.net",
+        "gvt1.com",
+        "gvt2.com",
+        "gvt3.com",
+        "gvt5.com",
+        "gvt6.com",
+        "gvt7.com",
+        "gvt9.com"
+      ],
+      "class": "shared_platform",
+      "confidence": "high",
+      "reason": "Multi-tenant CDN/cloud infrastructure; do not assign to one application based only on provider hostname."
+    },
+    {
+      "id": "google-ads",
+      "app": "Google advertising/measurement",
+      "match": [
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "googletagmanager.com",
+        "googletagservices.com",
+        "adservice.google.com"
+      ],
+      "class": "ads_telemetry",
+      "confidence": "high",
+      "reason": "Explicit advertising and measurement namespaces in upstream Google data."
+    }
+  ]
+}
