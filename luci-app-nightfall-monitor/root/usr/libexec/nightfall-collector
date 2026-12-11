@@ -273,7 +273,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# intentionally not used: a repeater may proxy the MAC of several downstream clients.
 	if [ "$APPS" = 1 ]; then
 		mkdir -p "$DIR"
-		if [ -x "$DEVICE_MAP_BIN" ] && NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null; then
+		if [ -x "$DEVICE_MAP_BIN" ] && (umask 077; NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null); then
 			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
 		else
 			rm -f "$DEVICE_MAP.tmp"
