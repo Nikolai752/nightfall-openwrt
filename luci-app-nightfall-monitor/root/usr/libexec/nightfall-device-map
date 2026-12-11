@@ -107,7 +107,7 @@ function eui64mac(ip, g, n, first) {
   first=hexnum(substr(g[5],1,2))
   if(first<0) return ""
   first=(int(first/2)%2 ? first-2 : first+2)
-  return sprintf("%02X:%s:%s:%s:%s:%s",first,substr(g[5],3,2),substr(g[6],1,2),substr(g[7],3,2),substr(g[8],1,2),substr(g[8],3,2))
+  return toupper(sprintf("%02X:%s:%s:%s:%s:%s",first,substr(g[5],3,2),substr(g[6],1,2),substr(g[7],3,2),substr(g[8],1,2),substr(g[8],3,2)))
 }
 BEGIN {
   now=now+0
