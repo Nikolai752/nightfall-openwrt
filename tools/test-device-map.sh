@@ -101,6 +101,37 @@ run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
 
+# A Host Hints response must never abort the resolver or discard DHCP rows.
+# This fake jshn deliberately rejects parent navigation (json_select ..), as
+# some deployed jshn versions do; each MAC must be read from a freshly loaded root.
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/ubus" <<'UBUS'
+#!/bin/sh
+printf '%s\\n' '{}'
+UBUS
+chmod +x "$TMP/bin/ubus"
+cat > "$TMP/jshn.sh" <<'JSHN'
+json_load() { [ -n "${1:-}" ]; }
+json_get_keys() { eval "$1='02:00:00:00:00:01'"; }
+json_select() { [ "$1" = '02:00:00:00:00:01' ]; }
+json_get_values() {
+	case "$2" in
+		ipaddrs) eval "$1='192.0.2.21'" ;;
+		ip6addrs) eval "$1='fd61::21'" ;;
+		*) return 1 ;;
+	esac
+}
+JSHN
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:00:00:00:00:01 192.0.2.21 hints-client
+EOF
+: > "$TMP/neigh"
+PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
+	NF_HINTS_FILE= NF_JSHN="$TMP/jshn.sh" TMPDIR="$TMP" "$BIN" > "$TMP/out"
+has '192.0.2.21|02:00:00:00:00:01'
+has 'fd61:0000:0000:0000:0000:0000:0000:0021|02:00:00:00:00:01'
+pass 'Host Hints parsing preserves DHCP identity and adds its IPv6 address'
+
 # Collector must create its temp file under umask 077 before redirection,
 # and a failed refresh must not truncate the last known-good device map.
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
