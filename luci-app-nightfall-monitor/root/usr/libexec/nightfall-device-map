@@ -26,6 +26,7 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 		(
 			set +e
 			set +u
+			set +a
 			. "$JSHN"
 			json_load "$hints_json" || exit 0
 			json_get_keys hint_macs || exit 0
