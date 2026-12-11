@@ -16,7 +16,7 @@ Nightfall DNS Observer is a passive LAN DNS response collector integrated with t
 ## Responsibility boundaries
 
 1. **DNS Observer** collects IP, hostname, TTL expiry, client IP and observed Ethernet destination MAC.
-2. **Device Resolver** is authoritative for endpoint identity. The collector rebuilds `device.ipmac.map` from live DHCP leases, LuCI host hints (IPv4 and IPv6) and neighbour data. DHCP wins; conflicting leases, ambiguous host hints and MACs shared by several IPv4 neighbours are not used to merge endpoints. The Observer's Ethernet MAC is diagnostic only: a repeater can proxy or rewrite the L2 identity.
+2. **Device Resolver** is authoritative for endpoint identity. The collector rebuilds `device.ipmac.map` from live DHCP leases, LuCI host hints (IPv4 and IPv6) and neighbour data. DHCP wins; conflicting leases and ambiguous host hints are not used to merge endpoints. Shared next-hop MACs are excluded from fallback attribution when multiple IPv4 neighbours share them or when a link-local EUI-64 reconstructs a live DHCP endpoint MAC different from the observed neighbour MAC. The EUI-64 rule is limited to link-local addresses and never groups global IPv6 privacy addresses by count. The Observer's Ethernet MAC is diagnostic only: a repeater can proxy or rewrite the L2 identity.
 3. **Application classifier** uses the built-in `apps.list` and optional `/etc/nightfall-apps.list` rules.
 4. **Monitor** attributes conntrack traffic to its LAN source IP, resolves that IP to a device with the existing resolver, and shows application totals. The Wi-Fi client list can label a downstream endpoint as being behind a repeater only when the existing station/neighbour correlation supports it.
 
