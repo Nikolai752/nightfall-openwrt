@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Parser tests
+      - name: Parser and classifier tests
         run: python -m unittest discover -s research/domain-catalog-audit/tests -v
       - name: Get current apps.list from main
         run: curl --fail --location https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list -o apps.list
@@ -23,6 +23,8 @@ jobs:
         run: python research/domain-catalog-audit/build_catalog.py --sources research/domain-catalog-audit/data/sources.json --out audit-output
       - name: Compare with Nightfall apps.list
         run: python research/domain-catalog-audit/compare_apps.py --expanded audit-output/expanded.json --apps-list apps.list --out audit-output/apps-list-comparison.csv
+      - name: Apply manual ownership review
+        run: python research/domain-catalog-audit/classify_review.py --expanded audit-output/expanded.json --manual research/domain-catalog-audit/data/manual-classification.json --out audit-output/cdn-ownership-review.csv
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
