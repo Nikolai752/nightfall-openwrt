@@ -67,6 +67,7 @@ run_map
 pass 'ambiguous host-hint IPv6 identity stays unresolved even when a neighbour row exists'
 
 # Two different live DHCP MACs claiming one IPv4 address are explicitly ambiguous.
+: > "$TMP/neigh"
 cat > "$TMP/leases" <<EOF
 $EXPIRY 02:00:00:00:00:01 192.0.2.10 device-a
 $EXPIRY 02:00:00:00:00:02 192.0.2.10 device-b
