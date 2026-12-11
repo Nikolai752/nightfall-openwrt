@@ -65,11 +65,16 @@ static int dns_name(const uint8_t *m, size_t n, size_t *off, char out[DNS_NAME_L
             *off = resume;
             return 0;
         }
-        if (c > 63 || p + c > n || used + (used ? 1U : 0U) + c >= DNS_NAME_LEN) return -1;
+        if (c > 63 || p + c > n || used + (used ? 1U : 0U) + c > 253) return -1;
         if (used) out[used++] = '.';
         for (unsigned i = 0; i < c; i++) {
             unsigned char ch = m[p++];
-            out[used++] = (ch >= 'A' && ch <= 'Z') ? (char)(ch + ('a' - 'A')) : (char)ch;
+            if (ch >= 'A' && ch <= 'Z') ch = (unsigned char)(ch + ('a' - 'A'));
+            /* The map is pipe/newline-delimited: accept hostname-safe ASCII only. */
+            if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
+                  ch == '-' || ch == '_')) return -1;
+            if (ch == '-' && (i == 0 || i == c - 1)) return -1;
+            out[used++] = (char)ch;
         }
     }
     return -1;
@@ -82,6 +87,36 @@ struct rr {
     uint8_t addr[16];
     size_t alen;
 };
+
+/* Accept an address RR only when its owner is QNAME or a target reached
+ * through a valid answer-section CNAME chain. Carry the minimum chain TTL. */
+static int answer_chain_ttl(const struct rr *rr, unsigned count,
+                            const char *question, const char *owner,
+                            uint32_t address_ttl, uint32_t *effective_ttl) {
+    char current[DNS_NAME_LEN];
+    uint32_t ttl = address_ttl;
+    snprintf(current, sizeof(current), "%s", question);
+    for (unsigned hop = 0; hop <= count; hop++) {
+        const char *target = NULL;
+        uint32_t cname_ttl = UINT32_MAX;
+        if (!strcmp(current, owner)) {
+            if (!ttl) return 0;
+            *effective_ttl = ttl;
+            return 1;
+        }
+        for (unsigned j = 0; j < count; j++) {
+            if (rr[j].type != 5 || !rr[j].target[0] ||
+                strcmp(rr[j].owner, current)) continue;
+            if (target && strcmp(target, rr[j].target)) return 0;
+            target = rr[j].target;
+            if (rr[j].ttl < cname_ttl) cname_ttl = rr[j].ttl;
+        }
+        if (!target || !cname_ttl || !strcmp(target, current)) return 0;
+        if (cname_ttl < ttl) ttl = cname_ttl;
+        snprintf(current, sizeof(current), "%s", target);
+    }
+    return 0;
+}
 
 struct entry {
     char ip[INET6_ADDRSTRLEN];
@@ -144,7 +179,7 @@ static int parse_dns(const uint8_t *m, size_t n, const char *client, const char 
     flags = rd16(m + 2);
     if (!(flags & 0x8000) || (flags & 0x7800) || (flags & 0x000f) != 0 || (flags & 0x0200)) return 0;
     qd = rd16(m + 4); an = rd16(m + 6); ns = rd16(m + 8); ar = rd16(m + 10);
-    if (!qd || qd > MAX_QUESTIONS || an > MAX_RR || ns > MAX_RR || ar > MAX_RR) return 0;
+    if (qd != 1 || an > MAX_RR || ns > MAX_RR || ar > MAX_RR) return 0;
     for (unsigned i = 0; i < qd; i++) {
         char q[DNS_NAME_LEN];
         if (dns_name(m, n, &p, q) < 0 || p + 4 > n) return 0;
@@ -167,7 +202,7 @@ static int parse_dns(const uint8_t *m, size_t n, const char *client, const char 
             else if (type == 28 && rdlen == 16) { memcpy(r->addr, m + p, 16); r->alen = 16; }
             else if (type == 5) {
                 size_t q = p;
-                if (dns_name(m, n, &q, r->target) < 0 || q > p + rdlen) r->target[0] = '\0';
+                if (dns_name(m, n, &q, r->target) < 0 || q != p + rdlen) r->target[0] = '\0';
             }
             count++;
         }
@@ -175,27 +210,14 @@ static int parse_dns(const uint8_t *m, size_t n, const char *client, const char 
     }
     if (!count) return 0;
     for (unsigned i = 0; i < count; i++) {
-        char resolved[DNS_NAME_LEN], ip[INET6_ADDRSTRLEN];
-        uint32_t effective_ttl = rr[i].ttl;
-        int linked;
-        if (!rr[i].alen || !effective_ttl) continue;
-        memcpy(resolved, rr[i].owner, sizeof(resolved));
-        /* Walk CNAME links backwards to QNAME, carrying the minimum TTL. */
-        for (unsigned hop = 0; hop < count; hop++) {
-            int changed = 0;
-            for (unsigned j = 0; j < count; j++) {
-                if (rr[j].type == 5 && rr[j].target[0] && !strcmp(rr[j].target, resolved)) {
-                    if (rr[j].ttl < effective_ttl) effective_ttl = rr[j].ttl;
-                    memcpy(resolved, rr[j].owner, sizeof(resolved));
-                    changed = 1;
-                    break;
-                }
-            }
-            if (!changed) break;
-        }
-        linked = !strcmp(resolved, question);
+        char ip[INET6_ADDRSTRLEN];
+        uint32_t effective_ttl;
+        if (!rr[i].alen || !rr[i].ttl) continue;
+        /* Ignore unrelated answer RRs; only QNAME and its CNAME targets count. */
+        if (!answer_chain_ttl(rr, count, question, rr[i].owner,
+                              rr[i].ttl, &effective_ttl)) continue;
         if (!inet_ntop(rr[i].alen == 4 ? AF_INET : AF_INET6, rr[i].addr, ip, sizeof(ip))) continue;
-        cache_add(cache, ip, linked ? question : rr[i].owner, client, mac, effective_ttl, now);
+        cache_add(cache, ip, question, client, mac, effective_ttl, now);
         emitted++;
     }
     return emitted;
@@ -359,7 +381,33 @@ int main(void) {
       0xc0,0x40,0x00,0x01,0x00,0x01,0x00,0x00,0x01,0x2c,0x00,0x04,0x4a,0x7d,0x08,0x63
     };
     struct cache c = {0}, frame_cache = {0};
+    struct rr chain[3] = {0};
+    uint32_t chain_ttl = 0;
+    uint8_t bad_name[] = { 8,'b','a','d','|','h','o','s','t',0 };
     uint8_t frame[2048];
+    {
+        size_t off = 0;
+        char decoded[DNS_NAME_LEN];
+        if (dns_name(bad_name, sizeof(bad_name), &off, decoded) == 0) {
+            fprintf(stderr, "FAIL: hostname delimiter accepted by DNS name parser\\n"); return 1;
+        }
+        snprintf(chain[0].owner, sizeof(chain[0].owner), "www.youtube.com");
+        snprintf(chain[0].target, sizeof(chain[0].target), "r1.googlevideo.com");
+        chain[0].type = 5; chain[0].ttl = 120;
+        snprintf(chain[1].owner, sizeof(chain[1].owner), "r1.googlevideo.com");
+        snprintf(chain[1].target, sizeof(chain[1].target), "r2.googlevideo.com");
+        chain[1].type = 5; chain[1].ttl = 90;
+        snprintf(chain[2].owner, sizeof(chain[2].owner), "r2.googlevideo.com");
+        chain[2].type = 1; chain[2].ttl = 60; chain[2].alen = 4;
+        if (!answer_chain_ttl(chain, 3, "www.youtube.com", "r2.googlevideo.com", 60, &chain_ttl) || chain_ttl != 60 ||
+            answer_chain_ttl(chain, 3, "www.youtube.com", "unrelated.example", 60, &chain_ttl)) {
+            fprintf(stderr, "FAIL: CNAME chain linkage/TTL or unrelated RR filtering\\n"); return 1;
+        }
+        chain[0].ttl = 0;
+        if (answer_chain_ttl(chain, 3, "www.youtube.com", "r2.googlevideo.com", 60, &chain_ttl)) {
+            fprintf(stderr, "FAIL: zero-TTL CNAME accepted\\n"); return 1;
+        }
+    }
     size_t flen = 14 + 40 + 8 + sizeof(youtube_a), u = 54;
     memset(frame, 0, sizeof(frame));
     frame[0] = 0x04; frame[1] = 0x7c; frame[2] = 0x16; frame[3] = 0x17; frame[4] = 0xab; frame[5] = 0xea;
