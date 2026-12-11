@@ -67,11 +67,3 @@ AWK
 awk -f "$TMP/functions.awk"
 echo "DNS Observer endpoint-scoped accounting tests: all passed."
 
-# A unique IPv6 neighbour must be read correctly even after IPv6 normalization.
-: > "$TMP/leases"; : > "$TMP/hints"
-cat > "$TMP/neigh" <<'NEIGH'
-fd61::100 dev br-lan lladdr 02:00:00:00:00:03 REACHABLE
-NEIGH
-run_map
-has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
-pass 'unique IPv6 neighbour fallback is retained'

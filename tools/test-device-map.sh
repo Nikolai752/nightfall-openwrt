@@ -87,3 +87,12 @@ run_map
 has '192.0.2.11|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0011|02:00:00:00:00:01'
 pass 'new dual-stack client addresses resolve to one endpoint without manual catalog edits'
+
+# A unique IPv6 neighbour must be read correctly even after IPv6 normalization.
+: > "$TMP/leases"; : > "$TMP/hints"
+cat > "$TMP/neigh" <<'NEIGH'
+fd61::100 dev br-lan lladdr 02:00:00:00:00:03 REACHABLE
+NEIGH
+run_map
+has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
+pass 'unique IPv6 neighbour fallback is retained'
