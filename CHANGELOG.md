@@ -1,6 +1,6 @@
 ## v1.30.22 · Пассивный DNS Observer и точная идентификация трафика
 
-- [Добавлено] **DNS Observer**: добавлен пассивный сбор DNS-ответов на LAN bridge с поддержкой IPv4/IPv6, CNAME-цепочек, TTL, клиентского IP и наблюдаемого Ethernet MAC. Observer ведёт отдельную атомарно обновляемую карту и восстанавливает кэш после перезапуска.
+- [Добавлено] **DNS Observer**: пассивно связывает DNS-имена, IP-адреса и клиентов сети, чтобы точнее определять приложения и уменьшать долю нераспознанного трафика. Собирает DNS-ответы на LAN-интерфейсе с поддержкой IPv4/IPv6, CNAME-цепочек, TTL, клиентского IP и наблюдаемого Ethernet MAC. Observer ведёт отдельную атомарно обновляемую карту и восстанавливает кэш после перезапуска.
 - [Добавлено] **Интеграция с учётом приложений**: DNS-данные Observer проходят через существующий каталог `apps.list` и пользовательские правила. Клиентская привязка сохраняется до этапа conntrack-учёта; существующие `dns.map` и смещение dnsmasq не заменяются.
 - [Добавлено] **Учёт по IP назначения**: добавлены отдельные дневные и исторические данные по адресу назначения, с фильтрацией по устройству и раздельным отображением VPN, Direct и Unknown.
 - [Улучшено] **Каталог приложений**: расширены правила Apple, Google, Microsoft, YouTube и других сервисов по результатам анализа DNS-журнала и сверки доменных источников. Сохранён приоритет специализированных категорий, включая YouTube, Google Drive, Google Photos, Google Meet, Google Play и OneDrive, над общими правилами поставщиков.
@@ -22,7 +22,7 @@
 
 ## v1.30.22 · Passive DNS Observer and accurate traffic identification
 
-- [Added] **DNS Observer**: introduced passive DNS response collection on the LAN bridge, supporting IPv4/IPv6, CNAME chains, TTL, client IP, and observed Ethernet MAC. Observer maintains a separate atomically updated map and restores its cache after restart.
+- [Added] **DNS Observer**: passively links DNS names, IP addresses, and LAN clients to improve application identification and reduce unrecognized traffic. It collects LAN DNS responses with IPv4/IPv6, CNAME-chain, TTL, client-IP, and observed Ethernet-MAC support. Observer maintains a separate atomically updated map and restores its cache after restart.
 - [Added] **Application accounting integration**: Observer DNS data is classified through the existing `apps.list` catalog and user rules. Client association is preserved through conntrack accounting; the existing `dns.map` and dnsmasq offset are not replaced.
 - [Added] **Destination IP accounting**: introduced separate daily and historical destination-address data, with device filtering and distinct VPN, Direct, and Unknown route totals.
 - [Improved] **Application catalog**: expanded Apple, Google, Microsoft, YouTube, and other service rules using DNS-log analysis and cross-checks against domain sources. Specific categories, including YouTube, Google Drive, Google Photos, Google Meet, Google Play, and OneDrive, retain precedence over broad vendor rules.
@@ -42,7 +42,7 @@
 
 ## v1.30.22 · 被动 DNS Observer 与精准流量识别
 
-- [新增] **DNS Observer**：新增 LAN bridge 被动 DNS 响应采集，支持 IPv4/IPv6、CNAME 链、TTL、客户端 IP 和观测到的 Ethernet MAC。Observer 使用独立的原子更新映射文件，并在重启后恢复缓存。
+- [新增] **DNS Observer**：被动关联 DNS 名称、IP 地址和 LAN 客户端，以提高应用识别准确度并减少未识别流量。它在 LAN 接口收集 DNS 响应，支持 IPv4/IPv6、CNAME 链、TTL、客户端 IP 和观测到的以太网 MAC。Observer 使用独立的原子更新映射，并在重启后恢复缓存。
 - [新增] **应用流量统计集成**：Observer DNS 数据通过现有的 `apps.list` 目录和用户规则进行分类。客户端关联信息保留到 conntrack 统计阶段；原有 `dns.map` 和 dnsmasq 偏移量不会被替换。
 - [新增] **目标 IP 统计**：新增独立的目标地址每日及历史数据，支持按设备筛选，并分别统计 VPN、Direct 和 Unknown 路由。
 - [改进] **应用目录**：根据 DNS 日志分析及域名来源交叉核对，扩展 Apple、Google、Microsoft、YouTube 等服务规则。YouTube、Google Drive、Google Photos、Google Meet、Google Play 和 OneDrive 等专用分类继续优先于宽泛的厂商规则。
