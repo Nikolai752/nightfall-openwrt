@@ -1573,8 +1573,9 @@ return view.extend({
 			E('button', { type: 'button', class: 'nfm-btn nfm-netgo', click: () => { S.tab = 'net'; refresh(); } }, _('Подробнее во вкладке «Сеть» →')) ]);
 		T.netIface = E('span');
 
+		const appServiceHealth = E('div', { class: 'nfm-app-health', 'aria-live': 'polite' });
 		const overview = E('div', {}, [
-			verdictBox, detailsWrap, cardsRow,
+			verdictBox, appServiceHealth, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid nfm-g21' }, [
 				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
 					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
@@ -4428,12 +4429,11 @@ return view.extend({
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
-		const appServiceHealth = E('div', { class: 'nfm-app-health', 'aria-live': 'polite' });
 		function renderAppServiceHealth() {
 			const services = S.appSvc;
 			const service = services && services['nightfall-collector'];
 			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
-			const collector = instances.instance1;
+			const collectorRunning = Object.values(instances).some(instance => instance && instance.running);
 			const observer = instances['dns-observer'];
 			const data = S.appTraffic;
 			const known = !!data && typeof data.enabled !== 'undefined';
@@ -4443,7 +4443,6 @@ return view.extend({
 			if (data && Array.isArray(data.hist))
 				for (const row of data.hist) if (row && row.length >= 6) routes.push({ route: row[3], bytes: Number(row[4]) + Number(row[5]) });
 			const routeObserved = routes.some(row => [ 'VPN', 'Direct', 'Unknown' ].includes(row.route) && Number.isFinite(row.bytes) && row.bytes > 0);
-			const collectorRunning = !!(collector && collector.running);
 			const observerKnown = !!service && Object.prototype.hasOwnProperty.call(instances, 'dns-observer');
 			const routeEnabled = known && !!data.enabled && !data.lite;
 			const routeState = !service || !known ? _('нет данных') : !collectorRunning ? _('Collector не запущен')
@@ -4463,7 +4462,6 @@ return view.extend({
 			}));
 		}
 		const appsTab = E('div', { hidden: true }, [
-			appServiceHealth,
 			E('div', { class: 'nfm-grid' }, [ card([ _('Трафик приложений'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficBody) ])
 		]);
 		const devsTab = E('div', { hidden: true }, [
@@ -4969,8 +4967,8 @@ return view.extend({
 			if (S.tab === 'net' && due('chan', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'channel' ]).then(r => { S.chan = r; }));
 			if (S.tab === 'procs' && due('pm', 120)) jobs.push(callHistory([ 'procmem', String(S.pmH || 24) ]).then(r => { S.pm = r || null; }).catch(() => { S.pm = null; }));
 			if (S.tab === 'devs' && due('dd', 600)) jobs.push(callHistory([ 'devdaily' ]).then(r => { S.dd = r || null; }).catch(() => { S.dd = null; }));
-			if (S.tab === 'apps' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; renderAppServiceHealth(); }).catch(() => { S.appTraffic = null; renderAppServiceHealth(); }));
-			if (S.tab === 'apps' && due('appSvc', 10)) jobs.push(L.resolveDefault(callServiceList(), null).then(r => { S.appSvc = r; renderAppServiceHealth(); }));
+			if (onTab('overview', 'apps') && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; renderAppServiceHealth(); }).catch(() => { S.appTraffic = null; renderAppServiceHealth(); }));
+			if (onTab('overview', 'apps') && due('appSvc', 10)) jobs.push(L.resolveDefault(callServiceList(), null).then(r => { S.appSvc = r; renderAppServiceHealth(); }));
 			if (S.tab === 'net' && due('extip', 120)) jobs.push(callHistory([ 'extip' ]).then(r => { S.extip = r || null; }).catch(() => { S.extip = null; }));
 			if (S.tab === 'net' && due('dns', 30)) jobs.push(fs.exec('/usr/libexec/nightfall-dns', [ 'top' ]).then(r => { try { S.dns = JSON.parse(r.stdout); } catch (e) { S.dns = null; } }).catch(() => { S.dns = null; }));
 			if (S.tab === 'sec' && due('sec', 60)) jobs.push(fs.exec(SECBIN, [ 'summary' ]).then(r => { try { S.sec = JSON.parse(r.stdout); S.secErr = ''; } catch (e) { S.sec = null; S.secErr = _('ответ скрипта не разобран') + (r.stderr ? ': ' + String(r.stderr).slice(0, 120) : ''); } }).catch(e => { S.sec = null; S.secErr = String((e && e.message) || e).slice(0, 120); }));
