@@ -31,7 +31,7 @@
 - [Fixed] **IPv6 identity**: addresses are normalized, and distinct unidentified IPv6 clients no longer collapse into one row. IPv4 and IPv6 addresses are grouped only when their endpoint MAC relationship is established.
 - [Fixed] **Cudy RE3000 clients**: a repeater's shared proxy MAC is no longer treated as the endpoint MAC of every downstream device. Link-local EUI-64 recovery is accepted only when it matches an active DHCP lease; global IPv6 privacy addresses are not grouped by repeater MAC.
 - [Improved] **Observer supervision**: Observer runs as a dedicated procd instance with automatic respawn, only when application accounting is enabled and Lite mode is disabled.
-- [Compatibility] **AArch64**: the release root archive includes a static DNS Observer for OpenWrt 25.12.6 / MediaTek Filogic / AArch64. Other architectures do not launch the incompatible bundled binary and retain the remaining Nightfall functionality. A separate OpenWrt feed package is built with the target toolchain.
+- [Compatibility] **AArch64 only**: this release root archive includes a static DNS Observer built for OpenWrt 25.12.6 / MediaTek Filogic / AArch64. Observer runs only on `aarch64`/`arm64`; other architectures keep the remaining Nightfall functionality without Observer. The LAN interface is detected through ubus/UCI rather than hardcoded as `br-lan`. A separate OpenWrt feed package is built with the target toolchain.
 - [Security] **Passive inspection boundaries**: Observer does not redirect DNS or modify dnsmasq, firewall, Steer, or VPN routing. The current implementation parses unfragmented UDP DNS responses on ports 53/5300; DNS over TCP, DoH, DoT, DoQ, and fragmented IP packets are not decoded.
 - [Documentation] Added the Observer architecture, map format, build, test, and limitations guide: `docs/dns-observer.md`.
 - [Tests] Added coverage for DNS parsing and cache, CNAME/TTL, client-scoped accounting, shared CDNs, application catalog, Device Map, IPv6, RE3000 proxy MAC, updates, and release archive validation.
@@ -51,7 +51,7 @@
 - [修复] **IPv6 设备识别**：统一规范化 IPv6 地址，不同的未识别 IPv6 客户端不再合并为同一记录。只有确认属于同一 endpoint MAC 时，才会合并 IPv4 和 IPv6 地址。
 - [修复] **Cudy RE3000 客户端**：不再将中继器共享 proxy MAC 误认为所有下游设备的 MAC。只有 link-local EUI-64 恢复出的 MAC 与有效 DHCP 租约匹配时才进行关联；全局 IPv6 privacy address 不会根据中继器 MAC 合并。
 - [改进] **Observer 服务管理**：Observer 作为独立 procd 实例运行并支持自动重启，仅在启用应用统计且关闭 Lite 模式时启动。
-- [兼容性] **AArch64**：发布 root 归档包含适用于 OpenWrt 25.12.6 / MediaTek Filogic / AArch64 的静态 DNS Observer。其他架构不会启动不兼容的内置二进制文件，Nightfall 其余功能继续可用。独立 OpenWrt feed 软件包使用目标 toolchain 构建。
+- [兼容性] **仅限 AArch64**：本版本 root 归档包含为 OpenWrt 25.12.6 / MediaTek Filogic / AArch64 构建的静态 DNS Observer；Observer 仅在 `aarch64`/`arm64` 上运行。其他架构仍可使用 Nightfall 的其余功能，但不提供 Observer。LAN 接口通过 ubus/UCI 自动检测，不再硬编码为 `br-lan`。独立 OpenWrt feed 软件包使用目标 toolchain 构建.
 - [安全] **被动分析边界**：Observer 不重定向 DNS，也不修改 dnsmasq、firewall、Steer 或 VPN 路由。当前版本解析端口 53/5300 上未分片的 UDP DNS 响应；不解析 DNS over TCP、DoH、DoT、DoQ 和分片 IP 数据包。
 - [文档] 新增 Observer 架构、映射格式、构建、测试及限制说明：`docs/dns-observer.md`。
 - [测试] 新增 DNS 解析与缓存、CNAME/TTL、客户端独立统计、共享 CDN、应用目录、Device Map、IPv6、RE3000 proxy MAC、更新及发布归档验证测试。
