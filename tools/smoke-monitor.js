@@ -186,7 +186,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 `;
 (async () => {
 	const b = await chromium.launch();
-	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', apps: 'Трафик по категориям', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
+	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
 	for (const [vn, vp] of [
 		[ 'desktop', { width: 1280, height: 900 } ],
 		[ 'mobile', { width: 390, height: 800 } ],
@@ -325,7 +325,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		for (const label of [ 'Процессор', 'Память', 'Температура' ])
 			if (!otherTipRows.some(row => row.includes(label))) bad(vn + ': при отсутствии вентилятора пропала строка ' + label + ' из подсказки');
 		const tabs = await p.$$eval('.nfm-tab.nfm-ti', els => els.map(e => e.getAttribute('data-ic')));
-		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
+		for (const k of [ 'overview', 'net', 'wifi', 'devs', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ]) if (!tabs.includes(k)) bad(vn + ': нет вкладки ' + k);
 		const navLayout = await p.$eval('.nfm-top .nfm-tabs', el => {
 			const buttons = Array.from(el.querySelectorAll('.nfm-tab.nfm-ti'));
 			const rects = buttons.map(b => b.getBoundingClientRect());
@@ -338,18 +338,18 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				rightOverflow: rects.length ? Math.max(...rects.map(r => r.right)) - el.getBoundingClientRect().right : 0
 			};
 		});
-		/* На телефонах все 13 вкладок не должны сжиматься до нечитаемого размера:
+		/* На телефонах все 12 вкладок не должны сжиматься до нечитаемого размера:
 		 * они остаются в одной строке и доступны горизонтальным свайпом.
 		 * На десктопе сохраняем проверку отсутствия переполнения. */
-		if (navLayout.count !== 13 || navLayout.rows !== 1)
-			bad(vn + ': верхняя панель должна содержать 13 вкладок в одной строке: ' + JSON.stringify(navLayout));
+		if (navLayout.count !== 12 || navLayout.rows !== 1)
+			bad(vn + ': верхняя панель должна содержать 12 вкладок в одной строке: ' + JSON.stringify(navLayout));
 		if (mobile) {
 			if (!['auto', 'scroll'].includes(navLayout.overflowX) || navLayout.scrollWidth <= navLayout.clientWidth + 1)
 				bad(vn + ': мобильные вкладки должны прокручиваться по горизонтали: ' + JSON.stringify(navLayout));
 		} else if (navLayout.scrollWidth > navLayout.clientWidth + 1 || navLayout.rightOverflow > 1) {
 			bad(vn + ': верхняя панель на десктопе не должна переполнять контейнер: ' + JSON.stringify(navLayout));
 		}
-		for (const k of [ 'overview', 'procs', 'wifi', 'devs', 'apps', 'diag', 'sec', 'log', 'net', 'hist', 'tg', 'settings' ]) {
+		for (const k of [ 'overview', 'procs', 'wifi', 'devs', 'diag', 'sec', 'log', 'net', 'hist', 'tg', 'settings' ]) {
 			await p.click(`.nfm-tab.nfm-ti[data-ic="${k}"]`); await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(k === 'sec' || k === 'log' ? 3000 : 1500);
 			const vis = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm > div[hidden], .nfm > div:not([hidden])')).filter(x => !x.hasAttribute('hidden') && x.className === '').map(x => x.textContent.slice(0, 4000)).join('\n'));
 			if (names[k] && !vis.includes(names[k])) bad(vn + ': вкладка ' + k + ' не показала «' + names[k] + '»');
@@ -429,6 +429,39 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				const ot = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
+			if (k === 'overview') {
+				const at = await p.evaluate(() => document.body.textContent);
+				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': в «Статусе» нет «' + w + '»');
+				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
+				if (!appHistoryCalls.exec_direct.some(c => c.type === 'json' && c.args[0] === 'apps')) bad(vn + ': история приложений не загружена через fs.exec_direct(..., \'json\')');
+				if (appHistoryCalls.exec.some(a => a[0] === 'apps')) bad(vn + ': большой запрос приложений всё ещё отправляется через fs.exec');
+				const donut = await p.evaluate(() => {
+					const el = document.querySelector('.nfm-app-donut');
+					return el ? getComputedStyle(el).backgroundImage : '';
+				});
+				if (!donut.includes('conic-gradient')) bad(vn + ': диаграмма категорий не отрисовалась');
+				await p.evaluate(() => document.documentElement.setAttribute('data-darkmode', 'true'));
+				const darkDonut = await p.evaluate(() => getComputedStyle(document.querySelector('.nfm-app-donut')).backgroundImage);
+				if (!darkDonut.includes('conic-gradient')) bad(vn + ': диаграмма исчезла в тёмной теме');
+				await p.evaluate(() => document.documentElement.removeAttribute('data-darkmode'));
+				await p.click('.nfm-app-category summary >> nth=0');
+				await p.evaluate(() => window.__runMonitorTick());
+				if (!(await p.$eval('.nfm-app-category', el => el.open))) bad(vn + ': раскрытая категория закрылась при обычном обновлении монитора');
+				await p.selectOption('select[aria-label="Устройство для статистики приложений"]', '192.168.1.20');
+				await p.selectOption('select[aria-label="Период статистики приложений"]', '7');
+				await p.waitForTimeout(250);
+				const geometry = await p.evaluate(() => {
+					const panel = document.querySelector('.nfm-app-distribution');
+					const donut = document.querySelector('.nfm-app-donut');
+					const legend = document.querySelector('.nfm-app-legend');
+					const a = panel.getBoundingClientRect(), d = donut.getBoundingClientRect(), l = legend.getBoundingClientRect();
+					return { panelRight: a.right, viewport: innerWidth, donutTop: d.top, donutBottom: d.bottom, donutRight: d.right, legendTop: l.top, legendLeft: l.left, legendWidth: l.width, panelWidth: a.width };
+				});
+				if (geometry.panelRight > geometry.viewport + 1) bad(vn + ': панель распределения выходит за ширину экрана');
+				if (mobile && geometry.legendTop < geometry.donutBottom - 12) bad(vn + ': легенда не расположена под диаграммой на телефоне');
+				if (!mobile && geometry.legendLeft < geometry.donutRight - 12) bad(vn + ': легенда не расположена справа от диаграммы на десктопе');
+				await p.screenshot({ path: path.join(OUT, 'monitor-overview-app-traffic-' + vn + '.png'), fullPage: true });
+			}
 				if (await p.evaluate(() => { const d = document.querySelector('.nfm-more'); return d && d.open; })) bad(vn + ': меню «⋯» открыто по умолчанию');
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
@@ -760,39 +793,6 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 			if (k === 'devs') {
 				const dt = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Кто дома', 'Необычная активность' ]) if (!dt.includes(w)) bad(vn + ': в «Устройствах» нет «' + w + '»');
-			}
-			if (k === 'apps') {
-				const at = await p.evaluate(() => document.body.textContent);
-				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': во вкладке «Трафик» нет «' + w + '»');
-				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
-				if (!appHistoryCalls.exec_direct.some(c => c.type === 'json' && c.args[0] === 'apps')) bad(vn + ': история приложений не загружена через fs.exec_direct(..., \'json\')');
-				if (appHistoryCalls.exec.some(a => a[0] === 'apps')) bad(vn + ': большой запрос приложений всё ещё отправляется через fs.exec');
-				const donut = await p.evaluate(() => {
-					const el = document.querySelector('.nfm-app-donut');
-					return el ? getComputedStyle(el).backgroundImage : '';
-				});
-				if (!donut.includes('conic-gradient')) bad(vn + ': диаграмма категорий не отрисовалась');
-				await p.evaluate(() => document.documentElement.setAttribute('data-darkmode', 'true'));
-				const darkDonut = await p.evaluate(() => getComputedStyle(document.querySelector('.nfm-app-donut')).backgroundImage);
-				if (!darkDonut.includes('conic-gradient')) bad(vn + ': диаграмма исчезла в тёмной теме');
-				await p.evaluate(() => document.documentElement.removeAttribute('data-darkmode'));
-				await p.click('.nfm-app-category summary >> nth=0');
-				await p.evaluate(() => window.__runMonitorTick());
-				if (!(await p.$eval('.nfm-app-category', el => el.open))) bad(vn + ': раскрытая категория закрылась при обычном обновлении монитора');
-				await p.selectOption('select[aria-label="Устройство для статистики приложений"]', '192.168.1.20');
-				await p.selectOption('select[aria-label="Период статистики приложений"]', '7');
-				await p.waitForTimeout(250);
-				const geometry = await p.evaluate(() => {
-					const panel = document.querySelector('.nfm-app-distribution');
-					const donut = document.querySelector('.nfm-app-donut');
-					const legend = document.querySelector('.nfm-app-legend');
-					const a = panel.getBoundingClientRect(), d = donut.getBoundingClientRect(), l = legend.getBoundingClientRect();
-					return { panelRight: a.right, viewport: innerWidth, donutTop: d.top, donutBottom: d.bottom, donutRight: d.right, legendTop: l.top, legendLeft: l.left, legendWidth: l.width, panelWidth: a.width };
-				});
-				if (geometry.panelRight > geometry.viewport + 1) bad(vn + ': панель распределения выходит за ширину экрана');
-				if (mobile && geometry.legendTop < geometry.donutBottom - 12) bad(vn + ': легенда не расположена под диаграммой на телефоне');
-				if (!mobile && geometry.legendLeft < geometry.donutRight - 12) bad(vn + ': легенда не расположена справа от диаграммы на десктопе');
-				await p.screenshot({ path: path.join(OUT, 'monitor-app-traffic-' + vn + '.png'), fullPage: true });
 			}
 			if (k === 'procs') {
 				await p.waitForTimeout(1500);
