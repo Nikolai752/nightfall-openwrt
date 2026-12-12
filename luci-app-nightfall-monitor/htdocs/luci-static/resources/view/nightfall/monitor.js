@@ -4316,8 +4316,8 @@ return view.extend({
 			const collector = Object.entries(instances).filter(([ name ]) => name !== 'dns-observer').map(([, instance ]) => instance);
 			const observer = instances['dns-observer'];
 			const rows = [
-				{ name: _('Collector'), known: !!service && collector.length > 0, running: collector.some(instance => !!(instance && instance.running)) },
-				{ name: _('DNS Observer'), known: !!service, running: !!(observer && observer.running), present: !!observer }
+				{ name: _('Collector'), known: !!service, running: collector.some(instance => !!(instance && instance.running)) },
+				{ name: _('DNS Observer'), known: !!service, running: !!(observer && observer.running) }
 			];
 			appServiceHealth.replaceChildren(...rows.map(row => {
 				const state = !row.known ? _('нет данных') : (row.running ? _('работает') : _('не запущен'));
