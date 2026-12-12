@@ -42,6 +42,7 @@ const EXEC = (cmd, args) => {
 			return '';
 		}
 	}
+	if (n === 'nightfall-history' && args[0] === 'apps') return '{"enabled":true,"lite":false,"dnsmap":1,"day":[["192.168.1.10","YouTube","VPN",100,200]],"hist":[]}';
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
@@ -64,7 +65,7 @@ const fs = {
 	exec_direct: (c, a, type) => window.__exec(c, a || []).then(s => type === 'json' ? JSON.parse(s) : s),
 	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
 };
-const rpc = { declare: spec => (...a) => ok(spec.method === 'dump' ? { interface: [] } : {}) };
+const rpc = { declare: spec => (...a) => ok(spec.object === 'service' && spec.method === 'list' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.method === 'dump' ? { interface: [] } : {}) };
 const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'require[^\\n]*\\n/gm, '')))(baseclass, fs, rpc, {});
 window.__mod = mod; mod.__init__();
 `;
@@ -116,7 +117,11 @@ window.__mod = mod; mod.__init__();
 		const portName = await p.locator('.ifacebox .nf-port-title').textContent().catch(() => '');
 		if (portName !== 'Тестовый порт') bad(vn + ': пользовательская подпись порта не применилась');
 		if (await p.evaluate(() => JSON.parse(localStorage.getItem('nightfall-port-labels-v1') || '{}').lan1) !== 'Тестовый порт') bad(vn + ': подпись порта не сохранилась в localStorage');
-		const t0 = await p.evaluate(() => document.body.textContent);
+		const appHealth = p.locator('.nf-apps .nf-app-health');
+			if (await appHealth.count() !== 1) bad(vn + ': индикаторы служб не находятся в карточке «Трафик по приложениям» на Статус → Обзор');
+			const appHealthText = await appHealth.innerText().catch(() => '');
+			for (const label of [ 'DNS Observer', 'Collector', 'VPN / Direct', 'работает', 'учёт активен' ]) if (!appHealthText.includes(label)) bad(vn + ': неверные индикаторы в карточке трафика приложений: ' + appHealthText);
+					const t0 = await p.evaluate(() => document.body.textContent);
 		if (!/Всё в порядке|Есть замечания|Требует внимания/.test(t0)) bad(vn + ': нет строки-вывода');
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
 		const unknownRouteStyle = await p.evaluate(() => {
