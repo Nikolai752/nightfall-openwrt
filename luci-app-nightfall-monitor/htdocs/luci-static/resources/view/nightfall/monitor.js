@@ -188,6 +188,12 @@ const XCSS = `
 .nfm-svc.run .st { background: #13a10e; } .nfm-svc.bad .st { background: #e5484d; box-shadow: 0 0 0 3px color-mix(in srgb, #e5484d 25%, transparent); }
 .nfm-svc .nm { font-weight: 600; font-size: 13.5px; } .nfm-svc .ds { color: var(--nfm-dim); font-size: 12px; }
 .nfm-svc .ac { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.nfm-app-health { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 10px; }
+.nfm-app-health .nfm-svc { display:flex; grid-template-columns:none; gap:7px; align-items:center; padding:6px 11px; border:1px solid var(--nfm-border); border-radius:999px; background:var(--nfm-card2); }
+.nfm-app-health .nfm-svc .st { width:9px; height:9px; flex:0 0 9px; }
+.nfm-app-health .nfm-svc .nm { font-size:12px; white-space:nowrap; }
+.nfm-app-health .nfm-svc .ds { font-size:12px; white-space:nowrap; }
+
 .nfm-mini { font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 6px; cursor: pointer; color: var(--nfm-text); background: var(--nfm-card); border: 1px solid var(--nfm-border); }
 .nfm-mini:hover:not([disabled]) { background: var(--nfm-card2); } .nfm-mini[disabled] { opacity: .4; cursor: not-allowed; }
 .nfm-wd { min-width: min(520px, 86vw); }
@@ -1398,7 +1404,7 @@ return view.extend({
 			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: {},
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
-				at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
+				at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appSvc: undefined, appPeriod: 'day', appDevice: ''
 		};
 
 		function refreshIdentityNames() {
@@ -4422,7 +4428,42 @@ return view.extend({
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
+		const appServiceHealth = E('div', { class: 'nfm-app-health', 'aria-live': 'polite' });
+		function renderAppServiceHealth() {
+			const services = S.appSvc;
+			const service = services && services['nightfall-collector'];
+			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
+			const collector = instances.instance1;
+			const observer = instances['dns-observer'];
+			const data = S.appTraffic;
+			const known = !!data && typeof data.enabled !== 'undefined';
+			const routes = [];
+			if (data && Array.isArray(data.day))
+				for (const row of data.day) if (row && row.length >= 5) routes.push({ route: row[2], bytes: Number(row[3]) + Number(row[4]) });
+			if (data && Array.isArray(data.hist))
+				for (const row of data.hist) if (row && row.length >= 6) routes.push({ route: row[3], bytes: Number(row[4]) + Number(row[5]) });
+			const routeObserved = routes.some(row => [ 'VPN', 'Direct', 'Unknown' ].includes(row.route) && Number.isFinite(row.bytes) && row.bytes > 0);
+			const collectorRunning = !!(collector && collector.running);
+			const observerKnown = !!service && Object.prototype.hasOwnProperty.call(instances, 'dns-observer');
+			const routeEnabled = known && !!data.enabled && !data.lite;
+			const routeState = !service || !known ? _('нет данных') : !collectorRunning ? _('Collector не запущен')
+				: !routeEnabled ? _('учёт выключен') : routeObserved ? _('учёт активен') : _('ожидает трафик');
+			const rows = [
+				{ name: 'DNS Observer', known: observerKnown, running: !!(observer && observer.running), state: observerKnown ? (observer && observer.running ? _('работает') : _('не запущен')) : _('не предусмотрен') },
+				{ name: 'Collector', known: !!service, running: collectorRunning, state: !service ? _('нет данных') : collectorRunning ? _('работает') : _('не запущен') },
+				{ name: 'VPN / Direct', known: !!service && known, running: !!service && known && collectorRunning && routeEnabled && routeObserved, state: routeState }
+			];
+			appServiceHealth.replaceChildren(...rows.map(row => {
+				const tone = row.running ? 'run' : (row.name === 'Collector' && row.known || row.name === 'VPN / Direct' && !!service && known && !collectorRunning ? 'bad' : 'off');
+				return E('div', { class: 'nfm-svc ' + tone }, [
+					E('i', { class: 'st', 'aria-hidden': 'true' }),
+					E('span', { class: 'nm' }, row.name),
+					E('span', { class: 'ds' }, row.state)
+				]);
+			}));
+		}
 		const appsTab = E('div', { hidden: true }, [
+			appServiceHealth,
 			E('div', { class: 'nfm-grid' }, [ card([ _('Трафик приложений'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficBody) ])
 		]);
 		const devsTab = E('div', { hidden: true }, [
@@ -4928,7 +4969,8 @@ return view.extend({
 			if (S.tab === 'net' && due('chan', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'channel' ]).then(r => { S.chan = r; }));
 			if (S.tab === 'procs' && due('pm', 120)) jobs.push(callHistory([ 'procmem', String(S.pmH || 24) ]).then(r => { S.pm = r || null; }).catch(() => { S.pm = null; }));
 			if (S.tab === 'devs' && due('dd', 600)) jobs.push(callHistory([ 'devdaily' ]).then(r => { S.dd = r || null; }).catch(() => { S.dd = null; }));
-			if (S.tab === 'apps' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; }).catch(() => { S.appTraffic = null; }));
+			if (S.tab === 'apps' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; renderAppServiceHealth(); }).catch(() => { S.appTraffic = null; renderAppServiceHealth(); }));
+			if (S.tab === 'apps' && due('appSvc', 10)) jobs.push(L.resolveDefault(callServiceList(), null).then(r => { S.appSvc = r; renderAppServiceHealth(); }));
 			if (S.tab === 'net' && due('extip', 120)) jobs.push(callHistory([ 'extip' ]).then(r => { S.extip = r || null; }).catch(() => { S.extip = null; }));
 			if (S.tab === 'net' && due('dns', 30)) jobs.push(fs.exec('/usr/libexec/nightfall-dns', [ 'top' ]).then(r => { try { S.dns = JSON.parse(r.stdout); } catch (e) { S.dns = null; } }).catch(() => { S.dns = null; }));
 			if (S.tab === 'sec' && due('sec', 60)) jobs.push(fs.exec(SECBIN, [ 'summary' ]).then(r => { try { S.sec = JSON.parse(r.stdout); S.secErr = ''; } catch (e) { S.sec = null; S.secErr = _('ответ скрипта не разобран') + (r.stderr ? ': ' + String(r.stderr).slice(0, 120) : ''); } }).catch(e => { S.sec = null; S.secErr = String((e && e.message) || e).slice(0, 120); }));
