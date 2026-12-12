@@ -161,7 +161,7 @@ window.SVG = SVG;
 const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
-const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
+const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.object === 'service' ? { 'nightfall-collector': { instances: { instance1: { running: true }, 'dns-observer': { running: true } } } } : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
 const fsM = {
 	exec: (c, a) => {
@@ -762,6 +762,8 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				for (const w of [ 'Кто дома', 'Необычная активность' ]) if (!dt.includes(w)) bad(vn + ': в «Устройствах» нет «' + w + '»');
 			}
 			if (k === 'apps') {
+				const health = await p.locator('.nfm-app-health').innerText();
+				for (const w of [ 'DNS Observer', 'Collector', 'VPN / Direct', 'работает', 'учёт активен' ]) if (!health.includes(w)) bad(vn + ': индикаторы служб не показывают реальные состояния: ' + health);
 				const at = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': во вкладке «Трафик» нет «' + w + '»');
 				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
