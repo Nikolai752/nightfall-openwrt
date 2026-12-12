@@ -7,7 +7,7 @@
 #   hist.long    — длинная история (шаг 30 мин, HIST_DAYS суток); при PERSIST_DIR переживает перезагрузку
 #   wifi.hr / dev.hr — сигнал Wi-Fi и трафик по устройствам по часам (тепловая карта, мини-графики)
 #   dev.rate / dev.day / dev.yday — трафик по устройствам (из conntrack accounting)
-#   apps.day / apps.hist, dns.map — трафик по приложениям (при APPS=1; имена из журнала DNS dnsmasq)
+#   apps.day / apps.hist — трафик по приложениям; apps.ip.day / apps.ip.hist — детализация по IP назначения
 #   events.log, alerts.active    — события и активные предупреждения
 # Режим: LITE=1 (слабые роутеры) — шаг 60 с, без учёта по приложениям (APPS) и истории Wi-Fi (WIFI_HIST); текущий режим пишется в info (mode=full|lite).
 # Настройки: /etc/nightfall-monitor.conf (см. /usr/share/nightfall/nightfall-monitor.conf.default)
@@ -32,6 +32,10 @@ TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 KNOWN=${NF_KNOWN:-/etc/nightfall-known.list}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 DNSLOG=${NF_DNSLOG:-/tmp/nightfall-dns.log}
+DNS_OBSERVER_MAP=${NF_DNS_OBSERVER_MAP:-$DIR/dns-observer.map}
+DNS_OBSERVER_APPS=${NF_DNS_OBSERVER_APPS:-$DIR/dns-observer.apps.map}
+DEVICE_MAP=${NF_DEVICE_MAP:-$DIR/device.ipmac.map}
+DEVICE_MAP_BIN=${NF_DEVICE_MAP_BIN:-/usr/libexec/nightfall-device-map}
 RULES=${NF_RULES:-/usr/share/nightfall/apps.list}
 RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
@@ -206,23 +210,31 @@ do_newdev() {
 
 # журнал DNS dnsmasq -> dns.map («адрес приложение»): по именам из ответов определяем, какому сервису принадлежит адрес
 do_dns() {
-	[ "$APPS" = 1 ] && [ -r "$DNSLOG" ] || return 0
-	size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || return 0
-	# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade:
-	# legacy IP|app|time rows cannot be safely re-attributed after catalog corrections.
-	rebuild=0
-	if [ "$(cat "$DIR/dns.map.v" 2>/dev/null)" != 2 ]; then
-		rm -f "$DIR/dns.map"; : > "$DIR/dns.off"; off=0; rebuild=1
+	[ "$APPS" = 1 ] || return 0
+	if [ -r "$DNSLOG" ]; then
+		size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || size=0
+		# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade.
+		rebuild=0
+		if [ "$(cat "$DIR/dns.map.v" 2>/dev/null)" != 2 ]; then
+			rm -f "$DIR/dns.map"; : > "$DIR/dns.off"; off=0; rebuild=1
+		fi
+		off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
+		[ "$size" -ge "$off" ] || off=0
+		if [ "$size" -gt "$off" ]; then
+			tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
+		fi
+		[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
+		# журнал не должен расти бесконечно
+		if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi
+		echo "$size" > "$DIR/dns.off"
 	fi
-	off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
-	[ "$size" -ge "$off" ] || off=0
-	if [ "$size" -gt "$off" ]; then
-		tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
+	# Passive Observer is an additional source. Keep its TTL map separate from dnsmasq's
+	# last-seen map so an expired answer cannot extend its lifetime.
+	if [ -r "$DNS_OBSERVER_MAP" ]; then
+		sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DNS_OBSERVER_APPS" "$now" observer < "$DNS_OBSERVER_MAP" || :
+	else
+		rm -f "$DNS_OBSERVER_APPS"
 	fi
-	[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
-	# журнал не должен расти бесконечно
-	if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi
-	echo "$size" > "$DIR/dns.off"
 }
 
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
@@ -257,12 +269,39 @@ archive_devday() {   # итоги устройств за закончившие
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
 	[ -r "$CT" ] || return 0
+	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
+	# intentionally not used: a repeater may proxy the MAC of several downstream clients.
+	if [ "$APPS" = 1 ]; then
+		mkdir -p "$DIR"
+		# Create the temporary map only after applying umask: shell redirections
+		# are opened before a subshell starts. Keep the last known-good map if a
+		# refresh fails; an empty/partial replacement must never erase valid data.
+		if [ -x "$DEVICE_MAP_BIN" ] && (
+			umask 077
+			: > "$DEVICE_MAP.tmp"
+			NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
+		); then
+			chmod 600 "$DEVICE_MAP.tmp"
+			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
+		else
+			rm -f "$DEVICE_MAP.tmp"
+			if [ ! -f "$DEVICE_MAP" ]; then
+				(umask 077; : > "$DEVICE_MAP")
+			fi
+		fi
+	fi
 	today=$(date +%Y%m%d)
 	if [ "$today" -gt 20240101 ] 2>/dev/null; then
 		old=$(cat "$DIR/day.date" 2>/dev/null)
 		if [ "$old" != "$today" ]; then
 			[ -n "$old" ] && archive_devday "$old"
 			[ -n "$old" ] && mv "$DIR/dev.day" "$DIR/dev.yday" 2>/dev/null
+			if [ -n "$old" ] && [ -s "$DIR/apps.ip.day" ]; then
+				awk -F'|' -v d="$old" '{ print d "|" $0 }' "$DIR/apps.ip.day" >> "$DIR/apps.ip.hist"
+				awk -F'|' '{ if (!($1 in s)) { s[$1] = 1; n++; ds[n] = $1 } l[NR] = $0; dt[NR] = $1 } END { for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (ds[j] > ds[i]) { t = ds[i]; ds[i] = ds[j]; ds[j] = t }
+					for (i = 1; i <= n && i <= 30; i++) keep[ds[i]] = 1
+					for (i = 1; i <= NR; i++) if (dt[i] in keep) print l[i] }' "$DIR/apps.ip.hist" > "$DIR/apps.ip.hist.tmp" && mv "$DIR/apps.ip.hist.tmp" "$DIR/apps.ip.hist"
+			fi
 			if [ -n "$old" ] && [ -s "$DIR/apps.day" ]; then
 				awk -v d="$old" '{ print d "|" $0 }' "$DIR/apps.day" >> "$DIR/apps.hist"
 				# храним последние 30 суток
@@ -271,6 +310,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 					for (i = 1; i <= NR; i++) if (dt[i] in keep) print l[i] }' "$DIR/apps.hist" > "$DIR/apps.hist.tmp" && mv "$DIR/apps.hist.tmp" "$DIR/apps.hist"
 			fi
 			: > "$DIR/apps.day"
+			: > "$DIR/apps.ip.day"
 			echo "$today" > "$DIR/day.date"
 			: > "$DIR/dev.day"
 		fi
@@ -280,7 +320,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# Версия 3: пересобираем суточные итоги после перехода от эвристики private-IP к реальным LAN-подсетям.
 	# Старые итоги могли включать WAN/VPN-адреса и не могут быть достоверно исправлены задним числом.
 	if [ "$(cat "$DIR/acct.v" 2>/dev/null)" != 3 ]; then
-		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state"
+		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state"
 		echo 3 > "$DIR/acct.v"
 	fi
 	# Строим список реальных клиентских IPv4-подсетей по connected routes основной таблицы.
@@ -370,11 +410,12 @@ else
 fi
 first=0; [ -s "$DIR/ct.state" ] || first=1
 	rm -f "$DIR/ct.state.new"
+	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new"; else rm -f "$DIR/ct.apps.state.new"; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v apps="$APPS" -v mapf="$DIR/dns.map" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
-		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" '
+		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
 	function isrouter(ip) { return ip in router }
@@ -394,6 +435,10 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
 		while ((getline l < statef) > 0) { split(l, a, " "); po[a[1]] = a[2]; pr[a[1]] = a[3]; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
 		close(statef)
+		if (apps == 1 && first == 0) {
+			while ((getline l < flowstatef) > 0) { n = split(l, a, "\t"); if (n >= 2 && a[1] != "") flowapp[a[1]] = a[2] }
+			close(flowstatef)
+		}
 		while ((getline l < routef) > 0) { split(l, a, " "); if ((a[1] == "4" || a[1] == "6") && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/) { nr++; rf[nr] = a[1]; rv[nr] = a[2] + 0; rm[nr] = a[3] + 0; rc[nr] = a[4] } }
 		close(routef)
 		while ((getline l < metaf) > 0) { split(l, a, " "); main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
@@ -401,12 +446,19 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < dayf) > 0) { split(l, a, " "); dd[a[1]] = a[2] + 0; du[a[1]] = a[3] + 0 }
 		close(dayf)
 		if (apps == 1) {
-			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2]) }
+			while ((getline l < devidf) > 0) { split(l, a, "|"); ip = normip(a[1]); mac = toupper(a[2]); if (ip != "" && mac != "") devmac[ip] = mac }
+			close(devidf)
+			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2], "") }
+			close(mapf)
+			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
 			mapfinish()
 			close(mapf)
 			ld(urules); ld(rules)
 			while ((getline l < appf) > 0) { split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0 }
 			close(appf)
+			# Destination-level counters are independent of app aggregates, so later DNS evidence can explain old unknown bytes.
+			while ((getline l < ipf) > 0) { split(l, a, "|"); if (a[1] != "" && a[2] != "" && a[3] != "") { k = a[1] "|" a[2] "|" a[3]; aipd[k] = a[4] + 0; aipu[k] = a[5] + 0 } }
+			close(ipf)
 		}
 	}
 	function ld(f,   l, a, n, p, i) {
@@ -418,6 +470,36 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		close(f)
 	}
 	function hexdec(s,   i, c, n) { sub(/^0x/, "", s); s = tolower(s); n = 0; for (i = 1; i <= length(s); i++) { c = index("0123456789abcdef", substr(s, i, 1)) - 1; if (c < 0) return -1; n = n * 16 + c } return n }
+	# Canonicalize client and destination addresses so compressed and expanded IPv6 spellings match.
+	function pad4(s) { return substr("0000" s, length(s) + 1) }
+	function normip(s, h, a, b, left, right, n, nl, nr, z, i, out, g) {
+		s = tolower(s); sub(/%.*/, "", s); # CIDR suffixes are intentionally not accepted; callers pass address literals.
+		if (index(s, ":") == 0) {
+			n = split(s, a, "."); if (n != 4) return ""
+			for (i = 1; i <= 4; i++) if (a[i] !~ /^[0-9]+$/ || a[i] + 0 > 255) return ""
+			return s
+		}
+		n = split(s, h, "::"); if (n > 2) return ""
+		if (n == 1) {
+			nl = split(s, a, ":"); if (nl != 8) return ""
+			out = ""
+			for (i = 1; i <= 8; i++) { g = a[i]; if (length(g) < 1 || length(g) > 4 || g ~ /[^0-9a-f]/) return ""; out = out (i == 1 ? "" : ":") pad4(g) }
+			return out
+		}
+		left = h[1]; right = h[2]
+		nl = (left == "" ? 0 : split(left, a, ":")); nr = (right == "" ? 0 : split(right, b, ":"))
+		z = 8 - nl - nr; if (z < 1) return ""
+		out = ""
+		for (i = 1; i <= nl; i++) { g = a[i]; if (length(g) < 1 || length(g) > 4 || g ~ /[^0-9a-f]/) return ""; out = out (out == "" ? "" : ":") pad4(g) }
+		for (i = 1; i <= z; i++) out = out (out == "" ? "" : ":") "0000"
+		for (i = 1; i <= nr; i++) { g = b[i]; if (length(g) < 1 || length(g) > 4 || g ~ /[^0-9a-f]/) return ""; out = out (out == "" ? "" : ":") pad4(g) }
+		return out
+	}
+	function devicekey(ip, n) {
+		n = normip(ip)
+		if (n == "") return "ip:" ip
+		return (n in devmac ? "mac:" devmac[n] : "ip:" n)
+	}
 	function bitand(a, b,   r, p) { r = 0; p = 1; while (a > 0 || b > 0) { if (a % 2 >= 1 && b % 2 >= 1) r += p; a = int(a / 2); b = int(b / 2); p *= 2 } return r }
 	function routeof(mark, family,   i, m, md, mt, pu, tp, vr) {
 		m = mark + 0; if (mark ~ /^0x/) m = hexdec(mark)
@@ -438,22 +520,39 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		return "Unknown"
 	}
 	# One public IP can serve several unrelated apps (CDN/anycast). Never let the last DNS answer win.
-	function mapadd(ip, name,   old) {
+	function mapadd(ip, name, client, key) {
+		ip = normip(ip)
 		if (ip == "" || name == "") return
+		# Observer mappings are scoped to a resolved endpoint when possible; unresolved
+		# clients retain their individual IP key. dnsmasq remains a global fallback.
+		if (client != "") {
+			key = devicekey(client) SUBSEP ip
+			if (name !~ /^Прочее( ·|$)/) {
+				if (!(key in cam_known)) cam_known[key] = name
+				else if (cam_known[key] != name) cam_conflict[key] = 1
+			} else if (!(key in cam_fallback)) cam_fallback[key] = name
+			else if (cam_fallback[key] != name) cam_fallback_conflict[key] = 1
+			return
+		}
 		if (name !~ /^Прочее( ·|$)/) {
 			if (!(ip in am_known)) am_known[ip] = name
 			else if (am_known[ip] != name) am_conflict[ip] = 1
-		}
-		else if (!(ip in am_fallback)) am_fallback[ip] = name
+		} else if (!(ip in am_fallback)) am_fallback[ip] = name
 		else if (am_fallback[ip] != name) am_fallback_conflict[ip] = 1
 	}
-	function mapfinish(   ip) {
-		# Several known services on one address usually mean shared CDN/anycast.
-		# Keep the conflict visible instead of attributing bytes to whichever DNS reply arrived last.
+	function mapfinish(   ip, key) {
+		# Conflicts are evaluated within each client/IP pair. Different clients may
+		# legitimately resolve the same CDN address for different applications.
 		for (ip in am_known) am[ip] = (ip in am_conflict ? "Прочее · Общий IP (CDN)" : am_known[ip])
 		for (ip in am_fallback) if (!(ip in am)) am[ip] = (ip in am_fallback_conflict ? "Прочее · Несколько доменов" : am_fallback[ip])
+		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
+		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip,   i) {
+	function appof(ip, client, key, i) {
+		ip = normip(ip)
+		if (ip == "") return "Прочее · Нет DNS-имени"
+		key = devicekey(client) SUBSEP ip
+		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1) return pfa[i]
 		# No recent DNS answer was observed for this destination. This does not prove
@@ -480,10 +579,23 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		if (key in so) { so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
 		so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
 	}
-	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route) {
+	function appforflow(flow, ip, client, fresh, current) {
+		current = appof(ip, client)
+		# Keep the DNS-derived label for this conntrack flow after its DNS TTL expires.
+		# A flow first seen without DNS can still be upgraded when a later answer appears.
+		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени") flowapp[flow] = current
+		return flowapp[flow]
+	}
+	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
 		printf "%s %.0f %.0f %s\n", key, ob, rb, sroute[key] > newf
 		if (key in po) route = route_delta(pc[key], route)
+		fresh = (key in po && (ob < po[key] || rb < pr[key])) ? 1 : 0
+		app = ""
+		if (apps == 1) {
+			app = appforflow(key, tolower(dst), src, fresh)
+			printf "%s\t%s\n", key, app > flownewf
+		}
 		if (first) return
 		if (key in po) { do_ = ob - po[key]; dr_ = rb - pr[key]; if (do_ < 0) do_ = ob; if (dr_ < 0) dr_ = rb }
 		else { do_ = ob; dr_ = rb }
@@ -494,7 +606,10 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			sk = src " " sp3[key] " " (sdp[key] == "" ? "-" : sdp[key]); sv_d[sk] += dr_; sv_u[sk] += do_
 			if (!islan(dst) && !isrouter(dst)) {
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
-				if (apps == 1) { ak = src "|" appof(tolower(dst)) "|" route; adl[ak] += dr_; aul[ak] += do_ }
+				if (apps == 1) {
+					ak = src "|" app "|" route; adl[ak] += dr_; aul[ak] += do_
+					ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
+				}
 			}
 		}
 	}
@@ -509,6 +624,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		}
 		for (ip in dd) printf "%s %.0f %.0f %.0f\n", ip, dd[ip], du[ip], dd[ip] + du[ip] > tmpf
 		if (apps == 1 && !first) { for (k in adl) printf "%s|%.0f|%.0f\n", k, adl[k], aul[k] > appn }
+		if (apps == 1) { for (k in aipd) printf "%s|%.0f|%.0f\n", k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
@@ -520,9 +636,14 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
 	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state" || : > "$DIR/ct.state"
+	if [ "$APPS" = 1 ]; then [ -f "$DIR/ct.apps.state.new" ] && mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"; else rm -f "$DIR/ct.apps.state.new"; fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
 	if [ -f "$DIR/apps.day.tmp" ]; then
 		sort -t'|' -k4,4nr "$DIR/apps.day.tmp" | head -n 600 > "$DIR/apps.day"; rm -f "$DIR/apps.day.tmp"
+	fi
+	if [ -f "$DIR/apps.ip.day.tmp" ]; then
+		# Keep the largest destination counters; this is a bounded diagnostic ledger, not the app totals source.
+		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 5000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
 	fi
 	if [ -f "$DIR/dev.day.tmp" ]; then
 		sort -k4,4nr "$DIR/dev.day.tmp" | head -n 64 | cut -d' ' -f1-3 > "$DIR/dev.day"
@@ -624,7 +745,7 @@ persist_overlay_space_ok() {
 	[ "$free" -ge "${NF_PERSIST_MIN_FREE_KB:-2048}" ]
 }
 
-PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.v traffic.daily acct.v"
+PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
 procmem_point() {   # раз в 15 минут: память (RSS, КБ) десяти самых «толстых» программ; по ней монитор ищет утечки
 	[ "$LITE" = 1 ] && return 0
 	cat "${NF_PROCDIR:-/proc}"/[0-9]*/status 2>/dev/null | awk '
@@ -799,6 +920,18 @@ restore() {
 				apps.hist)
 					cmp -s "$f" "$DIR/$f" && continue
 					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 18000 > "$DIR/$f.merge"
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					;;
+				apps.ip.day)
+					cmp -s "$f" "$DIR/$f" && continue
+					pday=$(cat day.date 2>/dev/null); rday=$(cat "$DIR/day.date" 2>/dev/null)
+					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$DIR/$f.merge"
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					;;
+				apps.ip.hist)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 30000 > "$DIR/$f.merge"
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
 					;;
 			esac

@@ -55,6 +55,11 @@ for f in luci-app-nightfall-monitor/root/usr/libexec/* *.sh; do
   sh -n "$f" 2>/dev/null || err "sh: $f"
 done
 
+sh -n luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector || err "sh: init nightfall-collector"
+sh -n tools/build-dns-observer-target.sh || err "sh: target Observer builder"
+grep -q '+nightfall-dns-observer' luci-app-nightfall-monitor/Makefile || err "монитор не зависит от пакета DNS Observer"
+grep -q 'TARGET_CC' nightfall-dns-observer/Makefile || err "пакет DNS Observer не использует target compiler"
+
 echo "== Параметры монитора: у каждого есть значение по умолчанию =="
 DEFC=luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default
 for k in $(sed -n 's/^KEYS="\(.*\)"/\1/p' luci-app-nightfall-monitor/root/usr/libexec/nightfall-config); do
@@ -69,6 +74,11 @@ sh tools/test-app-catalog.sh || err "проверка каталога прил�
 if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
+sh tools/test-app-ip-accounting.sh || err "проверка детализации трафика по IP назначения"
+sh tools/test-dns-observer-accounting.sh || err "проверка сопоставления DNS Observer по идентичности устройства"
+sh tools/test-device-map.sh || err "проверка автоматического резолвера IPv4/IPv6 устройств"
+echo "== Passive DNS Observer ==\\n"
+sh tools/test-dns-observer.sh || err "проверка пассивного DNS Observer"
 echo "== Fan overheat Telegram alert ==\n"
 sh tools/test-fan-alert.sh || err "проверка предупреждений о перегреве вентилятора"
 echo "== Fan source selection ==\n"
@@ -76,6 +86,7 @@ sh tools/test-fan-source.sh || err "проверка выбора источни
 if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "проверка интерфейса статистики приложений"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-json.js || err "проверка сериализации трафика приложений"; fi
+if command -v node >/dev/null; then node tools/test-monitor-device-identity.js || err "проверка идентификации устройств и ретрансляторов"; fi
 
 echo "== Сезонные фоны =="
 for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean mountains waves forest space; do

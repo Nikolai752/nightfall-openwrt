@@ -1,0 +1,42 @@
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=nightfall-dns-observer
+PKG_VERSION:=1.0.0
+PKG_RELEASE:=1
+PKG_LICENSE:=Apache-2.0
+PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/nightfall-dns-observer
+  SECTION:=utils
+  CATEGORY:=Utilities
+  TITLE:=Nightfall passive LAN DNS observer
+  URL:=https://github.com/Nikolai752/nightfall-openwrt
+  DEPENDS:=+libc
+endef
+
+define Package/nightfall-dns-observer/description
+  Passively observes UDP DNS responses on a LAN bridge and keeps a bounded,
+  TTL-aware map of IP addresses, hostnames and client endpoints. It does not
+  modify DNS, firewall or routing configuration.
+endef
+
+define Build/Prepare
+	mkdir -p $(PKG_BUILD_DIR)
+	$(CP) ./src/nightfall-dns-observer.c $(PKG_BUILD_DIR)/
+endef
+
+define Build/Compile
+	$(TARGET_CC) $(TARGET_CFLAGS) -std=c99 -Os -Wall -Wextra -Werror \
+		-fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+		$(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/nightfall-dns-observer \
+		$(PKG_BUILD_DIR)/nightfall-dns-observer.c
+endef
+
+define Package/nightfall-dns-observer/install
+	$(INSTALL_DIR) $(1)/usr/sbin
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/nightfall-dns-observer $(1)/usr/sbin/
+endef
+
+$(eval $(call BuildPackage,nightfall-dns-observer))

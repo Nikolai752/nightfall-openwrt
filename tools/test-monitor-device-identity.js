@@ -65,6 +65,18 @@ const wifi = [
   { mac: direct, signal: -51, ssid: '2.4 GHz', band: '2g' }
 ];
 
+// Unmapped IPv6 flows must remain separate by normalized address, not collapse into one row.
+const v6a = 'fd61:bde8:2d8d::805';
+const v6b = 'fd61:bde8:2d8d::806';
+assert.notStrictEqual(context.monitorDeviceRowKey(v6a, '', false),
+  context.monitorDeviceRowKey(v6b, '', false), 'different unidentified IPv6 clients keep separate traffic rows');
+assert.strictEqual(context.monitorDeviceRowKey('fd61:bde8:2d8d:0:0:0:0:805', '', false),
+  context.monitorDeviceRowKey(v6a, '', false), 'equivalent IPv6 spellings share one traffic row');
+assert.strictEqual(context.monitorDeviceRowKey(v6a, pad, false), pad,
+  'a DHCP/host-hint-resolved IPv6 address groups under its endpoint MAC');
+assert.strictEqual(context.monitorDeviceRowKey(v6a, '', true), 'router',
+  'router-owned IPv6 traffic remains excluded from client rows');
+
 const resolved = context.monitorBuildIpMacMap(hints, neighbours, wifi, leases);
 assert.strictEqual(resolved['192.168.1.110'], unknown, 'DHCP MAC must beat the false proxy host-hint');
 assert.strictEqual(resolved['192.168.1.132'], yandex, 'Yandex Station must keep its DHCP MAC');

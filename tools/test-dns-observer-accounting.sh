@@ -1,0 +1,85 @@
+#!/bin/sh
+# Integration regression: Observer DNS associations resolve to the same endpoint across address families.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
+grep -Fq 'mapadd(a[1], a[2], a[5])' "$COLLECTOR" || { echo "FAIL: collector drops Observer client IP" >&2; exit 1; }
+grep -Fq 'devicekey(client) SUBSEP ip' "$COLLECTOR" || { echo "FAIL: collector does not use resolved endpoint identity for Observer mappings" >&2; exit 1; }
+grep -Fq 'appforflow(key, tolower(dst), src, fresh)' "$COLLECTOR" || { echo "FAIL: collector does not preserve destination classification per conntrack flow" >&2; exit 1; }
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+# Extract complete production functions with brace counting, avoiding copies of classifier logic.
+extract_function() {
+	awk -v name="$1" '
+		index($0, "function " name "(") { active=1 }
+		active {
+			print
+			for (i=1; i<=length($0); i++) {
+				c=substr($0,i,1)
+				if (c=="{") depth++
+				else if (c=="}") depth--
+			}
+			if (active && depth==0) exit
+		}
+	' "$COLLECTOR" >> "$TMP/functions.awk"
+}
+: > "$TMP/functions.awk"
+for fn in pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
+cat >> "$TMP/functions.awk" <<'AWK'
+function check(ip, client, want, got) {
+  got = appof(ip, client)
+  if (got != want) { printf "FAIL: %s from %s -> <%s>, expected <%s>\n", ip, client, got, want > "/dev/stderr"; failed++ }
+  else printf "OK: %s from %s -> %s\n", ip, client, got
+}
+function check_flow(flow, ip, client, want, fresh, got) {
+  got = appforflow(flow, ip, client, fresh)
+  if (got != want) { printf "FAIL: flow %s -> <%s>, expected <%s>\n", flow, got, want > "/dev/stderr"; failed++ }
+  else printf "OK: flow %s -> %s\n", flow, got
+}
+BEGIN {
+  # These aliases are produced by nightfall-device-map from DHCP + unique host hints.
+  devmac[normip("192.168.1.191")] = "DE:4D:0A:58:83:C1"
+  devmac[normip("fd61:bde8:2d8d:0:276c:4695:2520:e8b4")] = "DE:4D:0A:58:83:C1"
+  devmac[normip("192.168.1.180")] = "9C:FC:28:99:43:A0"
+
+  # DNS answer was observed while Redmi Pad used IPv6; conntrack later reports its IPv4.
+  mapadd("74.125.100.241", "YouTube", "fd61:bde8:2d8d:0:276c:4695:2520:e8b4")
+  # A separate endpoint may use the same CDN address for Google; it must stay separate.
+  mapadd("74.125.100.241", "Google", "192.168.1.180")
+
+  # Address textual forms must normalize equally on Observer and conntrack sides.
+  mapadd("2001:4860:4860::8888", "YouTube", "fd61:bde8:2d8d:0:276c:4695:2520:e8b4")
+
+  # The same client resolving conflicting domains for the same destination remains ambiguous.
+  mapadd("203.0.113.50", "YouTube", "192.168.1.132")
+  mapadd("203.0.113.50", "Google", "192.168.1.132")
+
+  # Global dnsmasq data remains a fallback when no client-scoped association exists.
+  mapadd("203.0.113.52", "YouTube", "")
+  mapadd("203.0.113.52", "Google", "")
+  mapfinish()
+
+  check("74.125.100.241", "192.168.1.191", "YouTube")
+  check("74.125.100.241", "192.168.1.180", "Google")
+  check("2001:4860:4860:0:0:0:0:8888", "192.168.1.191", "YouTube")
+  check("203.0.113.50", "192.168.1.132", "Прочее · Общий IP (CDN)")
+  check("203.0.113.52", "192.168.1.180", "Прочее · Общий IP (CDN)")
+  # A shared repeater MAC is deliberately absent from the endpoint map: no cross-device bleed.
+  check("74.125.100.241", "192.168.1.110", "Прочее · Нет DNS-имени")
+
+  # Existing conntrack flow keeps its known service after the DNS association expires.
+  flowapp["established"] = "YouTube"
+  check_flow("established", "203.0.113.99", "192.168.1.132", "YouTube", 0)
+  # Reused 5-tuple with reset counters is a new flow and must be classified afresh.
+  check_flow("established", "203.0.113.99", "192.168.1.132", "Прочее · Нет DNS-имени", 1)
+  # A flow first seen without DNS can be upgraded when a DNS answer appears later.
+  check_flow("late-dns", "203.0.113.60", "192.168.1.132", "Прочее · Нет DNS-имени", 0)
+  mapadd("203.0.113.60", "GitHub", "192.168.1.132")
+  mapfinish()
+  check_flow("late-dns", "203.0.113.60", "192.168.1.132", "GitHub", 0)
+  if (failed) exit 1
+}
+AWK
+awk -f "$TMP/functions.awk"
+echo "DNS Observer endpoint-scoped accounting tests: all passed."
+

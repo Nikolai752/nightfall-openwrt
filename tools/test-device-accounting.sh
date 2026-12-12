@@ -50,6 +50,10 @@ NF_LOOPS=2
 DIR=$NF_DIR
 CT=$NF_CT
 mkdir -p "$DIR" "$TMP/bin"
+# The production collector refreshes this map when APPS=1. This legacy
+# accounting fixture keeps its original DNS-only scope and supplies an empty map.
+DEVICE_MAP="$DIR/device.ipmac.map"
+DEVICE_MAP_BIN="$TMP/bin/device-map-not-installed"
 printf '%s\n' '192.168.1.1' > "$DIR/router.ips"
 # dns.map: IP|имя приложения|timestamp
 NOW=$(date +%s)

@@ -609,6 +609,35 @@ function sumMonitorAppTraffic(data, days, ip) {
 		total: routes.VPN + routes.Direct + routes.Unknown };
 }
 
+
+function sumMonitorDestinationTraffic(data, days, deviceIps) {
+	const selected = new Set();
+	if (deviceIps && typeof deviceIps.forEach === 'function') deviceIps.forEach(ip => selected.add(normalizeMonitorIp(ip)));
+	else if (deviceIps) selected.add(normalizeMonitorIp(deviceIps));
+	const rows = {};
+	const add = (client, dst, route, down, up) => {
+		if (selected.size && !selected.has(normalizeMonitorIp(client))) return;
+		const ip = String(dst || '').toLowerCase();
+		if (!ip) return;
+		route = [ 'VPN', 'Direct', 'Unknown' ].includes(route) ? route : 'Unknown';
+		const key = ip + '\u001f' + route;
+		const row = rows[key] || (rows[key] = { ip, route, down: 0, up: 0, total: 0 });
+		const d = Number(down), u = Number(up);
+		row.down += Number.isFinite(d) && d > 0 ? d : 0;
+		row.up += Number.isFinite(u) && u > 0 ? u : 0;
+		row.total = row.down + row.up;
+	};
+	for (const r of data.ipday || []) add(r[0], r[1], r[2], r[3], r[4]);
+	if (days > 1) {
+		const today = String(data.today || '');
+		const base = /^\d{8}$/.test(today) ? new Date(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8)) : new Date();
+		base.setDate(base.getDate() - (days - 1));
+		const from = base.getFullYear() * 10000 + (base.getMonth() + 1) * 100 + base.getDate();
+		for (const r of data.iphist || []) if (+r[0] >= from) add(r[1], r[2], r[3], r[4], r[5]);
+	}
+	return Object.values(rows).sort((a, b) => b.total - a.total);
+}
+
 function sumMonitorDeviceApps(data, deviceIps) {
 	const ips = new Set();
 	if (deviceIps && typeof deviceIps.forEach === 'function')
@@ -657,6 +686,14 @@ function monitorBuildDhcpIdentity(leases) {
 		if (names[ip] && names[ip].size === 1) ipName[ip] = Array.from(names[ip])[0];
 	}
 	return { ipMac, ipName, ambiguous };
+}
+
+function monitorDeviceRowKey(ip, mac, isRouter) {
+	const address = normalizeMonitorIp(ip);
+	if (isRouter) return 'router';
+	if (mac) return String(mac).toUpperCase();
+	/* Do not collapse unrelated IPv6 clients into one synthetic device row. */
+	return address.indexOf(':') >= 0 ? 'v6:' + address : address;
 }
 
 function monitorDeviceDisplayName(ip, mac, hints, leases, fallbackName) {
@@ -3664,7 +3701,7 @@ return view.extend({
 			for (const x of (S.dd && S.dd.rows) || []) { const k = x[4] && x[4] !== '-' ? up(x[4]) : x[1]; const b = base[k] = base[k] || {}; b[x[0]] = (b[x[0]] || 0) + (+x[2]) + (+x[3]); }
 			const out = [];
 			for (const r of S.devRows || []) {
-				if (r.k === 'router' || r.k === 'v6') continue;
+				if (r.k === 'router' || r.k.indexOf('v6:') === 0) continue;
 				const today = r.dd + r.du, nm = (r.mac && devName(r.mac)) || names[r.ip] || r.ip;
 				const b = base[r.mac] || base[r.ip], days = b ? Object.values(b) : [];
 				const avg = days.length >= 3 ? days.reduce((a, c) => a + c, 0) / days.length : 0;
@@ -4360,6 +4397,8 @@ return view.extend({
 				E('b', {}, fmtBytes(a.total)),
 				E('small', {}, [ 'VPN', 'Direct', 'Unknown' ].filter(k => a.routes[k] > 0).map(k => (k === 'VPN' ? 'VPN' : k === 'Direct' ? _('Напрямую') : _('Неизв.')) + ': ' + fmtBytes(a.routes[k])).join(' · '))
 			])) : [ E('div', { class: 'nfm-empty' }, _('Нераспознанных записей пока нет.')) ]);
+			const destinationRows = sumMonitorDestinationTraffic(d, periodDays, selectedGroup ? selectedGroup.ips : '').slice(0, 15);
+			const destinationsBox = E('div', { class: 'nfm-app-unknown-list' }, destinationRows.length ? destinationRows.map(r => E('div', { class: 'nfm-host' }, [ E('span', {}, r.ip), E('b', {}, fmtBytes(r.total)), E('small', {}, (r.route === 'VPN' ? 'VPN' : r.route === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' · ↓ ' + fmtBytes(r.down) + ' · ↑ ' + fmtBytes(r.up)) ])) : [ E('div', { class: 'nfm-empty' }, _('Детализация по IP пока не накоплена.')) ]);
 			const appsBox = E('div', { class: 'nfm-app-top-list' }, top.length ? top.map(a => E('div', { class: 'nfm-host' }, [
 				E('span', {}, [ appTrafficDisplayName(a.name), E('small', {}, _(a.category)) ]),
 				E('b', {}, fmtBytes(a.total)),
@@ -4379,6 +4418,7 @@ return view.extend({
 					card(_('Топ приложений и доменов'), appsBox),
 					card([ _('Не распознано'), E('span', { class: 'nfm-note-s' }, unknown.length ? _('Первые 12 записей · без ложной атрибуции') : _('Проверка неизвестного трафика')) ], unknownBox)
 				]),
+				E('div', { class: 'nfm-grid' }, [ card([ _('Топ IP назначений'), E('span', { class: 'nfm-note-s' }, _('По устройству и выбранному периоду · без автоматического назначения приложения')) ], destinationsBox) ]),
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
@@ -5077,7 +5117,7 @@ return view.extend({
 
 			const rows = {};
 			const row = ip => {
-				const mac = ipMac[norm(ip)], k = routerIps.has(ip) ? 'router' : mac || (ip.indexOf(':') >= 0 ? 'v6' : ip);
+				const mac = ipMac[norm(ip)], k = monitorDeviceRowKey(ip, mac, routerIps.has(ip));
 				return rows[k] || (rows[k] = { k, mac, ip, rd: 0, ru: 0, dd: 0, du: 0 });
 			};
 			const fresh = dv.now - dv.ts <= 60;
@@ -5096,15 +5136,16 @@ return view.extend({
 			const activeWifiMacs = new Set((S.wifi || []).map(c => String(c.mac || '').toUpperCase()).filter(Boolean));
 			devBody.replaceChildren(...(list.length ? list.map(r => {
 				const h = r.mac ? hints[r.mac] || hints[String(r.mac).toLowerCase()] || {} : {};
-				const id = r.mac && r.k !== 'router' && r.k !== 'v6' ? devId(r.mac, h.name) : null;
+				const isUnmappedV6 = r.k.indexOf('v6:') === 0;
+				const id = r.mac && r.k !== 'router' && !isUnmappedV6 ? devId(r.mac, h.name) : null;
 				/* Для активной станции не используем имя, найденное только по IP:
 				 * оно может принадлежать старой аренде другого MAC. */
 				const ipName = r.mac && activeWifiMacs.has(String(r.mac).toUpperCase()) ? '' : names[r.ip];
 				const displayName = monitorDeviceDisplayName(r.ip, r.mac, hints, dv.leases, ipName);
-				const label = r.k === 'v6' ? _('Другие адреса IPv6') : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : displayName !== r.ip ? displayName : id && id.known ? (id.label || _('Устройство')) : r.ip;
-				const sub = r.k === 'v6' || r.k === 'router' ? '' : ((h.ipaddrs || [])[0] || r.ip);
-				return E('tr', { class: 'nfm-rowlink', tabindex: r.k === 'v6' || r.k === 'router' ? null : '0', title: r.k === 'v6' || r.k === 'router' ? null : _('Нажмите: карточка устройства'),
-					click: () => { if (r.k !== 'v6' && r.k !== 'router') openDevCard(r); }, keydown: ev => { if (ev.key === 'Enter' && r.k !== 'v6' && r.k !== 'router') openDevCard(r); } }, [
+				const label = isUnmappedV6 ? _('IPv6-адрес: ') + r.ip : r.k === 'router' ? _('Сам роутер (VPN, DNS, обновления)') : displayName !== r.ip ? displayName : id && id.known ? (id.label || _('Устройство')) : r.ip;
+				const sub = isUnmappedV6 || r.k === 'router' ? '' : ((h.ipaddrs || [])[0] || r.ip);
+				return E('tr', { class: 'nfm-rowlink', tabindex: isUnmappedV6 || r.k === 'router' ? null : '0', title: isUnmappedV6 || r.k === 'router' ? null : _('Нажмите: карточка устройства'),
+					click: () => { if (!isUnmappedV6 && r.k !== 'router') openDevCard(r); }, keydown: ev => { if (ev.key === 'Enter' && !isUnmappedV6 && r.k !== 'router') openDevCard(r); } }, [
 					E('td', { title: id ? (id.hint ? id.hint + '\n' : '') + r.mac : '' }, [ id ? devIcon(id) : '', label, sub && sub !== label ? E('span', { class: 'nfm-chip' }, sub) : '',
 						id && id.vendor ? E('span', { class: 'nfm-chip' }, id.vendor) : '', id && id.priv ? E('span', { class: 'nfm-chip priv' }, _('частный MAC')) : '',
 						E('div', { class: 'nfm-bar nfm-bar-sm' }, E('div', { class: 'nfm-bar-fill c-down', style: `width:${100 * (r.dd + r.du) / mx}%` })) ]),

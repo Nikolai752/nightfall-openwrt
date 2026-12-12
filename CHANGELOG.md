@@ -1,3 +1,63 @@
+## v1.30.22 · Пассивный DNS Observer и точная идентификация трафика
+
+- [Добавлено] **DNS Observer**: пассивно связывает DNS-имена, IP-адреса и клиентов сети, чтобы точнее определять приложения и уменьшать долю нераспознанного трафика. Собирает DNS-ответы на LAN-интерфейсе с поддержкой IPv4/IPv6, CNAME-цепочек, TTL, клиентского IP и наблюдаемого Ethernet MAC. Observer ведёт отдельную атомарно обновляемую карту и восстанавливает кэш после перезапуска.
+- [Добавлено] **Интеграция с учётом приложений**: DNS-данные Observer проходят через существующий каталог `apps.list` и пользовательские правила. Клиентская привязка сохраняется до этапа conntrack-учёта; существующие `dns.map` и смещение dnsmasq не заменяются.
+- [Добавлено] **Учёт по IP назначения**: добавлены отдельные дневные и исторические данные по адресу назначения, с фильтрацией по устройству и раздельным отображением VPN, Direct и Unknown.
+- [Улучшено] **Каталог приложений**: расширены правила Apple, Google, Microsoft, YouTube и других сервисов по результатам анализа DNS-журнала и сверки доменных источников. Сохранён приоритет специализированных категорий, включая YouTube, Google Drive, Google Photos, Google Meet, Google Play и OneDrive, над общими правилами поставщиков.
+- [Исправлено] **Общие CDN и anycast IP**: разные клиенты могут иметь независимые ассоциации одного IP. Конфликтующие приложения для одного устройства и IP остаются неоднозначными; классификация больше не зависит от того, какой DNS-ответ пришёл последним.
+- [Исправлено] **DNS TTL для активных соединений**: DNS-классификация сохраняется за conntrack-потоком до его завершения после истечения TTL; новый поток получает свежую классификацию, а ранее нераспознанный активный поток может быть классифицирован при появлении DNS-связи.
+- [Добавлено] **Device Map**: добавлено отдельное сопоставление IP и MAC на основе действующих DHCP-аренд, LuCI Host Hints и neighbour table. DHCP остаётся приоритетным источником; неоднозначные подсказки не используются для объединения устройств.
+- [Улучшено] **IPv6 за ретранслятором**: добавлены явные проверяемые связи privacy IPv6-адреса с MAC устройства через `/etc/nightfall-device-map.list`. MAC принимается только при действующей DHCP-аренде; DHCP остаётся выше ручной связи, конфликтующие записи остаются неразрешёнными.
+- [Исправлено] **IPv6-идентификация**: адреса нормализуются; разные неидентифицированные IPv6-клиенты больше не объединяются в одну строку. IPv6- и IPv4-адреса одного устройства объединяются только при подтверждённой связи с endpoint MAC.
+- [Исправлено] **Клиенты за Cudy RE3000**: общий proxy MAC репитера не принимается за MAC каждого downstream-устройства. Link-local EUI-64 может восстановить MAC клиента только при совпадении с действующей DHCP-арендой; глобальные IPv6 privacy addresses не объединяются по MAC репитера.
+- [Улучшено] **Управление Observer**: Observer запускается отдельным экземпляром procd с автоматическим перезапуском и только при включённом учёте приложений и отключённом Lite-режиме.
+- [Совместимость] **Только AArch64**: релизный root-архив включает статический DNS Observer, собранный для OpenWrt 25.12.6 / MediaTek Filogic / AArch64; в этой версии Observer запускается только на AArch64 (`aarch64`/`arm64`). На других архитектурах Observer не запускается, остальные функции Nightfall продолжают работать. LAN-интерфейс определяется автоматически через ubus/UCI; `br-lan` не задан жёстко. Отдельный OpenWrt feed package собирается целевым toolchain.
+- [Безопасность] **Границы пассивного анализа**: Observer не перенаправляет DNS, не меняет dnsmasq, firewall, Steer или VPN-маршрутизацию. Текущая реализация анализирует неповреждённые UDP DNS-ответы на портах 53/5300; DNS over TCP, DoH, DoT, DoQ и фрагментированные IP-пакеты не декодируются.
+- [Документация] Добавлено руководство по архитектуре Observer, формату карт, сборке, тестированию и ограничениям: `docs/dns-observer.md`.
+- [Тесты] Добавлены проверки DNS-парсера и кэша, CNAME/TTL, client-scoped accounting, общих CDN, каталога приложений, Device Map, IPv6, RE3000 proxy MAC, обновления и проверки релизного архива.
+- [Проверка] Последние проверки PR #294: `check` и `Test build archive` завершились успешно. Архив проверяется на SHA-256, наличие Observer и статический AArch64 ELF.
+- [Благодарность] **@Dushnilin**: за Tachyon Lists и доменные наработки, использованные как один из источников для сверки каталога приложений и YouTube.
+
+### English
+
+## v1.30.22 · Passive DNS Observer and accurate traffic identification
+
+- [Added] **DNS Observer**: passively links DNS names, IP addresses, and LAN clients to improve application identification and reduce unrecognized traffic. It collects LAN DNS responses with IPv4/IPv6, CNAME-chain, TTL, client-IP, and observed Ethernet-MAC support. Observer maintains a separate atomically updated map and restores its cache after restart.
+- [Added] **Application accounting integration**: Observer DNS data is classified through the existing `apps.list` catalog and user rules. Client association is preserved through conntrack accounting; the existing `dns.map` and dnsmasq offset are not replaced.
+- [Added] **Destination IP accounting**: introduced separate daily and historical destination-address data, with device filtering and distinct VPN, Direct, and Unknown route totals.
+- [Improved] **Application catalog**: expanded Apple, Google, Microsoft, YouTube, and other service rules using DNS-log analysis and cross-checks against domain sources. Specific categories, including YouTube, Google Drive, Google Photos, Google Meet, Google Play, and OneDrive, retain precedence over broad vendor rules.
+- [Fixed] **Shared CDN and anycast IPs**: different clients can maintain independent associations for the same IP. Conflicting applications for one device/IP remain ambiguous; classification no longer depends on the most recent DNS response.
+- [Added] **Device Map**: added dedicated IP-to-MAC resolution using active DHCP leases, LuCI Host Hints, and the neighbour table. DHCP remains authoritative; ambiguous hints are not used to merge devices.
+- [Fixed] **IPv6 identity**: addresses are normalized, and distinct unidentified IPv6 clients no longer collapse into one row. IPv4 and IPv6 addresses are grouped only when their endpoint MAC relationship is established.
+- [Fixed] **Cudy RE3000 clients**: a repeater's shared proxy MAC is no longer treated as the endpoint MAC of every downstream device. Link-local EUI-64 recovery is accepted only when it matches an active DHCP lease; global IPv6 privacy addresses are not grouped by repeater MAC.
+- [Improved] **Observer supervision**: Observer runs as a dedicated procd instance with automatic respawn, only when application accounting is enabled and Lite mode is disabled.
+- [Compatibility] **AArch64 only**: this release root archive includes a static DNS Observer built for OpenWrt 25.12.6 / MediaTek Filogic / AArch64. Observer runs only on `aarch64`/`arm64`; other architectures keep the remaining Nightfall functionality without Observer. The LAN interface is detected through ubus/UCI rather than hardcoded as `br-lan`. A separate OpenWrt feed package is built with the target toolchain.
+- [Security] **Passive inspection boundaries**: Observer does not redirect DNS or modify dnsmasq, firewall, Steer, or VPN routing. The current implementation parses unfragmented UDP DNS responses on ports 53/5300; DNS over TCP, DoH, DoT, DoQ, and fragmented IP packets are not decoded.
+- [Documentation] Added the Observer architecture, map format, build, test, and limitations guide: `docs/dns-observer.md`.
+- [Tests] Added coverage for DNS parsing and cache, CNAME/TTL, client-scoped accounting, shared CDNs, application catalog, Device Map, IPv6, RE3000 proxy MAC, updates, and release archive validation.
+- [Verification] The latest PR #294 checks, `check` and `Test build archive`, completed successfully. The archive is checked for SHA-256, Observer presence, and a static AArch64 ELF binary.
+- [Thanks] **@Dushnilin** for Tachyon Lists and domain research used as one of the sources for cross-checking the application catalog and YouTube rules.
+
+### 中文
+
+## v1.30.22 · 被动 DNS Observer 与精准流量识别
+
+- [新增] **DNS Observer**：被动关联 DNS 名称、IP 地址和 LAN 客户端，以提高应用识别准确度并减少未识别流量。它在 LAN 接口收集 DNS 响应，支持 IPv4/IPv6、CNAME 链、TTL、客户端 IP 和观测到的以太网 MAC。Observer 使用独立的原子更新映射，并在重启后恢复缓存。
+- [新增] **应用流量统计集成**：Observer DNS 数据通过现有的 `apps.list` 目录和用户规则进行分类。客户端关联信息保留到 conntrack 统计阶段；原有 `dns.map` 和 dnsmasq 偏移量不会被替换。
+- [新增] **目标 IP 统计**：新增独立的目标地址每日及历史数据，支持按设备筛选，并分别统计 VPN、Direct 和 Unknown 路由。
+- [改进] **应用目录**：根据 DNS 日志分析及域名来源交叉核对，扩展 Apple、Google、Microsoft、YouTube 等服务规则。YouTube、Google Drive、Google Photos、Google Meet、Google Play 和 OneDrive 等专用分类继续优先于宽泛的厂商规则。
+- [修复] **共享 CDN 与 anycast IP**：不同客户端可以为同一 IP 保留独立关联。同一设备/IP 的应用冲突保持为歧义状态，不再由最后收到的 DNS 响应决定分类。
+- [新增] **Device Map**：新增独立 IP 与 MAC 映射，依据有效 DHCP 租约、LuCI Host Hints 和 neighbour table 进行解析。DHCP 保持最高优先级；存在歧义的提示不会用于合并设备。
+- [修复] **IPv6 设备识别**：统一规范化 IPv6 地址，不同的未识别 IPv6 客户端不再合并为同一记录。只有确认属于同一 endpoint MAC 时，才会合并 IPv4 和 IPv6 地址。
+- [修复] **Cudy RE3000 客户端**：不再将中继器共享 proxy MAC 误认为所有下游设备的 MAC。只有 link-local EUI-64 恢复出的 MAC 与有效 DHCP 租约匹配时才进行关联；全局 IPv6 privacy address 不会根据中继器 MAC 合并。
+- [改进] **Observer 服务管理**：Observer 作为独立 procd 实例运行并支持自动重启，仅在启用应用统计且关闭 Lite 模式时启动。
+- [兼容性] **仅限 AArch64**：本版本 root 归档包含为 OpenWrt 25.12.6 / MediaTek Filogic / AArch64 构建的静态 DNS Observer；Observer 仅在 `aarch64`/`arm64` 上运行。其他架构仍可使用 Nightfall 的其余功能，但不提供 Observer。LAN 接口通过 ubus/UCI 自动检测，不再硬编码为 `br-lan`。独立 OpenWrt feed 软件包使用目标 toolchain 构建.
+- [安全] **被动分析边界**：Observer 不重定向 DNS，也不修改 dnsmasq、firewall、Steer 或 VPN 路由。当前版本解析端口 53/5300 上未分片的 UDP DNS 响应；不解析 DNS over TCP、DoH、DoT、DoQ 和分片 IP 数据包。
+- [文档] 新增 Observer 架构、映射格式、构建、测试及限制说明：`docs/dns-observer.md`。
+- [测试] 新增 DNS 解析与缓存、CNAME/TTL、客户端独立统计、共享 CDN、应用目录、Device Map、IPv6、RE3000 proxy MAC、更新及发布归档验证测试。
+- [验证] PR #294 最新的 `check` 和 `Test build archive` 检查均已成功完成。归档验证包括 SHA-256、Observer 文件存在性及静态 AArch64 ELF 检查。
+- [致谢] 感谢 **@Dushnilin** 提供 Tachyon Lists 和域名研究成果，用于交叉核对应用目录及 YouTube 规则。
+
 ## v1.30.21 · Надёжное скачивание обновлений через зеркала GitHub
 
 - [Улучшено] **Устойчивость загрузки релизов**: при сбое прямого доступа к GitHub установщик и обновлятор LuCI используют резервные публичные зеркала; успешное зеркало сохраняется в /tmp для последующих загрузок.

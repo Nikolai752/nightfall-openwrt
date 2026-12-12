@@ -22,7 +22,11 @@ mkrel() { # версия [версия_внутри_архива]
 	printf '{ "version": "%s" }\n' "$inner" > "$s/www/luci-static/nightfall/version.json"
 	echo "css $v" > "$s/www/luci-static/nightfall/cascade.css"
 	printf '#!/bin/sh\necho %s\n' "$v" > "$s/usr/libexec/nightfall-config"
+	mkdir -p "$s/usr/sbin"
+	printf 'observer %s\n' "$v" > "$s/usr/sbin/nightfall-dns-observer"
+	chmod 755 "$s/usr/sbin/nightfall-dns-observer"
 	printf '#!/bin/sh\n' > "$s/etc/init.d/nightfall-collector"
+	printf '#!/bin/sh\necho collector %s\n' "$v" > "$s/usr/libexec/nightfall-collector"
 	echo '{}' > "$s/usr/share/luci/menu.d/luci-theme-nightfall.json"
 	mkdir -p "$s/usr/share/ucode/luci/template/themes" "$s/www/luci-static"
 	mkdir -p "$s/usr/lib/lua/luci/i18n" "$s/etc/uci-defaults"
@@ -90,9 +94,20 @@ out=$(run "$R"); echo "$out" | grep -q "Уже установлена" && pass "
 R=$T/r3; run "$R" --version v1.0.0 >/dev/null
 [ "$(ver "$R")" = 1.0.0 ] && pass "--version v1.0.0 ставит старую версию" || fail "--version: $(ver "$R")"
 out=$(run "$R"); echo "$out" | grep -q "(была 1.0.0)" && [ "$(ver "$R")" = 2.0.0 ] && pass "обновление 1.0.0 -> 2.0.0 показывает «была 1.0.0»" || fail "обновление: $out"
+[ "$(cat "$R/usr/sbin/nightfall-dns-observer" 2>/dev/null)" = "observer 2.0.0" ] && pass "Observer физически заменён бинарником новой версии" || fail "старый Observer остался или новый не установлен"
 out=$(run "$R" --force); echo "$out" | grep -q "Установлена версия 2.0.0" && pass "--force переустанавливает" || fail "--force: $out"
 out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
 out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
+
+echo "== защита от оставшегося процесса Observer при обновлении =="
+grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
+grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq "ubus call network.interface.lan status" "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'uci -q get network.lan.device' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq '[ -d "/sys/class/net/$lan_device" ]' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'procd_set_param respawn 3600 5 5' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+pass "Observer запускается отдельным именованным procd instance с respawn" || fail "не найдена ожидаемая регистрация Observer в procd"
 
 echo "== обновление без возможности создать rollback-копию =="
 R=$T/r10; run "$R" --version v1.0.0 >/dev/null
@@ -130,7 +145,7 @@ EOF
 chmod +x "$T/mismatch-tar/tar"
 out=$(cat "$REPO/install-update.sh" | env PATH="$T/mismatch-tar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
 if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя версия восстановлена"; then
-  pass "несовпадение итоговой версии возвращает предыдущую установку"
+  pass "несовпадение версии возвращает прежнюю установку"
 else
   fail "пост-установочная проверка не восстановила старую версию: $out"
 fi
