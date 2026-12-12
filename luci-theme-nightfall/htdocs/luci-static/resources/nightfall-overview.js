@@ -1905,18 +1905,19 @@ function appsCard() {
 		const observer = commandInstance(instances, '/usr/sbin/nightfall-dns-observer') || instances['dns-observer'] || null;
 		const collectorRunning = !!(collector && collector.running);
 		const appsEnabled = !!(data && data.enabled && !data.lite);
-		const routes = [];
-		if (data && Array.isArray(data.day))
-			for (const row of data.day) if (row && row.length >= 5) routes.push({ route: row[2], bytes: Number(row[3]) + Number(row[4]) });
-		if (data && Array.isArray(data.hist))
-			for (const row of data.hist) if (row && row.length >= 6) routes.push({ route: row[3], bytes: Number(row[4]) + Number(row[5]) });
-		const routeRows = routes.filter(row => [ 'VPN', 'Direct', 'Unknown' ].includes(row.route) && Number.isFinite(row.bytes) && row.bytes > 0);
-		const routeObserved = routeRows.length > 0;
-		const knownRouteObserved = routeRows.some(row => row.route === 'VPN' || row.route === 'Direct');
+		// apps.day is reset at the router's day boundary; apps.hist is deliberately
+		// excluded so yesterday's traffic can never make today's health indicator green.
+		const todayRoutes = (data && Array.isArray(data.day) ? data.day : []).filter(row =>
+			row && row.length >= 5 && [ 'VPN', 'Direct', 'Unknown' ].includes(row[2]) &&
+			Number.isFinite(Number(row[3])) && Number.isFinite(Number(row[4])) &&
+			Number(row[3]) + Number(row[4]) > 0);
+		const knownRouteObserved = todayRoutes.some(row => (row[2] === 'VPN' || row[2] === 'Direct') &&
+			Number(row[3]) + Number(row[4]) > 0);
+		const unknownOnlyObserved = todayRoutes.some(row => row[2] === 'Unknown') && !knownRouteObserved;
 		const items = [
 			{ name: 'DNS Observer', state: !serviceInfo ? tr('нет данных') : !appsEnabled ? tr('выключен') : observer ? (observer.running ? tr('работает') : tr('не запущен')) : tr('не запущен'), tone: !serviceInfo || !appsEnabled ? 'off' : observer && observer.running ? 'run' : 'bad' },
 			{ name: 'Collector', state: !serviceInfo ? tr('нет данных') : collectorRunning ? tr('работает') : tr('не запущен'), tone: !serviceInfo ? 'off' : collectorRunning ? 'run' : 'bad' },
-			{ name: 'VPN / Direct', state: !data ? tr('нет данных') : !appsEnabled ? tr('учёт выключен') : !collectorRunning ? tr('Collector не запущен') : knownRouteObserved ? tr('учёт активен') : routeObserved ? tr('маршрут не определён') : tr('ожидает трафик'), tone: !serviceInfo || !data || !appsEnabled ? 'off' : !collectorRunning ? 'bad' : knownRouteObserved ? 'run' : 'wait' }
+			{ name: 'VPN / Direct', state: !data ? tr('нет данных') : !appsEnabled ? tr('учёт выключен') : !collectorRunning ? tr('Collector не запущен') : knownRouteObserved ? tr('учёт активен сегодня') : unknownOnlyObserved ? tr('маршрут не определён') : tr('ожидает трафик'), tone: !serviceInfo || !data || !appsEnabled ? 'off' : !collectorRunning ? 'bad' : knownRouteObserved ? 'run' : 'wait' }
 		];
 		health.replaceChildren(...items.map(item => E('div', { class: 'nf-app-health-item ' + item.tone }, [
 			E('i', { class: 'nf-app-health-dot', 'aria-hidden': 'true' }),
