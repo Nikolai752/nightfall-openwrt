@@ -4321,13 +4321,29 @@ return view.extend({
 			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
 			const collector = Object.entries(instances).filter(([ name ]) => name !== 'dns-observer').map(([, instance ]) => instance);
 			const observer = instances['dns-observer'];
+			const collectorRunning = collector.some(instance => !!(instance && instance.running));
+			const routeData = S.appTraffic;
+			const routeDataKnown = !!routeData && typeof routeData.enabled !== 'undefined';
+			const routeSamples = [
+				...(routeData && Array.isArray(routeData.day) ? routeData.day.map(row => ({ route: row[2], bytes: trafficBytes(row[3]) + trafficBytes(row[4]) })) : []),
+				...(routeData && Array.isArray(routeData.hist) ? routeData.hist.map(row => ({ route: row[3], bytes: trafficBytes(row[4]) + trafficBytes(row[5]) })) : [])
+			];
+			const routeObserved = routeSamples.some(row => [ 'VPN', 'Direct', 'Unknown' ].includes(String(row.route)) && row.bytes > 0);
+			const routeEnabled = routeDataKnown && !!routeData.enabled && !routeData.lite;
+			const routeState = !service ? _('нет данных') : !collectorRunning ? _('Collector не запущен')
+				: !routeDataKnown ? _('нет данных') : !routeEnabled ? _('выключен')
+				: routeObserved ? _('учёт активен') : _('ожидает трафик');
+			const routeTone = !service || !routeDataKnown ? 'off' : !collectorRunning ? 'bad'
+				: !routeEnabled ? 'off' : routeObserved ? 'run' : 'off';
 			const rows = [
-				{ name: _('Collector'), known: !!service, running: collector.some(instance => !!(instance && instance.running)) },
-				{ name: _('DNS Observer'), known: !!service, running: !!(observer && observer.running) }
+				{ name: _('Collector'), known: !!service, running: collectorRunning },
+				{ name: _('DNS Observer'), known: !!service, running: !!(observer && observer.running) },
+				{ name: 'VPN / Direct', known: !!service && routeDataKnown, running: routeTone === 'run', state: routeState, tone: routeTone }
 			];
 			appServiceHealth.replaceChildren(...rows.map(row => {
-				const state = !row.known ? _('нет данных') : (row.running ? _('работает') : _('не запущен'));
-				return E('div', { class: 'nfm-svc ' + (row.running ? 'run' : (row.known && row.name === _('Collector') ? 'bad' : 'off')) }, [
+				const state = row.state || (!row.known ? _('нет данных') : (row.running ? _('работает') : _('не запущен')));
+				const tone = row.tone || (row.running ? 'run' : (row.known && row.name === _('Collector') ? 'bad' : 'off'));
+				return E('div', { class: 'nfm-svc ' + tone }, [
 					E('i', { class: 'st' }),
 					E('div', {}, [ E('div', { class: 'nm' }, row.name), E('div', { class: 'ds' }, state) ])
 				]);
@@ -4965,7 +4981,7 @@ return view.extend({
 			if (S.tab === 'net' && due('chan', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'channel' ]).then(r => { S.chan = r; }));
 			if (S.tab === 'procs' && due('pm', 120)) jobs.push(callHistory([ 'procmem', String(S.pmH || 24) ]).then(r => { S.pm = r || null; }).catch(() => { S.pm = null; }));
 			if (S.tab === 'devs' && due('dd', 600)) jobs.push(callHistory([ 'devdaily' ]).then(r => { S.dd = r || null; }).catch(() => { S.dd = null; }));
-			if (S.tab === 'overview' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; appRenderedData = null; }).catch(() => { S.appTraffic = null; appRenderedData = null; }));
+			if (S.tab === 'overview' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; appRenderedData = null; renderAppServiceHealth(); }).catch(() => { S.appTraffic = null; appRenderedData = null; renderAppServiceHealth(); }));
 			if (S.tab === 'overview' && due('appSvc', 10)) jobs.push(L.resolveDefault(callServiceList(), null).then(r => { S.appSvc = r; renderAppServiceHealth(); }));
 			if (S.tab === 'net' && due('extip', 120)) jobs.push(callHistory([ 'extip' ]).then(r => { S.extip = r || null; }).catch(() => { S.extip = null; }));
 			if (S.tab === 'net' && due('dns', 30)) jobs.push(fs.exec('/usr/libexec/nightfall-dns', [ 'top' ]).then(r => { try { S.dns = JSON.parse(r.stdout); } catch (e) { S.dns = null; } }).catch(() => { S.dns = null; }));
