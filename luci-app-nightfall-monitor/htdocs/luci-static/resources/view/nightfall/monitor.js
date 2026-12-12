@@ -4433,8 +4433,11 @@ return view.extend({
 			const services = S.appSvc;
 			const service = services && services['nightfall-collector'];
 			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
-			const collectorRunning = Object.values(instances).some(instance => instance && instance.running);
-			const observer = instances['dns-observer'];
+			const instanceEntries = Object.entries(instances);
+			const collector = instances.instance1 || (instanceEntries.find(([, instance]) => Array.isArray(instance && instance.command) && instance.command.includes('/usr/libexec/nightfall-collector')) || [ null, null ])[1];
+			const observer = instances['dns-observer'] || (instanceEntries.find(([, instance]) => Array.isArray(instance && instance.command) && instance.command.includes('/usr/sbin/nightfall-dns-observer')) || [ null, null ])[1];
+			const collectorKnown = !!collector;
+			const collectorRunning = collectorKnown && !!collector.running;
 			const data = S.appTraffic;
 			const known = !!data && typeof data.enabled !== 'undefined';
 			const routes = [];
@@ -4443,17 +4446,17 @@ return view.extend({
 			if (data && Array.isArray(data.hist))
 				for (const row of data.hist) if (row && row.length >= 6) routes.push({ route: row[3], bytes: Number(row[4]) + Number(row[5]) });
 			const routeObserved = routes.some(row => [ 'VPN', 'Direct', 'Unknown' ].includes(row.route) && Number.isFinite(row.bytes) && row.bytes > 0);
-			const observerKnown = !!service && Object.prototype.hasOwnProperty.call(instances, 'dns-observer');
+			const observerKnown = !!service && !!observer;
 			const routeEnabled = known && !!data.enabled && !data.lite;
-			const routeState = !service || !known ? _('нет данных') : !collectorRunning ? _('Collector не запущен')
+			const routeState = !service || !known || !collectorKnown ? _('нет данных') : !collectorRunning ? _('Collector не запущен')
 				: !routeEnabled ? _('учёт выключен') : routeObserved ? _('учёт активен') : _('ожидает трафик');
 			const rows = [
 				{ name: 'DNS Observer', known: observerKnown, running: !!(observer && observer.running), state: observerKnown ? (observer && observer.running ? _('работает') : _('не запущен')) : _('не предусмотрен') },
-				{ name: 'Collector', known: !!service, running: collectorRunning, state: !service ? _('нет данных') : collectorRunning ? _('работает') : _('не запущен') },
+				{ name: 'Collector', known: collectorKnown, running: collectorRunning, state: !service || !collectorKnown ? _('нет данных') : collectorRunning ? _('работает') : _('не запущен') },
 				{ name: 'VPN / Direct', known: !!service && known, running: !!service && known && collectorRunning && routeEnabled && routeObserved, state: routeState }
 			];
 			appServiceHealth.replaceChildren(...rows.map(row => {
-				const tone = row.running ? 'run' : (row.name === 'Collector' && row.known || row.name === 'VPN / Direct' && !!service && known && !collectorRunning ? 'bad' : 'off');
+				const tone = row.running ? 'run' : (row.name === 'Collector' && row.known && !row.running || row.name === 'VPN / Direct' && !!service && known && collectorKnown && !collectorRunning ? 'bad' : 'off');
 				return E('div', { class: 'nfm-svc ' + tone }, [
 					E('i', { class: 'st', 'aria-hidden': 'true' }),
 					E('span', { class: 'nm' }, row.name),
