@@ -19,11 +19,11 @@ Spotify|spotify.com scdn.co spotifycdn.com|
 Discord|discord.com discordapp.com discordapp.net discord.gg discord.media|
 Zoom|zoom.us zoom.com zoomgov.com|
 Steam|steampowered.com steamcontent.com steamstatic.com steamcdn-a.akamaihd.net valvesoftware.com|
-ВКонтакте|vk.com vk.ru vkontakte.ru userapi.com mycdn.me vk-cdn.net cdn-vk.ru cdn-vk.com vk-portal.net vk-cdn.me vkcache.com vkcdnservice.com vkcloud-static.ru vktech-static.ru vkusercdn.ru vkuserphoto.ru vkuseraudio.net vkuseraudio.com vkuseraudio.ru vkuserlive.net vkuserlive.com|
-Одноклассники|ok.ru odnoklassniki.ru|
+ВКонтакте|vk.com vk.ru vkontakte.ru userapi.com mycdn.me vk-cdn.net cdn-vk.ru cdn-vk.com vk-portal.net vk-cdn.me vkcache.com vkcdnservice.com vkcloud-static.ru vktech-static.ru vkusercdn.ru vkuserphoto.ru vkuseraudio.net vkuseraudio.com vkuseraudio.ru vkuserlive.net vkuserlive.com vk1-*.vkuser.net|
+Одноклассники|ok.ru odnoklassniki.ru okcdn.ru ok1-*.vkuser.net|
 Яндекс|yandex.ru yandex.net yandex.com ya.ru yastatic.net yandexcloud.net kinopoisk.ru naydex.net|
 Google Play|play.google.com play.googleapis.com android.clients.google.com|
-OpenAI|openai.com chatgpt.com|
+OpenAI|openai.com chatgpt.com oaistatic.com oaiusercontent.com|
 Reddit|reddit.com redditmedia.com redditstatic.com redd.it|
 Pinterest|pinterest.com pinimg.com|
 LinkedIn|linkedin.com licdn.com|
@@ -56,8 +56,8 @@ Outfit7|outfit7.com|
 VK Play|vkplay.ru|
 Skype|skype.com|
 RuTube|rutube.ru rutube.com rtcdn.ru|
-VK Видео|vkvideo.ru vkuservideo.net vkuserlive.net|
-MAX|max.ru oneme.ru calls.okcdn.ru videowebrtc.okcdn.ru videostun*.okcdn.ru call*-*.vkuser.net|
+VK Видео|vkvideo.ru vkuservideo.net vkuserlive.net vkvd*.okcdn.ru|
+MAX|max.ru oneme.ru calls.okcdn.ru videowebrtc.okcdn.ru videostun*.okcdn.ru maxvd*.okcdn.ru max1-*.vkuser.net call*-*.vkuser.net|
 Ozon|ozon.ru ozonusercontent.com ozone.ru ozoncdn.com|
 Магнит|magnit.ru|
 X5|5ka.ru x5.ru x5club.ru x5media.ru|
