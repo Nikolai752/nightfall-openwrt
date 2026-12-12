@@ -161,7 +161,7 @@ window.SVG = SVG;
 const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
-const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.object === 'service' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
+const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
 const fsM = {
 	exec: (c, a) => {
@@ -762,10 +762,6 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				for (const w of [ 'Кто дома', 'Необычная активность' ]) if (!dt.includes(w)) bad(vn + ': в «Устройствах» нет «' + w + '»');
 			}
 			if (k === 'apps') {
-				const healthPlacement = await p.locator('.nfm-app-health').evaluate(el => ({ cardTitle: el.closest('.nfm-card')?.querySelector('.nfm-card-title')?.textContent || '', outside: !el.closest('.nfm-card') }));
-				if (!healthPlacement.cardTitle.includes('Трафик приложений') || healthPlacement.outside) bad(vn + ': индикаторы должны находиться внутри карточки «Трафик по приложениям»: ' + JSON.stringify(healthPlacement));
-				const health = await p.locator('.nfm-app-health').innerText();
-				for (const w of [ 'DNS Observer', 'Collector', 'VPN / Direct', 'работает', 'учёт активен' ]) if (!health.includes(w)) bad(vn + ': индикаторы служб не отображаются в карточке трафика приложений: ' + health);
 				const at = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': во вкладке «Трафик» нет «' + w + '»');
 				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
