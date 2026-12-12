@@ -53,6 +53,8 @@ BEGIN {
   check("mail.google.com", "Google")
   check("lh3.googleusercontent.com", "Google")
   check("yt3.googleusercontent.com", "YouTube")
+  check("yt3.ggpht.com", "YouTube")
+  check("geo0.ggpht.com", "Google")
   check("i.ytimg.com", "YouTube")
   check("i9.ytimg.com", "YouTube")
   check("manifest.googlevideo.com", "YouTube")
