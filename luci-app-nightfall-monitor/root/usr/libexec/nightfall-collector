@@ -23,7 +23,7 @@ CT=${NF_CT:-$PROC/net/nf_conntrack}
 TEMP_WARN=80; TEMP_CRIT=90; MEM_MIN_PCT=10; FLASH_MAX_PCT=90; CT_MAX_PCT=80
 CPU_MAX_PCT=90; CPU_MINUTES=3
 PING_TARGET=1.1.1.1; PING_TARGET2=77.88.8.8
-PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
+PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; DNS_KEEP_HOURS=24; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
 NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
@@ -41,6 +41,10 @@ RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
 JOURNAL_FILE=${NF_JOURNAL:-/etc/nightfall-journal.log}
 [ -r "$CONF" ] && . "$CONF"
+case "$DNS_KEEP_HOURS" in ''|*[!0-9]*) DNS_KEEP_HOURS=24 ;; esac
+[ "$DNS_KEEP_HOURS" -ge 6 ] || DNS_KEEP_HOURS=6
+[ "$DNS_KEEP_HOURS" -le 168 ] || DNS_KEEP_HOURS=168
+export NF_DNS_KEEP=$((DNS_KEEP_HOURS * 3600))
 # режим работы: LITE=1 для слабых роутеров (шаг 60 с вместо 15, без учёта по приложениям и истории Wi-Fi); по умолчанию «мощный»
 MODE=full
 if [ "$LITE" = 1 ]; then MODE=lite; [ -n "$NF_STEP" ] || STEP=60; WIFI_HIST=0; APPS=0; fi
@@ -448,7 +452,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		if (apps == 1) {
 			while ((getline l < devidf) > 0) { split(l, a, "|"); ip = normip(a[1]); mac = toupper(a[2]); if (ip != "" && mac != "") devmac[ip] = mac }
 			close(devidf)
-			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2], "") }
+			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
 			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
 			mapfinish()
@@ -465,7 +469,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < f) > 0) {
 			if (l ~ /^#/ || l == "") continue
 			n = split(l, a, "|"); if (n < 3) continue
-			m = split(a[3], p, " "); for (i = 1; i <= m; i++) { npf++; pf[npf] = p[i]; pfa[npf] = a[1] }
+			m = split(a[3], p, " "); for (i = 1; i <= m; i++) { npf++; pf[npf] = tolower(p[i]); pfa[npf] = a[1] }
 		}
 		close(f)
 	}
@@ -548,13 +552,14 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip, client, key, i) {
+	function appof(ip, client, key, i, raw) {
+		raw = ip
 		ip = normip(ip)
 		if (ip == "") return "Прочее · Нет DNS-имени"
 		key = devicekey(client) SUBSEP ip
 		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
-		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1) return pfa[i]
+		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
 		# No recent DNS answer was observed for this destination. This does not prove
 		# DoH/DoT: it can also be direct-IP traffic, external DNS, cache/TTL expiry or missing logs.
 		return "Прочее · Нет DNS-имени"
@@ -635,7 +640,8 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
-	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state" || : > "$DIR/ct.state"
+	# Если в цикле нет соединений LAN→интернет, сохраняем прежнюю базовую линию conntrack.
+	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state"
 	if [ "$APPS" = 1 ]; then [ -f "$DIR/ct.apps.state.new" ] && mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"; else rm -f "$DIR/ct.apps.state.new"; fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
 	if [ -f "$DIR/apps.day.tmp" ]; then

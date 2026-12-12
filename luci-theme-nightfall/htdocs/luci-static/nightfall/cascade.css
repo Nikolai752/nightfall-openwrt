@@ -5030,6 +5030,20 @@ html[data-darkmode="true"] .nf-cl-b.warn { color: #fca5a5; }
 	html .cbi-page-actions > .cbi-dropdown > ul { height: 100%; display: flex !important; }
 }
 
+/* Service health indicators inside the Status → Overview application traffic card. */
+.nf-app-health { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 10px; }
+.nf-app-health-item { display:inline-flex; align-items:center; gap:7px; min-width:0; padding:5px 10px; border:1px solid var(--nf-stroke); border-radius:999px; background:color-mix(in srgb,var(--nf-text) 3%,transparent); font-size:calc(12px * var(--nf-fsz,1)); }
+.nf-app-health-item b { font-weight:650; white-space:nowrap; }
+.nf-app-health-item span { color:var(--nf-text-dim); white-space:nowrap; }
+.nf-app-health-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:#9ca3af; }
+.nf-app-health-item.run .nf-app-health-dot { background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.12); }
+.nf-app-health-item.bad .nf-app-health-dot { background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.12); }
+.nf-app-health-item.wait .nf-app-health-dot { background:#eab308; box-shadow:0 0 0 3px rgba(234,179,8,.12); }
+@media (max-width:640px) {
+	.nf-app-health { gap:5px; }
+	.nf-app-health-item { padding:5px 8px; font-size:11px; }
+}
+
 /* ======== v20261103f: карточка «Трафик по приложениям» ======== */
 html[data-nf-ov-apps="off"] .nf-apps { display: none !important; }
 .nf-apps-b { display: flex; flex-direction: column; padding-bottom: 10px; }

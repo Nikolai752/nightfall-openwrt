@@ -4,38 +4,141 @@ START=95
 STOP=10
 USE_PROCD=1
 
+netdev_exists() {
+	case "$1" in ''|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
+	[ -d "/sys/class/net/$1" ]
+}
+
+# Prefer a bridge over one of its member ports so capture covers every LAN client.
+lan_capture_target() {
+	local iface cur master depth
+	iface=$1
+	[ -d "/sys/class/net/$iface/bridge" ] && { printf '%s\n' "$iface"; return 0; }
+	cur=$iface; depth=0
+	while [ "$depth" -lt 4 ] && [ -L "/sys/class/net/$cur/master" ]; do
+		master=$(readlink "/sys/class/net/$cur/master" 2>/dev/null)
+		master=${master##*/}
+		netdev_exists "$master" || break
+		[ -d "/sys/class/net/$master/bridge" ] && { printf '%s\n' "$master"; return 0; }
+		cur=$master; depth=$((depth + 1))
+	done
+	printf '%s\n' "$iface"
+}
+
+# UCI device/ifname values may contain several ports. Accept a list only when
+# every live port resolves to the same bridge; never guess one member port.
+resolve_candidates() {
+	local raw old_flags candidate target common count invalid different
+	RESOLVED_CANDIDATE=""
+	RESOLVED_CANDIDATE_COUNT=0
+	raw=$1
+	[ -n "$raw" ] || return 1
+	old_flags=$-
+	set -f
+	count=0; invalid=0; different=0; common=""
+	for candidate in $raw; do
+		count=$((count + 1))
+		if ! netdev_exists "$candidate"; then invalid=1; continue; fi
+		target=$(lan_capture_target "$candidate")
+		if [ -z "$common" ]; then common=$target
+		elif [ "$common" != "$target" ]; then different=1
+		fi
+	done
+	case "$old_flags" in *f*) ;; *) set +f ;; esac
+	RESOLVED_CANDIDATE_COUNT=$count
+	[ "$count" -gt 0 ] && [ "$invalid" = 0 ] && [ "$different" = 0 ] || return 1
+	# Multiple independent devices do not identify one complete capture point.
+	[ "$count" -eq 1 ] || [ -d "/sys/class/net/$common/bridge" ] || return 1
+	RESOLVED_CANDIDATE=$common
+	return 0
+}
+
+resolve_lan_device_once() {
+	local live_l3 live_target uci_device uci_ifname device_count fallback_count fallback_target
+	RESOLVED_LAN_DEVICE=""
+	LAN_RESOLVE_ERROR="не удалось определить существующий LAN-интерфейс"
+	live_l3=""
+	if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
+		live_l3=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null | sed -n '1p')
+	fi
+	live_target=""
+	if netdev_exists "$live_l3"; then
+		live_target=$(lan_capture_target "$live_l3")
+	fi
+
+	uci_device=$(uci -q get network.lan.device 2>/dev/null)
+	uci_ifname=$(uci -q get network.lan.ifname 2>/dev/null)
+	fallback_target=""; fallback_count=0; device_count=0
+	if resolve_candidates "$uci_device"; then
+		fallback_target=$RESOLVED_CANDIDATE
+		fallback_count=$RESOLVED_CANDIDATE_COUNT
+	else
+		device_count=$RESOLVED_CANDIDATE_COUNT
+		if resolve_candidates "$uci_ifname"; then
+			fallback_target=$RESOLVED_CANDIDATE
+			fallback_count=$RESOLVED_CANDIDATE_COUNT
+		else
+			fallback_count=$RESOLVED_CANDIDATE_COUNT
+			[ "$device_count" -le "$fallback_count" ] || fallback_count=$device_count
+		fi
+	fi
+
+	if [ -n "$live_target" ]; then
+		# netifd remains authoritative. If it reports a bridge member while UCI
+		# lists several ports, use their verified common bridge for full LAN capture.
+		if [ ! -d "/sys/class/net/$live_target/bridge" ] && [ "$fallback_count" -gt 1 ]; then
+			if [ -n "$fallback_target" ] && [ -d "/sys/class/net/$fallback_target/bridge" ]; then
+				RESOLVED_LAN_DEVICE=$fallback_target
+				return 0
+			fi
+			LAN_RESOLVE_ERROR="список LAN-портов не сводится к одному существующему мосту"
+			return 1
+		fi
+		RESOLVED_LAN_DEVICE=$live_target
+		return 0
+	fi
+
+	if [ -n "$fallback_target" ]; then
+		RESOLVED_LAN_DEVICE=$fallback_target
+		return 0
+	fi
+	[ "$fallback_count" -le 1 ] || LAN_RESOLVE_ERROR="список LAN-портов не сводится к одному существующему мосту"
+	return 1
+}
+
+
+# netifd may publish l3_device slightly after this service starts. Retry briefly;
+# the LAN interface trigger below handles later changes without guessing a device.
+resolve_lan_device() {
+	local attempt
+	attempt=0
+	while [ "$attempt" -lt 5 ]; do
+		resolve_lan_device_once && return 0
+		attempt=$((attempt + 1))
+		[ "$attempt" -ge 5 ] || sleep 1
+	done
+	return 1
+}
+
 start_service() {
 	cfg() { sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" /etc/nightfall-monitor.conf 2>/dev/null | head -n 1; }
 
-	# Passive DNS capture is enabled only with application accounting. It does not
-	# change DNS configuration, firewall rules or routing; collector consumes its TTL map.
+	# Passive DNS capture is enabled only with application accounting. Resolve the
+	# live netifd L3 device first, then use validated UCI devices as a fallback.
 	case "$(uname -m 2>/dev/null)" in
 		aarch64|arm64)
 			if [ "$(cfg APPS)" = 1 ] && [ "$(cfg LITE)" != 1 ] && [ -x /usr/sbin/nightfall-dns-observer ]; then
-				# Resolve the LAN L3 device at runtime; do not assume it is named br-lan.
-				lan_device=""
-				if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
-					lan_device="$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null | sed -n '1p')"
+				if resolve_lan_device; then
+					lan_device=$RESOLVED_LAN_DEVICE
+					procd_open_instance dns-observer
+					procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map
+					procd_set_param respawn 3600 5 5
+					procd_set_param nice 15
+					procd_set_param stderr 1
+					procd_close_instance
+				else
+					logger -t nightfall-collector "DNS Observer не запущен: $LAN_RESOLVE_ERROR"
 				fi
-				[ -n "$lan_device" ] || lan_device="$(uci -q get network.lan.device 2>/dev/null)"
-				[ -n "$lan_device" ] || lan_device="$(uci -q get network.lan.ifname 2>/dev/null)"
-				case "$lan_device" in
-					''|*[!A-Za-z0-9_.:-]*)
-						logger -t nightfall-collector "DNS Observer не запущен: не удалось определить один LAN-интерфейс"
-						;;
-					*)
-						if [ -d "/sys/class/net/$lan_device" ]; then
-							procd_open_instance dns-observer
-							procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map
-							procd_set_param respawn 3600 5 5
-							procd_set_param nice 15
-							procd_set_param stderr 1
-							procd_close_instance
-						else
-							logger -t nightfall-collector "DNS Observer не запущен: LAN-интерфейс '$lan_device' отсутствует"
-						fi
-						;;
-				esac
 			fi
 			;;
 	esac
@@ -61,4 +164,14 @@ start_service() {
 			logger -t nightfall-collector "Telegram bot не запущен: не удалось подготовить локальные системные компоненты (nightfall-tg-provision)"
 		fi
 	fi
+}
+
+service_triggers() {
+	# Restart the observer when netifd brings LAN up/down or changes its topology.
+	procd_add_reload_interface_trigger "lan"
+}
+
+reload_service() {
+	stop
+	start
 }
