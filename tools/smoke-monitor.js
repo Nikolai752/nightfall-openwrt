@@ -430,6 +430,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				const health = await p.locator('.nfm-app-health').innerText();
 				if (!health.includes('Collector') || !health.includes('работает') || !health.includes('DNS Observer') || !health.includes('не запущен')) bad(vn + ': состояния Collector и DNS Observer не разделены по экземплярам procd: ' + health);
+				if (!health.includes('VPN / Direct') || !health.includes('учёт активен')) bad(vn + ': индикатор VPN / Direct не подтверждает учёт по фактическим строкам маршрутов: ' + health);
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
 			if (k === 'overview') {
 				const at = await p.evaluate(() => document.body.textContent);
