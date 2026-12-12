@@ -196,6 +196,11 @@ const XCSS = `
 .nfm-flash { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .nfm-warn { color: #e5484d; font-weight: 600; }
 .nfm-app-toolbar { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-bottom:12px; }
+.nfm-app-health { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:0 0 10px; }
+.nfm-app-health .nfm-svc { min-width:0; grid-template-columns:10px minmax(0,1fr); gap:5px 8px; padding:7px 8px; border:1px solid var(--nfm-border); border-radius:var(--nfm-r); background:var(--nfm-card2); }
+.nfm-app-health .nfm-svc .nm { font-size:12px; }
+.nfm-app-health .nfm-svc .ds { font-size:11px; overflow-wrap:anywhere; }
+@media (max-width:640px) { .nfm-app-health { grid-template-columns:minmax(0,1fr); } }
 .nfm-app-summary { margin:0 0 12px; }
 .nfm-app-summary .nfm-tile { min-width:0; }
 .nfm-app-summary .nfm-tile small { display:block; margin-top:3px; }
@@ -4297,6 +4302,31 @@ return view.extend({
 		]);
 		const appDevice = E('select', { class: 'nfm-sel', 'aria-label': _('Устройство для статистики приложений'), change: ev => { S.appDevice = ev.target.value; renderAppTraffic(); } }, E('option', { value: '' }, _('Все устройства')));
 		let appRenderedData = null, appRenderedPeriod = null, appRenderedDevice = null;
+		function renderAppServiceHealth() {
+			const services = S.appSvc;
+			if (!services) {
+				appServiceHealth.replaceChildren(
+					E('div', { class: 'nfm-svc off' }, [ E('i', { class: 'st' }), E('div', {}, [ E('div', { class: 'nm' }, _('Collector')), E('div', { class: 'ds' }, _('Состояние procd недоступно')) ]) ]),
+					E('div', { class: 'nfm-svc off' }, [ E('i', { class: 'st' }), E('div', {}, [ E('div', { class: 'nm' }, _('DNS Observer')), E('div', { class: 'ds' }, _('Состояние procd недоступно')) ]) ])
+				);
+				return;
+			}
+			const service = services['nightfall-collector'];
+			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
+			const collector = Object.entries(instances).filter(([ name ]) => name !== 'dns-observer').map(([, instance ]) => instance);
+			const observer = instances['dns-observer'];
+			const rows = [
+				{ name: _('Collector'), known: !!service && collector.length > 0, running: collector.some(instance => !!(instance && instance.running)) },
+				{ name: _('DNS Observer'), known: !!service, running: !!(observer && observer.running), present: !!observer }
+			];
+			appServiceHealth.replaceChildren(...rows.map(row => {
+				const state = !row.known ? _('нет данных') : (row.running ? _('работает') : _('не запущен'));
+				return E('div', { class: 'nfm-svc ' + (row.running ? 'run' : (row.known ? 'bad' : 'off')) }, [
+					E('i', { class: 'st' }),
+					E('div', {}, [ E('div', { class: 'nm' }, row.name), E('div', { class: 'ds' }, state) ])
+				]);
+			}));
+		}
 		function renderAppTraffic() {
 			const d = S.appTraffic;
 			if (d === undefined) { appTrafficContent.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю статистику приложений…'))); return; }
