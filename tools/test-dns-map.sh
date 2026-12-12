@@ -65,7 +65,7 @@ sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.lis
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
 lacks() { grep -Fq "$1" "$TMP/map" && { echo "FAIL: unexpected $1" >&2; exit 1; } || :; }
 has "192.0.2.2|YouTube|$((NOW-60))|www.youtube.com"
-has "192.0.2.3|Прочее · okcdn.ru|$((NOW-60))|cdn.okcdn.ru"
+has "192.0.2.3|Одноклассники|$((NOW-60))|cdn.okcdn.ru"
 has "192.0.2.4|Прочее · rtbcdn.ru|$((NOW-60))|cdn.rtbcdn.ru"
 lacks "192.0.2.1|"
 lacks "192.0.2.5|"
