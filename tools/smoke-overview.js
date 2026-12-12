@@ -159,7 +159,7 @@ window.__mod = mod; mod.__init__();
 		// only accounting is Unknown (or absent).
 		appFixture = { enabled: true, lite: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'Unknown app', 'Unknown', 100, 200 ]], hist: [[ '20261211', '192.168.1.10', 'YouTube', 'VPN', 9000, 9000 ]] };
 		await p.goto('http://t.local/page');
-		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\\n' + BOOT });
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
 		await p.waitForTimeout(3000);
 		const staleHealth = await p.locator('.nf-apps .nf-app-health').innerText().catch(() => '');
 		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
