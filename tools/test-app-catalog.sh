@@ -33,9 +33,12 @@ function globmatch(s, p, si, pi, star, mark, c) {
   return pi > length(p)
 }
 function cls(n, p, i, dot) {
-  n = tolower(n); sub(/\.$/, "", n); p = n
-  while (1) { if (p in dom) return dom[p]; dot = index(p, "."); if (!dot) break; p = substr(p, dot + 1) }
+  n = tolower(n); sub(/\.$/, "", n)
+  if (n in dom) return dom[n]
+  # Specific wildcard service hosts beat parent domains.
   for (i = 1; i <= nglob; i++) if (globmatch(n, gpat[i])) return gapp[i]
+  p = n
+  while (1) { dot = index(p, "."); if (!dot) break; p = substr(p, dot + 1); if (p in dom) return dom[p] }
   return ""
 }
 function check(host, want, got) { got = cls(host); if (got != want) { printf "FAIL: %s -> <%s>, expected <%s>\n", host, got, want > "/dev/stderr"; failed++ } else printf "OK: %s -> %s\n", host, got }
@@ -66,12 +69,23 @@ BEGIN {
   check("video.vkvideo.ru", "VK Видео")
   check("st-ok.cdn-vk.ru", "ВКонтакте")
   check("api.vkontakte.ru", "ВКонтакте")
-  check("i.okcdn.ru", "")
+  check("i.okcdn.ru", "Одноклассники")
   check("calls.okcdn.ru", "MAX")
   check("videowebrtc.okcdn.ru", "MAX")
   check("videostun17.okcdn.ru", "MAX")
+  check("maxvd512.okcdn.ru", "MAX")
+  check("vkvd419.okcdn.ru", "VK Видео")
+  check("st.okcdn.ru", "Одноклассники")
+  check("api.okcdn.ru", "Одноклассники")
   check("call123-abc.vkuser.net", "MAX")
+  check("max1-11.vkuser.net", "MAX")
+  check("vk1-7.vkuser.net", "ВКонтакте")
+  check("ok1-4.vkuser.net", "Одноклассники")
   check("ok.ru", "Одноклассники")
+  check("oaistatic.com", "OpenAI")
+  check("cdn.oaistatic.com", "OpenAI")
+  check("oaiusercontent.com", "OpenAI")
+  check("files.oaiusercontent.com", "OpenAI")
   check("vkuserphoto.ru", "ВКонтакте")
   check("vkuser.net", "")
   check("cdn.wbbasket.ru", "Wildberries")
@@ -96,7 +110,7 @@ BEGIN {
   check("api.oneme.ru", "MAX")
   check("static.windows.net", "Microsoft")
   check("photo.vkuserphoto.ru", "ВКонтакте")
-  check("cdn.okcdn.ru", "")
+  check("cdn.okcdn.ru", "Одноклассники")
   check("api.odnoklassniki.ru", "Одноклассники")
   check("assets.playrix.com", "Playrix")
   check("edge.skype.com", "Skype")
