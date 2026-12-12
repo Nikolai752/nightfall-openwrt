@@ -320,7 +320,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# Версия 3: пересобираем суточные итоги после перехода от эвристики private-IP к реальным LAN-подсетям.
 	# Старые итоги могли включать WAN/VPN-адреса и не могут быть достоверно исправлены задним числом.
 	if [ "$(cat "$DIR/acct.v" 2>/dev/null)" != 3 ]; then
-		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state"
+		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state"
 		echo 3 > "$DIR/acct.v"
 	fi
 	# Строим список реальных клиентских IPv4-подсетей по connected routes основной таблицы.
@@ -410,11 +410,12 @@ else
 fi
 first=0; [ -s "$DIR/ct.state" ] || first=1
 	rm -f "$DIR/ct.state.new"
+	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new"; else rm -f "$DIR/ct.apps.state.new"; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
 		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
-		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" '
+		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
 	function isrouter(ip) { return ip in router }
@@ -434,6 +435,10 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
 		while ((getline l < statef) > 0) { split(l, a, " "); po[a[1]] = a[2]; pr[a[1]] = a[3]; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
 		close(statef)
+		if (apps == 1 && first == 0) {
+			while ((getline l < flowstatef) > 0) { n = split(l, a, "\t"); if (n >= 2 && a[1] != "") flowapp[a[1]] = a[2] }
+			close(flowstatef)
+		}
 		while ((getline l < routef) > 0) { split(l, a, " "); if ((a[1] == "4" || a[1] == "6") && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/) { nr++; rf[nr] = a[1]; rv[nr] = a[2] + 0; rm[nr] = a[3] + 0; rc[nr] = a[4] } }
 		close(routef)
 		while ((getline l < metaf) > 0) { split(l, a, " "); main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
@@ -574,10 +579,23 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		if (key in so) { so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
 		so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
 	}
-	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route) {
+	function appforflow(flow, ip, client, fresh, current) {
+		current = appof(ip, client)
+		# Keep the DNS-derived label for this conntrack flow after its DNS TTL expires.
+		# A flow first seen without DNS can still be upgraded when a later answer appears.
+		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени") flowapp[flow] = current
+		return flowapp[flow]
+	}
+	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
 		printf "%s %.0f %.0f %s\n", key, ob, rb, sroute[key] > newf
 		if (key in po) route = route_delta(pc[key], route)
+		fresh = (key in po && (ob < po[key] || rb < pr[key])) ? 1 : 0
+		app = ""
+		if (apps == 1) {
+			app = appforflow(key, tolower(dst), src, fresh)
+			printf "%s\t%s\n", key, app > flownewf
+		}
 		if (first) return
 		if (key in po) { do_ = ob - po[key]; dr_ = rb - pr[key]; if (do_ < 0) do_ = ob; if (dr_ < 0) dr_ = rb }
 		else { do_ = ob; dr_ = rb }
@@ -589,9 +607,9 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			if (!islan(dst) && !isrouter(dst)) {
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
 				if (apps == 1) {
-				ak = src "|" appof(tolower(dst), src) "|" route; adl[ak] += dr_; aul[ak] += do_
-				ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
-			}
+					ak = src "|" app "|" route; adl[ak] += dr_; aul[ak] += do_
+					ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
+				}
 			}
 		}
 	}
@@ -618,6 +636,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
 	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state" || : > "$DIR/ct.state"
+	if [ "$APPS" = 1 ]; then [ -f "$DIR/ct.apps.state.new" ] && mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"; else rm -f "$DIR/ct.apps.state.new"; fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
 	if [ -f "$DIR/apps.day.tmp" ]; then
 		sort -t'|' -k4,4nr "$DIR/apps.day.tmp" | head -n 600 > "$DIR/apps.day"; rm -f "$DIR/apps.day.tmp"
