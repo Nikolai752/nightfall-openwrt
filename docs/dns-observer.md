@@ -1,12 +1,12 @@
 # Nightfall DNS Observer
 
-Nightfall DNS Observer is a passive LAN DNS response collector integrated with the Resource Monitor application accounting. It observes DNS answers on the LAN bridge (normally `br-lan`) and enriches the existing application classifier. It does not redirect DNS, alter dnsmasq/Steer, add firewall rules, or change routing.
+Nightfall DNS Observer is a passive LAN DNS response collector integrated with the Resource Monitor application accounting. It observes DNS answers on the active LAN L3 device and enriches the existing application classifier. The collector resolves the interface from `ubus` (`network.interface.lan` → `l3_device`), then falls back to `network.lan.device` or a single `network.lan.ifname` value. It verifies that the interface exists before starting; if detection is missing, ambiguous, or points to a nonexistent interface, Observer is skipped and the reason is logged. It does not redirect DNS, alter dnsmasq/Steer, add firewall rules, or change routing.
 
 ## Product integration
 
 - The `nightfall-dns-observer` OpenWrt feed package builds the C observer for the target architecture.
 - `luci-app-nightfall-monitor` depends on that package when installed through the OpenWrt package manager.
-- The signed Nightfall root archive also carries the pinned static AArch64 build at `/usr/sbin/nightfall-dns-observer`. Collector init starts this bundled binary only on `aarch64`/`arm64` systems; other architectures continue without the optional Observer and are not given an incompatible process to launch.
+- The signed Nightfall root archive carries a pinned static **AArch64-only** build at `/usr/sbin/nightfall-dns-observer`. The bundled Observer runs only on `aarch64`/`arm64`; on other CPU architectures this release does not provide Observer runtime, while the rest of Nightfall continues to work.
 - The collector supervises the observer only when application accounting is enabled (`APPS=1`) and Lite mode is off.
 - The observer writes `/tmp/nightfall/dns-observer.map`.
 - The collector imports active observer records into the separate `/tmp/nightfall/dns-observer.apps.map` using the same `apps.list` and user-rule classifier as dnsmasq records. Observer application associations retain the querying LAN client IP through conntrack accounting; a client-specific association takes precedence over the global dnsmasq map.
@@ -60,17 +60,18 @@ sh tools/test-device-map.sh
 node tools/test-monitor-device-identity.js
 ```
 
-The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency. Release and test archives additionally build and include a statically linked AArch64 binary using the pinned OpenWrt 25.12.6 MediaTek Filogic toolchain; this covers Cudy WR3000U v1 without making the universal root archive try to execute that binary on non-AArch64 routers.
+The OpenWrt feed package is in `nightfall-dns-observer/`. It compiles the source with the target toolchain and installs `/usr/sbin/nightfall-dns-observer`. The monitor package declares it as a dependency. Release and test archives include a statically linked **AArch64-only** runtime built with the pinned OpenWrt 25.12.6 MediaTek Filogic toolchain; this covers Cudy WR3000U v1. The universal archive does not launch Observer on non-AArch64 routers.
 
 The Observer tests cover captured YouTube A/CNAME examples, IPv6 Ethernet frame decoding, client IP/MAC extraction, duplicate refresh, shared-IP/multiple-hostname retention, per-client separation, TTL expiry, and map persistence/restore. DNS map tests cover importing Observer answers through `apps.list`, including YouTube, MAX, client identity retention, shared-IP associations and expiry. Endpoint-scoped accounting tests verify that an IPv6 Observer record can classify an IPv4 conntrack flow for the same DHCP-identified device, that different clients can map a shared destination IP to different apps, and that conflicting domains remain ambiguous. Device-map tests simulate new dual-stack clients, DHCP authority, ambiguous mappings and RE3000 proxy neighbours without requiring additional physical devices. UI device identity tests cover DHCP authority and repeater presentation.
 
 ## Manual run for diagnostics
 
-The package-managed collector starts the observer automatically when `APPS=1`. For isolated diagnostics, stop the collector first, then run:
+The package-managed collector starts the observer automatically when `APPS=1`. For isolated diagnostics, stop the collector first, determine the active LAN device, then pass it to the Observer (replace the example value with the detected device):
 
 ```sh
+LAN_DEVICE="$(ubus call network.interface.lan status | jsonfilter -e '@.l3_device')"
 mkdir -p /tmp/nightfall
-/usr/sbin/nightfall-dns-observer br-lan /tmp/nightfall/dns-observer.map
+/usr/sbin/nightfall-dns-observer "$LAN_DEVICE" /tmp/nightfall/dns-observer.map
 ```
 
 Stop with Ctrl-C or SIGTERM. The map can be inspected from another shell:
