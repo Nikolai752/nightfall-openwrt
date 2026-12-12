@@ -102,7 +102,10 @@ out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обнов�
 echo "== защита от оставшегося процесса Observer при обновлении =="
 grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
 grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer br-lan /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq "ubus call network.interface.lan status" "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'uci -q get network.lan.device' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq '[ -d "/sys/class/net/$lan_device" ]' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param respawn 3600 5 5' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 pass "Observer запускается отдельным именованным procd instance с respawn" || fail "не найдена ожидаемая регистрация Observer в procd"
 
