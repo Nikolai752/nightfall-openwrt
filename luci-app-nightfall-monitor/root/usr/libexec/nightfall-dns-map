@@ -13,7 +13,7 @@ case "$keep" in ''|*[!0-9]*) keep=21600 ;; esac
 TMP="${MAP}.tmp.$$"
 trap 'rm -f "$TMP"' EXIT HUP INT TERM
 mkdir -p "${MAP%/*}" 2>/dev/null || :
-awk -v rules="$RULES" -v urules="$USER_RULES" -v map="$MAP" -v now="$NOW" -v mode="$MODE" '
+awk -v rules="$RULES" -v urules="$USER_RULES" -v map="$MAP" -v now="$NOW" -v mode="$MODE" -v keep="$keep" '
 function load(f,   l,a,n,d,i) {
   while ((getline l < f) > 0) {
     if (l ~ /^#/ || l == "") continue
