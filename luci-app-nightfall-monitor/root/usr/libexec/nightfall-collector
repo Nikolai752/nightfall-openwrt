@@ -50,15 +50,13 @@ MODE=full
 if [ "$LITE" = 1 ]; then MODE=lite; [ -n "$NF_STEP" ] || STEP=60; WIFI_HIST=0; APPS=0; fi
 
 mkdir -p "$DIR" || exit 1
+LIFECYCLE=${NF_LIFECYCLE:-/usr/libexec/nightfall-collector-lifecycle}
+[ -r "$LIFECYCLE" ] || { logger -t nightfall-collector "Не найден модуль управления остановкой Collector: $LIFECYCLE"; exit 1; }
+. "$LIFECYCLE"
 
-# одна копия: если уже работает другой сборщик (например, оставшийся от прошлой версии), останавливаем его
-for p in /proc/[0-9]*; do
-	pid=${p#/proc/}
-	[ "$pid" = "$$" ] && continue
-	cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-	case "$cmd" in "/bin/sh $0 "*|"sh $0 "*) kill "$pid" 2>/dev/null ;; esac
-done
-echo $$ > "$DIR/pid"
+# procd owns the service lifecycle and guarantees a single managed instance.
+# Do not kill another collector here: procd must finish its graceful stop first.
+printf '%s\n' "$$" > "$DIR/pid.tmp.$$" && mv "$DIR/pid.tmp.$$" "$DIR/pid" || exit 1
 AGG=${NF_AGG:-$((300 / STEP))}  # сколько шагов в 5 минутах
 [ "$AGG" -ge 1 ] || AGG=1
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
@@ -1000,8 +998,7 @@ long_point() {
 		END { printf "%d", last; for (i = 2; i <= 10; i++) printf " %s", (c[i] ? sprintf("%.1f", s[i] / c[i]) : -1); printf " %d %d\n", pr, pt }' >> "$DIR/hist.long"
 }
 
-stop() { persist; exit 0; }
-trap stop TERM INT
+collector_install_traps
 
 # блокировка устройств: правила применяются при старте и раз в минуту (расписание), если список не пуст
 do_block() {
@@ -1270,5 +1267,5 @@ while :; do
 
 	loops=$((loops + 1))
 	[ "$LOOPS" -gt 0 ] && [ "$loops" -ge "$LOOPS" ] && break
-	sleep "$STEP" & wait $!
+	collector_wait "$STEP" || :
 done

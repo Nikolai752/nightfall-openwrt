@@ -4,6 +4,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 INIT="$ROOT/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector"
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
+LIFECYCLE="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector-lifecycle"
 BACKUP="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-backup"
 TGROUTE="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-telegram-route"
 TGCONFIG="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-config"
@@ -30,14 +31,22 @@ if (!acl.write?.file?.['/usr/libexec/nightfall-notify']?.includes('exec')) throw
 NODE
 grep -Fq 'TG_ROUTE_MODE' "$TGCONFIG"
 
-for f in "$INIT" "$COLLECTOR" "$BACKUP" "$UPDATE" "$UNINSTALL"; do
+for f in "$INIT" "$COLLECTOR" "$LIFECYCLE" "$BACKUP" "$UPDATE" "$UNINSTALL"; do
   sh -n "$f"
 done
 
 grep -Fq 'USE_PROCD=1' "$INIT"
 grep -Fq 'procd_set_param command /usr/libexec/nightfall-collector' "$INIT"
 grep -Fq 'procd_set_param respawn' "$INIT"
+grep -Fq 'procd_set_param term_timeout 15' "$INIT"
+! grep -Fq 'for p in /proc/[0-9]*' "$COLLECTOR"
+grep -Fq 'collector_install_traps' "$COLLECTOR"
+grep -Fq 'collector_wait "$STEP"' "$COLLECTOR"
+grep -Fq 'kill "$collector_sleep_pid"' "$LIFECYCLE"
 grep -Fq 'procd_set_param nice 10' "$INIT"
+grep -Fq 'procd_open_instance dns-observer' "$INIT"
+grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer' "$INIT"
+grep -Fq 'procd_open_instance bot' "$INIT"
 grep -Fq 'procd_set_param command /usr/libexec/nightfall-bot' "$INIT"
 grep -Fq 'if [ "$(cfg TG)" = 1 ]' "$INIT"
 
