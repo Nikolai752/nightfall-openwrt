@@ -196,7 +196,7 @@ const XCSS = `
 .nfm-flash { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .nfm-warn { color: #e5484d; font-weight: 600; }
 .nfm-app-toolbar { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-bottom:12px; }
-.nfm-app-health { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:0 0 10px; }
+.nfm-app-health { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0 0 10px; }
 .nfm-app-health .nfm-svc { min-width:0; grid-template-columns:10px minmax(0,1fr); gap:5px 8px; padding:7px 8px; border:1px solid var(--nfm-border); border-radius:var(--nfm-r); background:var(--nfm-card2); }
 .nfm-app-health .nfm-svc .nm { font-size:12px; }
 .nfm-app-health .nfm-svc .ds { font-size:11px; overflow-wrap:anywhere; }
@@ -4319,7 +4319,8 @@ return view.extend({
 			}
 			const service = services['nightfall-collector'];
 			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
-			const collector = Object.entries(instances).filter(([ name ]) => name !== 'dns-observer').map(([, instance ]) => instance);
+			// The unnamed procd instance is the main Collector; named bot/Observer instances are independent.
+			const collector = instances.instance1 ? [ instances.instance1 ] : [];
 			const observer = instances['dns-observer'];
 			const collectorRunning = collector.some(instance => !!(instance && instance.running));
 			const routeData = S.appTraffic;
