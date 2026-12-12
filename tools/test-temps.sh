@@ -13,7 +13,7 @@ mkdir -p "$S/class/thermal/thermal_zone1" "$S/class/hwmon/hwmon3"
 echo cpu-thermal > "$S/class/thermal/thermal_zone1/type"; echo 70500 > "$S/class/thermal/thermal_zone1/temp"   # тот же датчик, что hwmon cpu_thermal
 echo cpu_thermal > "$S/class/hwmon/hwmon3/name"; echo 70400 > "$S/class/hwmon/hwmon3/temp1_input"
 echo broken > "$S/class/hwmon/hwmon2/name"; echo 0 > "$S/class/hwmon/hwmon2/temp1_input"            # нулевой замер игнорируется
-run() { NF_SYS=$S NF_DIR=$T/d NF_CONF=/dev/null NF_LOOPS=5 NF_STEP=1 NF_AGG=2 NF_NOTIFY=true NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 60 sh "$L/nightfall-collector" >/dev/null 2>&1; }
+run() { NF_SYS=$S NF_DIR=$T/d NF_CONF=/dev/null NF_LOOPS=5 NF_STEP=1 NF_AGG=2 NF_NOTIFY=true NF_LIFECYCLE=$L/nightfall-collector-lifecycle NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 60 sh "$L/nightfall-collector" >/dev/null 2>&1; }
 hist() { NF_DIR=$T/d sh "$L/nightfall-history" "$@"; }
 
 want "до запуска: пустой ответ" '"rows":[]' "$(hist temps fine)"
