@@ -161,7 +161,7 @@ window.SVG = SVG;
 const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
-const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.object === 'service' ? { 'nightfall-collector': { instances: { instance1: { running: true }, 'dns-observer': { running: true } } } } : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
+const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.object === 'service' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
 const fsM = {
 	exec: (c, a) => {
