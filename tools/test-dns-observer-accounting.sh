@@ -24,12 +24,17 @@ extract_function() {
 	' "$COLLECTOR" >> "$TMP/functions.awk"
 }
 : > "$TMP/functions.awk"
-for fn in pad4 hexdec normip devicekey mapadd mapfinish appof; do extract_function "$fn"; done
+for fn in pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
 cat >> "$TMP/functions.awk" <<'AWK'
 function check(ip, client, want, got) {
   got = appof(ip, client)
   if (got != want) { printf "FAIL: %s from %s -> <%s>, expected <%s>\n", ip, client, got, want > "/dev/stderr"; failed++ }
   else printf "OK: %s from %s -> %s\n", ip, client, got
+}
+function check_flow(flow, ip, client, want, fresh, got) {
+  got = appforflow(flow, ip, client, fresh)
+  if (got != want) { printf "FAIL: flow %s -> <%s>, expected <%s>\n", flow, got, want > "/dev/stderr"; failed++ }
+  else printf "OK: flow %s -> %s\n", flow, got
 }
 BEGIN {
   # These aliases are produced by nightfall-device-map from DHCP + unique host hints.
@@ -61,6 +66,17 @@ BEGIN {
   check("203.0.113.52", "192.168.1.180", "Прочее · Общий IP (CDN)")
   # A shared repeater MAC is deliberately absent from the endpoint map: no cross-device bleed.
   check("74.125.100.241", "192.168.1.110", "Прочее · Нет DNS-имени")
+
+  # Existing conntrack flow keeps its known service after the DNS association expires.
+  flowapp["established"] = "YouTube"
+  check_flow("established", "203.0.113.99", "192.168.1.132", "YouTube", 0)
+  # Reused 5-tuple with reset counters is a new flow and must be classified afresh.
+  check_flow("established", "203.0.113.99", "192.168.1.132", "Прочее · Нет DNS-имени", 1)
+  # A flow first seen without DNS can be upgraded when a DNS answer appears later.
+  check_flow("late-dns", "203.0.113.60", "192.168.1.132", "Прочее · Нет DNS-имени", 0)
+  mapadd("203.0.113.60", "GitHub", "192.168.1.132")
+  mapfinish()
+  check_flow("late-dns", "203.0.113.60", "192.168.1.132", "GitHub", 0)
   if (failed) exit 1
 }
 AWK
