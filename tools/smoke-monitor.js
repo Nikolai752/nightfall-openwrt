@@ -426,8 +426,10 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			}
 			if (k === 'overview') {
 				await p.waitForTimeout(1500);
+				const healthPlacement = await p.locator('.nfm-app-health').evaluate(el => ({ cardTitle: el.closest('.nfm-card')?.querySelector('.nfm-card-title')?.textContent || '', outside: !el.closest('.nfm-card') }));
+				if (!healthPlacement.cardTitle.includes('Трафик приложений') || healthPlacement.outside) bad(vn + ': индикаторы должны находиться внутри карточки «Трафик по приложениям»: ' + JSON.stringify(healthPlacement));
 				const health = await p.locator('.nfm-app-health').innerText();
-				for (const w of [ 'DNS Observer', 'Collector', 'VPN / Direct', 'работает', 'учёт активен' ]) if (!health.includes(w)) bad(vn + ': индикаторы служб не отображаются в «Обзоре»: ' + health);
+				for (const w of [ 'DNS Observer', 'Collector', 'VPN / Direct', 'работает', 'учёт активен' ]) if (!health.includes(w)) bad(vn + ': индикаторы служб не отображаются в карточке трафика приложений: ' + health);
 				const ot = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
