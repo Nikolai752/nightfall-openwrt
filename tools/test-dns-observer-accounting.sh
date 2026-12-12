@@ -5,7 +5,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
 grep -Fq 'mapadd(a[1], a[2], a[5])' "$COLLECTOR" || { echo "FAIL: collector drops Observer client IP" >&2; exit 1; }
 grep -Fq 'devicekey(client) SUBSEP ip' "$COLLECTOR" || { echo "FAIL: collector does not use resolved endpoint identity for Observer mappings" >&2; exit 1; }
-grep -Fq 'appof(tolower(dst), src)' "$COLLECTOR" || { echo "FAIL: collector does not classify by destination and source client" >&2; exit 1; }
+grep -Fq 'appforflow(key, tolower(dst), src, fresh)' "$COLLECTOR" || { echo "FAIL: collector does not preserve destination classification per conntrack flow" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 # Extract complete production functions with brace counting, avoiding copies of classifier logic.
