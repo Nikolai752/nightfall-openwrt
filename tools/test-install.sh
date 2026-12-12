@@ -103,11 +103,14 @@ echo "== защита от оставшегося процесса Observer пр
 grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
 grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-grep -Fq "ubus call network.interface.lan status" "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'netdev_exists "$live_l3"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'uci -q get network.lan.device' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-grep -Fq '[ -d "/sys/class/net/$lan_device" ]' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'uci -q get network.lan.ifname' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'lan_capture_target "$candidate"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param respawn 3600 5 5' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-pass "Observer запускается отдельным именованным procd instance с respawn" || fail "не найдена ожидаемая регистрация Observer в procd"
+grep -Fq 'procd_add_reload_interface_trigger "lan"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'LAN_RESOLVE_ERROR=' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+pass "Observer запускается отдельным procd instance с respawn, проверенным LAN resolver и reload trigger" || fail "не найдена ожидаемая регистрация или проверка LAN resolver Observer"
 
 echo "== обновление без возможности создать rollback-копию =="
 R=$T/r10; run "$R" --version v1.0.0 >/dev/null
