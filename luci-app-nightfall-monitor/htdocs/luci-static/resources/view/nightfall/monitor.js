@@ -1558,6 +1558,7 @@ return view.extend({
 		const memLegend = E('div', { class: 'nfm-legend nfm-legend-lg' });
 
 		const top3Box = E('div');
+		const appTrafficSlot = E('div');
 		const netLine = E('div', { class: 'nfm-netline' }, [
 			E('div', {}, [ E('small', {}, _('Загрузка')), E('b', {}, [ T.dlN = E('span', {}, '–'), ' ', T.dlU = E('span', { class: 'nfm-u' }, '') ]) ]),
 			E('div', {}, [ E('small', {}, _('Отдача')), E('b', {}, [ T.ulN = E('span', {}, '–'), ' ', T.ulU = E('span', { class: 'nfm-u' }, '') ]) ]),
@@ -1569,11 +1570,9 @@ return view.extend({
 
 		const overview = E('div', {}, [
 			verdictBox, detailsWrap, cardsRow,
-			E('div', { class: 'nfm-grid nfm-g21' }, [
-				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
-					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
-				card(_('Сейчас больше всех'), top3Box)
-			]),
+			E('div', { class: 'nfm-grid' }, [ card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
+				E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el) ]),
+			E('div', { class: 'nfm-grid nfm-g21' }, [ card(_('Сейчас больше всех'), top3Box), card([ _('Трафик по приложениям'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficSlot) ]),
 			card(_('Сеть сейчас'), netLine),
 			actions
 		]);
@@ -4289,7 +4288,10 @@ return view.extend({
 			E('div', { class: 'nfm-grid' }, [ card([ _('Сигнал Wi‑Fi по часам'), E('span', { class: 'nfm-spacer' }), whTabs ], whBody) ]),
 			E('div', { class: 'nfm-grid' }, [ card([ _('Wi‑Fi: загруженность каналов'), E('span', { class: 'nfm-spacer' }) ], airBody) ]),
 		]);
-		const appTrafficBody = E('div', { class: 'nfm-app-traffic' }, E('div', { class: 'nfm-empty' }, _('Собираю статистику приложений…')));
+		const appServiceHealth = E('div', { class: 'nfm-app-health' });
+		const appTrafficContent = E('div', {}, E('div', { class: 'nfm-empty' }, _('Собираю статистику приложений…')));
+		const appTrafficBody = E('div', { class: 'nfm-app-traffic' }, [ appServiceHealth, appTrafficContent ]);
+		appTrafficSlot.replaceWith(appTrafficBody);
 		const appPeriod = E('select', { class: 'nfm-sel', 'aria-label': _('Период статистики приложений'), change: ev => { S.appPeriod = ev.target.value; renderAppTraffic(); } }, [
 			E('option', { value: 'day' }, _('Сегодня')), E('option', { value: '7' }, _('7 дней')), E('option', { value: '30' }, _('30 дней'))
 		]);
@@ -4297,10 +4299,10 @@ return view.extend({
 		let appRenderedData = null, appRenderedPeriod = null, appRenderedDevice = null;
 		function renderAppTraffic() {
 			const d = S.appTraffic;
-			if (d === undefined) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю статистику приложений…'))); return; }
-			if (!d || typeof d.enabled === 'undefined') { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, _('Не удалось получить статистику. Проверьте, что сборщик Nightfall запущен.'))); return; }
-			if (d.lite) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт приложений недоступен в режиме Lite')), E('span', {}, _('Для экономии ресурсов режим Lite отключает DNS-журнал и разбор трафика по приложениям. Переключите монитор в режим «Мощный», если роутер справляется с нагрузкой.')) ])); return; }
-			if (!d.enabled) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт трафика по приложениям выключен')), E('span', {}, _('Включите его в настройках монитора: История → Настройки → «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления.')) ])); return; }
+			if (d === undefined) { appTrafficContent.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю статистику приложений…'))); return; }
+			if (!d || typeof d.enabled === 'undefined') { appTrafficContent.replaceChildren(E('div', { class: 'nfm-empty' }, _('Не удалось получить статистику. Проверьте, что сборщик Nightfall запущен.'))); return; }
+			if (d.lite) { appTrafficContent.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт приложений недоступен в режиме Lite')), E('span', {}, _('Для экономии ресурсов режим Lite отключает DNS-журнал и разбор трафика по приложениям. Переключите монитор в режим «Мощный», если роутер справляется с нагрузкой.')) ])); return; }
+			if (!d.enabled) { appTrafficContent.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт трафика по приложениям выключен')), E('span', {}, _('Включите его в настройках монитора: История → Настройки → «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления.')) ])); return; }
 			if (d === appRenderedData && S.appPeriod === appRenderedPeriod && S.appDevice === appRenderedDevice) return;
 			const periodDays = S.appPeriod === '30' ? 30 : S.appPeriod === '7' ? 7 : 1;
 			const ips = Array.from(new Set([ ...(d.day || []).map(r => r[0]), ...(d.hist || []).map(r => r[1]) ])).filter(Boolean).sort();
@@ -4404,7 +4406,7 @@ return view.extend({
 				E('b', {}, fmtBytes(a.total)),
 				E('div', { class: 'nfm-bar' }, E('div', { class: 'nfm-bar-fill ' + (a.category === 'Не определено' ? 'gx' : 'c-cpu'), style: 'width:' + (a.total / Math.max(1, top[0].total) * 100).toFixed(1) + '%' }))
 			])) : [ E('div', { class: 'nfm-empty' }, _('За выбранный период трафик ещё не накоплен.')) ]);
-			appTrafficBody.replaceChildren(
+			appTrafficContent.replaceChildren(
 				E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]),
 				summary,
 				...(coverageNote ? [ coverageNote ] : []),
@@ -4422,9 +4424,6 @@ return view.extend({
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
-		const appsTab = E('div', { hidden: true }, [
-			E('div', { class: 'nfm-grid' }, [ card([ _('Трафик приложений'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficBody) ])
-		]);
 		const devsTab = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid nfm-g21' }, [ card([ _('Кто дома'), E('span', { class: 'nfm-note-s' }, _('по подключениям к Wi‑Fi')) ], homeBox), card(_('Необычная активность'), susBox) ]),
 			E('div', { class: 'nfm-grid' }, [
@@ -4469,7 +4468,7 @@ return view.extend({
 		const pill = E('span', { class: 'nfm-pill' }, _('обновляется каждые %s с').format(INTERVAL));
 		const pauseBtn = E('button', { class: 'nfm-btn', click: () => setPaused(!S.paused) }, _('Пауза'));
 		const onTab = (...k) => k.indexOf(S.tab) >= 0;
-		const TAB_KEYS = [ 'overview', 'net', 'wifi', 'devs', 'apps', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ];
+		const TAB_KEYS = [ 'overview', 'net', 'wifi', 'devs', 'procs', 'svcs', 'diag', 'sec', 'log', 'hist', 'tg', 'settings' ];
 		const tabBtns = {};
 		let topDeviceHeader = null;
 		const tabs = E('div', { class: 'nfm-tabs', role: 'tablist' }, [
@@ -4477,7 +4476,6 @@ return view.extend({
 			[ 'net', _('Сеть') ],
 			[ 'wifi', 'Wi‑Fi' ],
 			[ 'devs', _('Устройства'), _('Устр.') ],
-			[ 'apps', _('Трафик') ],
 			[ 'procs', _('Программы'), _('Прогр.') ],
 			[ 'svcs', _('Службы') ],
 			[ 'diag', _('Диагностика'), _('Диагн.') ],
@@ -4506,7 +4504,7 @@ return view.extend({
 			E('style', {}, CSS + XCSS),
 			E('div', { class: 'nfm-top' }, [ topDeviceHeader,
 				E('span', { class: 'nfm-spacer' }), modeBadge, pill, pauseBtn, tabs ]),
-			overview, net, wifiTab, devsTab, appsTab, procs, svcs, diagTab, secTab, logTab, hist, tgTab, settingsTab
+			overview, net, wifiTab, devsTab, procs, svcs, diagTab, secTab, logTab, hist, tgTab, settingsTab
 		]);
 
 		/* host-theme dark/light adaptation: re-check after insertion, on theme
@@ -4916,7 +4914,7 @@ return view.extend({
 		function fetchExtras() {
 			const jobs = [];
 			if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
-			if (onTab('net', 'devs', 'overview', 'wifi', 'apps') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); if (S.tab === 'apps') appRenderedData = null; }));
+			if (onTab('net', 'devs', 'overview', 'wifi') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); if (S.tab === 'overview') appRenderedData = null; }));
 			if (due('mode', 60)) jobs.push(callHistory([ 'mode' ]).then(setMode));
 			if (onTab('hist', 'log') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', RANGES[S.range][0] ]).then(r => { S.hist = r; }));
 			if (S.tab === 'hist' && due('tr', 300)) jobs.push(callHistory([ 'traffic' ]).then(r => { S.tr = r; }));
@@ -4928,7 +4926,8 @@ return view.extend({
 			if (S.tab === 'net' && due('chan', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'channel' ]).then(r => { S.chan = r; }));
 			if (S.tab === 'procs' && due('pm', 120)) jobs.push(callHistory([ 'procmem', String(S.pmH || 24) ]).then(r => { S.pm = r || null; }).catch(() => { S.pm = null; }));
 			if (S.tab === 'devs' && due('dd', 600)) jobs.push(callHistory([ 'devdaily' ]).then(r => { S.dd = r || null; }).catch(() => { S.dd = null; }));
-			if (S.tab === 'apps' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; }).catch(() => { S.appTraffic = null; }));
+			if (S.tab === 'overview' && due('appTraffic', 30)) jobs.push(callHistory([ 'apps' ]).then(r => { S.appTraffic = r || null; appRenderedData = null; }).catch(() => { S.appTraffic = null; appRenderedData = null; }));
+			if (S.tab === 'overview' && due('appSvc', 10)) jobs.push(L.resolveDefault(callServiceList(), null).then(r => { S.appSvc = r; renderAppServiceHealth(); }));
 			if (S.tab === 'net' && due('extip', 120)) jobs.push(callHistory([ 'extip' ]).then(r => { S.extip = r || null; }).catch(() => { S.extip = null; }));
 			if (S.tab === 'net' && due('dns', 30)) jobs.push(fs.exec('/usr/libexec/nightfall-dns', [ 'top' ]).then(r => { try { S.dns = JSON.parse(r.stdout); } catch (e) { S.dns = null; } }).catch(() => { S.dns = null; }));
 			if (S.tab === 'sec' && due('sec', 60)) jobs.push(fs.exec(SECBIN, [ 'summary' ]).then(r => { try { S.sec = JSON.parse(r.stdout); S.secErr = ''; } catch (e) { S.sec = null; S.secErr = _('ответ скрипта не разобран') + (r.stderr ? ': ' + String(r.stderr).slice(0, 120) : ''); } }).catch(e => { S.sec = null; S.secErr = String((e && e.message) || e).slice(0, 120); }));
@@ -6037,7 +6036,7 @@ return view.extend({
 				tabBtns[k].setAttribute('aria-selected', S.tab === k);
 			}
 			show(overview, S.tab === 'overview'); show(net, S.tab === 'net'); show(procs, S.tab === 'procs'); show(svcs, S.tab === 'svcs'); show(hist, S.tab === 'hist'); show(settingsTab, S.tab === 'settings');
-			show(wifiTab, S.tab === 'wifi'); show(devsTab, S.tab === 'devs'); show(appsTab, S.tab === 'apps'); show(diagTab, S.tab === 'diag'); show(secTab, S.tab === 'sec'); show(logTab, S.tab === 'log'); show(tgTab, S.tab === 'tg');
+			show(wifiTab, S.tab === 'wifi'); show(devsTab, S.tab === 'devs'); show(diagTab, S.tab === 'diag'); show(secTab, S.tab === 'sec'); show(logTab, S.tab === 'log'); show(tgTab, S.tab === 'tg');
 			if (!d) return;
 
 			T.uptime.textContent = fmtUptime(d.up);
@@ -6155,7 +6154,7 @@ return view.extend({
 			if (onTab('net', 'devs')) renderDevices();
 			if (S.tab === 'devs') renderDevExtra();
 			if (S.tab === 'procs') renderProcMem();
-			if (S.tab === 'apps') renderAppTraffic();
+			if (S.tab === 'overview') renderAppTraffic();
 			if (S.tab === 'net') { renderChannel(); renderDns(); renderExtIp(); }
 			if (S.tab === 'svcs') renderServices();
 			if (S.tab === 'hist') { renderHist(); renderDay(); renderHeat(); renderWeek(); renderCmp(); renderMon(); renderWq(); renderWHeat(); renderAir(); renderJournal(); renderSpeed(); renderFlash(); }
