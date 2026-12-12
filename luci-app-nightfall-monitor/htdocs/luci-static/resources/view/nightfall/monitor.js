@@ -4327,7 +4327,7 @@ return view.extend({
 			];
 			appServiceHealth.replaceChildren(...rows.map(row => {
 				const state = !row.known ? _('нет данных') : (row.running ? _('работает') : _('не запущен'));
-				return E('div', { class: 'nfm-svc ' + (row.running ? 'run' : (row.known ? 'bad' : 'off')) }, [
+				return E('div', { class: 'nfm-svc ' + (row.running ? 'run' : (row.known && row.name === _('Collector') ? 'bad' : 'off')) }, [
 					E('i', { class: 'st' }),
 					E('div', {}, [ E('div', { class: 'nm' }, row.name), E('div', { class: 'ds' }, state) ])
 				]);
