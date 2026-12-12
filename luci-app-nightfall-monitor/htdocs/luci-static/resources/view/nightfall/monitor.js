@@ -1575,7 +1575,7 @@ return view.extend({
 
 		const appServiceHealth = E('div', { class: 'nfm-app-health', 'aria-live': 'polite' });
 		const overview = E('div', {}, [
-			verdictBox, appServiceHealth, detailsWrap, cardsRow,
+			verdictBox, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid nfm-g21' }, [
 				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
 					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
@@ -4434,10 +4434,10 @@ return view.extend({
 			const service = services && services['nightfall-collector'];
 			const instances = service && service.instances && typeof service.instances === 'object' ? service.instances : {};
 			const instanceEntries = Object.entries(instances);
-			const collector = instances.instance1 || (instanceEntries.find(([, instance]) => Array.isArray(instance && instance.command) && instance.command.includes('/usr/libexec/nightfall-collector')) || [ null, null ])[1];
-			const observer = instances['dns-observer'] || (instanceEntries.find(([, instance]) => Array.isArray(instance && instance.command) && instance.command.includes('/usr/sbin/nightfall-dns-observer')) || [ null, null ])[1];
-			const collectorKnown = !!collector;
-			const collectorRunning = collectorKnown && !!collector.running;
+			const collectorInstances = instanceEntries.filter(([name]) => name !== 'dns-observer');
+			const collectorKnown = collectorInstances.length > 0;
+			const collectorRunning = collectorInstances.some(([, instance]) => !!(instance && instance.running));
+			const observer = instances['dns-observer'];
 			const data = S.appTraffic;
 			const known = !!data && typeof data.enabled !== 'undefined';
 			const routes = [];
@@ -4465,7 +4465,7 @@ return view.extend({
 			}));
 		}
 		const appsTab = E('div', { hidden: true }, [
-			E('div', { class: 'nfm-grid' }, [ card([ _('Трафик приложений'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficBody) ])
+			E('div', { class: 'nfm-grid' }, [ card([ _('Трафик приложений'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], E('div', {}, [ appServiceHealth, appTrafficBody ])) ])
 		]);
 		const devsTab = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid nfm-g21' }, [ card([ _('Кто дома'), E('span', { class: 'nfm-note-s' }, _('по подключениям к Wi‑Fi')) ], homeBox), card(_('Необычная активность'), susBox) ]),
