@@ -20,7 +20,13 @@ Nightfall DNS Observer is a passive LAN DNS response collector integrated with t
 3. **Application classifier** uses the built-in `apps.list` and optional `/etc/nightfall-apps.list` rules.
 4. **Monitor** attributes conntrack traffic to its LAN source IP, resolves that IP to a device with the existing resolver, and shows application totals. The Wi-Fi client list can label a downstream endpoint as being behind a repeater only when the existing station/neighbour correlation supports it.
 
-For Cudy RE3000-style deployments, do not treat a shared neighbour MAC as the identity of every downstream device. DHCP leases take precedence. Existing UI tests cover downstream clients sharing one repeater neighbour MAC while retaining their own DHCP MACs and names. The collector uses the same conservative rules and can link a privacy IPv6 address to its DHCP-backed endpoint only when a unique host-hint association proves the relationship. Otherwise, the IPv6 address stays a separate unresolved identity; it is never merged merely because the repeater MAC matches.
+For Cudy RE3000-style deployments, do not treat a shared neighbour MAC as the identity of every downstream device. DHCP leases take precedence. A unique LuCI Host Hint can link a privacy IPv6 address to its DHCP-backed endpoint. If the repeater hides that relationship, an administrator can add a verified alias in `/etc/nightfall-device-map.list`, one `MAC|IP` entry per line; the MAC must have a current DHCP lease. Example:
+
+```text
+02:11:22:33:44:55|fd61:1234:5678::1
+```
+
+The explicit alias overrides only the proxy-neighbour inference, never a conflicting DHCP lease. Duplicate aliases for one IP remain unresolved. Keep the file private (`chmod 600`) and remove an alias if the client address changes or is reassigned. Without a verified host hint or explicit alias, privacy IPv6 stays unresolved instead of being assigned to every client behind the repeater MAC.
 
 ## Observer map
 

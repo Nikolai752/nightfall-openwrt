@@ -6,10 +6,11 @@ BIN=${NF_DEVICE_MAP_BIN:-$ROOT/luci-app-nightfall-monitor/root/usr/libexec/night
 TMP=${TMPDIR:-/tmp}/nightfall-device-map-test.$$
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+: > "$TMP/static"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "OK: $*"; }
 run_map() {
-	NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" NF_HINTS_FILE="$TMP/hints" TMPDIR="$TMP" "$BIN" > "$TMP/out"
+	NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" NF_HINTS_FILE="$TMP/hints" NF_STATIC_MAP="$TMP/static" TMPDIR="$TMP" "$BIN" > "$TMP/out"
 }
 has() { grep -Fqx "$1" "$TMP/out" || { cat "$TMP/out" >&2; fail "missing $1"; }; }
 not_has() { if grep -Fqx "$1" "$TMP/out"; then cat "$TMP/out" >&2; fail "unexpected $1"; fi; }
@@ -143,6 +144,43 @@ NEIGH
 run_map
 has 'fd61:0000:0000:0000:0000:0000:0000:0100|02:00:00:00:00:03'
 pass 'unique IPv6 neighbour fallback is retained'
+
+# A manual IPv6 alias can recover a downstream DHCP endpoint behind a repeater proxy MAC.
+# It must not be inferred from that shared neighbour MAC alone.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:11:22:33:44:55 192.0.2.191 downstream-a
+$EXPIRY 02:11:22:33:44:66 192.0.2.180 downstream-b
+EOF
+cat > "$TMP/neigh" <<'NEIGH'
+192.0.2.110 dev br-lan lladdr 02:00:00:00:00:fe REACHABLE
+192.0.2.191 dev br-lan lladdr 02:00:00:00:00:fe REACHABLE
+192.0.2.180 dev br-lan lladdr 02:00:00:00:00:fe STALE
+fd61:1234:5678::55fa dev br-lan lladdr 02:00:00:00:00:fe STALE
+NEIGH
+: > "$TMP/hints"
+cat > "$TMP/static" <<'ALIASES'
+02:11:22:33:44:55|fd61:1234:5678::55fa
+ALIASES
+run_map
+has '192.0.2.191|02:11:22:33:44:55'
+has 'fd61:1234:5678:0000:0000:0000:0000:55fa|02:11:22:33:44:55'
+not_has 'fd61:1234:5678:0000:0000:0000:0000:55fa|02:00:00:00:00:FE'
+pass 'trusted IPv6 alias resolves a repeater privacy address to the DHCP endpoint'
+
+# Conflicting manual aliases stay unresolved, even if a neighbour or hint suggests one MAC.
+cat > "$TMP/static" <<'ALIASES'
+02:11:22:33:44:55|fd61:1234:5678::55fa
+02:11:22:33:44:66|fd61:1234:5678:0:0:0:0:55fa
+ALIASES
+cat > "$TMP/hints" <<'HINTS'
+02:11:22:33:44:55|fd61:1234:5678::55fa
+HINTS
+run_map
+not_has 'fd61:1234:5678:0000:0000:0000:0000:55fa|02:11:22:33:44:55'
+not_has 'fd61:1234:5678:0000:0000:0000:0000:55fa|02:11:22:33:44:66'
+pass 'conflicting trusted aliases remain unresolved'
+
+: > "$TMP/static"
 
 # Run the production Host Hints path with a jshn compatibility fixture.
 # It emulates the unset-variable access that requires set +u in OpenWrt jshn.

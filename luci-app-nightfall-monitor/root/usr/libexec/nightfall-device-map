@@ -18,7 +18,7 @@ STATIC="$TMP/static"
 NEIGH="$TMP/neigh"
 : > "$HINTS"
 : > "$STATIC"
-[ -r "$STATIC_SOURCE" ] && cat "$STATIC_SOURCE" > "$STATIC"
+if [ -r "$STATIC_SOURCE" ]; then cat "$STATIC_SOURCE" > "$STATIC"; fi
 chmod 600 "$STATIC"
 
 if [ -n "$HINTS_SOURCE" ]; then
