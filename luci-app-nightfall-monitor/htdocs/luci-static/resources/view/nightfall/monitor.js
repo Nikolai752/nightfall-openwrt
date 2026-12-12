@@ -200,6 +200,12 @@ const XCSS = `
 .nfm-app-health .nfm-svc { min-width:0; grid-template-columns:10px minmax(0,1fr); gap:5px 8px; padding:7px 8px; border:1px solid var(--nfm-border); border-radius:var(--nfm-r); background:var(--nfm-card2); }
 .nfm-app-health .nfm-svc .nm { font-size:12px; }
 .nfm-app-health .nfm-svc .ds { font-size:11px; overflow-wrap:anywhere; }
+.nfm-app-more { margin-top:9px; border-top:1px solid var(--nfm-border); padding-top:8px; }
+.nfm-app-more > summary { cursor:pointer; color:var(--nfm-accent); font-size:12px; font-weight:600; list-style:none; }
+.nfm-app-more > summary::-webkit-details-marker { display:none; }
+.nfm-app-more > summary::after { content:'⌄'; float:right; color:var(--nfm-dim); }
+.nfm-app-more[open] > summary::after { content:'⌃'; }
+.nfm-app-more-content { padding-top:8px; }
 @media (max-width:640px) { .nfm-app-health { grid-template-columns:minmax(0,1fr); } }
 .nfm-app-summary { margin:0 0 12px; }
 .nfm-app-summary .nfm-tile { min-width:0; }
@@ -4422,7 +4428,7 @@ return view.extend({
 				E('div', { class: 'nfm-app-legend' }, remaining)
 			]));
 			const donutBox = E('div', { class: 'nfm-app-distribution' }, [ donut, primaryLegend ]);
-			const top = result.apps.slice(0, 30);
+			const top = result.apps.slice(0, 9);
 			const unknown = result.apps.filter(a => a.category === 'Не определено').slice(0, 12);
 			const unknownBox = E('div', { class: 'nfm-app-unknown-list' }, unknown.length ? unknown.map(a => E('div', { class: 'nfm-host' }, [
 				E('span', {}, appTrafficDisplayName(a.name)),
@@ -4432,25 +4438,28 @@ return view.extend({
 			const destinationRows = sumMonitorDestinationTraffic(d, periodDays, selectedGroup ? selectedGroup.ips : '').slice(0, 15);
 			const destinationsBox = E('div', { class: 'nfm-app-unknown-list' }, destinationRows.length ? destinationRows.map(r => E('div', { class: 'nfm-host' }, [ E('span', {}, r.ip), E('b', {}, fmtBytes(r.total)), E('small', {}, (r.route === 'VPN' ? 'VPN' : r.route === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' · ↓ ' + fmtBytes(r.down) + ' · ↑ ' + fmtBytes(r.up)) ])) : [ E('div', { class: 'nfm-empty' }, _('Детализация по IP пока не накоплена.')) ]);
 			const appsBox = E('div', { class: 'nfm-app-top-list' }, top.length ? top.map(a => E('div', { class: 'nfm-host' }, [
-				E('span', {}, [ appTrafficDisplayName(a.name), E('small', {}, _(a.category)) ]),
+				E('span', {}, [ appTrafficDisplayName(a.name), E('small', {}, [ _(a.category), ' · ', [ 'VPN', 'Direct', 'Unknown' ].filter(k => a.routes[k] > 0).map(k => (k === 'VPN' ? 'VPN' : k === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' ' + fmtBytes(a.routes[k])).join(' · ') ]) ]),
 				E('b', {}, fmtBytes(a.total)),
 				E('div', { class: 'nfm-bar' }, E('div', { class: 'nfm-bar-fill ' + (a.category === 'Не определено' ? 'gx' : 'c-cpu'), style: 'width:' + (a.total / Math.max(1, top[0].total) * 100).toFixed(1) + '%' }))
 			])) : [ E('div', { class: 'nfm-empty' }, _('За выбранный период трафик ещё не накоплен.')) ]);
+			const details = E('details', { class: 'nfm-app-more' }, [
+				E('summary', {}, _('Подробная аналитика и неизвестный трафик')),
+				E('div', { class: 'nfm-app-more-content' }, [
+					E('div', { class: 'nfm-grid' }, [ card(_('Распределение по категориям'), donutBox) ]),
+					E('div', { class: 'nfm-grid' }, [ card(_('Трафик по категориям'), E('div', { class: 'nfm-app-categories' }, catRows.length ? catRows : [ E('div', { class: 'nfm-empty' }, _('Нет данных по категориям.')) ])) ]),
+					E('div', { class: 'nfm-grid nfm-g21' }, [
+						card([ _('Не распознано'), E('span', { class: 'nfm-note-s' }, unknown.length ? _('Первые 12 записей · без ложной атрибуции') : _('Проверка неизвестного трафика')) ], unknownBox),
+						card([ _('Топ IP назначений'), E('span', { class: 'nfm-note-s' }, _('По устройству и выбранному периоду · без автоматического назначения приложения')) ], destinationsBox)
+					])
+				])
+			]);
+			details.open = appTrafficBody.querySelector('.nfm-app-more') ? appTrafficBody.querySelector('.nfm-app-more').open : false;
 			appTrafficContent.replaceChildren(
 				E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]),
 				summary,
 				...(coverageNote ? [ coverageNote ] : []),
-				E('div', { class: 'nfm-grid' }, [
-					card(_('Распределение по категориям'), donutBox)
-				]),
-				E('div', { class: 'nfm-grid' }, [
-					card(_('Трафик по категориям'), E('div', { class: 'nfm-app-categories' }, catRows.length ? catRows : [ E('div', { class: 'nfm-empty' }, _('Нет данных по категориям.')) ]))
-				]),
-				E('div', { class: 'nfm-grid nfm-g21' }, [
-					card(_('Топ приложений и доменов'), appsBox),
-					card([ _('Не распознано'), E('span', { class: 'nfm-note-s' }, unknown.length ? _('Первые 12 записей · без ложной атрибуции') : _('Проверка неизвестного трафика')) ], unknownBox)
-				]),
-				E('div', { class: 'nfm-grid' }, [ card([ _('Топ IP назначений'), E('span', { class: 'nfm-note-s' }, _('По устройству и выбранному периоду · без автоматического назначения приложения')) ], destinationsBox) ]),
+				appsBox,
+				details,
 				E('div', { class: 'nfm-note-s' }, _('Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории.'))
 			);
 		}
