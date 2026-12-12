@@ -161,7 +161,7 @@ window.SVG = SVG;
 const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
-const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
+const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.object === 'service' ? { 'nightfall-collector': { instances: { instance1: { running: true }, 'dns-observer': { running: false } } } } : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
 const fsM = {
 	exec: (c, a) => {
@@ -428,6 +428,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				await p.waitForTimeout(1500);
 				const ot = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
+				const health = await p.locator('.nfm-app-health').innerText();
+				if (!health.includes('Collector') || !health.includes('работает') || !health.includes('DNS Observer') || !health.includes('не запущен')) bad(vn + ': состояния Collector и DNS Observer не разделены по экземплярам procd: ' + health);
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
 			if (k === 'overview') {
 				const at = await p.evaluate(() => document.body.textContent);
