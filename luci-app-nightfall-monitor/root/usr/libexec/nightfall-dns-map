@@ -8,6 +8,8 @@ USER_RULES=${2:-/etc/nightfall-apps.list}
 MAP=${3:-/tmp/nightfall/dns.map}
 NOW=${4:-$(date +%s)}
 MODE=${5:-dnsmasq}
+keep=${NF_DNS_KEEP:-21600}
+case "$keep" in ''|*[!0-9]*) keep=21600 ;; esac
 TMP="${MAP}.tmp.$$"
 trap 'rm -f "$TMP"' EXIT HUP INT TERM
 mkdir -p "${MAP%/*}" 2>/dev/null || :
@@ -66,7 +68,7 @@ BEGIN {
   # Legacy rows without a hostname are dropped because their old attribution cannot be audited.
   while ((getline l < map)>0) {
     n=split(l,a,"|")
-    if (n>=(mode=="observer" ? 5 : 4) && a[3] ~ /^[0-9]+$/ && (mode=="observer" ? a[3]+0>now : a[3]+0>=now-21600) && a[1]!="" && a[4]!="" && (mode!="observer" || a[5] ~ /^[0-9a-fA-F:.]+$/)) {
+    if (n>=(mode=="observer" ? 5 : 4) && a[3] ~ /^[0-9]+$/ && (mode=="observer" ? a[3]+0>now : a[3]+0>=now-keep) && a[1]!="" && a[4]!="" && (mode!="observer" || a[5] ~ /^[0-9a-fA-F:.]+$/)) {
       host=tolower(a[4]); sub(/\.$/,"",host)
       app=cls(host)
       if (app=="") {

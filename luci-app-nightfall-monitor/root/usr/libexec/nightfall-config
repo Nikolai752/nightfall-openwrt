@@ -6,7 +6,7 @@
 #   nightfall-config disks                  — подключённые накопители (JSON)
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DEF=${NF_DEF:-/usr/share/nightfall/nightfall-monitor.conf.default}
-KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES PING_TARGET PING_TARGET2 PERSIST_DIR PERSIST_HOURS HIST_DAYS BACKUP_KEEP PERSIST_ANY JOURNAL WIFI_HIST SPEED_HOURS SPEED_URL SPEED_STREAMS APPS LITE NEWDEV TG TG_ALERTS FAN_ALERTS FAN_ALERT_PWM FAN_ALERT_HOLD FAN_ALERT_RISE FAN_ALERT_COOLDOWN FAN_MODE FAN_PWM_PATH FAN_PWM_MAX FAN_RPM_PATH TG_PROBE TG_OUTAGE_MIN TG_TOKEN TG_CHAT TG_USERS TG_PROXY TG_IFACE TG_ROUTE_MODE TG_ROUTE_OUTPUT TG_BOT TG_CLEAN TG_UPDATES TG_SEC TG_WIDGETS TG_REPORT"
+KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES PING_TARGET PING_TARGET2 DNS_KEEP_HOURS PERSIST_DIR PERSIST_HOURS HIST_DAYS BACKUP_KEEP PERSIST_ANY JOURNAL WIFI_HIST SPEED_HOURS SPEED_URL SPEED_STREAMS APPS LITE NEWDEV TG TG_ALERTS FAN_ALERTS FAN_ALERT_PWM FAN_ALERT_HOLD FAN_ALERT_RISE FAN_ALERT_COOLDOWN FAN_MODE FAN_PWM_PATH FAN_PWM_MAX FAN_RPM_PATH TG_PROBE TG_OUTAGE_MIN TG_TOKEN TG_CHAT TG_USERS TG_PROXY TG_IFACE TG_ROUTE_MODE TG_ROUTE_OUTPUT TG_BOT TG_CLEAN TG_UPDATES TG_SEC TG_WIDGETS TG_REPORT"
 
 val() {     # val FILE KEY
 	[ -r "$1" ] && sed -n "s/^$2=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$1" | head -n 1
@@ -90,10 +90,12 @@ set)
 		FLASH_MAX_PCT|CT_MAX_PCT|CPU_MAX_PCT) range "$k" "$v" 10 100 ;;
 		CPU_MINUTES) range "$k" "$v" 1 60 ;;
 		PING_TARGET|PING_TARGET2)
+			case "$v" in -*) fail "$k: значение не может начинаться с дефиса" ;; esac
 			case "$v" in ''|*[!A-Za-z0-9._:-]*) [ -z "$v" ] || fail "$k: недопустимые символы" ;; esac
 			[ ${#v} -le 64 ] || fail "$k: слишком длинное значение" ;;
 		PERSIST_HOURS) range "$k" "$v" 1 24 ;;
 		HIST_DAYS) range "$k" "$v" 7 90 ;;
+		DNS_KEEP_HOURS) range "$k" "$v" 6 168 ;;
 		BACKUP_KEEP) range "$k" "$v" 1 20 ;;
 		TG_TOKEN)
 			[ "$v" = "***" ] && continue       # интерфейс не менял токен
@@ -203,6 +205,7 @@ disks)
 	printf '],"usb_storage":%s}\n' "$us" ;;
 reset)
 	cp "$DEF" "$CONF" || fail "не удалось записать конфигурацию"
+	chmod 600 "$CONF" 2>/dev/null
 	restart
 	printf '{"ok":true}\n' ;;
 *)
