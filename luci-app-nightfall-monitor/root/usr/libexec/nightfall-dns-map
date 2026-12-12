@@ -37,9 +37,11 @@ function globmatch(s,p,   si,pi,star,mark,c) {
 }
 function cls(n,   p,i,dot) {
   n=tolower(n); sub(/\.$/,"",n)
-  p=n
-  while (1) { if (p in dom) return dom[p]; dot=index(p,"."); if (!dot) break; p=substr(p,dot+1) }
+  if (n in dom) return dom[n]
+  # Specific wildcard service hosts (e.g. MAX/VK on shared CDNs) beat parent domains.
   for (i=1;i<=nglob;i++) if (globmatch(n,gpat[i])) return gapp[i]
+  p=n
+  while (1) { dot=index(p,"."); if (!dot) break; p=substr(p,dot+1); if (p in dom) return dom[p] }
   return ""
 }
 function sld(n,   p,k) {
