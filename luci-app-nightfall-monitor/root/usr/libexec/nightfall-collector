@@ -635,7 +635,8 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
-	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state" || : > "$DIR/ct.state"
+	# Если в цикле нет соединений LAN→интернет, сохраняем прежнюю базовую линию conntrack.
+	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state"
 	if [ "$APPS" = 1 ]; then [ -f "$DIR/ct.apps.state.new" ] && mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"; else rm -f "$DIR/ct.apps.state.new"; fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
 	if [ -f "$DIR/apps.day.tmp" ]; then
