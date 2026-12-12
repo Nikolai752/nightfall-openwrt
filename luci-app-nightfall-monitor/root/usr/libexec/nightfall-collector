@@ -56,7 +56,7 @@ LIFECYCLE=${NF_LIFECYCLE:-/usr/libexec/nightfall-collector-lifecycle}
 
 # procd owns the service lifecycle and guarantees a single managed instance.
 # Do not kill another collector here: procd must finish its graceful stop first.
-printf '%s\n' "$" > "$DIR/pid.tmp.$" && mv "$DIR/pid.tmp.$" "$DIR/pid" || exit 1
+printf '%s\n' "$$" > "$DIR/pid.tmp.$$" && mv "$DIR/pid.tmp.$$" "$DIR/pid" || exit 1
 AGG=${NF_AGG:-$((300 / STEP))}  # сколько шагов в 5 минутах
 [ "$AGG" -ge 1 ] || AGG=1
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
