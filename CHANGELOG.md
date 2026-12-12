@@ -15,8 +15,6 @@
 - [Тесты] Добавлены проверки DNS-парсера и кэша, CNAME/TTL, client-scoped accounting, общих CDN, каталога приложений, Device Map, IPv6, RE3000 proxy MAC, обновления и проверки релизного архива.
 - [Проверка] Последние проверки PR #294: `check` и `Test build archive` завершились успешно. Архив проверяется на SHA-256, наличие Observer и статический AArch64 ELF.
 - [Благодарность] **@Dushnilin**: за Tachyon Lists и доменные наработки, использованные как один из источников для сверки каталога приложений и YouTube.
-- [Благодарность] **u/DJBenson** и **u/shaqfuuu** (Reddit, r/UNIFI): за опубликованные практические доменные подборки и обсуждение идентификации YouTube-трафика, использованные как дополнительные справочные материалы при проверке правил: https://www.reddit.com/r/UNIFI/comments/1qcz261/how_to_block_youtube_ads_with_a_vpn/ .
-- [Благодарность] Авторам открытых списков доменов и участникам сообщества, чьи публичные материалы помогли сверить и уточнить правила классификации.
 
 ### English
 
@@ -37,8 +35,6 @@
 - [Tests] Added coverage for DNS parsing and cache, CNAME/TTL, client-scoped accounting, shared CDNs, application catalog, Device Map, IPv6, RE3000 proxy MAC, updates, and release archive validation.
 - [Verification] The latest PR #294 checks, `check` and `Test build archive`, completed successfully. The archive is checked for SHA-256, Observer presence, and a static AArch64 ELF binary.
 - [Thanks] **@Dushnilin** for Tachyon Lists and domain research used as one of the sources for cross-checking the application catalog and YouTube rules.
-- [Thanks] **u/DJBenson** and **u/shaqfuuu** (Reddit, r/UNIFI) for publishing practical domain selections and discussing YouTube traffic identification, used as supplementary references when reviewing the rules: https://www.reddit.com/r/UNIFI/comments/1qcz261/how_to_block_youtube_ads_with_a_vpn/.
-- [Thanks] To the authors of open domain lists and community members whose public work helped cross-check and refine classification rules.
 
 ### 中文
 
@@ -59,8 +55,6 @@
 - [测试] 新增 DNS 解析与缓存、CNAME/TTL、客户端独立统计、共享 CDN、应用目录、Device Map、IPv6、RE3000 proxy MAC、更新及发布归档验证测试。
 - [验证] PR #294 最新的 `check` 和 `Test build archive` 检查均已成功完成。归档验证包括 SHA-256、Observer 文件存在性及静态 AArch64 ELF 检查。
 - [致谢] 感谢 **@Dushnilin** 提供 Tachyon Lists 和域名研究成果，用于交叉核对应用目录及 YouTube 规则。
-- [致谢] 感谢 **u/DJBenson** 和 **u/shaqfuuu**（Reddit，r/UNIFI）分享实用域名列表并讨论 YouTube 流量识别，为规则审查提供补充参考：https://www.reddit.com/r/UNIFI/comments/1qcz261/how_to_block_youtube_ads_with_a_vpn/。
-- [致谢] 感谢开放域名列表作者及社区成员，其公开成果帮助我们交叉核对并完善分类规则。
 
 ## v1.30.21 · Надёжное скачивание обновлений через зеркала GitHub
 
