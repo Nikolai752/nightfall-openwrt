@@ -1577,7 +1577,7 @@ return view.extend({
 			verdictBox, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid' }, [ card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }),
 				E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el) ]),
-			E('div', { class: 'nfm-grid nfm-g21' }, [ card(_('Сейчас больше всех'), top3Box), card([ _('Трафик по приложениям'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficSlot) ]),
+			E('div', { class: 'nfm-grid nfm-g3' }, [ card(_('Сейчас больше всех'), top3Box), card([ _('Трафик по приложениям'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('Обновление данных раз в 30 секунд')) ], appTrafficSlot) ]),
 			card(_('Сеть сейчас'), netLine),
 			actions
 		]);
