@@ -15,6 +15,7 @@ fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
+let appFixture = { enabled: true, lite: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
@@ -42,7 +43,7 @@ const EXEC = (cmd, args) => {
 			return '';
 		}
 	}
-	if (n === 'nightfall-history' && args[0] === 'apps') return '{"enabled":true,"lite":false,"dnsmap":1,"day":[["192.168.1.10","YouTube","VPN",100,200]],"hist":[]}';
+	if (n === 'nightfall-history' && args[0] === 'apps') return JSON.stringify(appFixture);
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
@@ -154,6 +155,15 @@ window.__mod = mod; mod.__init__();
 		if (folds.length) { await p.click('.nf-fold > .cbi-title >> nth=0'); await p.waitForTimeout(200);
 			if (!(await p.evaluate(() => document.querySelector('.nf-fold').classList.contains('nf-open')))) bad(vn + ': свёрнутая карточка не раскрылась по нажатию'); }
 		await p.screenshot({ path: path.join(OUT, 'overview-' + vn + '.png'), fullPage: true });
+		// A historic VPN row must not make today's indicator green when today's
+		// only accounting is Unknown (or absent).
+		appFixture = { enabled: true, lite: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'Unknown app', 'Unknown', 100, 200 ]], hist: [[ '20261211', '192.168.1.10', 'YouTube', 'VPN', 9000, 9000 ]] };
+		await p.goto('http://t.local/page');
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\\n' + BOOT });
+		await p.waitForTimeout(3000);
+		const staleHealth = await p.locator('.nf-apps .nf-app-health').innerText().catch(() => '');
+		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
+		appFixture = { enabled: true, lite: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
 		await p.close();
 	}
