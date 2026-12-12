@@ -7,14 +7,19 @@ set -eu
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NEIGH_SOURCE=${NF_NEIGH:-}
 HINTS_SOURCE=${NF_HINTS_FILE:-}
+STATIC_SOURCE=${NF_STATIC_MAP:-/etc/nightfall-device-map.list}
 JSHN=${NF_JSHN:-/usr/share/libubox/jshn.sh}
 TMP=${TMPDIR:-/tmp}/nightfall-device-map.$$
 umask 077
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 HINTS="$TMP/hints"
+STATIC="$TMP/static"
 NEIGH="$TMP/neigh"
 : > "$HINTS"
+: > "$STATIC"
+[ -r "$STATIC_SOURCE" ] && cat "$STATIC_SOURCE" > "$STATIC"
+chmod 600 "$STATIC"
 
 if [ -n "$HINTS_SOURCE" ]; then
 	[ -r "$HINTS_SOURCE" ] && cat "$HINTS_SOURCE" > "$HINTS"
@@ -49,7 +54,7 @@ else
 	ip neigh show 2>/dev/null > "$NEIGH" || :
 fi
 
-awk -F'|' -v leases="$LEASES" -v neigh="$NEIGH" -v hints="$HINTS" -v now="$(date +%s)" '
+awk -F'|' -v leases="$LEASES" -v neigh="$NEIGH" -v hints="$HINTS" -v staticmap="$STATIC" -v now="$(date +%s)" '
 function pad4(s) { return substr("0000" s, length(s)+1) }
 function validmac(m, a, n, i) {
   m=toupper(m); n=split(m,a,":"); if(n!=6) return 0
@@ -120,6 +125,18 @@ BEGIN {
   close(leases)
   for(k in lease_pair) { split(k,a,SUBSEP); lease_count[a[1]]++; lease_mac[a[1]]=a[2] }
 
+  # Explicit downstream aliases are admin-trusted, but must target a live DHCP MAC.
+  while((getline l < staticmap)>0) {
+    sub(/\r$/, "", l)
+    if(l ~ /^[[:space:]]*#/ || l ~ /^[[:space:]]*$/) continue
+    n=split(l,a,"|"); if(n<2) continue
+    m=toupper(a[1]); ip=normip(a[2])
+    if(ip=="" || !validmac(m) || !(m in lease_mac_seen)) continue
+    static_pair[ip SUBSEP m]=1
+  }
+  close(staticmap)
+  for(k in static_pair) { split(k,a,SUBSEP); static_count[a[1]]++; static_mac[a[1]]=a[2] }
+
   while((getline l < neigh)>0) {
     n=split(l,a,/[[:space:]]+/); if(n<1) continue
     ip=normip(a[1]); m=""
@@ -156,17 +173,20 @@ BEGIN {
 
   # Only a single, unambiguous DHCP lease may define an endpoint MAC.
   for(ip in lease_count) if(lease_count[ip]==1) resolved[ip]=lease_mac[ip]
+  # Explicit endpoint aliases outrank hints and repeater neighbours, but never DHCP.
+  for(ip in static_count) if(!(ip in lease_seen) && static_count[ip]==1) resolved[ip]=static_mac[ip]
   # Host hints can link privacy IPv6 addresses to a DHCP-owned endpoint MAC.
-  for(ip in hint_count) if(!(ip in lease_seen) && hint_count[ip]==1) resolved[ip]=hint_mac[ip]
+  # Conflicting explicit aliases stay unresolved rather than falling back to hints.
+  for(ip in hint_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in static_count) && hint_count[ip]==1) resolved[ip]=hint_mac[ip]
   # EUI-64 link-local identity is usable only when it matches a live DHCP MAC.
   # Do not override a lease or any host-hint association (especially conflicts).
-  for(ip in eui64_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in hint_count) && eui64_count[ip]==1) resolved[ip]=eui64_mac[ip]
+  for(ip in eui64_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in hint_count) && !(ip in static_count) && eui64_count[ip]==1) resolved[ip]=eui64_mac[ip]
 
   # Last-resort neighbour mapping is accepted only when the MAC is not a shared
   # IPv4 next-hop and the address has exactly one observed MAC.
   for(k in neighbour_pair) {
     split(k,a,SUBSEP); ip=a[1]; m=a[2]
-    if(ip in resolved || ip in lease_seen || (ip in hint_count && hint_count[ip]>1) || m in proxy_mac) continue
+    if(ip in resolved || ip in lease_seen || (ip in hint_count && hint_count[ip]>1) || (ip in static_count) || m in proxy_mac) continue
     neighbour_count[ip]++; neighbour_mac[ip]=m
   }
   for(ip in neighbour_count) if(neighbour_count[ip]==1) resolved[ip]=neighbour_mac[ip]
