@@ -3476,3 +3476,30 @@ msgid "🍂 Осень"
 msgstr "🍂 秋"
 msgid "Кулер"
 msgstr "风扇"
+
+msgid "DNS Observer"
+msgstr "DNS 观察器"
+
+msgid "Collector"
+msgstr "流量采集器"
+
+msgid "VPN / Direct"
+msgstr "VPN / 直连"
+
+msgid "выключен"
+msgstr "已关闭"
+
+msgid "не запущен"
+msgstr "未运行"
+
+msgid "учёт выключен"
+msgstr "统计已关闭"
+
+msgid "учёт активен сегодня"
+msgstr "今日统计正常"
+
+msgid "маршрут не определён"
+msgstr "路由未识别"
+
+msgid "ожидает трафик"
+msgstr "等待流量"
