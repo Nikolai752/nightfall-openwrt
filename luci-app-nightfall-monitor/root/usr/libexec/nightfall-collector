@@ -820,15 +820,15 @@ persist() {
 		fi
 		on_flash "$PWD" && exit 2
 		# Проверяем реальную возможность записи, но только после входа в подтверждённый mount.
-		probe=".nightfall-write-test.$"
+		probe=".nightfall-write-test.$$"
 		(umask 077; : > "$probe") 2>/dev/null || exit 3
 		rm -f "$probe" 2>/dev/null || exit 3
 		for f in $PFILES; do
 			[ -f "$DIR/$f" ] || continue
 			cmp -s "$DIR/$f" "$f" 2>/dev/null && continue
-			if ! cp "$DIR/$f" "$f.tmp.$" 2>/dev/null; then rm -f "$f.tmp.$"; exit 3; fi
-			if on_flash "$PWD"; then rm -f "$f.tmp.$"; exit 2; fi
-			if ! mv "$f.tmp.$" "$f" 2>/dev/null; then rm -f "$f.tmp.$"; exit 3; fi
+			if ! cp "$DIR/$f" "$f.tmp.$$" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
+			if on_flash "$PWD"; then rm -f "$f.tmp.$$"; exit 2; fi
+			if ! mv "$f.tmp.$$" "$f" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
 		done
 	)
 	rc=$?

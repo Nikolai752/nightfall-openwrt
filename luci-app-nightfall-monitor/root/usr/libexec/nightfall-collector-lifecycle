@@ -27,8 +27,8 @@ collector_unlock() {
 # Never unlink a shared lock. Neither exec nor fork transfers ownership.
 collector_lock() {
 	local birth slot token pid stamp live rc phase tries
-	birth=$(collector_birth "$") || return 1
-	collector_slot="$DIR/.collector.$.$birth"
+	birth=$(collector_birth "$$") || return 1
+	collector_slot="$DIR/.collector.$$.$birth"
 	mkdir "$collector_slot" || return 1
 	trap collector_unlock EXIT
 	for phase in check elect; do
@@ -48,7 +48,7 @@ collector_lock() {
 				rmdir "$slot/held" "$slot" 2>/dev/null || :
 				continue
 			fi
-			if [ "$phase" = elect ] && [ "$pid" -lt "$" ]; then
+			if [ "$phase" = elect ] && [ "$pid" -lt "$$" ]; then
 				tries=0
 				while [ -d "$slot" ]; do
 					[ ! -d "$slot/held" ] && [ "$tries" -lt 3 ] || return 1

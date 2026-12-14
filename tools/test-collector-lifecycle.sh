@@ -26,7 +26,7 @@ first=$!
 child=""
 n=0
 while [ "$n" -lt 50 ]; do
-	child=$(ps -o pid= --ppid "$first" 2>/dev/null | awk 'NR == 1 { gsub(/[[:space:]]/, ""); print; exit }')
+	child=$(ps -o pid=,comm= --ppid "$first" 2>/dev/null | awk '$2 == "sleep" { print $1; exit }')
 	[ -n "$child" ] && break
 	sleep 0.05
 	n=$((n + 1))
@@ -47,7 +47,7 @@ second=$!
 child=""
 n=0
 while [ "$n" -lt 50 ]; do
-	child=$(ps -o pid= --ppid "$second" 2>/dev/null | awk 'NR == 1 { gsub(/[[:space:]]/, ""); print; exit }')
+	child=$(ps -o pid=,comm= --ppid "$second" 2>/dev/null | awk '$2 == "sleep" { print $1; exit }')
 	[ -n "$child" ] && break
 	sleep 0.05
 	n=$((n + 1))
