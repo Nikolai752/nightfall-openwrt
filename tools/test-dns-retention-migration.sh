@@ -19,6 +19,7 @@ run_defaults() {
   NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
   NF_NIGHTFALL_DEF="$DEFAULTS" \
   NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated" \
+  NF_NIGHTFALL_FLOW_MARKER="$TMP/etc/migrated-flow" \
   NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
   NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
   NF_NIGHTFALL_DIR="$TMP/state" \
@@ -41,6 +42,7 @@ grep -qx 'APPS=1' "$TMP/etc/nightfall-monitor.conf" || fail "APPS setting was ch
 grep -qx 'TG_TOKEN=preserve-me' "$TMP/etc/nightfall-monitor.conf" || fail "Telegram token was changed"
 grep -qx 'PERSIST_DIR=/mnt/sda1/nightfall' "$TMP/etc/nightfall-monitor.conf" || fail "persistence path was changed"
 [ -f "$TMP/etc/migrated" ] || fail "migration marker was not created"
+[ -f "$TMP/etc/migrated-flow" ] || fail "flow-cache reset marker was not created"
 [ ! -e "$TMP/state/ct.apps.state" ] || fail "stale per-flow app labels were not invalidated"
 grep -qx "conntrack byte baseline" "$TMP/state/ct.state" || fail "conntrack byte baselines were deleted"
 grep -qx 'enable' "$NF_INIT_LOG" || fail "collector service was not enabled"
@@ -54,23 +56,40 @@ run_defaults
 grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "a later user-selected 24h value was overwritten"
 grep -qx "user app classification" "$TMP/state/ct.apps.state" || fail "a later custom update unexpectedly cleared app labels"
 
-# A failed state cleanup must not change config or create the marker; the migration
-# can then be retried with a valid /tmp/nightfall directory.
+# An intermediate v1 migration may already have converted DNS_KEEP_HOURS and
+# created its marker before flow-cache cleanup was added. The new independent
+# marker must still clear stale labels while preserving the user's current value.
+rm -f "$TMP/etc/migrated-flow"
+printf 'stale label from earlier v1 build\n' > "$TMP/state/ct.apps.state"
+run_defaults
+grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "legacy v1 marker did not preserve the user DNS retention choice"
+[ ! -e "$TMP/state/ct.apps.state" ] || fail "legacy v1 install retained stale flow labels"
+[ -f "$TMP/etc/migrated-flow" ] || fail "legacy v1 install did not receive the flow-cache reset marker"
+printf 'new label after reset\n' > "$TMP/state/ct.apps.state"
+run_defaults
+grep -qx "new label after reset" "$TMP/state/ct.apps.state" || fail "flow labels were repeatedly reset after the new marker"
+
+
+# A failed flow-cache reset must not create its own marker. Simulate an existing
+# retention v1 marker so this specifically exercises the independent cache migration.
 mkdir -p "$TMP/etc"
 printf 'DNS_KEEP_HOURS=24\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
+: > "$TMP/etc/migrated-failed"
 rm -f "$TMP/state/ct.apps.state"
 mkdir "$TMP/state/ct.apps.state"
 if NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
    NF_NIGHTFALL_DEF="$DEFAULTS" \
    NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated-failed" \
+   NF_NIGHTFALL_FLOW_MARKER="$TMP/etc/migrated-flow-failed" \
    NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
    NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
    NF_NIGHTFALL_DIR="$TMP/state" \
    sh "$SCRIPT"; then
   fail "migration succeeded despite an unremovable flow-state path"
 fi
-grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "failed migration changed config before clearing flow state"
-[ ! -e "$TMP/etc/migrated-failed" ] || fail "failed migration wrote completion marker"
+grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "cache cleanup failure unexpectedly changed the user's DNS retention value"
+[ -f "$TMP/etc/migrated-failed" ] || fail "existing retention migration marker was removed"
+[ ! -e "$TMP/etc/migrated-flow-failed" ] || fail "failed cache cleanup wrote its completion marker"
 
 # A different existing custom value is never changed by the one-time migration.
 printf 'DNS_KEEP_HOURS=48\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
