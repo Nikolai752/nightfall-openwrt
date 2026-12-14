@@ -19,11 +19,10 @@ if [ ! -f "$MARKER" ] && [ -f "$CONF" ]; then
 	old=$(sed -n 's/^DNS_KEEP_HOURS="\{0,1\}\([0-9][0-9]*\)"\{0,1\}$/\1/p' "$CONF" | head -n 1)
 	if [ "$old" = 24 ]; then
 		tmp="$CONF.tmp.$$"
-		if ! sed 's/^DNS_KEEP_HOURS="\{0,1\}24"\{0,1\}$/DNS_KEEP_HOURS=6/' "$CONF" > "$tmp"; then
+		if ! (umask 077; sed 's/^DNS_KEEP_HOURS="\{0,1\}24"\{0,1\}$/DNS_KEEP_HOURS=6/' "$CONF" > "$tmp"); then
 			rm -f "$tmp"
 			exit 1
 		fi
-		umask 077
 		chmod 600 "$tmp" 2>/dev/null || { rm -f "$tmp"; exit 1; }
 		mv "$tmp" "$CONF" || { rm -f "$tmp"; exit 1; }
 		# The 24h test build may have cached an ambiguous CDN label for live conntrack
