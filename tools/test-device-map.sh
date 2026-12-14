@@ -7,6 +7,7 @@ TMP=${TMPDIR:-/tmp}/nightfall-device-map-test.$$
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 : > "$TMP/static"
+export NF_CONFIRMED_DIR="$TMP/confirmed"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "OK: $*"; }
 run_map() {
@@ -62,6 +63,7 @@ $EXPIRY 56:30:e7:32:d4:90 192.0.2.238 I2507
 $EXPIRY 9c:fc:28:99:43:a0 192.0.2.180 iPhone
 EOF
 cat > "$TMP/neigh" <<'NEIGH'
+fd61::5430:e7ff:fe32:d490 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
 fe80::5430:e7ff:fe32:d490 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
 fd61::1a6:27:dfe9:d3a4 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
 fd61::4c66:33ba:b59:9155 dev br-lan lladdr d2:0d:ab:73:aa:8e STALE
@@ -77,6 +79,27 @@ not_has 'fd61:0000:0000:0000:01a6:0027:dfe9:d3a4|D2:0D:AB:73:AA:8E'
 not_has 'fd61:0000:0000:0000:4c66:33ba:0b59:9155|D2:0D:AB:73:AA:8E'
 has 'fe80:0000:0000:0000:9efc:28ff:fe99:43a0|9C:FC:28:99:43:A0'
 has 'fd61:0000:0000:0000:0000:0000:0000:0180|9C:FC:28:99:43:A0'
+has 'fd61:0000:0000:0000:5430:e7ff:fe32:d490|56:30:E7:32:D4:90'
+confirm() {
+  NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" NF_HINTS_FILE="$TMP/hints" NF_STATIC_MAP="$TMP/static" TMPDIR="$TMP" "$BIN" --confirm-ipv6 "$1" "$2"
+}
+mac=56:30:E7:32:D4:90
+old="fd61:0000:0000:0000:01a6:0027:dfe9:d3a4|$mac"
+new="fd61:0000:0000:0000:4c66:33ba:0b59:9155|$mac"
+confirm "$mac" fd61::1a6:27:dfe9:d3a4 >/dev/null
+run_map
+has "$old"
+not_has "$new"
+if confirm 9c:fc:28:99:43:a0 fd61::1a6:27:dfe9:d3a4 2>/dev/null; then fail 'duplicate claim'; fi
+if confirm "$mac" fd61::9999 2>/dev/null; then fail 'absent neighbour'; fi
+confirm "$mac" fd61::4c66:33ba:b59:9155 >/dev/null
+run_map
+not_has "$old"
+has "$new"
+echo "$mac|fd61::4c66:33ba:b59:9155|1" > "$NF_CONFIRMED_DIR/5630E732D490.lease"
+run_map
+not_has "$new"
+pass 'confirmed privacy aliases rotate, expire and do not claim a proxy group'
 pass 'RE3000 IPv6 proxy is excluded while the downstream DHCP endpoint is recovered from EUI-64'
 
 # Multiple privacy IPv6 neighbours behind an ordinary endpoint do not turn
