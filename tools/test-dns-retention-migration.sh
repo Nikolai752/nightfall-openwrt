@@ -90,6 +90,7 @@ fi
 grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "cache cleanup failure unexpectedly changed the user's DNS retention value"
 [ -f "$TMP/etc/migrated-failed" ] || fail "existing retention migration marker was removed"
 [ ! -e "$TMP/etc/migrated-flow-failed" ] || fail "failed cache cleanup wrote its completion marker"
+rmdir "$TMP/state/ct.apps.state"
 
 # A different existing custom value is never changed by the one-time migration.
 printf 'DNS_KEEP_HOURS=48\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
