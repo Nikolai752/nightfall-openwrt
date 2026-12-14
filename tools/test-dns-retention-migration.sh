@@ -57,13 +57,14 @@ grep -qx "user app classification" "$TMP/state/ct.apps.state" || fail "a later c
 # can then be retried with a valid /tmp/nightfall directory.
 mkdir -p "$TMP/etc"
 printf 'DNS_KEEP_HOURS=24\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
-printf 'not a directory\n' > "$TMP/bad-data"
+rm -f "$TMP/state/ct.apps.state"
+mkdir "$TMP/state/ct.apps.state"
 if NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
    NF_NIGHTFALL_DEF="$DEFAULTS" \
    NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated-failed" \
    NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
    NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
-   NF_NIGHTFALL_DIR="$TMP/bad-data" \
+   NF_NIGHTFALL_DIR="$TMP/state" \
    sh "$SCRIPT"; then
   fail "migration succeeded despite an unremovable flow-state path"
 fi
