@@ -22,7 +22,7 @@ if [ ! -f "$MARKER" ] && [ -f "$CONF" ]; then
 		# flows. Remove only app labels first; preserve byte baselines. If this fails,
 		# leave the old config and marker untouched so the migration can be retried.
 		rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || exit 1
-		tmp="$CONF.tmp.$"
+		tmp="$CONF.tmp.$$"
 		if ! (umask 077; sed 's/^DNS_KEEP_HOURS="\{0,1\}24"\{0,1\}$/DNS_KEEP_HOURS=6/' "$CONF" > "$tmp"); then
 			rm -f "$tmp"
 			exit 1
