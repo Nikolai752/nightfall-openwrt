@@ -156,12 +156,12 @@ cp "$DIR/ct.state" "$TMP/ct.state.before-idle"
 cp "$DIR/ct.apps.state" "$TMP/ct.apps.state.before-idle"
 # Expire DNS evidence before the empty sample; resumed flows must retain their cached app labels.
 : > "$DIR/dns.map"
-: > "$CT"
+mv "$CT" "$TMP/ct.unavailable"
 now=$((NOW + 30)); dtm=15
 do_devices
 cmp -s "$TMP/ct.state.before-idle" "$DIR/ct.state" || fail "ct.state was erased or changed during an idle/no-client-flow cycle"
 cmp -s "$TMP/ct.apps.state.before-idle" "$DIR/ct.apps.state" || fail "ct.apps.state was erased or changed during an idle/no-client-flow cycle"
-ok "idle cycle preserves conntrack byte baselines and cached application labels"
+ok "unavailable conntrack preserves byte baselines and cached application labels"
 
 mkct 3000 70000 2400 36000 900000
 now=$((NOW + 45)); dtm=15
@@ -171,6 +171,20 @@ grep -qx '192.168.1.214 34000 2000' "$DIR/dev.day" || fail "traffic after idle w
 grep -qx '192.168.1.110|YouTube|Direct|65000|2000' "$DIR/apps.day" || fail "YouTube delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
 grep -qx '192.168.1.214|Telegram|VPN|34000|2000' "$DIR/apps.day" || fail "Telegram delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
 ok "same conntrack flows resume after idle and only new byte deltas are counted"
+
+# A successful empty snapshot retires flows, unlike an unavailable input.
+: > "$CT"
+now=$((NOW + 60)); dtm=15
+do_devices
+[ -f "$DIR/ct.state" ] && [ ! -s "$DIR/ct.state" ] || fail "successful empty snapshot must retire byte baselines"
+[ -f "$DIR/ct.apps.state" ] && [ ! -s "$DIR/ct.apps.state" ] || fail "successful empty snapshot must retire app labels"
+printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" "198.51.100.7|Telegram|$now|api.telegram.org" > "$DIR/dns.map"
+mkct 4000 80000 3000 40000 900000
+now=$((NOW + 75)); dtm=15
+do_devices
+grep -qx '192.168.1.110 145000 6000' "$DIR/dev.day" || fail "new flow after empty snapshot lost bytes"
+grep -qx '192.168.1.110|Netflix|Direct|80000|4000' "$DIR/apps.day" || fail "new flow inherited stale YouTube label"
+ok "successful empty snapshot followed by reused tuple counts new bytes and classifies afresh"
 
 sh -n "$COLLECTOR"
 
