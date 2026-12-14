@@ -30,9 +30,8 @@ if [ ! -f "$MARKER" ]; then
 	(umask 077; : > "$MARKER") || exit 1
 fi
 
-if [ -x "$INIT" ]; then
-	"$INIT" enable 2>/dev/null || exit 1
-	"$INIT" restart 2>/dev/null || exit 1
-fi
+[ -x "$INIT" ] || exit 1
+"$INIT" enable 2>/dev/null || exit 1
+"$INIT" restart 2>/dev/null || exit 1
 chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
 exit 0

@@ -99,7 +99,27 @@ out=$(run "$R" --force); echo "$out" | grep -q "Установлена верс�
 out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
 out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
 
-echo "== защита от ошибок UCI defaults ==" 
+# Execute the actual post-install block against an isolated init script.
+sandbox="$T/defaults"
+mkdir -p "$sandbox/etc/uci-defaults" "$sandbox/etc/init.d"
+printf '#!/bin/sh\necho "$1" >> "$LOG"\n[ "$FAIL" != 1 ]\n' > "$sandbox/etc/init.d/nightfall-collector"
+chmod +x "$sandbox/etc/init.d/nightfall-collector"
+{
+  echo 'say() { :; }; die() { exit 1; }; ACTIVATE=0'
+  sed -n '/^[[:space:]]*COLLECTOR_DEFAULTS_OK=1$/,/^fi$/p' "$REPO/install-update.sh" |
+    sed -e '$d' -e "s|/etc/|$sandbox/etc/|g" -e '/luci-indexcache/d' -e '/init.d\/rpcd/d'
+} > "$sandbox/run"
+for failure in 0 1; do
+  file="$sandbox/etc/uci-defaults/40_nightfall-collector"
+  printf '#!/bin/sh\n"%s/etc/init.d/nightfall-collector" restart\n' "$sandbox" > "$file"
+  : > "$sandbox/log"
+  LOG="$sandbox/log" FAIL=$failure sh "$sandbox/run"
+  result=$?
+  [ "$result" = "$failure" ] && [ "$(cat "$sandbox/log")" = restart ] || fail "Collector restart count/status ($failure)"
+  if [ "$failure" = 1 ]; then [ -f "$file" ] || fail "failed defaults lost"; else [ ! -e "$file" ] || fail "successful defaults retained"; fi
+done
+
+echo "== защита от ошибок UCI defaults =="
 grep -Fq 'if sh "$f"; then' "$REPO/install-update.sh" &&
 grep -Fq 'COLLECTOR_DEFAULTS_OK=0' "$REPO/install-update.sh" &&
 grep -Fq '[ "$COLLECTOR_DEFAULTS_OK" = 1 ]' "$REPO/install-update.sh" &&

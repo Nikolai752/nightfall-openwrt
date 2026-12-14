@@ -149,7 +149,7 @@ grep -qx '192.168.1.214|Telegram|VPN|30000|1000' "$DIR/apps.day" || fail "apps.d
 [ "$(wc -l < "$DIR/apps.day" | tr -d ' ')" = 2 ] || fail "apps.day должен содержать ровно 2 строки: $(cat "$DIR/apps.day" | tr '\n' ' ')"
 ok "apps.day определяет имя приложения и маршрут Direct/VPN"
 
-# A quiet interval with no LAN->Internet conntrack entries must not erase the last
+# An unavailable conntrack source must not erase the last
 # byte baseline. When the same established flows return, only the new delta is
 # counted (not their full lifetime counters a second time).
 cp "$DIR/ct.state" "$TMP/ct.state.before-idle"
@@ -185,6 +185,36 @@ do_devices
 grep -qx '192.168.1.110 145000 6000' "$DIR/dev.day" || fail "new flow after empty snapshot lost bytes"
 grep -qx '192.168.1.110|Netflix|Direct|80000|4000' "$DIR/apps.day" || fail "new flow inherited stale YouTube label"
 ok "successful empty snapshot followed by reused tuple counts new bytes and classifies afresh"
+
+# Both counters dropped. Reclassify the reused tuple and count it once.
+printf '%s\n' "203.0.113.10|YouTube|$now|www.youtube.com" > "$DIR/dns.map"
+mkct 100 900 3000 40000 900000
+do_devices
+do_devices
+grep -qx '192.168.1.110 145900 6100' "$DIR/dev.day" || fail "counter reset or duplicate snapshot miscounted"
+grep -qx '192.168.1.110|YouTube|Direct|65900|2100' "$DIR/apps.day" || fail "reset inherited old app"
+APPS=0
+do_devices
+[ ! -e "$DIR/ct.apps.state" ] || fail "disabled APPS retained labels"
+APPS=1
+printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" > "$DIR/dns.map"
+mkct 200 1900 3000 40000 900000
+do_devices
+grep -qx '192.168.1.110|Netflix|Unknown|1000|100' "$DIR/apps.day" || fail "APPS restart reused old label"
+cp "$DIR/ct.state" "$TMP/baseline"
+cp "$DIR/ct.apps.state" "$TMP/labels"
+grep -qx '192.168.1.110|Netflix|Direct|80000|4000' "$DIR/apps.day" || fail "old direct total changed"
+awk() {
+  case "$*" in *"newf=$DIR/ct.state.new"*) : > "$DIR/dev.day.tmp"; return 2 ;; esac
+  command awk "$@"
+}
+if do_devices 2>/dev/null; then fail "AWK failure ignored"; fi
+unset -f awk
+cmp "$TMP/baseline" "$DIR/ct.state" && cmp "$TMP/labels" "$DIR/ct.apps.state" || fail "AWK error replaced state"
+for name in ct.state.new ct.apps.state.new dev.rate.new dev.day.tmp apps.day.tmp apps.ip.day.tmp svc.raw dst.raw; do
+  [ ! -e "$DIR/$name" ] || fail "AWK left $name"
+done
+ok "counter reset, APPS toggle and failed AWK read"
 
 sh -n "$COLLECTOR"
 

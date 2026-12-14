@@ -286,12 +286,19 @@ if [ -z "$ROOT" ]; then ensure_base64; fi
 # --- остановить сборщик и бота перед заменой файлов ---
 if [ -z "$ROOT" ]; then
 	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
-	for p in /proc/[0-9]*; do
-		pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
-		cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-		case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot"*|"sh /usr/libexec/nightfall-bot"*) kill "$pid" 2>/dev/null ;; esac
+	# procd stops asynchronously. Never signal unrelated or manually started processes.
+	waited=0
+	while :; do
+		running=0
+		for p in /proc/[0-9]*; do
+			cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
+			case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot "*|"sh /usr/libexec/nightfall-bot "*|"/usr/sbin/nightfall-dns-observer "*) running=1; break ;; esac
+		done
+		[ "$running" = 1 ] || break
+		[ "$waited" -lt 20 ] || die "Службы Nightfall ещё работают. Установка прервана до замены файлов."
+		sleep 1
+		waited=$((waited + 1))
 	done
-	sleep 1
 fi
 
 # --- копия заменяемых файлов, чтобы вернуть всё при сбое ---
@@ -373,7 +380,7 @@ if [ -z "$ROOT" ]; then
 			/etc/init.d/nightfall-collector restart 2>/dev/null || die "Не удалось запустить Collector"
 		fi
 	else
-		say "Сборщик оставлен остановленным: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+		die "Не удалось настроить Collector: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
 	fi
 fi
 

@@ -149,6 +149,29 @@ grep -q '^192\.168\.1\.2|video|Direct|100|101$' "$DIR/apps.day" && pass "legacy 
 grep -q '^20261117|192\.168\.1\.2|video|Direct|200|201$' "$DIR/apps.hist" && pass "legacy app history rows are not merged" || fail "legacy app history rows are not merged"
 [ "$(cat "$DIR/apps.v")" = 2 ] && pass "route-aware app schema marker is preserved" || fail "route-aware app schema marker is preserved"
 
+PERSIST_DIR="$T/usb/new"
+DIR="$T/newram"
+mkdir "$DIR"
+PFILES="dev.day day.date hist.long"
+persist_need_restore=1
+echo 20261214 > "$DIR/day.date"
+echo '192.168.1.2 1 2' > "$DIR/dev.day"
+persist || exit 1
+[ "$persist_need_restore" = 0 ] && cmp "$DIR/dev.day" "$PERSIST_DIR/dev.day" || exit 1
+echo '192.168.1.2 20 30' > "$PERSIST_DIR/dev.day"
+echo 'old' > "$PERSIST_DIR/hist.long"
+persist_need_restore=1
+cp() { return 1; }
+if persist; then fail "failed restore allowed save"; fi
+unset -f cp
+[ "$persist_need_restore" = 1 ] || exit 1
+grep -qx '192.168.1.2 20 30' "$PERSIST_DIR/dev.day" || exit 1
+grep -qx '192.168.1.2 1 2' "$DIR/dev.day" || exit 1
+persist || exit 1
+grep -qx '192.168.1.2 21 32' "$DIR/dev.day" || exit 1
+grep -qx old "$DIR/hist.long" || exit 1
+pass "empty USB, copy failure, archive protection and retry without double counting"
+
 # Configuration validation must require opt-in for /overlay and always reject /.
 printf 'PERSIST_ANY=0\n' > "$T/config.default"
 if NF_CONF="$T/config" NF_DEF="$T/config.default" NF_NORESTART=1 sh "$CONFIG" set PERSIST_DIR=/overlay/nightfall PERSIST_ANY=0 > "$T/config-denied"; then :; fi

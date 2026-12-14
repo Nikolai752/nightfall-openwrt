@@ -6,7 +6,7 @@ USE_PROCD=1
 SYSFS=${NF_SYSFS:-/sys}
 
 netdev_exists() {
-	case "$1" in ''|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
+	case "$1" in ''|.|..|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
 	[ -d "$SYSFS/class/net/$1" ]
 }
 
@@ -174,6 +174,7 @@ service_triggers() {
 }
 
 reload_service() {
-	stop
+	# Let procd reconcile named instances. A LAN change should only
+	# restart the observer if its capture command actually changed.
 	start
 }
