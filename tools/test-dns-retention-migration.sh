@@ -55,7 +55,7 @@ grep -qx "user app classification" "$TMP/state/ct.apps.state" || fail "a later c
 
 # A failed state cleanup must not change config or create the marker; the migration
 # can then be retried with a valid /tmp/nightfall directory.
-mkdir -p "$TMP/etc" "$TMP/bad-data"
+mkdir -p "$TMP/etc"
 printf 'DNS_KEEP_HOURS=24\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
 printf 'not a directory\n' > "$TMP/bad-data"
 if NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
