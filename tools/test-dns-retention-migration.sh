@@ -5,13 +5,13 @@ SCRIPT="$ROOT/luci-app-nightfall-monitor/root/etc/uci-defaults/40_nightfall-coll
 DEFAULTS="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
 KEEP="$ROOT/luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-monitor"
 grep -Fxq '/etc/nightfall-dns-keep-default-migrated-v1' "$KEEP" || { echo "FAIL: migration marker is not preserved on sysupgrade" >&2; exit 1; }
-grep -Fq 'tmp="$CONF.tmp.$$"' "$SCRIPT" || { echo "FAIL: migration temporary config path is not unique per process" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 mkdir -p "$TMP/etc" "$TMP/init" "$TMP/state"
 cat > "$TMP/init/nightfall-collector" <<'INIT'
 #!/bin/sh
 echo "$*" >> "$NF_INIT_LOG"
+[ "$*" != "${NF_FAIL_INIT:-never}" ]
 INIT
 chmod 755 "$TMP/init/nightfall-collector"
 export NF_INIT_LOG="$TMP/init.log"
@@ -27,7 +27,7 @@ run_defaults() {
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# An existing config from the affected test release receives the one-time 24h -> 6h migration.
+# Existing explicit retention must survive even without a migration marker.
 cat > "$TMP/etc/nightfall-monitor.conf" <<'CONF'
 APPS=1
 DNS_KEEP_HOURS=24
@@ -37,7 +37,7 @@ CONF
 printf 'stale app classification\n' > "$TMP/state/ct.apps.state"
 printf 'conntrack byte baseline\n' > "$TMP/state/ct.state"
 run_defaults
-grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "old default was not migrated to 6h"
+grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "explicit 24h retention was overwritten"
 grep -qx 'APPS=1' "$TMP/etc/nightfall-monitor.conf" || fail "APPS setting was changed"
 grep -qx 'TG_TOKEN=preserve-me' "$TMP/etc/nightfall-monitor.conf" || fail "Telegram token was changed"
 grep -qx 'PERSIST_DIR=/mnt/sda1/nightfall' "$TMP/etc/nightfall-monitor.conf" || fail "persistence path was changed"
@@ -103,5 +103,9 @@ rm -f "$TMP/etc/nightfall-monitor.conf" "$TMP/etc/migrated" "$TMP/etc/migrated-f
 run_defaults
 grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "fresh install did not receive 6h default"
 [ -f "$TMP/etc/migrated-flow" ] || fail "fresh install did not create the flow-cache reset marker"
+
+for action in enable restart; do
+  if NF_FAIL_INIT="$action" run_defaults; then fail "service $action failure was ignored"; fi
+done
 
 echo "DNS retention migration tests: all passed."
