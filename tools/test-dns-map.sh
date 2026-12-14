@@ -7,7 +7,7 @@ COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector
 DNS_KEEP_HOURS=$(grep '^DNS_KEEP_HOURS=' "$DEFAULTS" | cut -d= -f2)
 case "$DNS_KEEP_HOURS" in ''|*[!0-9]*) echo "FAIL: invalid DNS_KEEP_HOURS default" >&2; exit 1 ;; esac
 [ "$DNS_KEEP_HOURS" -eq 6 ] || { echo "FAIL: expected 6h production DNS retention default, got ${DNS_KEEP_HOURS}h" >&2; exit 1; }
-grep -Fq "DNS_KEEP_HOURS=6" "$COLLECTOR" || { echo "FAIL: collector default must match the shipped configuration" >&2; exit 1; }
+grep -Fq "HIST_DAYS=30; DNS_KEEP_HOURS=6; PERSIST_ANY=0" "$COLLECTOR" || { echo "FAIL: collector default must match the shipped configuration" >&2; exit 1; }
 NF_DNS_KEEP=$((DNS_KEEP_HOURS * 3600))
 export NF_DNS_KEEP
 TMP=$(mktemp -d)
