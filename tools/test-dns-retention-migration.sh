@@ -5,6 +5,7 @@ SCRIPT="$ROOT/luci-app-nightfall-monitor/root/etc/uci-defaults/40_nightfall-coll
 DEFAULTS="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
 KEEP="$ROOT/luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-monitor"
 grep -Fxq '/etc/nightfall-dns-keep-default-migrated-v1' "$KEEP" || { echo "FAIL: migration marker is not preserved on sysupgrade" >&2; exit 1; }
+grep -Fq 'tmp="$CONF.tmp.$$"' "$SCRIPT" || { echo "FAIL: migration temporary config path is not unique per process" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 mkdir -p "$TMP/etc" "$TMP/init" "$TMP/state"
