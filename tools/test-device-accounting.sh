@@ -232,6 +232,41 @@ unset -f sort
 cmp "$TMP/ranked" "$DIR/apps.ip.day" && cmp "$TMP/previous" "$DIR/ct.state" || fail "sort error replaced counters"
 ok "bounded destination ledger ranks RX + TX and survives sort failure"
 
+# Replay two partial samples between large UDP counters (all exceed 2 GiB).
+sample_udp() {
+  now=$((now + 23)); dtm=23
+  echo 'ipv4 2 tcp 6 300 src=192.168.1.214 dst=198.51.100.7 sport=44000 dport=443 bytes=10 bytes=50 mark=0' > "$CT"
+  if [ "$1" != gap ]; then
+    echo "ipv4 2 udp 17 30 src=192.168.1.120 dst=203.0.113.20 sport=39700 dport=443 bytes=$2 bytes=$1 mark=0 $3" >> "$CT"
+  fi
+  do_devices || fail "UDP sample $1"
+}
+printf '%s\n' "203.0.113.20|YouTube|$now|video.googlevideo.com" > "$DIR/dns.map"
+sample_udp 2537522463 1000 ''
+: > "$DIR/dns.map"
+sample_udp gap
+grep -q '39700>' "$DIR/ct.recent" || fail "missing baseline"
+if grep -q '39700>' "$DIR/ct.state" "$DIR/ct.apps.state"; then fail "ghost flow"; fi
+sample_udp 2657804616 1100 ''
+grep -qx '192.168.1.120 2657804616 1100' "$DIR/dev.day" || fail "first return double billed"
+sample_udp 2704162161 1200 ''
+sample_udp gap
+sample_udp 2816370278 1300 ''
+grep -qx '192.168.1.120 2816370278 1300' "$DIR/dev.day" || fail "second return double billed"
+grep -Fxq '192.168.1.120|YouTube|Direct|2816370278|1300' "$DIR/apps.day" || fail "label or delta lost"
+grep -Fxq '192.168.1.120|203.0.113.20|Direct|2816370278|1300' "$DIR/apps.ip.day" || fail "destination delta lost"
+sample_udp gap
+sample_udp 5000 2000 id=1
+sample_udp gap
+sample_udp 6000 3000 id=2
+grep -qx '192.168.1.120 2816381278 6300' "$DIR/dev.day" || fail "reset or ID reuse lost bytes"
+sample_udp gap
+now=$((now + 80))
+sample_udp gap
+sample_udp 7000 4000 id=2
+grep -qx '192.168.1.120 2816388278 10300' "$DIR/dev.day" || fail "expired baseline reused"
+ok "partial conntrack gaps, large counters, label retention, reset, ID reuse and expiry"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

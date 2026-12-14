@@ -329,7 +329,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# Версия 3: пересобираем суточные итоги после перехода от эвристики private-IP к реальным LAN-подсетям.
 	# Старые итоги могли включать WAN/VPN-адреса и не могут быть достоверно исправлены задним числом.
 	if [ "$(cat "$DIR/acct.v" 2>/dev/null)" != 3 ]; then
-		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state"
+		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state" "$DIR/ct.recent"
 		echo 3 > "$DIR/acct.v"
 	fi
 	# Строим список реальных клиентских IPv4-подсетей по connected routes основной таблицы.
@@ -419,12 +419,13 @@ else
 fi
 routes_done=$(date +%s)
 first=0; [ -f "$DIR/ct.state" ] || first=1
-	rm -f "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
+	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
 	# A successful empty sample is a valid baseline, unlike a failed read.
 	: > "$DIR/ct.state.new" || return 1
+	: > "$DIR/ct.recent.tmp" || return 1
 	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
-	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
+	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
 		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
@@ -445,8 +446,18 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	BEGIN {
 		while ((getline l < netf) > 0) if (l != "") nets[++nn] = l; close(netf)
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
-		while ((getline l < statef) > 0) { split(l, a, " "); po[a[1]] = a[2]; pr[a[1]] = a[3]; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
+		while ((getline l < statef) > 0) { split(l, a, " "); seen[a[1]] = (a[5] ? a[5]+0 : ts); prev_id[a[1]] = a[6]; po[a[1]] = a[2]+0; pr[a[1]] = a[3]+0; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
 		close(statef)
+		# A partial dump can omit a connection, including offloaded rows without
+		# byte counters. Never publish missing tuples as live, or extend their age.
+		if (!first) while ((getline l < recent) > 0) {
+			split(l, parts, "\t")
+			if (split(parts[1], a, " ") != 6 || (a[1] in po) || a[5]+0 > ts || ts-a[5] > 120) continue
+			k = a[1]; gap[k] = 1; seen[k] = a[5]+0; prev_id[k] = a[6]
+			po[k] = a[2]+0; pr[k] = a[3]+0; pc[k] = a[4]
+			if (apps == 1 && parts[2] != "") flowapp[k] = parts[2]
+		}
+		close(recent)
 		if (apps == 1 && first == 0) {
 			while ((getline l < flowstatef) > 0) { n = split(l, a, "\t"); if (n >= 2 && a[1] != "") flowapp[a[1]] = a[2] }
 			close(flowstatef)
@@ -573,7 +584,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		return "Прочее · Нет DNS-имени"
 	}
 	{
-		src = ""; dst = ""; sp = ""; dp = ""; mark = ""; nb = 0; ob = 0; rb = 0
+		src = ""; dst = ""; sp = ""; dp = ""; mark = ""; cid = "-"; nb = 0; ob = 0; rb = 0
 		for (i = 4; i <= NF; i++) {
 			f = $i
 			if (src == "" && substr(f, 1, 4) == "src=") src = substr(f, 5)
@@ -581,7 +592,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			else if (sp == "" && substr(f, 1, 6) == "sport=") sp = substr(f, 7)
 			else if (dp == "" && substr(f, 1, 6) == "dport=") dp = substr(f, 7)
 			else if (substr(f, 1, 5) == "mark=") mark = substr(f, 6)
-			else if (substr(f, 1, 6) == "bytes=") { nb++; if (nb == 1) ob = substr(f, 7) + 0; else if (nb == 2) rb = substr(f, 7) + 0 }
+			else if (f ~ /^id=[0-9]+$/) cid = f
+			else if (f ~ /^bytes=[0-9]+$/) { nb++; if (nb == 1) ob = substr(f, 7) + 0; else if (nb == 2) rb = substr(f, 7) + 0 }
 		}
 		if (nb < 2 || src == "" || dst == "") next
 		if (!islan(src) || isrouter(src)) next                 # источник должен принадлежать реальной LAN/VLAN-подсети
@@ -589,8 +601,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		key = $1 "|" $3 "|" src ">" dst ":" sp ">" dp
 		# одинаковые «адрес:порт» бывают у нескольких записей (старая в TIME_WAIT и новая): складываем их счётчики,
 		# иначе одна запись «уменьшалась» и каждый цикл засчитывалась заново целиком (завышение в сотни раз)
-		if (key in so) { so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
-		so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
+		if (key in so) { cur_id[key] = "-"; so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
+		cur_id[key] = cid; so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
 	}
 	function appforflow(flow, ip, client, fresh, current) {
 		current = appof(ip, client)
@@ -601,7 +613,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	}
 	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
-		printf "%s %.0f %.0f %s\n", key, ob, rb, sroute[key] > newf
+		printf "%s %.0f %.0f %s %.0f %s\n", key, ob, rb, route, ts, cur_id[key] > newf
+		if ((key in po) && prev_id[key] ~ /^id=/ && cur_id[key] != "-" && prev_id[key] != cur_id[key]) delete po[key]
+		if ((key in po) && (key in gap) && (ob < po[key] || rb < pr[key])) delete po[key]
 		fresh = (!(key in po) || (ob < po[key] || rb < pr[key])) ? 1 : 0
 		if (!fresh) route = route_delta(pc[key], route)
 		app = ""
@@ -629,6 +643,11 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	END {
 		cap = (dt > 0 ? dt : 10) * 250000000
 		for (k in so) account(k)
+		# A completely empty table is an explicit retirement of all flows.
+		if (NR > 0) for (k in po) {
+			if ((k in so) || seen[k] > ts || ts-seen[k] > 120) continue
+			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : "") > pending
+		}
 		print ts > ratef
 		for (ip in cd) {
 			if (cd[ip] + cu[ip] <= 0) continue
@@ -643,7 +662,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
 		}
 	}' "$CT" || {
-		rm -f "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
+		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
 		return 1
 	}
 	if [ "$first" = 0 ]; then
@@ -659,7 +678,15 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; esac
 		prepare_ledger "$DIR/$ledger" "$limit" || return 1
 	done
+	# Limit RAM use during churn, retaining the largest counters first.
+	if [ -s "$DIR/ct.recent.tmp" ]; then
+		prepare_ledger "$DIR/ct.recent" 2048 || return 1
+		rm -f "$DIR/ct.recent.tmp"
+	else
+		mv "$DIR/ct.recent.tmp" "$DIR/ct.recent.new" || return 1
+	fi
 	# Commit the successful sample, including an empty baseline.
+	mv "$DIR/ct.recent.new" "$DIR/ct.recent" || return 1
 	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
 	if [ "$APPS" = 1 ]; then
 		# Successful empty samples also retire cached flow labels.
