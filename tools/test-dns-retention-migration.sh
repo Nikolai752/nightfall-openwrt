@@ -98,8 +98,9 @@ run_defaults
 grep -qx 'DNS_KEEP_HOURS=48' "$TMP/etc/nightfall-monitor.conf" || fail "custom 48h value was changed"
 
 # Fresh installs copy the shipped defaults (6h) and do not require manual migration.
-rm -f "$TMP/etc/nightfall-monitor.conf" "$TMP/etc/migrated"
+rm -f "$TMP/etc/nightfall-monitor.conf" "$TMP/etc/migrated" "$TMP/etc/migrated-flow"
 run_defaults
 grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "fresh install did not receive 6h default"
+[ -f "$TMP/etc/migrated-flow" ] || fail "fresh install did not create the flow-cache reset marker"
 
 echo "DNS retention migration tests: all passed."
