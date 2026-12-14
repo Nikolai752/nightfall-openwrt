@@ -17,6 +17,7 @@ run_defaults() {
   NF_NIGHTFALL_DEF="$DEFAULTS" \
   NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated" \
   NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
+  NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
   sh "$SCRIPT"
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
