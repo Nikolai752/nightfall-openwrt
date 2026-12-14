@@ -3,23 +3,24 @@
 START=95
 STOP=10
 USE_PROCD=1
+SYSFS=${NF_SYSFS:-/sys}
 
 netdev_exists() {
 	case "$1" in ''|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
-	[ -d "/sys/class/net/$1" ]
+	[ -d "$SYSFS/class/net/$1" ]
 }
 
 # Prefer a bridge over one of its member ports so capture covers every LAN client.
 lan_capture_target() {
 	local iface cur master depth
 	iface=$1
-	[ -d "/sys/class/net/$iface/bridge" ] && { printf '%s\n' "$iface"; return 0; }
+	[ -d "$SYSFS/class/net/$iface/bridge" ] && { printf '%s\n' "$iface"; return 0; }
 	cur=$iface; depth=0
-	while [ "$depth" -lt 4 ] && [ -L "/sys/class/net/$cur/master" ]; do
-		master=$(readlink "/sys/class/net/$cur/master" 2>/dev/null)
+	while [ "$depth" -lt 4 ] && [ -L "$SYSFS/class/net/$cur/master" ]; do
+		master=$(readlink "$SYSFS/class/net/$cur/master" 2>/dev/null)
 		master=${master##*/}
 		netdev_exists "$master" || break
-		[ -d "/sys/class/net/$master/bridge" ] && { printf '%s\n' "$master"; return 0; }
+		[ -d "$SYSFS/class/net/$master/bridge" ] && { printf '%s\n' "$master"; return 0; }
 		cur=$master; depth=$((depth + 1))
 	done
 	printf '%s\n' "$iface"
@@ -48,7 +49,7 @@ resolve_candidates() {
 	RESOLVED_CANDIDATE_COUNT=$count
 	[ "$count" -gt 0 ] && [ "$invalid" = 0 ] && [ "$different" = 0 ] || return 1
 	# Multiple independent devices do not identify one complete capture point.
-	[ "$count" -eq 1 ] || [ -d "/sys/class/net/$common/bridge" ] || return 1
+	[ "$count" -eq 1 ] || [ -d "$SYSFS/class/net/$common/bridge" ] || return 1
 	RESOLVED_CANDIDATE=$common
 	return 0
 }
@@ -86,8 +87,8 @@ resolve_lan_device_once() {
 	if [ -n "$live_target" ]; then
 		# netifd remains authoritative. If it reports a bridge member while UCI
 		# lists several ports, use their verified common bridge for full LAN capture.
-		if [ ! -d "/sys/class/net/$live_target/bridge" ] && [ "$fallback_count" -gt 1 ]; then
-			if [ -n "$fallback_target" ] && [ -d "/sys/class/net/$fallback_target/bridge" ]; then
+		if [ ! -d "$SYSFS/class/net/$live_target/bridge" ] && [ "$fallback_count" -gt 1 ]; then
+			if [ -n "$fallback_target" ] && [ -d "$SYSFS/class/net/$fallback_target/bridge" ]; then
 				RESOLVED_LAN_DEVICE=$fallback_target
 				return 0
 			fi
