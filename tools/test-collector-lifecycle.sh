@@ -79,7 +79,8 @@ def ready(processes):
                 for child in children.read_text().split():
                     if pathlib.Path('/proc', child, 'comm').read_text().strip() == 'sleep' and (data/'pid').read_text().strip() == str(p.pid):
                         return p, int(child)
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):
+                # A losing process can exit between open and read of /proc.
                 pass
         time.sleep(.01)
     raise AssertionError('no winner')
@@ -111,4 +112,5 @@ for sig in (signal.SIGINT, signal.SIGKILL, signal.SIGTERM):
                 pass
             p.wait()
 assert (root/'persist.log').read_text().splitlines() == ['flush'] * 5
+print('Collector contention, PID reuse, INT, KILL, TERM and live orphan checks passed')
 PY
