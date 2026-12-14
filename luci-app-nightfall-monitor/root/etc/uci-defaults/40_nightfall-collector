@@ -4,6 +4,7 @@ CONF=${NF_NIGHTFALL_CONF:-/etc/nightfall-monitor.conf}
 DEF=${NF_NIGHTFALL_DEF:-/usr/share/nightfall/nightfall-monitor.conf.default}
 MARKER=${NF_NIGHTFALL_MIGRATION_MARKER:-/etc/nightfall-dns-keep-default-migrated-v1}
 INIT=${NF_NIGHTFALL_INIT:-/etc/init.d/nightfall-collector}
+ETC_DIR=${NF_NIGHTFALL_ETC_DIR:-/etc}
 
 # Новая установка получает defaults сразу; существующая конфигурация сохраняется.
 if [ ! -f "$CONF" ]; then
@@ -29,5 +30,5 @@ fi
 
 [ -x "$INIT" ] && "$INIT" enable 2>/dev/null
 [ -x "$INIT" ] && "$INIT" restart 2>/dev/null
-chmod 644 /etc/nightfall-prefs.json /etc/nightfall-logo.json /etc/nightfall-bg.json 2>/dev/null
+chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
 exit 0
