@@ -1,2 +1,3 @@
 /etc/nightfall-monitor.conf
+/etc/nightfall-dns-keep-default-migrated-v1
 /etc/nightfall-journal.log
