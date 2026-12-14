@@ -2,10 +2,18 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 HELPER="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-dns-map"
+DEFAULTS="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
+COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
+DNS_KEEP_HOURS=$(grep '^DNS_KEEP_HOURS=' "$DEFAULTS" | cut -d= -f2)
+case "$DNS_KEEP_HOURS" in ''|*[!0-9]*) echo "FAIL: invalid DNS_KEEP_HOURS default" >&2; exit 1 ;; esac
+[ "$DNS_KEEP_HOURS" -eq 6 ] || { echo "FAIL: expected 6h production DNS retention default, got ${DNS_KEEP_HOURS}h" >&2; exit 1; }
+grep -Fq "DNS_KEEP_HOURS=6" "$COLLECTOR" || { echo "FAIL: collector default must match the shipped configuration" >&2; exit 1; }
+NF_DNS_KEEP=$((DNS_KEEP_HOURS * 3600))
+export NF_DNS_KEEP
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 NOW=1795032000
-printf '192.0.2.1|StaleApp|%s|www.youtube.com\n192.0.2.2|WrongApp|%s|www.youtube.com\n192.0.2.3|Одноклассники|%s|cdn.okcdn.ru\n192.0.2.4|RuTube|%s|cdn.rtbcdn.ru\n192.0.2.5|LegacyApp|%s\n' "$((NOW-30000))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" > "$TMP/map"
+printf '192.0.2.1|YouTube|%s|r1---sn.googlevideo.com\n192.0.2.1|Netflix|%s|static.netflix.com\n192.0.2.2|WrongApp|%s|www.youtube.com\n192.0.2.3|Одноклассники|%s|cdn.okcdn.ru\n192.0.2.4|RuTube|%s|cdn.rtbcdn.ru\n192.0.2.5|LegacyApp|%s\n' "$((NOW-30000))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" > "$TMP/map"
 cat > "$TMP/dns.log" <<'LOG'
 Nov 18 19:10:58 dnsmasq[1]: query[A] www.youtube.com from 127.0.0.1
 Nov 18 19:10:58 dnsmasq[1]: reply www.youtube.com is <CNAME>
@@ -67,7 +75,8 @@ lacks() { grep -Fq "$1" "$TMP/map" && { echo "FAIL: unexpected $1" >&2; exit 1; 
 has "192.0.2.2|YouTube|$((NOW-60))|www.youtube.com"
 has "192.0.2.3|Одноклассники|$((NOW-60))|cdn.okcdn.ru"
 has "192.0.2.4|Прочее · rtbcdn.ru|$((NOW-60))|cdn.rtbcdn.ru"
-lacks "192.0.2.1|"
+lacks "192.0.2.1|YouTube|"
+has "192.0.2.1|Netflix|$((NOW-60))|static.netflix.com"
 lacks "192.0.2.5|"
 has "203.0.113.10|YouTube|$NOW|www.youtube.com"
 has "203.0.113.11|Прочее · example.com|$NOW|api.unknown.example.com"
