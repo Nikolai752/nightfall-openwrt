@@ -57,7 +57,11 @@ DEVICE_MAP_BIN="$TMP/bin/device-map-not-installed"
 printf '%s\n' '192.168.1.1' > "$DIR/router.ips"
 # dns.map: IP|имя приложения|timestamp
 NOW=$(date +%s)
-printf '%s\n' "203.0.113.10|YouTube|$NOW" "198.51.100.7|Telegram|$NOW" > "$DIR/dns.map"
+# YouTube and Netflix shared an address in the old 24h map. The stale
+# Netflix answer must expire before the production do_devices classifier runs.
+printf '%s\n' "203.0.113.10|YouTube|$NOW|r1---sn.googlevideo.com" "203.0.113.10|Netflix|$((NOW - 30000))|static.netflix.com" "198.51.100.7|Telegram|$NOW|api.telegram.org" > "$DIR/dns.map"
+NF_DNS_KEEP=21600
+export NF_DNS_KEEP
 
 # Поддельный ip: LAN на br-lan, основной маршрут Direct через eth1,
 # отдельное policy rule ведёт помеченный поток через VPN-интерфейс zm_vpn2.
