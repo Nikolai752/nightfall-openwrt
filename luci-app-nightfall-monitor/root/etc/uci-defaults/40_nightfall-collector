@@ -1,5 +1,5 @@
 #!/bin/sh
-# Включает сборщик и один раз мигрирует ошибочное прежнее значение DNS_KEEP_HOURS.
+# Включает сборщик, сохраняя пользовательские настройки DNS.
 CONF=${NF_NIGHTFALL_CONF:-/etc/nightfall-monitor.conf}
 DEF=${NF_NIGHTFALL_DEF:-/usr/share/nightfall/nightfall-monitor.conf.default}
 MARKER=${NF_NIGHTFALL_MIGRATION_MARKER:-/etc/nightfall-dns-keep-default-migrated-v1}
@@ -10,7 +10,8 @@ DATA_DIR=${NF_NIGHTFALL_DIR:-/tmp/nightfall}
 
 # Новая установка получает defaults сразу; существующая конфигурация сохраняется.
 if [ ! -f "$CONF" ]; then
-	cp "$DEF" "$CONF" 2>/dev/null || exit 1
+	(umask 077; cp "$DEF" "$CONF" 2>/dev/null) || exit 1
+	chmod 600 "$CONF" || exit 1
 fi
 
 # Reset the per-flow app-label cache independently of the retention migration.
@@ -23,24 +24,15 @@ if [ ! -f "$FLOW_MARKER" ]; then
 	(umask 077; : > "$FLOW_MARKER") || exit 1
 fi
 
-# В тестовых сборках PR #297 значением по умолчанию было 24 часа.
-# Мигрируем только один раз: после этого пользователь может вручную выбрать любое
-# допустимое значение, и следующие обновления его уже не изменят.
-if [ ! -f "$MARKER" ] && [ -f "$CONF" ]; then
-	old=$(sed -n 's/^DNS_KEEP_HOURS="\{0,1\}\([0-9][0-9]*\)"\{0,1\}$/\1/p' "$CONF" | head -n 1)
-	if [ "$old" = 24 ]; then
-		tmp="$CONF.tmp.$$"
-		if ! (umask 077; sed 's/^DNS_KEEP_HOURS="\{0,1\}24"\{0,1\}$/DNS_KEEP_HOURS=6/' "$CONF" > "$tmp"); then
-			rm -f "$tmp"
-			exit 1
-		fi
-		chmod 600 "$tmp" 2>/dev/null || { rm -f "$tmp"; exit 1; }
-		mv "$tmp" "$CONF" || { rm -f "$tmp"; exit 1; }
-	fi
+# Existing explicit retention values are user configuration, not migration input.
+# Keep the legacy marker for compatibility; fresh installs already use 6h.
+if [ ! -f "$MARKER" ]; then
 	(umask 077; : > "$MARKER") || exit 1
 fi
 
-[ -x "$INIT" ] && "$INIT" enable 2>/dev/null
-[ -x "$INIT" ] && "$INIT" restart 2>/dev/null
+if [ -x "$INIT" ]; then
+	"$INIT" enable 2>/dev/null || exit 1
+	"$INIT" restart 2>/dev/null || exit 1
+fi
 chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
 exit 0
