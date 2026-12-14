@@ -18,17 +18,17 @@ fi
 if [ ! -f "$MARKER" ] && [ -f "$CONF" ]; then
 	old=$(sed -n 's/^DNS_KEEP_HOURS="\{0,1\}\([0-9][0-9]*\)"\{0,1\}$/\1/p' "$CONF" | head -n 1)
 	if [ "$old" = 24 ]; then
-		tmp="$CONF.tmp.$$"
+		# The 24h test build may have cached an ambiguous CDN label for live conntrack
+		# flows. Remove only app labels first; preserve byte baselines. If this fails,
+		# leave the old config and marker untouched so the migration can be retried.
+		rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || exit 1
+		tmp="$CONF.tmp.$"
 		if ! (umask 077; sed 's/^DNS_KEEP_HOURS="\{0,1\}24"\{0,1\}$/DNS_KEEP_HOURS=6/' "$CONF" > "$tmp"); then
 			rm -f "$tmp"
 			exit 1
 		fi
 		chmod 600 "$tmp" 2>/dev/null || { rm -f "$tmp"; exit 1; }
 		mv "$tmp" "$CONF" || { rm -f "$tmp"; exit 1; }
-		# The 24h test build may have cached an ambiguous CDN label for live conntrack
-		# flows. Keep byte baselines, but resolve those flow labels again with the
-		# shorter map on the next collector pass.
-		rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || :
 	fi
 	(umask 077; : > "$MARKER") || exit 1
 fi
