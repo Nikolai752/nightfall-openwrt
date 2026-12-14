@@ -413,11 +413,12 @@ done
 else
 	: > "$DIR/vpn.routes"; : > "$DIR/vpn.meta"
 fi
-first=0; [ -s "$DIR/ct.state" ] || first=1
+first=0; [ -f "$DIR/ct.state" ] || first=1
 	rm -f "$DIR/ct.state.new"
-	# Do not create an empty flow-label snapshot: when there are no eligible LAN→Internet
-	# conntrack rows, preserve app labels alongside the existing ct.state baseline.
 	rm -f "$DIR/ct.apps.state.new"
+	# A successful empty sample is a valid baseline, unlike a failed read.
+	: > "$DIR/ct.state.new" || return 1
+	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
@@ -637,16 +638,19 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
 		}
-	}' "$CT"
+	}' "$CT" || {
+		rm -f "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
+		return 1
+	}
 	if [ "$first" = 0 ]; then
 		{ echo "$now"; [ -f "$DIR/svc.raw" ] && sort -k4,4nr "$DIR/svc.raw" | head -n 40; } > "$DIR/svc.rate.new"; mv "$DIR/svc.rate.new" "$DIR/svc.rate"
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
-	# Если в цикле нет соединений LAN→интернет, сохраняем прежнюю базовую линию conntrack.
+	# Commit the successful sample, including an empty baseline.
 	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state"
 	if [ "$APPS" = 1 ]; then
-		# An empty conntrack sample is treated like ct.state: keep its prior flow labels.
+		# Successful empty samples also retire cached flow labels.
 		[ ! -f "$DIR/ct.apps.state.new" ] || mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"
 	else
 		rm -f "$DIR/ct.apps.state.new"
