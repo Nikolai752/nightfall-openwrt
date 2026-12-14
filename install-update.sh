@@ -350,8 +350,15 @@ if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
 fi
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
 if [ -z "$ROOT" ]; then
+	COLLECTOR_DEFAULTS_OK=1
 	for f in /etc/uci-defaults/30_luci-theme-nightfall /etc/uci-defaults/40_nightfall-collector /etc/uci-defaults/41_luci-i18n-nightfall-zh-cn; do
-		[ -f "$f" ] && { sh "$f"; rm -f "$f"; }
+		[ -f "$f" ] || continue
+		if sh "$f"; then
+			rm -f "$f"
+		else
+			say "Предупреждение: не выполнен сценарий начальной настройки $f; файл оставлен для повторной попытки."
+			[ "$f" != /etc/uci-defaults/40_nightfall-collector ] || COLLECTOR_DEFAULTS_OK=0
+		fi
 	done
 	if [ "$ACTIVATE" = 1 ]; then
 		uci set luci.main.mediaurlbase=/luci-static/nightfall
@@ -359,7 +366,11 @@ if [ -z "$ROOT" ]; then
 	fi
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
-	/etc/init.d/nightfall-collector restart 2>/dev/null
+	if [ "$COLLECTOR_DEFAULTS_OK" = 1 ]; then
+		/etc/init.d/nightfall-collector restart 2>/dev/null
+	else
+		say "Сборщик оставлен остановленным: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+	fi
 fi
 
 # --- итог: версия после установки ---
