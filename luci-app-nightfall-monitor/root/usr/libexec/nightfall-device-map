@@ -35,10 +35,11 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			json_load "$hints_json" || exit 0
 			json_get_keys hint_macs || exit 0
 			for hint_key in $hint_macs; do
-				json_load "$hints_json" || continue
 				json_select "$hint_key" || continue
 				json_get_values hint_ipv4 ipaddrs || hint_ipv4=
 				json_get_values hint_ipv6 ip6addrs || hint_ipv6=
+				# Return to the root instead of reparsing every host for each MAC.
+				json_select .. || exit 1
 				hint_mac=$(printf '%s' "$hint_key" | tr '_' ':')
 				for hint_ip in $hint_ipv4 $hint_ipv6; do
 					[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip"

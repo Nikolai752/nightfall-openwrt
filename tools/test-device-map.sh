@@ -193,13 +193,20 @@ UBUS
 chmod +x "$TMP/bin/ubus"
 cat > "$TMP/jshn.sh" <<'JSHN'
 json_load() {
+	[ "${parsed:-0}" = 0 ] || exit 1
+	parsed=1
 	case "$-" in *u*) echo "FAIL: jshn called with nounset enabled" >&2; return 1;; esac
 	[ "${JSON_PREFIX+x}" = x ] || { echo "FAIL: JSON_PREFIX was not initialized" >&2; return 1; }
 	: "$JSON_UNSET"
 }
-json_get_keys() { eval "$1='02_00_00_00_00_01'"; }
-json_select() { [ "$1" = '02_00_00_00_00_01' ]; }
+json_get_keys() { eval "$1='02_00_00_00_00_01 02_00_00_00_00_02'"; }
+json_select() {
+	if [ "$1" = .. ]; then selected=; return 0; fi
+	[ -z "${selected:-}" ] || return 1
+	selected=$1
+}
 json_get_values() {
+	if [ "$selected" = 02_00_00_00_00_02 ]; then eval "$1='fd61::32'"; return 0; fi
 	case "$2" in
 		ipaddrs) eval "$1='192.0.2.31'" ;;
 		ip6addrs) eval "$1='fd61::31'" ;;
@@ -216,6 +223,7 @@ PATH="$TMP/bin:$PATH" NF_LEASES="$TMP/leases" NF_NEIGH="$TMP/neigh" \
 	"$BIN" > "$TMP/out"
 has '192.0.2.31|02:00:00:00:00:01'
 has 'fd61:0000:0000:0000:0000:0000:0000:0031|02:00:00:00:00:01'
+has 'fd61:0000:0000:0000:0000:0000:0000:0032|02:00:00:00:00:02'
 pass 'production resolver isolates jshn from set -eu and preserves dual-stack hints'
 
 # Collector must create its temp file under umask 077 before redirection,

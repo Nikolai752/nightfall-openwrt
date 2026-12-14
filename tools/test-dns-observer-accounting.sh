@@ -77,6 +77,15 @@ BEGIN {
   mapadd("203.0.113.60", "GitHub", "192.168.1.132")
   mapfinish()
   check_flow("late-dns", "203.0.113.60", "192.168.1.132", "GitHub", 0)
+  # After idle, another endpoint still has a live video answer for the
+  # same IP. It cannot supply a label for a new flow of this client.
+  mapadd("203.0.113.90", "YouTube", "fd61::abcd")
+  mapfinish()
+  flowapp["idle-reuse"] = "YouTube"
+  check_flow("idle-reuse", "203.0.113.90", "192.168.1.191", "Прочее · Нет DNS-имени", 1)
+  mapadd("203.0.113.90", "YouTube", "192.168.1.191")
+  mapfinish()
+  check_flow("idle-reuse", "203.0.113.90", "192.168.1.191", "YouTube", 0)
   if (failed) exit 1
 }
 AWK

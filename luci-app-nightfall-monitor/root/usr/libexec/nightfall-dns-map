@@ -11,7 +11,7 @@ MODE=${5:-dnsmasq}
 keep=${NF_DNS_KEEP:-21600}
 case "$keep" in ''|*[!0-9]*) keep=21600 ;; esac
 TMP="${MAP}.tmp.$$"
-trap 'rm -f "$TMP"' EXIT HUP INT TERM
+trap 'rm -f "$TMP" "$TMP.raw" "$TMP.sorted" "$TMP.top"' EXIT HUP INT TERM
 mkdir -p "${MAP%/*}" 2>/dev/null || :
 awk -v rules="$RULES" -v urules="$USER_RULES" -v map="$MAP" -v now="$NOW" -v mode="$MODE" -v keep="$keep" '
 function load(f,   l,a,n,d,i) {
@@ -19,7 +19,7 @@ function load(f,   l,a,n,d,i) {
     if (l ~ /^#/ || l == "") continue
     n=split(l,a,"|"); if (n < 2 || a[1] == "") continue
     split(a[2],d," "); for(i in d) if (d[i] != "") {
-      if (index(d[i],"*")) { nglob++; gpat[nglob]=d[i]; gapp[nglob]=a[1] }
+      if (index(d[i],"*")) { nglob++; gpat[nglob]=d[i]; gapp[nglob]=a[1]; tail[nglob]=d[i]; sub(/^.*\*/, "", tail[nglob]) }
       else if (!(d[i] in dom)) dom[d[i]]=a[1]
     }
   }
@@ -39,12 +39,17 @@ function globmatch(s,p,   si,pi,star,mark,c) {
 }
 function cls(n,   p,i,dot) {
   n=tolower(n); sub(/\.$/,"",n)
+  if (n in memo) return memo[n]
   if (n in dom) return dom[n]
   # Specific wildcard service hosts (e.g. MAX/VK on shared CDNs) beat parent domains.
-  for (i=1;i<=nglob;i++) if (globmatch(n,gpat[i])) return gapp[i]
+  for (i=1;i<=nglob;i++) {
+    # Reject impossible literal suffixes before entering the character loop.
+    if (tail[i]!="" && (length(n)<length(tail[i]) || substr(n,length(n)-length(tail[i])+1)!=tail[i])) continue
+    if (globmatch(n,gpat[i])) return (memo[n]=gapp[i])
+  }
   p=n
-  while (1) { dot=index(p,"."); if (!dot) break; p=substr(p,dot+1); if (p in dom) return dom[p] }
-  return ""
+  while (1) { dot=index(p,"."); if (!dot) break; p=substr(p,dot+1); if (p in dom) return (memo[n]=dom[p]) }
+  return (memo[n]="")
 }
 function sld(n,   p,k) {
   n=tolower(n); gsub(/[^a-z0-9.-]/,"",n); sub(/\.$/,"",n)
@@ -106,9 +111,15 @@ BEGIN {
 END {
   for(k in seen) {
     split(k,a,SUBSEP)
+    printf "%.0f ",seen[k]
     if (mode=="observer") print a[1] "|" seen_app[k] "|" seen[k] "|" a[2] "|" a[3]
     else print a[1] "|" seen_app[k] "|" seen[k] "|" a[2]
   }
-}' | sort -t '|' -k3,3nr | head -n 20000 > "$TMP"
+}' > "$TMP.raw"
+# Use the leading numeric timestamp even on small BusyBox builds.
+LC_ALL=C sort -nr "$TMP.raw" > "$TMP.sorted"
+head -n 20000 "$TMP.sorted" > "$TMP.top"
+cut -d' ' -f2- "$TMP.top" > "$TMP"
 mv "$TMP" "$MAP"
+rm -f "$TMP.raw" "$TMP.sorted" "$TMP.top"
 trap - EXIT HUP INT TERM

@@ -130,4 +130,13 @@ grep -Fqx "203.0.113.40|X5|$((NOW+180))|api.5ka.ru|192.168.1.113" "$TMP/observer
 grep -Fqx "203.0.113.41|X5|$((NOW+180))|api.x5.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.42|X5|$((NOW+180))|club.x5club.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5club.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.43|X5|$((NOW+180))|media.x5media.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5media.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+# Duplicate hosts should keep their own timestamps. Numeric ranking must
+# keep the newest entry even when its address sorts last.
+awk -v now="$NOW" 'BEGIN {
+  for(i=1;i<=20000;i++) printf "10.0.%d.%d|OLD|%d|www.youtube.com\n",int(i/256),i%256,now-30
+  printf "203.0.113.99|OLD|%d|www.youtube.com\n",now
+}' > "$TMP/full"
+sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/full" "$NOW" < /dev/null
+[ "$(wc -l < "$TMP/full")" -eq 20000 ]
+[ "$(head -1 "$TMP/full")" = "203.0.113.99|YouTube|$NOW|www.youtube.com" ]
 echo "DNS application map tests: all passed."

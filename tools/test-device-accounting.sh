@@ -216,6 +216,22 @@ for name in ct.state.new ct.apps.state.new dev.rate.new dev.day.tmp apps.day.tmp
 done
 ok "counter reset, APPS toggle and failed AWK read"
 
+# A full ledger must keep late-sorting clients with high RX *or* TX.
+awk 'BEGIN {for (i=1; i<=5000; i++) printf "192.168.1.103|198.51.%d.%d|Direct|1|0\n",int(i/256),i%256}' > "$DIR/apps.ip.day"
+printf '%s\n' '192.168.1.232|203.0.113.8|VPN|0|9000000000' >> "$DIR/apps.ip.day"
+mkct 200 635001900 3000 40000 900000
+do_devices || fail "full ledger processing"
+[ "$(wc -l < "$DIR/apps.ip.day")" -eq 5000 ] || fail "ledger bound"
+[ "$(head -1 "$DIR/apps.ip.day")" = '192.168.1.232|203.0.113.8|VPN|0|9000000000' ] || fail "large upload lost"
+grep -Fxq '192.168.1.110|203.0.113.10|Direct|635000000|0' "$DIR/apps.ip.day" || fail "large download lost"
+cp "$DIR/apps.ip.day" "$TMP/ranked"
+cp "$DIR/ct.state" "$TMP/previous"
+sort() { if [ "$1" = -nr ]; then return 2; fi; command sort "$@"; }
+if do_devices; then fail "sort failure ignored"; fi
+unset -f sort
+cmp "$TMP/ranked" "$DIR/apps.ip.day" && cmp "$TMP/previous" "$DIR/ct.state" || fail "sort error replaced counters"
+ok "bounded destination ledger ranks RX + TX and survives sort failure"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

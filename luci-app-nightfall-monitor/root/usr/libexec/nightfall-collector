@@ -274,6 +274,7 @@ archive_devday() {   # итоги устройств за закончившие
 }
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
+	local ledger limit
 	[ "$APPS" = 1 ] || rm -f "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
@@ -297,6 +298,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 			fi
 		fi
 	fi
+	identity_done=$(date +%s)
 	today=$(date +%Y%m%d)
 	if [ "$today" -gt 20240101 ] 2>/dev/null; then
 		old=$(cat "$DIR/day.date" 2>/dev/null)
@@ -415,6 +417,7 @@ done
 else
 	: > "$DIR/vpn.routes"; : > "$DIR/vpn.meta"
 fi
+routes_done=$(date +%s)
 first=0; [ -f "$DIR/ct.state" ] || first=1
 	rm -f "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
 	# A successful empty sample is a valid baseline, unlike a failed read.
@@ -632,9 +635,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			printf "%s %.0f %.0f\n", ip, cd[ip] / dt, cu[ip] / dt > ratef
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 		}
-		for (ip in dd) printf "%s %.0f %.0f %.0f\n", ip, dd[ip], du[ip], dd[ip] + du[ip] > tmpf
-		if (apps == 1 && !first) { for (k in adl) printf "%s|%.0f|%.0f\n", k, adl[k], aul[k] > appn }
-		if (apps == 1) { for (k in aipd) printf "%s|%.0f|%.0f\n", k, aipd[k], aipu[k] > ipn }
+		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
+		if (apps == 1 && !first) { for (k in adl) printf "%.0f %s|%.0f|%.0f\n", adl[k]+aul[k], k, adl[k], aul[k] > appn }
+		if (apps == 1) { for (k in aipd) printf "%.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
@@ -648,6 +651,14 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
+	account_done=$(date +%s)
+	# Rank by total bytes, not by client address. Prepare all outputs
+	# before advancing the baseline, so a failed sort is retryable.
+	for ledger in dev.day apps.day apps.ip.day; do
+		[ -f "$DIR/$ledger.tmp" ] || continue
+		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; esac
+		prepare_ledger "$DIR/$ledger" "$limit" || return 1
+	done
 	# Commit the successful sample, including an empty baseline.
 	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
 	if [ "$APPS" = 1 ]; then
@@ -657,17 +668,23 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		rm -f "$DIR/ct.apps.state.new"
 	fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
-	if [ -f "$DIR/apps.day.tmp" ]; then
-		sort -t'|' -k4,4nr "$DIR/apps.day.tmp" | head -n 600 > "$DIR/apps.day"; rm -f "$DIR/apps.day.tmp"
-	fi
-	if [ -f "$DIR/apps.ip.day.tmp" ]; then
-		# Keep the largest destination counters; this is a bounded diagnostic ledger, not the app totals source.
-		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 5000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
-	fi
-	if [ -f "$DIR/dev.day.tmp" ]; then
-		sort -k4,4nr "$DIR/dev.day.tmp" | head -n 64 | cut -d' ' -f1-3 > "$DIR/dev.day"
-		rm -f "$DIR/dev.day.tmp"
-	fi
+	for ledger in dev.day apps.day apps.ip.day; do
+		[ -f "$DIR/$ledger.tmp" ] || continue
+		mv "$DIR/$ledger.new" "$DIR/$ledger" || return 1
+		rm -f "$DIR/$ledger.tmp"
+	done
+}
+
+# Input lines have a temporary byte-count prefix. A simple numeric sort
+# works without BusyBox field-specific ordering options.
+prepare_ledger() {
+	LC_ALL=C sort -nr "$1.tmp" > "$1.sorted" &&
+	head -n "$2" "$1.sorted" > "$1.top" &&
+	cut -d' ' -f2- "$1.top" > "$1.new" || {
+		rm -f "$1.sorted" "$1.top" "$1.new"
+		return 1
+	}
+	rm -f "$1.sorted" "$1.top"
 }
 
 write_info() {
@@ -933,14 +950,15 @@ restore() {
 					pday=""; if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi; rday=$(cat "$ram/day.date" 2>/dev/null || true)
 					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
 					if [ "$f" = dev.day ]; then
-						awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%s %.0f %.0f %.0f\n", k, d[k], u[k], d[k]+u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
-						sort -k4,4nr < "$stage/part1" > "$stage/part2" || exit 1
+						awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%.0f %s %.0f %.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
 						head -n 64 < "$stage/part2" > "$stage/part3" || exit 1
-						cut -d' ' -f1-3 < "$stage/part3" > "$DIR/$f.merge" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
 					else
-						awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
-						sort -t'|' -k4,4nr < "$stage/part1" > "$stage/part2" || exit 1
-						head -n 600 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+						awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%.0f %s|%.0f|%.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
+						head -n 600 < "$stage/part2" > "$stage/part3" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
 					fi
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
@@ -1261,8 +1279,17 @@ while :; do
 	if [ "$now" -gt 1700000000 ] && [ "$tick" -gt 1 ]; then
 		printf '%s %s %s %s %s %s %s %s %s %s\n' "$now" "$cpu" "$mem" "$temp" "$rx" "$tx" "$gwms" "$netms" "$loss" "$ctn" >> "$DIR/hist.fine"
 		tl=$(read_temps); [ -n "$tl" ] && printf '%s %s\n' "$now" "$tl" >> "$DIR/temps.fine"
+		dns_start=$(date +%s)
 		do_dns
-		do_devices
+		dns_done=$(date +%s)
+		identity_done=0; routes_done=0; account_done=0
+		dev_rc=0
+		do_devices || dev_rc=$?
+		dev_done=$(date +%s)
+		# Epoch seconds mark phase boundaries; zero means the phase was skipped.
+		printf 'start=%s dns_start=%s dns_done=%s identity_done=%s routes_done=%s account_done=%s dev_done=%s rc=%s\n' \
+			"$now" "$dns_start" "$dns_done" "$identity_done" "$routes_done" "$account_done" "$dev_done" "$dev_rc" > "$DIR/collector.timing.tmp" &&
+			mv "$DIR/collector.timing.tmp" "$DIR/collector.timing"
 		do_newdev
 		do_block
 		[ -f /etc/nightfall-guest.list ] && [ $((tick % (STEP >= 60 ? 2 : 6))) = 0 ] && /usr/libexec/nightfall-guest tick >/dev/null 2>&1
