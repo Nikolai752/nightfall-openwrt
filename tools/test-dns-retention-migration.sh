@@ -1,0 +1,57 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+SCRIPT="$ROOT/luci-app-nightfall-monitor/root/etc/uci-defaults/40_nightfall-collector"
+DEFAULTS="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+mkdir -p "$TMP/etc" "$TMP/init"
+cat > "$TMP/init/nightfall-collector" <<'INIT'
+#!/bin/sh
+echo "$*" >> "$NF_INIT_LOG"
+INIT
+chmod 755 "$TMP/init/nightfall-collector"
+export NF_INIT_LOG="$TMP/init.log"
+run_defaults() {
+  NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
+  NF_NIGHTFALL_DEF="$DEFAULTS" \
+  NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated" \
+  NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
+  sh "$SCRIPT"
+}
+fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# An existing config from the affected test release receives the one-time 24h -> 6h migration.
+cat > "$TMP/etc/nightfall-monitor.conf" <<'CONF'
+APPS=1
+DNS_KEEP_HOURS=24
+TG_TOKEN=preserve-me
+PERSIST_DIR=/mnt/sda1/nightfall
+CONF
+run_defaults
+grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "old default was not migrated to 6h"
+grep -qx 'APPS=1' "$TMP/etc/nightfall-monitor.conf" || fail "APPS setting was changed"
+grep -qx 'TG_TOKEN=preserve-me' "$TMP/etc/nightfall-monitor.conf" || fail "Telegram token was changed"
+grep -qx 'PERSIST_DIR=/mnt/sda1/nightfall' "$TMP/etc/nightfall-monitor.conf" || fail "persistence path was changed"
+[ -f "$TMP/etc/migrated" ] || fail "migration marker was not created"
+grep -qx 'enable' "$NF_INIT_LOG" || fail "collector service was not enabled"
+grep -qx 'restart' "$NF_INIT_LOG" || fail "collector service was not restarted"
+
+# After migration a user's explicit 24h choice survives subsequent package upgrades.
+sed 's/^DNS_KEEP_HOURS=6$/DNS_KEEP_HOURS=24/' "$TMP/etc/nightfall-monitor.conf" > "$TMP/etc/custom.conf"
+mv "$TMP/etc/custom.conf" "$TMP/etc/nightfall-monitor.conf"
+run_defaults
+grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "a later user-selected 24h value was overwritten"
+
+# A different existing custom value is never changed by the one-time migration.
+printf 'DNS_KEEP_HOURS=48\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
+rm -f "$TMP/etc/migrated"
+run_defaults
+grep -qx 'DNS_KEEP_HOURS=48' "$TMP/etc/nightfall-monitor.conf" || fail "custom 48h value was changed"
+
+# Fresh installs copy the shipped defaults (6h) and do not require manual migration.
+rm -f "$TMP/etc/nightfall-monitor.conf" "$TMP/etc/migrated"
+run_defaults
+grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "fresh install did not receive 6h default"
+
+echo "DNS retention migration tests: all passed."
