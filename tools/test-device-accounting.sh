@@ -149,6 +149,25 @@ grep -qx '192.168.1.214|Telegram|VPN|30000|1000' "$DIR/apps.day" || fail "apps.d
 [ "$(wc -l < "$DIR/apps.day" | tr -d ' ')" = 2 ] || fail "apps.day должен содержать ровно 2 строки: $(cat "$DIR/apps.day" | tr '\n' ' ')"
 ok "apps.day определяет имя приложения и маршрут Direct/VPN"
 
+# A quiet interval with no LAN->Internet conntrack entries must not erase the last
+# byte baseline. When the same established flows return, only the new delta is
+# counted (not their full lifetime counters a second time).
+cp "$DIR/ct.state" "$TMP/ct.state.before-idle"
+: > "$CT"
+now=$((NOW + 30)); dtm=15
+do_devices
+cmp -s "$TMP/ct.state.before-idle" "$DIR/ct.state" || fail "ct.state was erased or changed during an idle/no-client-flow cycle"
+ok "idle cycle preserves the last conntrack byte baseline"
+
+mkct 3000 70000 2400 36000 900000
+now=$((NOW + 45)); dtm=15
+do_devices
+grep -qx '192.168.1.110 65000 2000' "$DIR/dev.day" || fail "traffic after idle was double-counted for 192.168.1.110: $(cat "$DIR/dev.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.214 34000 2000' "$DIR/dev.day" || fail "traffic after idle was double-counted for 192.168.1.214: $(cat "$DIR/dev.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.110|YouTube|Direct|65000|2000' "$DIR/apps.day" || fail "YouTube delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.214|Telegram|VPN|34000|2000' "$DIR/apps.day" || fail "Telegram delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
+ok "same conntrack flows resume after idle and only new byte deltas are counted"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
