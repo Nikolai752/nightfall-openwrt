@@ -13,6 +13,16 @@ if [ ! -f "$CONF" ]; then
 	cp "$DEF" "$CONF" 2>/dev/null || exit 1
 fi
 
+# Reset the per-flow app-label cache independently of the retention migration.
+# Some earlier v1 migration builds already wrote MARKER before this cleanup existed.
+# A separate marker repairs those installations without touching DNS_KEEP_HOURS or
+# conntrack byte baselines. /tmp state is volatile across sysupgrade, so this marker
+# does not need to be preserved by sysupgrade.
+if [ ! -f "$FLOW_MARKER" ]; then
+	rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || exit 1
+	(umask 077; : > "$FLOW_MARKER") || exit 1
+fi
+
 # В тестовых сборках PR #297 значением по умолчанию было 24 часа.
 # Мигрируем только один раз: после этого пользователь может вручную выбрать любое
 # допустимое значение, и следующие обновления его уже не изменят.
@@ -30,15 +40,6 @@ if [ ! -f "$MARKER" ] && [ -f "$CONF" ]; then
 	(umask 077; : > "$MARKER") || exit 1
 fi
 
-# Reset the per-flow app-label cache independently of the retention migration.
-# Some earlier v1 migration builds already wrote MARKER before this cleanup existed.
-# A separate marker repairs those installations without touching DNS_KEEP_HOURS or
-# conntrack byte baselines. /tmp state is volatile across sysupgrade, so this marker
-# does not need to be preserved by sysupgrade.
-if [ ! -f "$FLOW_MARKER" ]; then
-	rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || exit 1
-	(umask 077; : > "$FLOW_MARKER") || exit 1
-fi
 [ -x "$INIT" ] && "$INIT" enable 2>/dev/null
 [ -x "$INIT" ] && "$INIT" restart 2>/dev/null
 chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
