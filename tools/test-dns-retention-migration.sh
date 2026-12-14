@@ -7,7 +7,7 @@ KEEP="$ROOT/luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-monitor
 grep -Fxq '/etc/nightfall-dns-keep-default-migrated-v1' "$KEEP" || { echo "FAIL: migration marker is not preserved on sysupgrade" >&2; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-mkdir -p "$TMP/etc" "$TMP/init"
+mkdir -p "$TMP/etc" "$TMP/init" "$TMP/state"
 cat > "$TMP/init/nightfall-collector" <<'INIT'
 #!/bin/sh
 echo "$*" >> "$NF_INIT_LOG"
@@ -20,6 +20,7 @@ run_defaults() {
   NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated" \
   NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
   NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
+  NF_NIGHTFALL_DIR="$TMP/state" \
   sh "$SCRIPT"
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -31,20 +32,26 @@ DNS_KEEP_HOURS=24
 TG_TOKEN=preserve-me
 PERSIST_DIR=/mnt/sda1/nightfall
 CONF
+printf 'stale app classification\n' > "$TMP/state/ct.apps.state"
+printf 'conntrack byte baseline\n' > "$TMP/state/ct.state"
 run_defaults
 grep -qx 'DNS_KEEP_HOURS=6' "$TMP/etc/nightfall-monitor.conf" || fail "old default was not migrated to 6h"
 grep -qx 'APPS=1' "$TMP/etc/nightfall-monitor.conf" || fail "APPS setting was changed"
 grep -qx 'TG_TOKEN=preserve-me' "$TMP/etc/nightfall-monitor.conf" || fail "Telegram token was changed"
 grep -qx 'PERSIST_DIR=/mnt/sda1/nightfall' "$TMP/etc/nightfall-monitor.conf" || fail "persistence path was changed"
 [ -f "$TMP/etc/migrated" ] || fail "migration marker was not created"
+[ ! -e "$TMP/state/ct.apps.state" ] || fail "stale per-flow app labels were not invalidated"
+grep -qx "conntrack byte baseline" "$TMP/state/ct.state" || fail "conntrack byte baselines were deleted"
 grep -qx 'enable' "$NF_INIT_LOG" || fail "collector service was not enabled"
 grep -qx 'restart' "$NF_INIT_LOG" || fail "collector service was not restarted"
 
 # After migration a user's explicit 24h choice survives subsequent package upgrades.
 sed 's/^DNS_KEEP_HOURS=6$/DNS_KEEP_HOURS=24/' "$TMP/etc/nightfall-monitor.conf" > "$TMP/etc/custom.conf"
 mv "$TMP/etc/custom.conf" "$TMP/etc/nightfall-monitor.conf"
+printf 'user app classification\n' > "$TMP/state/ct.apps.state"
 run_defaults
 grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "a later user-selected 24h value was overwritten"
+grep -qx "user app classification" "$TMP/state/ct.apps.state" || fail "a later custom update unexpectedly cleared app labels"
 
 # A different existing custom value is never changed by the one-time migration.
 printf 'DNS_KEEP_HOURS=48\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
