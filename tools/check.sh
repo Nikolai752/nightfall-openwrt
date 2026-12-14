@@ -78,6 +78,7 @@ sh tools/test-dns-retention-migration.sh || err "проверка миграци
 sh tools/test-app-ip-accounting.sh || err "проверка детализации трафика по IP назначения"
 sh tools/test-dns-observer-accounting.sh || err "проверка сопоставления DNS Observer по идентичности устройства"
 sh tools/test-device-map.sh || err "проверка автоматического резолвера IPv4/IPv6 устройств"
+sh tools/test-lan-interface-resolver.sh || err "проверка выбора LAN-интерфейса DNS Observer"
 echo "== Passive DNS Observer ==\\n"
 sh tools/test-dns-observer.sh || err "проверка пассивного DNS Observer"
 echo "== Fan overheat Telegram alert ==\n"
