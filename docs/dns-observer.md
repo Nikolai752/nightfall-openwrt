@@ -42,6 +42,7 @@ IP|hostname|expires_epoch|client_ip|client_mac
 - Repeated answers refresh the existing association instead of creating duplicates.
 - CNAME answer chains are followed back to the original question; the association TTL is the minimum TTL across the CNAME chain and address record.
 - Expired records are pruned; a valid map is loaded on restart.
+- `DNS_KEEP_HOURS` limits retention of dnsmasq-derived entries in `dns.map`. Passive Observer associations follow the DNS answer TTL and the Observer cache bound; they are not truncated by `DNS_KEEP_HOURS`.
 - Cache is bounded to 16,384 associations; if full, expired entries are removed first, then the entry nearest expiry is evicted.
 - Map permissions are set to `0600`; replacement uses a temporary file and atomic rename.
 - A coarse classic-BPF filter in the kernel drops non-IP/non-VLAN Ethernet frames. Detailed UDP/DNS validation remains in the parser to preserve IPv6 extension-header support.

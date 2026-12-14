@@ -1914,14 +1914,15 @@ function appsCard() {
 		const knownRouteObserved = todayRoutes.some(row => (row[2] === 'VPN' || row[2] === 'Direct') &&
 			Number(row[3]) + Number(row[4]) > 0);
 		const unknownOnlyObserved = todayRoutes.some(row => row[2] === 'Unknown') && !knownRouteObserved;
+		const observerUnsupported = !!(data && data.observer_supported != null && Number(data.observer_supported) === 0);
 		const items = [
-			{ name: 'DNS Observer', state: !serviceInfo ? tr('нет данных') : !appsEnabled ? tr('выключен') : observer ? (observer.running ? tr('работает') : tr('не запущен')) : tr('не запущен'), tone: !serviceInfo || !appsEnabled ? 'off' : observer && observer.running ? 'run' : 'bad' },
+			{ name: 'DNS Observer', state: !serviceInfo ? tr('нет данных') : !appsEnabled ? tr('выключен') : observerUnsupported ? tr('недоступен на этой архитектуре') : observer ? (observer.running ? tr('работает') : tr('не запущен')) : tr('не запущен'), tone: !serviceInfo || !appsEnabled || observerUnsupported ? 'off' : observer && observer.running ? 'run' : 'bad' },
 			{ name: 'Collector', state: !serviceInfo ? tr('нет данных') : collectorRunning ? tr('работает') : tr('не запущен'), tone: !serviceInfo ? 'off' : collectorRunning ? 'run' : 'bad' },
 			{ name: 'VPN / Direct', state: !data ? tr('нет данных') : !appsEnabled ? tr('учёт выключен') : !collectorRunning ? tr('Collector не запущен') : knownRouteObserved ? tr('учёт активен сегодня') : unknownOnlyObserved ? tr('маршрут не определён') : tr('ожидает трафик'), tone: !serviceInfo || !data || !appsEnabled ? 'off' : !collectorRunning ? 'bad' : knownRouteObserved ? 'run' : 'wait' }
 		];
 		health.replaceChildren(...items.map(item => E('div', { class: 'nf-app-health-item ' + item.tone }, [
 			E('i', { class: 'nf-app-health-dot', 'aria-hidden': 'true' }),
-			E('b', {}, item.name),
+			E('b', {}, tr(item.name)),
 			E('span', {}, item.state)
 		])));
 	}

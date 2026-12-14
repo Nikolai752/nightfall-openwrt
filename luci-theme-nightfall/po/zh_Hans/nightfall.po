@@ -3492,6 +3492,12 @@ msgstr "已关闭"
 msgid "не запущен"
 msgstr "未运行"
 
+msgid "недоступен на этой архитектуре"
+msgstr "此 CPU 架构不支持"
+
+msgid "Collector не запущен"
+msgstr "流量采集器未运行"
+
 msgid "учёт выключен"
 msgstr "统计已关闭"
 

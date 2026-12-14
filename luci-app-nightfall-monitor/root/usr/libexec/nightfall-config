@@ -34,6 +34,13 @@ range() {   # range KEY VAL MIN MAX
 	[ "$2" -ge "$3" ] && [ "$2" -le "$4" ] || fail "$1: допустимо от $3 до $4"
 }
 
+normalize_decimal() { # Canonicalize digit strings before numeric comparisons and arithmetic.
+	n=$1
+	while [ "${n#0}" != "$n" ]; do n=${n#0}; done
+	[ -n "$n" ] || n=0
+	printf '%s\n' "$n"
+}
+
 PREFS=${NF_PREFS:-/etc/nightfall-prefs.json}
 LOGO=${NF_LOGO:-/etc/nightfall-logo.json}
 BGF=${NF_BGPHOTO:-/etc/nightfall-bg.json}
@@ -95,7 +102,7 @@ set)
 			[ ${#v} -le 64 ] || fail "$k: слишком длинное значение" ;;
 		PERSIST_HOURS) range "$k" "$v" 1 24 ;;
 		HIST_DAYS) range "$k" "$v" 7 90 ;;
-		DNS_KEEP_HOURS) range "$k" "$v" 6 168 ;;
+		DNS_KEEP_HOURS) v=$(normalize_decimal "$v"); range "$k" "$v" 6 168 ;;
 		BACKUP_KEEP) range "$k" "$v" 1 20 ;;
 		TG_TOKEN)
 			[ "$v" = "***" ] && continue       # интерфейс не менял токен
@@ -154,6 +161,8 @@ set)
 	cp "$CONF" "$CONF.tmp" || fail "не удалось записать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
+		# Persist the same canonical decimal value that passed validation above.
+		[ "$k" = DNS_KEEP_HOURS ] && v=$(normalize_decimal "$v")
 		[ "$k" = TG_TOKEN ] && [ "$v" = "***" ] && continue
 		if grep -q "^$k=" "$CONF.tmp"; then
 			sed "s|^$k=[^ #]*|$k=$v|" "$CONF.tmp" > "$CONF.tmp2" && mv "$CONF.tmp2" "$CONF.tmp"

@@ -147,9 +147,14 @@ channel)
 	printf ',"dst":'; pairs_json "$DIR/dst.rate"
 	printf ',"router_ips":"%s","router_nets":"%s"}\n' "$(sed -n 's/^router_ips=//p' "$DIR/info" 2>/dev/null | head -n 1)" "$(router_nets)" ;;
 apps)
-	en=$(sed -n 's/^APPS=\([01]\).*/\1/p' "${NF_CONF:-/etc/nightfall-monitor.conf}" 2>/dev/null | head -n 1)
+	CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
+	en=$(sed -n 's/^APPS=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
+	lite=$(sed -n 's/^LITE=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
+	arch=${NF_ARCH:-$(uname -m 2>/dev/null)}
+	observer_supported=0
+	case "$arch" in aarch64|arm64) observer_supported=1 ;; esac
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
-	printf '{"now":%s,"enabled":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
+	printf '{"now":%s,"enabled":%s,"lite":%s,"observer_supported":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${lite:-0}" "$observer_supported" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
 	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
 	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.day"
 	printf '],"hist":['

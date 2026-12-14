@@ -153,11 +153,15 @@ ok "apps.day определяет имя приложения и маршрут 
 # byte baseline. When the same established flows return, only the new delta is
 # counted (not their full lifetime counters a second time).
 cp "$DIR/ct.state" "$TMP/ct.state.before-idle"
+cp "$DIR/ct.apps.state" "$TMP/ct.apps.state.before-idle"
+# Expire DNS evidence before the empty sample; resumed flows must retain their cached app labels.
+: > "$DIR/dns.map"
 : > "$CT"
 now=$((NOW + 30)); dtm=15
 do_devices
 cmp -s "$TMP/ct.state.before-idle" "$DIR/ct.state" || fail "ct.state was erased or changed during an idle/no-client-flow cycle"
-ok "idle cycle preserves the last conntrack byte baseline"
+cmp -s "$TMP/ct.apps.state.before-idle" "$DIR/ct.apps.state" || fail "ct.apps.state was erased or changed during an idle/no-client-flow cycle"
+ok "idle cycle preserves conntrack byte baselines and cached application labels"
 
 mkct 3000 70000 2400 36000 900000
 now=$((NOW + 45)); dtm=15
