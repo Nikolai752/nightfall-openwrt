@@ -99,6 +99,13 @@ out=$(run "$R" --force); echo "$out" | grep -q "Установлена верс�
 out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
 out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
 
+echo "== защита от ошибок UCI defaults ==" 
+grep -Fq 'if sh "$f"; then' "$REPO/install-update.sh" &&
+grep -Fq 'COLLECTOR_DEFAULTS_OK=0' "$REPO/install-update.sh" &&
+grep -Fq '[ "$COLLECTOR_DEFAULTS_OK" = 1 ]' "$REPO/install-update.sh" &&
+grep -Fq 'rm -f "$f"' "$REPO/install-update.sh" &&
+pass "неуспешный UCI defaults сохраняется и Collector не запускается с частичной конфигурацией" || fail "установщик игнорирует ошибку UCI defaults"
+
 echo "== защита от оставшегося процесса Observer при обновлении =="
 grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
 grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
