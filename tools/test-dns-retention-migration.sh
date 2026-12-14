@@ -53,6 +53,23 @@ run_defaults
 grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "a later user-selected 24h value was overwritten"
 grep -qx "user app classification" "$TMP/state/ct.apps.state" || fail "a later custom update unexpectedly cleared app labels"
 
+# A failed state cleanup must not change config or create the marker; the migration
+# can then be retried with a valid /tmp/nightfall directory.
+mkdir -p "$TMP/etc" "$TMP/bad-data"
+printf 'DNS_KEEP_HOURS=24\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
+printf 'not a directory\n' > "$TMP/bad-data"
+if NF_NIGHTFALL_CONF="$TMP/etc/nightfall-monitor.conf" \
+   NF_NIGHTFALL_DEF="$DEFAULTS" \
+   NF_NIGHTFALL_MIGRATION_MARKER="$TMP/etc/migrated-failed" \
+   NF_NIGHTFALL_INIT="$TMP/init/nightfall-collector" \
+   NF_NIGHTFALL_ETC_DIR="$TMP/etc" \
+   NF_NIGHTFALL_DIR="$TMP/bad-data" \
+   sh "$SCRIPT"; then
+  fail "migration succeeded despite an unremovable flow-state path"
+fi
+grep -qx 'DNS_KEEP_HOURS=24' "$TMP/etc/nightfall-monitor.conf" || fail "failed migration changed config before clearing flow state"
+[ ! -e "$TMP/etc/migrated-failed" ] || fail "failed migration wrote completion marker"
+
 # A different existing custom value is never changed by the one-time migration.
 printf 'DNS_KEEP_HOURS=48\nAPPS=1\n' > "$TMP/etc/nightfall-monitor.conf"
 rm -f "$TMP/etc/migrated"
