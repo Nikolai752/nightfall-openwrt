@@ -1,0 +1,68 @@
+name: Nightfall Live Demo
+
+on:
+  pull_request:
+    paths:
+      - 'docs/live-demo/**'
+      - 'luci-theme-nightfall/modules/cascade/base.css.part'
+      - 'luci-theme-nightfall/modules/cascade/overview-glass.css.part'
+      - '.github/workflows/live-demo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - name: Build static demo
+        run: |
+          node --check docs/live-demo/demo.js
+          node docs/live-demo/build.cjs _site
+      - name: Desktop and mobile smoke tests
+        run: |
+          npm install --no-save playwright@1.49.0
+          npx playwright install --with-deps chromium
+          node docs/live-demo/smoke.cjs _site
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: nightfall-live-demo-preview
+          path: |
+            _site/
+            demo-desktop.png
+            demo-mobile.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency:
+      group: nightfall-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - uses: actions/configure-pages@v5
+      - run: node docs/live-demo/build.cjs _site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
