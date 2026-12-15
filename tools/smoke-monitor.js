@@ -474,6 +474,9 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					await storage.locator('summary').click();
 					if (!(await storage.evaluate(el => el.open))) bad(vn + ': подробности хранилища не раскрываются');
 					if (await storage.locator('.nfm-self-disk').count() !== 2) bad(vn + ': отсутствуют плитки файловых систем');
+					if (await storage.locator('.nfm-self-time-tile').count() !== 2) bad(vn + ': отсутствуют плитки времени хранилища');
+					if (!(await storage.locator('.nfm-self-time-tile time').first().getAttribute('datetime'))) bad(vn + ': время последнего учёта не отображается');
+					if (!(await self.locator('.nfm-self-sample time').getAttribute('datetime'))) bad(vn + ': время последнего замера не отображается');
 					const expanded = await storage.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, width: innerWidth }));
 					if (expanded.scroll > expanded.client + 3 || expanded.right > expanded.width + 1) bad(vn + ': раскрытое хранилище выходит за ширину экрана');
 					await storage.locator('summary').click();

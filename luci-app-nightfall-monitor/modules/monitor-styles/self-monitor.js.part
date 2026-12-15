@@ -42,7 +42,7 @@
 .nfm-self-diag-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; }
 .nfm-self-diagnostics b { font-size: 17px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .nfm-self-diag-value .nfm-self-state { white-space: normal; }
-.nfm-self-footer-meta { border-top: 1px solid var(--nfm-border); margin-top: 8px; padding-top: 6px; display: flex; justify-content: space-between; align-items: start; gap: 4px 12px; flex-wrap: wrap; }
+.nfm-self-footer-meta { border-top: 1px solid var(--nfm-border); margin-top: 8px; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .nfm-self-storage { flex: 0 1 auto; min-width: 0; }
 .nfm-self-storage[open] { flex: 1 1 100%; }
 .nfm-self-storage-summary { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; list-style: none; padding: 6px 11px; border: 1px solid var(--nfm-border); border-radius: 7px; background: var(--nfm-card2); }
@@ -55,10 +55,17 @@
 .nfm-self-disk-head b { overflow-wrap: anywhere; }
 .nfm-self-disk-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .nfm-self-disk .nfm-bar { height: 5px; background: var(--nfm-border); }
-.nfm-self-storage-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-.nfm-self-storage-meta > div { display: grid; gap: 3px; }
-.nfm-self-storage-meta small { color: var(--nfm-dim); font-size: 11px; }
-.nfm-self-storage-meta b { font-size: 12px; }
+.nfm-self-storage-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.nfm-self-time-tile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 11px; border: 1px solid var(--nfm-border); border-radius: 8px; background: var(--nfm-card2); }
+.nfm-self-time-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; color: var(--c, var(--nfm-accent)); background: color-mix(in srgb, currentColor 12%, transparent); }
+.nfm-self-time-icon svg { width: 17px; height: 17px; }
+.nfm-self-time-copy { display: grid; gap: 2px; min-width: 0; }
+.nfm-self-time-copy small { color: var(--nfm-dim); font-size: 11px; line-height: 1.3; }
+.nfm-self-time-copy time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nfm-self-sample { margin-inline-start: auto; padding: 4px 9px; background: transparent; }
+.nfm-self-sample .nfm-self-time-icon { width: 26px; height: 26px; }
+.nfm-self-sample.is-stale .nfm-self-time-icon { color: var(--nfm-dim); }
+.nfm-self-sample .nfm-self-time-copy time { font-size: 12px; }
 @media (max-width: 860px) {
   .nfm-self-content { grid-template-columns: minmax(0, 1fr); }
   .nfm-self-chart-card .nfm-chart { flex: none; grid-template-rows: var(--h) auto; }
@@ -88,6 +95,11 @@
   .nfm-self-summary > .nfm-self-state { order: 3; flex-basis: 100%; }
   .nfm-self-disk-grid { grid-template-columns: minmax(0, 1fr); }
   .nfm-self-storage-meta { gap: 6px; }
+  .nfm-self-time-tile { padding: 7px; gap: 6px; }
+  .nfm-self-time-icon { width: 26px; height: 26px; }
+  .nfm-self-time-copy time { font-size: 12px; }
+  .nfm-self-sample { margin-inline-start: 0; }
+  .nfm-self-storage[open] + .nfm-self-sample { margin-inline-start: auto; }
 }
-@media (max-width: 340px) { .nfm-self-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 340px) { .nfm-self-grid, .nfm-self-storage-meta { grid-template-columns: minmax(0, 1fr); } }
 

@@ -5890,3 +5890,9 @@ msgstr "上次保存"
 
 msgid "Успешно"
 msgstr "成功"
+
+msgid "Последний замер"
+msgstr "上次采样"
+
+msgid "Нет свежих данных"
+msgstr "无最新数据"

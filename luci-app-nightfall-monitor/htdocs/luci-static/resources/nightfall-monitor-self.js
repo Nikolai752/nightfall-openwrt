@@ -59,7 +59,8 @@ return baseclass.extend({
 		const selfCPU = ring('c-cpu'), selfRAM = ring('c-mem');
 		const selfRamValue = E('b', {}, '–'), selfCount = E('b', {}, '–'), selfActive = E('div', { class: 'nfm-s' }, '–');
 		const selfHealth = E('span', { class: 'nfm-self-state muted' }, '–');
-		const selfStatus = E('div', { class: 'nfm-note-s', role: 'status' });
+		const selfStatus = E('time', {}, '–');
+		const selfAccountTime = E('time', {}, '–'), selfSaveTime = E('time', {}, '–');
 		const selfRows = E('tbody'), selfStorage = E('div', { class: 'nfm-self-storage-body' });
 		const selfArchive = E('b', {}, '–'), selfStorageState = E('div', { class: 'nfm-self-state muted' }, '–');
 		const selfDns = E('b', {}, '–'), selfStep = E('b', {}, '–'), selfTiming = E('b', {}, '–');
@@ -76,13 +77,34 @@ return baseclass.extend({
 			{ key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf1.format(v) + '%', gaps: true },
 			{ key: 'mem', cls: 'c-mem', axis: 'right', label: _('Память'), fmt: v => nf1.format(v) + ' MiB', gaps: true }
 		], fmtLeft: v => nf1.format(v) + '%', fmtRight: v => nf1.format(v) + ' MiB' });
+		const timeTile = (label, value, path, color) => E('div', { class: 'nfm-self-time-tile ' + color }, [
+			E('span', { class: 'nfm-self-time-icon' }, glyph(path)),
+			E('div', { class: 'nfm-self-time-copy' }, [ E('small', {}, label), value ])
+		]);
+		const setTime = (node, ts) => {
+			if (Number.isFinite(ts) && ts > 0) {
+				const date = new Date(ts * 1000);
+				if (Number.isFinite(date.getTime())) {
+					node.textContent = fmtTs(ts);
+					node.setAttribute('datetime', date.toISOString());
+					return;
+				}
+			}
+			node.textContent = '–';
+			node.removeAttribute('datetime');
+		};
+		const storageTimes = E('div', { class: 'nfm-self-storage-meta' }, [
+			timeTile(selfText('Последний этап учёта', 'Last accounting phase'), selfAccountTime, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-down'),
+			timeTile(selfText('Последнее сохранение', 'Last save'), selfSaveTime, 'M5 3h12l4 4v14H3V3zM7 3v7h10V3M7 21v-7h10v7', 'c-flash')
+		]);
+		const sampleTile = timeTile(selfText('Последний замер', 'Last sample'), selfStatus, 'M3 12h4l3-7 4 14 3-7h4', 'c-mem');
+		sampleTile.classList.add('nfm-self-sample');
 		const storageDetails = E('details', { class: 'nfm-self-storage' }, [
 			E('summary', { class: 'nfm-self-storage-summary' }, [
 				glyph('M4 13h16M6 4h12l3 9v6H3v-6zM7 16h1M16 16h1'),
 				toggleLabel(selfText('Подробнее о хранилище', 'Storage details'), selfText('Скрыть подробности', 'Hide details'))
-			]), selfStorage
+			]), selfStorage, storageTimes
 		]);
-		const diagnostic = (label, val) => E('div', {}, [ E('small', {}, label), val ]);
 		const diagnosticTile = (label, val, path, color, result) => E('div', { class: 'nfm-self-diag-tile ' + color }, [
 			E('span', { class: 'nfm-self-diag-icon' }, glyph(path)),
 			E('div', { class: 'nfm-self-diag-copy' }, [
@@ -113,7 +135,7 @@ return baseclass.extend({
 					diagnosticTile(selfText('Интервал Collector', 'Collector interval'), selfStep, 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2', 'c-mem'),
 					diagnosticTile(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-flash', selfTimingResult)
 				]),
-				E('div', { class: 'nfm-self-footer-meta' }, [ storageDetails, selfStatus ])
+				E('div', { class: 'nfm-self-footer-meta' }, [ storageDetails, sampleTile ])
 			])
 		]);
 		try { selfDetails.open = window.localStorage.getItem('nfm_self_open') !== '0'; } catch (e) {}
@@ -132,9 +154,12 @@ return baseclass.extend({
 			selfCPU.set(fresh ? x.cpu : 0, fresh ? num(x.cpu) : '–');
 			const memPct = fresh && d.mem.total > 0 ? 100 * x.rss / d.mem.total : null;
 			selfRAM.set(memPct || 0, num(memPct));
-			selfStatus.textContent = !fresh ? selfText('Нет свежих данных мониторинга Nightfall', 'No recent Nightfall monitoring data') : selfText('Последний замер: ', 'Last sample: ') + fmtTs(x.sampled);
+			setTime(selfStatus, fresh ? x.sampled : null);
+			sampleTile.classList.toggle('is-stale', !fresh);
+			if (!fresh) selfStatus.textContent = selfText('Нет свежих данных', 'No recent data');
 			if (!fresh) {
 				selfRows.replaceChildren(); selfStorage.replaceChildren();
+				setTime(selfAccountTime, null); setTime(selfSaveTime, null);
 				selfActive.textContent = selfArchive.textContent = selfDns.textContent = selfStep.textContent = selfTiming.textContent = '–';
 				selfTiming.removeAttribute('title');
 				selfTimingResult.removeAttribute('title');
@@ -196,11 +221,9 @@ return baseclass.extend({
 				selfArchive.textContent = meta.persistState === 1 && meta.persistKb != null ? fmtMB(meta.persistKb) : '–';
 				setState(selfStorageState, storageState[0], storageState[1]);
 				selfStorage.replaceChildren(
-					E('div', { class: 'nfm-self-disk-grid' }, [ disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist) ]),
-					E('div', { class: 'nfm-self-storage-meta' }, [
-						diagnostic(selfText('Последний этап учёта', 'Last accounting phase'), E('b', {}, Array.isArray(tm) && tm[0] > 0 ? fmtTs(tm[0]) : '–')),
-						diagnostic(selfText('Последнее сохранение', 'Last save'), E('b', {}, meta.persistState === 1 && meta.persistLast > 0 ? fmtTs(meta.persistLast) : '–'))
-					]));
+					E('div', { class: 'nfm-self-disk-grid' }, [ disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist) ]));
+				setTime(selfAccountTime, hasTiming ? tm[0] : null);
+				setTime(selfSaveTime, meta.persistState === 1 ? meta.persistLast : null);
 			}
 			if (selfDetails.open) {
 				const end = now, keep = m.times.map((t, i) => t >= end - WINDOW ? i : -1).filter(i => i >= 0);
