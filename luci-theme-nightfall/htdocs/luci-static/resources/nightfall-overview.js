@@ -41,6 +41,7 @@ const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [
 const callUci = rpc.declare({ object: 'uci', method: 'get', params: [ 'config' ], expect: { values: {} } });
 const callReboot = rpc.declare({ object: 'system', method: 'reboot' });
 const callBoard = rpc.declare({ object: 'system', method: 'board' });
+const callNightfallService = rpc.declare({ object: 'service', method: 'list', params: [ 'name' ] });
 
 function tr(s) { var t = window._; return t ? t(s) : s; }
 const FAN_LABEL = /^en/i.test(document.documentElement.lang || '') ? 'Fan' : tr('Кулер');
@@ -1887,9 +1888,44 @@ function sumApps(data, days, ip) {
 }
 
 function appsCard() {
+	const health = E('div', { class: 'nf-app-health', 'aria-live': 'polite' });
 	const body = E('div', { class: 'nf-apps-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
-	const el = xcard('nf-apps', tr('Трафик по приложениям'), body);
-	let names = null, timer = null, data = null, period = 'day', dev = '', busy = false, showOther = false;
+	const el = xcard('nf-apps', tr('Трафик по приложениям'), E('div', {}, [ health, body ]));
+	let names = null, timer = null, data = null, serviceInfo = null, period = 'day', dev = '', busy = false, showOther = false;
+
+	function commandInstance(instances, command) {
+		return Object.values(instances || {}).find(instance =>
+			instance && Array.isArray(instance.command) && instance.command.some(arg => String(arg).includes(command))) || null;
+	}
+
+	function renderHealth() {
+		const root = serviceInfo && serviceInfo['nightfall-collector'] ? serviceInfo['nightfall-collector'] : serviceInfo;
+		const instances = root && root.instances && typeof root.instances === 'object' ? root.instances : {};
+		const collector = commandInstance(instances, '/usr/libexec/nightfall-collector') || instances.instance1 || null;
+		const observer = commandInstance(instances, '/usr/sbin/nightfall-dns-observer') || instances['dns-observer'] || null;
+		const collectorRunning = !!(collector && collector.running);
+		const appsEnabled = !!(data && data.enabled && !data.lite);
+		// apps.day is reset at the router's day boundary; apps.hist is deliberately
+		// excluded so yesterday's traffic can never make today's health indicator green.
+		const todayRoutes = (data && Array.isArray(data.day) ? data.day : []).filter(row =>
+			row && row.length >= 5 && [ 'VPN', 'Direct', 'Unknown' ].includes(row[2]) &&
+			Number.isFinite(Number(row[3])) && Number.isFinite(Number(row[4])) &&
+			Number(row[3]) + Number(row[4]) > 0);
+		const knownRouteObserved = todayRoutes.some(row => (row[2] === 'VPN' || row[2] === 'Direct') &&
+			Number(row[3]) + Number(row[4]) > 0);
+		const unknownOnlyObserved = todayRoutes.some(row => row[2] === 'Unknown') && !knownRouteObserved;
+		const observerUnsupported = !!(data && data.observer_supported != null && Number(data.observer_supported) === 0);
+		const items = [
+			{ name: 'DNS Observer', state: !serviceInfo ? tr('нет данных') : !appsEnabled ? tr('выключен') : observerUnsupported ? tr('недоступен на этой архитектуре') : observer ? (observer.running ? tr('работает') : tr('не запущен')) : tr('не запущен'), tone: !serviceInfo || !appsEnabled || observerUnsupported ? 'off' : observer && observer.running ? 'run' : 'bad' },
+			{ name: 'Collector', state: !serviceInfo ? tr('нет данных') : collectorRunning ? tr('работает') : tr('не запущен'), tone: !serviceInfo ? 'off' : collectorRunning ? 'run' : 'bad' },
+			{ name: 'VPN / Direct', state: !data ? tr('нет данных') : !appsEnabled ? tr('учёт выключен') : !collectorRunning ? tr('Collector не запущен') : knownRouteObserved ? tr('учёт активен сегодня') : unknownOnlyObserved ? tr('маршрут не определён') : tr('ожидает трафик'), tone: !serviceInfo || !data || !appsEnabled ? 'off' : !collectorRunning ? 'bad' : knownRouteObserved ? 'run' : 'wait' }
+		];
+		health.replaceChildren(...items.map(item => E('div', { class: 'nf-app-health-item ' + item.tone }, [
+			E('i', { class: 'nf-app-health-dot', 'aria-hidden': 'true' }),
+			E('b', {}, tr(item.name)),
+			E('span', {}, item.state)
+		])));
+	}
 
 	const run = cmd => fs.exec(APPSBIN, [ cmd ]).then(r => { try { return JSON.parse(r.stdout); } catch (e) { return null; } });
 
@@ -2027,12 +2063,18 @@ function appsCard() {
 
 	function load() {
 		if (idle(el) || busy || EDITING) return;
-		Promise.all([ fs.exec_direct(HIST, [ 'apps' ], 'json'), names ? null : L.resolveDefault(callHints(), {}) ]).then(r => {
+		Promise.all([
+			fs.exec_direct(HIST, [ 'apps' ], 'json').catch(() => null),
+			names ? null : L.resolveDefault(callHints(), {}),
+			L.resolveDefault(callNightfallService('nightfall-collector'), null)
+		]).then(r => {
 			if (r[1]) names = r[1];
 			data = r[0] && typeof r[0] === 'object' && !Array.isArray(r[0]) &&
 				typeof r[0].enabled !== 'undefined' ? r[0] : null;
+			serviceInfo = r[2];
+			renderHealth();
 			render();
-		}).catch(() => { data = null; render(); });
+		}).catch(() => { data = null; serviceInfo = null; renderHealth(); render(); });
 	}
 
 	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 15000); } };

@@ -32,14 +32,23 @@ fs.writeFileSync(path.join(dir, 'apps.hist'), [
   '20261209|192.168.1.214|History TX|Direct|2541146251|5769244553'
 ].join('\n') + '\n');
 const conf = path.join(dir, 'monitor.conf');
-fs.writeFileSync(conf, 'APPS=1\n');
+fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');
+
+const runHistoryApps = arch => JSON.parse(execFileSync('sh', [history, 'apps'], {
+  encoding: 'utf8',
+  env: { ...process.env, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
+}));
 
 try {
-  const output = execFileSync('sh', [history, 'apps'], {
-    encoding: 'utf8',
-    env: { ...process.env, NF_DIR: dir, NF_IP: ip, NF_CONF: conf }
-  });
-  const result = JSON.parse(output);
+  const result = runHistoryApps('x86_64');
+  const armResult = runHistoryApps('aarch64');
+  assert.strictEqual(result.observer_supported, 0, 'non-AArch64 targets must report Observer as unsupported');
+  assert.strictEqual(armResult.observer_supported, 1, 'AArch64 targets must report Observer as supported');
+  assert.strictEqual(result.lite, 0, 'Lite state must be present in apps JSON');
+  fs.writeFileSync(conf, 'APPS=1\nLITE=1\n');
+  const liteResult = runHistoryApps('aarch64');
+  assert.strictEqual(liteResult.lite, 1, 'Lite state must reflect the configured value');
+  fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');
   assert.strictEqual(result.day.length, 3, 'all daily app rows must be serialized');
   assert.strictEqual(result.hist.length, 2, 'all historical app rows must be serialized');
   const daily = Object.fromEntries(result.day.map(row => [row[1], row]));
@@ -53,7 +62,7 @@ try {
   assert.strictEqual(result.hist[1][5], 5769244553, 'historical TX above 2 GiB must remain exact');
   assert.strictEqual(result.day[0][0], '192.168.1.110', 'daily row schema/IP must remain unchanged');
   assert.strictEqual(result.hist[0][3], 'VPN', 'historical route must remain unchanged');
-  console.log('OK: apps day/history JSON preserves RX/TX counters above signed 32-bit range.');
+  console.log('OK: apps JSON preserves large counters, Lite state and Observer architecture capability.');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

@@ -1,0 +1,24 @@
+# Nightfall · Документация / Documentation / 文档
+
+| Раздел · Topic · 主题 | Русский | English | 简体中文 |
+| --- | --- | --- | --- |
+| Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
+| Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |
+| Монитор · Monitor · 监控 | [Трафик, VPN и IPv6](traffic-accounting.md) | [Traffic, VPN and IPv6](traffic-accounting.en.md) | [流量、VPN 和 IPv6](traffic-accounting.zh-CN.md) |
+| Публикация · Publishing · 发布 | [Выпуск релиза](release-process.md) | [Release process](release-process.en.md) | [发布流程](release-process.zh-CN.md) |
+| Backup | [Резервные копии](backup-restore.md) | [Backups and restore](backup-restore.en.md) | [备份与恢复](backup-restore.zh-CN.md) |
+| Fan | [Мониторинг вентилятора](fan-monitoring.md) | [Fan monitoring](fan-monitoring.en.md) | [风扇监控](fan-monitoring.zh-CN.md) |
+| Telegram | [Telegram, VPN и Steer](TELEGRAM-VPN-COMPATIBILITY.md) | [Telegram, VPN and Steer](TELEGRAM-VPN-COMPATIBILITY.en.md) | [Telegram、VPN 与 Steer](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md) |
+| DNS Observer | [DNS Observer и Device Map](dns-observer.ru.md) | [DNS Observer and Device Map](dns-observer.md) | [DNS Observer 和设备映射](dns-observer.zh-CN.md) |
+
+[История изменений · Changelog · 更新日志](../CHANGELOG.md)
+
+[Участие · Contributing · 参与贡献](../CONTRIBUTING.md) · [Безопасность · Security · 安全](../SECURITY.md) · [Apache-2.0](../LICENSE) · [NOTICE](../NOTICE)
+
+## Перед обращением за помощью · Before reporting a problem · 反馈问题之前
+
+Укажите модель роутера, версии OpenWrt и Nightfall, способ подключения и действия для воспроизведения. Скройте IP, MAC, домены и токены. Не прикладывайте архив настроек или полные DNS-карты.
+
+Include the router model, OpenWrt and Nightfall versions, connection type and steps to reproduce. Redact IPs, MACs, domains and tokens. Keep backup archives and full DNS maps private.
+
+请提供路由器型号、OpenWrt 和 Nightfall 版本、连接方式及复现步骤。请隐藏 IP、MAC、域名和令牌，不要上传设置备份或完整的 DNS 映射表。

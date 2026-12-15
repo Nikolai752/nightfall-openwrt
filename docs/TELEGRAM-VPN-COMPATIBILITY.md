@@ -1,5 +1,7 @@
 # Совместимость VPN-выходов и Telegram API
 
+[Русский](TELEGRAM-VPN-COMPATIBILITY.md) · [English](TELEGRAM-VPN-COMPATIBILITY.en.md) · [简体中文](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)
+
 ## Что показывает список выходов
 
 Nightfall обнаруживает выходы по фактическому состоянию Steer и OpenWrt. Для Steer используются опубликованные `id`, `device`, `table`, `mark` и readiness из `steer status`; для самостоятельных VPN-интерфейсов — доступные tunnel/point-to-point интерфейсы. Имена и типы протоколов не зашиты в список: это позволяет работать с версиями Steer 2.1.4 и новее и новыми типами выходов без отдельной ветки для каждого протокола.

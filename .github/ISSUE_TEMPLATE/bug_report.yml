@@ -1,0 +1,41 @@
+name: Ошибка / Bug / 缺陷
+description: Сообщить о сбое Nightfall · Report a bug · 报告问题
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Публично / Public / 公开** — не прикладывайте токены, адреса, полные журналы или резервные копии.
+        Remove secrets and personal data. 请隐藏密钥和个人信息。
+        [Уязвимости · Security reports · 安全报告](https://github.com/Nikolai752/nightfall-openwrt/security/policy)
+  - type: input
+    id: versions
+    attributes:
+      label: Nightfall / OpenWrt / LuCI
+      description: Версии и способ установки · Versions and installation method · 版本及安装方式
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Модель и архитектура / Model and architecture / 型号和架构
+      placeholder: Cudy WR3000U v1, aarch64
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Шаги / Steps to reproduce / 复现步骤
+      description: Для трафика укажите режим Lite, репитер и VPN · For traffic issues include Lite mode, repeater and VPN · 流量问题请注明精简模式、中继器和 VPN
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Что ожидали и что произошло / Expected and actual results / 预期和实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Обезличенный пример / Sanitized example / 脱敏示例
+      description: Только относящиеся к проблеме строки · Relevant lines only · 仅提供相关片段

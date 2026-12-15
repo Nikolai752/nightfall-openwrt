@@ -99,15 +99,45 @@ out=$(run "$R" --force); echo "$out" | grep -q "Установлена верс�
 out=$(run "$R" --check); echo "$out" | grep -q "Обновление не требуется" && pass "--check при актуальной версии" || fail "--check: $out"
 out=$(run "$T/r3b" --check); echo "$out" | grep -q "Доступно обновление" && pass "--check при чистой системе" || fail "--check (чисто): $out"
 
+# Execute the actual post-install block against an isolated init script.
+sandbox="$T/defaults"
+mkdir -p "$sandbox/etc/uci-defaults" "$sandbox/etc/init.d"
+printf '#!/bin/sh\necho "$1" >> "$LOG"\n[ "$FAIL" != 1 ]\n' > "$sandbox/etc/init.d/nightfall-collector"
+chmod +x "$sandbox/etc/init.d/nightfall-collector"
+{
+  echo 'say() { :; }; die() { exit 1; }; ACTIVATE=0'
+  sed -n '/^[[:space:]]*COLLECTOR_DEFAULTS_OK=1$/,/^fi$/p' "$REPO/install-update.sh" |
+    sed -e '$d' -e "s|/etc/|$sandbox/etc/|g" -e '/luci-indexcache/d' -e '/init.d\/rpcd/d'
+} > "$sandbox/run"
+for failure in 0 1; do
+  file="$sandbox/etc/uci-defaults/40_nightfall-collector"
+  printf '#!/bin/sh\n"%s/etc/init.d/nightfall-collector" restart\n' "$sandbox" > "$file"
+  : > "$sandbox/log"
+  LOG="$sandbox/log" FAIL=$failure sh "$sandbox/run"
+  result=$?
+  [ "$result" = "$failure" ] && [ "$(cat "$sandbox/log")" = restart ] || fail "Collector restart count/status ($failure)"
+  if [ "$failure" = 1 ]; then [ -f "$file" ] || fail "failed defaults lost"; else [ ! -e "$file" ] || fail "successful defaults retained"; fi
+done
+
+echo "== защита от ошибок UCI defaults =="
+grep -Fq 'if sh "$f"; then' "$REPO/install-update.sh" &&
+grep -Fq 'COLLECTOR_DEFAULTS_OK=0' "$REPO/install-update.sh" &&
+grep -Fq '[ "$COLLECTOR_DEFAULTS_OK" = 1 ]' "$REPO/install-update.sh" &&
+grep -Fq 'rm -f "$f"' "$REPO/install-update.sh" &&
+pass "неуспешный UCI defaults сохраняется и Collector не запускается с частичной конфигурацией" || fail "установщик игнорирует ошибку UCI defaults"
+
 echo "== защита от оставшегося процесса Observer при обновлении =="
 grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
 grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-grep -Fq "ubus call network.interface.lan status" "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'netdev_exists "$live_l3"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'uci -q get network.lan.device' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-grep -Fq '[ -d "/sys/class/net/$lan_device" ]' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'uci -q get network.lan.ifname' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'lan_capture_target "$candidate"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param respawn 3600 5 5' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
-pass "Observer запускается отдельным именованным procd instance с respawn" || fail "не найдена ожидаемая регистрация Observer в procd"
+grep -Fq 'procd_add_reload_interface_trigger "lan"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+grep -Fq 'LAN_RESOLVE_ERROR=' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
+pass "Observer запускается отдельным procd instance с respawn, проверенным LAN resolver и reload trigger" || fail "не найдена ожидаемая регистрация или проверка LAN resolver Observer"
 
 echo "== обновление без возможности создать rollback-копию =="
 R=$T/r10; run "$R" --version v1.0.0 >/dev/null
@@ -173,6 +203,10 @@ echo "== удаление: настоящий архив релиза =="
 rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
+for notice in LICENSE NOTICE LICENSES/musl-COPYRIGHT; do
+  tar -xOf "$ARCH" "./usr/share/nightfall/licenses/${notice##*/}" > "$T/notice" || fail "missing $notice"
+  cmp "$notice" "$T/notice" || fail "archive differs from $notice"
+done
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод темы zh_Hans"
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора zh_Hans"
 tar -xOf "$ARCH" ./etc/uci-defaults/41_luci-i18n-nightfall-zh-cn >/dev/null || fail "в реальном архиве отсутствует регистрация zh_cn"

@@ -23,7 +23,7 @@ CT=${NF_CT:-$PROC/net/nf_conntrack}
 TEMP_WARN=80; TEMP_CRIT=90; MEM_MIN_PCT=10; FLASH_MAX_PCT=90; CT_MAX_PCT=80
 CPU_MAX_PCT=90; CPU_MINUTES=3
 PING_TARGET=1.1.1.1; PING_TARGET2=77.88.8.8
-PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
+PERSIST_DIR=; PERSIST_HOURS=6; HIST_DAYS=30; DNS_KEEP_HOURS=6; PERSIST_ANY=0; JOURNAL=1; WIFI_HIST=1; SPEED_HOURS=0; APPS=0; NEWDEV=1; TG=0; TG_ALERTS=1; TG_PROBE=1; TG_REPORT=
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
 NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
@@ -41,20 +41,26 @@ RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
 JOURNAL_FILE=${NF_JOURNAL:-/etc/nightfall-journal.log}
 [ -r "$CONF" ] && . "$CONF"
+case "$DNS_KEEP_HOURS" in ''|*[!0-9]*) DNS_KEEP_HOURS=6 ;; esac
+# Strip leading zeroes before arithmetic: ash otherwise treats values as octal (008 errors, 010 means eight).
+while [ "${DNS_KEEP_HOURS#0}" != "$DNS_KEEP_HOURS" ]; do DNS_KEEP_HOURS=${DNS_KEEP_HOURS#0}; done
+[ -n "$DNS_KEEP_HOURS" ] || DNS_KEEP_HOURS=0
+[ "$DNS_KEEP_HOURS" -ge 6 ] || DNS_KEEP_HOURS=6
+[ "$DNS_KEEP_HOURS" -le 168 ] || DNS_KEEP_HOURS=168
+export NF_DNS_KEEP=$((DNS_KEEP_HOURS * 3600))
 # режим работы: LITE=1 для слабых роутеров (шаг 60 с вместо 15, без учёта по приложениям и истории Wi-Fi); по умолчанию «мощный»
 MODE=full
 if [ "$LITE" = 1 ]; then MODE=lite; [ -n "$NF_STEP" ] || STEP=60; WIFI_HIST=0; APPS=0; fi
 
 mkdir -p "$DIR" || exit 1
+LIFECYCLE=${NF_LIFECYCLE:-/usr/libexec/nightfall-collector-lifecycle}
+[ -r "$LIFECYCLE" ] || { logger -t nightfall-collector "Не найден модуль управления остановкой Collector: $LIFECYCLE"; exit 1; }
+. "$LIFECYCLE"
 
-# одна копия: если уже работает другой сборщик (например, оставшийся от прошлой версии), останавливаем его
-for p in /proc/[0-9]*; do
-	pid=${p#/proc/}
-	[ "$pid" = "$$" ] && continue
-	cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-	case "$cmd" in "/bin/sh $0 "*|"sh $0 "*) kill "$pid" 2>/dev/null ;; esac
-done
-echo $$ > "$DIR/pid"
+collector_lock || { logger -t nightfall-collector "Collector busy or lock unavailable"; exit 1; }
+
+# Do not kill another collector here: procd must finish its graceful stop first.
+printf '%s\n' "$$" > "$DIR/pid.tmp.$$" && mv "$DIR/pid.tmp.$$" "$DIR/pid" || exit 1
 AGG=${NF_AGG:-$((300 / STEP))}  # сколько шагов в 5 минутах
 [ "$AGG" -ge 1 ] || AGG=1
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
@@ -268,6 +274,8 @@ archive_devday() {   # итоги устройств за закончившие
 }
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
+	local ledger limit
+	[ "$APPS" = 1 ] || rm -f "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
 	# intentionally not used: a repeater may proxy the MAC of several downstream clients.
@@ -279,7 +287,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 		if [ -x "$DEVICE_MAP_BIN" ] && (
 			umask 077
 			: > "$DEVICE_MAP.tmp"
-			NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
+			NF_V6_PAIRS="${DNS_OBSERVER_MAP:-$DIR/dns-observer.map}.v6" NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
 		); then
 			chmod 600 "$DEVICE_MAP.tmp"
 			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
@@ -290,6 +298,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 			fi
 		fi
 	fi
+	identity_done=$(date +%s)
 	today=$(date +%Y%m%d)
 	if [ "$today" -gt 20240101 ] 2>/dev/null; then
 		old=$(cat "$DIR/day.date" 2>/dev/null)
@@ -320,7 +329,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# Версия 3: пересобираем суточные итоги после перехода от эвристики private-IP к реальным LAN-подсетям.
 	# Старые итоги могли включать WAN/VPN-адреса и не могут быть достоверно исправлены задним числом.
 	if [ "$(cat "$DIR/acct.v" 2>/dev/null)" != 3 ]; then
-		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state"
+		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state" "$DIR/ct.recent"
 		echo 3 > "$DIR/acct.v"
 	fi
 	# Строим список реальных клиентских IPv4-подсетей по connected routes основной таблицы.
@@ -408,11 +417,15 @@ done
 else
 	: > "$DIR/vpn.routes"; : > "$DIR/vpn.meta"
 fi
-first=0; [ -s "$DIR/ct.state" ] || first=1
-	rm -f "$DIR/ct.state.new"
-	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new"; else rm -f "$DIR/ct.apps.state.new"; fi
+routes_done=$(date +%s)
+first=0; [ -f "$DIR/ct.state" ] || first=1
+	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
+	# A successful empty sample is a valid baseline, unlike a failed read.
+	: > "$DIR/ct.state.new" || return 1
+	: > "$DIR/ct.recent.tmp" || return 1
+	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
-	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
+	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
 		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
@@ -433,8 +446,18 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	BEGIN {
 		while ((getline l < netf) > 0) if (l != "") nets[++nn] = l; close(netf)
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
-		while ((getline l < statef) > 0) { split(l, a, " "); po[a[1]] = a[2]; pr[a[1]] = a[3]; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
+		while ((getline l < statef) > 0) { split(l, a, " "); seen[a[1]] = (a[5] ? a[5]+0 : ts); prev_id[a[1]] = a[6]; po[a[1]] = a[2]+0; pr[a[1]] = a[3]+0; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
 		close(statef)
+		# A partial dump can omit a connection, including offloaded rows without
+		# byte counters. Never publish missing tuples as live, or extend their age.
+		if (!first) while ((getline l < recent) > 0) {
+			split(l, parts, "\t")
+			if (split(parts[1], a, " ") != 6 || (a[1] in po) || a[5]+0 > ts || ts-a[5] > 120) continue
+			k = a[1]; gap[k] = 1; seen[k] = a[5]+0; prev_id[k] = a[6]
+			po[k] = a[2]+0; pr[k] = a[3]+0; pc[k] = a[4]
+			if (apps == 1 && parts[2] != "") flowapp[k] = parts[2]
+		}
+		close(recent)
 		if (apps == 1 && first == 0) {
 			while ((getline l < flowstatef) > 0) { n = split(l, a, "\t"); if (n >= 2 && a[1] != "") flowapp[a[1]] = a[2] }
 			close(flowstatef)
@@ -448,7 +471,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		if (apps == 1) {
 			while ((getline l < devidf) > 0) { split(l, a, "|"); ip = normip(a[1]); mac = toupper(a[2]); if (ip != "" && mac != "") devmac[ip] = mac }
 			close(devidf)
-			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - 21600) mapadd(a[1], a[2], "") }
+			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
 			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
 			mapfinish()
@@ -465,7 +488,7 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		while ((getline l < f) > 0) {
 			if (l ~ /^#/ || l == "") continue
 			n = split(l, a, "|"); if (n < 3) continue
-			m = split(a[3], p, " "); for (i = 1; i <= m; i++) { npf++; pf[npf] = p[i]; pfa[npf] = a[1] }
+			m = split(a[3], p, " "); for (i = 1; i <= m; i++) { npf++; pf[npf] = tolower(p[i]); pfa[npf] = a[1] }
 		}
 		close(f)
 	}
@@ -548,19 +571,20 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip, client, key, i) {
+	function appof(ip, client, key, i, raw) {
+		raw = ip
 		ip = normip(ip)
 		if (ip == "") return "Прочее · Нет DNS-имени"
 		key = devicekey(client) SUBSEP ip
 		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
-		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1) return pfa[i]
+		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
 		# No recent DNS answer was observed for this destination. This does not prove
 		# DoH/DoT: it can also be direct-IP traffic, external DNS, cache/TTL expiry or missing logs.
 		return "Прочее · Нет DNS-имени"
 	}
 	{
-		src = ""; dst = ""; sp = ""; dp = ""; mark = ""; nb = 0; ob = 0; rb = 0
+		src = ""; dst = ""; sp = ""; dp = ""; mark = ""; cid = "-"; nb = 0; ob = 0; rb = 0
 		for (i = 4; i <= NF; i++) {
 			f = $i
 			if (src == "" && substr(f, 1, 4) == "src=") src = substr(f, 5)
@@ -568,7 +592,8 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 			else if (sp == "" && substr(f, 1, 6) == "sport=") sp = substr(f, 7)
 			else if (dp == "" && substr(f, 1, 6) == "dport=") dp = substr(f, 7)
 			else if (substr(f, 1, 5) == "mark=") mark = substr(f, 6)
-			else if (substr(f, 1, 6) == "bytes=") { nb++; if (nb == 1) ob = substr(f, 7) + 0; else if (nb == 2) rb = substr(f, 7) + 0 }
+			else if (f ~ /^id=[0-9]+$/) cid = f
+			else if (f ~ /^bytes=[0-9]+$/) { nb++; if (nb == 1) ob = substr(f, 7) + 0; else if (nb == 2) rb = substr(f, 7) + 0 }
 		}
 		if (nb < 2 || src == "" || dst == "") next
 		if (!islan(src) || isrouter(src)) next                 # источник должен принадлежать реальной LAN/VLAN-подсети
@@ -576,8 +601,8 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 		key = $1 "|" $3 "|" src ">" dst ":" sp ">" dp
 		# одинаковые «адрес:порт» бывают у нескольких записей (старая в TIME_WAIT и новая): складываем их счётчики,
 		# иначе одна запись «уменьшалась» и каждый цикл засчитывалась заново целиком (завышение в сотни раз)
-		if (key in so) { so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
-		so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
+		if (key in so) { cur_id[key] = "-"; so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
+		cur_id[key] = cid; so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
 	}
 	function appforflow(flow, ip, client, fresh, current) {
 		current = appof(ip, client)
@@ -588,9 +613,11 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	}
 	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
-		printf "%s %.0f %.0f %s\n", key, ob, rb, sroute[key] > newf
-		if (key in po) route = route_delta(pc[key], route)
-		fresh = (key in po && (ob < po[key] || rb < pr[key])) ? 1 : 0
+		printf "%s %.0f %.0f %s %.0f %s\n", key, ob, rb, route, ts, cur_id[key] > newf
+		if ((key in po) && prev_id[key] ~ /^id=/ && cur_id[key] != "-" && prev_id[key] != cur_id[key]) delete po[key]
+		if ((key in po) && (key in gap) && (ob < po[key] || rb < pr[key])) delete po[key]
+		fresh = (!(key in po) || (ob < po[key] || rb < pr[key])) ? 1 : 0
+		if (!fresh) route = route_delta(pc[key], route)
 		app = ""
 		if (apps == 1) {
 			app = appforflow(key, tolower(dst), src, fresh)
@@ -616,39 +643,75 @@ first=0; [ -s "$DIR/ct.state" ] || first=1
 	END {
 		cap = (dt > 0 ? dt : 10) * 250000000
 		for (k in so) account(k)
+		# A completely empty table is an explicit retirement of all flows.
+		if (NR > 0) for (k in po) {
+			if ((k in so) || seen[k] > ts || ts-seen[k] > 120) continue
+			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : "") > pending
+		}
 		print ts > ratef
 		for (ip in cd) {
 			if (cd[ip] + cu[ip] <= 0) continue
 			printf "%s %.0f %.0f\n", ip, cd[ip] / dt, cu[ip] / dt > ratef
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 		}
-		for (ip in dd) printf "%s %.0f %.0f %.0f\n", ip, dd[ip], du[ip], dd[ip] + du[ip] > tmpf
-		if (apps == 1 && !first) { for (k in adl) printf "%s|%.0f|%.0f\n", k, adl[k], aul[k] > appn }
-		if (apps == 1) { for (k in aipd) printf "%s|%.0f|%.0f\n", k, aipd[k], aipu[k] > ipn }
+		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
+		if (apps == 1 && !first) { for (k in adl) printf "%.0f %s|%.0f|%.0f\n", adl[k]+aul[k], k, adl[k], aul[k] > appn }
+		if (apps == 1) { for (k in aipd) printf "%.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
 		}
-	}' "$CT"
+	}' "$CT" || {
+		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
+		return 1
+	}
 	if [ "$first" = 0 ]; then
 		{ echo "$now"; [ -f "$DIR/svc.raw" ] && sort -k4,4nr "$DIR/svc.raw" | head -n 40; } > "$DIR/svc.rate.new"; mv "$DIR/svc.rate.new" "$DIR/svc.rate"
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
 	fi
 	rm -f "$DIR/svc.raw" "$DIR/dst.raw"
-	[ -f "$DIR/ct.state.new" ] && mv "$DIR/ct.state.new" "$DIR/ct.state" || : > "$DIR/ct.state"
-	if [ "$APPS" = 1 ]; then [ -f "$DIR/ct.apps.state.new" ] && mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"; else rm -f "$DIR/ct.apps.state.new"; fi
+	account_done=$(date +%s)
+	# Rank by total bytes, not by client address. Prepare all outputs
+	# before advancing the baseline, so a failed sort is retryable.
+	for ledger in dev.day apps.day apps.ip.day; do
+		[ -f "$DIR/$ledger.tmp" ] || continue
+		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; esac
+		prepare_ledger "$DIR/$ledger" "$limit" || return 1
+	done
+	# Limit RAM use during churn, retaining the largest counters first.
+	if [ -s "$DIR/ct.recent.tmp" ]; then
+		prepare_ledger "$DIR/ct.recent" 2048 || return 1
+		rm -f "$DIR/ct.recent.tmp"
+	else
+		mv "$DIR/ct.recent.tmp" "$DIR/ct.recent.new" || return 1
+	fi
+	# Commit the successful sample, including an empty baseline.
+	mv "$DIR/ct.recent.new" "$DIR/ct.recent" || return 1
+	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
+	if [ "$APPS" = 1 ]; then
+		# Successful empty samples also retire cached flow labels.
+		[ ! -f "$DIR/ct.apps.state.new" ] || mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"
+	else
+		rm -f "$DIR/ct.apps.state.new"
+	fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
-	if [ -f "$DIR/apps.day.tmp" ]; then
-		sort -t'|' -k4,4nr "$DIR/apps.day.tmp" | head -n 600 > "$DIR/apps.day"; rm -f "$DIR/apps.day.tmp"
-	fi
-	if [ -f "$DIR/apps.ip.day.tmp" ]; then
-		# Keep the largest destination counters; this is a bounded diagnostic ledger, not the app totals source.
-		sort -t'|' -k4,4nr "$DIR/apps.ip.day.tmp" | head -n 5000 > "$DIR/apps.ip.day"; rm -f "$DIR/apps.ip.day.tmp"
-	fi
-	if [ -f "$DIR/dev.day.tmp" ]; then
-		sort -k4,4nr "$DIR/dev.day.tmp" | head -n 64 | cut -d' ' -f1-3 > "$DIR/dev.day"
-		rm -f "$DIR/dev.day.tmp"
-	fi
+	for ledger in dev.day apps.day apps.ip.day; do
+		[ -f "$DIR/$ledger.tmp" ] || continue
+		mv "$DIR/$ledger.new" "$DIR/$ledger" || return 1
+		rm -f "$DIR/$ledger.tmp"
+	done
+}
+
+# Input lines have a temporary byte-count prefix. A simple numeric sort
+# works without BusyBox field-specific ordering options.
+prepare_ledger() {
+	LC_ALL=C sort -nr "$1.tmp" > "$1.sorted" &&
+	head -n "$2" "$1.sorted" > "$1.top" &&
+	cut -d' ' -f2- "$1.top" > "$1.new" || {
+		rm -f "$1.sorted" "$1.top" "$1.new"
+		return 1
+	}
+	rm -f "$1.sorted" "$1.top"
 }
 
 write_info() {
@@ -785,7 +848,10 @@ persist() {
 	case "/$rel/" in */../*) persist_warn "Некорректный путь постоянной истории: $PERSIST_DIR" 1; return 1 ;; esac
 
 	# При первом подключении или после возврата USB объединяем временную RAM-историю с архивной.
-	[ "${persist_need_restore:-0}" = 1 ] && restore
+	if [ "${persist_need_restore:-0}" = 1 ]; then
+		restore || :
+		[ "${persist_need_restore:-0}" = 0 ] || { persist_warn "Не удалось восстановить историю; архив оставлен без изменений" 1; return 1; }
+	fi
 
 	# Переход внутрь mount удерживает файловую систему на время записи: штатное отключение не
 	# сможет незаметно переключить путь в нижележащий overlay.
@@ -798,15 +864,15 @@ persist() {
 		fi
 		on_flash "$PWD" && exit 2
 		# Проверяем реальную возможность записи, но только после входа в подтверждённый mount.
-		probe=".nightfall-write-test.$"
+		probe=".nightfall-write-test.$$"
 		(umask 077; : > "$probe") 2>/dev/null || exit 3
 		rm -f "$probe" 2>/dev/null || exit 3
 		for f in $PFILES; do
 			[ -f "$DIR/$f" ] || continue
 			cmp -s "$DIR/$f" "$f" 2>/dev/null && continue
-			if ! cp "$DIR/$f" "$f.tmp" 2>/dev/null; then rm -f "$f.tmp"; exit 3; fi
-			if on_flash "$PWD"; then rm -f "$f.tmp"; exit 2; fi
-			if ! mv "$f.tmp" "$f" 2>/dev/null; then rm -f "$f.tmp"; exit 3; fi
+			if ! cp "$DIR/$f" "$f.tmp.$$" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
+			if on_flash "$PWD"; then rm -f "$f.tmp.$$"; exit 2; fi
+			if ! mv "$f.tmp.$$" "$f" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
 		done
 	)
 	rc=$?
@@ -854,31 +920,39 @@ persist_check() {
 }
 
 restore() {
-	local mi mp rel f rc app_version
+	local mi mp rel f rc app_version stage ram
 	[ "${persist_need_restore:-0}" = 1 ] || return 0
 	[ -n "$PERSIST_DIR" ] || return 0
 	mi=$(persist_mount_info "$PERSIST_DIR")
 	[ -n "$mi" ] && ! on_flash "$PERSIST_DIR" || return 0
 	mp=${mi#*|}; rel=${PERSIST_DIR#"$mp"}; rel=${rel#/}
 	case "/$rel/" in */../*) return 1 ;; esac
+	stage=$(mktemp -d "$DIR/.restore.XXXXXX") || return 1
+	ram=$DIR
 	(
 		cd "$mp" 2>/dev/null || exit 1
 		on_flash "$PWD" && exit 1
-		[ -n "$rel" ] && { [ -d "$rel" ] || exit 0; cd "$rel" 2>/dev/null || exit 1; }
+		[ -n "$rel" ] && { [ -e "$rel" ] || exit 0; cd "$rel" 2>/dev/null || exit 1; }
 		on_flash "$PWD" && exit 1
-		app_version=$(cat apps.v 2>/dev/null || true)
+		app_version=""
+		if [ -e apps.v ]; then app_version=$(cat apps.v) || exit 1; fi
+		DIR=$stage
 		for f in $PFILES; do
 			case "$f" in apps.day|apps.hist|apps.v) [ "$app_version" = 2 ] || continue ;; esac
-			[ -f "$f" ] || continue
+			[ -e "$f" ] || continue
+			[ -f "$f" ] || exit 1
+			if [ -f "$ram/$f" ]; then ln "$ram/$f" "$DIR/$f" || exit 1; fi
 			if [ ! -f "$DIR/$f" ]; then
-				cp "$f" "$DIR/$f" 2>/dev/null || :
+				cp "$f" "$DIR/$f" 2>/dev/null || exit 1
 				continue
 			fi
 			# Исторические ряды объединяем по полным строкам и времени, чтобы подключение USB
 			# после длительного отсутствия не затирало архив свежей RAM-историей.
 			case "$f" in
 				extip.log|hist.coarse|temps.coarse|hist.long|wifi.hr|dev.hr|events.log|speed.log)
-					cat "$f" "$DIR/$f" | awk '!seen[$0]++' | sort -n -k1,1 > "$DIR/$f.merge"
+					cat "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
+					sort -n -k1,1 < "$stage/part2" > "$DIR/$f.merge" || exit 1
 					case "$f" in
 						extip.log) limit=200 ;;
 						hist.coarse|temps.coarse) limit=2016 ;;
@@ -888,57 +962,84 @@ restore() {
 						events.log) limit=300 ;;
 						speed.log) limit=400 ;;
 					esac
-					tail -n "$limit" "$DIR/$f.merge" > "$DIR/$f.trim" && mv "$DIR/$f.trim" "$DIR/$f" || rm -f "$DIR/$f.merge" "$DIR/$f.trim"
+					tail -n "$limit" "$DIR/$f.merge" > "$DIR/$f.trim" && mv "$DIR/$f.trim" "$DIR/$f" || exit 1
 					rm -f "$DIR/$f.merge"
 					;;
 				router.ips)
-					cat "$f" "$DIR/$f" | awk '!seen[$0]++' | tail -n 16 > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					cat "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 16 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				dev.day|apps.day)
 					cmp -s "$f" "$DIR/$f" && continue
 					# Суточные счётчики складываем только если USB и RAM относятся к одной дате.
-					pday=$(cat day.date 2>/dev/null); rday=$(cat "$DIR/day.date" 2>/dev/null)
+					pday=""; if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi; rday=$(cat "$ram/day.date" 2>/dev/null || true)
 					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
 					if [ "$f" = dev.day ]; then
-						awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%s %.0f %.0f %.0f\n", k, d[k], u[k], d[k]+u[k] }' "$f" "$DIR/$f" | sort -k4,4nr | head -n 64 | cut -d' ' -f1-3 > "$DIR/$f.merge"
+						awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%.0f %s %.0f %.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
+						head -n 64 < "$stage/part2" > "$stage/part3" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
 					else
-						awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -k4,4nr | head -n 600 > "$DIR/$f.merge"
+						awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%.0f %s|%.0f|%.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
+						head -n 600 < "$stage/part2" > "$stage/part3" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
 					fi
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				traffic.daily)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%s %.0f %.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -n -k1,1 | tail -n 400 > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%s %.0f %.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 400 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				dev.daily)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk '{ k=$1 "|" $2 "|" $5; d[k]+=$3; u[k]+=$4 } END { for (k in d) { split(k,a,/[|]/); printf "%s %s %.0f %.0f %s\n",a[1],a[2],d[k],u[k],a[3] } }' "$f" "$DIR/$f" | sort -n -k1,1 | tail -n 6000 > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					awk '{ k=$1 "|" $2 "|" $5; d[k]+=$3; u[k]+=$4 } END { for (k in d) { split(k,a,/[|]/); printf "%s %s %.0f %.0f %s\n",a[1],a[2],d[k],u[k],a[3] } }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 6000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				apps.hist)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 18000 > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -t'|' -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 18000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				apps.ip.day)
 					cmp -s "$f" "$DIR/$f" && continue
-					pday=$(cat day.date 2>/dev/null); rday=$(cat "$DIR/day.date" 2>/dev/null)
+					pday=""; if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi; rday=$(cat "$ram/day.date" 2>/dev/null || true)
 					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
-					awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 				apps.ip.hist)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" | sort -t'|' -n -k1,1 | tail -n 30000 > "$DIR/$f.merge"
-					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || rm -f "$DIR/$f.merge"
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -t'|' -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 30000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
 					;;
 			esac
 		done
+		# Publish only after every read and merge succeeded. Unchanged hard
+		# links point at the same inode and need no replacement.
+		for f in $PFILES; do
+			[ -f "$stage/$f" ] || continue
+			[ "$stage/$f" -ef "$ram/$f" ] && continue
+			mv "$stage/$f" "$ram/$f" || exit 1
+		done
 	)
 	rc=$?
-	[ "$rc" = 0 ] && persist_need_restore=0
+	rm -rf "$stage"
+	if [ "$rc" = 0 ]; then
+		printf "%s\n" "$PERSIST_DIR" > "$DIR/restored.tmp" && mv "$DIR/restored.tmp" "$DIR/restored" || return 1
+		persist_need_restore=0
+	fi
 	return "$rc"
 }
 
@@ -994,8 +1095,7 @@ long_point() {
 		END { printf "%d", last; for (i = 2; i <= 10; i++) printf " %s", (c[i] ? sprintf("%.1f", s[i] / c[i]) : -1); printf " %d %d\n", pr, pt }' >> "$DIR/hist.long"
 }
 
-stop() { persist; exit 0; }
-trap stop TERM INT
+collector_install_traps
 
 # блокировка устройств: правила применяются при старте и раз в минуту (расписание), если список не пуст
 do_block() {
@@ -1029,7 +1129,10 @@ case "$HIST_DAYS" in ''|*[!0-9]*) HIST_DAYS=30 ;; esac; [ "$HIST_DAYS" -ge 7 ] |
 case "$PERSIST_HOURS" in ''|*[!0-9]*) PERSIST_HOURS=6 ;; esac; [ "$PERSIST_HOURS" -ge 1 ] || PERSIST_HOURS=1
 # Не смешиваем локальную старую схему apps.day с уже обновлённой историей на USB.
 if [ "$(cat "$DIR/apps.v" 2>/dev/null)" != 2 ]; then rm -f "$DIR/apps.day" "$DIR/apps.hist" "$DIR/apps.v"; fi
-restore
+# A restart retains RAM counters, including any unsaved increments.
+if [ -n "$PERSIST_DIR" ] && [ "$(cat "$DIR/restored" 2>/dev/null)" = "$PERSIST_DIR" ] && [ -f "$DIR/day.date" ]; then
+	persist_need_restore=0
+fi
 [ -n "$PERSIST_DIR" ] && persist
 read -r up0 _ < "$PROC/uptime" 2>/dev/null; up0=${up0%.*}; case "$up0" in ''|*[!0-9]*) up0=99999 ;; esac
 boot_pending=0; [ "$up0" -lt 300 ] && boot_pending=1
@@ -1203,8 +1306,17 @@ while :; do
 	if [ "$now" -gt 1700000000 ] && [ "$tick" -gt 1 ]; then
 		printf '%s %s %s %s %s %s %s %s %s %s\n' "$now" "$cpu" "$mem" "$temp" "$rx" "$tx" "$gwms" "$netms" "$loss" "$ctn" >> "$DIR/hist.fine"
 		tl=$(read_temps); [ -n "$tl" ] && printf '%s %s\n' "$now" "$tl" >> "$DIR/temps.fine"
+		dns_start=$(date +%s)
 		do_dns
-		do_devices
+		dns_done=$(date +%s)
+		identity_done=0; routes_done=0; account_done=0
+		dev_rc=0
+		do_devices || dev_rc=$?
+		dev_done=$(date +%s)
+		# Epoch seconds mark phase boundaries; zero means the phase was skipped.
+		printf 'start=%s dns_start=%s dns_done=%s identity_done=%s routes_done=%s account_done=%s dev_done=%s rc=%s\n' \
+			"$now" "$dns_start" "$dns_done" "$identity_done" "$routes_done" "$account_done" "$dev_done" "$dev_rc" > "$DIR/collector.timing.tmp" &&
+			mv "$DIR/collector.timing.tmp" "$DIR/collector.timing"
 		do_newdev
 		do_block
 		[ -f /etc/nightfall-guest.list ] && [ $((tick % (STEP >= 60 ? 2 : 6))) = 0 ] && /usr/libexec/nightfall-guest tick >/dev/null 2>&1
@@ -1264,5 +1376,5 @@ while :; do
 
 	loops=$((loops + 1))
 	[ "$LOOPS" -gt 0 ] && [ "$loops" -ge "$LOOPS" ] && break
-	sleep "$STEP" & wait $!
+	collector_wait "$STEP" || :
 done

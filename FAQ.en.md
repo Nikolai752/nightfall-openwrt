@@ -47,11 +47,11 @@ If the installed version is still incorrect, attach the installer's output to an
 
 ### How can I update when the router cannot reach GitHub?
 
-For an existing Nightfall installation, download the archive, `.sha256` checksum, `.sig` signature from the same release, and the current `install-update.sh`. Transfer all four files to `/tmp` with WinSCP/SCP. Run:
+Download `nightfall-root.tar.gz`, its `.sha256` and `.sig` from the same [release](https://github.com/Nikolai752/nightfall-openwrt/releases). Get `install-update.sh` from the source tree at that tag. Copy all four files to `/tmp` using WinSCP or SCP.
 ```sh
-cd /tmp
-sha256sum -c nightfall-root.tar.gz.sha256
-usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+cd /tmp &&
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
 ```
 Verify both checksum and signature before running the installer. If `usign` is missing, the public key is unavailable, or verification fails, stop. Do not manually extract the archive into the filesystem root.
@@ -212,7 +212,7 @@ First open your bot in Telegram and press **Start** (or send it any message), th
 Send **/widget** to the bot. It reports whether **Live widgets in bot** is enabled, whether the chat is private (widgets are not available in group chats), whether the template is present, and what Telegram returned after the last failed request. Common causes include a Telegram client update or temporary API failure (the widget should return automatically), a reset setting (enable it again under **Monitor → History → Settings**), or an unreachable **api.telegram.org** (configure a proxy or VPN interface). If **/widget** returns **INPUT_MEDIA_WIDGET_NOT_ALLOWED**, Telegram itself rejected the request: widgets are being rolled out gradually and are not available to every account yet. The bot is not broken; the status is sent as text, and the widget will return when Telegram allows it. For any other result, attach the **/widget** response to an Issue.
 
 ### The backup does not contain the Telegram token or proxy
-This is intentional: **TG_TOKEN** and **TG_PROXY** are not written to the archive. During restoration, the current values are preserved from the router configuration if they are set. When moving a backup to a new router, enter the token and proxy manually. Do not extract the archive manually over **/etc** or **/**: use the validation and safe restoration procedure in Telegram, or run **/usr/libexec/nightfall-backup list** and **/usr/libexec/nightfall-backup restore**. See the [backup and restore guide (in Russian)](docs/backup-restore.md) for details.
+This is intentional: **TG_TOKEN** and **TG_PROXY** are not written to the archive. During restoration, the current values are preserved from the router configuration if they are set. When moving a backup to a new router, enter the token and proxy manually. Do not extract the archive manually over **/etc** or **/**: use the validation and safe restoration procedure in Telegram, or run **/usr/libexec/nightfall-backup list** and **/usr/libexec/nightfall-backup restore**. See the [backup and restore guide (in Russian)](docs/backup-restore.en.md) for details.
 
 ### How do I restore a backup from Telegram?
 1. Press **Backup** in the bot menu. The archive is sent as a separate message and is also kept in the router's local storage.
@@ -267,8 +267,22 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 ### Monthly traffic and the "Daily summary" show different numbers
 Fixed in v1.15.1. With packet hardware acceleration (Flow Offloading), the WAN interface sees only a small part of the traffic. Therefore, if WAN traffic is significantly undercounted, the daily total is calculated from device statistics. Such days are marked in the calendar.
 
+### Why are fan readings missing?
+
+In Auto mode, look for `pwmN` under `/sys/class/hwmon/hwmon*/`. RPM needs a driver that exports `fanN_input`. In manual mode, verify the paths. Other graphs still work without a fan sensor.
+
+### What does a successful Telegram VPN check mean?
+
+The `getMe` request checks Telegram API access from the router through the selected exit. Send a separate test notification to verify delivery to the intended chat. See [route checks](docs/TELEGRAM-VPN-COMPATIBILITY.en.md).
+
 ### Application traffic is too low or a service is not detected
-There are limitations: traffic routed through a VPN or encrypted DNS (DoH/DoT) cannot be identified reliably; counters may be lower when Flow Offloading is enabled; and domain matching is approximate. See [README](README.en.md).
+A VPN route does not prevent app identification. Enable application accounting and turn off Lite mode. Encrypted DNS or a tunnel on the phone can hide service names. Multiple apps may share a CDN address. Flow Offloading can reduce recorded totals.
+
+### Why is a temporary IPv6 address missing behind a repeater after an update?
+Observer rebuilds DAD/MLD pairs on startup. Reconnect one device to Wi-Fi, wait two Collector cycles and compare the new address on the phone with the device map. Missing messages or conflicting clients can prevent an automatic match. [Step-by-step checks](docs/traffic-accounting.en.md).
+
+### Why do destination IP details add up to less than the total?
+The table keeps up to 5,000 rows ranked by combined download and upload volume. Small entries may be omitted. For a flow missing from a partial snapshot, Collector holds up to 2,048 recent baselines for 120 seconds. Previous overcounts are not recalculated.
 
 ### Device traffic accounting is missing
 Check that conntrack accounting is enabled:
@@ -283,7 +297,7 @@ The value must be **1**.
 Fixed in v1.15.0. Update Nightfall.
 
 ### History disappeared after reboot
-By default, current history is stored in RAM (**/tmp**) and is cleared on reboot. To keep it, set **PERSIST_DIR** to a mounted USB/SD storage path in the monitor settings. If the drive is disconnected, the collector continues in RAM and resumes saving after the drive is mounted; it should not write data to the underlying **/overlay**. See the [README](README.en.md) and the [backup and restore guide (in Russian)](docs/backup-restore.md) for details.
+By default, current history is stored in RAM (**/tmp**) and is cleared on reboot. To keep it, set **PERSIST_DIR** to a mounted USB/SD storage path in the monitor settings. If the drive is disconnected, the collector continues in RAM and resumes saving after the drive is mounted; it should not write data to the underlying **/overlay**. See the [README](README.en.md) and the [backup and restore guide (in Russian)](docs/backup-restore.en.md) for details.
 
 ---
 

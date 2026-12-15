@@ -56,7 +56,7 @@ jobs:
           if [ -z "$VERSION" ] || [ "$VERSION" = "auto" ]; then
             BASE_VERSION="$(sed -n 's/.*\"version\"[^\"]*\"\([^\"]*\)\".*/\1/p' luci-theme-nightfall/htdocs/luci-static/nightfall/version.json | head -n1)"
             [ -n "$BASE_VERSION" ] || { echo "Не удалось определить версию из version.json" >&2; exit 1; }
-            VERSION="v${BASE_VERSION}-test.1"
+            VERSION="v${BASE_VERSION}-test.${GITHUB_RUN_NUMBER:-1}"
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           VERSION="$VERSION" DNS_OBSERVER_BIN=dist/nightfall-dns-observer sh ./build-release.sh
@@ -65,7 +65,7 @@ jobs:
         run: |
           test -s dist/nightfall-root.tar.gz
           test -s dist/nightfall-root.tar.gz.sha256
-          (cd dist && sha256sum -c nightfall-root.tar.gz.sha256)
+          (cd dist && sha256sum -c nightfall-root.tar.gz.sha256 && cat nightfall-root.tar.gz.sha256)
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'www/luci-static/nightfall/version.json'
           tar -tzf dist/nightfall-root.tar.gz | grep -q 'usr/sbin/nightfall-dns-observer'
           tar -xOf dist/nightfall-root.tar.gz ./usr/sbin/nightfall-dns-observer > "${RUNNER_TEMP}/nightfall-dns-observer"
@@ -75,6 +75,7 @@ jobs:
             exit 1
           fi
           tar -xOf dist/nightfall-root.tar.gz ./www/luci-static/nightfall/version.json
+          cp install-update.sh dist/
 
       - name: Upload installable archive
         uses: actions/upload-artifact@v7
@@ -83,5 +84,6 @@ jobs:
           path: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
+            dist/install-update.sh
           if-no-files-found: error
           retention-days: 7

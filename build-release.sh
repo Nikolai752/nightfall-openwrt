@@ -14,6 +14,11 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
 	[ -d "$pkg/ucode" ]  && { mkdir -p "$STAGE/usr/share/ucode/luci"; cp -a "$pkg/ucode/." "$STAGE/usr/share/ucode/luci/"; }
 done
 
+# Ship the license with the distributed code, including the static runtime notice.
+licenses="$STAGE/usr/share/nightfall/licenses"
+mkdir -p "$licenses"
+cp LICENSE NOTICE LICENSES/musl-COPYRIGHT "$licenses/"
+
 # The universal root archive may carry the optional static AArch64 Observer binary.
 # Non-AArch64 routers keep working: collector init checks the runtime architecture.
 if [ -n "${DNS_OBSERVER_BIN:-}" ]; then

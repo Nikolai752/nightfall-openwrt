@@ -15,6 +15,7 @@ fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
+let appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
@@ -42,6 +43,7 @@ const EXEC = (cmd, args) => {
 			return '';
 		}
 	}
+	if (n === 'nightfall-history' && args[0] === 'apps') return JSON.stringify(appFixture);
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
 };
@@ -54,7 +56,9 @@ function E(tag, attr, data) {
 	const add = d => { if (d == null || d === false) return; if (Array.isArray(d)) d.forEach(add); else if (d instanceof Node) el.appendChild(d); else el.appendChild(document.createTextNode(String(d))); };
 	add(data); return el;
 }
-window.E = E; window._ = s => s;
+window.E = E;
+const translations = { 'DNS Observer': 'DNS 观察器', 'Collector': '流量采集器', 'VPN / Direct': 'VPN / 直连' };
+window._ = s => translations[s] || s;
 const ok = v => Promise.resolve(v);
 window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: () => ok({}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
 window.Nightfall = { set() {}, layout() {}, prefs: () => ({}) };
@@ -64,7 +68,7 @@ const fs = {
 	exec_direct: (c, a, type) => window.__exec(c, a || []).then(s => type === 'json' ? JSON.parse(s) : s),
 	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
 };
-const rpc = { declare: spec => (...a) => ok(spec.method === 'dump' ? { interface: [] } : {}) };
+const rpc = { declare: spec => (...a) => ok(spec.object === 'service' && spec.method === 'list' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.method === 'dump' ? { interface: [] } : {}) };
 const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'require[^\\n]*\\n/gm, '')))(baseclass, fs, rpc, {});
 window.__mod = mod; mod.__init__();
 `;
@@ -116,7 +120,11 @@ window.__mod = mod; mod.__init__();
 		const portName = await p.locator('.ifacebox .nf-port-title').textContent().catch(() => '');
 		if (portName !== 'Тестовый порт') bad(vn + ': пользовательская подпись порта не применилась');
 		if (await p.evaluate(() => JSON.parse(localStorage.getItem('nightfall-port-labels-v1') || '{}').lan1) !== 'Тестовый порт') bad(vn + ': подпись порта не сохранилась в localStorage');
-		const t0 = await p.evaluate(() => document.body.textContent);
+		const appHealth = p.locator('.nf-apps .nf-app-health');
+			if (await appHealth.count() !== 1) bad(vn + ': индикаторы служб не находятся в карточке «Трафик по приложениям» на Статус → Обзор');
+			const appHealthText = await appHealth.innerText().catch(() => '');
+			for (const label of [ 'DNS 观察器', '流量采集器', 'VPN / 直连', 'работает', 'учёт активен' ]) if (!appHealthText.includes(label)) bad(vn + ': неверные индикаторы в карточке трафика приложений: ' + appHealthText);
+					const t0 = await p.evaluate(() => document.body.textContent);
 		if (!/Всё в порядке|Есть замечания|Требует внимания/.test(t0)) bad(vn + ': нет строки-вывода');
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
 		const unknownRouteStyle = await p.evaluate(() => {
@@ -149,6 +157,23 @@ window.__mod = mod; mod.__init__();
 		if (folds.length) { await p.click('.nf-fold > .cbi-title >> nth=0'); await p.waitForTimeout(200);
 			if (!(await p.evaluate(() => document.querySelector('.nf-fold').classList.contains('nf-open')))) bad(vn + ': свёрнутая карточка не раскрылась по нажатию'); }
 		await p.screenshot({ path: path.join(OUT, 'overview-' + vn + '.png'), fullPage: true });
+		// A historic VPN row must not make today's indicator green when today's
+		// only accounting is Unknown (or absent).
+		appFixture = { enabled: true, lite: false, observer_supported: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
+		await p.goto('http://t.local/page');
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
+		await p.waitForTimeout(3000);
+		const unsupported = p.locator('.nf-apps .nf-app-health-item').filter({ hasText: 'DNS 观察器' });
+		const unsupportedText = await unsupported.innerText().catch(() => '');
+		const unsupportedClass = await unsupported.getAttribute('class').catch(() => '');
+		if (!unsupportedText.includes('недоступен на этой архитектуре') || !unsupportedClass.includes(' off')) bad(vn + ': Observer on non-AArch64 must be informational, not red: ' + unsupportedText + ' / ' + unsupportedClass);
+		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'Unknown app', 'Unknown', 100, 200 ]], hist: [[ '20261211', '192.168.1.10', 'YouTube', 'VPN', 9000, 9000 ]] };
+		await p.goto('http://t.local/page');
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
+		await p.waitForTimeout(3000);
+		const staleHealth = await p.locator('.nf-apps .nf-app-health').innerText().catch(() => '');
+		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
+		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
 		await p.close();
 	}

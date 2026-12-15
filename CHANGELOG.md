@@ -1,3 +1,58 @@
+## v1.30.23 · Точный учёт трафика после простоя и автоматическое определение IPv6 за репитером
+
+- [Исправлено] **Повторный учёт трафика** — если соединение ненадолго пропадало из таблицы conntrack, при его возвращении весь загруженный объём мог повторно попасть в статистику. Теперь Collector до 120 секунд хранит последние счётчики таких потоков и при продолжении соединения учитывает только прирост.
+- [Добавлено] **Автоматическое определение IPv6 за репитером** — Nightfall связывает новый временный IPv6 с устройством по данным DHCPv6 или сетевым сообщениям DAD и MLDv2. При наличии достаточных данных вручную обновлять привязку после переподключения к Wi-Fi больше не нужно.
+- [Улучшено] **Устройства за общим MAC-адресом** — при сопоставлении адресов проверяются действующие DHCP-аренды, подсказки LuCI и таблица соседей. Общий MAC репитера не используется для объединения клиентов. При конфликте автоматическая привязка отклоняется.
+- [Улучшено] **Распознавание YouTube и других приложений** — если устройство запрашивает DNS по IPv6, а загружает данные по IPv4, Nightfall учитывает связь обоих адресов с одним устройством. Это уменьшает долю трафика в категории «Прочее · Нет DNS-имени».
+- [Добавлено] **Индикаторы в «Обзоре»** — в карточке «Трафик по приложениям» отображаются состояния DNS Observer и Collector. Индикатор VPN / Direct показывает, определён ли маршрут для сегодняшнего трафика.
+- [Производительность] **Оптимизация Collector** — на Cudy WR3000U время обработки DNS-карты из 7 367 записей сократилось с 47 до 2 секунд. После удаления 16 устаревших записей содержимое карт у обеих версий совпало.
+- [Улучшено] **Хранение DNS-записей** — срок хранения записей задаётся параметром `DNS_KEEP_HOURS` от 6 до 168 часов. При обновлении сохраняется явно заданное значение.
+- [Исправлено] **Детализация по IP назначения** — при достижении лимита в 5000 строк сохраняются записи с наибольшей суммой входящего и исходящего трафика. Исправлена сортировка на сборках OpenWrt с BusyBox.
+- [Исправлено] **Запуск служб** — устранён повторный запуск Collector при обновлении, усилена защита от одновременного запуска нескольких экземпляров. DNS Observer точнее определяет LAN-интерфейс в конфигурациях с нестандартным именем моста.
+- [Исправлено] **История на USB** — при ошибке восстановления Collector блокирует перезапись сохранённой истории. При перезапуске службы сохраняются ещё не записанные на накопитель данные из оперативной памяти.
+- [Совместимость] **OpenWrt 25.12** — добавлена поддержка обоих форматов ответа `ubus call dhcp ipv6leases` с разделами `device` и `interface`. В готовом архиве DNS Observer по-прежнему предназначен для AArch64.
+- [Обновление] **Накопленная статистика** — ранее записанные суточные итоги и история приложений сохраняются. Исправления применяются к новым замерам без пересчёта прошлых периодов.
+- [Документация] **Руководства на трёх языках** — добавлены инструкции по учёту трафика и восстановлению статистики. В архив включены Apache License 2.0 и уведомления о сторонних компонентах.
+- [Проверка] **PR #297** — успешно пройдены `check` и `Test build archive`. На Cudy WR3000U с репитером RE3000 проверены смена временного IPv6 и распознавание YouTube. Возврат пропавших потоков и раздельный учёт клиентов за одним репитером проверены на тестовых данных.
+
+### English
+
+## v1.30.23 · Accurate traffic accounting after idle periods and automatic IPv6 identification behind repeaters
+
+- [Fixed] **Double counting** — a connection briefly missing from a conntrack snapshot could add its entire lifetime traffic again. Collector keeps the last counters for up to 120 seconds and counts only the increase when the same flow resumes.
+- [Added] **Automatic IPv6 identification behind repeaters** — Nightfall links new temporary IPv6 addresses to devices using DHCPv6 or DAD and MLDv2 messages. When sufficient evidence is available, reconnecting to Wi-Fi no longer requires a manual mapping update.
+- [Improved] **Clients sharing a repeater MAC** — active DHCP leases, LuCI host hints and the neighbour table help distinguish clients. A shared repeater MAC cannot merge clients. Conflicting automatic mappings are rejected.
+- [Improved] **YouTube and other applications** — DNS queries over IPv6 can now be matched more reliably to IPv4 downloads from the same device, reducing traffic classified as having no DNS name.
+- [Added] **Overview indicators** — the application traffic card shows DNS Observer and Collector status. The VPN / Direct indicator shows whether routes have been identified for today's traffic.
+- [Performance] **Collector optimization** — on a Cudy WR3000U, processing a DNS map with 7,367 entries took 2 seconds, down from 47 seconds. Both versions discarded 16 expired entries and retained the same 7,351 records.
+- [Improved] **DNS retention** — set `DNS_KEEP_HOURS` from 6 to 168 hours to control retention. Updates preserve explicitly configured values.
+- [Fixed] **Destination IP details** — once the table reaches 5,000 rows, entries with the highest combined download and upload totals are retained. Sorting now works correctly on OpenWrt builds using BusyBox.
+- [Fixed] **Service startup** — updates avoid starting Collector twice. Concurrent startup protection and LAN interface selection for DNS Observer on custom bridge configurations have been improved.
+- [Fixed] **USB history** — a failed restore blocks writes to the saved history. Restarting Collector preserves counters still waiting to be saved from RAM.
+- [Compatibility] **OpenWrt 25.12** — both `device` and `interface` layouts of `ubus call dhcp ipv6leases` are supported. The bundled DNS Observer still targets AArch64.
+- [Update] **Existing statistics** — daily totals and application history are preserved. Fixes apply to new samples without recalculating past periods.
+- [Documentation] **Guides in three languages** — added instructions for traffic accounting and restoring statistics. The archive includes the Apache License 2.0 and third-party notices.
+- [Verification] **PR #297** — `check` and `Test build archive` passed. Temporary IPv6 rotation and YouTube identification were tested on a Cudy WR3000U with an RE3000 repeater. Returning flows and separate client accounting were verified with synthetic traffic.
+
+### 中文
+
+## v1.30.23 · 改进空闲后的流量统计，自动识别中继器后的 IPv6 地址
+
+- [修复] **流量重复统计** — 连接短暂从 conntrack 快照中消失后，重新出现时可能重复计入全部历史流量。Collector 现在最多保留 120 秒的计数记录，同一连接恢复后仅统计增量。
+- [新增] **自动识别中继器后的 IPv6 地址** — Nightfall 可根据 DHCPv6 信息或 DAD 和 MLDv2 报文，将新的临时 IPv6 地址关联到设备。信息充分时，重新连接 Wi-Fi 后无需手动更新绑定。
+- [改进] **共用中继器 MAC 地址的设备** — 结合有效 DHCP 租约、LuCI 主机提示和邻居表区分客户端。不会仅凭中继器的共享 MAC 地址合并设备，信息冲突时拒绝自动绑定。
+- [改进] **YouTube 等应用识别** — 设备通过 IPv6 查询 DNS、通过 IPv4 下载时，能更准确地关联同一设备的两个地址，减少归入“无 DNS 名称”的流量。
+- [新增] **概览状态指示器** — 应用流量卡片显示 DNS Observer 和 Collector 的运行状态。VPN / Direct 指示器显示当天流量的路由识别情况。
+- [性能] **Collector 优化** — 在 Cudy WR3000U 上，处理含 7,367 条记录的 DNS 映射表所需时间从 47 秒缩短至 2 秒。两个版本均剔除了 16 条过期记录，保留的 7,351 条记录完全一致。
+- [改进] **DNS 记录保留时间** — 可通过 `DNS_KEEP_HOURS` 将保留时间设为 6 至 168 小时。升级时保留已明确设置的值。
+- [修复] **目标 IP 明细** — 达到 5000 行上限后，优先保留下载和上传总量最大的记录。修复 OpenWrt 上 BusyBox 的排序兼容性问题。
+- [修复] **服务启动** — 避免升级时重复启动 Collector，加强并发启动保护，改进 DNS Observer 对自定义 LAN 网桥的识别。
+- [修复] **USB 历史数据** — 恢复失败后阻止覆盖已保存的历史记录。重启 Collector 时保留内存中尚未写入存储设备的统计数据。
+- [兼容性] **OpenWrt 25.12** — 支持 `ubus call dhcp ipv6leases` 返回的 `device` 和 `interface` 两种结构。安装包内的 DNS Observer 仍适用于 AArch64。
+- [更新] **已有统计数据** — 保留每日统计和应用历史记录。修复仅对新采样生效，不重新计算过去的数据。
+- [文档] **三语指南** — 新增流量统计和恢复统计数据的说明。安装包包含 Apache License 2.0 和第三方声明。
+- [验证] **PR #297** — `check` 和 `Test build archive` 均已通过。在 Cudy WR3000U 和 RE3000 中继器上验证了临时 IPv6 地址切换和 YouTube 识别。使用模拟流量验证了连接恢复和多客户端独立计量。
+
 ## v1.30.22 · Пассивный DNS Observer и точная идентификация трафика
 
 - [Добавлено] **DNS Observer**: пассивно связывает DNS-имена, IP-адреса и клиентов сети, чтобы точнее определять приложения и уменьшать долю нераспознанного трафика. Собирает DNS-ответы на LAN-интерфейсе с поддержкой IPv4/IPv6, CNAME-цепочек, TTL, клиентского IP и наблюдаемого Ethernet MAC. Observer ведёт отдельную атомарно обновляемую карту и восстанавливает кэш после перезапуска.

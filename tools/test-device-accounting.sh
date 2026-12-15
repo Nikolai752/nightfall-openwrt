@@ -57,7 +57,11 @@ DEVICE_MAP_BIN="$TMP/bin/device-map-not-installed"
 printf '%s\n' '192.168.1.1' > "$DIR/router.ips"
 # dns.map: IP|имя приложения|timestamp
 NOW=$(date +%s)
-printf '%s\n' "203.0.113.10|YouTube|$NOW" "198.51.100.7|Telegram|$NOW" > "$DIR/dns.map"
+# YouTube and Netflix shared an address in the old 24h map. The stale
+# Netflix answer must expire before the production do_devices classifier runs.
+printf '%s\n' "203.0.113.10|YouTube|$NOW|r1---sn.googlevideo.com" "203.0.113.10|Netflix|$((NOW - 30000))|static.netflix.com" "198.51.100.7|Telegram|$NOW|api.telegram.org" > "$DIR/dns.map"
+NF_DNS_KEEP=21600
+export NF_DNS_KEEP
 
 # Поддельный ip: LAN на br-lan, основной маршрут Direct через eth1,
 # отдельное policy rule ведёт помеченный поток через VPN-интерфейс zm_vpn2.
@@ -145,14 +149,133 @@ grep -qx '192.168.1.214|Telegram|VPN|30000|1000' "$DIR/apps.day" || fail "apps.d
 [ "$(wc -l < "$DIR/apps.day" | tr -d ' ')" = 2 ] || fail "apps.day должен содержать ровно 2 строки: $(cat "$DIR/apps.day" | tr '\n' ' ')"
 ok "apps.day определяет имя приложения и маршрут Direct/VPN"
 
+# An unavailable conntrack source must not erase the last
+# byte baseline. When the same established flows return, only the new delta is
+# counted (not their full lifetime counters a second time).
+cp "$DIR/ct.state" "$TMP/ct.state.before-idle"
+cp "$DIR/ct.apps.state" "$TMP/ct.apps.state.before-idle"
+# Expire DNS evidence before the empty sample; resumed flows must retain their cached app labels.
+: > "$DIR/dns.map"
+mv "$CT" "$TMP/ct.unavailable"
+now=$((NOW + 30)); dtm=15
+do_devices
+cmp -s "$TMP/ct.state.before-idle" "$DIR/ct.state" || fail "ct.state was erased or changed during an idle/no-client-flow cycle"
+cmp -s "$TMP/ct.apps.state.before-idle" "$DIR/ct.apps.state" || fail "ct.apps.state was erased or changed during an idle/no-client-flow cycle"
+ok "unavailable conntrack preserves byte baselines and cached application labels"
+
+mkct 3000 70000 2400 36000 900000
+now=$((NOW + 45)); dtm=15
+do_devices
+grep -qx '192.168.1.110 65000 2000' "$DIR/dev.day" || fail "traffic after idle was double-counted for 192.168.1.110: $(cat "$DIR/dev.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.214 34000 2000' "$DIR/dev.day" || fail "traffic after idle was double-counted for 192.168.1.214: $(cat "$DIR/dev.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.110|YouTube|Direct|65000|2000' "$DIR/apps.day" || fail "YouTube delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
+grep -qx '192.168.1.214|Telegram|VPN|34000|2000' "$DIR/apps.day" || fail "Telegram delta after idle was not measured from the preserved baseline: $(cat "$DIR/apps.day" | tr '\\n' ' ')"
+ok "same conntrack flows resume after idle and only new byte deltas are counted"
+
+# A successful empty snapshot retires flows, unlike an unavailable input.
+: > "$CT"
+now=$((NOW + 60)); dtm=15
+do_devices
+[ -f "$DIR/ct.state" ] && [ ! -s "$DIR/ct.state" ] || fail "successful empty snapshot must retire byte baselines"
+[ -f "$DIR/ct.apps.state" ] && [ ! -s "$DIR/ct.apps.state" ] || fail "successful empty snapshot must retire app labels"
+printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" "198.51.100.7|Telegram|$now|api.telegram.org" > "$DIR/dns.map"
+mkct 4000 80000 3000 40000 900000
+now=$((NOW + 75)); dtm=15
+do_devices
+grep -qx '192.168.1.110 145000 6000' "$DIR/dev.day" || fail "new flow after empty snapshot lost bytes"
+grep -qx '192.168.1.110|Netflix|Direct|80000|4000' "$DIR/apps.day" || fail "new flow inherited stale YouTube label"
+ok "successful empty snapshot followed by reused tuple counts new bytes and classifies afresh"
+
+# Both counters dropped. Reclassify the reused tuple and count it once.
+printf '%s\n' "203.0.113.10|YouTube|$now|www.youtube.com" > "$DIR/dns.map"
+mkct 100 900 3000 40000 900000
+do_devices
+do_devices
+grep -qx '192.168.1.110 145900 6100' "$DIR/dev.day" || fail "counter reset or duplicate snapshot miscounted"
+grep -qx '192.168.1.110|YouTube|Direct|65900|2100' "$DIR/apps.day" || fail "reset inherited old app"
+APPS=0
+do_devices
+[ ! -e "$DIR/ct.apps.state" ] || fail "disabled APPS retained labels"
+APPS=1
+printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" > "$DIR/dns.map"
+mkct 200 1900 3000 40000 900000
+do_devices
+grep -qx '192.168.1.110|Netflix|Unknown|1000|100' "$DIR/apps.day" || fail "APPS restart reused old label"
+cp "$DIR/ct.state" "$TMP/baseline"
+cp "$DIR/ct.apps.state" "$TMP/labels"
+grep -qx '192.168.1.110|Netflix|Direct|80000|4000' "$DIR/apps.day" || fail "old direct total changed"
+awk() {
+  case "$*" in *"newf=$DIR/ct.state.new"*) : > "$DIR/dev.day.tmp"; return 2 ;; esac
+  command awk "$@"
+}
+if do_devices 2>/dev/null; then fail "AWK failure ignored"; fi
+unset -f awk
+cmp "$TMP/baseline" "$DIR/ct.state" && cmp "$TMP/labels" "$DIR/ct.apps.state" || fail "AWK error replaced state"
+for name in ct.state.new ct.apps.state.new dev.rate.new dev.day.tmp apps.day.tmp apps.ip.day.tmp svc.raw dst.raw; do
+  [ ! -e "$DIR/$name" ] || fail "AWK left $name"
+done
+ok "counter reset, APPS toggle and failed AWK read"
+
+# A full ledger must keep late-sorting clients with high RX *or* TX.
+awk 'BEGIN {for (i=1; i<=5000; i++) printf "192.168.1.103|198.51.%d.%d|Direct|1|0\n",int(i/256),i%256}' > "$DIR/apps.ip.day"
+printf '%s\n' '192.168.1.232|203.0.113.8|VPN|0|9000000000' >> "$DIR/apps.ip.day"
+mkct 200 635001900 3000 40000 900000
+do_devices || fail "full ledger processing"
+[ "$(wc -l < "$DIR/apps.ip.day")" -eq 5000 ] || fail "ledger bound"
+[ "$(head -1 "$DIR/apps.ip.day")" = '192.168.1.232|203.0.113.8|VPN|0|9000000000' ] || fail "large upload lost"
+grep -Fxq '192.168.1.110|203.0.113.10|Direct|635000000|0' "$DIR/apps.ip.day" || fail "large download lost"
+cp "$DIR/apps.ip.day" "$TMP/ranked"
+cp "$DIR/ct.state" "$TMP/previous"
+sort() { if [ "$1" = -nr ]; then return 2; fi; command sort "$@"; }
+if do_devices; then fail "sort failure ignored"; fi
+unset -f sort
+cmp "$TMP/ranked" "$DIR/apps.ip.day" && cmp "$TMP/previous" "$DIR/ct.state" || fail "sort error replaced counters"
+ok "bounded destination ledger ranks RX + TX and survives sort failure"
+
+# Replay two partial samples between large UDP counters (all exceed 2 GiB).
+sample_udp() {
+  now=$((now + 23)); dtm=23
+  echo 'ipv4 2 tcp 6 300 src=192.168.1.214 dst=198.51.100.7 sport=44000 dport=443 bytes=10 bytes=50 mark=0' > "$CT"
+  if [ "$1" != gap ]; then
+    echo "ipv4 2 udp 17 30 src=192.168.1.120 dst=203.0.113.20 sport=39700 dport=443 bytes=$2 bytes=$1 mark=0 $3" >> "$CT"
+  fi
+  do_devices || fail "UDP sample $1"
+}
+printf '%s\n' "203.0.113.20|YouTube|$now|video.googlevideo.com" > "$DIR/dns.map"
+sample_udp 2537522463 1000 ''
+: > "$DIR/dns.map"
+sample_udp gap
+grep -q '39700>' "$DIR/ct.recent" || fail "missing baseline"
+if grep -q '39700>' "$DIR/ct.state" "$DIR/ct.apps.state"; then fail "ghost flow"; fi
+sample_udp 2657804616 1100 ''
+grep -qx '192.168.1.120 2657804616 1100' "$DIR/dev.day" || fail "first return double billed"
+sample_udp 2704162161 1200 ''
+sample_udp gap
+sample_udp 2816370278 1300 ''
+grep -qx '192.168.1.120 2816370278 1300' "$DIR/dev.day" || fail "second return double billed"
+grep -Fxq '192.168.1.120|YouTube|Direct|2816370278|1300' "$DIR/apps.day" || fail "label or delta lost"
+grep -Fxq '192.168.1.120|203.0.113.20|Direct|2816370278|1300' "$DIR/apps.ip.day" || fail "destination delta lost"
+sample_udp gap
+sample_udp 5000 2000 id=1
+sample_udp gap
+sample_udp 6000 3000 id=2
+grep -qx '192.168.1.120 2816381278 6300' "$DIR/dev.day" || fail "reset or ID reuse lost bytes"
+sample_udp gap
+now=$((now + 80))
+sample_udp gap
+sample_udp 7000 4000 id=2
+grep -qx '192.168.1.120 2816388278 10300' "$DIR/dev.day" || fail "expired baseline reused"
+ok "partial conntrack gaps, large counters, label retention, reset, ID reuse and expiry"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
 # Регрессионный тест обязан упасть на этой версии, иначе он не ловит исходную ошибку.
 if [ "${NF_TEST_SKIP_NEGATIVE:-0}" != 1 ]; then
   awk -v apos="$(printf '\047')" '
-    index($0, apos) && $0 ~ /"\$CT"$/ {
-      print substr($0, 1, index($0, apos))
+    index($0, apos) && $0 ~ /"\$CT"([[:space:]]|$)/ {
+      sub(/ "\$CT"/, "")
+      print
       changed = 1
       next
     }

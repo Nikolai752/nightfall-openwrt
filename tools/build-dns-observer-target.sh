@@ -25,7 +25,7 @@ mkdir -p "$(dirname "$OUT")"
 "$GCC" -std=c99 -Os -Wall -Wextra -Werror \
   -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
   -static -Wl,--build-id=none \
-  "$ROOT/tools/nightfall-dns-observer.c" -o "$OUT"
+  "$ROOT/nightfall-dns-observer/src/nightfall-dns-observer.c" -o "$OUT"
 readelf -h "$OUT" | grep -q AArch64
 if readelf -l "$OUT" | grep -q INTERP; then
   echo "Observer archive binary must be statically linked" >&2

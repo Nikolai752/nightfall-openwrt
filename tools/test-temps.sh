@@ -13,7 +13,7 @@ mkdir -p "$S/class/thermal/thermal_zone1" "$S/class/hwmon/hwmon3"
 echo cpu-thermal > "$S/class/thermal/thermal_zone1/type"; echo 70500 > "$S/class/thermal/thermal_zone1/temp"   # тот же датчик, что hwmon cpu_thermal
 echo cpu_thermal > "$S/class/hwmon/hwmon3/name"; echo 70400 > "$S/class/hwmon/hwmon3/temp1_input"
 echo broken > "$S/class/hwmon/hwmon2/name"; echo 0 > "$S/class/hwmon/hwmon2/temp1_input"            # нулевой замер игнорируется
-run() { NF_SYS=$S NF_DIR=$T/d NF_CONF=/dev/null NF_LOOPS=5 NF_STEP=1 NF_AGG=2 NF_NOTIFY=true NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 60 sh "$L/nightfall-collector" >/dev/null 2>&1; }
+run() { NF_SYS=$S NF_DIR=$T/d NF_CONF=/dev/null NF_LOOPS=5 NF_STEP=1 NF_AGG=2 NF_NOTIFY=true NF_LIFECYCLE=$L/nightfall-collector-lifecycle NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 60 sh "$L/nightfall-collector" >/dev/null 2>&1; }
 hist() { NF_DIR=$T/d sh "$L/nightfall-history" "$@"; }
 
 want "до запуска: пустой ответ" '"rows":[]' "$(hist temps fine)"
@@ -37,11 +37,11 @@ want "JSON корректен" "" "$(printf '%s' "$J" | python3 -c 'import sys,j
 grep -q 'temps.coarse' "$L/nightfall-collector" && grep -q 'PFILES=.*temps.coarse' "$L/nightfall-collector" && { ok=$((ok+1)); echo "ok   temps.coarse сохраняется на флеш при включённом хранении"; } || { bad=$((bad+1)); echo "FAIL temps.coarse не в списке сохранения"; }
 # режим Lite: шаг 60 с, без истории Wi-Fi; мощный режим по умолчанию
 printf 'LITE=1\nWIFI_HIST=1\nAPPS=1\n' > "$T/lite.conf"
-rm -rf "$T/dl"; NF_SYS=$S NF_DIR=$T/dl NF_CONF=$T/lite.conf NF_LOOPS=1 NF_NOTIFY=true NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 30 sh "$L/nightfall-collector" >/dev/null 2>&1
+rm -rf "$T/dl"; NF_SYS=$S NF_DIR=$T/dl NF_CONF=$T/lite.conf NF_LOOPS=1 NF_NOTIFY=true NF_LIFECYCLE=$L/nightfall-collector-lifecycle NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 30 sh "$L/nightfall-collector" >/dev/null 2>&1
 want "Lite: режим записан в info" "mode=lite" "$(cat $T/dl/info)"
 want "Lite: шаг 60 с" "step=60" "$(cat $T/dl/info)"
 want "Lite: история Wi-Fi выключена" "wifi_hist=0" "$(cat $T/dl/info)"
-rm -rf "$T/df"; NF_SYS=$S NF_DIR=$T/df NF_CONF=/dev/null NF_LOOPS=1 NF_NOTIFY=true NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 30 sh "$L/nightfall-collector" >/dev/null 2>&1
+rm -rf "$T/df"; NF_SYS=$S NF_DIR=$T/df NF_CONF=/dev/null NF_LOOPS=1 NF_NOTIFY=true NF_LIFECYCLE=$L/nightfall-collector-lifecycle NF_KNOWN=$T/k NF_BLOCK=$T/b NF_GROUPS=$T/g NF_JOURNAL=$T/j timeout 30 sh "$L/nightfall-collector" >/dev/null 2>&1
 want "без LITE: режим мощный, шаг 15 с" "mode=full" "$(cat $T/df/info)"
 want "без LITE: шаг 15 с" "step=15" "$(cat $T/df/info)"
 want "nightfall-history отдаёт режим" '"mode":"lite"' "$(NF_DIR=$T/dl sh "$L/nightfall-history" temps fine)"

@@ -1,7 +1,37 @@
 #!/bin/sh
-# Включает фоновый сборщик истории для «Монитора ресурсов».
-/etc/init.d/nightfall-collector enable 2>/dev/null
-/etc/init.d/nightfall-collector restart 2>/dev/null
-[ -f /etc/nightfall-monitor.conf ] || cp /usr/share/nightfall/nightfall-monitor.conf.default /etc/nightfall-monitor.conf 2>/dev/null
-chmod 644 /etc/nightfall-prefs.json /etc/nightfall-logo.json /etc/nightfall-bg.json 2>/dev/null
+# Включает сборщик, сохраняя пользовательские настройки DNS.
+CONF=${NF_NIGHTFALL_CONF:-/etc/nightfall-monitor.conf}
+DEF=${NF_NIGHTFALL_DEF:-/usr/share/nightfall/nightfall-monitor.conf.default}
+MARKER=${NF_NIGHTFALL_MIGRATION_MARKER:-/etc/nightfall-dns-keep-default-migrated-v1}
+FLOW_MARKER=${NF_NIGHTFALL_FLOW_MARKER:-/etc/nightfall-app-flow-cache-reset-v1}
+INIT=${NF_NIGHTFALL_INIT:-/etc/init.d/nightfall-collector}
+ETC_DIR=${NF_NIGHTFALL_ETC_DIR:-/etc}
+DATA_DIR=${NF_NIGHTFALL_DIR:-/tmp/nightfall}
+
+# Новая установка получает defaults сразу; существующая конфигурация сохраняется.
+if [ ! -f "$CONF" ]; then
+	(umask 077; cp "$DEF" "$CONF" 2>/dev/null) || exit 1
+	chmod 600 "$CONF" || exit 1
+fi
+
+# Reset the per-flow app-label cache independently of the retention migration.
+# Some earlier v1 migration builds already wrote MARKER before this cleanup existed.
+# A separate marker repairs those installations without touching DNS_KEEP_HOURS or
+# conntrack byte baselines. /tmp state is volatile across sysupgrade, so this marker
+# does not need to be preserved by sysupgrade.
+if [ ! -f "$FLOW_MARKER" ]; then
+	rm -f "$DATA_DIR/ct.apps.state" 2>/dev/null || exit 1
+	(umask 077; : > "$FLOW_MARKER") || exit 1
+fi
+
+# Existing explicit retention values are user configuration, not migration input.
+# Keep the legacy marker for compatibility; fresh installs already use 6h.
+if [ ! -f "$MARKER" ]; then
+	(umask 077; : > "$MARKER") || exit 1
+fi
+
+[ -x "$INIT" ] || exit 1
+"$INIT" enable 2>/dev/null || exit 1
+"$INIT" restart 2>/dev/null || exit 1
+chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
 exit 0

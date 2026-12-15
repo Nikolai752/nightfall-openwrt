@@ -9,13 +9,28 @@ NEIGH_SOURCE=${NF_NEIGH:-}
 HINTS_SOURCE=${NF_HINTS_FILE:-}
 STATIC_SOURCE=${NF_STATIC_MAP:-/etc/nightfall-device-map.list}
 JSHN=${NF_JSHN:-/usr/share/libubox/jshn.sh}
+CONFIRMED=${NF_CONFIRMED_DIR:-/tmp/nightfall/confirmed6}
+confirm_mac=
+confirm_ip=
+if [ "$#" -gt 0 ]; then
+	[ "$#" = 3 ] && [ "$1" = --confirm-ipv6 ] || exit 2
+	case "$2$3" in *[!a-fA-F0-9:]*) exit 2 ;; esac
+	confirm_mac=$(printf '%s' "$2" | tr 'a-f' 'A-F')
+	confirm_ip=$3
+	[ -n "$confirm_mac" ] && [ -n "$confirm_ip" ] || exit 2
+fi
 TMP=${TMPDIR:-/tmp}/nightfall-device-map.$$
 umask 077
-mkdir -p "$TMP"
+mkdir "$TMP"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 HINTS="$TMP/hints"
 STATIC="$TMP/static"
 NEIGH="$TMP/neigh"
+: > "$TMP/confirmed"
+for file in "$CONFIRMED"/*.lease; do
+	[ -f "$file" ] || continue
+	cat "$file" >> "$TMP/confirmed"
+done
 : > "$HINTS"
 : > "$STATIC"
 if [ -r "$STATIC_SOURCE" ]; then cat "$STATIC_SOURCE" > "$STATIC"; fi
@@ -35,10 +50,11 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			json_load "$hints_json" || exit 0
 			json_get_keys hint_macs || exit 0
 			for hint_key in $hint_macs; do
-				json_load "$hints_json" || continue
 				json_select "$hint_key" || continue
 				json_get_values hint_ipv4 ipaddrs || hint_ipv4=
 				json_get_values hint_ipv6 ip6addrs || hint_ipv6=
+				# Return to the root instead of reparsing every host for each MAC.
+				json_select .. || exit 1
 				hint_mac=$(printf '%s' "$hint_key" | tr '_' ':')
 				for hint_ip in $hint_ipv4 $hint_ipv6; do
 					[ -n "$hint_ip" ] && printf '%s|%s\n' "$hint_mac" "$hint_ip"
@@ -54,7 +70,60 @@ else
 	ip neigh show 2>/dev/null > "$NEIGH" || :
 fi
 
-awk -F'|' -v leases="$LEASES" -v neigh="$NEIGH" -v hints="$HINTS" -v staticmap="$STATIC" -v now="$(date +%s)" '
+# Use bound individual addresses only. Prefix delegation and names are
+# not endpoint identities. Keep optional jshn parsing out of the hot AWK loop.
+: > "$TMP/dhcp6"
+if [ -n "${NF_DHCP6_FILE:-}" ]; then
+	cat "$NF_DHCP6_FILE" > "$TMP/dhcp6"
+elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
+	lease_json=$(ubus call dhcp ipv6leases 2>/dev/null || :)
+	if [ -n "$lease_json" ]; then
+		(
+			set +u
+			: "${JSON_PREFIX:=}"
+			. "$JSHN"
+			json_load "$lease_json" || exit 0
+			# odhcpd on OpenWrt 25.12 keys leases by device. Newer builds
+			# key them by interface. An empty optional reply is harmless.
+			json_select device 2>/dev/null || json_select interface 2>/dev/null || exit 0
+			json_get_keys interfaces
+			for net in $interfaces; do
+				json_select "$net" || continue
+				if json_select leases 2>/dev/null; then
+					json_get_keys ids
+					for id in $ids; do
+						json_select "$id" || continue
+						json_get_var duid duid || duid=
+						json_get_var valid valid || valid=0
+						json_get_values flags flags || flags=
+						case " $flags " in
+							*" removing "*) ;;
+							*" bound "*)
+								if json_select ipv6_addr 2>/dev/null; then
+									json_get_keys indexes
+									for idx in $indexes; do
+										json_select "$idx" || continue
+										json_get_var addr address || addr=
+										json_get_var life valid_lifetime || life=0
+										case "$duid$addr$valid$life" in
+											*[!0-9a-fA-F:-]*) ;;
+											*) printf '%s|%s|%s|%s\n' "$duid" "$addr" "$valid" "$life" ;;
+										esac
+										json_select ..
+									done
+									json_select ..
+								fi ;;
+						esac
+						json_select ..
+					done
+					json_select ..
+				fi
+				json_select ..
+			done
+		) > "$TMP/dhcp6"
+	fi
+fi
+awk -F'|' -v pairs="${NF_V6_PAIRS:-/tmp/nightfall/dns-observer.map.v6}" -v dhcp6="$TMP/dhcp6" -v confirmed="$TMP/confirmed" -v request="$confirm_ip" -v owner="$confirm_mac" -v leases="$LEASES" -v neigh="$NEIGH" -v hints="$HINTS" -v staticmap="$STATIC" -v now="$(date +%s)" '
 function pad4(s) { return substr("0000" s, length(s)+1) }
 function validmac(m, a, n, i) {
   m=toupper(m); n=split(m,a,":"); if(n!=6) return 0
@@ -103,16 +172,30 @@ function hexnum(s, i, v, p) {
   }
   return v
 }
-# Recover an endpoint MAC only from an IPv6 link-local EUI-64 IID.
+# Recover an endpoint MAC from a link-local or ULA EUI-64 IID.
 # The universal/local bit is inverted as specified for modified EUI-64.
 function eui64mac(ip, g, n, first) {
-  if(substr(ip,1,5)!="fe80:") return ""
+  if(ip !~ /^(fe80:|f[cd])/) return ""
   n=split(ip,g,":")
   if(n!=8 || substr(g[6],3,2)!="ff" || substr(g[7],1,2)!="fe") return ""
   first=hexnum(substr(g[5],1,2))
   if(first<0) return ""
   first=(int(first/2)%2 ? first-2 : first+2)
   return toupper(sprintf("%02X:%s:%s:%s:%s:%s",first,substr(g[5],3,2),substr(g[6],1,2),substr(g[7],3,2),substr(g[8],1,2),substr(g[8],3,2)))
+}
+function alive(t) { return t=="-1" || (t~/^[0-9]+$/ && t+0>0) }
+function duidmac(s, i,m) {
+  gsub(/:/,"",s)
+  if(s~/[^0-9a-fA-F]/) return ""
+  if(length(s)==20 && substr(s,1,8)=="00030001") s=substr(s,9)
+  else if(length(s)==28 && substr(s,1,8)=="00010001") s=substr(s,17)
+  else return ""
+  for(i=1;i<=12;i+=2) m=m (i==1?"":":") substr(s,i,2)
+  return toupper(m)
+}
+function candidate(ip,m) {
+  if(ip in automatic && automatic[ip]!=m) blocked[ip]=1
+  automatic[ip]=m
 }
 BEGIN {
   now=now+0
@@ -124,6 +207,8 @@ BEGIN {
   }
   close(leases)
   for(k in lease_pair) { split(k,a,SUBSEP); lease_count[a[1]]++; lease_mac[a[1]]=a[2] }
+
+  for(ip in lease_count) if(lease_count[ip]==1 && ipv4(ip)) endpoint[lease_mac[ip]]=1
 
   # Explicit downstream aliases are admin-trusted, but must target a live DHCP MAC.
   while((getline l < staticmap)>0) {
@@ -142,13 +227,19 @@ BEGIN {
     ip=normip(a[1]); m=""
     for(i=2;i<n;i++) if(a[i]=="lladdr") { m=toupper(a[i+1]); break }
     if(ip=="" || !validmac(m)) continue
+    if(!((ip SUBSEP m) in neighbour_pair)) {
+      paths[ip]++; path_mac[ip]=m
+      if(!ipv4(ip)) suffix_count[substr(ip,33)]++
+    }
     neighbour_pair[ip SUBSEP m]=1
+    if(l ~ / (REACHABLE|STALE|DELAY|PROBE|PERMANENT)( |$)/) present[ip]=1
     if(ipv4(ip)) {
       neighbour_v4[m SUBSEP ip]=1
+      if(ip in lease_count && lease_count[ip]==1 && lease_mac[ip]!=m) proxy_mac[m]=1
     } else {
-      # A link-local EUI-64 that reconstructs a live DHCP MAC while the
+      # An EUI-64 that reconstructs a live DHCP MAC while the
       # neighbour table reports a different L2 MAC is strong proxy evidence.
-      # Keep the recovered endpoint identity for this link-local address,
+      # Keep the recovered endpoint identity for this address,
       # and exclude the shared next-hop MAC from fallback attribution.
       eui_mac=eui64mac(ip)
       if(eui_mac!="" && eui_mac in lease_mac_seen) {
@@ -166,10 +257,11 @@ BEGIN {
     n=split(l,a,"|"); if(n<2 || !validmac(a[1])) continue
     m=toupper(a[1]); ip=normip(a[2])
     if(ip=="" || m in proxy_mac) continue
+    if(ipv4(ip) && (ip in lease_count) && lease_count[ip]==1 && lease_mac[ip]!=m) proxy_mac[m]=1
     hint_pair[ip SUBSEP m]=1
   }
   close(hints)
-  for(k in hint_pair) { split(k,a,SUBSEP); hint_count[a[1]]++; hint_mac[a[1]]=a[2] }
+  for(k in hint_pair) { split(k,a,SUBSEP); if(a[2] in proxy_mac) continue; hint_count[a[1]]++; hint_mac[a[1]]=a[2] }
 
   # Only a single, unambiguous DHCP lease may define an endpoint MAC.
   for(ip in lease_count) if(lease_count[ip]==1) resolved[ip]=lease_mac[ip]
@@ -178,7 +270,7 @@ BEGIN {
   # Host hints can link privacy IPv6 addresses to a DHCP-owned endpoint MAC.
   # Conflicting explicit aliases stay unresolved rather than falling back to hints.
   for(ip in hint_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in static_count) && hint_count[ip]==1) resolved[ip]=hint_mac[ip]
-  # EUI-64 link-local identity is usable only when it matches a live DHCP MAC.
+  # EUI-64 identity is usable only when it matches a live DHCP MAC.
   # Do not override a lease or any host-hint association (especially conflicts).
   for(ip in eui64_count) if(!(ip in resolved) && !(ip in lease_seen) && !(ip in hint_count) && !(ip in static_count) && eui64_count[ip]==1) resolved[ip]=eui64_mac[ip]
 
@@ -191,5 +283,70 @@ BEGIN {
   }
   for(ip in neighbour_count) if(neighbour_count[ip]==1) resolved[ip]=neighbour_mac[ip]
 
+  # Explicit short-lived aliases only fill unresolved privacy addresses.
+  # A proxy MAC or shared prefix alone is never evidence of ownership.
+  while((getline l < confirmed)>0) {
+    if(split(l,a,"|")!=3 || a[3]!~/^[0-9]+$/ || a[3]+0<=now || a[3]+0>now+86400) continue
+    ip=normip(a[2]); m=a[1]
+    if(ip !~ /^f[cd]/ || !(m in lease_mac_seen) || m in proxy_mac) continue
+    if(request!="" && m==owner) continue
+    if(ip in trusted && trusted[ip]!=m) conflict[ip]=1
+    trusted[ip]=m
+  }
+  close(confirmed)
+  # Resolve DUID-LL and DUID-LLT Ethernet identifiers against a unique
+  # active IPv4 lease. Unknown DUID types never supply a MAC.
+  while((getline l < dhcp6)>0) {
+    if(split(l,a,"|")!=4 || !alive(a[3]) || !alive(a[4])) continue
+    ip=normip(a[2]); if(ip !~ /^(f[cd]|[23])/ || ipv4(ip)) continue
+    m=duidmac(a[1])
+    if(m=="" || !(m in endpoint) || m in proxy_mac) continue
+    candidate(ip,m)
+  }
+  close(dhcp6)
+
+  # The observer supplies exact DAD targets paired with MLD joins.
+  # Check the reporting link-local identity independently against DHCP,
+  # and require the current NDP path for the full target address.
+  while((getline l < pairs)>0) {
+    if(split(l,a,"|")!=4 || a[4]!~/^[0-9]+$/ || a[4]+0<=now || a[4]+0>now+21600) continue
+    ip=normip(a[1]); ll=normip(a[2]); path=toupper(a[3])
+    if(ipv4(ip) || ip !~ /^(f[cd]|[23])/ || ll !~ /^fe80:/ || !validmac(path)) continue
+    if(!(ip in present) || !((ip SUBSEP path) in neighbour_pair) || paths[ip]!=1 || suffix_count[substr(ip,33)]!=1) continue
+    m=eui64mac(ll)
+    if(m=="" && ll in resolved) m=resolved[ll]
+    if(!(m in endpoint) || m in proxy_mac || (path!=m && !(path in proxy_mac))) continue
+    if((ll in resolved && resolved[ll]!=m) || hint_count[ll]>1 || static_count[ll]>1 || paths[ll]>1) continue
+    candidate(ip,m)
+  }
+  close(pairs)
+  for(ip in automatic) {
+    m=automatic[ip]
+    if((ip in resolved && resolved[ip]!=m) || (ip in hint_count && hint_count[ip]>1) || (ip in static_count && static_count[ip]>1) || paths[ip]>1 ||
+       (ip in trusted && trusted[ip]!=m) || ip in conflict) blocked[ip]=1
+    if(ip in path_mac && path_mac[ip]!=m && !(path_mac[ip] in proxy_mac)) blocked[ip]=1
+    if(!(ip in blocked)) resolved[ip]=m
+  }
+  for(ip in blocked) delete resolved[ip]
+  if(request!="") {
+    ip=normip(request)
+    if(ip in blocked || ip !~ /^f[cd]/ || !(ip in present) || !validmac(owner) || !(owner in lease_mac_seen) || owner in proxy_mac ||
+       ip in trusted || ip in static_count || ip in hint_count || (ip in resolved && resolved[ip]!=owner) || neighbour_count[ip]>1) exit 2
+    printf "%s|%s|%.0f\n", owner,ip,now+86400
+    exit
+  }
+  for(ip in trusted) if(!(ip in blocked) && ip in present && !(ip in resolved) && !(ip in conflict) && !(ip in static_count) &&
+    !(ip in hint_count) && neighbour_count[ip]<=1) resolved[ip]=trusted[ip]
   for(ip in resolved) print ip "|" resolved[ip]
-}' | sort -t '|' -k1,1 -k2,2
+}' > "$TMP/map" || {
+	[ -z "$confirm_ip" ] || echo "Check the live DHCP lease, IPv6 LAN neighbour and conflicting aliases." >&2
+	exit 1
+}
+if [ -n "$confirm_ip" ]; then
+	mkdir -p "$CONFIRMED"
+	name=$(printf '%s' "$confirm_mac" | tr -d :)
+	mv "$TMP/map" "$CONFIRMED/$name.lease"
+	cat "$CONFIRMED/$name.lease"
+else
+	LC_ALL=C sort "$TMP/map"
+fi

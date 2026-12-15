@@ -286,12 +286,19 @@ if [ -z "$ROOT" ]; then ensure_base64; fi
 # --- остановить сборщик и бота перед заменой файлов ---
 if [ -z "$ROOT" ]; then
 	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
-	for p in /proc/[0-9]*; do
-		pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
-		cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-		case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot"*|"sh /usr/libexec/nightfall-bot"*) kill "$pid" 2>/dev/null ;; esac
+	# procd stops asynchronously. Never signal unrelated or manually started processes.
+	waited=0
+	while :; do
+		running=0
+		for p in /proc/[0-9]*; do
+			cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
+			case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot "*|"sh /usr/libexec/nightfall-bot "*|"/usr/sbin/nightfall-dns-observer "*) running=1; break ;; esac
+		done
+		[ "$running" = 1 ] || break
+		[ "$waited" -lt 20 ] || die "Службы Nightfall ещё работают. Установка прервана до замены файлов."
+		sleep 1
+		waited=$((waited + 1))
 	done
-	sleep 1
 fi
 
 # --- копия заменяемых файлов, чтобы вернуть всё при сбое ---
@@ -350,8 +357,17 @@ if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
 fi
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
 if [ -z "$ROOT" ]; then
+	COLLECTOR_DEFAULTS_OK=1
+	COLLECTOR_DEFAULTS_STARTED=0
 	for f in /etc/uci-defaults/30_luci-theme-nightfall /etc/uci-defaults/40_nightfall-collector /etc/uci-defaults/41_luci-i18n-nightfall-zh-cn; do
-		[ -f "$f" ] && { sh "$f"; rm -f "$f"; }
+		[ -f "$f" ] || continue
+		if sh "$f"; then
+			[ "$f" != /etc/uci-defaults/40_nightfall-collector ] || COLLECTOR_DEFAULTS_STARTED=1
+			rm -f "$f"
+		else
+			say "Предупреждение: не выполнен сценарий начальной настройки $f; файл оставлен для повторной попытки."
+			[ "$f" != /etc/uci-defaults/40_nightfall-collector ] || COLLECTOR_DEFAULTS_OK=0
+		fi
 	done
 	if [ "$ACTIVATE" = 1 ]; then
 		uci set luci.main.mediaurlbase=/luci-static/nightfall
@@ -359,7 +375,13 @@ if [ -z "$ROOT" ]; then
 	fi
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
-	/etc/init.d/nightfall-collector restart 2>/dev/null
+	if [ "$COLLECTOR_DEFAULTS_OK" = 1 ]; then
+		if [ "$COLLECTOR_DEFAULTS_STARTED" = 0 ]; then
+			/etc/init.d/nightfall-collector restart 2>/dev/null || die "Не удалось запустить Collector"
+		fi
+	else
+		die "Не удалось настроить Collector: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+	fi
 fi
 
 # --- итог: версия после установки ---

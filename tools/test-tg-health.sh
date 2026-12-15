@@ -243,7 +243,7 @@ SH
 chmod +x "$T/notify-stub"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\n' "$TOKEN" > "$T/col.conf"
 mkdir -p "$T/proc" "$T/sys"; cp /proc/stat "$T/proc/stat"; cp /proc/meminfo "$T/proc/meminfo"; cp /proc/uptime "$T/proc/uptime" 2>/dev/null; cp /proc/loadavg "$T/proc/loadavg" 2>/dev/null
-run_col() { NF_COLCALLS="$2" NF_DIR="$T/col" NF_CONF="$1" NF_NOTIFY="$T/notify-stub" NF_PROC="$T/proc" NF_SYS="$T/sys" NF_STEP=1 NF_LOOPS=4 NF_TG_PROBE_IV=2 NF_BOTBIN=/nonexistent sh "$COL" >/dev/null 2>&1; }
+run_col() { NF_COLCALLS="$2" NF_DIR="$T/col" NF_CONF="$1" NF_NOTIFY="$T/notify-stub" NF_LIFECYCLE="$(dirname "$COL")/nightfall-collector-lifecycle" NF_PROC="$T/proc" NF_SYS="$T/sys" NF_STEP=1 NF_LOOPS=4 NF_TG_PROBE_IV=2 NF_BOTBIN=/nonexistent sh "$COL" >/dev/null 2>&1; }
 run_col "$T/col.conf" "$T/col/calls.on"; sleep 4
 c=$(grep -c '^health$' "$T/col/calls.on")
 [ "$c" -ge 1 ] || fail "сборщик не запустил проверку (вызовов: $c)"

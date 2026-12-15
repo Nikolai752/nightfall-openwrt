@@ -1,6 +1,6 @@
 # Nightfall для OpenWrt
 
-**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md)
+**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md) | [Документация](docs/README.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/Nikolai752/nightfall-openwrt?style=flat-square&label=stars)](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
 
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
 Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
@@ -126,7 +126,17 @@
 
 Включается кнопкой в самой карточке: тема включает журнал DNS в dnsmasq (файл `/tmp/nightfall-dns.log` в памяти, до 1 МБ) и счётчики conntrack. Роутер сопоставляет адреса соединений с именами из DNS-запросов. Выключение возвращает прежние настройки dnsmasq. Встроенные правила лежат в `/usr/share/nightfall/apps.list`; свои добавляйте в `/etc/nightfall-apps.list` в формате `Название|домены через пробел|префиксы IP` (они проверяются первыми).
 
-Ограничения: трафик через VPN и шифрованный DNS (DoH/DoT) определить нельзя, при включённом Flow Offloading счётчики могут занижаться, а точность приблизительная.
+**Как определяется приложение.** В полном режиме (`APPS=1`, `LITE=0`) DNS Observer на AArch64 дополнительно видит обычные DNS-ответы в LAN. Если клиент запрашивает адрес по IPv6 и загружает видео по IPv4, Nightfall сопоставляет оба адреса по данным устройства. За репитером временный IPv6 может определиться автоматически по DHCPv6 или сообщениям DAD и MLDv2. Одного общего MAC репитера недостаточно.
+
+**Как читать карточку.** Вверху видны состояния Collector, DNS Observer и учёта VPN / Direct за сегодня. Маршрут и приложение определяются отдельно. VPN на роутере допускает распознавание приложений, если видны DNS и адрес назначения. VPN на самом клиенте может скрыть оба. DoH, DoT и DoQ не раскрывают имена пассивному наблюдателю. Flow Offloading может занижать счётчики.
+
+[Как проверить учёт и смену IPv6](docs/traffic-accounting.md) · [Форматы карт DNS Observer](docs/dns-observer.ru.md) · [Ответы на вопросы](FAQ.md)
+
+### Дополнительные возможности монитора
+
+**Вентилятор.** Если драйвер предоставляет данные, в «Статус → Обзор» видны PWM и доступные обороты, а в мониторе — график PWM за пять минут. Режим источника выбирается в настройках. [Настройка датчиков и предупреждений](docs/fan-monitoring.md).
+
+**Telegram через VPN.** Проверяйте доступ к Telegram API через нужный выход, в том числе через Steer. Успешный запрос к API не гарантирует доставку сообщения в чат. [Проверка выходов](docs/TELEGRAM-VPN-COMPATIBILITY.md).
 
 ### Уведомления и бот в Telegram
 
@@ -199,15 +209,15 @@ curl -fsSL https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/i
 | `--version vX.Y.Z` | установить конкретный опубликованный тег |
 | `--file ПУТЬ` | установить локальный архив |
 
-**Офлайн-обновление для уже установленного Nightfall.** Скачайте из одного GitHub Release архив `nightfall-root.tar.gz`, его `.sha256`, подпись `.sig` и актуальный `install-update.sh`. Передайте файлы в `/tmp` через WinSCP или SCP:
+**Офлайн-обновление установленного Nightfall.** Скачайте из одного [релиза](https://github.com/Nikolai752/nightfall-openwrt/releases) три файла — `nightfall-root.tar.gz`, `.sha256` и `.sig`. Возьмите `install-update.sh` из исходников того же тега. Передайте все четыре файла в `/tmp` через WinSCP или SCP.
 ```sh
 scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
 ```
 Затем на роутере проверьте архив **до установки**:
 ```sh
-cd /tmp
-sha256sum -c nightfall-root.tar.gz.sha256
-usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+cd /tmp &&
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 ```
 Обе проверки должны завершиться успешно. Если `usign` отсутствует, подпись не проходит или публичный ключ не найден, остановитесь. Параметр `--file` принимает локальный архив, поэтому SHA-256 и подпись проверяются отдельными командами до запуска установщика.
@@ -255,7 +265,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 ## Требования и совместимость
 
-- **Целевая платформа — OpenWrt 25.12 с LuCI.** CI для v1.30.6, включая функциональные и браузерные smoke-тесты, прошёл успешно. Основная аппаратная тестовая конфигурация проекта — Cudy WR3000U-256MB 1.0 (WR3000U v1) с OpenWrt 25.12.6; аппаратные проверки перечисленных ниже сценариев проводились на этой модели в ходе предыдущих тестовых сборок и не являются полной аппаратной сертификацией каждой функции v1.30.6. На 23.05 и 24.10 шаблоны и меню LuCI могут отличаться; совместимость там не подтверждена. На 21.02 и старше тема не поддерживается.
+- **Целевая платформа — OpenWrt 25.12 с LuCI.** На 23.05 и 24.10 шаблоны и меню LuCI могут отличаться, совместимость не подтверждена. Версии 21.02 и старше не поддерживаются.
 - **Архитектура процессора не важна:** в теме нет скомпилированных программ, только CSS, JS, шаблоны и shell-скрипты.
 - **Место:** после установки тема занимает около 1,4 МБ. На роутерах с 4–8 МБ флеш-памяти это может быть много; на 16 МБ и больше проблем не будет. Если места мало, можно удалить заставки для iPhone (`/www/luci-static/nightfall/splash`).
 - **Оперативная память:** история хранится в `/tmp`. На роутерах с 64 МБ и меньше она заметно занимает память.
@@ -265,7 +275,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 ## Статус
 
-**Основная аппаратная тестовая конфигурация:** Cudy WR3000U-256MB 1.0 (WR3000U v1) с OpenWrt 25.12.6. На ней в ходе предыдущих тестовых сборок проверялись запуск collector и Telegram-бота, уведомления, статистика устройств и приложений, сохранение истории на USB, создание и восстановление резервной копии. Это не означает, что каждая функция v1.30.6, сторонняя LuCI-страница или дополнительный пакет (например, adblock и sqm) прошли отдельную проверку на этом роутере. Nightfall не ограничен устройствами Cudy, однако аппаратные результаты для других моделей пока не подтверждены.
+**Основная аппаратная тестовая конфигурация:** Cudy WR3000U-256MB 1.0 (WR3000U v1) с OpenWrt 25.12.6. На ней в ходе предыдущих тестовых сборок проверялись запуск collector и Telegram-бота, уведомления, статистика устройств и приложений, сохранение истории на USB, создание и восстановление резервной копии. Это не означает, что каждая функция Nightfall, сторонняя LuCI-страница или дополнительный пакет (например, adblock и sqm) прошли отдельную проверку на этом роутере. Nightfall не ограничен устройствами Cudy, однако аппаратные результаты для других моделей пока не подтверждены.
 
 Если вы установили тему на другом роутере, расскажите в [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues), как получилось: модель, версия OpenWrt, что работает и что нет. Так список проверенных устройств будет расти. Нашли ошибку или хотите улучшение, туда же.
 
@@ -286,3 +296,9 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 После слияния изменений в `main` создайте и отправьте тег `vX.Y.Z`. Это автоматически запустит Release workflow: он выполнит полный CI, проверит CHANGELOG, соберёт и подпишет `nightfall-root.tar.gz`, приложит `.sha256` и `.sig`, а для стабильного релиза обновит `latest.json`. Не создавайте GitHub Release вручную в обход workflow; подробный порядок описан в [процессе выпуска](docs/release-process.md).
 
 В исходном дереве репозитория уже находятся штатные символические ссылки для вариантов темы и конфигурационных файлов. `build-release.sh` сохраняет их при копировании, проверяет ожидаемые цели, создаёт только отсутствующие ссылки и останавливает сборку при конфликтующем пути вместо его перезаписи. Основной и проверяемый релизный формат — подписанный TAR.GZ; APK — дополнительный вариант ручной установки, не используемый штатным установщиком и механизмом обновления.
+
+## Лицензия и участие
+
+Тема, монитор и DNS Observer распространяются по [Apache License 2.0](LICENSE). Авторские уведомления приведены в [NOTICE](NOTICE), условия musl для статической сборки — в [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT).
+
+[Как внести изменения](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)

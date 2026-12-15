@@ -1,0 +1,100 @@
+#!/bin/sh
+# Shared lifecycle helpers for the procd-managed Nightfall collector.
+# The caller defines persist() and DIR before installing the signal traps.
+
+# Linux process identity: stat field 22, after the last ')' in comm.
+# Return 1 only for a dead process. An unreadable live entry must fail closed.
+collector_birth() {
+	local stat
+	IFS= read -r stat 2>/dev/null < "/proc/$1/stat" || {
+		[ ! -d "/proc/$1" ] && return 1
+		return 2
+	}
+	set -- ${stat##*) }
+	case "$1" in Z|X) return 1 ;; esac
+	case "${20:-}" in ''|*[!0-9]*) return 2 ;; esac
+	printf '%s\n' "${20}"
+}
+
+collector_unlock() {
+	[ -n "${collector_slot:-}" ] || return 0
+	rmdir "$collector_slot/held" "$collector_slot" 2>/dev/null || :
+}
+
+# Every entrant publishes a private slot BEFORE checking held slots. Once
+# we publish held, later arrivals must withdraw. Earlier entrants remain
+# visible until they withdraw or publish held; lowest PID breaks ties.
+# Never unlink a shared lock. Neither exec nor fork transfers ownership.
+collector_lock() {
+	local birth slot token pid stamp live rc phase tries
+	birth=$(collector_birth "$$") || return 1
+	collector_slot="$DIR/.collector.$$.$birth"
+	mkdir "$collector_slot" || return 1
+	trap collector_unlock EXIT
+	for phase in check elect; do
+		if [ "$phase" = elect ]; then mkdir "$collector_slot/held" || return 1; fi
+		for slot in "$DIR"/.collector.*.*; do
+			[ -d "$slot" ] && [ "$slot" != "$collector_slot" ] || continue
+			token=${slot##*/.collector.}; pid=${token%%.*}; stamp=${token#*.}
+			case "$pid$stamp" in ''|*[!0-9]*) return 1 ;; esac
+			if live=$(collector_birth "$pid"); then
+				[ "$live" = "$stamp" ] || live=""
+			else
+				rc=$?
+				[ "$rc" = 1 ] || return 1
+				live=""
+			fi
+			if [ -z "$live" ]; then
+				rmdir "$slot/held" "$slot" 2>/dev/null || :
+				continue
+			fi
+			if [ "$phase" = elect ] && [ "$pid" -lt "$$" ]; then
+				tries=0
+				while [ -d "$slot" ]; do
+					[ ! -d "$slot/held" ] && [ "$tries" -lt 3 ] || return 1
+					sleep 1
+					tries=$((tries + 1))
+				done
+			elif [ "$phase" = check ] && [ -d "$slot/held" ]; then
+				return 1
+			fi
+		done
+	done
+	[ -d "$collector_slot/held" ]
+}
+
+collector_stop() {
+	[ "${collector_stopping:-0}" = 1 ] && exit 0
+	collector_stopping=1
+	trap '' TERM INT
+
+	# Stop the main-loop sleep child before flushing persistent history.
+	if [ -n "${collector_sleep_pid:-}" ]; then
+		kill "$collector_sleep_pid" 2>/dev/null || :
+		wait "$collector_sleep_pid" 2>/dev/null || :
+		collector_sleep_pid=""
+	fi
+
+	persist || :
+
+	# Remove only our own PID file; never delete a newer instance's marker.
+	if [ -n "${DIR:-}" ] && [ "$(cat "$DIR/pid" 2>/dev/null)" = "$$" ]; then
+		rm -f "$DIR/pid"
+	fi
+	exit 0
+}
+
+collector_install_traps() {
+	collector_sleep_pid=""
+	collector_stopping=0
+	trap collector_stop TERM INT
+}
+
+collector_wait() {
+	sleep "$1" &
+	collector_sleep_pid=$!
+	wait "$collector_sleep_pid"
+	rc=$?
+	collector_sleep_pid=""
+	return "$rc"
+}

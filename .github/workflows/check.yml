@@ -39,6 +39,9 @@ jobs:
       - name: Проверка службы и скриптов мониторинга
         run: sh tools/test-service.sh
 
+      - name: Проверка остановки Collector и дочернего sleep
+        run: sh tools/test-collector-lifecycle.sh
+
       - name: Проверка постоянного хранилища
         run: sh tools/test-persist.sh
 

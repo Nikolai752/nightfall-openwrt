@@ -223,6 +223,100 @@ static int parse_dns(const uint8_t *m, size_t n, const char *client, const char 
     return emitted;
 }
 
+/* A solicited-node group carries just 24 address bits. Never use a group
+ * alone. Pair a fresh DAD target with a simultaneous MLD join from a
+ * link-local reporter on the same L2 path. Quarantine collisions. */
+#define V6_SLOTS 256
+#define V6_LIFE 21600U
+struct v6_event {
+    uint8_t suffix[3], path[6], target[16], reporter[16];
+    uint64_t dad, join, until;
+    int conflict;
+};
+static struct v6_event events[V6_SLOTS];
+static int v6_dirty;
+
+static void v6_note(const uint8_t *mac, const uint8_t *group,
+                    const uint8_t *addr, int kind, uint64_t now) {
+    static const uint8_t prefix[13] = {0xff,2,0,0,0,0,0,0,0,0,0,1,0xff};
+    struct v6_event *e = NULL;
+    if (memcmp(group, prefix, 13) || (mac[0]&1)) return;
+    for (size_t i = 0; i < V6_SLOTS; i++) {
+        struct v6_event *q = &events[i];
+        if (q->until <= now) { if (!e) e = q; continue; }
+        if (!memcmp(q->suffix, group+13, 3)) { e = q; break; }
+    }
+    if (!e) return;
+    if (e->until <= now) {
+        if (kind < 0) return;
+        memset(e, 0, sizeof(*e));
+        memcpy(e->path, mac, 6);
+        memcpy(e->suffix, group+13, 3);
+        e->until = now + 12;
+    }
+    if (e->conflict) return;
+    v6_dirty = 1;
+    if (memcmp(e->path, mac, 6) ||
+        (kind == 0 && e->dad && memcmp(e->target, addr, 16)) ||
+        (kind != 0 && e->join && memcmp(e->reporter, addr, 16))) {
+        e->conflict = 1;
+        e->until = now + V6_LIFE;
+        return;
+    }
+    if (kind < 0) { memset(e, 0, sizeof(*e)); return; }
+    if (kind == 0) { memcpy(e->target, addr, 16); e->dad = now; }
+    else { memcpy(e->reporter, addr, 16); e->join = now; }
+    if (e->dad && e->join && e->dad <= e->join+10 && e->join <= e->dad+10)
+        e->until = e->dad + V6_LIFE;
+}
+
+static void v6_control(const uint8_t *mac, const uint8_t *ip,
+                       const uint8_t *msg, size_t len, uint64_t now) {
+    static const uint8_t zero[16] = {0};
+    static const uint8_t routers[16] = {0xff,2,0,0,0,0,0,0,0,0,0,0,0,0,0,22};
+    if (len < 8 || msg[1]) return;
+    if (msg[0] == 135 && ip[7] == 255 && len >= 24 && !memcmp(ip+8,zero,16) &&
+        ((msg[8]&0xfe)==0xfc || (msg[8]&0xe0)==0x20) && !memcmp(msg+21,ip+37,3)) {
+        v6_note(mac,ip+24,msg+8,0,now);
+        return;
+    }
+    if (msg[0] != 143 || ip[7] != 1 || ip[6] != 0 || memcmp(ip+24,routers,16) ||
+        ip[8] != 0xfe || ip[9] != 0x80) return;
+    /* Only complete MLDv2 change-to-exclude/include records with no
+     * source list are join/leave signals. Ignore periodic queries. */
+    unsigned count = rd16(msg+6);
+    if (count > 64 || len != 8 + 20U*count) return;
+    for (unsigned i=0; i<count; i++) {
+        const uint8_t *r = msg+8+20*i;
+        if (r[1] || rd16(r+2)) return;
+    }
+    for (unsigned i=0; i<count; i++) {
+        const uint8_t *r = msg+8+20*i;
+        if (r[0]==4 || r[0]==3) v6_note(mac,r+4,ip+8,r[0]==4 ? 1 : -1,now);
+    }
+}
+
+static int v6_flush(const char *base, uint64_t now) {
+    char path[1024], tmp[1060], a[INET6_ADDRSTRLEN], b[INET6_ADDRSTRLEN];
+    if (!v6_dirty) return 0;
+    if (snprintf(path,sizeof(path),"%s.v6",base) >= (int)sizeof(path)) return -1;
+    snprintf(tmp,sizeof(tmp),"%s.%ld",path,(long)getpid());
+    FILE *f = fopen(tmp,"w");
+    if (!f) return -1;
+    int failed = chmod(tmp,0600);
+    for (size_t i=0; i<V6_SLOTS; i++) {
+        const struct v6_event *e = &events[i];
+        if (!e->dad || !e->join || e->conflict || e->until<=now || e->until!=e->dad+V6_LIFE) continue;
+        if (!inet_ntop(AF_INET6,e->target,a,sizeof(a)) || !inet_ntop(AF_INET6,e->reporter,b,sizeof(b))) continue;
+        const uint8_t *m=e->path;
+        if (fprintf(f,"%s|%s|%02X:%02X:%02X:%02X:%02X:%02X|%llu\n",a,b,
+                    m[0],m[1],m[2],m[3],m[4],m[5],(unsigned long long)e->until)<0) failed=1;
+    }
+    if (fclose(f) || failed || rename(tmp,path)) { unlink(tmp); return -1; }
+    v6_dirty=0;
+    return 0;
+}
+
 /* Ethernet, up to two VLAN tags, IPv4/IPv6 and UDP DNS responses. */
 static int parse_frame(const uint8_t *b, size_t n, struct cache *cache, uint64_t now) {
     size_t p = 14, ip_end, udp;
@@ -255,6 +349,10 @@ static int parse_frame(const uint8_t *b, size_t n, struct cache *cache, uint64_t
         if (ip_end > n) return 0;
         for (int k = 0; k < 8 && nh != IPPROTO_UDP; k++) {
             size_t z;
+            if (nh == IPPROTO_ICMPV6) {
+                v6_control(b+6,b+p,b+udp,ip_end-udp,now);
+                return 0;
+            }
             if (nh == 44) return 0;
             if (nh == 0 || nh == 43 || nh == 60) { if (udp + 2 > ip_end) return 0; z = ((size_t)b[udp + 1] + 1) * 8; }
             else if (nh == 51) { if (udp + 2 > ip_end) return 0; z = ((size_t)b[udp + 1] + 2) * 4; }
@@ -364,7 +462,39 @@ static int test_cache(void) {
     if (c.count != 0) return 1;
     return 0;
 }
+static int test_v6_pair(void) {
+    uint8_t frame[90]={0}, *ip=frame+14, *m=ip+48;
+    struct cache c={0};
+    frame[6]=2; frame[11]=9; frame[12]=0x86; frame[13]=0xdd;
+    ip[0]=0x60; ip[5]=36; ip[6]=0; ip[7]=1; ip[40]=58;
+    inet_pton(AF_INET6,"fe80::11:22ff:fe33:4455",ip+8);
+    inet_pton(AF_INET6,"ff02::16",ip+24);
+    m[0]=143; m[7]=1; m[8]=4;
+    inet_pton(AF_INET6,"ff02::1:ff34:5678",m+12);
+    parse_frame(frame,sizeof(frame)-1,&c,1000);
+    if (events[0].join) return 1;
+    parse_frame(frame,sizeof(frame),&c,1000);
+    if (!events[0].join || events[0].dad) return 1;
+    memset(ip+8,0,16); ip[5]=24; ip[6]=58; ip[7]=255;
+    inet_pton(AF_INET6,"ff02::1:ff34:5678",ip+24);
+    memset(ip+40,0,24); ip[40]=135;
+    inet_pton(AF_INET6,"fd12::ab34:5678",ip+48);
+    parse_frame(frame,78,&c,1001);
+    if (events[0].until!=1001+V6_LIFE || events[0].conflict || c.count) return 1;
+    char path[128], out[140], line[200];
+    snprintf(path,sizeof(path),"/tmp/nf-v6-%ld",(long)getpid());
+    snprintf(out,sizeof(out),"%s.v6",path);
+    if (v6_flush(path,1002)) return 1;
+    FILE *f=fopen(out,"r");
+    if (!f) return 1;
+    int ok=fgets(line,sizeof(line),f) && !strcmp(line,"fd12::ab34:5678|fe80::11:22ff:fe33:4455|02:00:00:00:00:09|22601\n");
+    fclose(f); unlink(out);
+    ip[60]^=1; /* different address with identical low 24 bits */
+    parse_frame(frame,78,&c,1003);
+    return !ok || !events[0].conflict;
+}
 int main(void) {
+    if (test_v6_pair()) { fprintf(stderr,"FAIL: IPv6 DAD/MLD pairing\n"); return 1; }
     static const uint8_t youtube_a[] = {
       0x12,0x34,0x81,0x80,0,1,0,2,0,0,0,0,
       3,'w','w','w',7,'y','o','u','t','u','b','e',3,'c','o','m',0,0,1,0,1,
@@ -477,6 +607,8 @@ int main(int argc, char **argv) {
     if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0) { perror("bind"); close(fd); return 1; }
     fprintf(stderr, "Nightfall DNS Observer: passive capture on %s; all bridge clients; map=%s\n", iface, map_path);
     fprintf(stderr, "Map format: IP|hostname|expires_epoch|client_ip|client_mac; UDP DNS only (53/5300).\n");
+    v6_dirty = 1; /* do not inherit bindings from a previous interface */
+    if (v6_flush(map_path,now)) perror("IPv6 map");
     last_flush = now;
     while (!stopping) {
         struct pollfd pfd; int pr;
@@ -495,6 +627,7 @@ int main(int argc, char **argv) {
         if (now > last_flush) cache_prune(&cache, now);
         if (now >= last_flush + DEFAULT_FLUSH_SECONDS) {
             if (cache_flush(&cache, map_path, now) != 0) perror("cache flush");
+            if (v6_flush(map_path,now)) perror("IPv6 map");
             last_flush = now;
         }
     }
