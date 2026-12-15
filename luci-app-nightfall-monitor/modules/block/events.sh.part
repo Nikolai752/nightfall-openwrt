@@ -1,0 +1,6 @@
+logev() {  # logev MAC ИМЯ on|off ПРИЧИНА
+	t=$(date +%s)
+	printf '%s|%s|%s|%s|%s\n' "$t" "$1" "$2" "$3" "$4" >> "$LOGF" 2>/dev/null
+	[ "$(wc -l < "$LOGF" 2>/dev/null)" -le 240 ] 2>/dev/null || { tail -n 200 "$LOGF" > "$LOGF.tmp" && mv "$LOGF.tmp" "$LOGF"; }
+}
+

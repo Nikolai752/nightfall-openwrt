@@ -1,0 +1,73 @@
+#!/bin/sh
+# Nightfall: отключение интернета для выбранных устройств (по MAC-адресу), вручную и по расписанию.
+#   nightfall-block list                    — устройства и их состояние (JSON)
+#   nightfall-block block MAC [ИМЯ]         — отключить интернет устройству
+#   nightfall-block unblock MAC             — вернуть интернет
+#   nightfall-block sched MAC ЧЧ:ММ ЧЧ:ММ [ИМЯ [ДНИ]] — первое окно расписания: отключать с … до … (можно через полночь); ДНИ — цифры 1–7 (1 — понедельник), пусто или all — каждый день
+#   nightfall-block sadd MAC ЧЧ:ММ ЧЧ:ММ [ДНИ] — добавить ещё одно окно (например, отдельно будни и выходные)
+#   nightfall-block sdel MAC НОМЕР          — убрать окно по номеру (1 — первое)
+#   nightfall-block sched MAC off           — убрать всё расписание
+#   nightfall-block quota MAC МБ|off        — лимит трафика в сутки: при превышении интернет отключается до конца суток
+#   nightfall-block log                     — журнал блокировок (JSON)
+#   nightfall-block meta MAC ИМЯ ИКОНКА ГРУППА — своё имя, значок и группа устройства (пустые значения сбрасывают)
+#   nightfall-block groups                  — группы и их правила (JSON)
+#   nightfall-block gadd|gdel ГРУППА        — создать или удалить группу (при удалении участники остаются без группы)
+#   nightfall-block gblock|gunblock ГРУППА  — отключить интернет всем устройствам группы / вернуть
+#   nightfall-block gsched ГРУППА ЧЧ:ММ ЧЧ:ММ [ДНИ]|off — первое окно расписания группы; gsadd ГРУППА С ДО [ДНИ] и gsdel ГРУППА НОМЕР — остальные окна
+#   nightfall-block gquota ГРУППА МБ|off    — суточный лимит на каждое устройство группы
+#   nightfall-block apply                   — применить правила брандмауэра (вызывается сборщиком и при загрузке)
+# Правила живут в отдельной таблице nft «inet nightfall» (брандмауэр fw4 её не трогает): отбрасываются пакеты, идущие
+# от устройства в сеть (forward). Доступ к самому роутеру и локальной сети не ограничивается, поэтому разблокировать можно всегда.
+# Список хранится в /etc/nightfall-block.list: «mac|имя|вручную(0/1)|с|до|лимит МБ|пропуск на день ГГГГММДД|дни первого окна|остальные окна».
+# Остальные окна: «ЧЧ:ММ-ЧЧ:ММ@дни;…». Дни: цифры 1–7 (1 — понедельник), пусто — каждый день. Окно через полночь («Пт 23:00–09:00»)
+# относится к ночи с пятницы на субботу.
+# Свои имена, значки и группы: /etc/nightfall-devices.list («mac|имя|значок|группа»).
+# Правила групп: /etc/nightfall-groups.list («группа|вручную(0/1)|с|до|лимит МБ|пропуск на день|дни первого окна|остальные окна»); действуют на каждого участника.
+# Журнал (последние 200 записей) — /etc/nightfall-block.log: «время|mac|имя|on/off|причина».
+# Для тестов: NF_BLOCK (файл списка), NF_BLOCKLOG, NF_NOTIFY, NF_TODAY (ГГГГММДД), NF_BY (кто запросил: bot/ui), NF_NFT (команда nft), NF_PROC, NF_LEASES, NF_NOW (время ЧЧММ), NF_DOW (день недели 1–7), NF_DIR.
+LIST=${NF_BLOCK:-/etc/nightfall-block.list}
+NFT=${NF_NFT:-nft}
+PROC=${NF_PROC:-/proc}
+LEASES=${NF_LEASES:-/tmp/dhcp.leases}
+DIR=${NF_DIR:-/tmp/nightfall}
+LOGF=${NF_BLOCKLOG:-/etc/nightfall-block.log}
+DEVF=${NF_DEVICES:-/etc/nightfall-devices.list}
+GLIST=${NF_GROUPS:-/etc/nightfall-groups.list}
+ICONS=' phone laptop pc tablet tv console speaker camera printer iot watch router other '
+NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
+STATE=$DIR/block.state
+DAYF=$DIR/dev.day
+
+fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
+
+mac_ok() { printf '%s' "$1" | grep -qE '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$'; }
+time_ok() { printf '%s' "$1" | grep -qE '^([01][0-9]|2[0-3]):[0-5][0-9]$'; }
+lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
+clean() { printf '%s' "$1" | tr -d '"\\|' | tr '\n' ' ' | cut -c1-40; }
+
+own_macs() {   # свои MAC-адреса роутера: их блокировать нельзя
+	for f in /sys/class/net/*/address; do [ -r "$f" ] && cat "$f"; done 2>/dev/null
+}
+
+today() { [ -n "$NF_TODAY" ] && echo "$NF_TODAY" || date +%Y%m%d; }
+
+# запись в список: set_row MAC ИМЯ ВРУЧНУЮ С ДО ЛИМИТ ПРОПУСК ДНИ ДОПОЛНИТЕЛЬНЫЕ_ОКНА (строка нужна, если есть блокировка, расписание или лимит)
+set_row() {
+	m=$(lower "$1")
+	touch "$LIST" 2>/dev/null || fail "не удалось записать список"
+	grep -v "^$m|" "$LIST" > "$LIST.tmp" 2>/dev/null
+	if [ "$3" = 1 ] || [ -n "$4" ] || [ -n "$6" ] || [ -n "$7" ]; then printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$m" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" >> "$LIST.tmp"; fi
+	mv "$LIST.tmp" "$LIST" 2>/dev/null || fail "не удалось записать список"
+}
+
+row() { grep "^$(lower "$1")|" "$LIST" 2>/dev/null | head -n 1; }
+
+# разобрать строку списка в R_NAME R_MAN R_F R_T R_Q R_SN R_D R_X
+load_row() {
+	r=$(row "$1")
+	R_NAME=$(printf '%s' "$r" | cut -d'|' -f2); R_MAN=$(printf '%s' "$r" | cut -d'|' -f3); R_F=$(printf '%s' "$r" | cut -d'|' -f4)
+	R_T=$(printf '%s' "$r" | cut -d'|' -f5); R_Q=$(printf '%s' "$r" | cut -d'|' -f6); R_SN=$(printf '%s' "$r" | cut -d'|' -f7)
+	R_D=$(printf '%s' "$r" | cut -d'|' -f8); R_X=$(printf '%s' "$r" | cut -d'|' -f9)
+	[ -n "$R_MAN" ] || R_MAN=0
+}
+

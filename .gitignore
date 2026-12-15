@@ -11,3 +11,4 @@ tools/out/
 /luci-app-nightfall-monitor/root/usr/libexec/nightfall-bot
 /luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-styles.js
 /luci-app-nightfall-monitor/root/usr/libexec/nightfall-telegram-route
+/luci-app-nightfall-monitor/root/usr/libexec/nightfall-block

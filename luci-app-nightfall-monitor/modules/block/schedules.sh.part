@@ -1,0 +1,58 @@
+now_hm() { [ -n "$NF_NOW" ] && echo "$NF_NOW" || date +%H%M; }
+
+dow_now() { [ -n "$NF_DOW" ] && echo "$NF_DOW" || date +%u; }   # 1 — понедельник … 7 — воскресенье
+day_in() { [ -z "$1" ] || case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }   # день входит в набор (пустой набор — все дни)
+
+# попадает ли сейчас время в окно расписания; окно через полночь принадлежит дню, в который оно началось
+in_window() {  # in_window С ДО [ДНИ]
+	[ -n "$1" ] && [ -n "$2" ] || return 1
+	n=$(now_hm); f=$(printf '%s' "$1" | tr -d ':'); t=$(printf '%s' "$2" | tr -d ':')
+	n=$(printf '%s' "$n" | sed 's/^0*//'); f=$(printf '%s' "$f" | sed 's/^0*//'); t=$(printf '%s' "$t" | sed 's/^0*//')
+	n=${n:-0}; f=${f:-0}; t=${t:-0}
+	d=$(dow_now); p=$(( (d + 5) % 7 + 1 ))
+	if [ "$f" -le "$t" ]; then
+		[ "$n" -ge "$f" ] && [ "$n" -lt "$t" ] && day_in "$3" "$d"
+	else
+		{ [ "$n" -ge "$f" ] && day_in "$3" "$d"; } || { [ "$n" -lt "$t" ] && day_in "$3" "$p"; }
+	fi
+}
+
+# окна расписания по строке на окно «с|до|дни»: первое окно лежит в полях С ДО ДНИ, остальные в ДОПОЛНИТЕЛЬНЫХ («с-до@дни;с-до@дни»)
+wins_of() {  # wins_of С ДО ДНИ ДОПОЛНИТЕЛЬНЫЕ
+	[ -n "$1" ] && [ -n "$2" ] && printf '%s|%s|%s\n' "$1" "$2" "$3"
+	[ -n "$4" ] && printf '%s\n' "$4" | tr ';' '\n' | awk -F'[-@]' 'NF >= 2 { printf "%s|%s|%s\n", $1, $2, $3 }'
+	return 0
+}
+in_any() {  # попадает ли сейчас время в любое окно
+	while IFS='|' read -r wf wt wd; do
+		[ -n "$wf" ] || continue
+		in_window "$wf" "$wt" "$wd" && return 0
+	done <<EOF
+$(wins_of "$1" "$2" "$3" "$4")
+EOF
+	return 1
+}
+# собрать поля из списка окон (строки «с|до|дни») в W_F W_T W_D W_X
+pack_wins() {
+	W_F=; W_T=; W_D=; W_X=; wi=0
+	while IFS='|' read -r wf wt wd; do
+		[ -n "$wf" ] || continue
+		wi=$((wi + 1))
+		if [ "$wi" = 1 ]; then W_F=$wf; W_T=$wt; W_D=$wd; else W_X="${W_X:+$W_X;}$wf-$wt${wd:+@$wd}"; fi
+	done <<EOF
+$1
+EOF
+}
+# проверить и привести к виду «цифры по возрастанию, без повторов»; пусто и all — каждый день; 1234567 — тоже каждый день
+norm_days() {
+	case "$1" in ''|all|ALL) ND=; return 0 ;; *[!1-7]*) return 1 ;; esac
+	ND=$(printf '%s' "$1" | grep -o . | sort -u | tr -d '\n')
+	[ "$ND" != 1234567 ] || ND=
+	return 0
+}
+win_ok() {  # win_ok С ДО ДНИ: проверка полей окна; результат дней в ND
+	time_ok "$1" && time_ok "$2" || fail "время нужно в формате ЧЧ:ММ"
+	[ "$1" != "$2" ] || fail "начало и конец не должны совпадать"
+	norm_days "$3" || fail "дни недели: цифры от 1 (понедельник) до 7 (воскресенье)"
+}
+

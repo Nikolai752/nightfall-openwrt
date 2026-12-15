@@ -87,3 +87,13 @@ bundle root/usr/libexec/nightfall-telegram-route 755 \
     telegram-route/tunnel.sh.part \
     telegram-route/apply-status.sh.part \
     telegram-route/commands.sh.part
+
+bundle root/usr/libexec/nightfall-block 755 \
+    block/config-devices.sh.part \
+    block/schedules.sh.part \
+    block/quotas.sh.part \
+    block/groups.sh.part \
+    block/events.sh.part \
+    block/apply.sh.part \
+    block/live-devices.sh.part \
+    block/commands.sh.part
