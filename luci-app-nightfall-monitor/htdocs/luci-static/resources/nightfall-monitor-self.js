@@ -63,6 +63,7 @@ return baseclass.extend({
 		const selfRows = E('tbody'), selfStorage = E('div', { class: 'nfm-self-storage-body' });
 		const selfArchive = E('b', {}, '–'), selfStorageState = E('div', { class: 'nfm-self-state muted' }, '–');
 		const selfDns = E('b', {}, '–'), selfStep = E('b', {}, '–'), selfTiming = E('b', {}, '–');
+		const selfTimingResult = E('span', { class: 'nfm-self-state muted' }, '–');
 		const samplingNote = selfText('RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер.', 'RSS is approximate: shared memory may be counted more than once. Short-lived processes may be missed by CPU sampling.');
 		const toggleLabel = (closed, opened) => E('span', { class: 'nfm-self-toggle' }, [
 			E('span', { class: 'nfm-self-label-closed' }, closed), E('span', { class: 'nfm-self-label-open' }, opened),
@@ -82,6 +83,13 @@ return baseclass.extend({
 			]), selfStorage
 		]);
 		const diagnostic = (label, val) => E('div', {}, [ E('small', {}, label), val ]);
+		const diagnosticTile = (label, val, path, color, result) => E('div', { class: 'nfm-self-diag-tile ' + color }, [
+			E('span', { class: 'nfm-self-diag-icon' }, glyph(path)),
+			E('div', { class: 'nfm-self-diag-copy' }, [
+				E('small', {}, label),
+				E('div', { class: 'nfm-self-diag-value' }, result ? [ val, result ] : [ val ])
+			])
+		]);
 		const selfDetails = E('details', { class: 'nfm-self-details', open: '' }, [
 			E('summary', { class: 'nfm-self-summary' }, [
 				E('span', { class: 'nfm-self-heading' }, [
@@ -95,15 +103,15 @@ return baseclass.extend({
 				stat(selfText('Хранилище истории', 'History storage'), selfArchive, selfStorageState)
 			]),
 			E('div', { class: 'nfm-grid nfm-self-content' }, [
-				card([ selfText('Собственная нагрузка', 'Nightfall resource usage'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')) ]) ], selfChart.el),
+				card([ selfText('Собственная нагрузка', 'Nightfall resource usage'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')) ]) ], selfChart.el, 'nfm-self-chart-card'),
 				card(selfText('Компоненты Nightfall', 'Nightfall components'), E('table', { class: 'nfm-table nfm-self-table' }, [
 					E('thead', {}, E('tr', {}, [ E('th', {}, selfText('Компонент', 'Component')), E('th', { class: 'r' }, 'CPU'), E('th', { class: 'r', title: samplingNote }, 'RSS') ])), selfRows ]))
 			]),
 			E('div', { class: 'nfm-card nfm-self-footer' }, [
 				E('div', { class: 'nfm-self-diagnostics' }, [
-					diagnostic(selfText('Записей DNS Observer', 'DNS Observer records'), selfDns),
-					diagnostic(selfText('Интервал Collector', 'Collector interval'), selfStep),
-					diagnostic(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming)
+					diagnosticTile(selfText('Записей DNS Observer', 'DNS Observer records'), selfDns, 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6', 'c-down'),
+					diagnosticTile(selfText('Интервал Collector', 'Collector interval'), selfStep, 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2', 'c-mem'),
+					diagnosticTile(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-flash', selfTimingResult)
 				]),
 				E('div', { class: 'nfm-self-footer-meta' }, [ storageDetails, selfStatus ])
 			])
@@ -129,6 +137,8 @@ return baseclass.extend({
 				selfRows.replaceChildren(); selfStorage.replaceChildren();
 				selfActive.textContent = selfArchive.textContent = selfDns.textContent = selfStep.textContent = selfTiming.textContent = '–';
 				selfTiming.removeAttribute('title');
+				selfTimingResult.removeAttribute('title');
+				setState(selfTimingResult, 'muted', '–');
 				setState(selfHealth, 'muted', selfText('Нет данных', 'No data'));
 				setState(selfStorageState, 'muted', '–');
 			} else {
@@ -158,9 +168,19 @@ return baseclass.extend({
 				}));
 				const tm = meta.timing;
 				selfDns.textContent = meta.dnsRecords == null ? '–' : nf0.format(meta.dnsRecords);
-				selfStep.textContent = meta.step > 0 ? nf0.format(meta.step) + ' s' : '–';
-				selfTiming.textContent = Array.isArray(tm) && tm[0] > 0 ? nf0.format(tm[1]) + ' s · rc=' + tm[2] : '–';
-				if (Array.isArray(tm) && tm[0] > 0) selfTiming.title = fmtTs(tm[0]); else selfTiming.removeAttribute('title');
+				const seconds = selfText('с', 's');
+				selfStep.textContent = meta.step > 0 ? nf0.format(meta.step) + ' ' + seconds : '–';
+				const hasTiming = Array.isArray(tm) && tm[0] > 0;
+				selfTiming.textContent = hasTiming ? nf0.format(tm[1]) + ' ' + seconds : '–';
+				if (hasTiming) {
+					selfTiming.title = fmtTs(tm[0]);
+					selfTimingResult.title = 'rc=' + tm[2];
+					setState(selfTimingResult, tm[2] === 0 ? 'ok' : 'bad', tm[2] === 0 ? selfText('Успешно', 'Success') : 'rc=' + tm[2]);
+				} else {
+					selfTiming.removeAttribute('title');
+					selfTimingResult.removeAttribute('title');
+					setState(selfTimingResult, 'muted', '–');
+				}
 				const disk = (name, pair) => {
 					const valid = Array.isArray(pair) && Number.isFinite(pair[0]) && Number.isFinite(pair[1]) && pair[0] > 0 && pair[1] >= 0;
 					const pct = valid ? Math.max(0, Math.min(100, 100 * pair[1] / pair[0])) : 0;

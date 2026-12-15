@@ -449,6 +449,17 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
 					if (await self.evaluate(el => el.classList.contains('nfm-card'))) bad(vn + ': внешняя карточка мониторинга вернулась');
 					if (await self.locator('.nfm-self-table .nfm-self-state.ok').count() !== 2) bad(vn + ': неверные активные компоненты мониторинга');
+					const selfLayout = await self.evaluate(el => {
+						const cards = Array.from(el.querySelector('.nfm-self-content').children);
+						const a = cards[0].getBoundingClientRect(), b = cards[1].getBoundingClientRect();
+						const plot = cards[0].querySelector('.nfm-chart').getBoundingClientRect();
+						return { sameRow: Math.abs(a.top - b.top) < 2, delta: Math.abs(a.bottom - b.bottom),
+							plotHeight: plot.height, chartGap: a.bottom - plot.bottom, count: el.querySelectorAll('.nfm-self-diag-tile').length,
+							success: !!el.querySelector('.nfm-self-diag-value .nfm-self-state.ok') };
+					});
+					if (selfLayout.sameRow && selfLayout.delta > 2) bad(vn + ': карточки графика и компонентов разной высоты');
+					if (selfLayout.plotHeight < 156 || selfLayout.chartGap > 25) bad(vn + ': график не заполняет карточку');
+					if (selfLayout.count !== 3 || !selfLayout.success) bad(vn + ': неверное оформление диагностических показателей');
 					const summary = self.locator('.nfm-self-summary');
 					const details = self.locator('.nfm-self-details');
 					const storage = self.locator('.nfm-self-storage');

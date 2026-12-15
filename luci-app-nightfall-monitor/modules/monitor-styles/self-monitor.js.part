@@ -15,10 +15,12 @@
 .nfm-self-grid { margin-top: 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .nfm-self-stat { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .nfm-self-stat .nfm-v { font-size: 17px; }
-.nfm-self-content { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+.nfm-self-content { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
 .nfm-self-content > *, .nfm-self-grid > * { min-width: 0; }
 .nfm-self-content .nfm-card { padding: 12px 16px; }
 .nfm-self-content .nfm-card-title { margin-bottom: 8px; }
+.nfm-self-chart-card { display: flex; flex-direction: column; }
+.nfm-self-chart-card .nfm-chart { flex: 1 0 auto; grid-template-rows: minmax(var(--h), 1fr) auto; }
 .nfm-self-state { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11px; color: var(--nfm-dim); line-height: 1.35; }
 .nfm-self-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .nfm-self-state.ok { color: var(--c-up); }
@@ -31,10 +33,15 @@
 .nfm-self-table td.r { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .nfm-self-footer { padding: 10px 14px; }
 .nfm-self-footer:hover { transform: none; }
-.nfm-self-diagnostics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; }
-.nfm-self-diagnostics > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.nfm-self-diagnostics small { color: var(--nfm-dim); font-size: 11px; }
-.nfm-self-diagnostics b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.nfm-self-diagnostics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nfm-self-diag-tile { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--nfm-border); border-radius: 8px; background: var(--nfm-card2); }
+.nfm-self-diag-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; color: var(--c, var(--nfm-accent)); background: color-mix(in srgb, currentColor 12%, transparent); }
+.nfm-self-diag-icon svg { width: 20px; height: 20px; }
+.nfm-self-diag-copy { display: grid; gap: 3px; min-width: 0; }
+.nfm-self-diagnostics small { color: var(--nfm-dim); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.nfm-self-diag-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; }
+.nfm-self-diagnostics b { font-size: 17px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.nfm-self-diag-value .nfm-self-state { white-space: normal; }
 .nfm-self-footer-meta { border-top: 1px solid var(--nfm-border); margin-top: 8px; padding-top: 6px; display: flex; justify-content: space-between; align-items: start; gap: 4px 12px; flex-wrap: wrap; }
 .nfm-self-storage { flex: 0 1 auto; min-width: 0; }
 .nfm-self-storage[open] { flex: 1 1 100%; }
@@ -52,7 +59,19 @@
 .nfm-self-storage-meta > div { display: grid; gap: 3px; }
 .nfm-self-storage-meta small { color: var(--nfm-dim); font-size: 11px; }
 .nfm-self-storage-meta b { font-size: 12px; }
-@media (max-width: 860px) { .nfm-self-content { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) {
+  .nfm-self-content { grid-template-columns: minmax(0, 1fr); }
+  .nfm-self-chart-card .nfm-chart { flex: none; grid-template-rows: var(--h) auto; }
+}
+@media (max-width: 720px) {
+  .nfm-self-diagnostics { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .nfm-self-diag-tile { padding: 7px 10px; }
+  .nfm-self-diag-icon { width: 30px; height: 30px; }
+  .nfm-self-diag-icon svg { width: 17px; height: 17px; }
+  .nfm-self-diag-copy { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+  .nfm-self-diag-value { justify-content: flex-end; }
+  .nfm-self-diagnostics b { font-size: 14px; }
+}
 @media (max-width: 600px) {
   .nfm-self-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .nfm-self-content { gap: 8px; }
@@ -64,7 +83,7 @@
   .nfm-self-grid .nfm-k, .nfm-self-grid .nfm-s { font-size: 10px; }
   .nfm-self-monitor .nfm-xl { font-size: 9px; }
   .nfm-self-diagnostics { gap: 6px; }
-  .nfm-self-diagnostics b { font-size: 12px; }
+  .nfm-self-diagnostics b { font-size: 14px; }
   .nfm-self-heading { font-size: 14px; }
   .nfm-self-summary > .nfm-self-state { order: 3; flex-basis: 100%; }
   .nfm-self-disk-grid { grid-template-columns: minmax(0, 1fr); }
