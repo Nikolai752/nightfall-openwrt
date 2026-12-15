@@ -30,3 +30,13 @@ bundle htdocs/luci-static/resources/nightfall-monitor-telegram-panel.js 644 \
     telegram/config-health-data.js.part \
     telegram/details.js.part \
     telegram/route-matrix.js.part
+
+bundle root/usr/libexec/nightfall-collector 755 \
+    collector/startup-alerts.sh.part \
+    collector/sensors.sh.part \
+    collector/discovery-dns.sh.part \
+    collector/traffic-accounting.sh.part \
+    collector/ledger-info.sh.part \
+    collector/persistence.sh.part \
+    collector/journal-wifi-reports.sh.part \
+    collector/main-loop.sh.part

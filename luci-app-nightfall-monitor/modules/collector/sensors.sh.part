@@ -1,0 +1,55 @@
+# ---------- измерения ----------
+read_temp() {   # печатает температуру процессора в °C с десятой долей или -1
+	best=""; first=""
+	for z in "$SYS"/class/thermal/thermal_zone*; do
+		[ -r "$z/temp" ] || continue
+		t=""; read -r t < "$z/temp" 2>/dev/null || continue
+		nm=""; read -r nm < "$z/type" 2>/dev/null
+		case "$nm" in *phy*|*mt76*|*mt79*|*wifi*|*wlan*|*ath*|*iwlwifi*) continue ;; esac
+		[ -n "$first" ] || first=$t
+		case "$nm" in *cpu*|*soc*|*core*|*a53*|*a73*|*thermal*) best=$t; break ;; esac
+	done
+	if [ -z "$best" ]; then
+		for h in "$SYS"/class/hwmon/hwmon*; do
+			[ -r "$h/temp1_input" ] || continue
+			read -r first < "$h/temp1_input" 2>/dev/null && break
+		done
+	fi
+	[ -n "$best" ] || best=$first
+	case "$best" in ''|*[!0-9]*) echo -1; return ;; esac
+	[ "$best" -gt 0 ] || { echo -1; return; }
+	echo "$((best / 1000)).$((best % 1000 / 100))"
+}
+
+read_temps() {  # печатает температуры всех датчиков «имя:°C» через пробел (имена как в nightfall-stats; повтор имени получает #2, #3)
+	out=""
+	for z in "$SYS"/class/thermal/thermal_zone*; do
+		[ -r "$z/temp" ] || continue
+		t=""; nm="zone"
+		read -r t < "$z/temp" 2>/dev/null || continue
+		read -r nm < "$z/type" 2>/dev/null
+		out="$out z|$(printf '%s' "$nm" | tr -cd 'A-Za-z0-9_.-')|$t"
+	done
+	for h in "$SYS"/class/hwmon/hwmon*; do
+		[ -r "$h/temp1_input" ] || continue
+		t=""; nm="hwmon"
+		read -r t < "$h/temp1_input" 2>/dev/null || continue
+		read -r nm < "$h/name" 2>/dev/null
+		out="$out h|$(printf '%s' "$nm" | tr -cd 'A-Za-z0-9_.-')|$t"
+	done
+	# один и тот же датчик виден и как зона (cpu-thermal), и как hwmon (cpu_thermal): оставляем hwmon, как в штатной карточке LuCI
+	printf '%s\n' "$out" | tr ' ' '\n' | awk -F'|' '
+		function norm(x) { x = tolower(x); gsub(/-/, "_", x); return x }
+		NF == 3 && $3 ~ /^[0-9]+$/ && $3 > 0 { n++; src[n] = $1; nm[n] = ($2 == "" ? "sensor" : $2); v[n] = $3; if ($1 == "h") hw[norm(nm[n])] = 1 }
+		END { for (i = 1; i <= n; i++) {
+			if (src[i] == "z" && (norm(nm[i]) in hw)) continue
+			k = nm[i]; c[k]++; if (c[k] > 1) k = k "#" c[k]
+			printf "%s%s:%d.%d", (m++ ? " " : ""), k, int(v[i] / 1000), int((v[i] % 1000) / 100) } }'
+}
+
+ping_ms() {     # ping_ms HOST -> миллисекунды или -1
+	[ -n "$1" ] || { echo -1; return; }
+	r=$(ping -c 1 -W 1 "$1" 2>/dev/null | awk -F'time=' '/time=/ { split($2, a, " "); print a[1]; exit }')
+	[ -n "$r" ] && echo "$r" || echo -1
+}
+

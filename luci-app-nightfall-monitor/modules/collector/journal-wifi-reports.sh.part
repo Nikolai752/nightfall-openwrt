@@ -1,0 +1,122 @@
+# ---------- журнал перезагрузок и обрывов связи (редкие короткие записи на флеш) ----------
+jwrite() {      # jwrite TS TYPE DURATION TEXT
+	[ "$JOURNAL" = 1 ] || return 0
+	printf '%s|%s|%s|%s\n' "$1" "$2" "$3" "$(clean "$4")" >> "$JOURNAL_FILE" 2>/dev/null || return 0
+	if [ "$(wc -l < "$JOURNAL_FILE" 2>/dev/null)" -gt 260 ]; then
+		tail -n 200 "$JOURNAL_FILE" > "$JOURNAL_FILE.tmp" 2>/dev/null && mv "$JOURNAL_FILE.tmp" "$JOURNAL_FILE"
+	fi
+}
+
+# ---------- Wi-Fi клиенты в динамике (раз в минуту, только в памяти) ----------
+do_wifi() {
+	command -v ubus >/dev/null 2>&1 || return 0
+	devs=$(ubus call iwinfo devices 2>/dev/null | awk -F'"' 'NF >= 3 && $2 != "devices" { print $2 }')
+	[ -n "$devs" ] || return 0
+	: > "$DIR/wifi.cur.new"
+	for d in $devs; do
+		ubus call iwinfo assoclist "{\"device\":\"$d\"}" 2>/dev/null | awk -v ts="$now" -v d="$d" -F'"' '
+			$2 == "mac" { m = tolower($4) }
+			$2 == "signal" && m != "" { s = $3; gsub(/[^-0-9]/, "", s); if (s != "") print ts, m, s, d; m = "" }' >> "$DIR/wifi.cur.new"
+	done
+	cat "$DIR/wifi.cur.new" >> "$DIR/wifi.fine"
+	if [ -f "$DIR/wifi.cur" ]; then
+		awk -v ts="$now" 'NR == FNR { old[$2] = $4; next } { new_[$2] = $4; if (!($2 in old)) print ts, $2, "join", $4 }
+			END { for (m in old) if (!(m in new_)) print ts, m, "leave", old[m] }' "$DIR/wifi.cur" "$DIR/wifi.cur.new" >> "$DIR/wifi.ev"
+	fi
+	mv "$DIR/wifi.cur.new" "$DIR/wifi.cur"
+}
+
+# ---------- почасовые ряды: сигнал Wi-Fi по клиентам и трафик по устройствам ----------
+wifi_hour() {   # средний сигнал каждого клиента за прошедший час: «время mac сигнал замеров»
+	[ -s "$DIR/wifi.fine" ] || return 0
+	awk -v ts="$now" -v lim=$((now - 3600)) '$1 >= lim && $3 ~ /^-?[0-9]+$/ { s[$2] += $3; c[$2]++ }
+		END { for (m in s) printf "%s %s %d %d\n", ts, m, s[m] / c[m], c[m] }' "$DIR/wifi.fine" >> "$DIR/wifi.hr"
+}
+dev_hour() {    # сколько каждое устройство передало за прошедший час: «время ip скачано отдано»
+	local today prev=
+	today=$(date +%Y%m%d)
+	[ -s "$DIR/dev.day" ] || { echo "#$today" > "$DIR/dev.snap"; return 0; }
+	if [ ! -f "$DIR/dev.snap" ]; then { echo "#$today"; cat "$DIR/dev.day"; } > "$DIR/dev.snap"; return 0; fi   # нет точки отсчёта: первый час не пишем
+	read -r prev < "$DIR/dev.snap"
+	awk -v ts="$now" -v same=$([ "$prev" = "#$today" ] && echo 1 || echo 0) 'FILENAME == ARGV[1] { if ($1 !~ /^#/) { pd[$1] = $2; pu[$1] = $3 } next }
+		{ d = $2; u = $3; if (same && ($1 in pd)) { dd = d - pd[$1]; du = u - pu[$1]; if (dd < 0 || du < 0) { dd = d; du = u } } else { dd = d; du = u }
+		  if (dd + du > 0) printf "%s %s %.0f %.0f\n", ts, $1, dd, du }' "$DIR/dev.snap" "$DIR/dev.day" >> "$DIR/dev.hr"
+	{ echo "#$today"; cat "$DIR/dev.day"; } > "$DIR/dev.snap"
+}
+# длинная история: средние за 30 минут по шести точкам hist.coarse и пики скорости
+long_point() {
+	[ -s "$DIR/hist.coarse" ] || return 0
+	tail -n 6 "$DIR/hist.coarse" | awk '{ last = $1; for (i = 2; i <= 10; i++) if ($i >= 0) { s[i] += $i; c[i]++ } if ($5 > pr) pr = $5; if ($6 > pt) pt = $6 }
+		END { printf "%d", last; for (i = 2; i <= 10; i++) printf " %s", (c[i] ? sprintf("%.1f", s[i] / c[i]) : -1); printf " %d %d\n", pr, pt }' >> "$DIR/hist.long"
+}
+
+collector_install_traps
+
+# блокировка устройств: правила применяются при старте и раз в минуту (расписание), если список не пуст
+do_block() {
+	[ -x "$BLOCKBIN" ] || return 0
+	if [ -s "$BLOCKLIST" ] || [ -s "$GROUPLIST" ]; then
+		bt=$((bt + 1)); [ "$bt" = 1 ] || [ $((now - blast)) -ge 60 ] || return 0
+		blast=$now; "$BLOCKBIN" apply >/dev/null 2>&1; bhad=1
+	elif [ "$bhad" = 1 ]; then
+		bhad=0; "$BLOCKBIN" apply >/dev/null 2>&1
+	fi
+}
+bt=0; blast=0; bhad=0
+
+# ежедневный отчёт: раз в сутки в заданное время (ЧЧ:ММ), метка последней отправки хранится рядом с данными
+do_report() {
+	[ "$TG" = 1 ] && [ -n "$TG_REPORT" ] && [ -x "$BOTBIN" ] || return 0
+	hm=$(date +%H:%M); [ "$hm" = "$TG_REPORT" ] || return 0
+	td=$(date +%Y-%m-%d); [ "$(cat "$REPORT_MARK" 2>/dev/null)" = "$td" ] && return 0
+	echo "$td" > "$REPORT_MARK"
+	txt=$("$BOTBIN" report 2>/dev/null) && [ -n "$txt" ] && tgsend "$txt"
+}
+
+# ---------- основной цикл ----------
+now=$(date +%s); started=$now
+# Состояние постоянного хранилища определяется заново при каждой записи.
+# Не создаём PERSIST_DIR до подтверждения внешнего mount: иначе отсутствующая USB станет каталогом на overlay.
+persist_ok=0; persist_error=0; persist_error_notified=0; persist_need_restore=1
+# аппаратное ускорение пакетов (HW flow offloading) прячет трафик от счётчиков сетевых портов
+FLOW_HW=0; command -v uci >/dev/null 2>&1 && [ "$(uci -q get firewall.@defaults[0].flow_offloading_hw 2>/dev/null)" = 1 ] && FLOW_HW=1
+case "$HIST_DAYS" in ''|*[!0-9]*) HIST_DAYS=30 ;; esac; [ "$HIST_DAYS" -ge 7 ] || HIST_DAYS=7; [ "$HIST_DAYS" -le 90 ] || HIST_DAYS=90
+case "$PERSIST_HOURS" in ''|*[!0-9]*) PERSIST_HOURS=6 ;; esac; [ "$PERSIST_HOURS" -ge 1 ] || PERSIST_HOURS=1
+# Не смешиваем локальную старую схему apps.day с уже обновлённой историей на USB.
+if [ "$(cat "$DIR/apps.v" 2>/dev/null)" != 2 ]; then rm -f "$DIR/apps.day" "$DIR/apps.hist" "$DIR/apps.v"; fi
+# A restart retains RAM counters, including any unsaved increments.
+if [ -n "$PERSIST_DIR" ] && [ "$(cat "$DIR/restored" 2>/dev/null)" = "$PERSIST_DIR" ] && [ -f "$DIR/day.date" ]; then
+	persist_need_restore=0
+fi
+[ -n "$PERSIST_DIR" ] && persist
+read -r up0 _ < "$PROC/uptime" 2>/dev/null; up0=${up0%.*}; case "$up0" in ''|*[!0-9]*) up0=99999 ;; esac
+boot_pending=0; [ "$up0" -lt 300 ] && boot_pending=1
+gap_note=""
+if [ -s "$DIR/hist.coarse" ]; then lastts=$(tail -n 1 "$DIR/hist.coarse" | cut -d' ' -f1); else lastts=0; fi
+out_n=0; out_t=0; out_gwfail=0; last_speed=0; wtick=0
+[ -s "$DIR/speed.log" ] && last_speed=$(tail -n 1 "$DIR/speed.log" | cut -d' ' -f1)
+: > "$DIR/alerts.active"
+ptot=""; pidl=""; prx=""; ptx=""; pts=""; tick=0; loops=0
+
+# Фоновая проверка Bot API (getMe) раз в 5 минут, при сбое — раз в минуту: график задержки и учёт простоя работают и пока LuCI закрыт.
+# Всё в фоне и не чаще одной проверки одновременно: сбой сети не тормозит сборщик. Отключается TG_PROBE=0.
+tg_probe_point() {
+	[ "$TG" = 1 ] && [ "$TG_PROBE" != 0 ] && [ -n "$TG_TOKEN" ] && [ -n "$TG_CHAT" ] && [ -x "$NOTIFY" ] || return 0
+	tg_store_lock || return 0
+	TGDATA=$(tg_store_dir)
+	[ -n "$TGDATA" ] || TGDATA=$DIR
+	base=${NF_TG_PROBE_IV:-300}; iv=$base
+	[ -n "$tg_probe_last" ] || { tg_probe_last=$((now - base)); [ "$base" -le 60 ] || tg_probe_last=$((tg_probe_last + 60)); }   # первая проверка через минуту после запуска, когда сеть уже готова
+	[ -s "$TGDATA/tg.outage" ] && [ "$base" -gt 60 ] && iv=60
+	[ $((now - tg_probe_last)) -ge "$iv" ] || { tg_store_unlock; return 0; }
+	tg_probe_last=$now
+	pp=$(cat "$DIR/tg.probe.pid" 2>/dev/null)
+	case "$pp" in ''|*[!0-9]*) ;; *) if kill -0 "$pp" 2>/dev/null; then tg_store_unlock; return 0; fi ;; esac
+	# The child must acquire its own storage lock after this collector releases
+	# the current one; never inherit the parent's lock-held marker into a background job.
+	NF_TG_STORE_LOCK_HELD=0 "$NOTIFY" health >/dev/null 2>&1 &
+	echo $! > "$DIR/tg.probe.pid"
+	tg_store_replace tg.probe.last "$now" || :
+	tg_store_unlock
+}
+

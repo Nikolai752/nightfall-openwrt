@@ -1,0 +1,61 @@
+# Input lines have a temporary byte-count prefix. A simple numeric sort
+# works without BusyBox field-specific ordering options.
+prepare_ledger() {
+	LC_ALL=C sort -nr "$1.tmp" > "$1.sorted" &&
+	head -n "$2" "$1.sorted" > "$1.top" &&
+	cut -d' ' -f2- "$1.top" > "$1.new" || {
+		rm -f "$1.sorted" "$1.top" "$1.new"
+		return 1
+	}
+	rm -f "$1.sorted" "$1.top"
+}
+
+write_info() {
+	off=$(uci -q get firewall.@defaults[0].flow_offloading 2>/dev/null)
+	acct=0; [ -r "$PROC/sys/net/netfilter/nf_conntrack_acct" ] && acct=$(cat "$PROC/sys/net/netfilter/nf_conntrack_acct" 2>/dev/null)
+	{
+		echo "step=$STEP"
+		echo "mode=$MODE"
+		echo "started=$started"
+		echo "wan_dev=$wdev"
+		echo "gateway=$gw"
+		echo "targets=$PING_TARGET $PING_TARGET2"
+		echo "acct=${acct:-0}"
+		echo "flow_hw=$FLOW_HW"
+		echo "offload=${off:-0}"
+		# адреса самого роутера: текущие и прежние (внешний адрес провайдера может меняться; его трафик не принадлежит устройствам)
+		for ra in $(ip -4 addr show 2>/dev/null | awk '/inet / { split($2, a, "/"); print a[1] }'); do grep -qx "$ra" "$DIR/router.ips" 2>/dev/null || echo "$ra" >> "$DIR/router.ips"; done
+		[ "$(wc -l < "$DIR/router.ips" 2>/dev/null || echo 0)" -gt 24 ] && { tail -n 16 "$DIR/router.ips" > "$DIR/router.ips.tmp" && mv "$DIR/router.ips.tmp" "$DIR/router.ips"; }
+		echo "router_ips=$(tr '\n' ' ' < "$DIR/router.ips" 2>/dev/null)"
+		# подсеть на внешнем интерфейсе: провайдер выдаёт роутеру разные адреса из неё, и весь трафик с этих адресов принадлежит роутеру,
+		# а не устройству. Исключение: подсеть, в которой есть клиенты из аренд DHCP (схема «на одной ноге»: WAN и LAN на одном интерфейсе)
+		rnets=""
+		if [ -n "$wdev" ]; then
+			for rc in $(ip -4 addr show dev "$wdev" 2>/dev/null | awk '/inet / { print $2 }'); do
+				rn=$(awk -v c="$rc" -v lf="$LEASES" '
+					function n(ip,   a) { split(ip, a, "."); return ((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4] }
+					BEGIN { split(c, p, "/"); bits = p[2] + 0; if (bits < 8 || bits > 30) exit; sz = 2 ^ (32 - bits); b = n(p[1]); lo = b - (b % sz)
+						while ((getline l < lf) > 0) { split(l, f, " "); x = n(f[3]); if (x >= lo && x < lo + sz) exit }
+						printf "%d.%d.%d.%d/%d", int(lo / 16777216), int(lo / 65536) % 256, int(lo / 256) % 256, lo % 256, bits }' 2>/dev/null)
+				[ -n "$rn" ] && rnets="$rnets$rn "
+			done
+		fi
+		echo "router_nets=$rnets"
+		echo "persist=$([ -n "$PERSIST_DIR" ] && [ "$persist_ok" = 1 ] && echo 1 || echo 0)"
+		echo "persist_dir=$PERSIST_DIR"
+		echo "persist_blocked=$([ -n "$PERSIST_DIR" ] && [ "$persist_ok" = 0 ] && [ "${persist_error:-0}" != 1 ] && echo 1 || echo 0)"
+		echo "persist_hours=$PERSIST_HOURS"
+		echo "hist_days=$HIST_DAYS"
+		echo "long_n=$(wc -l < "$DIR/hist.long" 2>/dev/null | tr -d ' ')"
+		echo "persist_any=$PERSIST_ANY"
+		echo "persist_kb=${persist_kb:-0}"
+		echo "persist_last=${persist_last:-0}"
+		echo "persist_error=${persist_error:-0}"
+		echo "journal=$JOURNAL"
+		echo "journal_file=$JOURNAL_FILE"
+		echo "speed_hours=$SPEED_HOURS"
+		echo "wifi_hist=$WIFI_HIST"
+		echo "limits=temp>=$TEMP_WARN/$TEMP_CRIT, free RAM<$MEM_MIN_PCT%, flash>=$FLASH_MAX_PCT%, conntrack>=$CT_MAX_PCT%, CPU>=$CPU_MAX_PCT% $CPU_MINUTES min"
+	} > "$DIR/info.tmp" && mv "$DIR/info.tmp" "$DIR/info"
+}
+
