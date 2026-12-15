@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/Nikolai752/nightfall-openwrt?style=flat-square&label=stars)](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
 
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
@@ -124,9 +124,9 @@ It is switched on with the button in the card: the theme enables the dnsmasq DNS
 
 ### Additional monitoring features
 
-**Fan sensors.** Status → Overview shows PWM and RPM when the driver exports them. The monitor graphs five minutes of PWM history. Select the sensor source in settings. [Fan settings and alerts (Russian)](docs/fan-monitoring.md).
+**Fan sensors.** Status → Overview shows PWM and RPM when the driver exports them. The monitor graphs five minutes of PWM history. Select the sensor source in settings. [Fan settings and alerts](docs/fan-monitoring.en.md).
 
-**Telegram over VPN.** Check Telegram API access through the intended exit, including Steer. A successful API request cannot confirm delivery to a chat. [Exit checks (Russian)](docs/TELEGRAM-VPN-COMPATIBILITY.md).
+**Telegram over VPN.** Check Telegram API access through the intended exit, including Steer. A successful API request cannot confirm delivery to a chat. [Exit checks](docs/TELEGRAM-VPN-COMPATIBILITY.en.md).
 
 ### Telegram notifications and bot
 
@@ -148,7 +148,7 @@ The monitor can message you in Telegram when the internet goes down or comes bac
 
 **Groups in the bot.** The "Block" section has a "👥 Groups" button: tapping a group cuts the internet for all its devices or restores it (🟢 working, 🔴 blocked, ⏰ schedule, 📉 quota). Groups are created on the Devices page. A single device can still be restored from its card, but if the group was blocked by hand, restore the group first. Files: `/etc/nightfall-devices.list` (names, icons, groups) and `/etc/nightfall-groups.list` (group rules); both are part of the backup.
 
-**Backup and restore.** The "Backup" button creates a verified archive, keeps a local copy on the router, and sends the archive as a separate Telegram file. Tap **"Check and restore"** below that file: the bot validates the archive and displays its contents. Only then does it show a separate **"Restore settings"** confirmation (valid for 5 minutes) and a Cancel button. On success, the bot reports the result and restarts the collector and itself. OpenWrt network settings are not included. `TG_TOKEN` and `TG_PROXY` are not stored in the archive; the current values are preserved from the router's existing configuration. Do not extract the archive manually over `/` or `/etc`. See the [backup and restore guide](docs/backup-restore.md).
+**Backup and restore.** The "Backup" button creates a verified archive, keeps a local copy on the router, and sends the archive as a separate Telegram file. Tap **"Check and restore"** below that file: the bot validates the archive and displays its contents. Only then does it show a separate **"Restore settings"** confirmation (valid for 5 minutes) and a Cancel button. On success, the bot reports the result and restarts the collector and itself. OpenWrt network settings are not included. `TG_TOKEN` and `TG_PROXY` are not stored in the archive; the current values are preserved from the router's existing configuration. Do not extract the archive manually over `/` or `/etc`. See the [backup and restore guide](docs/backup-restore.en.md).
 
 **Reboot** from the bot asks for confirmation with a button.
 
@@ -273,3 +273,9 @@ The theme version lives in `luci-theme-nightfall/htdocs/luci-static/nightfall/ve
 After merging the changes into `main`, create and push a `vX.Y.Z` tag. This triggers the Release workflow, which runs the full CI, validates the changelog, builds and signs `nightfall-root.tar.gz`, attaches the `.sha256` and `.sig` files, and updates `latest.json` for a stable release. Do not create a GitHub Release manually outside this workflow; see the [release process](docs/release-process.en.md) for details.
 
 The source tree already contains the expected symbolic links for theme variants and configuration files. `build-release.sh` preserves them when staging files, validates their targets, creates only missing links, and stops rather than overwriting a conflicting path. The signed TAR.GZ is the primary supported release and update format; APK packages are an additional manual-installation option and are not used by the standard installer or updater.
+
+## License and contributions
+
+The theme, monitor and DNS Observer use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT) for the static runtime.
+
+[Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md)

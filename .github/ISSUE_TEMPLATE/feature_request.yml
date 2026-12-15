@@ -1,0 +1,24 @@
+name: Предложение / Feature request / 功能建议
+description: Предложить улучшение Nightfall · Suggest an improvement · 提出改进建议
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Не публикуйте личные данные. Keep personal information private. 请勿公开个人信息。
+        [Уязвимости · Security reports · 安全报告](https://github.com/Nikolai752/nightfall-openwrt/security/policy)
+  - type: textarea
+    id: need
+    attributes:
+      label: Задача / Use case / 使用场景
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Предлагаемое поведение / Suggested behavior / 建议的行为
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Как решаете сейчас / Current workaround / 当前解决方法

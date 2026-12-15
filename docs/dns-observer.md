@@ -1,5 +1,7 @@
 # Nightfall DNS Observer
 
+[Русский](dns-observer.ru.md) · [English](dns-observer.md) · [简体中文](dns-observer.zh-CN.md)
+
 Nightfall DNS Observer is a passive LAN DNS and IPv6 event observer integrated with the Resource Monitor application accounting. It observes DNS answers on the active LAN L3 device and enriches the existing application classifier. The collector resolves the interface from `ubus` (`network.interface.lan` → `l3_device`), then falls back to `network.lan.device` or a single `network.lan.ifname` value. It verifies that the interface exists before starting; if detection is missing, ambiguous, or points to a nonexistent interface, Observer is skipped and the reason is logged. It does not redirect DNS, alter dnsmasq/Steer, add firewall rules, or change routing.
 
 ## Product integration

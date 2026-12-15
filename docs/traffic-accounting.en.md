@@ -16,6 +16,10 @@ cat /tmp/nightfall/collector.timing
 
 Look for `APPS=1`, Lite mode off, `nf_conntrack_acct = 1` and `rc=0` for the last completed cycle. Settings using defaults can be absent. Compare `start` after two cycles. If it stays unchanged, check Collector. The difference between `dev_done` and `start` measures processing time without the sleep interval.
 
+![Application traffic card with synthetic data, Russian UI](demo/traffic-card.png)
+
+_Application traffic card with synthetic data, Russian UI._
+
 | Indicator | What to check |
 | --- | --- |
 | Collector | If stopped, current counters cannot refresh. Check `logread \| grep -i nightfall`. |
@@ -73,6 +77,6 @@ grep -E '^(mode|persist|persist_dir|persist_last|persist_error|persist_blocked)=
 df -h
 ```
 
-With persistence enabled, check the volume containing `persist_dir`, `persist=1`, `persist_error=0`, `persist_blocked=0` and a newer `persist_last` after the next save. A reboot can lose the unsaved interval in RAM. If restore fails, keep the archive, check the mount, free space and logs. [Settings backups](backup-restore.md) and history persistence are separate.
+With persistence enabled, check the volume containing `persist_dir`, `persist=1`, `persist_error=0`, `persist_blocked=0` and a newer `persist_last` after the next save. A reboot can lose the unsaved interval in RAM. If restore fails, keep the archive, check the mount, free space and logs. [Settings backups](backup-restore.en.md) and history persistence are separate.
 
 Remove addresses, device names and domains before sharing diagnostics.

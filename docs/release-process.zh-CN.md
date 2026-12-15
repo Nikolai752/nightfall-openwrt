@@ -43,6 +43,9 @@ Release 工作流会：
 - `version.json`、标签和 TAR.GZ 内的版本必须一致。
 
 ## 6. 发布后验证
+
+请核对 TAR.GZ 的 `/usr/share/nightfall/licenses/` 下的 LICENSE、NOTICE 和 musl-COPYRIGHT 与标签中的 [LICENSE](../LICENSE)、[NOTICE](../NOTICE) 及 [musl-COPYRIGHT](../LICENSES/musl-COPYRIGHT) 一致。
+
 检查三个附件、`sha256sum -c`、使用公钥执行 `usign -V`、安装程序报告的版本，以及只有稳定版更新了 `latest.json`。随后使用正式安装程序在路由器上验证更新。离线更新前先验证 SHA-256 和 SIG；不要直接将归档解压到 `/`。
 
 ## 7. 测试归档与正式 Release

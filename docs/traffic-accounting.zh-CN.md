@@ -16,6 +16,10 @@ cat /tmp/nightfall/collector.timing
 
 确认 `APPS=1`、精简模式已关闭、`nf_conntrack_acct = 1`，上个完成的周期显示 `rc=0`。使用默认值的设置可能不在配置文件中。两个周期后再次检查 `start`，若未变化，请检查 Collector。`dev_done` 与 `start` 的差值是处理时间，不含周期间的等待时间。
 
+![应用流量卡片（模拟数据，俄语界面）](demo/traffic-card.png)
+
+_应用流量卡片（模拟数据，俄语界面）._
+
 | 指示器 | 检查内容 |
 | --- | --- |
 | Collector | 服务停止后计数不会刷新。查看 `logread \| grep -i nightfall`。 |
@@ -47,7 +51,7 @@ IP=192.0.2.21
 )
 ```
 
-若仅显示 `fe80::` 或稳定地址，尚无法确认临时地址的关联。请检查 Wi-Fi 网络和中继器的组播转发。Observer 重启后会重新收集配对。配对最长保留 6 小时，还需要当前的邻居记录。出现冲突时地址可能无法归属。参阅 [Device Map 和可选手动绑定](dns-observer.md)。
+若仅显示 `fe80::` 或稳定地址，尚无法确认临时地址的关联。请检查 Wi-Fi 网络和中继器的组播转发。Observer 重启后会重新收集配对。配对最长保留 6 小时，还需要当前的邻居记录。出现冲突时地址可能无法归属。参阅 [Device Map 和可选手动绑定](dns-observer.zh-CN.md)。
 
 ## 3. 对比应用和路由
 
@@ -73,6 +77,6 @@ grep -E '^(mode|persist|persist_dir|persist_last|persist_error|persist_blocked)=
 df -h
 ```
 
-启用持久化后，请检查 `persist_dir` 所在分区已挂载、`persist=1`、`persist_error=0`、`persist_blocked=0`，并确认下次保存后 `persist_last` 已更新。重启可能丢失内存中尚未保存的时段。若恢复失败，请保留归档并检查挂载、剩余空间和日志。[设置备份](backup-restore.md) 和历史记录持久化相互独立。
+启用持久化后，请检查 `persist_dir` 所在分区已挂载、`persist=1`、`persist_error=0`、`persist_blocked=0`，并确认下次保存后 `persist_last` 已更新。重启可能丢失内存中尚未保存的时段。若恢复失败，请保留归档并检查挂载、剩余空间和日志。[设置备份](backup-restore.zh-CN.md) 和历史记录持久化相互独立。
 
 分享诊断结果前请隐藏地址、设备名称和域名。

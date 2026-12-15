@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/Nikolai752/nightfall-openwrt?style=flat-square&label=stars)](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
 
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
 Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
@@ -130,7 +130,7 @@
 
 **Как читать карточку.** Вверху видны состояния Collector, DNS Observer и учёта VPN / Direct за сегодня. Маршрут и приложение определяются отдельно. VPN на роутере допускает распознавание приложений, если видны DNS и адрес назначения. VPN на самом клиенте может скрыть оба. DoH, DoT и DoQ не раскрывают имена пассивному наблюдателю. Flow Offloading может занижать счётчики.
 
-[Как проверить учёт и смену IPv6](docs/traffic-accounting.md) · [Форматы карт DNS Observer](docs/dns-observer.md) · [Ответы на вопросы](FAQ.md)
+[Как проверить учёт и смену IPv6](docs/traffic-accounting.md) · [Форматы карт DNS Observer](docs/dns-observer.ru.md) · [Ответы на вопросы](FAQ.md)
 
 ### Дополнительные возможности монитора
 
@@ -296,3 +296,9 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 После слияния изменений в `main` создайте и отправьте тег `vX.Y.Z`. Это автоматически запустит Release workflow: он выполнит полный CI, проверит CHANGELOG, соберёт и подпишет `nightfall-root.tar.gz`, приложит `.sha256` и `.sig`, а для стабильного релиза обновит `latest.json`. Не создавайте GitHub Release вручную в обход workflow; подробный порядок описан в [процессе выпуска](docs/release-process.md).
 
 В исходном дереве репозитория уже находятся штатные символические ссылки для вариантов темы и конфигурационных файлов. `build-release.sh` сохраняет их при копировании, проверяет ожидаемые цели, создаёт только отсутствующие ссылки и останавливает сборку при конфликтующем пути вместо его перезаписи. Основной и проверяемый релизный формат — подписанный TAR.GZ; APK — дополнительный вариант ручной установки, не используемый штатным установщиком и механизмом обновления.
+
+## Лицензия и участие
+
+Тема, монитор и DNS Observer распространяются по [Apache License 2.0](LICENSE). Авторские уведомления приведены в [NOTICE](NOTICE), условия musl для статической сборки — в [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT).
+
+[Как внести изменения](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)

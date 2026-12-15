@@ -43,6 +43,9 @@ Missing signing secrets or failed signature verification stop publication. **Nev
 - `version.json`, the tag, and the version inside the TAR.GZ must match.
 
 ## 6. Post-release verification
+
+Compare LICENSE, NOTICE and musl-COPYRIGHT under `/usr/share/nightfall/licenses/` in the TAR.GZ with [LICENSE](../LICENSE), [NOTICE](../NOTICE) and [musl-COPYRIGHT](../LICENSES/musl-COPYRIGHT) at the release tag.
+
 Check all three assets, successful `sha256sum -c`, successful `usign -V` with the public key, the version reported by the installer, and that `latest.json` changed only for a stable release. Then test the update on a router using the official installer. For offline updates, verify SHA-256 and SIG first; never extract the archive directly into `/`.
 
 ## 7. Test archive versus official release

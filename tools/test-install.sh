@@ -203,6 +203,10 @@ echo "== удаление: настоящий архив релиза =="
 rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
+for notice in LICENSE NOTICE LICENSES/musl-COPYRIGHT; do
+  tar -xOf "$ARCH" "./usr/share/nightfall/licenses/${notice##*/}" > "$T/notice" || fail "missing $notice"
+  cmp "$notice" "$T/notice" || fail "archive differs from $notice"
+done
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод темы zh_Hans"
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора zh_Hans"
 tar -xOf "$ARCH" ./etc/uci-defaults/41_luci-i18n-nightfall-zh-cn >/dev/null || fail "в реальном архиве отсутствует регистрация zh_cn"

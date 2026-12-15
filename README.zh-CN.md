@@ -8,7 +8,7 @@
 [![Stars](https://img.shields.io/github/stars/Nikolai752/nightfall-openwrt?style=flat-square&label=stars)](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
 
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
-[![许可证：MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](https://opensource.org/licenses/MIT)
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 
@@ -105,13 +105,13 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 **查看卡片。** 顶部显示 Collector、DNS Observer 和当天 VPN / Direct 的统计状态。应用与路由分别识别。路由器上使用 VPN 时，如果仍能看到 DNS 和目标地址，就可以识别应用。客户端 VPN 可能同时隐藏两者。被动监听无法读取 DoH、DoT 或 DoQ 中的域名。流量分载可能导致计数偏低。
 
-[检查流量统计与 IPv6 轮换](docs/traffic-accounting.zh-CN.md) · [DNS Observer 映射表格式](docs/dns-observer.md) · [常见问题](FAQ.zh-CN.md)
+[检查流量统计与 IPv6 轮换](docs/traffic-accounting.zh-CN.md) · [DNS Observer 映射表格式](docs/dns-observer.zh-CN.md) · [常见问题](FAQ.zh-CN.md)
 
 ### 其他监控功能
 
-**风扇传感器。** 驱动支持时，“状态 → 概览”显示 PWM 和转速，资源监视器显示最近五分钟的 PWM 曲线。可在设置中选择数据源。[风扇设置与告警（俄语）](docs/fan-monitoring.md)。
+**风扇传感器。** 驱动支持时，“状态 → 概览”显示 PWM 和转速，资源监视器显示最近五分钟的 PWM 曲线。可在设置中选择数据源。[风扇设置与告警](docs/fan-monitoring.zh-CN.md)。
 
-**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查（俄语）](docs/TELEGRAM-VPN-COMPATIBILITY.md)。
+**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。
 
 ### Telegram 通知与机器人设置
 监视器可通过 Telegram 通知互联网断开或恢复、过热、内存不足、路由器重启，以及未知设备接入。每小时最多发送 30 条通知。
@@ -124,7 +124,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 **按钮机器人：** 在私人聊天中，机器人响应配置的所有者（`TG_CHAT`）；管理操作仅管理员可用。发送 `/menu` 打开菜单：状态、客户端、流量、应用、测速、封锁、访客 Wi-Fi、唤醒设备（Wake-on-LAN）、备份、服务、重启、清理聊天和更新。封锁菜单还提供设备分组和封锁日志。重启服务和路由器需要单独确认。常用命令：`/menu`、`/help`、`/status`、`/clients`、`/traffic`、`/apps`、`/speed`、`/block`、`/wake`、`/guest`、`/svc`、`/restart`、`/report`、`/update`、`/widget`。设置 `TG_BOT=0` 可关闭机器人。
 
-**备份与恢复：** 点击“备份”后，机器人会创建经过验证的归档，在路由器上保留本地副本，并将归档作为单独文件发送到 Telegram。点击文件下方的“检查并恢复”，机器人会验证归档并显示内容；随后才会显示“恢复设置”确认按钮（有效期 5 分钟）和“取消”按钮。恢复成功后，机器人会报告结果并重启采集器和自身。归档不包含 OpenWrt 网络设置；`TG_TOKEN` 和 `TG_PROXY` 不会写入归档，恢复时会保留路由器当前配置中的值。不要将归档手动解压到 `/` 或 `/etc`。详见[备份与恢复指南（俄文）](docs/backup-restore.md)。
+**备份与恢复：** 点击“备份”后，机器人会创建经过验证的归档，在路由器上保留本地副本，并将归档作为单独文件发送到 Telegram。点击文件下方的“检查并恢复”，机器人会验证归档并显示内容；随后才会显示“恢复设置”确认按钮（有效期 5 分钟）和“取消”按钮。恢复成功后，机器人会报告结果并重启采集器和自身。归档不包含 OpenWrt 网络设置；`TG_TOKEN` 和 `TG_PROXY` 不会写入归档，恢复时会保留路由器当前配置中的值。不要将归档手动解压到 `/` 或 `/etc`。详见[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
 
 **每日报告：** 在设置中指定“每日报告时间”（例如 `21:00`），机器人会发送当天流量、设备和应用排名、告警及最高温度。留空表示关闭。
 
@@ -258,3 +258,9 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 将变更合并到 `main` 后，创建并推送 `vX.Y.Z` 标签。这会自动触发 Release 工作流：运行完整 CI、验证 CHANGELOG、构建并签名 `nightfall-root.tar.gz`、附加 `.sha256` 和 `.sig` 文件，并在稳定版发布后更新 `latest.json`。请勿绕过工作流手动创建 GitHub Release。详细步骤请参阅[发布流程](docs/release-process.zh-CN.md)。
 
 源码树中已经包含主题变体和配置文件所需的标准符号链接。打包程序会在暂存时保留这些链接、验证其目标，只创建缺失的链接；若路径存在冲突则停止，不会覆盖现有内容。**签名 TAR.GZ 是官方支持的主要发布和更新格式；APK 仅供手动安装，不会由标准安装程序或更新程序使用。**
+
+## 许可证与贡献
+
+主题、监视器和 DNS Observer 采用 [Apache License 2.0](LICENSE)。作者声明见 [NOTICE](NOTICE)，静态运行库的许可信息见 [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT)。
+
+[参与贡献](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)

@@ -12,6 +12,7 @@
 - [Исправлено] **История на USB** — при ошибке восстановления Collector блокирует перезапись сохранённой истории. При перезапуске службы сохраняются ещё не записанные на накопитель данные из оперативной памяти.
 - [Совместимость] **OpenWrt 25.12** — добавлена поддержка обоих форматов ответа `ubus call dhcp ipv6leases` с разделами `device` и `interface`. В готовом архиве DNS Observer по-прежнему предназначен для AArch64.
 - [Обновление] **Накопленная статистика** — ранее записанные суточные итоги и история приложений сохраняются. Исправления применяются к новым замерам без пересчёта прошлых периодов.
+- [Документация] **Руководства на трёх языках** — добавлены инструкции по учёту трафика и восстановлению статистики. В архив включены Apache License 2.0 и уведомления о сторонних компонентах.
 - [Проверка] **PR #297** — успешно пройдены `check` и `Test build archive`. На Cudy WR3000U с репитером RE3000 проверены смена временного IPv6 и распознавание YouTube. Возврат пропавших потоков и раздельный учёт клиентов за одним репитером проверены на тестовых данных.
 
 ### English
@@ -30,6 +31,7 @@
 - [Fixed] **USB history** — a failed restore blocks writes to the saved history. Restarting Collector preserves counters still waiting to be saved from RAM.
 - [Compatibility] **OpenWrt 25.12** — both `device` and `interface` layouts of `ubus call dhcp ipv6leases` are supported. The bundled DNS Observer still targets AArch64.
 - [Update] **Existing statistics** — daily totals and application history are preserved. Fixes apply to new samples without recalculating past periods.
+- [Documentation] **Guides in three languages** — added instructions for traffic accounting and restoring statistics. The archive includes the Apache License 2.0 and third-party notices.
 - [Verification] **PR #297** — `check` and `Test build archive` passed. Temporary IPv6 rotation and YouTube identification were tested on a Cudy WR3000U with an RE3000 repeater. Returning flows and separate client accounting were verified with synthetic traffic.
 
 ### 中文
@@ -48,6 +50,7 @@
 - [修复] **USB 历史数据** — 恢复失败后阻止覆盖已保存的历史记录。重启 Collector 时保留内存中尚未写入存储设备的统计数据。
 - [兼容性] **OpenWrt 25.12** — 支持 `ubus call dhcp ipv6leases` 返回的 `device` 和 `interface` 两种结构。安装包内的 DNS Observer 仍适用于 AArch64。
 - [更新] **已有统计数据** — 保留每日统计和应用历史记录。修复仅对新采样生效，不重新计算过去的数据。
+- [文档] **三语指南** — 新增流量统计和恢复统计数据的说明。安装包包含 Apache License 2.0 和第三方声明。
 - [验证] **PR #297** — `check` 和 `Test build archive` 均已通过。在 Cudy WR3000U 和 RE3000 中继器上验证了临时 IPv6 地址切换和 YouTube 识别。使用模拟流量验证了连接恢复和多客户端独立计量。
 
 ## v1.30.22 · Пассивный DNS Observer и точная идентификация трафика

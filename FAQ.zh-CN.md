@@ -212,7 +212,7 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 向机器人发送 **/widget**。它会显示**机器人动态小组件**是否启用、当前是否为私人聊天（群组聊天不支持小组件）、模板文件是否存在，以及 Telegram 在上一次请求失败时返回的内容。常见原因包括：Telegram 客户端更新或 API 临时故障（小组件通常会自动恢复）；设置被重置（请在**监视器 → 历史记录 → 设置**中重新启用）；无法访问 **api.telegram.org**（请配置代理或 VPN 接口）。如果 **/widget** 返回 **INPUT_MEDIA_WIDGET_NOT_ALLOWED**，表示 Telegram 自身拒绝了请求：动态小组件正在逐步开放，目前并非所有账号都能使用。机器人本身没有故障，状态信息会以文本形式发送；等 Telegram 允许后，小组件会恢复。其他情况下，请将 **/widget** 的回复附在 Issue 中。
 
 ### 备份文件中没有 Telegram Token 或代理设置
-这是有意设计的：**TG_TOKEN** 和 **TG_PROXY** 不会写入备份归档。恢复时，如果路由器当前配置中已设置这两个值，就会保留当前值。将备份迁移到新路由器时，需要手动填写 Token 和代理。不要将归档直接解压覆盖到 **/etc** 或根目录 **/**。请通过 Telegram 中的检查与安全恢复流程，或使用 **/usr/libexec/nightfall-backup list** 和 **/usr/libexec/nightfall-backup restore** 命令。详细信息请参阅[备份与恢复指南（俄文）](docs/backup-restore.md)。
+这是有意设计的：**TG_TOKEN** 和 **TG_PROXY** 不会写入备份归档。恢复时，如果路由器当前配置中已设置这两个值，就会保留当前值。将备份迁移到新路由器时，需要手动填写 Token 和代理。不要将归档直接解压覆盖到 **/etc** 或根目录 **/**。请通过 Telegram 中的检查与安全恢复流程，或使用 **/usr/libexec/nightfall-backup list** 和 **/usr/libexec/nightfall-backup restore** 命令。详细信息请参阅[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
 
 ### 如何通过 Telegram 恢复备份？
 1. 在机器人菜单中点击**备份**。归档会作为单独文件消息发送，同时保留在路由器本地存储中。
@@ -273,7 +273,7 @@ LuCI 对话框会根据内容调整尺寸。v1.15.2 扩大了设置表单的宽�
 
 ### Telegram 的 VPN 检查成功代表什么？
 
-`getMe` 请求检查路由器是否能通过选定出口访问 Telegram API。要验证消息是否送达指定聊天，请另外发送一条测试通知。参阅[路由检查（俄语）](docs/TELEGRAM-VPN-COMPATIBILITY.md)。
+`getMe` 请求检查路由器是否能通过选定出口访问 Telegram API。要验证消息是否送达指定聊天，请另外发送一条测试通知。参阅[路由检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。
 
 ### 应用流量统计偏低，或者无法识别某项服务
 即使流量经过 VPN，也有可能识别应用。请启用应用统计并关闭精简模式。加密 DNS 或手机上的 VPN 可能隐藏服务名称。多个应用也可能共享同一个 CDN 地址。流量分载可能导致统计偏低。
@@ -297,7 +297,7 @@ sysctl net.netfilter.nf_conntrack_acct
 该问题已在 v1.15.0 修复。请更新 Nightfall。
 
 ### 路由器重启后历史记录消失
-默认情况下，当前历史数据保存在 RAM（**/tmp**）中，路由器重启后会清空。要保留历史记录，请在监视器设置中将 **PERSIST_DIR** 指向已挂载的 USB/SD 存储路径。如果存储设备断开，采集器会继续在 RAM 中运行，并在设备重新挂载后恢复保存；它不应将数据写入底层 **/overlay**。详细信息请参阅 [README](README.zh-CN.md) 和[备份与恢复指南（俄文）](docs/backup-restore.md)。
+默认情况下，当前历史数据保存在 RAM（**/tmp**）中，路由器重启后会清空。要保留历史记录，请在监视器设置中将 **PERSIST_DIR** 指向已挂载的 USB/SD 存储路径。如果存储设备断开，采集器会继续在 RAM 中运行，并在设备重新挂载后恢复保存；它不应将数据写入底层 **/overlay**。详细信息请参阅 [README](README.zh-CN.md) 和[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
 
 ---
 
