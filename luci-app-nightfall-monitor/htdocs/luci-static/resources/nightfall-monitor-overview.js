@@ -7,7 +7,7 @@ return baseclass.extend({
 	build({ S, T, t, card, legendDot, Charts,
 		SVG, Format, Traffic, fs, ui, hints,
 		names, routerIps, lanDev, callReboot, copyDiag, groupedProcs,
-		pickFan, refresh, fmtTs }) {
+		pickFan, refresh, fmtTs, selfPanel }) {
 		const { ring, chart, sparkline } = Charts;
 
 		const { NF_LOC, nf0, nf1, nf2, fmtMB, fmtBytes,
@@ -97,89 +97,6 @@ return baseclass.extend({
 			E('button', { type: 'button', class: 'nfm-btn nfm-netgo', click: () => { S.tab = 'net'; refresh(); } }, _('Подробнее во вкладке «Сеть» →')) ]);
 		T.netIface = E('span');
 
-		/* Self-monitoring uses the existing full statistics sample and theme charts. */
-		const selfText = (ru, en) => /^en/i.test(NF_LOC) ? en : _(ru);
-		const selfCPU = ring('c-cpu'), selfRAM = ring('c-mem');
-		const selfCpuValue = E('b', {}, '–'), selfRamValue = E('b', {}, '–'), selfCount = E('b', {}, '–');
-		const selfStatus = E('div', { class: 'nfm-note-s', role: 'status' });
-		const selfRows = E('tbody'), selfActivity = E('div'), selfStorage = E('div');
-		const selfChart = chart({ right: true, height: 156, series: [
-			{ key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf1.format(v) + '%', gaps: true },
-			{ key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf1.format(v) + ' MiB', gaps: true }
-		], fmtLeft: v => nf1.format(v) + '%', fmtRight: v => nf1.format(v) + ' MiB' });
-		const selfDetails = E('details', { class: 'nfm-self-details', open: '' }, [
-			E('summary', { style: 'cursor:pointer' }, selfText('Мониторинг Nightfall', 'Nightfall monitoring')),
-			E('div', { class: 'nfm-grid nfm-g4', style: 'margin-top:12px' }, [
-				metric(selfCPU, _('Процессор'), E('div', { class: 'nfm-v' }, selfCpuValue), E('div', { class: 'nfm-s' }, selfText('Доля всех ядер', 'Share of all cores'))),
-				metric(selfRAM, _('Память'), E('div', { class: 'nfm-v' }, selfRamValue), E('div', { class: 'nfm-s' }, 'RSS')),
-				E('section', { class: 'nfm-card' }, [ E('div', { class: 'nfm-k' }, selfText('Процессы Nightfall', 'Nightfall processes')), E('div', { class: 'nfm-v' }, selfCount) ]),
-				E('section', { class: 'nfm-card' }, [ E('div', { class: 'nfm-k' }, selfText('Хранилище истории', 'History storage')), selfStorage ])
-			]),
-			E('div', { class: 'nfm-grid nfm-g21' }, [
-				card([ _('Последние 5 минут'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')) ]) ], selfChart.el),
-				card(selfText('Компоненты Nightfall', 'Nightfall components'), E('div', {}, [
-					E('table', { class: 'nfm-table' }, [
-						E('thead', {}, E('tr', {}, [ E('th', {}, selfText('Компонент', 'Component')), E('th', { class: 'r' }, 'CPU'), E('th', { class: 'r' }, 'RSS') ])), selfRows ]),
-					selfActivity
-				]))
-			]),
-			selfStatus,
-			E('div', { class: 'nfm-note-s' }, selfText('RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер.', 'RSS is approximate: shared memory may be counted more than once. Short-lived processes may be missed by CPU sampling.'))
-		]);
-		try { selfDetails.open = window.localStorage.getItem('nfm_self_open') !== '0'; } catch (e) {}
-		selfDetails.addEventListener('toggle', () => { try { window.localStorage.setItem('nfm_self_open', selfDetails.open ? '1' : '0'); } catch (e) {} });
-		const selfCard = E('section', { class: 'nfm-card nfm-self-monitor' }, selfDetails);
-
-		function renderSelf(d) {
-			const m = S.selfMonitor, x = m && m.current;
-			const now = Date.now() / 1000;
-			const fresh = x && now >= x.sampled && now - x.sampled <= 60;
-			const num = v => v == null ? '–' : nf1.format(v) + '%';
-			selfCpuValue.textContent = fresh ? num(x.cpu) : '–';
-			selfRamValue.textContent = fresh ? fmtMB(x.rss) : '–';
-			selfCount.textContent = fresh ? String(x.count) : '–';
-			selfCPU.set(fresh ? x.cpu : 0, fresh ? num(x.cpu) : '–');
-			const memPct = fresh && d.mem.total > 0 ? 100 * x.rss / d.mem.total : null;
-			selfRAM.set(memPct || 0, num(memPct));
-			selfStatus.textContent = !fresh ? selfText('Нет свежих данных мониторинга Nightfall', 'No recent Nightfall monitoring data') : selfText('Последний замер: ', 'Last sample: ') + fmtTs(x.sampled);
-			if (!fresh) { selfRows.replaceChildren(); selfActivity.replaceChildren(); selfStorage.replaceChildren(); }
-			else {
-				const meta = x.meta;
-				const status = (k, g) => {
-					if (g.count) return selfText('Работает', 'Running') + ' · ' + g.count;
-					if (k === 'notify') return selfText('Ожидание', 'Idle');
-					if (k === 'observer' && meta.observer === 2) return selfText('Недоступен', 'Unavailable');
-					if ((k === 'observer' && meta.observer === 0) || (k === 'bot' && meta.bot === 0)) return selfText('Выключен', 'Disabled');
-					return selfText('Не запущен', 'Not running');
-				};
-				selfRows.replaceChildren(...[ [ 'collector', 'Collector' ], [ 'observer', 'DNS Observer' ], [ 'bot', 'Telegram Bot' ], [ 'notify', 'Telegram Notify' ] ].map(([ k, name ]) => {
-					const g = x.groups[k];
-					return E('tr', {}, [ E('td', {}, [ E('b', {}, name), E('div', { class: 'nfm-s' }, status(k, g)) ]),
-						E('td', { class: 'r' }, num(g.cpu)), E('td', { class: 'r' }, fmtMB(g.rss)) ]);
-				}));
-				const tm = meta.timing;
-				const timing = Array.isArray(tm) && tm[0] > 0 ? fmtTs(tm[0]) + ' · ' + nf0.format(tm[1]) + ' s · rc=' + tm[2] : '–';
-				selfActivity.replaceChildren(
-					E('div', { class: 'nfm-host' }, [ E('span', {}, selfText('Последний этап учёта', 'Last accounting phase')), E('b', {}, timing) ]),
-					E('div', { class: 'nfm-host' }, [ E('span', {}, selfText('Записей DNS Observer', 'DNS Observer records')), E('b', {}, meta.dnsRecords == null ? '–' : nf0.format(meta.dnsRecords)) ]),
-					E('div', { class: 'nfm-note-s' }, selfText('Интервал Collector: ', 'Collector interval: ') + (meta.step > 0 ? nf0.format(meta.step) + ' s' : '–')));
-				const disk = (name, pair) => E('div', { class: 'nfm-s' }, name + ': ' + (Array.isArray(pair) ? fmtMB(pair[1]) + ' / ' + fmtMB(pair[0]) : '–'));
-				const storageStatus = meta.persistState === 1 ? selfText('Постоянная история активна', 'Persistent history active') :
-					meta.persistState === 0 ? selfText('Только временная история', 'Temporary history only') : selfText('Постоянная история недоступна', 'Persistent history unavailable');
-				selfStorage.replaceChildren(disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist),
-					E('div', { class: 'nfm-s' }, storageStatus),
-					E('div', { class: 'nfm-s' }, meta.persistState === 1 && meta.persistKb != null ? selfText('Архив истории: ', 'History archive: ') + fmtMB(meta.persistKb) : ''),
-					E('div', { class: 'nfm-s' }, meta.persistState === 1 && meta.persistLast > 0 ? selfText('Последнее сохранение: ', 'Last save: ') + fmtTs(meta.persistLast) : ''));
-			}
-			if (m && selfDetails.open) {
-				const end = now, keep = m.times.map((t, i) => t >= end - 300 ? i : -1).filter(i => i >= 0);
-				const times = keep.map(i => m.times[i]), cpu = keep.map(i => m.cpu[i]), mem = keep.map(i => m.mem[i]);
-				const maxCpu = Math.min(100, Math.max(1, Math.ceil(Math.max(0, ...cpu.filter(Number.isFinite)))));
-				const maxMem = Math.max(5, Math.ceil(Math.max(0, ...mem.filter(Number.isFinite)) / 5) * 5);
-				selfChart.update(times, { cpu, mem }, { left: maxCpu, right: maxMem }, { end });
-			}
-		}
-
 		const overview = E('div', {}, [
 			verdictBox, detailsWrap, cardsRow,
 			E('div', { class: 'nfm-grid nfm-g21' }, [
@@ -187,7 +104,7 @@ return baseclass.extend({
 					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
 				card(_('Сейчас больше всех'), top3Box)
 			]),
-			selfCard,
+			selfPanel.el,
 			card(_('Сеть сейчас'), netLine),
 			actions
 		]);
@@ -354,7 +271,7 @@ return baseclass.extend({
 			/* charts */
 			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan };
 			mainChart.update(S.times, dataMain, seriesMax());
-			if (S.tab === 'overview') renderSelf(d);
+			if (S.tab === 'overview') selfPanel.render(d);
 		}
 
 		function renderNetworkSummary({ ifn, h, hm, dr, ur }) {

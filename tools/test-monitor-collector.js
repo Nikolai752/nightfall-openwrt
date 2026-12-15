@@ -69,6 +69,8 @@ async function test() {
   });
   vm.runInContext("String.prototype.format = function (v) { return this.replace('%s', v); }", context);
   const collector = vm.runInContext('(function () {\n' + source + '\n})()', context);
+  const selfSource = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-self.js'), 'utf8');
+  const SelfMonitor = vm.runInContext('(function () {\n' + selfSource + '\n})()', context);
   let iface = 'eth0', selfRows = [];
   const rpc = {
     async exec(file, args) {
@@ -93,7 +95,7 @@ async function test() {
       return { enabled: 1 };
     }
   };
-  const options = { fs: rpc, INTERVAL: 2 };
+  const options = { fs: rpc, INTERVAL: 2, SelfMonitor };
   const { S, createTick } = collector.build(options);
   const pill = { classList: {
     add: key => classes.add(key), remove: key => classes.delete(key), contains: key => classes.has(key)

@@ -12,12 +12,13 @@ const STORE_KEY = 'nightfall-monitor-v1';
 
 return baseclass.extend({
 	build({ fs, ui, CFG, INTERVAL, RANGES, SECBIN,
-		MISSING, callInitList, callServiceList }) {
+		MISSING, callInitList, callServiceList, SelfMonitor }) {
+		const selfMonitor = SelfMonitor.createSampler({ maxGap: FULL_EVERY * INTERVAL * 3 });
 		const S = {
 			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: Object.create(null),
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
-			selfMonitor: { previous: null, current: null, times: [], cpu: [], mem: [] },
+			selfMonitor: selfMonitor.state,
 			at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
 		};
 
@@ -72,44 +73,6 @@ return baseclass.extend({
 			}
 			const main = cpu.find(x => /cpu|soc|core|a53|a73|thermal/i.test(x[0])) || cpu[0] || wifi[0];
 			return { main: main ? main[1] : null, wifi: wifi.map(x => x[1]) };
-		}
-
-		/* CPU is a share of all logical cores, not of one core. PID + start
-		   time prevents a restarted/reused PID from producing a false spike. */
-		function ingestSelf(d, now) {
-			const m = S.selfMonitor;
-			if (!Array.isArray(d.self)) {
-				if (Array.isArray(d.procs)) { m.current = null; m.previous = null; }
-				return;
-			}
-			const total = d.cpu[0].reduce((a, b) => a + b, 0);
-			const prev = m.previous;
-			const dt = prev && d.up > prev.up && d.up - prev.up <= FULL_EVERY * INTERVAL * 3 ? total - prev.total : 0;
-			const groups = Object.fromEntries([ 'collector', 'observer', 'bot', 'notify' ].map(k => [ k, { count: 0, rss: 0, ticks: 0, matched: 0, cpu: null } ]));
-			const rows = new Map();
-			for (const p of d.self) {
-				if (!Array.isArray(p) || p.length < 5 || !Object.hasOwn(groups, p[1]) || ![ p[0], p[2], p[3], p[4] ].every(v => Number.isFinite(v) && v >= 0)) continue;
-				const key = p[0] + ':' + p[4];
-				if (rows.has(key)) continue;
-				rows.set(key, p);
-				const g = groups[p[1]];
-				g.count++; g.rss += p[2];
-				const old = dt > 0 && prev.rows.get(key);
-				if (old && old[1] === p[1] && p[3] >= old[3]) {
-					g.ticks += p[3] - old[3]; g.matched++;
-				}
-			}
-			const all = Object.values(groups);
-			for (const g of all) if (dt > 0 && (!g.count || g.matched)) g.cpu = Math.min(100, 100 * g.ticks / dt);
-			const count = all.reduce((a, g) => a + g.count, 0);
-			const rss = all.reduce((a, g) => a + g.rss, 0);
-			const matched = all.reduce((a, g) => a + g.matched, 0);
-			const cpu = dt > 0 && (!count || matched) ? Math.min(100, 100 * all.reduce((a, g) => a + g.ticks, 0) / dt) : null;
-			m.current = { count, rss, cpu, groups, meta: d.selfMeta || {}, tmp: d.tmp, sampled: now };
-			if (prev && dt <= 0) { m.times.push(now - .001); m.cpu.push(null); m.mem.push(null); }
-			m.times.push(now); m.cpu.push(cpu); m.mem.push(rss / 1024);
-			while (m.times.length && m.times[0] < now - WINDOW) { m.times.shift(); m.cpu.shift(); m.mem.shift(); }
-			m.previous = { up: d.up, total, rows };
 		}
 
 		function ingest(d) {
@@ -177,7 +140,7 @@ return baseclass.extend({
 				} catch (e) {}
 			}
 
-			ingestSelf(d, now);
+			selfMonitor.ingest(d, now);
 			if (d.procs) {
 				const rate = {};
 				if (S.prevProcs && S.prevProcs.up < d.up) {
