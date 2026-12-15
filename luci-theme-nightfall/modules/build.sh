@@ -53,3 +53,16 @@ bundle htdocs/luci-static/nightfall/nightfall.js 644 \
     theme/backup.js.part \
     theme/updates.js.part \
     theme/refresh-startup.js.part
+
+bundle htdocs/luci-static/nightfall/cascade.css 644 \
+    cascade/base.css.part \
+    cascade/patterns.css.part \
+    cascade/luci.css.part \
+    cascade/fluent.css.part \
+    cascade/personalization-login.css.part \
+    cascade/overview-glass.css.part \
+    cascade/mobile.css.part \
+    cascade/apps-controls.css.part \
+    cascade/seasons-dashboard.css.part \
+    cascade/overview-layout.css.part \
+    cascade/interaction-fixes.css.part

@@ -1,0 +1,665 @@
+/* ======== Seasonal scenes: spring and summer; winter and autumn reuse the dedicated snow and leaf scenes ======== */
+html[data-nf-bg="spring"] body:not(.nf-blank)::before, html[data-nf-login-bg="spring"] body.nf-blank::before {
+	content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+	background:
+		radial-gradient(ellipse 42% 30% at 18% 0%, rgba(255,190,210,.32), transparent 75%),
+		radial-gradient(ellipse 36% 28% at 86% 8%, rgba(255,220,170,.28), transparent 75%),
+		linear-gradient(180deg, #24364a 0%, #354b55 48%, #263d36 100%);
+	animation: nf-spring-sky 22s ease-in-out infinite alternate;
+}
+html[data-nf-bg="spring"] body:not(.nf-blank)::after, html[data-nf-login-bg="spring"] body.nf-blank::after {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .72;
+	background-image:
+		radial-gradient(ellipse 5px 9px at 8% 18%, rgba(255,190,213,.9) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 31% 63%, rgba(255,220,230,.85) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 57% 27%, rgba(255,177,204,.82) 0 65%, transparent 100%),
+		radial-gradient(ellipse 5px 9px at 78% 71%, rgba(255,220,230,.82) 0 65%, transparent 100%),
+		radial-gradient(ellipse 4px 7px at 92% 39%, rgba(255,198,215,.85) 0 65%, transparent 100%);
+	background-size: 310px 270px, 390px 330px, 350px 290px, 430px 360px, 280px 240px;
+	animation: nf-spring-petals 25s linear infinite;
+}
+@keyframes nf-spring-sky { to { background-position: 24px 0, -18px 8px, 0 0; } }
+@keyframes nf-spring-petals { to { background-position: -45px 270px, 36px 330px, -28px 290px, 52px 360px, -24px 240px; } }
+html:not([data-darkmode="true"])[data-nf-bg="spring"] body:not(.nf-blank)::before, html:not([data-darkmode="true"])[data-nf-login-bg="spring"] body.nf-blank::before {
+	background:
+		radial-gradient(ellipse 42% 30% at 18% 0%, rgba(255,190,210,.42), transparent 75%),
+		radial-gradient(ellipse 36% 28% at 86% 8%, rgba(255,220,170,.4), transparent 75%),
+		linear-gradient(180deg, #b8d9ef 0%, #e6e9e0 55%, #d6e7d0 100%);
+}
+html:not([data-darkmode="true"])[data-nf-bg="spring"] body:not(.nf-blank)::after, html:not([data-darkmode="true"])[data-nf-login-bg="spring"] body.nf-blank::after { opacity: .56; }
+
+html[data-nf-bg="summer"] body:not(.nf-blank)::before, html[data-nf-login-bg="summer"] body.nf-blank::before {
+	content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+	background:
+		radial-gradient(circle at 82% 14%, rgba(255,220,130,.75) 0 26px, rgba(255,211,120,.22) 28px 95px, transparent 180px),
+		linear-gradient(180deg, #18334a 0%, #286276 48%, #315b48 82%, #203e32 100%);
+}
+html[data-nf-bg="summer"] body:not(.nf-blank)::after, html[data-nf-login-bg="summer"] body.nf-blank::after {
+	content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+	background:
+		radial-gradient(circle at 14% 28%, rgba(255,235,140,.95) 0 1px, rgba(255,220,100,.18) 2px 5px, transparent 13px),
+		radial-gradient(circle at 37% 64%, rgba(255,240,160,.9) 0 1px, rgba(255,220,100,.16) 2px 5px, transparent 13px),
+		radial-gradient(circle at 68% 42%, rgba(255,235,140,.95) 0 1px, rgba(255,220,100,.18) 2px 5px, transparent 13px),
+		radial-gradient(circle at 88% 76%, rgba(255,240,160,.9) 0 1px, rgba(255,220,100,.16) 2px 5px, transparent 13px),
+		linear-gradient(180deg, transparent 72%, rgba(22,55,38,.24) 100%);
+	background-size: 240px 220px, 310px 270px, 270px 240px, 350px 300px, 100% 100%;
+	animation: nf-summer-lights 8s ease-in-out infinite alternate;
+}
+@keyframes nf-summer-lights { from { opacity: .38; } to { opacity: .82; } }
+html:not([data-darkmode="true"])[data-nf-bg="summer"] body:not(.nf-blank)::before, html:not([data-darkmode="true"])[data-nf-login-bg="summer"] body.nf-blank::before {
+	background:
+		radial-gradient(circle at 82% 14%, rgba(255,220,130,.85) 0 26px, rgba(255,211,120,.28) 28px 95px, transparent 180px),
+		linear-gradient(180deg, #a9d8f2 0%, #d5edeb 48%, #b4d2a1 82%, #739a68 100%);
+}
+html:not([data-darkmode="true"])[data-nf-bg="summer"] body:not(.nf-blank)::after, html:not([data-darkmode="true"])[data-nf-login-bg="summer"] body.nf-blank::after { opacity: .48; }
+html[data-nf-motion="off"][data-nf-bg="spring"] body:not(.nf-blank)::before, html[data-nf-motion="off"][data-nf-bg="spring"] body:not(.nf-blank)::after,
+html[data-nf-motion="off"][data-nf-bg="summer"] body:not(.nf-blank)::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+	html[data-nf-bg="spring"] body:not(.nf-blank)::before, html[data-nf-bg="spring"] body:not(.nf-blank)::after,
+	html[data-nf-bg="summer"] body:not(.nf-blank)::after { animation: none !important; }
+}
+
+html[data-nf-motion="off"][data-nf-bg="garland"] body:not(.nf-blank)::before, html[data-nf-motion="off"][data-nf-bg="leaves"] body:not(.nf-blank)::before,
+html[data-nf-motion="off"][data-nf-bg="garland"] body:not(.nf-blank)::after, html[data-nf-motion="off"][data-nf-bg="leaves"] body:not(.nf-blank)::after { animation: none; }
+
+/* порядок плиток «Сейчас» задаётся в настройках (переменные --nf-ord-*) */
+.nf-live-grid .nf-tile[data-tile="net"] { order: var(--nf-ord-net, 0); }
+.nf-live-grid .nf-tile[data-tile="wan"] { order: var(--nf-ord-wan, 1); }
+.nf-live-grid .nf-tile[data-tile="cpu"] { order: var(--nf-ord-cpu, 2); }
+.nf-live-grid .nf-tile[data-tile="temp"] { order: var(--nf-ord-temp, 3); }
+.nf-live-grid .nf-tile[data-tile="mem"] { order: var(--nf-ord-mem, 4); }
+.nf-live-grid .nf-tile[data-tile="ct"] { order: var(--nf-ord-ct, 5); }
+.nf-live-grid .nf-tile[data-tile="up"] { order: var(--nf-ord-up, 6); }
+.nf-live-grid .nf-tile[data-tile="cli"] { order: var(--nf-ord-cli, 7); }
+.nf-live-grid .nf-tile[data-tile="loss"] { order: var(--nf-ord-loss, 8); }
+.nf-live-grid .nf-tile[data-tile="sig"] { order: var(--nf-ord-sig, 9); }
+.nf-live-grid .nf-tile[data-tile="day"] { order: var(--nf-ord-day, 10); }
+.nf-live-grid .nf-tile[data-tile="stor"] { order: var(--nf-ord-stor, 11); }
+/* скрытые плитки (настройка «Плитки Сейчас»): список в атрибуте через пробел */
+html[data-nf-hide~="net"] .nf-live-grid .nf-tile[data-tile="net"], html[data-nf-hide~="wan"] .nf-live-grid .nf-tile[data-tile="wan"],
+html[data-nf-hide~="cpu"] .nf-live-grid .nf-tile[data-tile="cpu"], html[data-nf-hide~="temp"] .nf-live-grid .nf-tile[data-tile="temp"],
+html[data-nf-hide~="mem"] .nf-live-grid .nf-tile[data-tile="mem"], html[data-nf-hide~="ct"] .nf-live-grid .nf-tile[data-tile="ct"],
+html[data-nf-hide~="up"] .nf-live-grid .nf-tile[data-tile="up"], html[data-nf-hide~="cli"] .nf-live-grid .nf-tile[data-tile="cli"],
+html[data-nf-hide~="loss"] .nf-live-grid .nf-tile[data-tile="loss"], html[data-nf-hide~="sig"] .nf-live-grid .nf-tile[data-tile="sig"],
+html[data-nf-hide~="day"] .nf-live-grid .nf-tile[data-tile="day"], html[data-nf-hide~="stor"] .nf-live-grid .nf-tile[data-tile="stor"] { display: none; }
+/* без атрибута (старый кэш) новые плитки скрыты по умолчанию */
+html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="ct"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="up"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="cli"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="loss"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="sig"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="day"], html:not([data-nf-hide]) .nf-live-grid .nf-tile[data-tile="stor"] { display: none; }
+.nf-pop .nf-ord-vis { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.nf-pop .nf-ord-vis input { width: 16px; height: 16px; flex: none; accent-color: var(--nf-accent); }
+.nf-pop .nf-ord-row, .nf-pop .nf-thr-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.nf-pop .nf-ord-row > span, .nf-pop .nf-thr-row > span { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+.nf-pop .nf-ord-row button { flex: 0 0 34px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid var(--nf-border, rgba(128,128,128,.3)); background: transparent; color: inherit; cursor: pointer; }
+.nf-pop .nf-ord-row button:disabled { opacity: .3; cursor: default; }
+.nf-pop .nf-thr-row label { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.nf-pop .nf-thr-row input { width: 62px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--nf-border, rgba(128,128,128,.3)); background: transparent; color: inherit; text-align: center; }
+.nf-pop .nf-thr-d { width: 8px; height: 8px; border-radius: 50%; background: #e0a800; }
+.nf-pop .nf-thr-d.bad { background: #d13438; }
+
+/* узкие экраны (iPhone SE/XR и меньше): «Сохранить и применить» на отдельной строке, остальное — две половины */
+@media (max-width: 430px) {
+	html body .cbi-page-actions, html body #view > .cbi-page-actions, html body #cbi-tachyon ~ .cbi-page-actions { flex-wrap: wrap !important; }
+	html body .cbi-page-actions > .cbi-button-apply, html body .cbi-page-actions > .cbi-dropdown, html body .cbi-page-actions > .cbi-button-primary,
+	html body #view > .cbi-page-actions > .cbi-button-apply, html body #view > .cbi-page-actions > .cbi-dropdown, html body #view > .cbi-page-actions > .cbi-button-primary { flex: 1 1 100% !important; }
+	html body .cbi-page-actions > .cbi-button-save, html body .cbi-page-actions > .cbi-button-reset, html body .cbi-page-actions > .cbi-button-negative,
+	html body #view > .cbi-page-actions > .cbi-button-save, html body #view > .cbi-page-actions > .cbi-button-reset, html body #view > .cbi-page-actions > .cbi-button-negative { flex: 1 1 calc(50% - 6px) !important; }
+	html body .cbi-page-actions .cbi-dropdown > ul > li:first-child { white-space: nowrap !important; }
+}
+/* кнопки сетки настроек: текст не переносится по буквам */
+.nf-pop .nf-seg.nf-seg-grid button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(12.5px * var(--nf-fsz, 1)); padding-left: 4px; padding-right: 4px; }
+.nf-pop .nf-pop-io button { width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nf-pop .nf-pop-io:has(> button:only-child) { grid-template-columns: 1fr; }
+@keyframes nf-mtn { to { background-position: 0 0, -900px 100%, -1200px 100%, -1600px 100%; } }
+@keyframes nf-city { to { background-position: -1100px 100%, -1400px 100%, 0 0; } }
+@keyframes nf-space { to { background-position: -600px 600px, 0 0, 0 0, 0 0; } }
+@keyframes nf-twinkle { from { opacity: .25; } to { opacity: .9; } }
+@keyframes nf-lava { 0% { transform: translate3d(-4%, 3%, 0) scale(1); } 50% { transform: translate3d(5%, -4%, 0) scale(1.14) rotate(4deg); } 100% { transform: translate3d(-2%, -6%, 0) scale(1.06) rotate(-4deg); } }
+@keyframes nf-grid { to { background-position: 0 36px, 56px 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-nf-bg="mountains"] body:not(.nf-blank)::before, html[data-nf-bg="mountains"] body:not(.nf-blank)::after, html[data-nf-login-bg="mountains"] body.nf-blank::before, html[data-nf-login-bg="mountains"] body.nf-blank::after,
+html[data-nf-bg="city"] body:not(.nf-blank)::before, html[data-nf-bg="city"] body:not(.nf-blank)::after, html[data-nf-login-bg="city"] body.nf-blank::before, html[data-nf-login-bg="city"] body.nf-blank::after,
+html[data-nf-bg="space"] body:not(.nf-blank)::before, html[data-nf-bg="space"] body:not(.nf-blank)::after, html[data-nf-login-bg="space"] body.nf-blank::before, html[data-nf-login-bg="space"] body.nf-blank::after,
+html[data-nf-bg="lava"] body:not(.nf-blank)::before, html[data-nf-bg="lava"] body:not(.nf-blank)::after, html[data-nf-login-bg="lava"] body.nf-blank::before, html[data-nf-login-bg="lava"] body.nf-blank::after,
+html[data-nf-bg="cyber"] body:not(.nf-blank)::before, html[data-nf-bg="cyber"] body:not(.nf-blank)::after, html[data-nf-login-bg="cyber"] body.nf-blank::before, html[data-nf-login-bg="cyber"] body.nf-blank::after { animation: none !important; } }
+
+/* ======== Обзор: живее карточки и плитки ======== */
+html[data-nf-ov-live="on"] .nf-tile, html .nf-live-grid .nf-tile {
+	background-image: linear-gradient(135deg, color-mix(in srgb, var(--nf-accent) 10%, transparent), transparent 62%);
+	transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+html .nf-live-grid .nf-tile:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -14px color-mix(in srgb, var(--nf-accent) 55%, transparent); border-color: color-mix(in srgb, var(--nf-accent) 40%, var(--nf-border, transparent)); }
+html .nf-live-grid .nf-tile .nf-tile-v { letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+html[data-nf-ov-badges="on"] .nf-live-grid .nf-tile[data-lvl="bad"] { box-shadow: 0 0 0 1px color-mix(in srgb, #d13438 55%, transparent), 0 10px 30px -14px rgba(209, 52, 56, .55); }
+html[data-nf-ov-badges="on"] .nf-live-grid .nf-tile[data-lvl="mid"] { box-shadow: 0 0 0 1px color-mix(in srgb, #e0a800 45%, transparent); }
+@media (hover: none) { html .nf-live-grid .nf-tile:hover { transform: none; } }
+html[data-nf-motion="off"] .nf-live-grid .nf-tile:hover { transform: none; }
+
+/* ======== значки: градиентные и крупные (Вид → Значки) ======== */
+html[data-nf-ic="duo"] .nf-ci { background: linear-gradient(135deg, var(--nf-accent), color-mix(in srgb, var(--nf-accent) 45%, #c026d3)); }
+html[data-nf-ic="big"] .nf-ci { width: 22px; height: 22px; vertical-align: -5px; }
+html[data-nf-ic="big"] .nfm-tab.nfm-ti::before { width: 17px; height: 17px; }
+
+/* ======== анимированный логотип на экране входа ======== */
+@keyframes nf-logo-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--nf-accent) 55%, transparent), 0 0 0 0 color-mix(in srgb, var(--nf-accent) 35%, transparent); } 70% { box-shadow: 0 0 0 16px transparent, 0 0 0 0 color-mix(in srgb, var(--nf-accent) 35%, transparent); } 100% { box-shadow: 0 0 0 16px transparent, 0 0 0 30px transparent; } }
+html:not([data-nf-motion="off"]) body.nf-blank .modal.login::before { animation: nf-logo-pulse 3.2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { body.nf-blank .modal.login::before { animation: none !important; } }
+
+/* ======== Табло ======== */
+.nf-board { position: fixed; inset: 0; z-index: 4000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; padding: 4vh 4vw; cursor: pointer; color: var(--nf-text);
+	background: color-mix(in srgb, var(--nf-bg, #101218) 72%, transparent); -webkit-backdrop-filter: blur(26px) saturate(1.3); backdrop-filter: blur(26px) saturate(1.3); animation: nf-bd-in .35s ease both; }
+@keyframes nf-bd-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+.nf-bd-x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 18px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--nf-stroke-strong, rgba(128,128,128,.35)); background: transparent; color: inherit; font-size: 18px; cursor: pointer; }
+.nf-bd-clock { font-size: clamp(64px, 20vmin, 220px); font-weight: 200; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nf-bd-date { font-size: clamp(16px, 3.2vmin, 34px); color: var(--nf-text-dim); margin-bottom: 3vh; }
+.nf-bd-date::first-letter { text-transform: uppercase; }
+.nf-bd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: clamp(10px, 2vmin, 24px); width: min(100%, 1200px); }
+.nf-bd-c { padding: clamp(12px, 2.4vmin, 28px); border-radius: calc(var(--nf-radius, 10px) + 6px); background: color-mix(in srgb, var(--nf-card, #1c1f27) 78%, transparent); border: 1px solid var(--nf-stroke, rgba(128,128,128,.2)); text-align: center; }
+.nf-bd-t { font-size: clamp(12px, 2vmin, 20px); color: var(--nf-text-dim); }
+.nf-bd-n { font-size: clamp(26px, 6.4vmin, 72px); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: .15em 0; }
+.nf-bd-s { font-size: clamp(11px, 1.8vmin, 18px); color: var(--nf-text-dim); min-height: 1.2em; }
+.nf-bd-c[data-lvl="mid"] .nf-bd-n { color: #e0a800; }
+.nf-bd-c[data-lvl="bad"] .nf-bd-n { color: #d13438; }
+html[data-nf-motion="off"] .nf-board { animation: none; }
+@media (min-width: 900px) { .nf-bd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 1500px); } }
+.nf-bd-c[data-k="wan"] .nf-bd-n { font-size: clamp(18px, 3.4vmin, 40px); }
+.nf-bd-n { min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* QR Wi-Fi */
+.nf-qr-ov { position: fixed; inset: 0; z-index: 3900; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); }
+.nf-qr-box { width: min(560px, 100%); max-height: 92vh; overflow: auto; border-radius: 16px; padding: 16px; background: var(--nf-card, #1c2230); color: var(--nf-text, #e8ecf4); border: 1px solid var(--nf-border, rgba(255,255,255,.12)); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.nf-qr-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.nf-qr-body { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.nf-qr-card { flex: 1 1 200px; max-width: 240px; text-align: center; }
+.nf-qr-svg { width: 100%; height: auto; border-radius: 10px; display: block; }
+.nf-qr-ssid { margin-top: 6px; font-weight: 600; word-break: break-all; }
+.nf-qr-sub, .nf-qr-note { opacity: .65; font-size: 12px; margin-top: 2px; }
+.nf-qr-note { margin-top: 12px; text-align: center; }
+@keyframes nf-rg { to { background-position: 0 720px, 0 1040px, 0 0; } }
+@keyframes nf-ff { to { background-position: 700px -500px, -900px 600px; } }
+@keyframes nf-ffp { from { opacity: .35; } to { opacity: 1; } }
+@keyframes nf-fm { to { background-position: -1600px 100%, 1600px 82%, -1600px 62%, 1600px 42%, 0 0; } }
+@keyframes nf-fg { to { background-position: 1600px 60%, -1400px 82%; } }
+@keyframes nf-uw { to { background-position: 0 100%, 150px 0, 0 0; } }
+@keyframes nf-uw2 { to { background-position: -1500px 0, 0 -900px, 0 -1100px; } }
+html[data-nf-load="0"] { --nf-lvt: 46s; --nf-lvs: 0.8; --nf-lvb: 0.8; --nf-lvo: 0.2; }
+html[data-nf-load="1"] { --nf-lvt: 32s; --nf-lvs: 0.95; --nf-lvb: 0.88; --nf-lvo: 0.35; }
+html[data-nf-load="2"] { --nf-lvt: 21s; --nf-lvs: 1.1; --nf-lvb: 0.96; --nf-lvo: 0.5; }
+html[data-nf-load="3"] { --nf-lvt: 13s; --nf-lvs: 1.25; --nf-lvb: 1.05; --nf-lvo: 0.7; }
+html[data-nf-load="4"] { --nf-lvt: 8s; --nf-lvs: 1.4; --nf-lvb: 1.15; --nf-lvo: 0.9; }
+@keyframes nf-lv { 0% { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0; } 50% { background-position: 60% 40%, 40% 70%, 20% 30%, 0 0; } 100% { background-position: 100% 100%, 0% 100%, 90% 0%, 0 0; } }
+html[data-nf-motion="off"] html[data-nf-bg="rainglass"] body:not(.nf-blank)::before,, html[data-nf-motion="off"] html[data-nf-login-bg="rainglass"] body.nf-blank::before,, html[data-nf-motion="off"] html[data-nf-bg="rainglass"] body:not(.nf-blank)::after,, html[data-nf-motion="off"] html[data-nf-login-bg="rainglass"] body.nf-blank::after,, html[data-nf-motion="off"] html[data-nf-bg="forest"] body:not(.nf-blank)::before,, html[data-nf-motion="off"] html[data-nf-login-bg="forest"] body.nf-blank::before,, html[data-nf-motion="off"] html[data-nf-bg="forest"] body:not(.nf-blank)::after,, html[data-nf-motion="off"] html[data-nf-login-bg="forest"] body.nf-blank::after,, html[data-nf-motion="off"] html[data-nf-bg="fogmount"] body:not(.nf-blank)::before,, html[data-nf-motion="off"] html[data-nf-login-bg="fogmount"] body.nf-blank::before,, html[data-nf-motion="off"] html[data-nf-bg="fogmount"] body:not(.nf-blank)::after,, html[data-nf-motion="off"] html[data-nf-login-bg="fogmount"] body.nf-blank::after,, html[data-nf-motion="off"] html[data-nf-bg="underwater"] body:not(.nf-blank)::before,, html[data-nf-motion="off"] html[data-nf-login-bg="underwater"] body.nf-blank::before,, html[data-nf-motion="off"] html[data-nf-bg="underwater"] body:not(.nf-blank)::after,, html[data-nf-motion="off"] html[data-nf-login-bg="underwater"] body.nf-blank::after,, html[data-nf-motion="off"] html[data-nf-bg="live"] body:not(.nf-blank)::before,, html[data-nf-motion="off"] html[data-nf-login-bg="live"] body.nf-blank::before,, html[data-nf-motion="off"] html[data-nf-bg="live"] body:not(.nf-blank)::after,, html[data-nf-motion="off"] html[data-nf-login-bg="live"] body.nf-blank::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { html[data-nf-bg="rainglass"] body:not(.nf-blank)::before, html[data-nf-login-bg="rainglass"] body.nf-blank::before, html[data-nf-bg="rainglass"] body:not(.nf-blank)::after, html[data-nf-login-bg="rainglass"] body.nf-blank::after, html[data-nf-bg="forest"] body:not(.nf-blank)::before, html[data-nf-login-bg="forest"] body.nf-blank::before, html[data-nf-bg="forest"] body:not(.nf-blank)::after, html[data-nf-login-bg="forest"] body.nf-blank::after, html[data-nf-bg="fogmount"] body:not(.nf-blank)::before, html[data-nf-login-bg="fogmount"] body.nf-blank::before, html[data-nf-bg="fogmount"] body:not(.nf-blank)::after, html[data-nf-login-bg="fogmount"] body.nf-blank::after, html[data-nf-bg="underwater"] body:not(.nf-blank)::before, html[data-nf-login-bg="underwater"] body.nf-blank::before, html[data-nf-bg="underwater"] body:not(.nf-blank)::after, html[data-nf-login-bg="underwater"] body.nf-blank::after, html[data-nf-bg="live"] body:not(.nf-blank)::before, html[data-nf-login-bg="live"] body.nf-blank::before, html[data-nf-bg="live"] body:not(.nf-blank)::after, html[data-nf-login-bg="live"] body.nf-blank::after { animation: none !important; } }
+
+/* ======== v1.10: подсветка карточек и каскад плиток ======== */
+html .cbi-section, html fieldset.cbi-section, html .nfm .nfm-card, html .nf-ov-card { transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease; }
+html .cbi-section:hover, html fieldset.cbi-section:hover, html .nfm .nfm-card:hover { border-color: color-mix(in srgb, var(--nf-accent) 38%, var(--nf-border, transparent)); box-shadow: 0 10px 30px -16px color-mix(in srgb, var(--nf-accent) 60%, transparent); }
+html .nf-live-grid .nf-tile:active, html .cbi-section:active, html .nfm .nfm-card:active { border-color: color-mix(in srgb, var(--nf-accent) 60%, var(--nf-border, transparent)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--nf-accent) 28%, transparent); }
+html:not([data-nf-motion="off"]):not([data-nf-settled]) .nf-live-grid .nf-tile { animation: nf-rise .42s cubic-bezier(.2, .7, .2, 1) both; }
+html:not([data-nf-motion="off"]):not([data-nf-settled]) .nf-live-grid .nf-tile:nth-child(2) { animation-delay: .05s; }
+html:not([data-nf-motion="off"]):not([data-nf-settled]) .nf-live-grid .nf-tile:nth-child(3) { animation-delay: .10s; }
+html:not([data-nf-motion="off"]):not([data-nf-settled]) .nf-live-grid .nf-tile:nth-child(4) { animation-delay: .15s; }
+html:not([data-nf-motion="off"]):not([data-nf-settled]) .nf-live-grid .nf-tile:nth-child(5) { animation-delay: .20s; }
+
+/* мини-графики плиток: без прямоугольного фона (правило #view div[style] > svg красило их) */
+#view .nf-live-grid .nf-tile > svg.nf-spark, #view .nf-tile[style] > svg.nf-spark, #view .nf-live-grid svg.nf-spark { background: none !important; background-color: transparent !important; }
+
+/* ======== v1.10.2: кнопки-ссылки над плитками («Табло», «QR Wi-Fi», «Сбросить порядок») как мягкие «таблетки» ======== */
+html .nf-live-acts .nf-linkbtn, html .nf-qr-h .nf-linkbtn {
+	padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; text-decoration: none; box-shadow: none; outline: none;
+	background: color-mix(in srgb, var(--nf-accent) 8%, transparent) !important; color: var(--nf-accent);
+	transition: background .2s ease, border-color .2s ease, transform .15s ease, box-shadow .2s ease;
+}
+html .nf-live-acts .nf-linkbtn:hover, html .nf-qr-h .nf-linkbtn:hover {
+	text-decoration: none; background: color-mix(in srgb, var(--nf-accent) 18%, transparent) !important; color: var(--nf-accent);
+	border-color: color-mix(in srgb, var(--nf-accent) 40%, transparent); box-shadow: 0 4px 14px -8px var(--nf-accent);
+}
+html .nf-live-acts .nf-linkbtn:active, html .nf-qr-h .nf-linkbtn:active { transform: scale(.96); }
+html .nf-live-acts .nf-linkbtn:focus-visible { border-color: var(--nf-accent); }
+html .nf-colsel .nf-linkbtn { padding: 3px 9px; }
+html .nf-colsel .nf-linkbtn.on { background: color-mix(in srgb, var(--nf-accent) 26%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 45%, transparent); }
+html[data-nf-motion="off"] .nf-live-acts .nf-linkbtn { transition: none; }
+
+/* ======== v1.10.3: единая подсветка при наведении, как в Мониторе, теперь на Обзоре и других страницах ======== */
+html { --nf-hl-line: color-mix(in srgb, var(--nf-accent) 45%, transparent); --nf-hl-glow: 0 10px 30px -16px color-mix(in srgb, var(--nf-accent) 65%, transparent); --nf-hl-ring: 0 0 0 3px color-mix(in srgb, var(--nf-accent) 22%, transparent); }
+html #view .cbi-section, html #view fieldset.cbi-section, html #view .nfm-card, html #view .nf-tile { transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease; }
+html #view > .cbi-section:hover, html #view > fieldset.cbi-section:hover, html #view .cbi-section[data-nf-card]:hover, html #view .nfm-card:hover, html #view .nf-live-grid .nf-tile:hover {
+	border-color: var(--nf-hl-line) !important; box-shadow: var(--nf-hl-glow), inset 0 0 0 1px color-mix(in srgb, var(--nf-accent) 14%, transparent) !important;
+}
+html #view .cbi-button:hover:not([disabled]):not(.nf-linkbtn), html #view button.btn:hover:not([disabled]) { border-color: var(--nf-hl-line); box-shadow: 0 6px 18px -10px var(--nf-accent); }
+html #view input:focus, html #view select:focus, html #view textarea:focus, html #view .cbi-dropdown:focus-within { border-color: var(--nf-accent) !important; box-shadow: var(--nf-hl-ring) !important; outline: none; }
+html .nf-pop button:hover:not(.on):not([disabled]) { box-shadow: inset 0 0 0 1px var(--nf-hl-line); }
+html #view .ifacebox:hover, html #view .nf-tile:focus-visible, html #view .nfm-card:focus-within { border-color: var(--nf-hl-line); }
+@media (hover: none) { html #view > .cbi-section:hover, html #view .nfm-card:hover { box-shadow: none !important; border-color: inherit !important; } }
+
+/* ======== v1.10.4: единый стиль интерактива: пилюля, строки, порты, переключатели, ползунки ======== */
+.nf-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 0; pointer-events: none; opacity: 0; border-radius: 10px;
+	background: color-mix(in srgb, var(--nf-accent) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nf-accent) 30%, transparent);
+	transition: transform .34s cubic-bezier(.3, .8, .2, 1), width .34s cubic-bezier(.3, .8, .2, 1), height .34s cubic-bezier(.3, .8, .2, 1), opacity .2s ease; }
+.nf-pill[data-on] { opacity: 1; }
+header .nav[data-pill] { position: relative; }
+header .nav[data-pill] > li > a { z-index: 1; background: transparent !important; }
+header .nav[data-pill] > li.active > a::before { background: var(--nf-accent); }
+html[data-nf-nav="mini"] header .nf-pill { display: none; }
+.nfm-tabs[data-pill] { position: relative; }
+.nfm-tabs[data-pill] .nfm-tab, .nfm-tabs[data-pill] .nfm-tab:hover, .nfm-tabs[data-pill] .nfm-tab.on { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; }
+.nfm-tabs[data-pill] .nfm-tab:hover:not(.on) { color: var(--nf-accent); }
+.nfm-tabs .nf-pill { border-radius: 6px; background: var(--nfm-card, var(--nf-card)); box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--nf-accent) 45%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--nf-accent) 32%, transparent); }
+html[data-nf-style="glass"] .nfm-tabs .nf-pill { border-radius: 999px; }
+html[data-nf-motion="off"] .nf-pill { transition: none; }
+
+/* строки таблиц и устройств: подсвечивается вся строка */
+html #view .nf-blk-r, html #view .table .tr, html .nfm .nfm-table tbody tr { transition: background-color .2s ease, box-shadow .2s ease; }
+html #view .nf-blk-r:hover { background: color-mix(in srgb, var(--nf-accent) 8%, transparent); box-shadow: inset 3px 0 0 var(--nf-accent); border-radius: 10px; }
+html #view .table .tr:not(.table-titles):not(.cbi-section-table-titles):hover > .td { background: color-mix(in srgb, var(--nf-accent) 8%, transparent); }
+html #view .table .tr:not(.table-titles):not(.cbi-section-table-titles):hover > .td:first-child { box-shadow: inset 3px 0 0 var(--nf-accent); }
+html .nfm .nfm-table tbody tr:hover td { background: color-mix(in srgb, var(--nf-accent) 8%, transparent); }
+html .nfm .nfm-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--nf-accent); border-radius: 8px 0 0 8px; }
+html .nfm .nfm-table tbody tr:hover td:last-child { border-radius: 0 8px 8px 0; }
+@media (hover: none) { html #view .nf-blk-r:hover, html #view .table .tr:hover > .td, html .nfm .nfm-table tbody tr:hover td { background: transparent; box-shadow: none; } }
+
+/* значки портов */
+html #view .ifacebox { transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+html #view .ifacebox:hover { transform: translateY(-2px); border-color: var(--nf-hl-line, var(--nf-accent)); box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--nf-accent) 70%, transparent); }
+@media (hover: none) { html #view .ifacebox:hover { transform: none; } }
+html[data-nf-motion="off"] #view .ifacebox:hover { transform: none; }
+
+/* переключатели и ползунки */
+.cbi-checkbox > input[type="checkbox"]::after { transition: left .22s cubic-bezier(.3, .8, .2, 1), transform .15s ease, background-color .15s; }
+.cbi-checkbox > input[type="checkbox"]:hover::after { transform: scale(1.18); }
+.cbi-checkbox > input[type="checkbox"]:active::after { transform: scale(1.35); }
+.cbi-checkbox > input[type="checkbox"]:checked::before { box-shadow: 0 3px 12px -3px color-mix(in srgb, var(--nf-accent) 75%, transparent); }
+.cbi-checkbox > input[type="checkbox"]:focus-visible::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--nf-accent) 28%, transparent); }
+input[type="range"]::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--nf-accent) var(--p, 0%), color-mix(in srgb, var(--nf-text) 28%, transparent) var(--p, 0%)); }
+input[type="range"]::-moz-range-track { background: color-mix(in srgb, var(--nf-text) 28%, transparent); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--nf-accent); }
+input[type="range"]::-webkit-slider-thumb { transition: box-shadow .15s, transform .15s; }
+input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); box-shadow: inset 0 0 0 4px var(--nf-accent), 0 0 0 5px color-mix(in srgb, var(--nf-accent) 22%, transparent); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
+input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 5px var(--nf-accent), 0 0 0 5px color-mix(in srgb, var(--nf-accent) 30%, transparent); }
+
+/* ======== v1.10.5: полоска строки не перекрывает текст; подсказки портов не обрезаются ======== */
+html #view .nf-blk-r { padding-left: 12px; padding-right: 6px; margin: 0 -6px 0 -12px; }
+html #view .nf-blk-r:hover { box-shadow: inset 2px 0 0 var(--nf-accent); }
+html #view .table .tr:not(.table-titles):not(.cbi-section-table-titles):hover > .td:first-child { box-shadow: inset 2px 0 0 var(--nf-accent); }
+html .nfm .nfm-table tbody tr:hover td:first-child { box-shadow: inset 2px 0 0 var(--nf-accent); }
+@media (hover: hover) {
+	html #view > .cbi-section.fade-in:has(.ifacebox, .cbi-tooltip-container) { overflow: visible; }
+	html #view .cbi-section:has(.cbi-tooltip-container:hover), html #view .cbi-section:has(.ifacebox:hover) { z-index: 30; }
+	html #view .ifacebox .cbi-tooltip { z-index: 1200; }
+}
+
+/* ======== v1.11.0: плашка нового устройства, переключатель «Топ клиентов», кольца без данных, гостевая сеть, переходы страниц ======== */
+.nf-newdev { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #e0a800 55%, transparent);
+	background: linear-gradient(90deg, color-mix(in srgb, #e0a800 16%, transparent), transparent 80%); animation: nf-rise .4s cubic-bezier(.2, .7, .2, 1) both; }
+.nf-newdev[hidden] { display: none; }
+.nf-newdev-i { font-size: 22px; line-height: 1; }
+.nf-newdev-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.nf-newdev-t span { font-size: 12.5px; opacity: .8; overflow-wrap: anywhere; }
+.nf-newdev-a { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.nf-linkbtn.nf-bad { color: var(--nf-g-bad, #d13438); }
+@media (max-width: 560px) { .nf-newdev { flex-wrap: wrap; } .nf-newdev-a { width: 100%; justify-content: flex-start; } }
+
+.nf-top-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nf-top-m { display: inline-flex; gap: 4px; }
+.nf-top-m .nf-linkbtn { padding: 2px 9px; font-size: 12px; }
+.nf-top-m .nf-linkbtn.on { background: color-mix(in srgb, var(--nf-accent) 24%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 45%, transparent); }
+
+html[data-nf-ring="on"] .nf-tile[data-lvl=""]::after { display: none; }
+
+.nf-qr-guest { flex: 1 1 100%; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--nf-stroke, rgba(128, 128, 128, .25)); }
+.nf-qr-gh { font-weight: 600; margin-bottom: 8px; }
+.nf-qr-gr { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
+.nf-qr-gn { display: flex; flex-direction: column; min-width: 0; }
+.nf-qr-ga { display: flex; gap: 6px; flex-wrap: wrap; }
+.nf-qr-box .nf-linkbtn { padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--nf-accent) 10%, transparent); color: var(--nf-accent); cursor: pointer; }
+.nf-qr-box .nf-linkbtn:hover { background: color-mix(in srgb, var(--nf-accent) 20%, transparent); border-color: color-mix(in srgb, var(--nf-accent) 40%, transparent); }
+.nf-qr-box .nf-linkbtn[disabled] { opacity: .5; cursor: default; }
+
+/* плавные переходы между страницами (Chrome, Edge, Safari 18.2+): меню остаётся на месте, содержимое мягко сменяется */
+@media (prefers-reduced-motion: no-preference) {
+	@view-transition { navigation: auto; }
+	header { view-transition-name: nf-side; }
+	#view { view-transition-name: nf-view; }
+	::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+	::view-transition-old(nf-view) { animation: nf-vt-out .14s ease both; }
+	::view-transition-new(nf-view) { animation: nf-vt-in .26s cubic-bezier(.2, .7, .2, 1) both; }
+	::view-transition-group(nf-side) { animation-duration: 0s; }
+}
+@keyframes nf-vt-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes nf-vt-in { from { opacity: 0; transform: translateY(8px); } }
+html[data-nf-motion="off"]::view-transition-group(*), html[data-nf-motion="off"]::view-transition-old(*), html[data-nf-motion="off"]::view-transition-new(*) { animation: none !important; }
+
+/* ======== v1.11.1 ======== */
+/* «Скругление углов» работает и у стиля macOS: его собственные значения раньше перебивали выбор «Острые / Круглые» */
+html[data-nf-style="mac"][data-nf-radius="sharp"] { --nf-radius: 2px; --nf-radius-sm: 1px; --nf-radius-in: 2px; }
+html[data-nf-style="mac"][data-nf-radius="round"] { --nf-radius: 22px; --nf-radius-sm: 10px; --nf-radius-in: 14px; }
+html[data-nf-radius="sharp"] .nf-tile, html[data-nf-radius="sharp"] .nf-newdev, html[data-nf-radius="sharp"] .nfm .nfm-card, html[data-nf-radius="sharp"] .nfm .nfm-tile, html[data-nf-radius="sharp"] .nf-pop { border-radius: var(--nf-radius); }
+html[data-nf-radius="sharp"] .nf-linkbtn, html[data-nf-radius="sharp"] .nf-live-acts .nf-linkbtn { border-radius: 2px; }
+
+/* названия тем в панели «Персонализация» переносятся на вторую строку, а не обрезаются */
+.nf-pop .nf-seg.nf-presets button, .nf-pop .nf-seg.nf-seg-grid button { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; height: auto; min-height: 34px; padding: 5px 4px; overflow-wrap: break-word; word-break: normal; }
+.nf-pop .nf-seg.nf-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* плашка «Новое устройство»: кнопки — мягкие «таблетки», без серого прямоугольника при наведении */
+html .nf-newdev .nf-linkbtn {
+	padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; text-decoration: none; box-shadow: none; outline: none; white-space: nowrap;
+	background: color-mix(in srgb, var(--nf-accent) 10%, transparent) !important; color: var(--nf-accent); cursor: pointer;
+	transition: background .2s ease, border-color .2s ease, transform .15s ease;
+}
+html .nf-newdev .nf-linkbtn.nf-bad { background: color-mix(in srgb, #d13438 12%, transparent) !important; color: var(--nf-g-bad, #d13438); }
+html .nf-newdev .nf-linkbtn:hover { text-decoration: none; background: color-mix(in srgb, var(--nf-accent) 20%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 40%, transparent); }
+html .nf-newdev .nf-linkbtn.nf-bad:hover { background: color-mix(in srgb, #d13438 22%, transparent) !important; border-color: color-mix(in srgb, #d13438 45%, transparent); }
+html .nf-newdev .nf-linkbtn:active { transform: scale(.96); }
+html .nf-newdev .nf-linkbtn:focus-visible { border-color: var(--nf-accent); }
+html .nf-newdev .nf-linkbtn[disabled] { opacity: .5; cursor: default; }
+html[data-nf-radius="sharp"] .nf-newdev .nf-linkbtn { border-radius: 2px; }
+
+/* «Сейчас» на телефоне: заголовок и кнопки не вылезают за экран, кнопки переносятся */
+@media (max-width: 899px) {
+	html body .nf-live, html body .nf-live-h { max-width: 100%; min-width: 0; }
+	html body .nf-live-h { flex-direction: column; align-items: stretch; gap: 6px; }
+	html body .nf-live-acts { justify-content: flex-start; flex-wrap: wrap; gap: 6px; width: 100%; min-width: 0; }
+	html body .nf-live-acts .nf-linkbtn { flex: 0 1 auto; min-width: 0; padding: 5px 10px; white-space: normal; text-align: center; line-height: 1.2; }
+}
+
+/* ======== v1.12.1 ======== */
+/* «Топ клиентов»: переключатель «Сейчас / За сутки» — ровный сегмент без переносов, колонки строк выровнены */
+html .nf-top-m { display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--nf-text) 7%, transparent); border: 1px solid var(--nf-stroke); }
+html .nf-top-m .nf-linkbtn { white-space: nowrap; padding: 4px 12px; font-size: calc(12px * var(--nf-fsz, 1)); line-height: 1.2; border-radius: 999px; border: 1px solid transparent; background: transparent !important; box-shadow: none; text-decoration: none; color: var(--nf-text-dim); }
+html .nf-top-m .nf-linkbtn:hover { color: var(--nf-text); background: color-mix(in srgb, var(--nf-text) 8%, transparent) !important; }
+html .nf-top-m .nf-linkbtn.on { color: var(--nf-text); font-weight: 600; background: color-mix(in srgb, var(--nf-accent) 26%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 45%, transparent); }
+html .nf-top-t h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .nf-top-b .nf-top-r { grid-template-columns: minmax(110px, 1.3fr) minmax(60px, 2fr) 112px 84px; }
+html .nf-top-b .nf-top-v { align-items: flex-end; }
+html .nf-top-b .nf-top-d { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.3; }
+html .nf-top-b .nf-top-d b { font-size: calc(13px * var(--nf-fsz, 1)); font-variant-numeric: tabular-nums; }
+html .nf-top-b .nf-top-d span { font-size: calc(11px * var(--nf-fsz, 1)); color: var(--nf-text-dim); }
+@media (max-width: 640px) {
+	html .nf-top-b .nf-top-r { grid-template-columns: 1fr auto; }
+	html .nf-top-b .nf-top-d { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; }
+}
+
+/* ======== v1.13.0 ======== */
+/* окно «Нет изменений для применения» и другие статусные окна LuCI: пустой заголовок не занимает строку, значок стоит в одну линию с текстом */
+html #modal_overlay > .modal.alert-message { padding: 14px 20px 14px 52px; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+html #modal_overlay > .modal.alert-message > h4:empty { display: none; }
+html #modal_overlay > .modal.alert-message::before { top: 50%; margin-top: -10px; }
+html #modal_overlay > .modal.alert-message > p { margin: 0; line-height: 1.45; }
+html #modal_overlay > .modal.alert-message > p + p { margin-top: 6px; }
+
+/* v1.14.0: «Сейчас» — раскладки, «Топ клиентов» с мини-графиками и значками устройств */
+@media (max-width: 899px) { .nf-colsel.nf-laysel { display: inline-flex !important; } }
+.nf-top-g { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.nf-top-sp { height: 22px; min-width: 0; }
+.nf-top-sp:empty { height: 0; }
+.nf-msp { display: block; width: 100%; height: 22px; color: var(--nf-accent); overflow: visible; }
+.nf-msp.h { color: var(--nf-g-up, #2ea043); }
+.nf-msp .l { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nf-msp .a { fill: currentColor; opacity: .14; stroke: none; }
+.nf-top-n b { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.nf-dv-i { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--nf-text-dim); }
+.nf-dv-i svg { width: 18px; height: 18px; }
+.nf-dv-i.priv { color: color-mix(in srgb, var(--nf-text-dim) 70%, #f59e0b); }
+html .nf-top-b .nf-top-r > .nf-top-g { min-width: 60px; }
+.nf-top-n b .nf-dv-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: inherit; }
+.nf-top-n b .nf-edit { flex: none; margin-left: 0; }
+html .nf-top-b .nf-top-r { grid-template-columns: minmax(130px, 2fr) minmax(44px, .8fr) 104px 76px; column-gap: 12px; }
+/* карточка узкая (три столбца «Обзора», планшет): строка перестраивается по ширине самой карточки, а не окна */
+.nf-top { container-type: inline-size; container-name: nftop; }
+@container nftop (max-width: 480px) {
+	html .nf-top .nf-top-t { flex-wrap: wrap; gap: 6px 10px; }
+	html .nf-top .nf-top-t h3 { white-space: nowrap; }
+	html .nf-top-b .nf-top-r { grid-template-columns: minmax(0, 1fr) auto; }
+	html .nf-top-b .nf-top-r > .nf-top-g { grid-column: 1 / -1; order: 3; }
+	html .nf-top-b .nf-top-d { grid-column: 1 / -1; order: 4; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; }
+}
+@media (max-width: 640px) { .nf-top-g { grid-column: 1 / -1; order: 3; } html .nf-top-b .nf-top-r { grid-template-columns: minmax(0, 1fr) auto; } html .nf-top-b .nf-top-r > .nf-top-g { grid-column: 1 / -1; } }
+
+/* v1.14.1: «Доступ в интернет» — вкладки по состоянию и группам, поиск, ручная проверка */
+.nf-blk-h { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 8px; }
+.nf-blk-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.nf-blk-tabs .nf-linkbtn { display: inline-flex; align-items: center; gap: 6px; }
+.nf-blk-tabs .nf-linkbtn i { font-style: normal; font-size: .85em; opacity: .7; font-variant-numeric: tabular-nums; }
+.nf-blk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.nf-blk-q { flex: 1 1 160px; min-width: 0; max-width: 280px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--nf-stroke); background: color-mix(in srgb, var(--nf-text) 5%, transparent); color: inherit; font: inherit; font-size: calc(13px * var(--nf-fsz, 1)); }
+.nf-blk-q[hidden] { display: none; }
+.nf-blk-chk { color: var(--nf-text-dim); font-size: calc(12px * var(--nf-fsz, 1)); }
+.nf-blk-more { display: block; margin: 8px auto 0; }
+.nf-blk-n b { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.nf-blk-n b .nf-dv-t { color: inherit; font-size: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* карточка узкая (три столбца «Обзора»): строка устройства перестраивается по ширине карточки, кнопки не уходят за край */
+.nf-block { container-type: inline-size; container-name: nfblk; }
+@container nfblk (max-width: 520px) {
+	html .nf-blk-r { grid-template-columns: minmax(0, 1fr) auto; }
+	html .nf-blk-st { grid-column: 1; grid-row: 2; }
+	html .nf-blk-a { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+/* v1.15: симметричные ряды плиток в раскладках «Дом» и «Админ»; ширина считается по самой полосе, а не по окну */
+.nf-live { container-type: inline-size; container-name: nflive; }
+@container nflive (min-width: 960px) {
+	html[data-nf-lay="admin"] .nf-live-grid, html[data-nf-lay="home"] .nf-live-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@container nflive (min-width: 560px) and (max-width: 959px) {
+	html[data-nf-lay="admin"] .nf-live-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	html[data-nf-lay="home"] .nf-live-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.nf-tile[data-tile="day"] .nf-tile-v { font-size: calc(var(--nf-tile-fs, 24px) * .86); }
+/* «Доступ в интернет»: вкладки и «Проверить сейчас» — такие же таблетки, как кнопки «Раскладка» */
+html .nf-blk-tabs .nf-linkbtn, html .nf-blk-tools .nf-linkbtn {
+	padding: 4px 11px; border-radius: 999px; border: 1px solid transparent; text-decoration: none; box-shadow: none; outline: none;
+	background: color-mix(in srgb, var(--nf-accent) 8%, transparent) !important; color: var(--nf-accent);
+	transition: background .2s ease, border-color .2s ease, transform .15s ease;
+}
+html .nf-blk-tabs .nf-linkbtn:hover:not([disabled]), html .nf-blk-tools .nf-linkbtn:hover:not([disabled]) {
+	text-decoration: none; background: color-mix(in srgb, var(--nf-accent) 18%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 40%, transparent);
+}
+html .nf-blk-tabs .nf-linkbtn.on { background: color-mix(in srgb, var(--nf-accent) 26%, transparent) !important; border-color: color-mix(in srgb, var(--nf-accent) 45%, transparent); font-weight: 700; }
+html .nf-blk-tools .nf-linkbtn:active:not([disabled]) { transform: scale(.96); }
+html .nf-blk-tools .nf-linkbtn[disabled] { opacity: .6; cursor: progress; }
+html .nf-blk-tools .nf-linkbtn.spin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: nf-spin .7s linear infinite; }
+@keyframes nf-spin { to { transform: rotate(360deg); } }
+html[data-nf-motion="off"] .nf-blk-tools .nf-linkbtn.spin::before { animation: none; }
+/* окна «Аптайм» и «Хранилище» */
+.nf-info { display: grid; gap: 8px; }
+.nf-info-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--nf-text) 5%, transparent); font-size: calc(13px * var(--nf-fsz, 1)); }
+.nf-info-row > span:first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.nf-info-row b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nf-info-h { margin: 6px 0 0; font-size: calc(12px * var(--nf-fsz, 1)); color: var(--nf-text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.nf-info-bar { flex: 0 0 90px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--nf-text) 12%, transparent); overflow: hidden; }
+.nf-info-bar i { display: block; height: 100%; border-radius: 3px; background: var(--nf-accent); }
+.nf-info-bar i.mid { background: #e0a800; } .nf-info-bar i.low { background: #e5534b; }
+
+/* ======== v1.15.1: окна на iPhone ======== */
+/* Веб-приложение на iPhone занимает весь экран, включая зону под строкой состояния («чёлка») и индикатор «Домой». Раньше окно
+   прижималось к краю экрана, и шапка с названием и крестиком оказывалась под строкой состояния. Теперь у окон есть отступы
+   безопасной зоны, а шапка с крестиком закреплена и остаётся на виду при прокрутке. */
+.nf-dlg-bg, .nf-qr-ov, .nf-upd-modal {
+	padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.nf-dlg { max-height: 100%; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.nf-dlg-h { position: sticky; top: -18px; z-index: 3; margin: -18px -22px 12px; padding: 18px 22px 10px; background: inherit; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.nf-dlg-x { flex: none; width: 38px; height: 38px; font-size: 26px; }
+.nf-dlg-x:focus-visible { outline: 2px solid var(--nf-accent); outline-offset: 1px; }
+@media (max-width: 640px) {
+	.nf-dlg { padding: 18px 16px 20px; }
+	.nf-dlg-h { margin: -18px -16px 12px; padding: 18px 16px 10px; }
+	/* строки со списками (Wi‑Fi клиенты, дни): подпись на всю ширину, полоса и значение под ней */
+	.nf-info-row { flex-wrap: wrap; row-gap: 6px; }
+	.nf-info-row > span:first-child { flex: 1 1 8em; min-width: min(100%, 8em); }
+	.nf-info-row .nf-info-bar { flex: 1 1 70px; }
+	.nf-info-row b { white-space: normal; margin-left: auto; text-align: right; text-wrap: balance; }
+}
+.nf-qr-box, .nf-upd-box { max-height: 100%; overscroll-behavior: contain; }
+
+/* ======== v1.15.2: окна LuCI на экране монитора (#83) ======== */
+/* Раньше все окна были шириной 540 px: поиск сетей Wi-Fi обрезался справа, кнопку «Подключение к сети» приходилось искать
+   прокруткой, а окна «Изменить» были тесными. Теперь ширина зависит от содержимого: подтверждения остаются компактными,
+   формы шире, окно со списком сетей ещё шире. На телефоне окно по-прежнему занимает всю ширину экрана. */
+#modal_overlay > .modal { --nf-mw: 540px; width: min(100%, var(--nf-mw)); max-width: none; }
+#modal_overlay > .modal.cbi-modal, #modal_overlay > .modal.uci-dialog,
+#modal_overlay > .modal:not(.login):has(.cbi-tabcontainer, .cbi-section-table, .cbi-map) { --nf-mw: 900px; }
+#modal_overlay > .modal.scan, #modal_overlay > .modal:not(.login):has(.table-wrapper .table) { --nf-mw: 1100px; }
+@media (min-width: 900px) {
+	#modal_overlay > .modal { max-height: calc(100% - 24px); }
+	.modal.scan .table .td, .modal.scan .table .th { padding-left: 12px; padding-right: 12px; }
+	.modal.scan .table .td.cbi-section-actions, .modal.scan .table .th.cbi-section-actions { white-space: nowrap; width: 1%; }
+	.modal.scan .table .td[data-title="BSSID"], .modal.scan .table .td[data-title="Канал"], .modal.scan .table .td[data-title="信道"] { white-space: nowrap; }
+}
+
+/* ======== v1.15.3: «Здесь пока что пусто» по центру, окна со списками на всю ширину, панель сохранения ======== */
+/* Пустая строка таблицы («Здесь пока что пусто», «Сканирование…»). Блок внутри display:table занимал только
+   ширину первого столбца, и надпись смещалась влево (#83). Решение как в родной теме LuCI: строка имеет
+   фиксированную высоту, а ячейка вынимается из потока и растягивается на всю ширину таблицы
+   (у .table position: relative). Высота не зависит от содержимого, поэтому таблица не «плавает»
+   при обновлении данных (аренды DHCP, поиск сетей). Работает одинаково в Chrome, Firefox и Safari. */
+.table .tr.placeholder { display: table-row; width: auto; height: 112px; }
+.table .tr.placeholder > .td {
+	position: absolute; left: 0; right: 0; bottom: 0; width: auto !important; height: 112px; box-sizing: border-box;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 16px; border: 0;
+	background: transparent !important;
+}
+.table .tr.placeholder:has(.spinning), .table .tr.placeholder:has(.spinning) > .td { height: 76px; }
+/* Загрузка/сканирование («Сканирование беспроводных сетей…»): LuCI делает <em class="spinning">, и на него попадал большой значок
+   пустого состояния (круг 46 px), который налезал на текст. Здесь вместо него обычный маленький индикатор слева от текста. */
+.table .tr.placeholder > .td em.spinning {
+	position: relative; display: inline-flex; align-items: center; justify-content: center;
+	padding: 10px 0 10px 32px !important; text-align: left;
+}
+.table .tr.placeholder > .td em.spinning::before {
+	--spinner-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' stroke='%23000' stroke-width='3' fill='none'><circle cx='10' cy='10' r='8' stroke-opacity='.5'/><path d='M10 2c4 0 8 4 8 8'><animateTransform attributeName='transform' type='rotate' dur='1s' from='0 10 10' to='360 10 10' repeatCount='indefinite'/></path></svg>");
+	content: " "; display: block; position: absolute; top: calc(50% - 10px); left: 4px; width: 20px; height: 20px; margin: 0; border-radius: 0;
+	background: var(--nf-accent, #000); mask: var(--spinner-icon) center/cover no-repeat; -webkit-mask: var(--spinner-icon) center/cover no-repeat;
+}
+.table .tr.placeholder > .td em:has(.spinning)::before { display: none; }
+@media (max-width: 899px) {
+	/* на телефоне таблицы настроек — карточки (display: block), там строка снова обычный блок */
+	html .table.cbi-section-table .tr.placeholder { display: block; height: auto; margin: 0; padding: 0; border: 0; background: none; }
+	html .table.cbi-section-table .tr.placeholder > .td { position: static; height: auto; padding: 26px 16px; flex: none; }
+}
+
+/* Окно со списком (поиск сетей Wi‑Fi и т. п.): если в нём таблица из пяти и более столбцов, оно
+   растягивается как в родной теме. Сработает и пока идёт сканирование, когда строк ещё нет. */
+#modal_overlay > .modal:not(.login):not(.alert-message):has(.table .th:nth-child(5), .table .tr.placeholder .spinning) { --nf-mw: 1100px; }
+#modal_overlay > .modal:has(.table .th:nth-child(5)) .table { width: 100%; }
+#modal_overlay > .modal:has(.table .th:nth-child(5)) { overflow-x: auto; }
+
+/* Панель «Сохранить и применить / Сохранить / Сброс» на компьютере */
+@media (min-width: 900px) {
+	.cbi-page-actions {
+		display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px;
+		padding: 10px 14px; border-radius: 16px;
+	}
+	.cbi-page-actions > * { float: none !important; margin: 0 !important; }
+	.cbi-page-actions::after { display: none; }
+	.cbi-page-actions .cbi-button, .cbi-page-actions button, .cbi-page-actions .cbi-dropdown.btn {
+		min-height: 38px; border-radius: 999px; padding-left: 18px; padding-right: 18px; font-weight: 500;
+		transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
+	}
+	.cbi-page-actions .cbi-button-apply, .cbi-page-actions .cbi-dropdown.cbi-button-apply {
+		box-shadow: 0 4px 14px color-mix(in srgb, var(--nf-accent) 32%, transparent);
+	}
+	.cbi-page-actions .cbi-button-apply:hover, .cbi-page-actions .cbi-dropdown.cbi-button-apply:hover {
+		box-shadow: 0 6px 18px color-mix(in srgb, var(--nf-accent) 42%, transparent); transform: translateY(-1px);
+	}
+	.cbi-page-actions .cbi-button-apply:active, .cbi-page-actions .cbi-dropdown.cbi-button-apply:active { transform: none; box-shadow: none; }
+	/* вторичные кнопки: светлые, с небольшим значком */
+	.cbi-page-actions .cbi-button-save, .cbi-page-actions .cbi-button-reset, .cbi-page-actions .cbi-button-negative {
+		display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+		background: color-mix(in srgb, var(--nf-text) 5%, transparent);
+		border-color: color-mix(in srgb, var(--nf-text) 14%, transparent); border-bottom-color: color-mix(in srgb, var(--nf-text) 14%, transparent);
+	}
+	.cbi-page-actions .cbi-button-save:hover { background: color-mix(in srgb, var(--nf-accent) 12%, transparent); border-color: color-mix(in srgb, var(--nf-accent) 45%, transparent) !important; }
+	.cbi-page-actions .cbi-button-reset:hover, .cbi-page-actions .cbi-button-negative:hover {
+		background: color-mix(in srgb, var(--error-color-high, #c42b1c) 12%, transparent); border-color: color-mix(in srgb, var(--error-color-high, #c42b1c) 45%, transparent) !important;
+	}
+	.cbi-page-actions .cbi-button-save::before, .cbi-page-actions .cbi-button-reset::before, .cbi-page-actions .cbi-button-negative::before {
+		content: ""; flex: none; width: 15px; height: 15px; background: currentColor; opacity: .8;
+		-webkit-mask: var(--nf-pa-ico) center / contain no-repeat; mask: var(--nf-pa-ico) center / contain no-repeat;
+	}
+	.cbi-page-actions .cbi-button-save { --nf-pa-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z'/%3E%3Cpath d='M17 21v-8H7v8M7 3v5h8'/%3E%3C/svg%3E"); }
+	.cbi-page-actions .cbi-button-reset, .cbi-page-actions .cbi-button-negative { --nf-pa-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E"); }
+	.modal .cbi-page-actions { padding: 0; }
+}
+
+/* Окно входа: правило ширины окон LuCI (id) перебивало ширину карточки входа, и она растягивалась до 540 px,
+   а поля прижимались к левому краю. Возвращаем исходный размер 380 px. */
+body.nf-blank #modal_overlay > .modal.login { --nf-mw: 380px; width: 100%; max-width: 380px; }
+
+/* Телефон: строка «Здесь пока что пусто» всегда на всю ширину карточки и по центру. Flex-правила mobile.css (flex: 1 1 50%
+   у .td) и карточный вид таблиц сжимали её до половины ширины, и надпись оказывалась в левой части карточки. */
+@media (max-width: 899px), (max-device-width: 854px) {
+	html .table .tr.placeholder { display: block !important; position: static !important; flex: 0 0 100% !important; width: 100% !important; max-width: none !important; height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+	html .table .tr.placeholder::before, html .table .tr.placeholder::after { content: none !important; display: none !important; }
+	html .table .tr.placeholder > .td { position: static !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 100% !important; width: 100% !important; max-width: none !important; height: auto !important; margin: 0 !important; padding: 26px 16px !important; box-sizing: border-box; text-align: center; }
+	html .table .tr.placeholder > .td em.spinning { padding: 10px 0 10px 32px !important; text-align: left; }
+}
+
+/* Mobile empty-state alignment: keep the placeholder row and its cell at the full
+   table width even when mobile.css turns tables into flex/card layouts. */
+@media (max-width: 899px), (max-device-width: 854px) {
+	html body #view .table:has(> .tr.placeholder) {
+		display: flex !important; flex-direction: column !important; align-items: stretch !important;
+		width: 100% !important; min-width: 0 !important;
+	}
+	html body #view .table:has(> .tr.placeholder) > .tr.placeholder {
+		display: flex !important; flex: 0 0 auto !important; flex-direction: column !important;
+		align-self: stretch !important; width: 100% !important; min-width: 0 !important;
+	}
+	html body #view .table:has(> .tr.placeholder) > .tr.placeholder > .td {
+		display: flex !important; flex: 0 0 auto !important; align-items: center !important;
+		justify-content: center !important; width: 100% !important; max-width: 100% !important;
+		min-width: 0 !important; margin: 0 !important; text-align: center !important;
+		box-sizing: border-box !important;
+	}
+}
+
+/* v1.17.1 (#98): на некоторых телефонах (Realme GT7) слова в кнопках рвались по буквам из-за word-break: break-all у button.
+   Переносим только по пробелам, а слово разбиваем, лишь когда оно совсем не помещается. */
+button, input[type="button"], input[type="reset"], input[type="submit"], .cbi-button, .nf-linkbtn { word-break: normal; overflow-wrap: break-word; }
+.nf-linkbtn, .nf-colsel > span { white-space: nowrap; }
+.nf-colsel { flex-wrap: wrap; row-gap: 4px; }
+.nf-live-acts { row-gap: 6px; }
+
+/* Расписание в карточке «Доступ в интернет» (#92) */
+.nf-blk-win > span { flex: 1 1 auto; }
+.nf-blk-days label { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+.nf-blk-sched.nf-blk-days input[type="checkbox"] { margin: 0; flex: none; width: 14px; min-width: 14px; height: 14px; }
+
+/* v1.17.2: индикатор в окне «Применение изменений…» крупнее и по центру строки */
+#modal_overlay .modal .spinning:not(em), #modal_overlay .alert-message.spinning:not(em) { padding-left: 52px !important; min-height: 32px; display: flex; align-items: center; }
+/* The 28 px progress icon replaces the 20 px alert icon; clear its old -10 px offset. */
+#modal_overlay .modal .spinning:not(em)::before, #modal_overlay .alert-message.spinning:not(em)::before { width: 28px; height: 28px; top: calc(50% - 14px); left: 12px; margin-top: 0; }
+
+/* v1.18.0: своя карточка «Температуры» вместо штатной */
+#view > .cbi-section.nf-stock-hidden { display: none !important; }
+.nf-tt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.nf-tt { padding: 12px 14px 10px; border-radius: 14px; background: color-mix(in srgb, var(--nf-text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--nf-text) 9%, transparent); min-width: 0; }
+.nf-tt-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.nf-tt-h b { font-weight: 600; }
+.nf-tt-h small { color: var(--nf-text-dim); font-size: calc(11px * var(--nf-fsz, 1)); }
+.nf-tt-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 0; }
+.nf-tt-v { font-size: calc(26px * var(--nf-fsz, 1)); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.nf-tt-r { font-size: calc(12px * var(--nf-fsz, 1)); font-weight: 600; color: var(--nf-text-dim); white-space: nowrap; }
+.nf-tt-r[data-lv="ok"] { color: var(--nf-g-up); }
+.nf-tt-r[data-lv="warn"] { color: var(--nf-g-warn); }
+.nf-tt-r[data-lv="bad"] { color: var(--nf-g-bad); }
+.nf-tt .nf-spark { height: 64px; margin: 8px 0 4px; }
+.nf-tt-m { color: var(--nf-text-dim); font-size: calc(11px * var(--nf-fsz, 1)); }
+
+/* v1.18.2: раскладка «Температур» по числу датчиков; подсказки у плиток портов убраны (обрезались, цифры те же, что на плитке) */
+.nf-tt-grid[data-lay="main3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nf-tt-grid[data-lay="main3"] > .nf-tt-main { grid-column: 1 / -1; }
+.nf-tt-main .nf-tt-v { font-size: calc(34px * var(--nf-fsz, 1)); }
+.nf-tt-main .nf-spark { height: 76px; }
+@media (max-width: 599px) {
+	.nf-tt-grid[data-lay="main3"] { grid-template-columns: 1fr; }
+	.nf-tt-main .nf-tt-v { font-size: calc(28px * var(--nf-fsz, 1)); }
+	.nf-tt-main .nf-spark { height: 64px; }
+}
+.ifacebox[data-nf-port] .cbi-tooltip { display: none !important; }
+.ifacebox[data-nf-port] .cbi-tooltip-container, .ifacebox[data-nf-port] [class*="tooltip"] { cursor: default; }
+
+/* v1.20.0: «Выключить учёт» — аккуратная кнопка вместо ссылки с серой подложкой */
+.nf-apps-f .nf-apps-stop { flex: none; align-self: center; margin-left: auto; padding: 5px 14px; min-height: 0; border: 1px solid var(--nf-stroke); border-radius: 8px; background: color-mix(in srgb, var(--nf-text) 6%, transparent) !important; box-shadow: none; color: var(--nf-text); font: inherit; font-size: .92em; line-height: 1.3; text-decoration: none; cursor: pointer; }
+.nf-apps-f .nf-apps-stop:hover, .nf-apps-f .nf-apps-stop:focus-visible { border-color: var(--nf-accent); background: color-mix(in srgb, var(--nf-accent) 14%, transparent) !important; text-decoration: none; }
+
+
