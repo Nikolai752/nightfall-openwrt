@@ -31,9 +31,11 @@ function ymd(d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.
    «Прочее · домен» сворачивается в «Прочее», а домены уходят в подробности (other). */
 function sumApps(data, days, ip) {
 	const tot = {}, other = {}, routes = { VPN: 0, Direct: 0, Unknown: 0 };
-	const add = (a, route, d, u) => {
+	let steerBytes = 0;
+	const add = (a, route, d, u, attributed) => {
 		route = [ 'VPN', 'Direct', 'Unknown' ].includes(route) ? route : 'Unknown';
 		const m = /^Прочее(?: · (.+))?$/.exec(a);
+		if (!m && Number.isFinite(attributed) && attributed > 0 && attributed <= d + u) steerBytes += attributed;
 		if (m) {
 			const k = (m[1] || '') + '\u001f' + route;
 			const t = other[k] || (other[k] = [ 0, 0 ]);
@@ -45,15 +47,15 @@ function sumApps(data, days, ip) {
 		t[0] += d; t[1] += u;
 		routes[route] += d + u;
 	};
-	for (const r of data.day || []) if (!ip || r[0] === ip) add(r[1], r.length >= 5 ? r[2] : 'Unknown', r.length >= 5 ? r[3] : r[2], r.length >= 5 ? r[4] : r[3]);
+	for (const r of data.day || []) if (!ip || r[0] === ip) add(r[1], r.length >= 5 ? r[2] : 'Unknown', r.length >= 5 ? r[3] : r[2], r.length >= 5 ? r[4] : r[3], r[5]);
 	if (days > 1) {
 		const t = String(data.today || '');
 		const base = /^\d{8}$/.test(t) ? new Date(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)) : new Date();
 		base.setDate(base.getDate() - (days - 1));
 		const from = ymd(base);
-		for (const r of data.hist || []) if (+r[0] >= from && (!ip || r[1] === ip)) add(r[2], r.length >= 6 ? r[3] : 'Unknown', r.length >= 6 ? r[4] : r[3], r.length >= 6 ? r[5] : r[4]);
+		for (const r of data.hist || []) if (+r[0] >= from && (!ip || r[1] === ip)) add(r[2], r.length >= 6 ? r[3] : 'Unknown', r.length >= 6 ? r[4] : r[3], r.length >= 6 ? r[5] : r[4], r[6]);
 	}
-	return { tot, other, routes };
+	return { tot, other, routes, steerBytes };
 }
 
 function appsCard() {
@@ -147,7 +149,7 @@ function appsCard() {
 		const seg = E('div', { class: 'nf-apps-seg', role: 'group', 'aria-label': tr('Период') }, PERIODS.map(x =>
 			E('button', { type: 'button', 'aria-pressed': String(x[0] === period), click: () => { period = x[0]; render(); } }, tr(x[1]))));
 
-		const { tot, other, routes } = sumApps(data, p[2], dev);
+		const { tot, other, routes, steerBytes } = sumApps(data, p[2], dev);
 		const byApp = {};
 		for (const k of Object.keys(tot)) {
 			const v = tot[k], a = v[2], route = v[3], d = v[0], u = v[1], t = d + u;
@@ -162,6 +164,26 @@ function appsCard() {
 		if (sum > 0) {
 			const routeCards = [ [ 'VPN', routes.VPN, 'vpn' ], [ tr('Напрямую'), routes.Direct, 'direct' ], [ tr('Не определено'), routes.Unknown, 'unknown' ] ];
 			content.push(E('div', { class: 'nf-apps-summary' }, routeCards.map(x => E('div', { class: 'nf-apps-summary-item ' + x[2] }, [ E('span', {}, x[0]), E('b', {}, fmtBytes(x[1])), E('small', {}, nf1.format(x[1] / sum * 100) + '%') ]))));
+		}
+		const snapshot = data.steer;
+		if (snapshot || steerBytes > 0) {
+			const parts = [];
+			if (sum > 0) {
+				const pct = steerBytes / sum * 100;
+				parts.push(E('div', { class: 'nf-steer-share' }, [
+					E('span', {}, tr('Распознано через Steer')),
+					E('b', {}, fmtBytes(steerBytes) + ' · ' + (pct > 0 && pct < 0.1 ? '<' + nf1.format(0.1) : nf1.format(pct)) + '%')
+				]));
+			}
+			if (snapshot) {
+				const age = data.now - snapshot.checked;
+				const status = age < 0 || age > (snapshot.state === 'failed' ? 330 : 60) ? tr('данные устарели')
+					: snapshot.state === 'ready' ? tr('карта загружена') : snapshot.state === 'empty' ? tr('карта пуста') : tr('ошибка импорта');
+				const details = [ 'Steer DNS · ' + status, tr('Страниц') + ' ' + snapshot.pages, snapshot.ms + ' ' + tr('мс') ];
+				if (snapshot.peakKiB > 0) details.push(tr('Пик памяти скрипта') + ' ' + fmtBytes(snapshot.peakKiB * 1024));
+				parts.push(E('small', {}, details.join(' · ')));
+			}
+			content.push(E('div', { class: 'nf-steer-summary' }, parts));
 		}
 		if (!list.length) {
 			content.push(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Пока пусто')), E('span', {}, data.dnsmap > 0 ? tr('Данных за этот период ещё нет.') : tr('Журнал DNS пока пуст. Подождите несколько минут, пока устройства сделают запросы. Если ничего не появляется, проверьте, что устройства используют DNS роутера (а не DoH/DoT в браузере или телефоне).')) ]));

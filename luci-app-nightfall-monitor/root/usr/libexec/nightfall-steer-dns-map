@@ -79,6 +79,15 @@ while :; do
     done
     json_select .. || exit 1
     json_get_type typ next
+    # VmHWM covers this shell (including jshn variables), not child processes.
+    # Leave the last completed page available to the parent even on timeout.
+    peak=0
+    if [ -r "/proc/$$/status" ]; then
+        while read -r field value unit; do
+            if [ "$field" = VmHWM: ]; then peak=$value; break; fi
+        done < "/proc/$$/status"
+    fi
+    printf '%s %s\n' "$page" "$peak" > "$MAP.metrics"
     case "$typ" in
         null) json_init; break ;;
         string)

@@ -267,6 +267,18 @@ sample_udp 7000 4000 id=2
 grep -qx '192.168.1.120 2816388278 10300' "$DIR/dev.day" || fail "expired baseline reused"
 ok "partial conntrack gaps, large counters, label retention, reset, ID reuse and expiry"
 
+# A Steer subset survives a missing dump. A late Observer answer only changes new bytes.
+: > "$DIR/dns.map"
+echo "203.0.113.20|OpenAI|$((now+60))|chatgpt.com" > "$DIR/steer-dns.apps.map"
+sample_udp 1000 100 id=3
+sample_udp gap
+sample_udp 2000 200 id=3
+echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.120" > "$DIR/dns-observer.apps.map"
+sample_udp 3000 300 id=3
+grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200' "$DIR/apps.day" || fail "Steer subset incorrect"
+grep -Fxq '192.168.1.120|GitHub|Direct|1000|100' "$DIR/apps.day" || fail "late Observer delta incorrect"
+ok "Steer subset, gap and late Observer correction"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

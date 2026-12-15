@@ -74,6 +74,7 @@ SH
 NOW=1795032000
 run() { sh "$LIB/nightfall-steer-dns-map" "$RULES" "$TMP/no-user" "$TMP/map" "$NOW"; }
 run
+grep -Eq '^3 [0-9]+$' "$TMP/map.metrics"
 grep -Fqx "203.0.113.1|YouTube|$((NOW+60))|www.youtube.com" "$TMP/map"
 grep -Fqx "2001:db8::1|YouTube|$((NOW+10))|www.youtube.com" "$TMP/map"
 grep -Fqx "198.18.0.1|YouTube|$((NOW+30))|www.youtube.com" "$TMP/map"

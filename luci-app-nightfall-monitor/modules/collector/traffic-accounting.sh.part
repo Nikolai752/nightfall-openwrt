@@ -240,7 +240,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			close(steerf)
 			mapfinish()
 			ld(urules); ld(rules)
-			while ((getline l < appf) > 0) { split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0 }
+			while ((getline l < appf) > 0) {
+				split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0
+				if (a[6] ~ /^[0-9]+$/ && a[6]+0 <= adl[k]+aul[k]) steerbytes[k] = a[6]+0
+			}
 			close(appf)
 			# Destination-level counters are independent of app aggregates, so later DNS evidence can explain old unknown bytes.
 			while ((getline l < ipf) > 0) { split(l, a, "|"); if (a[1] != "" && a[2] != "" && a[3] != "") { k = a[1] "|" a[2] "|" a[3]; aipd[k] = a[4] + 0; aipu[k] = a[5] + 0 } }
@@ -416,6 +419,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
 				if (apps == 1) {
 					ak = src "|" app "|" route; adl[ak] += dr_; aul[ak] += do_
+					# Subset of existing bytes. Unknown domains and CDN conflicts do not count.
+					if ((key in provisional) && app !~ /^Прочее( ·|$)/) steerbytes[ak] += dr_ + do_
 					ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
 				}
 			}
@@ -436,7 +441,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 		}
 		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
-		if (apps == 1 && !first) { for (k in adl) printf "%.0f %s|%.0f|%.0f\n", adl[k]+aul[k], k, adl[k], aul[k] > appn }
+		if (apps == 1 && !first) for (k in adl) {
+			extra = (k in steerbytes && steerbytes[k] > 0 ? sprintf("|%.0f", steerbytes[k]) : "")
+			printf "%.0f %s|%.0f|%.0f%s\n", adl[k]+aul[k], k, adl[k], aul[k], extra > appn
+		}
 		if (apps == 1) { for (k in aipd) printf "%.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
