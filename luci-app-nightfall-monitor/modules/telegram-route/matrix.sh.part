@@ -141,4 +141,3 @@ matrix_start() {
 	echo "$!" > "$MATRIX_LOCK/pid"
 	matrix_status
 }
-

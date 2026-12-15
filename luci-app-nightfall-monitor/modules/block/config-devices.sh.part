@@ -70,4 +70,3 @@ load_row() {
 	R_D=$(printf '%s' "$r" | cut -d'|' -f8); R_X=$(printf '%s' "$r" | cut -d'|' -f9)
 	[ -n "$R_MAN" ] || R_MAN=0
 }
-

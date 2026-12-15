@@ -1,3 +1,4 @@
+
 # Соседи IPv4/IPv6: для квоты нужен каждый адрес устройства, а не только одна ARP-запись.
 neigh_dump_all() {
 	if [ -n "$NF_NEIGH" ]; then cat "$NF_NEIGH" 2>/dev/null
@@ -42,4 +43,3 @@ calc_reason() {  # calc_reason MAC ВРУЧНУЮ С ДО ЛИМИТ ПРОПУ�
 	in_any "$3" "$4" "$7" "$8" && echo sched
 	return 0
 }
-

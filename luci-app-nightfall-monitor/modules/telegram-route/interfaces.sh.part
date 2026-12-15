@@ -1,3 +1,4 @@
+
 devname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,15}$'; }
 outname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,31}$'; }
 updev() { "$IP" -o link show dev "$1" 2>/dev/null | grep -q '<[^>]*UP'; }

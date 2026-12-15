@@ -1,3 +1,4 @@
+
 const CSS = `
 .nfm { --nfm-card: var(--nf-card, var(--background-color-medium, var(--nfm-fb-card, #fff))); --nfm-card2: var(--nf-card-alt, var(--background-color-low, var(--nfm-fb-card2, #f4f4f4)));
   --nfm-border: var(--nf-stroke, var(--nfm-fb-border, rgba(128,128,128,.22))); --nfm-text: var(--text-color-highest, var(--nfm-fb-text, inherit)); --nfm-dim: var(--text-color-medium, var(--nfm-fb-dim, #666));

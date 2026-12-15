@@ -1,3 +1,4 @@
+
 /* Responsive monitor fixes: keep tables and navigation within the viewport. */
 .nfm, .nfm-top, .nfm-grid, .nfm-card, .nfm-table { min-width:0; max-width:100%; box-sizing:border-box; }
 .nfm .nfm-table { table-layout:fixed; }
@@ -25,4 +26,3 @@
   html body.nf-app { padding-bottom:calc(124px + env(safe-area-inset-bottom, 0px)) !important; }
   html #view { padding-bottom:28px !important; }
 }
-
