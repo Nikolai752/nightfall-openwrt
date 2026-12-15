@@ -111,6 +111,7 @@ if command -v node >/dev/null; then node tools/test-app-traffic-ui.js || err "п
 if command -v node >/dev/null; then node tools/test-app-traffic-monitor.js || err "проверка вкладки трафика монитора"; fi
 if command -v node >/dev/null; then node tools/test-app-traffic-json.js || err "проверка сериализации трафика приложений"; fi
 if command -v node >/dev/null; then node tools/test-monitor-device-identity.js || err "проверка идентификации устройств и ретрансляторов"; fi
+if command -v node >/dev/null; then node tools/test-monitor-collector.js || err "проверка опроса и обновления монитора"; fi
 
 echo "== Сезонные фоны =="
 for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean mountains waves forest space; do
