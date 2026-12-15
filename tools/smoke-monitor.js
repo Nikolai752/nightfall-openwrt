@@ -468,6 +468,13 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					if (!memY || Math.abs(Number(memY[1]) - 40.1) > 0.2)
 						bad(vn + ': линия RSS не соответствует правой шкале: ' + memPath);
 					const summary = self.locator('.nfm-self-summary');
+					const heading = await summary.locator('.nfm-self-heading').evaluate(el => {
+						const icon = el.querySelector('svg').getBoundingClientRect();
+						const style = getComputedStyle(el);
+						return { iconWidth: icon.width, iconHeight: icon.height, height: el.getBoundingClientRect().height, nowrap: style.whiteSpace === 'nowrap' };
+					});
+					if (heading.iconWidth > 18 || heading.iconHeight > 18 || heading.height > 22 || !heading.nowrap)
+						bad(vn + ': заголовок ресурсов Nightfall слишком большой или переносится');
 					const details = self.locator('.nfm-self-details');
 					const storage = self.locator('.nfm-self-footer-meta');
 					if (await storage.locator('details, summary').count()) bad(vn + ': хранилище не должно сворачиваться');
