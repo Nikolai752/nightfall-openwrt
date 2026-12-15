@@ -252,6 +252,12 @@ When the panel is opened over self-signed HTTPS, iOS may lose the icon. The icon
 
 ## Devices and Internet access
 
+### Access and retries
+
+**What if the settings were saved but the router could not confirm the rule change?**
+
+The previous confirmed state may still be in effect. The collector retries while running. After about a minute, refresh the card and check connectivity on the device itself. If the error persists, check that the collector is running and that `nft` is available. If settings are busy, wait for the previous write to finish and submit the change again.
+
 ### Connected devices are shown as "offline" ([#73](https://github.com/Nikolai752/nightfall-openwrt/issues/73))
 - Update to the latest version (fixes were added in v1.14.1 and v1.15.1), then press **Check now**.
 - Wi-Fi clients are detected from their association with the access point; other clients are checked using ARP. DHCP leases are also used.
