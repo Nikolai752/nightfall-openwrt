@@ -47,11 +47,11 @@ If the installed version is still incorrect, attach the installer's output to an
 
 ### How can I update when the router cannot reach GitHub?
 
-For an existing Nightfall installation, download the archive, `.sha256` checksum, `.sig` signature from the same release, and the current `install-update.sh`. Transfer all four files to `/tmp` with WinSCP/SCP. Run:
+Download `nightfall-root.tar.gz`, its `.sha256` and `.sig` from the same [release](https://github.com/Nikolai752/nightfall-openwrt/releases). Get `install-update.sh` from the source tree at that tag. Copy all four files to `/tmp` using WinSCP or SCP.
 ```sh
-cd /tmp
-sha256sum -c nightfall-root.tar.gz.sha256
-usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+cd /tmp &&
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
 ```
 Verify both checksum and signature before running the installer. If `usign` is missing, the public key is unavailable, or verification fails, stop. Do not manually extract the archive into the filesystem root.
@@ -267,8 +267,22 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 ### Monthly traffic and the "Daily summary" show different numbers
 Fixed in v1.15.1. With packet hardware acceleration (Flow Offloading), the WAN interface sees only a small part of the traffic. Therefore, if WAN traffic is significantly undercounted, the daily total is calculated from device statistics. Such days are marked in the calendar.
 
+### Why are fan readings missing?
+
+In Auto mode, look for `pwmN` under `/sys/class/hwmon/hwmon*/`. RPM needs a driver that exports `fanN_input`. In manual mode, verify the paths. Other graphs still work without a fan sensor.
+
+### What does a successful Telegram VPN check mean?
+
+The `getMe` request checks Telegram API access from the router through the selected exit. Send a separate test notification to verify delivery to the intended chat. See [route checks (Russian)](docs/TELEGRAM-VPN-COMPATIBILITY.md).
+
 ### Application traffic is too low or a service is not detected
-There are limitations: traffic routed through a VPN or encrypted DNS (DoH/DoT) cannot be identified reliably; counters may be lower when Flow Offloading is enabled; and domain matching is approximate. See [README](README.en.md).
+A VPN route does not prevent app identification. Enable application accounting and turn off Lite mode. Encrypted DNS or a tunnel on the phone can hide service names. Multiple apps may share a CDN address. Flow Offloading can reduce recorded totals.
+
+### Why is a temporary IPv6 address missing behind a repeater after an update?
+Observer rebuilds DAD/MLD pairs on startup. Reconnect one device to Wi-Fi, wait two Collector cycles and compare the new address on the phone with the device map. Missing messages or conflicting clients can prevent an automatic match. [Step-by-step checks](docs/traffic-accounting.en.md).
+
+### Why do destination IP details add up to less than the total?
+The table keeps up to 5,000 rows ranked by combined download and upload volume. Small entries may be omitted. For a flow missing from a partial snapshot, Collector holds up to 2,048 recent baselines for 120 seconds. Previous overcounts are not recalculated.
 
 ### Device traffic accounting is missing
 Check that conntrack accounting is enabled:

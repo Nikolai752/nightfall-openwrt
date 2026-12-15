@@ -1,6 +1,6 @@
 # Nightfall for OpenWrt
 
-[Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md)
+[Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md) | [Documentation](docs/README.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -12,7 +12,7 @@
 
 A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
-> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installing v1.30.6; installation registers `zh_cn` but does not change the selected language automatically.
+> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
 ## Screenshots
 
@@ -74,7 +74,7 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 - **Log:** events, outages, reboots and blocks in one feed with search and filter.
 - CPU, temperature, memory, flash storage, per-core load, memory by process.
 - "Network" tab: interface speeds, connections, per-device traffic for today and yesterday, Wi-Fi clients with a signal-level chart when you tap a row.
-- "History" tab: charts for 1 hour, 24 hours and 7 days, connection quality, a log of outages and reboots, alert and notification settings.
+- "History" tab: charts for 1 hour, 24 hours, 7, 30 and 90 days, connection quality, a log of outages and reboots, alert and notification settings.
 - "Services" tab: router service status with start, stop and restart. Services enabled at boot but not running are marked red. Key services (network, web server, SSH, firewall) cannot be stopped from here, so you do not lose access.
 - Internet speed test run by the router itself with several streams (enough for fast links): Cloudflare, Yandex Mirror, Hetzner, OVH or a custom URL, manual and scheduled.
 - Alerts even when the page is closed: overheating, low memory, full flash, sustained high load, lost internet, new devices on the network.
@@ -116,7 +116,17 @@ The "Traffic by application" card on the Overview page shows how much YouTube, T
 
 It is switched on with the button in the card: the theme enables the dnsmasq DNS log (`/tmp/nightfall-dns.log`, in RAM, up to 1 MB) and conntrack counters, and the router matches connection addresses to names from DNS queries. Switching it off restores the previous dnsmasq settings. Built-in rules live in `/usr/share/nightfall/apps.list`; add your own to `/etc/nightfall-apps.list` as `Name|domains separated by spaces|IP prefixes` (checked first).
 
-Limits: traffic through a VPN or encrypted DNS (DoH/DoT) cannot be classified, with Flow Offloading enabled the counters may be too low, and the numbers are approximate.
+**How apps are identified.** In full mode (`APPS=1`, `LITE=0`), DNS Observer on AArch64 also sees ordinary LAN DNS replies. Nightfall can associate DNS over IPv6 with IPv4 downloads from the same device. Behind a repeater, DHCPv6 or DAD and MLDv2 messages can identify a new temporary IPv6 address. A shared repeater MAC alone is insufficient.
+
+**Reading the card.** The top row shows Collector, DNS Observer and today’s VPN / Direct accounting status. The route and app are identified separately. Router VPN traffic can be classified when DNS and destinations are visible. A VPN on the client can hide both. Passive observation cannot read names inside DoH, DoT or DoQ. Flow Offloading may lower counters.
+
+[Check traffic and IPv6 rotation](docs/traffic-accounting.en.md) · [DNS Observer map formats](docs/dns-observer.md) · [FAQ](FAQ.en.md)
+
+### Additional monitoring features
+
+**Fan sensors.** Status → Overview shows PWM and RPM when the driver exports them. The monitor graphs five minutes of PWM history. Select the sensor source in settings. [Fan settings and alerts (Russian)](docs/fan-monitoring.md).
+
+**Telegram over VPN.** Check Telegram API access through the intended exit, including Steer. A successful API request cannot confirm delivery to a chat. [Exit checks (Russian)](docs/TELEGRAM-VPN-COMPATIBILITY.md).
 
 ### Telegram notifications and bot
 
@@ -179,15 +189,15 @@ Options go after `sh -s --`, for example `... | sh -s -- --activate`.
 | `--version vX.Y.Z` | install a specific published tag |
 | `--file PATH` | install a local archive |
 
-**Offline update for an existing Nightfall installation.** Download the archive `nightfall-root.tar.gz`, its `.sha256`, the `.sig` signature from the same GitHub Release, and the current `install-update.sh`. Transfer them to `/tmp` with WinSCP or SCP:
+**Offline update of an existing installation.** Download `nightfall-root.tar.gz`, its `.sha256` and `.sig` from the same [release](https://github.com/Nikolai752/nightfall-openwrt/releases). Get `install-update.sh` from the source tree at that tag. Copy all four files to `/tmp` using WinSCP or SCP.
 ```sh
 scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
 ```
 Verify **before installing**:
 ```sh
-cd /tmp
-sha256sum -c nightfall-root.tar.gz.sha256
-usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+cd /tmp &&
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 ```
 Both checks must succeed. If `usign` is missing, the signature fails, or the public key is unavailable, stop. The `--file` option accepts a local archive, so checksum and signature verification are performed explicitly before invoking the installer.
@@ -233,7 +243,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Requirements and compatibility
 
-- **Target platform: OpenWrt 25.12 with LuCI.** v1.30.6 passed CI, including functional and browser smoke tests. The project's primary hardware-test reference is a Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6; the listed hardware scenarios were exercised on this model during earlier test builds, which is not a full on-router certification of every v1.30.6 feature. LuCI templates and menus may differ on 23.05 and 24.10; compatibility there is not confirmed. OpenWrt 21.02 and older are unsupported.
+- **Target platform — OpenWrt 25.12 with LuCI.** Compatibility with 23.05 and 24.10 is unconfirmed because LuCI templates and menus may differ. Versions 21.02 and earlier are unsupported.
 - **CPU architecture does not matter:** there are no compiled programs, only CSS, JS, templates and shell scripts.
 - **Storage:** the installed theme takes about 1.4 MB. That can be a lot on routers with 4–8 MB of flash; 16 MB and more is fine. If space is tight, you can delete the iPhone splash images (`/www/luci-static/nightfall/splash`).
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
@@ -242,7 +252,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Status
 
-**Primary hardware-test reference:** Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6. During earlier test builds, the collector and Telegram bot, notifications, device and application statistics, USB history persistence, and backup creation and restore were exercised on this device. This does not mean every v1.30.6 feature, third-party LuCI page, or add-on package (such as adblock or sqm) received a separate on-router test. Nightfall is not limited to Cudy devices, but hardware results for other router models are not yet confirmed.
+**Primary hardware-test reference:** Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6. During earlier test builds, the collector and Telegram bot, notifications, device and application statistics, USB history persistence, and backup creation and restore were exercised on this device. This does not mean every Nightfall feature, third-party LuCI page, or add-on package (such as adblock or sqm) received a separate on-router test. Nightfall is not limited to Cudy devices, but hardware results for other router models are not yet confirmed.
 
 If you installed the theme on another router, please tell us in [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) how it went: model, OpenWrt version, what works and what does not. That helps build a list of tested devices. Found a bug or want an improvement? Same place.
 

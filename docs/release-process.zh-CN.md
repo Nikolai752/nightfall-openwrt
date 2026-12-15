@@ -5,14 +5,14 @@
 ## 1. 准备变更
 1. 在独立功能分支或发布分支开发，不要将未完成的改动直接推送到 `main`。
 2. 创建目标为 `main` 的 PR。PR 会运行 `check.yml` 中的完整检查，并通过 `test-build.yml` 构建测试归档。
-3. 测试产物包含 TAR.GZ 和 SHA-256 校验文件，但**没有数字签名**。它用于 CI 和归档检查，不可安装到启用了签名验证的路由器。
+3. 测试 ZIP 包含 TAR.GZ、SHA-256 校验文件和 `install-update.sh`，没有签名。日常安装请使用已签名的发行版。
 4. 检查测试归档并在路由器上测试。CI 失败或网络改动尚未验证时不要合并。
 
 ## 2. 版本和文档
 合并前：
 - 更新 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`。
 - 在根目录 `CHANGELOG.md` 顶部添加 `## vX.Y.Z · 简短说明`，并至少添加一条 `- ...` 变更。
-- 按现有格式添加英文 CHANGELOG。
+- 三个语言部分使用同一版本号。先写俄语部分，然后写 `### English` 和 `### 中文`。每种语言均须包含 `## vX.Y.Z · …` 标题和变更列表。
 - 功能、安装或要求变化时，同步更新俄语、英语和中文 README/FAQ。
 - `build-release.sh` 会将根目录 CHANGELOG 复制到 `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md`；两份文件应保持一致。
 
@@ -29,7 +29,7 @@ Release 工作流会：
 1. 运行 `check.yml` 中完整的 reusable CI。
 2. 使用 `tools/check-release.sh` 验证 CHANGELOG。
 3. 确认标签提交已在 `main` 中。
-4. 从 CHANGELOG 顶部生成发布说明。
+4. 提取同一版本的三种语言说明，构建静态链接的 AArch64 DNS Observer 并检查架构。
 5. 运行 `build-release.sh`，生成 TAR.GZ、SHA-256，并将归档版本设为标签版本。
 6. 验证 `version.json`、已编译的 LuCI 中文语言目录，以及归档版本与标签一致。
 7. 使用 GitHub Actions secret `NIGHTFALL_SIGN_KEY` 通过 OpenWrt `usign` 签名，再用 `luci-theme-nightfall/root/etc/nightfall-release.pub` 中的公钥验证。
@@ -48,7 +48,7 @@ Release 工作流会：
 ## 7. 测试归档与正式 Release
 | 产物 | 内容 | 签名 | 用途 |
 | --- | --- | --- | --- |
-| PR / Actions 测试构建 | TAR.GZ + SHA-256 | 无 | CI 和初步检查 |
+| PR / Actions 测试构建 | TAR.GZ + SHA-256 + install-update.sh | 无 | CI 和初步检查 |
 | 正式 GitHub Release | TAR.GZ + SHA-256 + SIG | 有 | 安装和自动更新 |
 
-使用更新器安装测试构建时缺少 `nightfall-root.tar.gz.sig` 是预期行为：测试工作流不会为归档签名。已安装公钥的路由器必须使用正式 Release 产物。
+测试 ZIP 不包含 `.sig`。`--file` 安装本地归档时不会自动验证签名。正式版离线更新前请先[按说明使用可信公钥验证签名并核对 SHA-256](../README.zh-CN.md)。测试时确认 PR 提交和产物来自同一次 Actions 运行。安装前请备份。

@@ -1,0 +1,78 @@
+# Application traffic, VPN and IPv6
+
+[Русский](traffic-accounting.md) · [English](traffic-accounting.en.md) · [简体中文](traffic-accounting.zh-CN.md)
+
+## 1. Enable accounting
+
+Open **Overview → Traffic by application** and enable accounting in full mode. Open a new site or video and wait two sampling cycles. If the card is empty, check these values over SSH.
+
+```sh
+cat /www/luci-static/nightfall/version.json
+grep -E '^(APPS|LITE|DNS_KEEP_HOURS)=' /etc/nightfall-monitor.conf
+sysctl net.netfilter.nf_conntrack_acct
+ubus call service list '{"name":"nightfall-collector"}' | grep -E '"running"|/usr/(libexec/nightfall-collector|sbin/nightfall-dns-observer)'
+cat /tmp/nightfall/collector.timing
+```
+
+Look for `APPS=1`, Lite mode off, `nf_conntrack_acct = 1` and `rc=0` for the last completed cycle. Settings using defaults can be absent. Compare `start` after two cycles. If it stays unchanged, check Collector. The difference between `dev_done` and `start` measures processing time without the sleep interval.
+
+| Indicator | What to check |
+| --- | --- |
+| Collector | If stopped, current counters cannot refresh. Check `logread \| grep -i nightfall`. |
+| DNS Observer | The bundled binary requires AArch64, full mode and a detectable LAN interface. The dnsmasq source remains available without Observer. |
+| VPN / Direct | Waiting means no qualifying traffic today. An undetermined route means only Unknown has been seen. The indicator does not test the VPN server. |
+
+## 2. Check a device behind a repeater
+
+A phone may query DNS over IPv6 and download over IPv4. Nightfall checks active DHCP leases, LuCI host hints and neighbours. It also checks DHCPv6 Ethernet DUID-LL/LLT and paired DAD and MLDv2 messages seen by Observer when the address appears. A shared repeater MAC cannot distinguish clients.
+
+1. Once Observer starts, reconnect one device to Wi-Fi, open a new video and wait two Collector cycles.
+2. Replace `192.0.2.21` with its current IPv4 address. This builds a separate map without manual aliases and leaves your settings intact.
+3. Compare the output with the Wi-Fi address list on the device. Ignore address order and leading zeros.
+
+```sh
+IP=192.0.2.21
+(
+  set -e
+  umask 077
+  T=$(mktemp -d /tmp/nf-check.XXXXXX)
+  trap 'rm -f "$T/map"; rmdir "$T"' EXIT
+  NF_STATIC_MAP=/dev/null NF_CONFIRMED_DIR="$T" /usr/libexec/nightfall-device-map > "$T/map"
+  awk -F'|' -v ip="$IP" '
+    { mac[$1]=$2 }
+    END {
+      if (!(ip in mac)) { print "IPv4 not found"; exit 1 }
+      for (a in mac) if (mac[a]==mac[ip]) print a
+    }' "$T/map"
+)
+```
+
+A link-local `fe80::` or stable address alone does not confirm a temporary address. Check the Wi-Fi network and multicast forwarding. Observer rebuilds event pairs after startup. A pair lasts up to six hours and requires a current neighbour entry. Conflicts can leave an address unresolved. See [Device Map and optional manual aliases](dns-observer.md).
+
+## 3. Compare apps and routes
+
+Run twice on the same day, before and after viewing. Compare byte increments. The second command shows the first ten destination rows for the device.
+
+```sh
+IP=192.0.2.21
+awk -F'|' -v ip="$IP" '$1==ip {print $2,$3,$4,$5}' /tmp/nightfall/apps.day
+awk -F'|' -v ip="$IP" '$1==ip {print $2,$3,$4,$5}' /tmp/nightfall/apps.ip.day | head
+```
+
+Rows contain the app, route, RX and TX in bytes. The second table substitutes the destination IP for the app. A CDN address can serve multiple apps. The daily destination table keeps up to 5,000 rows across the network ranked by combined RX and TX.
+
+- **VPN / Direct / Unknown** describe the route. A known app can have an unknown route and vice versa. A VPN on the client and encrypted DNS limit visibility.
+- **No DNS name** can mean direct IP access, cached DNS or expired evidence. Conflicting services for one client and address can produce a shared CDN label.
+- **Retention** for dnsmasq uses `DNS_KEEP_HOURS` in `/etc/nightfall-monitor.conf` (6–168 hours, default 6). Observer uses DNS TTL. Changes apply to new samples.
+- **After idle periods**, missing flows leave the active list. Collector retains up to 2,048 baselines in `ct.recent` for up to 120 seconds and counts the increase if a flow resumes. A fully empty table retires flows. A failed read preserves the previous baseline.
+
+## 4. Check history storage
+
+```sh
+grep -E '^(mode|persist|persist_dir|persist_last|persist_error|persist_blocked)=' /tmp/nightfall/info
+df -h
+```
+
+With persistence enabled, check the volume containing `persist_dir`, `persist=1`, `persist_error=0`, `persist_blocked=0` and a newer `persist_last` after the next save. A reboot can lose the unsaved interval in RAM. If restore fails, keep the archive, check the mount, free space and logs. [Settings backups](backup-restore.md) and history persistence are separate.
+
+Remove addresses, device names and domains before sharing diagnostics.

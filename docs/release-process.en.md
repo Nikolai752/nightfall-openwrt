@@ -5,14 +5,14 @@ This document reflects the implementation in `.github/workflows/release.yml`, `.
 ## 1. Prepare changes
 1. Develop in a dedicated feature or release branch; do not push unfinished work directly to `main`.
 2. Open a PR targeting `main`. The PR runs the full checks in `check.yml` and builds a test archive through `test-build.yml`.
-3. The test artifact contains a TAR.GZ and SHA-256 checksum but is **not signed**. It is for CI and archive inspection, not installation on routers enforcing signature verification.
+3. The test ZIP contains the TAR.GZ, SHA-256 checksum and `install-update.sh`. It is unsigned. Use a signed release for routine installation.
 4. Inspect the test archive and test it on a router. Do not merge with failing CI or unverified network changes.
 
 ## 2. Version and documentation
 Before merging:
 - Update `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`.
 - Add a top section to root `CHANGELOG.md`: `## vX.Y.Z · Short description`, followed by at least one `- ...` item.
-- Add the English changelog section in the established format.
+- Use the same version in all three sections. Start in Russian, then add `### English` and `### 中文`, each followed by a `## vX.Y.Z · …` heading and a list of changes.
 - Synchronize Russian, English, and Chinese README/FAQ files when features, installation, or requirements change.
 - `build-release.sh` copies the root changelog to `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md`; the copies must stay aligned.
 
@@ -29,7 +29,7 @@ The Release workflow:
 1. Runs the complete reusable CI from `check.yml`.
 2. Validates CHANGELOG with `tools/check-release.sh`.
 3. Confirms the tag points to a commit already contained in `main`.
-4. Builds release notes from the top changelog section.
+4. Collects all three language blocks for the version. Builds the static AArch64 DNS Observer and checks its architecture.
 5. Runs `build-release.sh` to create the TAR.GZ and SHA-256 and set the archive version from the tag.
 6. Verifies `version.json`, compiled LuCI Chinese catalogs, and the archive/tag version match.
 7. Signs the archive with OpenWrt `usign` using GitHub Actions secret `NIGHTFALL_SIGN_KEY`, then verifies it with `luci-theme-nightfall/root/etc/nightfall-release.pub`.
@@ -48,7 +48,7 @@ Check all three assets, successful `sha256sum -c`, successful `usign -V` with th
 ## 7. Test archive versus official release
 | Artifact | Contents | Signature | Purpose |
 | --- | --- | --- | --- |
-| PR / Actions test build | TAR.GZ + SHA-256 | No | CI and preliminary inspection |
+| PR / Actions test build | TAR.GZ + SHA-256 + install-update.sh | No | CI and preliminary inspection |
 | Official GitHub Release | TAR.GZ + SHA-256 + SIG | Yes | Installation and automatic updates |
 
-A missing `nightfall-root.tar.gz.sig` when installing a test build is expected: the test workflow does not sign archives. Routers with an installed public key need the official Release artifact.
+The test ZIP has no `.sig`. The `--file` option accepts a local archive without automatic signature verification. For an official offline update, [verify SHA-256 and the signature with a trusted key](../README.en.md) first. For tests, match the PR commit and artifact to the same Actions run. Back up before installation.

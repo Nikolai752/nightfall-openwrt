@@ -1,3 +1,228 @@
+## v1.30.23 · Точный учёт трафика после простоя и автоматическое определение IPv6 за репитером
+
+- [Исправлено] **Повторный учёт трафика** — если соединение ненадолго пропадало из таблицы conntrack, при его возвращении весь загруженный объём мог повторно попасть в статистику. Теперь Collector до 120 секунд хранит последние счётчики таких потоков и при продолжении соединения учитывает только прирост.
+- [Добавлено] **Автоматическое определение IPv6 за репитером** — Nightfall связывает новый временный IPv6 с устройством по данным DHCPv6 или сетевым сообщениям DAD и MLDv2. При наличии достаточных данных вручную обновлять привязку после переподключения к Wi-Fi больше не нужно.
+- [Улучшено] **Устройства за общим MAC-адресом** — при сопоставлении адресов проверяются действующие DHCP-аренды, подсказки LuCI и таблица соседей. Общий MAC репитера не используется для объединения клиентов. При конфликте автоматическая привязка отклоняется.
+- [Улучшено] **Распознавание YouTube и других приложений** — если устройство запрашивает DNS по IPv6, а загружает данные по IPv4, Nightfall учитывает связь обоих адресов с одним устройством. Это уменьшает долю трафика в категории «Прочее · Нет DNS-имени».
+- [Добавлено] **Индикаторы в «Обзоре»** — в карточке «Трафик по приложениям» отображаются состояния DNS Observer и Collector. Индикатор VPN / Direct показывает, определён ли маршрут для сегодняшнего трафика.
+- [Производительность] **Оптимизация Collector** — на Cudy WR3000U время обработки DNS-карты из 7 367 записей сократилось с 47 до 2 секунд. После удаления 16 устаревших записей содержимое карт у обеих версий совпало.
+- [Улучшено] **Хранение DNS-записей** — срок хранения записей задаётся параметром `DNS_KEEP_HOURS` от 6 до 168 часов. При обновлении сохраняется явно заданное значение.
+- [Исправлено] **Детализация по IP назначения** — при достижении лимита в 5000 строк сохраняются записи с наибольшей суммой входящего и исходящего трафика. Исправлена сортировка на сборках OpenWrt с BusyBox.
+- [Исправлено] **Запуск служб** — устранён повторный запуск Collector при обновлении, усилена защита от одновременного запуска нескольких экземпляров. DNS Observer точнее определяет LAN-интерфейс в конфигурациях с нестандартным именем моста.
+- [Исправлено] **История на USB** — при ошибке восстановления Collector блокирует перезапись сохранённой истории. При перезапуске службы сохраняются ещё не записанные на накопитель данные из оперативной памяти.
+- [Совместимость] **OpenWrt 25.12** — добавлена поддержка обоих форматов ответа `ubus call dhcp ipv6leases` с разделами `device` и `interface`. В готовом архиве DNS Observer по-прежнему предназначен для AArch64.
+- [Обновление] **Накопленная статистика** — ранее записанные суточные итоги и история приложений сохраняются. Исправления применяются к новым замерам без пересчёта прошлых периодов.
+- [Проверка] **PR #297** — успешно пройдены `check` и `Test build archive`. На Cudy WR3000U с репитером RE3000 проверены смена временного IPv6 и распознавание YouTube. Возврат пропавших потоков и раздельный учёт клиентов за одним репитером проверены на тестовых данных.
+
+### English
+
+## v1.30.23 · Accurate traffic accounting after idle periods and automatic IPv6 identification behind repeaters
+
+- [Fixed] **Double counting** — a connection briefly missing from a conntrack snapshot could add its entire lifetime traffic again. Collector keeps the last counters for up to 120 seconds and counts only the increase when the same flow resumes.
+- [Added] **Automatic IPv6 identification behind repeaters** — Nightfall links new temporary IPv6 addresses to devices using DHCPv6 or DAD and MLDv2 messages. When sufficient evidence is available, reconnecting to Wi-Fi no longer requires a manual mapping update.
+- [Improved] **Clients sharing a repeater MAC** — active DHCP leases, LuCI host hints and the neighbour table help distinguish clients. A shared repeater MAC cannot merge clients. Conflicting automatic mappings are rejected.
+- [Improved] **YouTube and other applications** — DNS queries over IPv6 can now be matched more reliably to IPv4 downloads from the same device, reducing traffic classified as having no DNS name.
+- [Added] **Overview indicators** — the application traffic card shows DNS Observer and Collector status. The VPN / Direct indicator shows whether routes have been identified for today's traffic.
+- [Performance] **Collector optimization** — on a Cudy WR3000U, processing a DNS map with 7,367 entries took 2 seconds, down from 47 seconds. Both versions discarded 16 expired entries and retained the same 7,351 records.
+- [Improved] **DNS retention** — set `DNS_KEEP_HOURS` from 6 to 168 hours to control retention. Updates preserve explicitly configured values.
+- [Fixed] **Destination IP details** — once the table reaches 5,000 rows, entries with the highest combined download and upload totals are retained. Sorting now works correctly on OpenWrt builds using BusyBox.
+- [Fixed] **Service startup** — updates avoid starting Collector twice. Concurrent startup protection and LAN interface selection for DNS Observer on custom bridge configurations have been improved.
+- [Fixed] **USB history** — a failed restore blocks writes to the saved history. Restarting Collector preserves counters still waiting to be saved from RAM.
+- [Compatibility] **OpenWrt 25.12** — both `device` and `interface` layouts of `ubus call dhcp ipv6leases` are supported. The bundled DNS Observer still targets AArch64.
+- [Update] **Existing statistics** — daily totals and application history are preserved. Fixes apply to new samples without recalculating past periods.
+- [Verification] **PR #297** — `check` and `Test build archive` passed. Temporary IPv6 rotation and YouTube identification were tested on a Cudy WR3000U with an RE3000 repeater. Returning flows and separate client accounting were verified with synthetic traffic.
+
+### 中文
+
+## v1.30.23 · 改进空闲后的流量统计，自动识别中继器后的 IPv6 地址
+
+- [修复] **流量重复统计** — 连接短暂从 conntrack 快照中消失后，重新出现时可能重复计入全部历史流量。Collector 现在最多保留 120 秒的计数记录，同一连接恢复后仅统计增量。
+- [新增] **自动识别中继器后的 IPv6 地址** — Nightfall 可根据 DHCPv6 信息或 DAD 和 MLDv2 报文，将新的临时 IPv6 地址关联到设备。信息充分时，重新连接 Wi-Fi 后无需手动更新绑定。
+- [改进] **共用中继器 MAC 地址的设备** — 结合有效 DHCP 租约、LuCI 主机提示和邻居表区分客户端。不会仅凭中继器的共享 MAC 地址合并设备，信息冲突时拒绝自动绑定。
+- [改进] **YouTube 等应用识别** — 设备通过 IPv6 查询 DNS、通过 IPv4 下载时，能更准确地关联同一设备的两个地址，减少归入“无 DNS 名称”的流量。
+- [新增] **概览状态指示器** — 应用流量卡片显示 DNS Observer 和 Collector 的运行状态。VPN / Direct 指示器显示当天流量的路由识别情况。
+- [性能] **Collector 优化** — 在 Cudy WR3000U 上，处理含 7,367 条记录的 DNS 映射表所需时间从 47 秒缩短至 2 秒。两个版本均剔除了 16 条过期记录，保留的 7,351 条记录完全一致。
+- [改进] **DNS 记录保留时间** — 可通过 `DNS_KEEP_HOURS` 将保留时间设为 6 至 168 小时。升级时保留已明确设置的值。
+- [修复] **目标 IP 明细** — 达到 5000 行上限后，优先保留下载和上传总量最大的记录。修复 OpenWrt 上 BusyBox 的排序兼容性问题。
+- [修复] **服务启动** — 避免升级时重复启动 Collector，加强并发启动保护，改进 DNS Observer 对自定义 LAN 网桥的识别。
+- [修复] **USB 历史数据** — 恢复失败后阻止覆盖已保存的历史记录。重启 Collector 时保留内存中尚未写入存储设备的统计数据。
+- [兼容性] **OpenWrt 25.12** — 支持 `ubus call dhcp ipv6leases` 返回的 `device` 和 `interface` 两种结构。安装包内的 DNS Observer 仍适用于 AArch64。
+- [更新] **已有统计数据** — 保留每日统计和应用历史记录。修复仅对新采样生效，不重新计算过去的数据。
+- [验证] **PR #297** — `check` 和 `Test build archive` 均已通过。在 Cudy WR3000U 和 RE3000 中继器上验证了临时 IPv6 地址切换和 YouTube 识别。使用模拟流量验证了连接恢复和多客户端独立计量。
+
+## v1.30.22 · Пассивный DNS Observer и точная идентификация трафика
+
+- [Добавлено] **DNS Observer**: пассивно связывает DNS-имена, IP-адреса и клиентов сети, чтобы точнее определять приложения и уменьшать долю нераспознанного трафика. Собирает DNS-ответы на LAN-интерфейсе с поддержкой IPv4/IPv6, CNAME-цепочек, TTL, клиентского IP и наблюдаемого Ethernet MAC. Observer ведёт отдельную атомарно обновляемую карту и восстанавливает кэш после перезапуска.
+- [Добавлено] **Интеграция с учётом приложений**: DNS-данные Observer проходят через существующий каталог `apps.list` и пользовательские правила. Клиентская привязка сохраняется до этапа conntrack-учёта; существующие `dns.map` и смещение dnsmasq не заменяются.
+- [Добавлено] **Учёт по IP назначения**: добавлены отдельные дневные и исторические данные по адресу назначения, с фильтрацией по устройству и раздельным отображением VPN, Direct и Unknown.
+- [Улучшено] **Каталог приложений**: расширены правила Apple, Google, Microsoft, YouTube и других сервисов по результатам анализа DNS-журнала и сверки доменных источников. Сохранён приоритет специализированных категорий, включая YouTube, Google Drive, Google Photos, Google Meet, Google Play и OneDrive, над общими правилами поставщиков.
+- [Исправлено] **Общие CDN и anycast IP**: разные клиенты могут иметь независимые ассоциации одного IP. Конфликтующие приложения для одного устройства и IP остаются неоднозначными; классификация больше не зависит от того, какой DNS-ответ пришёл последним.
+- [Исправлено] **DNS TTL для активных соединений**: DNS-классификация сохраняется за conntrack-потоком до его завершения после истечения TTL; новый поток получает свежую классификацию, а ранее нераспознанный активный поток может быть классифицирован при появлении DNS-связи.
+- [Добавлено] **Device Map**: добавлено отдельное сопоставление IP и MAC на основе действующих DHCP-аренд, LuCI Host Hints и neighbour table. DHCP остаётся приоритетным источником; неоднозначные подсказки не используются для объединения устройств.
+- [Улучшено] **IPv6 за ретранслятором**: добавлены явные проверяемые связи privacy IPv6-адреса с MAC устройства через `/etc/nightfall-device-map.list`. MAC принимается только при действующей DHCP-аренде; DHCP остаётся выше ручной связи, конфликтующие записи остаются неразрешёнными.
+- [Исправлено] **IPv6-идентификация**: адреса нормализуются; разные неидентифицированные IPv6-клиенты больше не объединяются в одну строку. IPv6- и IPv4-адреса одного устройства объединяются только при подтверждённой связи с endpoint MAC.
+- [Исправлено] **Клиенты за Cudy RE3000**: общий proxy MAC репитера не принимается за MAC каждого downstream-устройства. Link-local EUI-64 может восстановить MAC клиента только при совпадении с действующей DHCP-арендой; глобальные IPv6 privacy addresses не объединяются по MAC репитера.
+- [Улучшено] **Управление Observer**: Observer запускается отдельным экземпляром procd с автоматическим перезапуском и только при включённом учёте приложений и отключённом Lite-режиме.
+- [Совместимость] **Только AArch64**: релизный root-архив включает статический DNS Observer, собранный для OpenWrt 25.12.6 / MediaTek Filogic / AArch64; в этой версии Observer запускается только на AArch64 (`aarch64`/`arm64`). На других архитектурах Observer не запускается, остальные функции Nightfall продолжают работать. LAN-интерфейс определяется автоматически через ubus/UCI; `br-lan` не задан жёстко. Отдельный OpenWrt feed package собирается целевым toolchain.
+- [Безопасность] **Границы пассивного анализа**: Observer не перенаправляет DNS, не меняет dnsmasq, firewall, Steer или VPN-маршрутизацию. Текущая реализация анализирует неповреждённые UDP DNS-ответы на портах 53/5300; DNS over TCP, DoH, DoT, DoQ и фрагментированные IP-пакеты не декодируются.
+- [Документация] Добавлено руководство по архитектуре Observer, формату карт, сборке, тестированию и ограничениям: `docs/dns-observer.md`.
+- [Тесты] Добавлены проверки DNS-парсера и кэша, CNAME/TTL, client-scoped accounting, общих CDN, каталога приложений, Device Map, IPv6, RE3000 proxy MAC, обновления и проверки релизного архива.
+- [Проверка] Последние проверки PR #294: `check` и `Test build archive` завершились успешно. Архив проверяется на SHA-256, наличие Observer и статический AArch64 ELF.
+- [Благодарность] **@Dushnilin**: за Tachyon Lists и доменные наработки, использованные как один из источников для сверки каталога приложений и YouTube.
+
+### English
+
+## v1.30.22 · Passive DNS Observer and accurate traffic identification
+
+- [Added] **DNS Observer**: passively links DNS names, IP addresses, and LAN clients to improve application identification and reduce unrecognized traffic. It collects LAN DNS responses with IPv4/IPv6, CNAME-chain, TTL, client-IP, and observed Ethernet-MAC support. Observer maintains a separate atomically updated map and restores its cache after restart.
+- [Added] **Application accounting integration**: Observer DNS data is classified through the existing `apps.list` catalog and user rules. Client association is preserved through conntrack accounting; the existing `dns.map` and dnsmasq offset are not replaced.
+- [Added] **Destination IP accounting**: introduced separate daily and historical destination-address data, with device filtering and distinct VPN, Direct, and Unknown route totals.
+- [Improved] **Application catalog**: expanded Apple, Google, Microsoft, YouTube, and other service rules using DNS-log analysis and cross-checks against domain sources. Specific categories, including YouTube, Google Drive, Google Photos, Google Meet, Google Play, and OneDrive, retain precedence over broad vendor rules.
+- [Fixed] **Shared CDN and anycast IPs**: different clients can maintain independent associations for the same IP. Conflicting applications for one device/IP remain ambiguous; classification no longer depends on the most recent DNS response.
+- [Added] **Device Map**: added dedicated IP-to-MAC resolution using active DHCP leases, LuCI Host Hints, and the neighbour table. DHCP remains authoritative; ambiguous hints are not used to merge devices.
+- [Fixed] **IPv6 identity**: addresses are normalized, and distinct unidentified IPv6 clients no longer collapse into one row. IPv4 and IPv6 addresses are grouped only when their endpoint MAC relationship is established.
+- [Fixed] **Cudy RE3000 clients**: a repeater's shared proxy MAC is no longer treated as the endpoint MAC of every downstream device. Link-local EUI-64 recovery is accepted only when it matches an active DHCP lease; global IPv6 privacy addresses are not grouped by repeater MAC.
+- [Improved] **Observer supervision**: Observer runs as a dedicated procd instance with automatic respawn, only when application accounting is enabled and Lite mode is disabled.
+- [Compatibility] **AArch64 only**: this release root archive includes a static DNS Observer built for OpenWrt 25.12.6 / MediaTek Filogic / AArch64. Observer runs only on `aarch64`/`arm64`; other architectures keep the remaining Nightfall functionality without Observer. The LAN interface is detected through ubus/UCI rather than hardcoded as `br-lan`. A separate OpenWrt feed package is built with the target toolchain.
+- [Security] **Passive inspection boundaries**: Observer does not redirect DNS or modify dnsmasq, firewall, Steer, or VPN routing. The current implementation parses unfragmented UDP DNS responses on ports 53/5300; DNS over TCP, DoH, DoT, DoQ, and fragmented IP packets are not decoded.
+- [Documentation] Added the Observer architecture, map format, build, test, and limitations guide: `docs/dns-observer.md`.
+- [Tests] Added coverage for DNS parsing and cache, CNAME/TTL, client-scoped accounting, shared CDNs, application catalog, Device Map, IPv6, RE3000 proxy MAC, updates, and release archive validation.
+- [Verification] The latest PR #294 checks, `check` and `Test build archive`, completed successfully. The archive is checked for SHA-256, Observer presence, and a static AArch64 ELF binary.
+- [Thanks] **@Dushnilin** for Tachyon Lists and domain research used as one of the sources for cross-checking the application catalog and YouTube rules.
+
+### 中文
+
+## v1.30.22 · 被动 DNS Observer 与精准流量识别
+
+- [新增] **DNS Observer**：被动关联 DNS 名称、IP 地址和 LAN 客户端，以提高应用识别准确度并减少未识别流量。它在 LAN 接口收集 DNS 响应，支持 IPv4/IPv6、CNAME 链、TTL、客户端 IP 和观测到的以太网 MAC。Observer 使用独立的原子更新映射，并在重启后恢复缓存。
+- [新增] **应用流量统计集成**：Observer DNS 数据通过现有的 `apps.list` 目录和用户规则进行分类。客户端关联信息保留到 conntrack 统计阶段；原有 `dns.map` 和 dnsmasq 偏移量不会被替换。
+- [新增] **目标 IP 统计**：新增独立的目标地址每日及历史数据，支持按设备筛选，并分别统计 VPN、Direct 和 Unknown 路由。
+- [改进] **应用目录**：根据 DNS 日志分析及域名来源交叉核对，扩展 Apple、Google、Microsoft、YouTube 等服务规则。YouTube、Google Drive、Google Photos、Google Meet、Google Play 和 OneDrive 等专用分类继续优先于宽泛的厂商规则。
+- [修复] **共享 CDN 与 anycast IP**：不同客户端可以为同一 IP 保留独立关联。同一设备/IP 的应用冲突保持为歧义状态，不再由最后收到的 DNS 响应决定分类。
+- [新增] **Device Map**：新增独立 IP 与 MAC 映射，依据有效 DHCP 租约、LuCI Host Hints 和 neighbour table 进行解析。DHCP 保持最高优先级；存在歧义的提示不会用于合并设备。
+- [修复] **IPv6 设备识别**：统一规范化 IPv6 地址，不同的未识别 IPv6 客户端不再合并为同一记录。只有确认属于同一 endpoint MAC 时，才会合并 IPv4 和 IPv6 地址。
+- [修复] **Cudy RE3000 客户端**：不再将中继器共享 proxy MAC 误认为所有下游设备的 MAC。只有 link-local EUI-64 恢复出的 MAC 与有效 DHCP 租约匹配时才进行关联；全局 IPv6 privacy address 不会根据中继器 MAC 合并。
+- [改进] **Observer 服务管理**：Observer 作为独立 procd 实例运行并支持自动重启，仅在启用应用统计且关闭 Lite 模式时启动。
+- [兼容性] **仅限 AArch64**：本版本 root 归档包含为 OpenWrt 25.12.6 / MediaTek Filogic / AArch64 构建的静态 DNS Observer；Observer 仅在 `aarch64`/`arm64` 上运行。其他架构仍可使用 Nightfall 的其余功能，但不提供 Observer。LAN 接口通过 ubus/UCI 自动检测，不再硬编码为 `br-lan`。独立 OpenWrt feed 软件包使用目标 toolchain 构建.
+- [安全] **被动分析边界**：Observer 不重定向 DNS，也不修改 dnsmasq、firewall、Steer 或 VPN 路由。当前版本解析端口 53/5300 上未分片的 UDP DNS 响应；不解析 DNS over TCP、DoH、DoT、DoQ 和分片 IP 数据包。
+- [文档] 新增 Observer 架构、映射格式、构建、测试及限制说明：`docs/dns-observer.md`。
+- [测试] 新增 DNS 解析与缓存、CNAME/TTL、客户端独立统计、共享 CDN、应用目录、Device Map、IPv6、RE3000 proxy MAC、更新及发布归档验证测试。
+- [验证] PR #294 最新的 `check` 和 `Test build archive` 检查均已成功完成。归档验证包括 SHA-256、Observer 文件存在性及静态 AArch64 ELF 检查。
+- [致谢] 感谢 **@Dushnilin** 提供 Tachyon Lists 和域名研究成果，用于交叉核对应用目录及 YouTube 规则。
+
+## v1.30.21 · Надёжное скачивание обновлений через зеркала GitHub
+
+- [Улучшено] **Устойчивость загрузки релизов**: при сбое прямого доступа к GitHub установщик и обновлятор LuCI используют резервные публичные зеркала; успешное зеркало сохраняется в /tmp для последующих загрузок.
+- [Улучшено] **Проверка обновлений**: если GitHub Releases API недоступен, обновлятор использует резервный latest.json из репозитория.
+- [Безопасность] **Целостность и подлинность релиза**: загрузка через зеркало не отменяет проверку SHA-256 и подписи usign; архив с неверной контрольной суммой или подписью не устанавливается.
+- [Исправлено] **Переводы ошибок Telegram API**: сообщения об ошибках, поступающие от backend, проходят через систему локализации, включая карточки текущего состояния и истории.
+- [Благодарность] **@ntbowen**: за реализацию резервных зеркал GitHub и вклад в локализацию ошибок Telegram API.
+
+### English
+## v1.30.21 · Reliable update downloads through GitHub mirrors
+
+- [Improved] **Release download resilience**: when direct GitHub access fails, the installer and LuCI updater fall back to public mirrors; a working mirror is cached in /tmp for subsequent downloads.
+- [Improved] **Update checks**: if the GitHub Releases API is unavailable, the updater falls back to the repository's latest.json.
+- [Security] **Release integrity and authenticity**: mirror downloads still undergo SHA-256 and usign signature verification; archives with an invalid checksum or signature are rejected.
+- [Fixed] **Telegram API error localization**: backend-sourced error messages now pass through the translation system, including live status and history cards.
+- [Thanks] **@ntbowen** for implementing GitHub mirror fallback and contributing Telegram API error localization.
+
+### 中文
+## v1.30.21 · 通过 GitHub 镜像提高更新下载可靠性
+
+- [改进] **发布包下载可靠性**：直接访问 GitHub 失败时，安装程序和 LuCI 更新器会回退到公共镜像；可用镜像会缓存在 /tmp 中，供后续下载使用。
+- [改进] **更新检查**：如果 GitHub Releases API 不可用，更新器会改用仓库中的 latest.json。
+- [安全] **发布包完整性与真实性**：通过镜像下载的文件仍会进行 SHA-256 和 usign 签名验证；校验和或签名无效的归档不会安装。
+- [修复] **Telegram API 错误本地化**：来自后端的错误消息现在会经过翻译系统处理，包括实时状态卡片和历史记录卡片。
+- [致谢] 感谢 **@ntbowen** 实现 GitHub 镜像回退功能，并为 Telegram API 错误本地化作出贡献。
+
+## v1.30.20 · Полная китайская локализация библиотеки фонов и экрана входа
+
+- [Улучшено] **Упрощённая китайская локализация темы**: добавлены переводы категорий библиотеки фонов, сезонных режимов, элементов поиска и избранного, настроек снега и интерактивных эффектов.
+- [Улучшено] **Экран входа**: переведены подсказки восстановления доступа, сообщения об ошибке авторизации, предупреждения Caps Lock и раскладки клавиатуры, а также связанные элементы персонализации.
+- [Улучшено] **Статус Telegram**: добавлены китайские подписи состояния бота и доступности Bot API в интерфейсе обзора.
+- [Улучшено] **Мониторинг вентилятора**: дополнены китайские переводы заголовка предупреждения о перегреве, порога PWM, условия предупреждения при максимальном PWM и роста температуры.
+- [Проверка] Автор PR #282 выполнил проверку покрытия кириллических строк JavaScript темы и проверил компиляцию каталога po2lmo на устройстве с v1.30.18.
+- [Благодарность] **@ntbowen**: за вклад в китайскую локализацию Nightfall.
+
+### English
+## v1.30.20 · Expanded Simplified Chinese localization for backgrounds and login
+
+- [Improved] **Simplified Chinese theme localization**: added translations for background-library categories, seasonal modes, search and favorites, snow controls, and interactive effects.
+- [Improved] **Login page**: translated password-recovery guidance, authentication error messages, Caps Lock and keyboard-layout warnings, and related personalization labels.
+- [Improved] **Telegram status**: added Chinese labels for bot status and Bot API availability in the overview.
+- [Improved] **Fan monitoring**: completed Chinese translations for the overheating warning section, PWM warning threshold, maximum-PWM warning condition, and temperature-rise label.
+- [Verification] The author of PR #282 performed a coverage scan of Cyrillic strings in the theme JavaScript and verified po2lmo catalog compilation on a v1.30.18 device.
+- [Thanks] **@ntbowen** for contributing Simplified Chinese localization to Nightfall.
+
+### 中文
+## v1.30.20 · 扩展背景库与登录页面的简体中文本地化
+
+- [改进] **主题简体中文本地化**：新增背景库分类、季节模式、搜索与收藏、降雪控制及交互特效相关翻译。
+- [改进] **登录页面**：补充密码恢复说明、登录错误提示、Caps Lock 和键盘布局警告，以及相关个性化选项的翻译。
+- [改进] **Telegram 状态**：为概览页面中的机器人状态和 Bot API 可用性添加中文标签。
+- [改进] **风扇监控**：补全过热警告标题、PWM 警告阈值、最大 PWM 警告条件和温升标签的中文翻译。
+- [验证] PR #282 作者对主题 JavaScript 中的西里尔字母字符串进行了覆盖检查，并在运行 v1.30.18 的设备上验证了 po2lmo 语言目录编译。
+- [致谢] 感谢 **@ntbowen** 为 Nightfall 简体中文本地化作出的贡献。
+
+## v1.30.19 · Мониторинг вентилятора и Telegram-предупреждения
+
+- [Добавлено] **Мониторинг PWM/RPM вентилятора**: автоматическое обнаружение доступных каналов hwmon, отображение текущего PWM и доступных оборотов.
+- [Добавлено] **Режимы источника вентилятора**: автоматический поиск, ручное указание sysfs-путей и полное отключение сбора показателей. В ручном режиме при недоступном или пустом пути автоматический поиск не включается.
+- [Добавлено] **График и обзор**: текущие значения PWM/RPM отображаются в обзоре, значок вентилятора вращается в соответствии с PWM и останавливается при нулевом значении; история PWM выводится отдельной линией, а легенда и подсказка показывают актуальное значение. Если устройство не предоставляет данные вентилятора или подходящий датчик не обнаружен, элементы вентилятора не отображаются; остальные функции монитора продолжают работать в штатном режиме.
+- [Добавлено] **Telegram-предупреждения о перегреве**: опциональное уведомление при длительной работе вентилятора на высоком PWM и продолжающемся росте температуры; настраиваются порог, длительность, рост температуры и пауза между повторными сообщениями.
+- [Улучшено] **Отказоустойчивость**: отсутствие датчика, недоступные sysfs-пути и выключенный режим не мешают сбору остальных показателей монитора.
+- [Документация] Добавлено руководство по режимам вентилятора, ручной настройке PWM/RPM и условиям Telegram-предупреждений: `docs/fan-monitoring.md`.
+- [Тесты] Добавлены проверки источников PWM/RPM, Telegram-предупреждений и браузерные проверки отображения вентилятора на настольных и мобильных экранах.
+- [Благодарность] **@rn777**: за аппаратное тестирование мониторинга PWM/RPM и проверку интерфейса на Banana Pi BPI-R4 Pro 8X.
+
+### English
+## v1.30.19 · Fan monitoring and Telegram alerts
+
+- [Added] **Fan PWM/RPM monitoring**: automatically discover available hwmon channels and display current PWM and available fan speed.
+- [Added] **Fan source modes**: automatic discovery, manual sysfs paths, or fully disabled fan telemetry. In manual mode, an empty or unavailable path does not trigger automatic discovery.
+- [Added] **Charts and overview**: show current PWM/RPM readings in the overview; the fan icon spins according to PWM and stops at zero. Plot PWM history as a separate series, with live values in the legend and tooltip. If the device does not expose fan data or no supported sensor is detected, fan-specific elements remain hidden and all other monitor features continue to work normally.
+- [Added] **Telegram overheating alerts**: optional notification when the fan remains at a high PWM level while temperature continues to rise; configure the PWM threshold, hold time, temperature rise, and repeat cooldown.
+- [Improved] **Fault tolerance**: missing sensors, unavailable sysfs paths, and disabled fan monitoring do not interrupt other monitor metrics.
+- [Documentation] Added a guide to fan modes, manual PWM/RPM configuration, and Telegram alert conditions: `docs/fan-monitoring.md`.
+- [Tests] Added PWM/RPM source tests, Telegram alert tests, and browser checks for fan display on desktop and mobile layouts.
+- [Thanks] **@rn777** for hardware testing of PWM/RPM monitoring and UI verification on the Banana Pi BPI-R4 Pro 8X.
+
+### 中文
+## v1.30.19 · 风扇监控与 Telegram 告警
+
+- [新增] **风扇 PWM/RPM 监控**：自动发现可用的 hwmon 通道，并显示当前 PWM 和可读取的风扇转速。
+- [新增] **风扇数据源模式**：支持自动发现、手动指定 sysfs 路径，或完全关闭风扇数据采集。手动模式下，如果路径为空或不可用，不会自动切换到自动发现。
+- [新增] **图表与概览**：在概览中显示当前 PWM/RPM 数据；风扇图标根据 PWM 转速旋转，并在 PWM 为零时停止。将 PWM 历史记录绘制为独立曲线，并在图例和提示框中显示实时数值。如果设备未提供风扇数据或未检测到受支持的传感器，则不显示风扇相关界面，监控器的其他功能仍正常运行。
+- [新增] **Telegram 过热告警**：当风扇长时间保持高 PWM 且温度持续上升时，可选择发送通知；支持配置 PWM 阈值、持续时间、温升和重复通知冷却时间。
+- [改进] **故障容错**：传感器缺失、sysfs 路径不可用或关闭风扇监控时，不会影响其他监控指标。
+- [文档] 新增风扇模式、PWM/RPM 手动配置和 Telegram 告警条件说明：`docs/fan-monitoring.md`。
+- [测试] 新增 PWM/RPM 数据源测试、Telegram 告警测试，以及桌面和移动端风扇显示浏览器测试。
+- [致谢] 感谢 **@rn777** 在 Banana Pi BPI-R4 Pro 8X 上对 PWM/RPM 监控功能和界面进行硬件测试。
+
+## v1.30.18 · Новые живые фоны и восстановление зимнего оформления
+
+- [Добавлено] **Семь живых Canvas-эффектов**: добавлены динамические фоновые эффекты с анимацией и реакцией на указатель.
+- [Добавлено] **Живые фоны мира**: Mountains, Waves, Forest и Space получили отдельные анимированные Canvas-сцены.
+- [Улучшено] **Общая архитектура Canvas**: новые сцены используют общую инфраструктуру жизненного цикла и отрисовки.
+- [Исправлено] **Зимнее оформление входа**: восстановлены сезонные украшения на экране авторизации — ёлка, снеговик и фонари; обновлён кэш сезонного модуля.
+
+### English
+## v1.30.18 · New live backgrounds and restored winter decorations
+
+- [Added] **Seven live Canvas effects**: new animated background effects with pointer interaction.
+- [Added] **Live world backgrounds**: Mountains, Waves, Forest, and Space now have dedicated animated Canvas scenes.
+- [Improved] **Shared Canvas architecture**: the new scenes use the common lifecycle and rendering infrastructure.
+- [Fixed] **Winter login decorations**: restored seasonal decorations on the login screen, including the tree, snowman, and lanterns; refreshed the seasonal module cache.
+
+### 中文
+## v1.30.18 · 新增动态背景并恢复冬季装饰
+
+- [新增] **七种动态 Canvas 特效**：新增支持动画和指针交互的动态背景效果。
+- [新增] **动态世界背景**：Mountains、Waves、Forest 和 Space 现已拥有独立的动画 Canvas 场景。
+- [改进] **统一 Canvas 架构**：新场景采用共享的生命周期与渲染基础设施。
+- [修复] **登录页面冬季装饰**：恢复登录页面的季节装饰，包括圣诞树、雪人和灯笼，并更新季节模块缓存。
+
 ## v1.30.17 · Библиотека фонов и сезонные эффекты на экране входа
 
 - [Добавлено] **Библиотека фоновых изображений**: каталог из 30 фонов с категориями, поиском, избранным и недавно использованными вариантами.

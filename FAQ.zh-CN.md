@@ -47,11 +47,11 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 ### 路由器无法访问 GitHub 时如何更新？
 
-对于已经安装 Nightfall 的设备，请从同一个 Release 下载归档、`.sha256` 校验文件、`.sig` 签名文件和最新的 `install-update.sh`。使用 WinSCP/SCP 将四个文件传到 `/tmp`，然后执行：
+从同一个[发行版](https://github.com/Nikolai752/nightfall-openwrt/releases)下载 `nightfall-root.tar.gz`、`.sha256` 和 `.sig`，并从相同标签的源代码中获取 `install-update.sh`。使用 WinSCP 或 SCP 将这四个文件传到 `/tmp`。
 ```sh
-cd /tmp
-sha256sum -c nightfall-root.tar.gz.sha256
-usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig
+cd /tmp &&
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
 ```
 运行安装程序前必须完成校验和及签名验证。如果没有 `usign`、找不到公钥或验证失败，请停止操作。不要手动将归档解压到文件系统根目录。
@@ -267,8 +267,22 @@ LuCI 对话框会根据内容调整尺寸。v1.15.2 扩大了设置表单的宽�
 ### 月度流量和“每日摘要”显示的数值不同
 该问题已在 v1.15.1 修复。启用数据包硬件加速（Flow Offloading）后，WAN 接口只能看到少量流量。因此，如果 WAN 统计明显偏低，每日总流量会改用设备统计数据计算。日历会标记这些日期。
 
+### 为什么看不到风扇读数？
+
+自动模式下请检查 `/sys/class/hwmon/hwmon*/` 中的 `pwmN`。显示转速需要驱动提供 `fanN_input`。手动模式下请核对路径。没有风扇传感器时其他图表仍可正常工作。
+
+### Telegram 的 VPN 检查成功代表什么？
+
+`getMe` 请求检查路由器是否能通过选定出口访问 Telegram API。要验证消息是否送达指定聊天，请另外发送一条测试通知。参阅[路由检查（俄语）](docs/TELEGRAM-VPN-COMPATIBILITY.md)。
+
 ### 应用流量统计偏低，或者无法识别某项服务
-该功能存在限制：无法可靠识别通过 VPN 或加密 DNS（DoH/DoT）传输的流量；启用 Flow Offloading 时计数器可能偏低；域名匹配结果属于近似值。详细信息请参阅 [README](README.zh-CN.md)。
+即使流量经过 VPN，也有可能识别应用。请启用应用统计并关闭精简模式。加密 DNS 或手机上的 VPN 可能隐藏服务名称。多个应用也可能共享同一个 CDN 地址。流量分载可能导致统计偏低。
+
+### 更新后为何看不到中继器后设备的临时 IPv6 地址？
+Observer 每次启动都会重新收集 DAD/MLD 配对。请将一台设备重新连接到 Wi-Fi，等待两个 Collector 周期，再将手机上的新地址与设备映射表进行比较。若缺少必要报文或设备信息冲突，可能无法自动关联。[分步检查](docs/traffic-accounting.zh-CN.md)。
+
+### 为什么目标 IP 明细之和小于总流量？
+明细只保留收发总量最高的 5000 条记录，小流量条目可能被省略。对于暂时未出现在部分连接快照中的连接，Collector 最多保留 2048 条计数基准，保留时间为 120 秒。已经多计的历史数据不会自动重算。
 
 ### 没有设备流量统计
 检查 conntrack 流量统计是否已启用：
