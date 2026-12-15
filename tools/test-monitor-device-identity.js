@@ -11,16 +11,14 @@ const { execFileSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const source = fs.readFileSync(path.join(root,
-  'luci-app-nightfall-monitor/htdocs/luci-static/resources/view/nightfall/monitor.js'), 'utf8');
-const start = source.indexOf('function normalizeMonitorIp(ip)');
-const end = source.indexOf('function monitorDeviceOwnsHistoricalRow(', start);
-assert(start >= 0 && end > start, 'production identity helpers not found');
+  'luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js'), 'utf8');
 const savedAliases = { 'DE:4D:0A:58:83:C1': 'Планшет' };
 const context = {
   _: msgid => msgid,
   window: { localStorage: { getItem: key => key === 'nightfall-names-v1' ? JSON.stringify(savedAliases) : null } }
 };
-vm.runInNewContext(source.slice(start, end), context);
+context.baseclass = { extend: methods => methods };
+Object.assign(context, vm.runInNewContext('(function () {\n' + source + '\n})()', context));
 
 const repeater = 'DE:0D:AB:73:AA:8E';
 const station24 = 'D2:0D:AB:73:AA:8E';

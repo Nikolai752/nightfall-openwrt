@@ -1,0 +1,454 @@
+'use strict';
+'require baseclass';
+
+return baseclass.extend({
+	build({ S, card, SVG, Format, fs, ui,
+		board, callCfg, callHistory, fmtTs, groupedProcs }) {
+		const { NF_LOC, nf0, nf1, nf2, fmtBytes, fmtMB,
+			fmtUptime, rateText } = Format;
+
+		const CFG_FIELDS = [
+			[ 'TEMP_WARN', _('Предупреждение о перегреве'), '°C' ], [ 'TEMP_CRIT', _('Критический перегрев'), '°C' ],
+			[ 'MEM_MIN_PCT', _('Свободной памяти меньше'), '%' ], [ 'FLASH_MAX_PCT', _('Флеш занят больше'), '%' ],
+			[ 'CT_MAX_PCT', _('Таблица соединений заполнена'), '%' ], [ 'CPU_MAX_PCT', _('Загрузка процессора'), '%' ],
+			[ 'CPU_MINUTES', _('…и держится дольше'), _('мин') ],
+			[ 'PING_TARGET', _('Проверка интернета: адрес 1'), '', 'text' ], [ 'PING_TARGET2', _('Проверка интернета: адрес 2'), '', 'text' ],
+			[ 'PERSIST_DIR', _('Папка для сохранения истории'), '', 'text', _('например /mnt/sda1/nightfall; /overlay — только с разрешением') ],
+			[ 'PERSIST_HOURS', _('Сохранять историю на накопитель'), _('ч') ], [ 'HIST_DAYS', _('Длинная история (шаг 30 мин), суток 7–90'), _('сут') ], [ 'BACKUP_KEEP', _('Хранить резервных копий на USB/SD (1–20)'), _('шт') ], [ 'PERSIST_ANY', _('Разрешить запись во внутреннюю флеш-память (износ и свободное место)'), '' ], [ 'JOURNAL', _('Журнал обрывов и перезагрузок (0/1)'), '' ], [ 'WIFI_HIST', _('История сигнала Wi-Fi (0/1)'), '' ],
+			[ 'SPEED_URL', _('Файл для замера скорости'), '', 'text' ], [ 'SPEED_STREAMS', _('Потоков при замере скорости (1–8)'), '' ],
+			[ 'NEWDEV', _('Сообщать о новых устройствах (0/1)'), '' ],
+			[ 'LITE', _('Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)'), '' ],
+			[ 'APPS', _('Учёт трафика по приложениям (0/1)'), '' ],
+			[ 'FAN_MODE', _('Источник данных вентилятора'), '', 'select', '', [ [ 'auto', _('Автоматический') ], [ 'manual', _('Ручной') ], [ 'off', _('Выключен') ] ] ],
+			[ 'FAN_PWM_PATH', _('Путь к файлу PWM'), '', 'text', _('/sys/class/hwmon/hwmon2/pwm1') ],
+			[ 'FAN_PWM_MAX', _('Максимальное значение PWM'), '', 'number', '255' ],
+			[ 'FAN_RPM_PATH', _('Путь к RPM (необязательно)'), '', 'text', _('/sys/class/hwmon/hwmon2/fan1_input') ],
+			[ 'TG', _('Отправлять уведомления в Telegram (0/1)'), '' ], [ 'TG_ALERTS', _('Слать предупреждения и перезагрузки (0/1)'), '' ],
+			[ 'FAN_ALERTS', _('Предупреждать о перегреве при максимальном PWM (0/1)'), '' ],
+			[ 'FAN_ALERT_PWM', _('Порог PWM для предупреждения'), '%' ], [ 'FAN_ALERT_HOLD', _('Время непрерывного максимального PWM'), _('сек') ],
+			[ 'FAN_ALERT_RISE', _('Рост температуры за это время'), '°C' ], [ 'FAN_ALERT_COOLDOWN', _('Пауза между повторными предупреждениями'), _('сек') ], [ 'TG_BOT', _('Бот с кнопками: меню, блокировка, перезагрузка (0/1)'), '' ], [ 'TG_CLEAN', _('Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)'), '' ], [ 'TG_UPDATES', _('Сообщать в Telegram о новых версиях темы (0/1)'), '' ], [ 'TG_SEC', _('Сообщать в Telegram о всплеске неудачных входов (0/1)'), '' ], [ 'TG_WIDGETS', _('Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)'), '' ], [ 'TG_REPORT', _('Ежедневный отчёт в Telegram, время'), '', 'text', _('например 21:00, пусто = выкл') ],
+			[ 'TG_TOKEN', _('Токен бота (от @BotFather)'), '', 'password', _('не задан') ], [ 'TG_CHAT', 'Chat id', '', 'text', _('число, определяется кнопкой') ],
+			[ 'TG_USERS', _('Кому управлять ботом в группе (id через запятую)'), '', 'text', _('нужно, только если chat id группы') ],
+			[ 'TG_PROXY', _('Прокси для Telegram (если он закрыт)'), '', 'text', _('например socks5h://127.0.0.1:1080') ],
+			[ 'TG_IFACE', _('Или интерфейс VPN для Telegram'), '', 'text', _('например wg0') ]
+		];
+		const cfgInputs = {};
+		const cfgRows = {};
+		const cfgMsg = E('span', { class: 'nfm-note-s' });
+		const backupMsg = E('span', { class: 'nfm-note-s' });
+		/* ---- Накопители: найти флешку / SD-карту и одним нажатием хранить на ней историю ---- */
+		const dskBody = E('div', {}, E('div', { class: 'nfm-empty' }, _('Ищу накопители…')));
+		const dskMsg = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
+		function loadDisks() { return callCfg([ 'disks' ]).then(r => { S.dsk = r || null; renderDisks(); }).catch(() => { S.dsk = null; renderDisks(); }); }
+		function setPersist(dir, hours, msg) {
+			dskMsg.textContent = _('Применяю…');
+			callCfg(dir ? [ 'set', 'PERSIST_DIR=' + dir, 'PERSIST_HOURS=' + hours ] : [ 'set', 'PERSIST_DIR=' ]).then(r => {
+				if (!(r && r.ok)) { dskMsg.textContent = _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа')); return; }
+				dskMsg.textContent = msg; S.at.alerts = 0; S.at.hist = 0;
+				callCfg([ 'get' ]).then(c => { S.cfg = c; if (c) fillCfg(c.values); renderDisks(); });
+			});
+		}
+		function renderDisks() {
+			const d = S.dsk, cur = ((S.cfg && S.cfg.values) || {}).PERSIST_DIR || '';
+			if (d === undefined) return;
+			if (!d || !Array.isArray(d.disks)) { dskBody.replaceChildren(E('div', { class: 'nfm-hint' }, _('Не удалось получить список накопителей: обновите тему на роутере до последней версии.'))); return; }
+			if (!d.disks.length) {
+				const parts = (d.parts || []).filter(x => /^\/dev\/(sd|nvme|vd|mmcblk)/.test(x.dev)), fsl = d.fs || [], msg = [];
+				const need = { vfat: 'kmod-fs-vfat', exfat: 'kmod-fs-exfat', ntfs: 'kmod-fs-ntfs3', ext4: 'kmod-fs-ext4', f2fs: 'kmod-fs-f2fs', btrfs: 'kmod-fs-btrfs' };
+				if (parts.length) {
+					msg.push(_('Роутер видит раздел: ') + parts.map(x => x.dev + ' (' + fmtBytes(x.size_kb * 1024) + (x.type ? ', ' + x.type : '') + ')').join(', ') + _(', но он не смонтирован.'));
+					const bad = parts.filter(x => x.type && need[x.type] && !fsl.includes(x.type) && !(x.type === 'ntfs' && fsl.includes('ntfs3')));
+					if (bad.length) msg.push(_('Не хватает драйвера файловой системы: установите ') + [ ...new Set(bad.map(x => need[x.type])) ].join(', ') + _(' и перезагрузите роутер.'));
+					msg.push(_('Затем откройте «Система → Точки монтирования», нажмите «Добавить», выберите этот раздел, точка монтирования /mnt/sda1, включите и нажмите «Сохранить и применить». Если там уже есть запись с пометкой «не существует», удалите её и добавьте заново.'));
+				} else if (d.usb_storage === 0) {
+					msg.push(_('Драйвер USB-накопителей не загружен. Установите kmod-usb-storage (для USB 3.0 ещё kmod-usb-storage-uas) и перезагрузите роутер.'));
+				} else {
+					msg.push(_('Роутер не видит флешку как диск. Проверьте, что она вставлена до конца, попробуйте другой порт или другую флешку (некоторым не хватает питания). Запись в «Точках монтирования» с пометкой «не существует» значит то же самое: раздел с таким UUID сейчас не найден. Подробности на роутере: dmesg | grep -i usb.'));
+				}
+				msg.push(_('Когда накопитель смонтируется, нажмите «Обновить»: он появится здесь.'));
+				dskBody.replaceChildren(...msg.map(t => E('div', { class: 'nfm-hint', style: 'margin-bottom:6px' }, t)));
+				return;
+			}
+			dskBody.replaceChildren(...d.disks.map(k => {
+				const dir = k.mount.replace(/\/$/, '') + '/nightfall', used = cur === dir || cur.indexOf(k.mount.replace(/\/$/, '') + '/') === 0;
+				return E('div', { class: 'nfm-dsk' }, [
+					E('div', { class: 'nfm-dsk-i' }, [ E('b', {}, k.mount), E('span', { class: 'nfm-note-s' }, k.dev + ' · ' + k.fs + ' · ' + fmtBytes(k.size_kb * 1024) + _(', свободно ') + fmtBytes(k.free_kb * 1024)) ]),
+					used ? E('button', { type: 'button', class: 'nfm-btn', click: () => setPersist('', 0, _('Сохранение истории на накопитель выключено, история снова только в памяти.')) }, _('✓ История здесь · отключить'))
+						: E('button', { type: 'button', class: 'nfm-btn', click: () => setPersist(dir, 1, _('Готово: история сохраняется в ') + dir + _(' раз в час и переживёт перезагрузку роутера.')) }, _('Хранить историю здесь')) ]);
+			}));
+		}
+
+		const cfgBoolKeys = new Set([ 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST', 'NEWDEV', 'LITE', 'APPS', 'TG', 'TG_ALERTS', 'FAN_ALERTS', 'TG_BOT', 'TG_CLEAN', 'TG_UPDATES', 'TG_SEC', 'TG_WIDGETS' ]);
+		function cfgField(k) {
+			const field = CFG_FIELDS.find(f => f[0] === k);
+			if (!field) return null;
+			const [ key, label, unit, type, placeholder, options ] = field;
+			if (cfgBoolKeys.has(key)) {
+				cfgInputs[key] = E('input', { class: 'nfm-toggle', type: 'checkbox', role: 'switch', 'aria-label': label });
+				return cfgRows[key] = E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
+			}
+			if (type === 'select') {
+				cfgInputs[key] = E('select', { class: 'nfm-sel nfm-in', 'aria-label': label }, (options || []).map(([ value, text ]) => E('option', { value }, text)));
+			} else {
+				cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '', 'aria-label': label });
+			}
+			return cfgRows[key] = E('label', { class: 'nfm-cfg-i' }, [ label,
+				E('span', { class: 'nfm-cfg-f' }, [ cfgInputs[key], unit ? E('em', {}, unit) : '' ]) ]);
+		}
+		function cfgGroup(title, keys, extra, cls) {
+			const icons = {
+				[_('Температура и память')]: [ 'path', { d: 'M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-.8.7-1 1.3-1 2H9c0-.7-.2-1.3-1-2Z' } ],
+				[_('Процессор и соединения')]: [ 'fragment', [
+					[ 'rect', { x: 6, y: 6, width: 12, height: 12, rx: 2 } ],
+					[ 'path', { d: 'M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4' } ]
+				] ],
+				[_('Проверка интернета')]: [ 'fragment', [
+					[ 'circle', { cx: 12, cy: 12, r: 9 } ],
+					[ 'path', { d: 'M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18' } ]
+				] ],
+				[_('Замер скорости')]: [ 'fragment', [
+					[ 'path', { d: 'M4 19a9 9 0 1 1 16 0' } ],
+					[ 'path', { d: 'm12 13 4-5M7 19h10' } ],
+					[ 'circle', { cx: 12, cy: 13, r: 1 } ]
+				] ],
+				[_('Хранение истории и резервные копии')]: [ 'fragment', [
+					[ 'ellipse', { cx: 12, cy: 5, rx: 8, ry: 3 } ],
+					[ 'path', { d: 'M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' } ]
+				] ],
+				[_('Режим и функции мониторинга')]: [ 'fragment', [
+					[ 'path', { d: 'M12 2v3m0 14v3M4.9 4.9 7 7m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1' } ],
+					[ 'circle', { cx: 12, cy: 12, r: 5 } ]
+				] ],
+				[_('Уведомления')]: [ 'fragment', [
+					[ 'path', { d: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4' } ]
+				] ],
+				[_('Управление ботом')]: [ 'fragment', [
+					[ 'rect', { x: 3, y: 7, width: 18, height: 13, rx: 3 } ],
+					[ 'path', { d: 'M12 3v4M8 13h.01M16 13h.01M9 17h6' } ]				] ],
+				[_('Подключение и инструменты')]: [ 'fragment', [
+					[ 'path', { d: 'M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4' } ]
+				] ]
+			};
+			function cfgIcon() {
+				const spec = icons[title] || [ 'circle', { cx: 12, cy: 12, r: 8 } ];
+				const svg = SVG('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' });
+				if (spec[0] === 'fragment')
+					spec[1].forEach(([ tag, attrs ]) => svg.appendChild(SVG(tag, attrs)));
+				else
+					svg.appendChild(SVG(spec[0], spec[1]));
+				return svg;
+			}
+			return E('details', { class: 'nfm-cfg-g' + (cls ? ' ' + cls : ''), open: true }, [
+				E('summary', { class: 'nfm-cfg-head' }, [
+					E('span', { class: 'nfm-cfg-icon', 'aria-hidden': 'true' }, cfgIcon()),
+					E('span', { class: 'nfm-cfg-heading' }, title),
+					E('span', { class: 'nfm-cfg-chevron', 'aria-hidden': 'true' }, '⌄')
+				]),
+				E('div', { class: 'nfm-cfg-body' }, [
+					E('div', { class: 'nfm-cfg' }, keys.map(cfgField).filter(Boolean)),
+					extra || ''
+				])
+			]);
+		}
+		const fanSettingsHint = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
+		function renderFanSettings() {
+			const mode = cfgInputs.FAN_MODE.value || 'auto';
+			const manual = mode === 'manual';
+			for (const key of [ 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ])
+				if (cfgRows[key]) cfgRows[key].style.display = manual ? '' : 'none';
+			fanSettingsHint.textContent = mode === 'auto'
+				? _('Nightfall сам ищет доступные PWM-каналы hwmon и соответствующий RPM, если он предоставляется драйвером.')
+				: mode === 'manual'
+					? _('Укажите PWM-путь внутри /sys. Максимум берётся из соседнего файла *_max; если его нет — из поля ниже. RPM-путь необязателен. Все значения только читаются.')
+					: _('Сбор данных вентилятора отключён. График и плитка не будут показывать значения вентилятора.');
+		}
+		const cfgCard = card(_('Настройки предупреждений'), E('div', {}, [
+			E('div', { class: 'nfm-cfg-layout' }, [
+				cfgGroup(_('Температура и память'), [ 'TEMP_WARN', 'TEMP_CRIT', 'MEM_MIN_PCT', 'FLASH_MAX_PCT' ]),
+				cfgGroup(_('Процессор и соединения'), [ 'CPU_MAX_PCT', 'CPU_MINUTES', 'CT_MAX_PCT' ]),
+				cfgGroup(_('Проверка интернета'), [ 'PING_TARGET', 'PING_TARGET2' ]),
+				cfgGroup(_('Замер скорости'), [ 'SPEED_URL', 'SPEED_STREAMS' ]),
+				cfgGroup(_('Хранение истории и резервные копии'), [ 'PERSIST_DIR', 'PERSIST_HOURS', 'HIST_DAYS', 'BACKUP_KEEP', 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST' ]),
+				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ]),
+				cfgGroup(_('Вентилятор'), [ 'FAN_MODE', 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ], fanSettingsHint)
+			]),
+
+			E('div', { class: 'nfm-cfg-actions' }, [
+				E('button', { class: 'nfm-act', click: () => saveCfg() }, _('✓ Сохранить и применить')),
+				E('button', { class: 'nfm-act', click: () => (S.cfg ? Promise.resolve(S.cfg) : callCfg([ 'get' ]).then(c => (S.cfg = c))).then(c => fillCfg(c && c.defaults)) }, _('Значения по умолчанию')),
+				E('button', { class: 'nfm-act', click: () => copyDiag() }, _('Скопировать диагностику')),
+				E('button', { class: 'nfm-act', click: () => {
+					backupMsg.textContent = _('Создаю и проверяю резервную копию…');
+					fs.exec('/usr/libexec/nightfall-backup', [ 'create' ]).then(r => {
+						backupMsg.textContent = trBackupOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа от архиватора.');
+					}).catch(e => { backupMsg.textContent = _('Не удалось создать копию: ') + trBackupOut(String((e && e.message) || e)); });
+				} }, _('Создать резервную копию сейчас'))
+			]),
+			cfgMsg,
+			backupMsg,
+			E('details', { class: 'nfm-cfg-help' }, [
+				E('summary', {}, _('Справка по настройкам')),
+				E('div', {}, _('Для честного разделения трафика укажите известные VPN-серверы в формате IP:порт (через запятую): их внешний трафик будет показан как «VPN». Содержимое внутри зашифрованного туннеля определить нельзя. Пустой адрес 1 отключает проверку интернета. Историю безопаснее хранить на USB/SD. Путь внутри /overlay разрешается только при включённом переключателе внутренней флеш-памяти: это ускоряет износ и может заполнить системный раздел, поэтому оставляйте запас свободного места. Корневой / и /rom всегда запрещены. Резервные копии лежат отдельно в nightfall-backups; если USB отключён, копия временно создаётся в /tmp. После сохранения сборщик перезапускается, накопленная история не теряется.'))
+			])
+		]), 'nfm-cfg-settings-card');
+		cfgInputs.FAN_MODE.addEventListener('change', renderFanSettings);
+		renderFanSettings();
+
+		const flashBox = E('div');
+
+		/* General monitor settings stay separate from the Telegram Control Center. */
+		const settingsTab = E('div', { class: 'nfm-settings', hidden: true }, [
+			E('div', { class: 'nfm-grid' }, [ cfgCard ])
+		]);
+
+		/* Backend /usr/libexec/nightfall-backup streams Russian progress/error
+		   texts; rebuild the known shapes through catalog templates at display
+		   time. Unknown texts pass through unchanged. */
+		function trBackupOut(tx) {
+			if (typeof tx !== 'string') return tx;
+			return tx.split('\n').map(trBackup).join('\n');
+		}
+
+		function trCfgErr(tx) {
+			if (typeof tx !== 'string') return tx;
+			var m;
+			var exact = {
+				'PERSIST_DIR: для внутренней флеш-памяти включите «Разрешить сохранение на встроенный накопитель»': 1,
+				'PERSIST_DIR: недопустимые символы': 1, 'PERSIST_DIR: нужен абсолютный путь': 1,
+				'PERSIST_DIR: слишком длинный путь': 1, 'PERSIST_DIR: этот системный путь запрещён': 1,
+				'SPEED_URL: недопустимые символы (разрешены буквы, цифры и . _ ~ : / ? = % + -)': 1,
+				'SPEED_URL: нужен адрес http:// или https://': 1, 'SPEED_URL: слишком длинный адрес': 1,
+				'TEMP_WARN должен быть меньше TEMP_CRIT': 1,
+				'TG_CHAT: нужен числовой chat id': 1, 'TG_IFACE: нужно имя интерфейса, например wg0': 1,
+				'TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port': 1,
+				'TG_REPORT: время вида 21:00 или пусто': 1,
+				'TG_TOKEN: ожидался токен вида 123456:ABC… от @BotFather': 1,
+				'TG_USERS: числовые id через запятую, например 123456789,987654321': 1,
+				'картинка пустая или слишком большая': 1, 'настройки темы пустые или слишком большие': 1,
+				'недопустимые символы': 1, 'некорректный JSON': 1, 'нет параметров': 1,
+				'не удалось записать картинку': 1, 'не удалось записать конфигурацию': 1,
+				'не удалось записать настройки темы': 1, 'не удалось записать фото': 1,
+				'нужна картинка png, webp или jpeg': 1, 'нужно фото webp или jpeg': 1,
+				'ожидался JSON-объект': 1, 'фото пустое или слишком большое': 1,
+				'Бот пока ничего не получал. Откройте бота в Telegram, нажмите Start или напишите ему любое сообщение и повторите.': 1,
+				'не найден nightfall-backup': 1, 'не удалось подготовить каталог состояния': 1,
+				'не удалось сохранить ссылку на архив': 1, 'не указан chat id': 1, 'не указан токен бота': 1,
+				'резервная копия создана, но архив не найден': 1,
+				'неверный MAC-адрес': 1,
+				'нет способа отправить пакет: установите пакет etherwake (opkg install etherwake или apk add etherwake)': 1,
+				'не удалось записать список': 1, 'не удалось записать список групп': 1, 'не удалось записать список устройств': 1,
+				'Выберите доступный VPN-выход': 1, 'Укажите VPN-выход для проверки': 1,
+				'Выход Steer не готов: интерфейс, таблица или маршрут не прошли базовую проверку': 1,
+				'Выход Steer сейчас не готов. Другой активный выход сохранён; отказ текущего выхода блокируется.': 1,
+				'Для режима через прокси укажите адрес': 1, 'Для подключения через прокси укажите адрес прокси': 1,
+				'Команда ip не найдена': 1, 'Команда su не найдена': 1, 'adduser не найден': 1,
+				'Неизвестный режим маршрутизации Telegram': 1, 'Неизвестный тип VPN-выхода': 1,
+				'Некорректное имя выхода Steer': 1, 'Некорректный UID пользователя Telegram': 1,
+				'Недопустимый UID пользователя Telegram': 1,
+				'Нет временного места': 1, 'Нет свободного приоритета policy routing': 1,
+				'Нет свободной таблицы маршрутизации Telegram': 1,
+				'Не удалось получить steer status; другой активный выход сохранён, отказ текущего выхода заблокирован': 1,
+				'Не удалось получить блокировку маршрута': 1,
+				'Не удалось установить egress guard для VPN-интерфейса': 1,
+				'Не удалось установить метку и egress guard Steer для Telegram': 1,
+				'Проверка маршрута Steer не прошла; Telegram заблокирован без обхода через WAN': 1,
+				'Проверка маршрута VPN-интерфейса не прошла; Telegram заблокирован без обхода через WAN': 1,
+				'Ядро не поддерживает uidrange policy routing': 1,
+				'небезопасный каталог теста Telegram': 1, 'не удалось защитить каталог теста Telegram': 1,
+				'не удалось создать каталог теста Telegram': 1,
+				'недостаточно места в /tmp для временной копии резервного архива': 1,
+				'не удалось подготовить временную копию для отправки': 1,
+				'не удалось подготовить файл для VPN-маршрута Telegram': 1,
+				'не удалось проверить свободное место для отправки резервной копии': 1,
+				'проверка Telegram завершилась без результата': 1,
+				'Не найдена команда chown для временных файлов Telegram': 1,
+				'Не найдена команда su для изолированного VPN-маршрута': 1,
+				'Не найден модуль маршрутизации Telegram': 1, 'Не создан системный пользователь Telegram': 1,
+				'не найден curl (apk add curl)': 1
+			};
+			if (exact[tx]) return _(tx);
+			if ((m = /^(\S+): допустимо от (\S+) до (\S+)$/.exec(tx))) return _('%s: допустимо от %s до %s').format(m[1], m[2], m[3]);
+			if ((m = /^(\S+): нужно число$/.exec(tx))) return _('%s: нужно число').format(m[1]);
+			if ((m = /^(\S+): допустимо 0 или 1$/.exec(tx))) return _('%s: допустимо 0 или 1').format(m[1]);
+			if ((m = /^(\S+): недопустимые символы$/.exec(tx))) return _('%s: недопустимые символы').format(m[1]);
+			if ((m = /^(\S+): слишком длинное значение$/.exec(tx))) return _('%s: слишком длинное значение').format(m[1]);
+			if ((m = /^неизвестный параметр: (\S+)$/.exec(tx))) return _('неизвестный параметр: %s').format(m[1]);
+			if ((m = /^VPN-интерфейс (\S+) сейчас не поднят$/.exec(tx))) return _('VPN-интерфейс %s сейчас не поднят').format(m[1]);
+			if ((m = /^Интерфейс (\S+) не распознан как VPN-туннель или point-to-point$/.exec(tx))) return _('Интерфейс %s не распознан как VPN-туннель или point-to-point').format(m[1]);
+			if ((m = /^Интерфейс (\S+) сейчас не активен$/.exec(tx))) return _('Интерфейс %s сейчас не активен').format(m[1]);
+			if ((m = /^Не удалось создать IPv4-маршрут через (\S+)$/.exec(tx))) return _('Не удалось создать IPv4-маршрут через %s').format(m[1]);
+			if ((m = /^Не удалось создать временный маршрут через (\S+)$/.exec(tx))) return _('Не удалось создать временный маршрут через %s').format(m[1]);
+			if ((m = /^Проверка маршрута Steer не пройдена для (\S+); другой активный выход сохранён, отказ текущего выхода заблокирован$/.exec(tx))) return _('Проверка маршрута Steer не пройдена для %s; другой активный выход сохранён, отказ текущего выхода заблокирован').format(m[1]);
+			if ((m = /^Не найден (\S+); обновите пакет Nightfall целиком$/.exec(tx))) return _('Не найден %s; обновите пакет Nightfall целиком').format(m[1]);
+			if ((m = /^Не удалось передать временный файл Telegram пользователю (\S+)$/.exec(tx))) return _('Не удалось передать временный файл Telegram пользователю %s').format(m[1]);
+			return tx ? _(tx) : tx;
+		}
+
+		function trBackup(tx) {
+			if (typeof tx !== 'string') return tx;
+			var exact = {
+				'Архив проверен. Состав:': 1, 'Блок принят.': 1, 'Временная загрузка удалена.': 1,
+				'Загрузка начата.': 1, 'Настройки Nightfall восстановлены.': 1,
+				'TG_TOKEN и TG_PROXY не включены. Сетевые настройки OpenWrt не включены.': 1,
+				'Сетевые настройки OpenWrt не менялись. TG_TOKEN сохранён из текущей конфигурации.': 1,
+				'Перезапустите сборщик: /etc/init.d/nightfall-collector restart': 1,
+				'Предварительный просмотр завершён. Для восстановления выполните:': 1,
+				'Проверьте TG_PROXY и при необходимости задайте его заново.': 1,
+				'архив изменился или прочитан не полностью': 1, 'архив не найден': 1,
+				'архив не найден или недоступен для чтения': 1, 'архив повреждён или не является gzip-архивом': 1,
+				'архив пустой': 1, 'архив пустой или превышает 5 МБ': 1,
+				'архив содержит недопустимые пути или файлы': 1, 'в архиве нет настроек Nightfall': 1,
+				'в архиве обнаружены ссылки или специальные файлы': 1, 'в архиве отсутствует манифест': 1,
+				'в распакованной копии обнаружена символическая ссылка': 1,
+				'внешний накопитель отключился до создания копии': 1,
+				'восстановление отменено; исходные настройки возвращены': 1,
+				'загрузка не найдена': 1, 'запрошен пустой блок за концом архива': 1,
+				'идентификатор загрузки уже используется': 1, 'имя архива должно оканчиваться на .tar.gz': 1,
+				'каталог резервных копий не может быть символической ссылкой': 1,
+				'контрольные суммы не совпали; восстановление запрещено': 1,
+				'КРИТИЧЕСКАЯ ОШИБКА: не удалось полностью вернуть исходные настройки. Проверьте /etc вручную': 1,
+				'на роутере не найдены файлы настроек Nightfall': 1, 'небезопасный каталог резервных копий': 1,
+				'неверные параметры загрузки': 1, 'неверный идентификатор загрузки': 1, 'неверный размер блока': 1,
+				'недопустимое имя архива': 1, 'недопустимые символы блока': 1, 'неизвестный режим': 1,
+				'не найден sha256sum': 1, 'не найден tar': 1,
+				'не найдена base64. Установите пакет coreutils-base64 (apk add coreutils-base64) или используйте сборку BusyBox с applet base64': 1,
+				'не удалось безопасно декодировать архив': 1, 'не удалось безопасно начать загрузку': 1,
+				'не удалось выделить блок архива': 1, 'не удалось закодировать блок архива': 1,
+				'не удалось записать блок': 1, 'не удалось определить размер архива': 1, 'не удалось открыть /etc': 1,
+				'не удалось передать кодированный блок': 1, 'не удалось подготовить архив': 1,
+				'не удалось подготовить временные файлы': 1, 'не удалось подготовить временный блок': 1,
+				'не удалось подготовить защищённый файл секретов': 1, 'не удалось подготовить конфигурацию': 1,
+				'не удалось подготовить транзакцию восстановления': 1, 'не удалось посчитать контрольные суммы': 1,
+				'не удалось проверить архив': 1, 'не удалось проверить кодированный блок': 1,
+				'не удалось проверить прочитанный блок': 1, 'не удалось проверить размер блока': 1,
+				'не удалось прочитать архив': 1, 'не удалось распаковать архив': 1, 'не удалось собрать архив': 1,
+				'не удалось создать временный каталог': 1, 'не удалось создать каталог назначения': 1,
+				'не удалось создать каталог резервных копий': 1, 'не удалось сохранить TG_PROXY': 1,
+				'не удалось сохранить TG_TOKEN': 1, 'не удалось сохранить архив': 1,
+				'не удалось сохранить текущие секреты': 1, 'не удалось удалить секреты из копии': 1,
+				'смещение за пределами архива': 1, 'созданный gzip-архив не прошёл проверку целостности': 1,
+				'созданный tar-архив не прошёл проверку состава': 1, 'создан пустой архив': 1,
+				'точка монтирования изменилась; резервная копия не создана': 1, 'укажите путь к архиву': 1
+			};
+			if (exact[tx]) return _(tx);
+			var m;
+			if ((m = /^Архив загружен: (.+)$/.exec(tx))) return _('Архив загружен: %s').format(m[1]);
+			if ((m = /^архив не найден: (.+)$/.exec(tx))) return _('архив не найден: %s').format(m[1]);
+			if ((m = /^Ошибка: (.+)$/.exec(tx))) return _('Ошибка: %s').format(m[1]);
+			if ((m = /^Резервная копия создана: (.+)$/.exec(tx))) return _('Резервная копия создана: %s').format(m[1]);
+			if ((m = /^Файлов: (\d+)$/.exec(tx))) return _('Файлов: %s').format(m[1]);
+			if ((m = /^неполный base64-блок: (\d+) вместо (\d+) символов$/.exec(tx))) return _('неполный base64-блок: %s вместо %s символов').format(m[1], m[2]);
+			if ((m = /^неполный блок архива: (\d+) из (\d+) байт$/.exec(tx))) return _('неполный блок архива: %s из %s байт').format(m[1], m[2]);
+			if ((m = /^не удалось подготовить (.+)$/.exec(tx))) return _('не удалось подготовить %s').format(m[1]);
+			if ((m = /^не удалось скопировать (.+)$/.exec(tx))) return _('не удалось скопировать %s').format(m[1]);
+			if ((m = /^не удалось создать каталог (.+)$/.exec(tx))) return _('не удалось создать каталог %s').format(m[1]);
+			if ((m = /^небезопасный тип текущего файла (\/etc\/\S+); восстановление остановлено$/.exec(tx))) return _('небезопасный тип текущего файла %s; восстановление остановлено').format(m[1]);
+			if ((m = /^не удалось сохранить текущий файл (\/etc\/\S+)$/.exec(tx))) return _('не удалось сохранить текущий файл %s').format(m[1]);
+			if ((m = /^Ошибка установки (\/etc\/\S+)\. Возвращаю исходные настройки…$/.exec(tx))) return _('Ошибка установки %s. Возвращаю исходные настройки…').format(m[1]);
+			if ((m = /^Хранилище: USB\/SD \((\S+)\); оставляем последние (\d+) копий\.$/.exec(tx))) return _('Хранилище: USB/SD (%s); оставляем последние %s копий.').format(m[1], m[2]);
+			if ((m = /^Хранилище: временное \((\S+)\); постоянный USB\/SD не обнаружен или PERSIST_DIR не настроен\.$/.exec(tx))) return _('Хранилище: временное (%s); постоянный USB/SD не обнаружен или PERSIST_DIR не настроен.').format(m[1]);
+			return tx;
+		}
+
+		function fillCfg(v) {
+			if (!v) { cfgMsg.textContent = _('Настройки недоступны: нужна служба сборщика и обновлённый пакет.'); return; }
+			cfgMsg.textContent = '';
+			for (const k in cfgInputs) {
+				if (cfgBoolKeys.has(k)) cfgInputs[k].checked = String(v[k] == null ? '0' : v[k]) === '1';
+				else cfgInputs[k].value = v[k] != null ? v[k] : '';
+			}
+			renderFanSettings();
+		}
+
+		function saveCfg() {
+			const args = [ 'set' ].concat(Object.keys(cfgInputs).filter(k => !k.startsWith('TG')).map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
+			callCfg(args).then(r => {
+				if (r && r.ok) {
+					cfgMsg.textContent = _('Сохранено, сборщик перезапущен.');
+					S.at.alerts = 0; S.at.hist = 0;
+					callCfg([ 'get' ]).then(c => { S.cfg = c; if (c) fillCfg(c.values); cfgMsg.textContent = _('Сохранено, сборщик перезапущен.'); });
+					window.setTimeout(() => { cfgMsg.textContent = ''; }, 5000);
+				}
+				else ui.addNotification(null, E('p', {}, _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа от nightfall-config'))), 'danger');
+			});
+		}
+
+		function buildDiag(hd, cfg) {
+			const d = S.last || {}, out = [], h = hd || {}, info = h.info || {};
+			const rel = board.release || {};
+			const fm = kb => fmtMB(kb);
+			out.push(_('Nightfall monitor — диагностика, ') + new Date().toLocaleString(NF_LOC));
+			out.push(_('Модель: %s · %s · ядро %s').format(board.model || '?', rel.description || rel.version || 'OpenWrt', board.kernel || '?'));
+			if (d.up != null) out.push(_('Аптайм: %s · нагрузка %s').format(fmtUptime(d.up), (d.load || []).map(v => nf2.format(v)).join(' / ')));
+			if (S.cpuNow) out.push(_('Процессор: %s яд., %s%% (программы %s%%, система %s%%, прерывания %s%%, ожидание диска %s%%)').format((d.cpu || []).length - 1, nf0.format(S.cpuNow.pct), nf0.format(S.cpuNow.apps), nf0.format(S.cpuNow.sys), nf1.format(S.cpuNow.irq), nf1.format(S.cpuNow.io)));
+			if (d.temps) out.push(_('Температуры (как отдаёт система): ') + (d.temps.length ? d.temps.map(t => `${t[0]}=${nf1.format(t[1] / 1000)}°C`).join(', ') : _('датчиков нет')));
+			if (d.mem) out.push(_('Память: занято %s из %s, кеш %s, swap %s из %s').format(fm(d.mem.total - d.mem.avail), fm(d.mem.total), fm(d.mem.cached + d.mem.buffers), fm(d.mem.swap - d.mem.swapfree), fm(d.mem.swap)));
+			if (d.flash) out.push(_('Флеш: %s из %s · /tmp %s').format(fm(d.flash[1]), fm(d.flash[0]), d.tmp ? fm(d.tmp[1]) : '–'));
+			if (d.ct) out.push(_('Соединения: %s из %s').format(d.ct[0], d.ct[1]));
+			out.push(_('Интерфейсы (сейчас): ') + (d.net || []).map(n => { const r = (S.rates || {})[n[0]] || { rx: 0, tx: 0 }; return `${n[0]} ↓${rateText(r.rx)} ↑${rateText(r.tx)}`; }).join('; '));
+			out.push(_('Wi-Fi клиентов: %s').format(S.wifi ? S.wifi.length : '–'));
+			out.push(_('Сборщик: %s · WAN %s · шлюз %s · проверка %s · conntrack_acct=%s · flow offloading=%s · история сохраняется: %s').format(info.started ? _('работает') : _('НЕ ЗАПУЩЕН (данных нет)'), info.wan_dev || '–', info.gateway || '–', info.targets || '–', info.acct || '–', info.offload || '–', info.persist === '1' ? _('да') : _('нет')));
+			const last = (h.rows || []).slice(-1)[0];
+			if (last) out.push(_('Последний замер: CPU %s%%, память %s%%, температура %s, задержка шлюз %s / интернет %s').format(last[1], last[2], last[3] < 0 ? _('н/д') : last[3] + '°C', last[6] < 0 ? _('нет') : last[6] + _(' мс'), last[7] < 0 ? _('нет') : last[7] + _(' мс')));
+			if (cfg && cfg.values) out.push(_('Настройки: ') + Object.keys(cfg.values).map(k => `${k}=${cfg.values[k]}`).join(' '));
+			const act = h.active || [];
+			out.push(_('Активные предупреждения: ') + (act.length ? act.map(a => a[3]).join('; ') : _('нет')));
+			const evs = (h.events || []).slice(-10);
+			if (evs.length) out.push(_('Последние события:\n') + evs.map(e => `  ${fmtTs(e[0])} [${e[1]}] ${e[2]}`).join('\n'));
+			if (S.full) out.push(_('Программы по памяти: ') + groupedProcs().sort((a, b) => b.rss - a.rss).slice(0, 6).map(e => `${e.label} ${fmtMB(e.rss)}`).join(', '));
+			return out.join('\n');
+		}
+
+		function copyDiag() {
+			Promise.all([ callHistory([ 'series', 'fine' ]), callCfg([ 'get' ]) ]).then(([ hd, cfg ]) => {
+				const text = buildDiag(hd || {}, cfg);
+				const ta = E('textarea', { class: 'nfm-diag', readonly: '' }, text);
+				const fallback = () => {
+					ui.showModal(_('Диагностика'), [
+						E('p', {}, _('Автоматически скопировать не удалось. Выделите текст и скопируйте вручную (Ctrl+C).')), ta,
+						E('div', { class: 'button-row' }, [ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ]) ]);
+					ta.select();
+				};
+				const ok = () => ui.addNotification(null, E('p', {}, _('Диагностика скопирована в буфер обмена. IP- и MAC-адреса устройств в неё не входят.')), 'success');
+				const legacy = () => {
+					const t = E('textarea', { style: 'position:fixed;opacity:0' }, text);
+					document.body.appendChild(t); t.select();
+					let res = false;
+					try { res = document.execCommand('copy'); } catch (e) {}
+					t.remove();
+					return res ? ok() : fallback();
+				};
+				if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, legacy);
+				else legacy();
+			});
+		}
+
+		/* ---------- хранение истории и износ флеш-памяти ---------- */
+		function renderFlash() {
+			const i = (S.hist && S.hist.info) || (S.jrn && S.jrn.info) || (S.spd && S.spd.info) || null;
+			if (!i) { flashBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю…'))); return; }
+			const hrs = +i.persist_hours || 6, kb = +i.persist_kb || 0;
+			const rows = [
+				[ _('Графики и события'), _('в памяти роутера (/tmp), на флеш-память не пишутся') ],
+				[ _('Журнал обрывов и перезагрузок'), i.journal === '1' ? _('на флеш, одна короткая запись на событие, не больше 200 строк') : _('выключен') ],
+				[ _('Сохранение между перезагрузками'), i.persist === '1' ? _('в %s раз в %s ч').format(i.persist_dir, hrs) + (kb ? _(', до %s КБ за раз').format(nf0.format(kb)) : '') + _(', неизменённые файлы пропускаются') : _('выключено, история обнуляется при перезагрузке') ]
+			];
+			const est = i.persist === '1' && kb ? kb * 24 / hrs : 0;
+			flashBox.replaceChildren(
+				...(i.persist_error === '1' ? [ E('div', { class: 'nfm-hint', style: 'border-color:#e5484d' }, [
+					E('b', { class: 'nfm-warn' }, _('Не удалось сохранить историю. ')),
+					_('Проверьте, подключён ли накопитель, существует ли папка и есть ли права на запись. После исправления сборщик повторит сохранение автоматически.')
+				]) ] : []),
+				...(i.persist_blocked === '1' ? [ E('div', { class: 'nfm-hint', style: 'border-color:#e5484d' }, [ E('b', { class: 'nfm-warn' }, _('Запись заблокирована. ')),
+					_('Папка %s находится на встроенной флеш-памяти роутера, её нельзя изнашивать. Укажите папку на USB или SD-карте. Если это eMMC, SSD или SD-карта, которую можно писать, поставьте «Разрешить сохранение на встроенный накопитель» в 1.').format(i.persist_dir) ]) ] : []),
+				E('div', { class: 'nfm-lst' }, rows.map(([ a, b ]) => E('div', {}, [ E('b', {}, a), E('div', { class: 'nfm-note-s' }, b) ]))),
+				E('div', { class: 'nfm-note-s', style: 'margin-top:10px' }, est
+					? _('Оценка записи на накопитель: около %s %s в сутки.').format(nf0.format(est / 1024 > 1 ? est / 1024 : est), est / 1024 > 1 ? _('МБ') : _('КБ'))
+					: _('Запись на накопитель не ведётся, износ флеш-памяти минимален. Чтобы переживать перезагрузки, укажите папку на USB/SD в настройках ниже.')));
+		}
+
+		return { settingsTab, copyDiag, cfgBoolKeys, cfgInputs, cfgField, trCfgErr,
+			fillCfg, renderDisks, flashBox, dskBody, loadDisks, dskMsg,
+			renderFlash };
+	}
+});
