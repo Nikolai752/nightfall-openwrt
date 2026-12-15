@@ -16,6 +16,8 @@ case "${SCENARIO:-ok}:${5:-}" in
   ok:page3) cat "$FIXTURES/final.json" ;;
   repeat:) cat "$FIXTURES/first.json" ;;
   repeat:page2) cat "$FIXTURES/first.json" ;;
+  malformed-later:) cat "$FIXTURES/first.json" ;;
+  malformed-later:page2) printf '%s' '{' ;;
   malformed:) printf '%s' '{' ;;
   old:) exit 1 ;;
   disabled:) printf '%s' '{"schema":1,"running":false,"entries":[],"next":null}' ;;
@@ -34,6 +36,7 @@ cat > "$TMP/final.json" <<'JSON'
 {"schema":1,"running":true,"entries":[{"name":"www.youtube.com","ip":"2001:db8::1","family":6,"source":"real-ip","ttl":10},{"name":"www.youtube.com","ip":"198.18.0.1","family":4,"source":"fake-ip","ttl":null,"backend":"203.0.113.9"},{"name":"mail.google.com","ip":"203.0.113.1","family":4,"source":"real-ip","ttl":20}],"next":null}
 JSON
 cat > "$TMP/jshn.sh" <<'SH'
+json_init() { mock_path=""; printf '%s' '{}' > "$FIXTURES/current"; }
 json_load() { printf '%s' "$1" > "$FIXTURES/current"; mock_path=""; python3 -m json.tool "$FIXTURES/current" >/dev/null; }
 mock_value() {
     python3 - "$FIXTURES/current" "$mock_path" "$1" "$2" <<'PY'
@@ -65,7 +68,7 @@ grep -Fqx "198.18.0.1|YouTube|$((NOW+30))|www.youtube.com" "$TMP/map"
 [ "$(grep -c '^203\.0\.113\.1|' "$TMP/map")" -eq 2 ]
 ! grep -q '^203\.0\.113\.9|' "$TMP/map"
 cp "$TMP/map" "$TMP/expected"
-for SCENARIO in repeat malformed old disabled schema; do
+for SCENARIO in repeat malformed malformed-later old disabled schema; do
     export SCENARIO
     if run 2>/dev/null; then echo "Unexpected success: $SCENARIO" >&2; exit 1; fi
     cmp "$TMP/expected" "$TMP/map"

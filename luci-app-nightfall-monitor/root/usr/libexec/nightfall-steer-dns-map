@@ -26,6 +26,9 @@ while :; do
     else
         (ulimit -f 256; "$STEER" dns-map --limit 64 --cursor "$cursor") > "$work/page" || exit 1
     fi
+    # jshn json_load can mask a failed parser exit (eval of empty output).
+    # Reset first so a malformed later page cannot reuse previous fields.
+    json_init
     json_load "$(cat "$work/page")" || exit 1
     json_get_type typ schema; json_get_var schema schema
     [ "$typ" = int ] && [ "$schema" = 1 ] || exit 1

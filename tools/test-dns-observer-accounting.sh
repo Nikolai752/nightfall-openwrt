@@ -58,13 +58,16 @@ BEGIN {
   mapadd("203.0.113.52", "YouTube", "")
   mapadd("203.0.113.52", "Google", "")
   # Steer is global and never overrides existing Observer/dnsmasq attribution.
-  mapadd("74.125.100.241", "Telegram", "", "steer")
+  mapadd("203.0.113.72", "YouTube", "192.168.1.191")
+  mapadd("203.0.113.72", "Telegram", "", "steer")
   mapadd("203.0.113.52", "Telegram", "", "steer")
   mapadd("203.0.113.70", "YouTube", "", "steer")
   mapadd("203.0.113.71", "YouTube", "", "steer")
   mapadd("203.0.113.71", "Прочее · example.org", "", "steer")
   mapadd("2001:db8::70", "Telegram", "", "steer")
   mapfinish()
+  check("203.0.113.72", "192.168.1.191", "YouTube")
+  check("203.0.113.72", "192.168.1.110", "Telegram")
   check("203.0.113.70", "192.168.1.110", "YouTube")
   check("203.0.113.71", "192.168.1.110", "Прочее · Общий IP (CDN)")
   check("2001:db8:0:0:0:0:0:70", "192.168.1.110", "Telegram")
@@ -75,7 +78,7 @@ BEGIN {
   check("203.0.113.50", "192.168.1.132", "Прочее · Общий IP (CDN)")
   check("203.0.113.52", "192.168.1.180", "Прочее · Общий IP (CDN)")
   # A shared repeater MAC is deliberately absent from the endpoint map: no cross-device bleed.
-  check("74.125.100.241", "192.168.1.110", "Telegram")
+  check("74.125.100.241", "192.168.1.110", "Прочее · Нет DNS-имени")
 
   # Existing conntrack flow keeps its known service after the DNS association expires.
   flowapp["established"] = "YouTube"
