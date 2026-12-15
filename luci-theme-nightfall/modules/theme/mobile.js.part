@@ -1,0 +1,193 @@
+	/* ---- mobile: bottom tab bar + bottom sheet built from the main menu ---- */
+	var TAB_ICONS = {
+		status: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+		system: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+		services: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+		network: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+		vpn: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/>',
+		logout: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+		docker: '<path d="M3 12h18v2a6 6 0 0 1-6 6H8a5 5 0 0 1-5-5z"/><path d="M6 12V9h3v3M10 12V9h3v3M14 12V9h3v3M10 9V6h3v3"/>',
+		modem: '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 17h.01M11 17h.01M8 9a6 6 0 0 1 8 0M10.5 6a2.8 2.8 0 0 1 3 0"/>',
+		more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
+	};
+	function tabIcon(k) {
+		var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+		s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+		s.innerHTML = TAB_ICONS[k] || '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/>';
+		return s;
+	}
+	function initTabbar() {
+		var menu = document.getElementById('topmenu');
+		if (!menu || document.getElementById('nf-tabbar')) return;
+		var bar = h('nav', { id: 'nf-tabbar', 'aria-label': tr('Разделы') });
+		var sheet = h('div', { id: 'nf-sheet', 'aria-hidden': 'true' });
+		var panel = h('div', { 'class': 'nf-sheet-p', role: 'dialog' });
+		sheet.appendChild(panel);
+		document.body.appendChild(bar); document.body.appendChild(sheet);
+
+		function close() { sheet.classList.remove('open'); sheet.setAttribute('aria-hidden', 'true'); Array.prototype.forEach.call(bar.children, function (b) { b.classList.remove('sel'); }); }
+		function links(li) { return Array.prototype.slice.call(li.querySelectorAll('ul a[href]')).filter(function (a) { return a.getAttribute('href') !== '#'; }); }
+		function fill(items, headers) {
+			panel.textContent = '';
+			items.forEach(function (li) {
+				var here = location.pathname + location.search;
+				var own = li.firstElementChild, ls = links(li);
+				/* пункт без подменю (например «Выйти») — просто ссылка */
+				if (!ls.length && own && own.getAttribute('href') && own.getAttribute('href') !== '#') {
+					var one = h('a', { href: own.getAttribute('href'), 'class': 'nf-sheet-single', text: own.textContent });
+					if (li.classList.contains('active')) one.className += ' cur';
+					panel.appendChild(one);
+					return;
+				}
+				if (headers) panel.appendChild(h('div', { 'class': 'nf-sheet-h', text: own.textContent }));
+				ls.forEach(function (a) {
+					var l = h('a', { href: a.getAttribute('href'), text: a.textContent });
+					if (a.parentNode.classList.contains('active') || a.classList.contains('active') || (a.pathname + a.search) === here) l.className = 'cur';
+					panel.appendChild(l);
+				});
+			});
+		}
+		function open(btn, items, headers) {
+			if (sheet.classList.contains('open') && btn.classList.contains('sel')) return close();
+			close(); fill(items, headers); btn.classList.add('sel');
+			sheet.classList.add('open'); sheet.setAttribute('aria-hidden', 'false');
+		}
+		sheet.addEventListener('click', function (ev) { if (ev.target === sheet || ev.target.tagName === 'A') close(); });
+		bar.addEventListener('click', function () { buzz(8); }, true);
+		/* свайп вниз закрывает шторку (когда она прокручена к началу) */
+		(function () {
+			var y0 = null, dy = 0;
+			panel.addEventListener('touchstart', function (ev) { y0 = panel.scrollTop <= 0 ? ev.touches[0].clientY : null; dy = 0; panel.style.transition = 'none'; }, { passive: true });
+			panel.addEventListener('touchmove', function (ev) {
+				if (y0 === null) return;
+				dy = ev.touches[0].clientY - y0;
+				if (dy > 0) panel.style.transform = 'translateY(' + dy + 'px)';
+			}, { passive: true });
+			panel.addEventListener('touchend', function () {
+				panel.style.transition = ''; panel.style.transform = '';
+				if (y0 !== null && dy > 90) { buzz(10); close(); }
+				y0 = null; dy = 0;
+			});
+		})();
+		document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') close(); });
+
+		function build() {
+			var lis = Array.prototype.filter.call(menu.children, function (li) { return li.tagName === 'LI' && !li.classList.contains('nf-nores') && li.firstElementChild; });
+			if (!lis.length) return false;
+			bar.textContent = '';
+			var shown = lis.length > 5 ? lis.slice(0, 4) : lis, rest = lis.length > 5 ? lis.slice(4) : [];
+			shown.forEach(function (li) {
+				var b = h('button', { type: 'button' }, [ tabIcon(li.getAttribute('data-name')), h('span', { text: li.firstElementChild.textContent }) ]);
+				if (li.classList.contains('active')) b.setAttribute('aria-current', 'page');
+				b.addEventListener('click', function () {
+					var ls = links(li);
+					if (ls.length) open(b, [ li ], false); else if (li.firstElementChild.getAttribute('href') !== '#') location.href = li.firstElementChild.getAttribute('href');
+				});
+				bar.appendChild(b);
+			});
+			if (rest.length) {
+				var m = h('button', { type: 'button' }, [ tabIcon('more'), h('span', { text: tr('Ещё') }) ]);
+				if (rest.some(function (li) { return li.classList.contains('active'); })) m.setAttribute('aria-current', 'page');
+				m.addEventListener('click', function () { open(m, rest, true); });
+				bar.appendChild(m);
+			}
+			document.body.classList.add('nf-has-tabbar');
+			return true;
+		}
+		if (!build()) {
+			var mo = new MutationObserver(function () { if (build()) mo.disconnect(); });
+			mo.observe(menu, { childList: true });
+		}
+	}
+
+	/* ярлык «Перезапустить Wi-Fi»: открывается обзор, кнопка подсвечивается, действие подтверждается как обычно */
+	function initHashAction() {
+		if (location.hash !== '#nf-wifi') return;
+		var tries = 0, t = setInterval(function () {
+			var btns = Array.prototype.slice.call(document.querySelectorAll('.nf-qa'));
+			var b = btns.filter(function (x) { return /wi-?fi/i.test(x.textContent); })[0];
+			if (b) { clearInterval(t); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('nf-pulse'); setTimeout(function () { b.classList.remove('nf-pulse'); }, 4500); }
+			else if (++tries > 40) clearInterval(t);
+		}, 250);
+	}
+
+	/* ---- мобильные жесты и быстрая работа ---- */
+	function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+	var mqPhone = window.matchMedia('(max-width: 899px)');
+
+	/* свайп влево/вправо — соседняя вкладка раздела (телефон) */
+	function initSwipe() {
+		var x0 = null, y0 = 0, t0 = 0;
+		function blocked(t) {
+			for (var n = t; n && n !== document.body; n = n.parentNode) {
+				if (n.nodeType !== 1) continue;
+				if (/^(INPUT|SELECT|TEXTAREA|CANVAS|SVG|svg)$/.test(n.tagName) || n.isContentEditable) return true;
+				if (n.matches && n.matches('.nf-pop, #nf-sheet, .modal, .cbi-dropdown, .nf-live-grid, #nf-tabbar')) return true;
+				if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
+			}
+			return false;
+		}
+		document.addEventListener('touchstart', function (ev) {
+			x0 = null;
+			if (prefs.swipe === false || !mqPhone.matches || ev.touches.length !== 1 || document.body.classList.contains('modal-overlay-active') || blocked(ev.target)) return;
+			x0 = ev.touches[0].clientX; y0 = ev.touches[0].clientY; t0 = Date.now();
+		}, { passive: true });
+		document.addEventListener('touchend', function (ev) {
+			if (x0 === null) return;
+			var t = ev.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+			if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - t0 > 600) return;
+			var uls = document.querySelectorAll('#tabmenu ul.tabs'); if (!uls.length) return;
+			var items = [].slice.call(uls[uls.length - 1].children), i = -1;
+			for (var k = 0; k < items.length; k++) if (/\bactive\b/.test(items[k].className)) i = k;
+			var to = items[i + (dx < 0 ? 1 : -1)], a = to && to.querySelector('a');
+			if (a && i >= 0) { buzz(8); location.href = a.href; }
+		});
+	}
+
+	/* потянуть вниз — обновить страницу (только у верхнего края и без открытых окон) */
+	function initPull() {
+		var ind = h('div', { id: 'nf-ptr', 'aria-hidden': 'true' }, [ h('span') ]);
+		document.body.appendChild(ind);
+		var y0 = null, pull = 0, busy = false, LIM = 84;
+		function blocked(t) { return !!(t.closest && t.closest('.nf-pop, #nf-sheet, .modal, input, select, textarea, .cbi-dropdown, .nf-tabscroll, .nf-live-grid, table')); }
+		document.addEventListener('touchstart', function (ev) {
+			y0 = null;
+			if (!mqPhone.matches || busy || window.scrollY > 0 || document.body.classList.contains('modal-overlay-active') || blocked(ev.target)) return;
+			y0 = ev.touches[0].clientY; pull = 0;
+		}, { passive: true });
+		document.addEventListener('touchmove', function (ev) {
+			if (y0 === null) return;
+			var d = ev.touches[0].clientY - y0;
+			if (d <= 0 || window.scrollY > 0) { pull = 0; ind.style.setProperty('--pull', 0); ind.classList.remove('on'); return; }
+			pull = Math.min(d * .5, LIM + 20);
+			ind.classList.add('on'); ind.classList.toggle('ready', pull >= LIM);
+			ind.style.setProperty('--pull', pull + 'px');
+		}, { passive: true });
+		document.addEventListener('touchend', function () {
+			if (y0 === null) return;
+			var go = pull >= LIM; y0 = null;
+			if (go) { busy = true; buzz(12); ind.classList.add('spin'); setTimeout(function () { location.reload(); }, 150); }
+			else { ind.classList.remove('on', 'ready'); ind.style.setProperty('--pull', 0); }
+		});
+	}
+
+	/* таблицы мониторинга: подписи столбцов в каждой ячейке, чтобы строки стали карточками */
+	function labelTables() {
+		Array.prototype.forEach.call(document.querySelectorAll('.nfm-table'), function (t) {
+			var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.replace(/\s*[↓↑]\s*$/, '').trim(); });
+			Array.prototype.forEach.call(t.querySelectorAll('tbody tr'), function (tr) {
+				Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i] && td.getAttribute('data-l') !== heads[i]) td.setAttribute('data-l', heads[i]); });
+			});
+		});
+	}
+	function initMobile() {
+		initPull(); initSwipe();
+		var raf = 0;
+		new MutationObserver(function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; labelTables(); }); })
+			.observe(document.body, { childList: true, subtree: true });
+		labelTables();
+		/* лёгкая вибрация на быстрых действиях обзора */
+		document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('.nf-qa')) buzz(10); }, true);
+	}
+

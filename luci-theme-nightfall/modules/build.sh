@@ -39,3 +39,17 @@ bundle htdocs/luci-static/resources/nightfall-overview.js 644 \
     overview/events.js.part \
     overview/quick-actions.js.part \
     overview/init.js.part
+
+bundle htdocs/luci-static/nightfall/nightfall.js 644 \
+    theme/preferences-sync.js.part \
+    theme/colors.js.part \
+    theme/login.js.part \
+    theme/mobile.js.part \
+    theme/hints-navigation.js.part \
+    theme/backgrounds-animation.js.part \
+    theme/appearance-weather.js.part \
+    theme/settings-panel.js.part \
+    theme/theme-editor.js.part \
+    theme/backup.js.part \
+    theme/updates.js.part \
+    theme/refresh-startup.js.part

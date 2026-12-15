@@ -1,0 +1,400 @@
+	function h(tag, attrs, kids) {
+		var el = document.createElement(tag);
+		Object.keys(attrs || {}).forEach(function (k) {
+			if (k === 'text') el.textContent = attrs[k];
+			else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]);
+			else el.setAttribute(k, attrs[k]);
+		});
+		(kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+		return el;
+	}
+
+	var refs = {};
+
+	function buildPanel() {
+		refs.mode = {};
+		refs.sw = [];
+
+		var seg = h('div', { 'class': 'nf-seg', role: 'group', 'aria-label': tr('Режим') }, [
+			[ 'auto', tr('Авто') ], [ 'light', tr('Светлая') ], [ 'dark', tr('Тёмная') ]
+		].map(function (m) {
+			return refs.mode[m[0]] = h('button', { type: 'button', text: m[1], onclick: function () { set('mode', m[0]); } });
+		}));
+
+		var grid = h('div', { 'class': 'nf-swatches' }, ACCENTS.map(function (a) {
+			var b = h('button', { type: 'button', 'class': 'nf-sw', title: tr(a[1]), 'aria-label': tr(a[1]), style: '--c:' + (a[2] || a[0]),
+				onclick: function () { set('accent', a[0]); } });
+			refs.sw.push([ a[0], b ]);
+			return b;
+		}));
+
+		refs.color = h('input', { type: 'color', 'class': 'nf-color', 'aria-label': tr('Свой цвет'),
+			oninput: function (ev) { set('accent', ev.target.value); } });
+
+		refs.bg = {};
+		refs.bgCatalog = h('div', { 'class': 'nf-bg-catalog' });
+		refs.bgSearch = h('input', { type: 'search', 'class': 'nf-bg-search', placeholder: tr('Поиск фона…'), 'aria-label': tr('Поиск фона'), oninput: function () { renderBgCatalog(); } });
+		function bgCard(key) {
+			var item = BGS.filter(function (b) { return b[0] === key; })[0];
+			if (!item) return null;
+			var card = h('div', { 'class': 'nf-bg-item' });
+			var original = null;
+			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', 'data-bg': key, text: tr(item[1]), 'aria-label': tr(item[1]),
+				onclick: function (ev) { ev.stopPropagation(); original = null; rememberBg(key); set('bg', key); },
+				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } },
+				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } }
+			});
+			var star = h('button', { type: 'button', 'class': 'nf-bg-star', text: bgLibrary.favorites.indexOf(key) >= 0 ? '★' : '☆',
+				'aria-label': bgLibrary.favorites.indexOf(key) >= 0 ? tr('Убрать из избранного') : tr('В избранное'),
+				'aria-pressed': String(bgLibrary.favorites.indexOf(key) >= 0), onclick: function (ev) {
+					ev.stopPropagation();
+					var i = bgLibrary.favorites.indexOf(key);
+					if (i >= 0) bgLibrary.favorites.splice(i, 1); else bgLibrary.favorites.unshift(key);
+					saveBgLibrary(); renderBgCatalog();
+				}
+			});
+			card.appendChild(choose); card.appendChild(star); return card;
+		}
+		function bgGroup(title, keys, open, id) {
+			var section = h('section', { 'class': 'nf-bg-group' });
+			var collapsible = !!id;
+			var headAttrs = { type: 'button', 'class': 'nf-bg-group-head' + (collapsible ? ' is-collapsible' : ' is-static'),
+				'aria-label': collapsible ? title + ', ' + keys.length + ', ' + (open ? tr('Свернуть') : tr('Развернуть')) : title + ', ' + keys.length,
+				onclick: function (ev) {
+					ev.stopPropagation();
+					if (!collapsible) return;
+					bgLibrary.category = bgLibrary.category === id ? '' : id;
+					saveBgLibrary(); renderBgCatalog();
+				}
+			};
+			if (collapsible) headAttrs['aria-expanded'] = String(open);
+			var head = h('button', headAttrs, [
+				h('span', { 'class': 'nf-bg-group-title', text: title }),
+				h('span', { 'class': 'nf-bg-group-meta' }, [
+					h('span', { 'class': 'nf-bg-group-count', text: String(keys.length) }),
+					collapsible ? h('span', { 'class': 'nf-bg-group-chevron', 'aria-hidden': 'true' }) : null
+				])
+			]);
+			section.appendChild(head);
+			if (open) section.appendChild(h('div', { 'class': 'nf-bg-grid' }, keys.map(bgCard).filter(Boolean)));
+			return section;
+		}
+		function renderBgCatalog() {
+			if (!refs.bgCatalog) return;
+			refs.bgCatalog.textContent = '';
+			var query = (refs.bgSearch.value || '').trim().toLocaleLowerCase();
+			if (query) {
+				var matches = BGS.filter(function (b) { return tr(b[1]).toLocaleLowerCase().indexOf(query) >= 0; });
+				refs.bgCatalog.appendChild(h('div', { 'class': 'nf-bg-caption', text: tr('Результаты поиска') + ' · ' + matches.length }));
+				refs.bgCatalog.appendChild(h('div', { 'class': 'nf-bg-grid' }, matches.map(function (b) { return bgCard(b[0]); })));
+				return;
+			}
+			if (bgLibrary.favorites.length) refs.bgCatalog.appendChild(bgGroup(tr('Избранное'), bgLibrary.favorites, true, ''));
+			if (bgLibrary.recent.length) refs.bgCatalog.appendChild(bgGroup(tr('Недавно использованные'), bgLibrary.recent, true, ''));
+			BG_CATEGORIES.forEach(function (c) {
+				refs.bgCatalog.appendChild(bgGroup(tr(c[1]), c[2], bgLibrary.category === c[0], c[0]));
+			});
+		}
+		refs.renderBgCatalog = renderBgCatalog;
+		renderBgCatalog();
+		refs.scale = h('input', { type: 'range', min: '40', max: '250', step: '10', 'aria-label': tr('Масштаб узора'),
+			oninput: function (ev) { set('bgScale', +ev.target.value); } });
+		refs.snowDensity = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Интенсивность снегопада'), oninput: function (ev) { set('snowDensity', +ev.target.value); } });
+		refs.snowWind = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Сила ветра'), oninput: function (ev) { set('snowWind', +ev.target.value); } });
+		refs.snowPile = h('input', { type: 'range', min: '10', max: '200', step: '5', 'aria-label': tr('Высота сугроба'), oninput: function (ev) { set('snowPile', +ev.target.value); } });
+		refs.snowInteraction = h('input', { type: 'checkbox', onchange: function (ev) { set('snowInteraction', ev.target.checked); } });
+		refs.snowSec = h('div', { 'class': 'nf-pop-sec nf-snow-settings', hidden: true }, [
+			h('div', { 'class': 'nf-pop-l', text: tr('Интерактивный снег') }),
+			h('div', { 'class': 'nf-pop-note', text: tr('Снег накапливается в сугроб. Проведите мышью или пальцем, чтобы расчистить дорожку.') }),
+			rng(tr('Интенсивность снегопада'), refs.snowDensity, '%'),
+			rng(tr('Сила ветра'), refs.snowWind, '%'),
+			rng(tr('Высота сугроба'), refs.snowPile, '%'),
+			h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Разрешить расчистку мышью и касанием') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.snowInteraction ]) ])
+		]);
+
+		function seg2(key, label, items, grid) {
+			var m = refs[key] = {};
+			var el = h('div', { 'class': 'nf-seg' + (grid ? ' nf-seg-grid' : ''), role: 'group', 'aria-label': label }, items.map(function (i) {
+				return m[i[0]] = h('button', { type: 'button', text: tr(i[1]), onclick: function () { set(key, i[0]); } });
+			}));
+			return [ h('div', { 'class': 'nf-pop-l', text: label }), el ];
+		}
+		function sw(key, label) {
+			var c = refs[key] = h('input', { type: 'checkbox', onchange: function (ev) { set(key, ev.target.checked); } });
+			return h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: label }), h('span', { 'class': 'cbi-checkbox' }, [ c ]) ]);
+		}
+		refs.preset = {};
+		var presets = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Стиль') }, PRESETS.map(function (pr) {
+			return refs.preset[pr[0]] = h('button', { type: 'button', text: tr(pr[1]), onclick: function () {
+				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0 }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
+			} });
+		}));
+		refs.schedule = h('input', { type: 'checkbox', onchange: function (ev) { set('schedule', ev.target.checked); } });
+		var tin = function (key) {
+			return refs[key] = h('input', { type: 'time', 'class': 'nf-time', 'aria-label': key === 'nightFrom' ? tr('Тёмная с') : tr('Светлая с'),
+				oninput: function (ev) { if (/^\d\d:\d\d$/.test(ev.target.value)) set(key, ev.target.value); } });
+		};
+		var sched = h('div', { 'class': 'nf-pop-sec' }, [
+			h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Тёмная по расписанию') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.schedule ]) ]),
+			h('div', { 'class': 'nf-pop-times', 'data-sched': '' }, [ h('span', { text: tr('Тёмная с') }), tin('nightFrom'), h('span', { text: tr('светлая с') }), tin('dayFrom') ])
+		]);
+		function rng(label, input, unit) {
+			input.setAttribute('data-unit', unit);
+			return h('label', { 'class': 'nf-rng' }, [ h('span', { 'class': 'nf-rng-t' }, [ h('span', { text: label }), h('output', { 'class': 'nf-rng-v' }) ]), input ]);
+		}
+		refs.gblur = h('input', { type: 'range', min: '0', max: '48', step: '2', 'aria-label': tr('Размытие стекла'), oninput: function (ev) { set('glassBlur', +ev.target.value); } });
+		refs.galpha = h('input', { type: 'range', min: '40', max: '160', step: '10', 'aria-label': tr('Плотность стекла'), oninput: function (ev) { set('glassAlpha', +ev.target.value); } });
+		refs.install = h('button', { type: 'button', 'class': 'nf-pop-reset', hidden: '', text: tr('Установить как приложение'), onclick: function () {
+			if (!installEvt) return; installEvt.prompt(); installEvt = null; refs.install.hidden = true;
+		} });
+		var look = [].concat(
+			seg2('density', tr('Плотность'), [ [ 'normal', tr('Обычная') ], [ 'compact', tr('Компактная') ] ]),
+			seg2('font', tr('Размер текста'), [ [ 'sm', tr('Мельче') ], [ 'md', tr('Обычный') ], [ 'lg', tr('Крупнее') ] ]),
+			seg2('fontFam', tr('Шрифт'), [ [ '', tr('Как у темы') ], [ 'system', tr('Системный') ], [ 'rounded', tr('Округлый') ], [ 'humanist', tr('Гуманист') ], [ 'serif', tr('С засечками') ], [ 'mono', tr('Моно') ] ], true),
+			seg2('icStyle', tr('Значки'), [ [ 'line', tr('Линейные') ], [ 'duo', tr('Градиент') ], [ 'big', tr('Крупные') ] ]),
+			seg2('radius', tr('Скругление углов'), [ [ 'sharp', tr('Острые') ], [ 'md', tr('Средние') ], [ 'round', tr('Круглые') ] ]),
+			seg2('glass', tr('Стекло и размытие'), [ [ 'on', tr('Включено') ], [ 'off', tr('Выключено') ] ]),
+			seg2('chart', tr('Графики'), [ [ 'area', tr('Заливка') ], [ 'line', tr('Линия') ], [ 'bars', tr('Столбики') ], [ 'step', tr('Ступени') ] ], true),
+			seg2('chartPal', tr('Цвета графиков'), [ [ 'accent', tr('Акцент') ], [ 'vivid', tr('Яркие') ], [ 'mono', tr('Моно') ], [ 'warm', tr('Тёплые') ], [ 'cool', tr('Холодные') ], [ 'sunset', tr('Закат') ], [ 'neon', tr('Неон') ], [ 'pastel', tr('Пастель') ], [ 'nord', tr('Nord') ], [ 'dracula', tr('Dracula') ] ], true),
+			[ sw('chartSmooth', tr('Сглаживать линии графиков')), sw('chartGrid', tr('Сетка на графиках')), sw('ovRing', tr('Кольца на плитках Обзора')), sw('chartThr', tr('Цвет линии по нагрузке (зелёный, жёлтый, красный)')), sw('chartShine', tr('Бегущий блик по линии')) ],
+			seg2('chartW', tr('Толщина линии'), [ [ '1', tr('Тонкая') ], [ '2', tr('Обычная') ], [ '3', tr('Толстая') ] ]),
+			seg2('glassTone', tr('Тон стекла'), [ [ 'auto', tr('Авто') ], [ 'light', tr('Светлое') ], [ 'dark', tr('Тёмное') ] ]),
+			[ rng(tr('Размытие'), refs.gblur, 'px'), rng(tr('Плотность стекла'), refs.galpha, '%') ]
+		);
+		/* что показывать в карточках на входе и своя картинка вместо логотипа */
+		var CELL_OPTS = [ [ 'net', tr('Интернет (пинг)') ], [ 'speed', tr('Скорость сейчас') ], [ 'test', tr('Последний замер') ], [ 'up', tr('Время работы') ], [ 'fw', tr('Прошивка') ], [ 'temp', tr('Температура') ], [ 'cpu', tr('Процессор') ], [ 'mem', tr('Память') ], [ 'clients', tr('Устройств в сети') ], [ 'none', tr('— пусто —') ] ];
+		function loginExtras() {
+			var arr = [ h('div', { 'class': 'nf-pop-l', text: tr('Карточки на входе') }) ];
+			refs.cells = [];
+			[ 0, 1, 2 ].forEach(function (i) {
+				var sel = h('select', { 'class': 'nf-sel', 'aria-label': tr('Карточка ') + (i + 1), onchange: function (ev) {
+					var c = (Array.isArray(prefs.loginCells) ? prefs.loginCells : [ 'net', 'up', 'fw' ]).slice(); while (c.length < 3) c.push('none');
+					c[i] = ev.target.value; set('loginCells', c);
+				} }, CELL_OPTS.map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
+				refs.cells.push(sel);
+				arr.push(h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Карточка ') + (i + 1) }), sel ]));
+			});
+			refs.logoNote = h('div', { 'class': 'nf-pop-note', text: '' });
+			var file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif', hidden: true, onchange: function (ev) {
+				var f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+				if (!f) return;
+				refs.logoNote.textContent = tr('Обрабатываю картинку…');
+				readLogo(f, function (d) {
+					if (!d) { refs.logoNote.textContent = tr('Не получилось прочитать картинку. Попробуйте PNG или JPG поменьше.'); return; }
+					try { window.localStorage.setItem(LOGOKEY, d); } catch (e) { /* private mode */ }
+					routerExec([ 'logo-set', d ]).then(function () { refs.logoNote.textContent = tr('Картинка сохранена и на роутере: она видна на входе в любом браузере.'); })
+						.catch(function (e) { refs.logoNote.textContent = tr('Картинка работает в этом браузере. На роутер не сохранена: ') + e.message; });
+					set('loginLogo', true);
+				});
+			} });
+			arr.push(h('div', { 'class': 'nf-pop-l', text: tr('Своя картинка на входе') }));
+			arr.push(h('div', { 'class': 'nf-logo-row' }, [
+				h('button', { type: 'button', 'class': 'cbi-button', text: tr('Выбрать картинку'), onclick: function () { file.click(); } }),
+				h('button', { type: 'button', 'class': 'cbi-button', text: tr('Убрать'), onclick: function () {
+					try { window.localStorage.removeItem(LOGOKEY); } catch (e) { /* ignore */ }
+					routerExec([ 'logo-set', 'off' ]).catch(function () { /* нечего удалять */ });
+					refs.logoNote.textContent = '';
+					set('loginLogo', false);
+				} }), file ]));
+			arr.push(refs.logoNote);
+			/* своё фото на фон входа (выбор «Своё фото» выше) */
+			refs.photoNote = h('div', { 'class': 'nf-pop-note', text: '' });
+			var pfile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onchange: function (ev) {
+				var f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+				if (!f) return;
+				refs.photoNote.textContent = tr('Обрабатываю фото…');
+				readPhoto(f, function (d) {
+					if (!d) { refs.photoNote.textContent = tr('Не получилось уменьшить фото. Попробуйте другое.'); return; }
+					try { window.localStorage.setItem(PHOTOKEY, d); } catch (e) { /* private mode */ }
+					routerExec([ 'bg-set', d ]).then(function () { refs.photoNote.textContent = tr('Фото сохранено и на роутере: оно видно на входе в любом браузере.'); })
+						.catch(function (e) { refs.photoNote.textContent = tr('Фото работает в этом браузере. На роутер не сохранено: ') + e.message; });
+					set('loginBg', 'photo');
+				});
+			} });
+			arr.push(h('div', { 'class': 'nf-pop-l', text: tr('Своё фото на фоне входа') }));
+			arr.push(h('div', { 'class': 'nf-logo-row' }, [
+				h('button', { type: 'button', 'class': 'cbi-button', text: tr('Выбрать фото'), onclick: function () { pfile.click(); } }),
+				h('button', { type: 'button', 'class': 'cbi-button', text: tr('Убрать'), onclick: function () {
+					try { window.localStorage.removeItem(PHOTOKEY); } catch (e) { /* ignore */ }
+					routerExec([ 'bg-set', 'off' ]).catch(function () { /* нечего удалять */ });
+					refs.photoNote.textContent = '';
+					if (prefs.loginBg === 'photo') set('loginBg', 'mica'); else applyPhoto();
+				} }), pfile ]));
+			arr.push(refs.photoNote);
+			return arr;
+		}
+		var more = h('div', { 'class': 'nf-pop-sec' }, [
+			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
+			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true)).concat(loginExtras()));
+		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
+		var ov = h('div', { 'class': 'nf-pop-sec' }, [
+			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
+			sw('ovLive', tr('Полоса «Сейчас»')), sw('ovBadges', tr('Цветные метки')),
+			sw('ovTop', tr('Топ клиентов')), sw('ovApps', tr('Трафик по приложениям')), sw('ovBlock', tr('Доступ в интернет')), sw('ovWifi', tr('Wi‑Fi сейчас')), sw('ovHealth', tr('Состояние роутера')), sw('ovEvents', tr('Лента событий')), sw('ovQuick', tr('Быстрые действия'))
+		]);
+		/* пороги цвета плиток и порядок плиток */
+		var thrBox = h('div', { 'class': 'nf-pop-sec' }), ordBox = h('div', { 'class': 'nf-pop-sec' });
+		function thrRow(key, label, lo, hi) {
+			var v = String(prefs[key] || DEFAULTS[key]).split(','), a, b;
+			function save() {
+				var m = parseFloat(a.value), r = parseFloat(b.value);
+				if (!isFinite(m) || !isFinite(r)) return;
+				m = Math.max(1, Math.min(m, r - 1)); r = Math.max(m + 1, Math.min(r, 150));
+				set(key, m + ',' + r);
+			}
+			a = h('input', { type: 'number', inputmode: 'decimal', min: lo, max: hi, value: v[0], 'aria-label': label + tr(': внимание'), onchange: save });
+			b = h('input', { type: 'number', inputmode: 'decimal', min: lo, max: hi, value: v[1], 'aria-label': label + tr(': перегрузка'), onchange: save });
+			return h('div', { 'class': 'nf-thr-row' }, [ h('span', { text: label }), h('label', {}, [ h('i', { 'class': 'nf-thr-d mid' }), a ]), h('label', {}, [ h('i', { 'class': 'nf-thr-d bad' }), b ]) ]);
+		}
+		function renderOv() {
+			thrBox.replaceChildren.apply(thrBox, [ h('div', { 'class': 'nf-pop-l', text: tr('Пороги цвета плиток') }),
+				thrRow('ovThrCpu', tr('Процессор, %'), 5, 100), thrRow('ovThrTemp', tr('Температура, °C'), 20, 120), thrRow('ovThrMem', tr('Память, %'), 5, 100),
+				h('div', { 'class': 'nf-pop-note', text: tr('Жёлтый — «внимание», красный — «перегрузка». Работает, когда включены цветные метки.') }),
+				h('div', { 'class': 'nf-pop-io' }, [ h('button', { type: 'button', text: tr('Сбросить пороги'), onclick: function (ev) { ev.stopPropagation(); set('ovThrCpu', DEFAULTS.ovThrCpu); set('ovThrTemp', DEFAULTS.ovThrTemp); set('ovThrMem', DEFAULTS.ovThrMem); renderOv(); } }) ]) ]);
+			var ord = String(prefs.ovOrder || DEFAULTS.ovOrder).split(',').filter(function (k) { return TILE_NAMES[k]; });
+			Object.keys(TILE_NAMES).forEach(function (k) { if (ord.indexOf(k) < 0) ord.push(k); });
+			function arrow(t, lbl, off, fn) { var o = { type: 'button', text: t, 'aria-label': lbl, onclick: function (ev) { ev.stopPropagation(); fn(); } }; if (off) o.disabled = 'disabled'; return h('button', o); }
+			function move(i, d) { var j = i + d; if (j < 0 || j >= ord.length) return; var t = ord[i]; ord[i] = ord[j]; ord[j] = t; set('ovOrder', ord.join(',')); renderOv(); }
+			var hid = String(prefs.ovHide == null ? DEFAULTS.ovHide : prefs.ovHide).split(',').filter(function (k) { return TILE_NAMES[k]; });
+			function toggle(k, on) { var l = hid.filter(function (x) { return x !== k; }); if (!on) l.push(k); set('ovHide', l.join(',')); renderOv(); }
+			var lay = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Раскладка «Сейчас»') }, LAYOUTS.map(function (l) {
+				return h('button', { type: 'button', text: tr(l[1]), 'aria-pressed': String(prefs.ovLay === l[0]), onclick: function (ev) { ev.stopPropagation(); applyLayout(l[0]); } });
+			}));
+			ordBox.replaceChildren.apply(ordBox, [ h('div', { 'class': 'nf-pop-l', text: tr('Раскладка «Сейчас» одной кнопкой') }), lay,
+				h('div', { 'class': 'nf-pop-note', text: tr('Меняет, какие плитки видны, их порядок, число столбцов и размер карточек. Дальше всё можно подправить вручную.') }),
+				h('div', { 'class': 'nf-pop-l', text: tr('Плитки «Сейчас»: показ и порядок') }) ].concat(ord.map(function (k, i) {
+				var on = hid.indexOf(k) < 0;
+				return h('div', { 'class': 'nf-ord-row' }, [ h('label', { 'class': 'nf-ord-vis' }, [ h('input', { type: 'checkbox', checked: on ? 'checked' : null, 'aria-label': tr('Показывать «%s»').format(tr(TILE_NAMES[k])), onchange: function (ev) { toggle(k, ev.target.checked); } }),
+						h('span', { text: tr(TILE_NAMES[k]) }) ]),
+					arrow('▲', tr('Выше'), i === 0, function () { move(i, -1); }), arrow('▼', tr('Ниже'), i === ord.length - 1, function () { move(i, 1); }) ]);
+			})).concat([ h('div', { 'class': 'nf-pop-io' }, [ h('button', { type: 'button', text: tr('По умолчанию'), onclick: function (ev) { ev.stopPropagation(); set('ovOrder', DEFAULTS.ovOrder); set('ovHide', DEFAULTS.ovHide); renderOv(); } }) ]) ]));
+		}
+		refs.renderOv = renderOv; renderOv();
+		var ovLay = h('div', { 'class': 'nf-pop-sec nf-desk' }, [ h('div', { 'class': 'nf-pop-l', text: tr('Раскладка карточек') }), sw('ovWide', tr('Один столбец (карточки на всю ширину)')) ]
+			.concat(seg2('ovCols', tr('Столбцов (без пустых мест)'), [ [ '0', tr('Авто') ], [ '1', '1' ], [ '2', '2' ], [ '3', '3' ] ], true))
+			.concat(seg2('ovSize', tr('Размер карточек'), [ [ 'sm', tr('Компактные') ], [ 'md', tr('Обычные') ], [ 'lg', tr('Крупные') ] ], true)));
+		var ui = h('div', { 'class': 'nf-pop-sec' }, [ h('div', { 'class': 'nf-pop-l', text: tr('Интерфейс') }) ].concat(desk(sw('navMini', tr('Свёрнутое меню (значки)'))), seg2('navOpenMode', tr('Раскрытие меню'), [ [ 'click', tr('По клику') ], [ 'hover', tr('По наведению') ] ], true), [ sw('constApp', tr('Анимация на фоне страниц')), sw('netBar', tr('Полоса состояния интернета')), sw('swipe', tr('Свайп между вкладками страницы')) ], desk(sw('hints', tr('Подсказки по терминам'))), [ refs.install,
+			h('div', { 'class': 'nf-pop-note', text: tr('Приложение: в Chrome и Edge установка работает по HTTPS, на iPhone — «Поделиться → На экран Домой».') })
+		]));
+
+		
+		refs.motion = h('input', { type: 'checkbox', onchange: function (ev) { set('motion', ev.target.checked); } });
+		refs.liteAuto = h('input', { type: 'checkbox', onchange: function (ev) { set('liteAuto', ev.target.checked); } });
+
+		var TABS = [ [ 'theme', tr('Тема') ], [ 'look', tr('Вид') ], [ 'login', tr('Вход') ], [ 'ov', tr('Обзор') ], [ 'more', tr('Ещё') ] ];
+		var tabbar = h('div', { 'class': 'nf-tabs', role: 'tablist' }, TABS.map(function (t) {
+			return h('button', { type: 'button', role: 'tab', 'data-t': t[0], text: t[1], onclick: function () { showTab(t[0]); } });
+		}));
+		function pane(id, kids) { return h('div', { 'class': 'nf-pane', 'data-pane': id, role: 'tabpanel' }, kids); }
+		refs.syncNote = h('div', { 'class': 'nf-pop-ionote nf-sync-note', role: 'status', text: syncMsg });
+		var tabNow = 'theme';
+		try { tabNow = window.sessionStorage.getItem('nightfall-tab') || 'theme'; } catch (e) { /* ignore */ }
+		function showTab(id) {
+			if (!TABS.some(function (t) { return t[0] === id; })) id = 'theme';
+			pop.setAttribute('data-tab', id);
+			Array.prototype.forEach.call(tabbar.children, function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-t') === id)); });
+			try { window.sessionStorage.setItem('nightfall-tab', id); } catch (e) { /* ignore */ }
+		}
+
+		pop = h('div', { 'class': 'nf-pop', role: 'dialog', 'aria-label': tr('Персонализация') }, [
+			h('div', { 'class': 'nf-pop-h' }, [ h('span', { text: tr('Персонализация') }), h('button', { type: 'button', 'class': 'nf-pop-x', 'aria-label': tr('Закрыть'), title: tr('Закрыть'), text: '×', onclick: function () { toggle(false); } }) ]),
+			tabbar,
+			pane('theme', [
+				h('div', { 'class': 'nf-pop-l', text: tr('Стиль') }), presets,
+				h('button', { type: 'button', 'class': 'nf-ed-open', text: tr('🎨 Редактор своей темы'), onclick: function () { openEditor(); } }),
+				h('div', { 'class': 'nf-pop-l', text: tr('Режим') }), seg, sched,
+				h('div', { 'class': 'nf-pop-l', text: tr('Цвет акцента') }), grid,
+				h('label', { 'class': 'nf-pop-c' }, [ h('span', { text: tr('Свой цвет') }), refs.color ])
+			]),
+			pane('look', [
+				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), refs.bgSearch, refs.bgCatalog,
+				rng(tr('Масштаб узора'), refs.scale, '%'), refs.snowSec,
+				refs.wxSec = h('div', { 'class': 'nf-pop-sec', hidden: true }, [
+					h('div', { 'class': 'nf-pop-l', text: tr('Погода для фона') }),
+					h('div', { 'class': 'nf-pop-note', text: tr('Фон меняется по погоде у вас: солнце, облака, дождь, снег, туман, гроза. Выберите город или введите координаты. Данные берутся в вашем браузере из бесплатных сервисов Open-Meteo и wttr.in, регистрация не нужна, роутер ничего не отправляет. Если оба закрыты у вашего провайдера, нужен VPN на устройстве.') }),
+					refs.wxCity = h('select', { 'class': 'nf-sel', 'aria-label': tr('Город'), onchange: function (ev) {
+						var c = WX_CITIES[+ev.target.value]; if (!c) return;
+						set('wxLat', c[1]); set('wxLon', c[2]); wxCode = ''; refreshPanel();
+						refs.wxNote.textContent = tr('Запрашиваю погоду…'); wxFetch().then(function (ok) { refs.wxNote.textContent = ok ? tr('Сейчас: ') + wxCode : tr('Не получилось: сервис погоды недоступен (в России может быть нужен VPN).'); });
+					} }, [ h('option', { value: '-1', text: tr('Выберите город…') }) ].concat(WX_CITIES.map(function (c, i) { return h('option', { value: String(i), text: tr(c[0]) }); }))),
+					h('div', { 'class': 'nf-wx-ll' }, [
+						h('label', {}, [ h('span', { text: tr('Широта') }), refs.wxLat = h('input', { type: 'text', inputmode: 'decimal', placeholder: '55.75', 'aria-label': tr('Широта'), onchange: function (ev) { set('wxLat', ev.target.value.replace(',', '.').trim()); wxCode = ''; skyUpdate(); } }) ]),
+						h('label', {}, [ h('span', { text: tr('Долгота') }), refs.wxLon = h('input', { type: 'text', inputmode: 'decimal', placeholder: '37.62', 'aria-label': tr('Долгота'), onchange: function (ev) { set('wxLon', ev.target.value.replace(',', '.').trim()); wxCode = ''; skyUpdate(); } }) ])
+					]),
+					h('div', { 'class': 'nf-pop-io' }, [
+						h('button', { type: 'button', text: tr('Моё место'), onclick: function () {
+							if (!navigator.geolocation) { refs.wxNote.textContent = tr('Браузер не умеет определять место. Выберите город.'); return; }
+							refs.wxNote.textContent = tr('Определяю…');
+							navigator.geolocation.getCurrentPosition(function (pos) {
+								set('wxLat', pos.coords.latitude.toFixed(2)); set('wxLon', pos.coords.longitude.toFixed(2)); wxCode = ''; refreshPanel();
+								wxFetch().then(function (ok) { refs.wxNote.textContent = ok ? tr('Готово: ') + wxCode : tr('Не удалось получить погоду.'); });
+							}, function () { refs.wxNote.textContent = tr('Нет доступа к месту (нужен HTTPS и разрешение). Выберите город.'); }, { timeout: 8000 });
+						} }),
+						h('button', { type: 'button', text: tr('Проверить'), onclick: function () { wxCode = ''; refs.wxNote.textContent = tr('Запрашиваю…'); wxFetch().then(function (ok) { refs.wxNote.textContent = ok ? tr('Сейчас: ') + wxCode : tr('Не получилось: сервис погоды недоступен (в России может быть нужен VPN).'); }); } })
+					]),
+					refs.wxNote = h('div', { 'class': 'nf-pop-ionote', role: 'status' })
+				]),
+				h('div', { 'class': 'nf-pop-sec' }, look),
+				h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Анимации') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.motion ]) ]),
+				h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Выключать анимации на слабых телефонах') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.liteAuto ]) ])
+			]),
+			pane('login', [ more ]),
+			pane('ov', [ ov, ovLay, ordBox, thrBox ]),
+			pane('more', [
+				ui,
+				h('div', { 'class': 'nf-pop-sec' }, [
+					h('div', { 'class': 'nf-pop-l', text: tr('Копия настроек') }),
+					h('div', { 'class': 'nf-pop-note', text: tr('Настройки автоматически сохраняются на роутере и подтягиваются в других браузерах после входа в LuCI.') }),
+					h('div', { 'class': 'nf-pop-io' }, [
+						h('button', { type: 'button', text: tr('На роутер'), onclick: function () { syncNote(tr('Отправляю…')); pushNow(true); } }),
+						h('button', { type: 'button', text: tr('С роутера'), onclick: function () { syncNote(tr('Загружаю…')); pull(true).then(function () { syncNote(tr('Настройки взяты с роутера.')); }); } })
+					]),
+					refs.syncNote,
+					h('div', { 'class': 'nf-pop-io' }, [
+						h('button', { type: 'button', text: tr('В файл'), onclick: exportPrefs }),
+						h('button', { type: 'button', text: tr('Из файла'), onclick: function () { refs.file.click(); } }),
+						refs.file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: function (ev) { importPrefs(ev.target.files && ev.target.files[0]); ev.target.value = ''; } })
+					]),
+					refs.ioNote = h('div', { 'class': 'nf-pop-ionote', role: 'status' })
+				]),
+				h('div', { 'class': 'nf-pop-sec nf-backup-sec' }, [
+					h('div', { 'class': 'nf-pop-l', text: tr('Резервная копия настроек роутера') }),
+					h('div', { 'class': 'nf-pop-note', text: tr('Создаёт архив настроек Nightfall на роутере и сразу скачивает его на устройство. Для восстановления выберите ранее сохранённый архив. Секреты Telegram и сетевые настройки OpenWrt в архив не входят.') }),
+					h('div', { 'class': 'nf-pop-io' }, [
+						h('button', { type: 'button', text: tr('Создать и скачать'), onclick: createAndDownloadBackup }),
+						h('button', { type: 'button', text: tr('Выбрать архив'), onclick: function () { refs.backupFile.click(); } }),
+						refs.backupFile = h('input', { type: 'file', accept: '.tar.gz,application/gzip,application/x-gzip', hidden: true, onchange: function (ev) { uploadAndPreviewBackup(ev.target.files && ev.target.files[0]); ev.target.value = ''; } })
+					]),
+					h('div', { 'class': 'nf-pop-io' }, [ refs.backupApply = h('button', { type: 'button', text: tr('Восстановить настройки'), hidden: true, onclick: applyUploadedBackup }) ]),
+					refs.backupNote = h('div', { 'class': 'nf-pop-ionote', role: 'status', 'aria-live': 'polite' })
+				]),
+				h('div', { 'class': 'nf-pop-sec nf-pop-about' }, [
+					h('div', { 'class': 'nf-pop-l', text: tr('О теме') }),
+					refs.ver = h('div', { 'class': 'nf-ver' }),
+					h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Проверять обновления раз в неделю') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.upd = h('input', { type: 'checkbox', onchange: function (ev) { set('updCheck', ev.target.checked); } }) ]) ]),
+					h('div', { 'class': 'nf-pop-io' }, [
+						h('button', { type: 'button', text: tr('Что нового'), onclick: showWhatsNew }),
+						h('button', { type: 'button', text: tr('Проверить'), onclick: function () { checkUpdate(true); } }),
+						h('a', { 'class': 'nf-pop-btn', href: 'https://github.com/' + REPO + '/releases', target: '_blank', rel: 'noopener', text: tr('Страница релизов') })
+					]),
+					refs.updNote = h('div', { 'class': 'nf-pop-ionote', role: 'status' })
+				]),
+				h('button', { type: 'button', 'class': 'nf-pop-reset', text: tr('Сбросить всё'), onclick: function () {
+					prefs = Object.assign({}, DEFAULTS); save(); applyAll(); refreshPanel();
+				} })
+			])
+		]);
+		showTab(tabNow);
+
+		pop.addEventListener('input', function (ev) { if (ev.target.type === 'range') paintRange(ev.target); });
+		document.body.appendChild(pop);
+		var IC = { [tr('Стиль')]: 'style', [tr('Режим')]: 'mode', [tr('Цвет акцента')]: 'color', [tr('Фон')]: 'bg', [tr('Погода для фона')]: 'wx', [tr('Копия настроек')]: 'sync', [tr('О теме')]: 'info',
+			[tr('Экран входа')]: 'login', [tr('Что показывать на «Обзоре»')]: 'ov', [tr('Раскладка карточек')]: 'ov', [tr('Порядок плиток «Сейчас»')]: 'ov', [tr('Пороги цвета плиток')]: 'ov', [tr('Интерфейс')]: 'ui', [tr('Карточки на входе')]: 'login', [tr('Поделиться темой')]: 'sync' };
+		[].forEach.call(pop.querySelectorAll('.nf-pop-l'), function (l) { var k = IC[l.textContent.trim()]; if (k) l.setAttribute('data-ic', k); });
+		refreshPanel();
+	}
+
+

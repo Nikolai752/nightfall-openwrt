@@ -1,0 +1,406 @@
+	/* ---------- версия темы и проверка обновлений ----------
+	 * Версия лежит в version.json рядом с темой (её пишет сборка релиза). Раз в неделю браузер (не роутер) спрашивает у GitHub,
+	 * какой релиз последний, и сравнивает номера. Ставить ничего не будет: только подсказка. Отключается в панели. */
+	var REPO = 'Nikolai752/nightfall-openwrt', UKEY = 'nightfall-upd-v', verInfo = null;
+	function versionParts(s) {
+		var m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i.exec(String(s || '').trim());
+		if (!m) return null;
+		return { core: [ +m[1] || 0, +m[2] || 0, +m[3] || 0 ], pre: m[4] ? m[4].split('.') : null };
+	}
+	function isNewer(a, b) {   /* b новее a? Стабильный релиз новее prerelease той же версии. */
+		var x = versionParts(a), y = versionParts(b);
+		if (!x || !y) return false;
+		for (var i = 0; i < 3; i++) if (x.core[i] !== y.core[i]) return y.core[i] > x.core[i];
+		if (!x.pre && y.pre) return false;
+		if (x.pre && !y.pre) return true;
+		if (!x.pre && !y.pre) return false;
+		for (var j = 0; j < Math.max(x.pre.length, y.pre.length); j++) {
+			if (j >= x.pre.length) return true;
+			if (j >= y.pre.length) return false;
+			var xi = x.pre[j], yi = y.pre[j], xn = /^\d+$/.test(xi), yn = /^\d+$/.test(yi);
+			if (xn && yn) { if (+xi !== +yi) return +yi > +xi; }
+			else if (xn !== yn) return xn;
+			else if (xi !== yi) return yi > xi;
+		}
+		return false;
+	}
+	function updCache() { try { return JSON.parse(window.localStorage.getItem(UKEY) || 'null'); } catch (e) { return null; } }
+	function updAvail() { var c = updCache(); return verInfo && c && c.tag && isNewer(verInfo.version, c.tag) ? c.tag : ''; }
+	function paintVer() {
+		var tag = updAvail();
+		if (refs.ver) refs.ver.textContent = verInfo ? 'Nightfall v' + verInfo.version + (verInfo.build ? tr(' · сборка ') + verInfo.build : '') : tr('Версия не определена (файл version.json не найден)');
+		if (refs.updNote && tag) { refs.updNote.textContent = tr('Доступна %s. ').format(fullTag(tag)); refs.updNote.classList.remove('bad'); refs.updNote.appendChild(h('a', { href: '#', text: tr('Обновить'), onclick: function (ev) { ev.preventDefault(); offerUpdate(true); } })); }
+		document.querySelectorAll('.nf-pers-main').forEach(function (b) { b.classList.toggle('nf-has-upd', !!tag); });
+	}
+	function loadVer() {
+		if (!window.fetch) return;
+		window.fetch(BASE + 'version.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+			verInfo = d && typeof d.version === 'string' ? d : null; paintVer(); checkWhatsNew(); loginCheck();
+		}).catch(function () { /* без версии просто не показываем */ });
+	}
+	/* Номер последнего релиза берём сначала из latest.json в репозитории (raw.githubusercontent.com, лимитов нет;
+	 * файл обновляет сборка релиза), а если не вышло — из API GitHub (у него лимит 60 запросов в час на адрес). */
+	function getLatestTag() {
+		function ok(t) { return typeof t === 'string' && /^v?\d+(\.\d+){0,2}$/.test(t) ? t : ''; }
+		return window.fetch('https://raw.githubusercontent.com/' + REPO + '/main/latest.json?' + Math.floor(Date.now() / 300000), { cache: 'no-store' })
+			.then(function (r) { if (!r.ok) throw new Error('raw'); return r.json(); })
+			.then(function (d) { var t = ok(d && d.version); if (!t) throw new Error('raw-tag'); return t; })
+			.catch(function () {
+				return window.fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+					.then(function (r) { if (!r.ok) throw new Error('api'); return r.json(); })
+					.then(function (d) { var t = ok(d && d.tag_name); if (!t) throw new Error('api-tag'); return t; });
+			});
+	}
+	function checkUpdate(manual, announce) {
+		if (!window.fetch) return;
+		if (manual && refs.updNote) { refs.updNote.textContent = tr('Проверяю…'); refs.updNote.classList.remove('bad'); }
+		getLatestTag().then(function (tag) {
+			try { window.localStorage.setItem(UKEY, JSON.stringify({ tag: tag, t: Date.now() })); } catch (e) { /* ignore */ }
+			paintVer(); if (announce) offerUpdate(false);
+			if (manual && refs.updNote && !updAvail()) { refs.updNote.textContent = tr('Установлена последняя версия (%s).').format(/^v/i.test(tag) ? tag : 'v' + tag); refs.updNote.classList.remove('bad'); }
+		}).catch(function () {
+			if (announce) offerUpdate(false);
+			if (manual && refs.updNote) { refs.updNote.textContent = tr('Не удалось проверить: GitHub не ответил или исчерпан лимит запросов. Попробуйте позже.'); refs.updNote.classList.add('bad'); }
+		});
+	}
+
+	/* Backend /usr/libexec/nightfall-update streams Russian progress/error
+	   texts; rebuild the known shapes through catalog templates at display
+	   time. Unknown texts pass through unchanged. Rollback composites embed
+	   the original error message, which is translated recursively. */
+	function trUpd(tx) {
+		if (typeof tx !== 'string') return tx;
+		var exact = {
+			'Запуск': 1, 'Скачиваю архив': 1, 'Скачиваю контрольную сумму': 1,
+			'Проверяю контрольную сумму': 1, 'Проверяю подпись': 1,
+			'Сохраняю копию текущих файлов': 1, 'Устанавливаю': 1,
+			'Архив повреждён.': 1, 'В архиве недопустимые пути.': 1,
+			'В архиве нет файла версии.': 1, 'В архиве нет файлов темы Nightfall.': 1,
+			'В архиве обнаружены недопустимые ссылки или специальные файлы.': 1,
+			'В архиве отсутствует корректный файл версии.': 1,
+			'Контрольная сумма не совпала, архив не установлен.': 1,
+			'Не найден curl. Установите его командой: apk add curl': 1,
+			'Не найден usign, подпись релиза проверить нечем.': 1,
+			'Не удалось проверить типы записей архива.': 1,
+			'Не удалось скачать архив. Проверьте подключение к интернету.': 1,
+			'Не удалось создать рабочую папку.': 1,
+			'Не удалось сохранить копию текущих файлов.': 1,
+			'Ошибка распаковки.': 1,
+			'Подпись релиза не подходит, архив не установлен.': 1,
+			'После установки версия не совпала с версией архива; прежние файлы возвращены.': 1,
+			'После установки не найдена версия темы.': 1,
+			'У релиза нет подписи, обновление остановлено.': 1,
+			'У релиза нет файла контрольной суммы, обновление остановлено.': 1
+		};
+		if (exact[tx]) return tr(tx);
+		var m;
+		if ((m = /^Установлено: (.+) -> (.+)$/.exec(tx))) return tr('Установлено: %s -> %s').format(m[1], m[2]);
+		if ((m = /^(.+?) Изменения отменены, прежние файлы восстановлены\.$/.exec(tx))) return trUpd(m[1]) + ' ' + tr('Изменения отменены, прежние файлы восстановлены.');
+		if ((m = /^(.+?) КРИТИЧЕСКАЯ ОШИБКА: автоматический откат НЕ выполнен полностью\. Требуется ручное восстановление из резервной копии\.$/.exec(tx))) return trUpd(m[1]) + ' ' + tr('КРИТИЧЕСКАЯ ОШИБКА: автоматический откат НЕ выполнен полностью. Требуется ручное восстановление из резервной копии.');
+		return tx;
+	}
+
+	/* ---------- обновление из интерфейса ----------
+	 * Окно «Доступна новая версия» -> роутер сам скачивает релиз и ставит его (/usr/libexec/nightfall-update,
+	 * проверка sha256, откат при ошибке) -> окно «Установлено» и выход из сессии (права обновляются при входе) ->
+	 * после входа окно «Что нового» из CHANGELOG.md. Для скачивания на роутере нужен curl (apk add curl). */
+	var SKIPKEY = 'nightfall-upd-skip', SEENKEY = 'nightfall-seen-ver', ACKKEY = 'nightfall-whatsnew-ack-v1', updModal = null, updBusy = false;
+	function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+	function lsSet(k, v) { try { if (v === null) window.localStorage.removeItem(k); else window.localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
+	function fullTag(t) { return /^v/i.test(t) ? t : 'v' + t; }
+	function updExec(arg) {
+		var env = sid();
+		if (!env || !window.fetch) return Promise.reject(new Error('nosession'));
+		return window.fetch(env.ubuspath || '/ubus/', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'call', params: [ env.sessionid, 'file', 'exec', { command: '/usr/libexec/nightfall-update', params: [ arg ] } ] }) })
+			.then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); })
+			.then(function (d) {
+				var res = d && d.result;
+				if (!res || res[0] !== 0 || !res[1]) throw new Error('denied');
+				try { return JSON.parse(res[1].stdout || ''); } catch (e) { throw new Error('parse'); }
+			});
+	}
+	document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && updModal && !updBusy && updModal.querySelector('.nf-upd-card')) closeUpd(); });
+	function closeUpd() { if (updModal) { updModal.remove(); updModal = null; } document.documentElement.classList.remove('nf-upd-open'); }
+	function openUpd(title, kids, wide) {
+		closeUpd();
+		var box = h('div', { 'class': 'nf-upd-box' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, (kids[0] && kids[0].classList && kids[0].classList.contains('nf-upd-hero') ? [] : [ h('h4', { text: title }) ]).concat(kids));
+		updModal = h('div', { 'class': 'nf-upd-modal' }, [ box ]);
+		document.body.appendChild(updModal);
+		document.documentElement.classList.add('nf-upd-open');
+		return box;
+	}
+	/* CHANGELOG.md: разделы «## v1.0.9 ...», внутри пункты «- ...» и подзаголовки «### ...» */
+	/* CHANGELOG.md is multilingual: every release has a Russian block, then blocks introduced
+	 * by "### English" / "### 中文" markers (optionally under their own "## v…" heading).
+	 * Keep only the block matching the LuCI interface language so the dialog stays short. */
+	function nfUiLang() {
+		var l = (document.documentElement.lang || '').toLowerCase();
+		if (l.indexOf('zh') === 0) return 'zh';
+		if (l.indexOf('ru') === 0) return 'ru';
+		return 'en';
+	}
+	function filterChangelogLang(md) {
+		var want = nfUiLang();
+		var pref = want === 'zh' ? [ 'zh', 'en', 'ru' ] : want === 'ru' ? [ 'ru', 'en', 'zh' ] : [ 'en', 'ru', 'zh' ];
+		var versions = [], curV = null, curLang = 'ru', curBlock = null;
+		function newBlock() {
+			curBlock = { lang: curLang, lines: [] };
+			if (curV) curV.blocks.push(curBlock);
+		}
+		String(md || '').split(/\r?\n/).forEach(function (ln) {
+			var m = /^##\s+v?(\d+(?:\.\d+){0,2})\b/.exec(ln);
+			if (m) {
+				if (!curV || curV.v !== m[1]) {
+					curV = { v: m[1], blocks: [] };
+					versions.push(curV);
+					curLang = 'ru';
+				}
+				newBlock();
+				curBlock.lines.push(ln);
+				return;
+			}
+			var h = /^###\s*(.+?)\s*$/.exec(ln);
+			if (h && curV) {
+				if (/中文|汉语|chinese/i.test(h[1])) curLang = 'zh';
+				else if (/english/i.test(h[1])) curLang = 'en';
+				newBlock();
+				return;
+			}
+			if (curBlock) curBlock.lines.push(ln);
+		});
+		var out = [];
+		versions.forEach(function (v) {
+			var byLang = {};
+			var heads = {};
+			v.blocks.forEach(function (b) {
+				if (!byLang[b.lang]) byLang[b.lang] = [];
+				for (var i = 0; i < b.lines.length; i++) {
+					byLang[b.lang].push(b.lines[i]);
+					if (!heads[b.lang] && /^##\s/.test(b.lines[i])) heads[b.lang] = b.lines[i];
+				}
+			});
+			var pick = null, pickHead = null;
+			for (var p = 0; p < pref.length && !pick; p++) if (byLang[pref[p]] && byLang[pref[p]].length) pick = byLang[pref[p]], pickHead = heads[pref[p]];
+			if (!pick) for (var k in byLang) if (!pick && byLang[k].length) pick = byLang[k], pickHead = heads[k];
+			if (!pickHead) for (var q = 0; q < pref.length && !pickHead; q++) pickHead = heads[pref[q]];
+			if (!pickHead) for (var h2 in heads) if (!pickHead && heads[h2]) pickHead = heads[h2];
+			if (pick) {
+				if (!pick.some(function (l) { return /^##\s/.test(l); }) && pickHead) out.push(pickHead);
+				out = out.concat(pick);
+			}
+		});
+		return out.join('\n');
+	}
+	function parseChangelog(md) {
+		var out = [], cur = null;
+		String(md || '').split(/\r?\n/).forEach(function (ln) {
+			var m = /^##\s+v?(\d+(?:\.\d+){0,2})\b\s*(.*)$/.exec(ln);
+			if (m) { cur = { v: m[1], t: m[2].replace(/^[\-–—·:\s]+/, ''), lines: [] }; out.push(cur); }
+			else if (cur && ln.trim()) cur.lines.push(ln.trim());
+		});
+		return out;
+	}
+	/* **жирный** и `код` из CHANGELOG.md */
+	function inlineMd(el, text) {
+		String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(function (part) {
+			if (!part) return;
+			if (/^\*\*[^*]+\*\*$/.test(part)) el.appendChild(h('b', { text: part.slice(2, -2) }));
+			else if (/^`[^`]+`$/.test(part)) el.appendChild(h('code', { text: part.slice(1, -1) }));
+			else el.appendChild(document.createTextNode(part));
+		});
+		return el;
+	}
+	/* тип пункта по первым словам: новое / исправлено / важно / улучшено */
+	function lineKind(t) {
+		var m = /^\[(Новое|Улучшено|Исправлено|Важно)\]\s*/i.exec(t), x;
+		if (m) return { 'новое': [ 'new', tr('Новое') ], 'улучшено': [ 'imp', tr('Улучшено') ], 'исправлено': [ 'fix', tr('Исправлено') ], 'важно': [ 'warn', tr('Важно') ] }[m[1].toLowerCase()];
+		x = t.replace(/^\*\*/, '');
+		if (/^(Нужно|Важно|После обновления|Обновите)/i.test(x)) return [ 'warn', tr('Важно') ];
+		if (/^(Исправ|Починил|Устранен)|больше не |не (дёргаются|обрывается|растягиваются|показывается)|пропал[аио]? |убран[аоы]? |без обрыва/i.test(x)) return [ 'fix', tr('Исправлено') ];
+		if (/^(Нов|Добавл|Появил|Теперь|Число|Выбор|Можно|Окно|Редактор|Проверка)/i.test(x) || /^\*\*/.test(t)) return [ 'new', tr('Новое') ];
+		return [ 'imp', tr('Улучшено') ];
+	}
+	function renderChanges(sections) {
+		var wrap = h('div', { 'class': 'nf-upd-log' });
+		sections.forEach(function (s) {
+			var head = h('div', { 'class': 'nf-cl-head' }, [ h('span', { 'class': 'nf-cl-v', text: 'v' + s.v }) ]);
+			if (s.t) head.appendChild(h('span', { 'class': 'nf-cl-t', text: s.t }));
+			var sec = h('section', { 'class': 'nf-cl' }, [ head ]);
+			s.lines.forEach(function (ln) {
+				if (/^[-*]\s+/.test(ln)) {
+					var txt = ln.replace(/^[-*]\s+/, ''), k = lineKind(txt); txt = txt.replace(/^\[(Новое|Улучшено|Исправлено|Важно)\]\s*/i, '');
+					sec.appendChild(h('div', { 'class': 'nf-cl-row' }, [ h('span', { 'class': 'nf-cl-b ' + k[0], text: k[1] }), inlineMd(h('span', { 'class': 'nf-cl-x' }), txt) ]));
+				} else sec.appendChild(h(/^###/.test(ln) ? 'h6' : 'p', { text: ln.replace(/^#+\s*/, '') }));
+			});
+			wrap.appendChild(sec);
+		});
+		return wrap;
+	}
+	/* карточка с «шапкой»: значок, заголовок, переход версий; по центру на компьютере, снизу на телефоне */
+	function openCard(title, sub, from, to, body, btns, extra) {
+		var chips = h('div', { 'class': 'nf-upd-vers' });
+		if (from) chips.appendChild(h('span', { 'class': 'nf-upd-chip old', text: fullTag(from) }));
+		if (from && to) chips.appendChild(h('span', { 'class': 'nf-upd-arrow', text: '→' }));
+		if (to) chips.appendChild(h('span', { 'class': 'nf-upd-chip new', text: fullTag(to) }));
+		var hero = h('div', { 'class': 'nf-upd-hero' }, [
+			h('img', { 'class': 'nf-upd-logo', src: BASE + 'logo.svg', alt: '', width: 48, height: 48 }),
+			h('div', { 'class': 'nf-upd-ht' }, [ h('h4', { text: title }), h('p', { text: sub || '' }), chips ])
+		]);
+		var box = openUpd(title, [ hero ].concat(body, [ h('div', { 'class': 'nf-upd-btns' }, btns) ]), true);
+		box.classList.add('nf-upd-card');
+		if (extra) box.parentNode.classList.add(extra);
+		var first = box.querySelector('.nf-upd-go'); if (first) try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+		return box;
+	}
+	function loadChangelog(url) {
+		return window.fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('nolog'); return r.text(); }).then(filterChangelogLang).then(parseChangelog);
+	}
+	function showWhatsNew() {
+		if (!verInfo || !window.fetch) return;
+		loadChangelog(BASE + 'CHANGELOG.md?' + Date.now()).then(function (all) {
+			var list = all.filter(function (s) { return !isNewer(verInfo.version, s.v); }).slice(0, 4);
+			if (!list.length) {
+				openCard(tr('Что нового'), tr('История изменений'), null, verInfo.version, [
+					h('p', { 'class': 'nf-upd-note', text: tr('Для установленной версии пока нет опубликованного раздела в CHANGELOG.md.') })
+				], [ h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Закрыть'), onclick: closeUpd }) ]);
+				return;
+			}
+			openCard(tr('Что нового'), tr('Панель обновлена'), list[list.length - 1].v, verInfo.version, [ renderChanges(list) ], [
+				h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Понятно'), onclick: function () {
+					lsSet(ACKKEY, verInfo.version); lsSet(SEENKEY, verInfo.version); closeUpd();
+				} })
+			]);
+		}).catch(function () {
+			openCard(tr('Что нового'), tr('Не удалось загрузить журнал'), null, verInfo.version, [
+				h('p', { 'class': 'nf-upd-note', text: tr('CHANGELOG.md временно недоступен. Попробуйте ещё раз позже.') })
+			], [ h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Закрыть'), onclick: closeUpd }) ]);
+		});
+	}
+	/* После обновления показываем CHANGELOG. Версия считается просмотренной
+	 * только после нажатия «Понятно», а не до сетевой загрузки файла.
+	 * Это позволяет повторить попытку, если CHANGELOG временно недоступен.
+	 */
+	function checkWhatsNew() {
+		if (!verInfo || document.body.classList.contains('nf-blank') || !window.fetch) return;
+		var seen = lsGet(SEENKEY), ack = lsGet(ACKKEY), cur = verInfo.version;
+		var legacy = !ack && !!seen;
+		/* Первый запуск новой установки — без окна. Для существующих установок
+		 * мигрируем старый маркер: прежний код мог отметить версию просмотренной
+		 * ещё до загрузки CHANGELOG и навсегда потерять уведомление.
+		 */
+		if (!ack && !seen) { lsSet(SEENKEY, cur); lsSet(ACKKEY, cur); return; }
+		if (ack && (ack === cur || !isNewer(ack, cur))) return;
+		loadChangelog(BASE + 'CHANGELOG.md?' + Date.now()).then(function (all) {
+			var list = legacy
+				? all.filter(function (s) { return !isNewer(cur, s.v); }).slice(0, 4)
+				: all.filter(function (s) { return isNewer(ack, s.v) && !isNewer(cur, s.v); }).slice(0, 4);
+			if (!list.length) {
+				/* Не подтверждаем просмотр: возможно, CHANGELOG ещё не опубликован вместе с релизом. */
+				return;
+			}
+			openCard(tr('Что нового'), tr('Панель обновлена'), legacy ? list[list.length - 1].v : ack, cur, [ renderChanges(list) ], [
+				h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Понятно'), onclick: function () {
+					lsSet(ACKKEY, cur); lsSet(SEENKEY, cur); closeUpd();
+				} })
+			]);
+		}).catch(function () { /* не отмечаем просмотренным: повторим после следующего входа */ });
+	}
+	function restartSession() {
+		var env = window.L && window.L.env;
+		lsSet(SKIPKEY, null);
+		window.location.href = ((env && env.scriptname) || '/cgi-bin/luci') + '/admin/logout';
+	}
+	function runUpdate(tag) {
+		if (updBusy) return;
+		updBusy = true;
+		var bar = h('i'), msg = h('p', { 'class': 'nf-upd-msg', text: tr('Запуск…') });
+		openUpd(tr('Обновление Nightfall'), [ h('div', { 'class': 'nf-upd-bar' }, [ bar ]), msg, h('p', { 'class': 'nf-upd-note', text: tr('Не закрывайте страницу и не выключайте роутер.') }) ]);
+		var errs = 0, t0 = Date.now(), lastPct = 0;
+		function finish(ok, text, canRestart) {
+			updBusy = false;
+			var btns = [];
+			if (canRestart) { lsSet(SEENKEY, verInfo ? verInfo.version : null); btns.push(h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Перезапустить сессию'), onclick: restartSession })); }
+			else btns.push(h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Закрыть'), onclick: closeUpd }));
+			openUpd(ok ? tr('Всё установилось') : tr('Обновление не выполнено'), [ h('p', { 'class': 'nf-upd-msg' + (ok ? '' : ' bad'), text: text }), h('div', { 'class': 'nf-upd-btns' }, btns) ]);
+			if (canRestart) window.setTimeout(function () { if (updModal) restartSession(); }, 4000);
+		}
+		function poll() {
+			updExec('status').then(function (s) {
+				errs = 0;
+				if (s.state === 'done') return finish(true, trUpd(s.msg || tr('Установлено.')) + tr(' Сейчас сессия перезапустится, войдите снова, чтобы применились все изменения.'), true);
+				if (s.state === 'error' || s.state === 'rolledback') return finish(false, trUpd(s.msg) || tr('Неизвестная ошибка.'), false);
+				if (s.state === 'idle' && Date.now() - t0 > 15000) return finish(false, tr('Обновление не запустилось.'), false);
+				lastPct = Math.max(lastPct, +s.pct || 0);
+				bar.style.width = lastPct + '%'; msg.textContent = trUpd(s.msg) || '…';
+				window.setTimeout(poll, 1500);
+			}).catch(function () {
+				/* во время перезагрузки rpcd ответа может не быть: если установка уже шла, считаем её завершённой */
+				errs++;
+				if (errs >= 4 && lastPct >= 65) return finish(true, tr('Обновление, судя по всему, установлено (роутер перезапустил службу). Войдите снова.'), true);
+				if (errs >= 8) return finish(false, tr('Нет ответа от роутера. Обновите страницу и проверьте версию.'), false);
+				window.setTimeout(poll, 2000);
+			});
+		}
+		lsSet(SEENKEY, verInfo ? verInfo.version : null);
+		updExec('start').then(function () { window.setTimeout(poll, 1200); }).catch(function (e) {
+			finish(false, e && e.message === 'denied' ? tr('Нет прав на запуск обновления. Выйдите и войдите снова, затем повторите; если не помогло, обновите вручную (install-update.sh).') : tr('Не удалось запустить обновление.'), false);
+		});
+	}
+	var SNZKEY = 'nightfall-upd-snooze', LOGKEY = 'nightfall-upd-login';
+	function offerUpdate(force) {
+		var tag = updAvail();
+		if (!tag || updBusy || document.body.classList.contains('nf-blank') || !sid()) return;
+		if (!force && (updModal || lsGet(SNZKEY) === sid().sessionid)) return;      /* «Отложить» действует до следующего входа */
+		var log = h('div', { 'class': 'nf-upd-more' }), loaded = false, moreBtn;
+		function toggleMore() {
+			var open = log.classList.toggle('open');
+			moreBtn.textContent = open ? tr('Скрыть') : tr('Что изменится');
+			box.classList.toggle('expanded', open);
+			if (open && !loaded) {
+				loaded = true;
+				log.appendChild(h('p', { 'class': 'nf-upd-note', text: tr('Загружаю список изменений…') }));
+				loadChangelog('https://raw.githubusercontent.com/' + REPO + '/main/CHANGELOG.md?' + Math.floor(Date.now() / 300000)).then(function (all) {
+					var list = all.filter(function (x) { return verInfo && isNewer(verInfo.version, x.v) && !isNewer(tag, x.v); }).slice(0, 4);
+					log.textContent = '';
+					log.appendChild(list.length ? renderChanges(list) : h('p', { 'class': 'nf-upd-note', text: tr('Список изменений для этой версии не найден.') }));
+				}).catch(function () { log.textContent = ''; log.appendChild(h('p', { 'class': 'nf-upd-note', text: tr('Не удалось загрузить список изменений (GitHub не ответил).') })); });
+			}
+		}
+		moreBtn = h('button', { type: 'button', text: tr('Что изменится'), onclick: toggleMore });
+		var box = openCard(tr('Доступно обновление'), 'Nightfall ' + fullTag(tag), verInfo && verInfo.version, tag, [
+			h('p', { 'class': 'nf-upd-msg', text: tr('Роутер сам скачает и установит обновление, проверит подпись и откатит при ошибке. После установки нужно войти в LuCI заново.') }),
+			log
+		], [
+			moreBtn,
+			h('button', { type: 'button', text: tr('Отложить'), onclick: function () { lsSet(SNZKEY, sid() ? sid().sessionid : '1'); closeUpd(); } }),
+			h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Обновить'), onclick: function () { runUpdate(tag); } })
+		], 'sheet');
+	}
+	/* проверка при каждом входе в LuCI и ещё раз через минуту после входа */
+	function loginCheck() {
+		var env = sid();
+		if (!env || document.body.classList.contains('nf-blank') || prefs.updCheck === false) return;
+		var st = null;
+		try { st = JSON.parse(lsGet(LOGKEY) || 'null'); } catch (e) { st = null; }
+		if (!st || st.sid !== env.sessionid) st = { sid: env.sessionid, t: Date.now(), a: 0, b: 0 };
+		function save() { lsSet(LOGKEY, JSON.stringify(st)); }
+		save();
+		if (!st.a) { st.a = 1; save(); checkUpdate(false, true); }
+		if (!st.b) {
+			window.setTimeout(function () {
+				var cur = null; try { cur = JSON.parse(lsGet(LOGKEY) || 'null'); } catch (e) { cur = null; }
+				if (!cur || cur.sid !== env.sessionid || cur.b) return;
+				cur.b = 1; lsSet(LOGKEY, JSON.stringify(cur));
+				checkUpdate(false, true);
+			}, Math.max(500, 60000 - (Date.now() - st.t)));
+		}
+	}
+
+	function paintRange(el) {
+		var lo = +el.min || 0, hi = +el.max || 100, p = hi > lo ? (el.value - lo) / (hi - lo) * 100 : 0;
+		el.style.setProperty('--p', p + '%');
+		var out = el.parentNode && el.parentNode.querySelector('.nf-rng-v');
+		if (out) out.textContent = el.value + (el.getAttribute('data-unit') === 'px' ? ' px' : '%');
+	}
+
