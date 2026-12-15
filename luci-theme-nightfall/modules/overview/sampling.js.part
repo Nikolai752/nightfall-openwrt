@@ -20,6 +20,7 @@
 			S.loss = fresh && last[8] != null && last[8] >= 0 ? last[8] : null;
 			S.online = fresh ? last[7] >= 0 : null;
 			if ((h.active || []).some(a => a[0] === 'wan')) S.online = false;
+			return fresh;
 		}).catch(() => { S.online = null; });
 	}
 
@@ -99,10 +100,14 @@
 	new MutationObserver(() => { Promise.all([ clients(), today() ]).then(render); }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-hide' ] });
 
 	let n = 0, timer = null;
-	function tick() {
-		if (document.hidden || window.getComputedStyle(strip).display === 'none') return;
+	function tick(initialHistoryFresh) {
+		if (idle(strip)) return;
 		sample().then(() => {
-			if (n++ % ALERTS_EVERY === 0) return Promise.all([ history(), clients(), today(), botline() ]).then(render);
+			if (n++ % ALERTS_EVERY !== 0) return;
+			/* Reuse the initial alerts only on this tick. Retry failed or stale reads. */
+			const jobs = [ clients(), today(), botline() ];
+			if (!initialHistoryFresh) jobs.push(history());
+			return Promise.all(jobs).then(render);
 		}).catch(() => {
 			/* stats script not available (no ACL or package missing): drop the strip */
 			if (!S.last) { strip.remove(); window.clearInterval(timer); }
@@ -113,8 +118,8 @@
 		el: strip,
 		resetBtn: R.reset,
 		start() {
-			Promise.all([ findWan(), seed() ]).then(() => history()).then(() => {
-				tick();
+			Promise.all([ findWan(), seed() ]).then(() => history()).then(fresh => {
+				tick(fresh);
 				timer = window.setInterval(tick, EVERY);
 			});
 		}

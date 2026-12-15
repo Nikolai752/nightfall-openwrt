@@ -5,7 +5,6 @@ function healthCard() {
 	const num = E('b', {}, '–'), head = E('strong', {}, tr('Собираю данные…')), chips = E('div', { class: 'nf-chips' });
 	const ring = E('div', { class: 'nf-ring' }, [ SVG('svg', { viewBox: '0 0 92 92' }, [ SVG('path', { class: 'bg', d: ARC }), fg ]), num ]);
 	const el = xcard('nf-health', tr('Состояние роутера'), E('div', { class: 'nf-health-b' }, [ ring, E('div', { class: 'nf-health-t' }, [ head, chips ]) ]));
-	let timer = null;
 
 	function render() {
 		const s = SHARED;
@@ -45,6 +44,6 @@ function healthCard() {
 		chips.replaceChildren(...f.slice(0, 6).map(x => E('span', { class: 'nf-chip ' + x[0] }, x[1])), ...(SHARED.mode ? [ modeChip(SHARED.mode) ] : []));
 	}
 
-	return { el, contains: n => el.contains(n), start() { render(); timer = window.setInterval(render, 3000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(render, 3000) };
 }
 

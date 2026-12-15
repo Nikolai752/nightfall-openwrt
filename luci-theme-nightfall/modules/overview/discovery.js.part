@@ -1,7 +1,6 @@
 /* ---------- плашка «Новое устройство в сети»: по событиям сборщика за последние сутки ---------- */
 function newDevBanner() {
 	const el = E('div', { class: 'nf-newdev', hidden: 'hidden' });
-	let timer = null;
 	const seenKey = 'nightfall-newdev-seen';
 	const seen = () => { try { return parseInt(localStorage.getItem(seenKey), 10) || 0; } catch (e) { return 0; } };
 	const mark = ts => { try { localStorage.setItem(seenKey, String(ts)); } catch (e) { /* ignore */ } };
@@ -28,7 +27,7 @@ function newDevBanner() {
 			el.hidden = false;
 		}).catch(() => {});
 	}
-	return { el, start() { load(); timer = window.setInterval(load, 30000); } };
+	return { el, start: cardStarter(load, 30000) };
 }
 
 /* ---------- top clients card ---------- */

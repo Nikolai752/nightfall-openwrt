@@ -1,7 +1,7 @@
 function wifiCard() {
 	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
 	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body);
-	let names = null, timer = null;
+	let names = null;
 	const BAND = { '2g': tr('2,4 ГГц'), '5g': tr('5 ГГц'), '6g': tr('6 ГГц'), '60g': tr('60 ГГц') };
 
 	const open = new Set();
@@ -80,6 +80,6 @@ function wifiCard() {
 		}).catch(() => {});
 	}
 
-	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 8000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 8000) };
 }
 

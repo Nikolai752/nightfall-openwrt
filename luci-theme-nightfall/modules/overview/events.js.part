@@ -39,7 +39,6 @@ function trEvent(tx) {
 function eventsCard() {
 	const body = E('div', { class: 'nf-ev-b' }, E('div', { class: 'nf-empty' }, tr('Читаю журнал…')));
 	const el = xcard('nf-events', tr('Лента событий'), body);
-	let timer = null;
 	const LV = { ok: 'ok', info: 'info', warn: 'warn', warning: 'warn', crit: 'bad', critical: 'bad', bad: 'bad', error: 'bad', err: 'bad' };
 	const two = v => String(v).padStart(2, '0');
 	function when(ts) {
@@ -68,6 +67,6 @@ function eventsCard() {
 		}).catch(() => {});
 	}
 
-	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 15000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 15000) };
 }
 

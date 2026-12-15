@@ -24,6 +24,7 @@ bundle() {
 
 bundle htdocs/luci-static/resources/nightfall-overview.js 644 \
     overview/charts-details.js.part \
+    overview/polling.js.part \
     overview/live-tiles.js.part \
     overview/sampling.js.part \
     overview/order-drag.js.part \

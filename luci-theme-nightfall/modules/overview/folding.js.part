@@ -36,5 +36,3 @@ function xcard(cls, title, body) {
 	return el;
 }
 
-function idle(el) { return document.hidden || window.getComputedStyle(el).display === 'none'; }
-

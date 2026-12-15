@@ -8,7 +8,7 @@ function blockCard() {
 	const body = E('div', { class: 'nf-blk-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
 	const head = E('div', { class: 'nf-blk-h', hidden: true });
 	const el = xcard('nf-block', tr('Доступ в интернет'), E('div', {}, [ head, body ]));
-	let timer = null, devs = null, busy = false, open = null, note = '', logOn = false, logRows = null;
+	let devs = null, busy = false, open = null, note = '', logOn = false, logRows = null;
 	let tab = 'all', qs = '', more = false, checking = false, checkedAt = 0, DEVID = null;
 	try { tab = localStorage.getItem('nightfall-blk-tab') || 'all'; } catch (e) { /* ignore */ }
 	L.require('nightfall-devid').then(m => { DEVID = m; if (devs) render(); }).catch(() => { /* пакет монитора без модуля: без значков */ });
@@ -140,7 +140,7 @@ function blockCard() {
 		run([ 'list' ]).then(r => { devs = r && r.ok ? r.devices : null; if (devs) checkedAt = Date.now(); checking = false; render(); }).catch(() => { devs = null; checking = false; render(); });
 	}
 
-	return { el, contains: n => el.contains(n), start() { load(true); timer = window.setInterval(load, 20000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 20000, () => load(true)) };
 }
 
 /* ---------- extra cards ---------- */

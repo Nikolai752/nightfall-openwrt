@@ -1,0 +1,13 @@
+/* Shared by overview cards and the access panel embedded in the monitor. */
+function idle(el) { return document.hidden || window.getComputedStyle(el).display === 'none'; }
+
+function cardStarter(refresh, interval, first = refresh) {
+	let started = false;
+	return function start() {
+		if (started) return;
+		started = true;
+		first();
+		window.setInterval(refresh, interval);
+	};
+}
+

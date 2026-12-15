@@ -60,7 +60,7 @@ function appsCard() {
 	const health = E('div', { class: 'nf-app-health', 'aria-live': 'polite' });
 	const body = E('div', { class: 'nf-apps-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
 	const el = xcard('nf-apps', tr('Трафик по приложениям'), E('div', {}, [ health, body ]));
-	let names = null, timer = null, data = null, serviceInfo = null, period = 'day', dev = '', busy = false, showOther = false;
+	let names = null, data = null, serviceInfo = null, period = 'day', dev = '', busy = false, showOther = false;
 
 	function commandInstance(instances, command) {
 		return Object.values(instances || {}).find(instance =>
@@ -246,6 +246,6 @@ function appsCard() {
 		}).catch(() => { data = null; serviceInfo = null; renderHealth(); render(); });
 	}
 
-	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 15000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 15000) };
 }
 

@@ -93,7 +93,7 @@ function topCard() {
 		click: ev => { ev.stopPropagation(); mode = k; try { localStorage.setItem('nightfall-top-mode', k); } catch (e) { /* ignore */ } modeBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === k)); render(last); } }, t));
 	const el = E('div', { class: 'cbi-section nf-top fade-in' }, [
 		E('div', { class: 'cbi-title nf-top-t' }, [ E('h3', {}, tr('Топ клиентов')), E('span', { class: 'nf-top-m', role: 'group', 'aria-label': tr('Период') }, modeBtns) ]), body ]);
-	let names = null, timer = null, DEVID = null, hrRows = null, hrAt = 0;
+	let names = null, DEVID = null, hrRows = null, hrAt = 0;
 	const live = {};            /* ключ устройства → последние замеры скорости (байт/с), для мини-графика «Сейчас» */
 	const rowsEl = new Map();   /* ключ → { el, parts }: строки живут между обновлениями */
 	L.require('nightfall-devid').then(m => { DEVID = m; if (last) render(last); }).catch(() => { /* пакет монитора без модуля: без значков */ });
@@ -204,7 +204,7 @@ function topCard() {
 	}
 
 	function load() {
-		if (document.hidden || window.getComputedStyle(el).display === 'none') return;
+		if (idle(el)) return;
 		const needHr = Date.now() - hrAt > 300000;
 		Promise.all([ fs.exec(HIST, [ 'devices' ]), names ? null : L.resolveDefault(callHints(), {}), needHr ? L.resolveDefault(fs.exec(HIST, [ 'devhr' ]), null) : null ]).then(r => {
 			if (r[1]) names = r[1];
@@ -215,6 +215,6 @@ function topCard() {
 		}).catch(() => render(null));
 	}
 
-	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 8000); } };
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 8000) };
 }
 
