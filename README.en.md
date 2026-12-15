@@ -2,6 +2,14 @@
 
 [Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md) | [Documentation](docs/README.md)
 
+<p align="center">
+  <img src="docs/media/nightfall-banner.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
+</p>
+
+<p align="center"><strong>A modern LuCI theme and a monitoring hub for your home router</strong></p>
+
+[**Download stable release**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**Installation**](#installation) · [**Documentation**](docs/README.md) · [**Changelog**](CHANGELOG.md) · [**Report an issue**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
+
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Views](https://gitviews.com/repo/Nikolai752/nightfall-openwrt.svg?style=flat-square&label=views&label-color=%23555&color=%2310B981)](https://github.com/Nikolai752/nightfall-openwrt)
@@ -14,13 +22,28 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
+## Nightfall at a glance
+
+| Feature | What Nightfall offers |
+| --- | --- |
+| **🎨 Design** | Light and dark modes, live backgrounds, LuCI personalization. |
+| **📊 Resource Monitor** | CPU, RAM, temperature, history and network health. |
+| **🌐 Application traffic** | Per-device statistics, VPN / Direct, DNS Observer. Classification has limitations. |
+| **🤖 Telegram** | Alerts, reports, router status and device management. |
+| **📱 Mobile experience** | Responsive pages, quick actions and settings. |
+| **🛠 Diagnostics** | Network checks, event log and internet access controls. |
+
+Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage are available. The UI supports Russian and Simplified Chinese; English UI localization is not yet complete.
+
+[Device compatibility and test reports](docs/compatibility/README.md) · [Media kit and screenshots](docs/media/README.md) · [Contributing](CONTRIBUTING.md)
+
 ## Screenshots
 
 > **Demo screenshots.** The three large images at the top and the phone on the left of the bottom row were taken on a demo page with made-up data (devices, traffic and numbers are not real) to show how the theme looks. "Resource Monitor", "Overview" and the two phones on the right are from a real router.
 
-![Light theme, "Mesh" background (demo screenshot)](docs/demo/desktop-light.png)
-
 ![Dark theme, "Aurora" background (demo screenshot)](docs/demo/desktop-dark.png)
+
+![Light theme, "Mesh" background (demo screenshot)](docs/demo/desktop-light.png)
 
 ![Built-in Nord theme and the personalisation menu (demo screenshot)](docs/demo/desktop-nord.png)
 
@@ -159,6 +182,8 @@ The monitor can message you in Telegram when the internet goes down or comes bac
 Requires **curl** (`apk add curl`). If `api.telegram.org` is blocked, set a "Telegram proxy" (for example `socks5h://127.0.0.1:1080`) or a "VPN interface" (for example `wg0`) and Telegram requests will go through it. Known devices are kept in `/etc/nightfall-known.list`; phones using a random Wi-Fi address may look new. The bot token is stored in `/etc/nightfall-monitor.conf` (mode 600) and is never shown in the interface.
 
 ## Support the project
+
+If Nightfall is useful to you, consider leaving a ⭐ on GitHub to help other OpenWrt users discover it.
 
 If you find the theme useful, you can buy the author a cup of tea. It is voluntary and changes nothing.
 
