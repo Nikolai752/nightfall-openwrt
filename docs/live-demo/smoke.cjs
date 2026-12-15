@@ -56,6 +56,7 @@ const server=http.createServer((req,res)=>{
       await page.locator('#theme').selectOption('light');
       assert.equal(await page.locator('html').getAttribute('data-darkmode'),'false');
       await page.locator('#theme').selectOption('nord');
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--nf-bg').trim()),'#2e3440');
       await page.locator('#background').selectOption('grid');
       assert.equal(await page.locator('html').getAttribute('data-demo-bg'),'grid');
       await page.locator('#reset').click();
