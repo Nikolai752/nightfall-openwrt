@@ -6,7 +6,7 @@ function newDevBanner() {
 	const mark = ts => { try { localStorage.setItem(seenKey, String(ts)); } catch (e) { /* ignore */ } };
 	function load() {
 		if (document.hidden) return;
-		fs.exec(HIST, [ 'series', 'fine' ]).then(res => {
+		fineHistory().then(res => {
 			let h = null;
 			try { h = JSON.parse(res.stdout); } catch (e) { /* no collector */ }
 			const now = Date.now() / 1000, last = seen();

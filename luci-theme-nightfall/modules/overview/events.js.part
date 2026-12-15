@@ -49,7 +49,7 @@ function eventsCard() {
 
 	function load() {
 		if (idle(el)) return;
-		fs.exec(HIST, [ 'series', 'fine' ]).then(res => {
+		fineHistory().then(res => {
 			let h = null;
 			try { h = JSON.parse(res.stdout); } catch (e) { /* no collector */ }
 			if (!h || !Array.isArray(h.events)) {

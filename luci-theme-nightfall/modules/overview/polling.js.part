@@ -11,3 +11,12 @@ function cardStarter(refresh, interval, first = refresh) {
 	};
 }
 
+/* Share only concurrent reads. A later refresh always requests new data. */
+let finePending = null;
+function fineHistory() {
+	if (!finePending) {
+		finePending = fs.exec(HIST, [ 'series', 'fine' ]).finally(() => { finePending = null; });
+	}
+	return finePending;
+}
+

@@ -25,7 +25,7 @@
 	}
 
 	function seed() {
-		return fs.exec(HIST, [ 'series', 'fine' ]).then(res => {
+		return fineHistory().then(res => {
 			let h = null;
 			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
 			if (!h || !h.rows) return;
@@ -99,10 +99,11 @@
 	/* плитку включили в настройках или сменили раскладку: данные для неё подгружаем сразу, а не через цикл опроса */
 	new MutationObserver(() => { Promise.all([ clients(), today() ]).then(render); }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-hide' ] });
 
-	let n = 0, timer = null;
+	let n = 0, timer = null, sampling = false;
 	function tick(initialHistoryFresh) {
-		if (idle(strip)) return;
-		sample().then(() => {
+		if (sampling || idle(strip)) return;
+		sampling = true;
+		return sample().finally(() => { sampling = false; }).then(() => {
 			if (n++ % ALERTS_EVERY !== 0) return;
 			/* Reuse the initial alerts only on this tick. Retry failed or stale reads. */
 			const jobs = [ clients(), today(), botline() ];

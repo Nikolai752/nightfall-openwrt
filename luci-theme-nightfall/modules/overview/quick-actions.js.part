@@ -29,13 +29,29 @@ function quickCard() {
 		return b;
 	}
 
-	function waitBack() {
-		let was = false;
-		const t = window.setInterval(() => {
-			fetch(window.location.pathname, { cache: 'no-store' }).then(r => {
-				if (r.ok && was) { window.clearInterval(t); window.location.reload(); }
-			}).catch(() => { was = true; });
-		}, 3000);
+	async function waitBack() {
+		const deadline = Date.now() + 180000;
+		let offline = false;
+		while (Date.now() < deadline) {
+			await new Promise(resolve => window.setTimeout(resolve, 3000));
+			const remaining = deadline - Date.now();
+			if (remaining <= 0) break;
+			const controller = new AbortController();
+			const timeout = window.setTimeout(() => controller.abort(), Math.min(5000, remaining));
+			try {
+				const response = await fetch(window.location.pathname, { cache: 'no-store', signal: controller.signal });
+				if (response.ok && offline) {
+					window.location.reload();
+					return;
+				}
+				if (!response.ok) offline = true;
+			} catch (e) {
+				offline = true;
+			} finally {
+				window.clearTimeout(timeout);
+			}
+		}
+		note.textContent = tr('Не удалось подтвердить перезагрузку. Обновите страницу вручную.');
 	}
 
 	const wifi = action(tr('Перезапустить Wi‑Fi'), tr('Нажмите ещё раз'), () => {
