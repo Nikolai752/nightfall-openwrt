@@ -6,7 +6,7 @@ fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
 M=luci-app-nightfall-monitor/htdocs/luci-static
-FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/seasons/aurora.js $T/nightfall/seasons/fogmount.js $T/nightfall/seasons/rain.js $T/nightfall/seasons/underwater.js $T/nightfall/seasons/stars.js $T/nightfall/seasons/sunset-ocean.js $T/nightfall/seasons/worlds.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js $M/resources/view/nightfall/monitor.js"
+FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/seasons/aurora.js $T/nightfall/seasons/fogmount.js $T/nightfall/seasons/rain.js $T/nightfall/seasons/underwater.js $T/nightfall/seasons/stars.js $T/nightfall/seasons/sunset-ocean.js $T/nightfall/seasons/worlds.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js"
 
 prev=${1:-$(git tag --sort=-v:refname 2>/dev/null | head -1)}
 echo "== Размеры (сравнение с ${prev:-—}) =="
@@ -19,6 +19,27 @@ for f in $FILES; do
   # усадка более чем на 10% — подозрение на усечение
   if [ "$old" -gt 0 ] && [ $((now * 100 / old)) -lt 90 ]; then err "$f уменьшился более чем на 10%"; fi
 done
+
+# Check the view and its modules together across releases.
+monitor="$M/resources/view/nightfall/monitor.js"
+monitor_now=0
+for f in "$monitor" "$M"/resources/nightfall-monitor-*.js; do
+  [ -s "$f" ] || { err "нет файла $f"; continue; }
+  monitor_now=$((monitor_now + $(wc -c < "$f")))
+done
+for name in $(sed -n "s/^'require \(nightfall-monitor-[a-z-]*\) as .*/\1/p" "$monitor"); do
+  [ -s "$M/resources/$name.js" ] || err "нет модуля $name"
+done
+monitor_old=0
+if [ -n "$prev" ]; then
+  for f in $(git ls-tree -r --name-only "$prev" -- "$M/resources/" | grep -E "/(view/nightfall/monitor|nightfall-monitor-[^/]+)\.js$"); do
+    monitor_old=$((monitor_old + $(git cat-file -s "$prev:$f")))
+  done
+fi
+echo "Monitor JS: $monitor_now (previous: $monitor_old)"
+if [ "$monitor_old" -gt 0 ] && [ $((monitor_now * 100 / monitor_old)) -lt 90 ]; then
+  err "суммарный JS монитора уменьшился более чем на 10%"
+fi
 
 # Background CSS is split across cascade.css and backgrounds/*.css.
 # Compare the combined size with the previous monolithic cascade.css to
