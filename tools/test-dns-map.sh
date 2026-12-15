@@ -139,8 +139,6 @@ awk -v now="$NOW" 'BEGIN {
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/full" "$NOW" < /dev/null
 [ "$(wc -l < "$TMP/full")" -eq 20000 ]
 [ "$(head -1 "$TMP/full")" = "203.0.113.99|YouTube|$NOW|www.youtube.com" ]
-echo "DNS application map tests: all passed."
-
 # Steer snapshot uses the same catalog, exact TTL, and no previous snapshot retention.
 printf '%s\n' "203.0.113.90|www.youtube.com|$((NOW+30))" \
   "203.0.113.90|mail.google.com|$((NOW+30))" \
@@ -151,4 +149,5 @@ sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.lis
 grep -Fqx "203.0.113.90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
 grep -Fqx "2001:db8::90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
 [ "$(grep -c '^203\.0\.113\.90|' "$TMP/steer.apps")" -eq 2 ]
-! grep -Eq '^203\.0\.113\.(91|99)\|' "$TMP/steer.apps"
+if grep -Eq '^203\.0\.113\.(91|99)\|' "$TMP/steer.apps"; then exit 1; fi
+echo "DNS application map tests: all passed."

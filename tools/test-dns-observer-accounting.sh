@@ -71,6 +71,18 @@ BEGIN {
   check("203.0.113.70", "192.168.1.110", "YouTube")
   check("203.0.113.71", "192.168.1.110", "Прочее · Общий IP (CDN)")
   check("2001:db8:0:0:0:0:0:70", "192.168.1.110", "Telegram")
+  mapadd("203.0.113.73", "OpenAI", "", "steer")
+  mapadd("203.0.113.73", "OpenAI", "", "steer")
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "OpenAI", 1)
+  delete sam["203.0.113.73"]
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "OpenAI", 0)
+  mapadd("203.0.113.73", "Telegram", "192.168.1.110")
+  mapfinish()
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "Telegram", 0)
+  if ("early-steer" in provisional) failed++
+  npf=1; pf[1]="203.0.113.70"; pfa[1]="Prefix"
+  check("203.0.113.70", "192.168.1.110", "Prefix")
+  npf=0
 
   check("74.125.100.241", "192.168.1.191", "YouTube")
   check("74.125.100.241", "192.168.1.180", "Google")

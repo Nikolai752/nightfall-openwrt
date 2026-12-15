@@ -211,10 +211,16 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			k = a[1]; gap[k] = 1; seen[k] = a[5]+0; prev_id[k] = a[6]
 			po[k] = a[2]+0; pr[k] = a[3]+0; pc[k] = a[4]
 			if (apps == 1 && parts[2] != "") flowapp[k] = parts[2]
+			if (apps == 1 && parts[3] == "steer") provisional[k] = 1
 		}
 		close(recent)
 		if (apps == 1 && first == 0) {
-			while ((getline l < flowstatef) > 0) { n = split(l, a, "\t"); if (n >= 2 && a[1] != "") flowapp[a[1]] = a[2] }
+			while ((getline l < flowstatef) > 0) {
+				n = split(l, a, "\t")
+				if (n < 2 || a[1] == "") continue
+				flowapp[a[1]] = a[2]
+				if (a[3] == "steer") provisional[a[1]] = 1
+			}
 			close(flowstatef)
 		}
 		while ((getline l < routef) > 0) { split(l, a, " "); if ((a[1] == "4" || a[1] == "6") && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/) { nr++; rf[nr] = a[1]; rv[nr] = a[2] + 0; rm[nr] = a[3] + 0; rc[nr] = a[4] } }
@@ -335,6 +341,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
 	function appof(ip, client, key, i, raw) {
+		from_steer = 0
 		raw = ip
 		ip = normip(ip)
 		if (ip == "") return "Прочее · Нет DNS-имени"
@@ -342,8 +349,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
-		if (ip in sam_conflict) return "Прочее · Общий IP (CDN)"
-		if (ip in sam) return sam[ip]
+		if (ip in sam) {
+			from_steer = 1
+			return (ip in sam_conflict ? "Прочее · Общий IP (CDN)" : sam[ip])
+		}
 		# No recent DNS answer was observed for this destination. This does not prove
 		# DoH/DoT: it can also be direct-IP traffic, external DNS, cache/TTL expiry or missing logs.
 		return "Прочее · Нет DNS-имени"
@@ -373,7 +382,14 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		current = appof(ip, client)
 		# Keep the DNS-derived label for this conntrack flow after its DNS TTL expires.
 		# A flow first seen without DNS can still be upgraded when a later answer appears.
-		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени") flowapp[flow] = current
+		# A global Steer guess must not lock out late client-specific evidence.
+		# Preserve it across expiry, but never transfer it to a reused tuple.
+		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени" ||
+		    ((flow in provisional) && !from_steer && current != "Прочее · Нет DNS-имени")) {
+			flowapp[flow] = current
+			if (from_steer) provisional[flow] = 1
+			else delete provisional[flow]
+		}
 		return flowapp[flow]
 	}
 	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
@@ -386,7 +402,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		app = ""
 		if (apps == 1) {
 			app = appforflow(key, tolower(dst), src, fresh)
-			printf "%s\t%s\n", key, app > flownewf
+			printf "%s\t%s%s\n", key, app, (key in provisional ? "\tsteer" : "") > flownewf
 		}
 		if (first) return
 		if (key in po) { do_ = ob - po[key]; dr_ = rb - pr[key]; if (do_ < 0) do_ = ob; if (dr_ < 0) dr_ = rb }
@@ -411,7 +427,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A completely empty table is an explicit retirement of all flows.
 		if (NR > 0) for (k in po) {
 			if ((k in so) || seen[k] > ts || ts-seen[k] > 120) continue
-			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : "") > pending
+			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : ""), (k in provisional ? "\tsteer" : "") > pending
 		}
 		print ts > ratef
 		for (ip in cd) {

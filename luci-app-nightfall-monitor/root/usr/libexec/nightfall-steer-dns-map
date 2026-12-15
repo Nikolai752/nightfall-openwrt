@@ -22,9 +22,9 @@ while :; do
     [ "$page" -le 32 ] || exit 1
     # Limit file size before parsing, as well as requested page size.
     if [ -z "$cursor" ]; then
-        (ulimit -f 256; "$STEER" dns-map --limit 64) > "$work/page" || exit 1
+        (ulimit -f 256 && exec timeout -s KILL 3 "$STEER" dns-map --limit 64) > "$work/page" || exit 1
     else
-        (ulimit -f 256; "$STEER" dns-map --limit 64 --cursor "$cursor") > "$work/page" || exit 1
+        (ulimit -f 256 && exec timeout -s KILL 3 "$STEER" dns-map --limit 64 --cursor "$cursor") > "$work/page" || exit 1
     fi
     # jshn json_load can mask a failed parser exit (eval of empty output).
     # Reset first so a malformed later page cannot reuse previous fields.
@@ -66,7 +66,7 @@ while :; do
         [ "${#name}" -le 254 ] || exit 1
         case "$family:$ip" in
             4:*) case "$ip" in ''|*[!0-9.]*) exit 1 ;; esac ;;
-            6:*) case "$ip" in ''|*[!0-9a-fA-F:.]*) exit 1 ;; esac ;;
+            6:*:*) case "$ip" in *[!0-9a-fA-F:.]*) exit 1 ;; esac ;;
             *) exit 1 ;;
         esac
         [ "${#ip}" -le 45 ] || exit 1
@@ -80,9 +80,11 @@ while :; do
     json_select .. || exit 1
     json_get_type typ next
     case "$typ" in
-        null) break ;;
+        null) json_init; break ;;
         string)
             json_get_var cursor next
+            # Drop jshn's exported page variables before spawning other processes.
+            json_init
             [ -n "$cursor" ] && [ "${#cursor}" -le 1024 ] || exit 1
             # Treat cursor as an opaque argument; reject control characters.
             case "$cursor" in *[![:graph:]]*) exit 1 ;; esac
