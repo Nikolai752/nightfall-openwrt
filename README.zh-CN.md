@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="下载 Nightfall" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="#截图"><img alt="截图" src="https://img.shields.io/badge/%E6%88%AA%E5%9B%BE-475569?style=for-the-badge&logo=openwrt&logoColor=white"></a>
-  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="支持作者 — CloudTips" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-b45309?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="支持作者 — CloudTips" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-b45309?style=for-the-badge"></a>
 </p>
 
 <p align="center">Nightfall 是免费开源项目。如果它对您有帮助，欢迎通过 CloudTips 支持我的工作，或在 GitHub 上为项目点星。<br><a href="#支持项目">支持项目</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">GitHub 点星</a></p>
