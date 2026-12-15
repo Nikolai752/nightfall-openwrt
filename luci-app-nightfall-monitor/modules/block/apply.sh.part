@@ -26,9 +26,9 @@ apply() {
 	# Commit applied state only after the network transaction succeeds.
 	: > "$DIR/block.pending" || return 1
 	printf '%s' "$new" > "$STATE.tmp.$$" || return 1
-	install_rules || return 1
 	previous="$DIR/block.previous.$$"
 	if [ -f "$STATE" ]; then cp "$STATE" "$previous" || return 1; fi
+	install_rules || return 1
 	mv "$STATE.tmp.$$" "$STATE" || return 1
 	rm -f "$DIR/block.pending" || return 1
 	# журнал: фиксируем только изменения (после перезагрузки состояние неизвестно, тогда просто запоминаем)
