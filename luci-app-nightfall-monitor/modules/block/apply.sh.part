@@ -1,4 +1,16 @@
 
+install_rules() {
+	if [ -z "$macs" ]; then
+		$NFT delete table inet nightfall 2>/dev/null && return 0
+		# A missing table is already clear. A failed query is not proof of absence.
+		tables=$($NFT list tables 2>/dev/null) || return 1
+		if printf '%s\n' "$tables" | grep -Eq '^table inet nightfall[[:space:]]*$'; then return 1; fi
+		return 0
+	fi
+	# одна транзакция: таблица создаётся (если не было), удаляется и создаётся заново с актуальным набором
+	printf 'add table inet nightfall\ndelete table inet nightfall\ntable inet nightfall {\n\tset blocked {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n\tchain forward {\n\t\ttype filter hook forward priority -10; policy accept;\n\t\tether saddr @blocked counter drop\n\t}\n}\n' "$macs" | $NFT -f - 2>/dev/null
+}
+
 apply() {
 	macs=""; new=""
 	cands=$( { [ -r "$LIST" ] && cut -d'|' -f1 "$LIST"; [ -s "$GLIST" ] && [ -r "$DEVF" ] && awk -F'|' 'NR == FNR { g[$1] = 1; next } $4 in g { print $1 }' "$GLIST" "$DEVF"; } 2>/dev/null | sort -u )
@@ -11,11 +23,19 @@ apply() {
 		new="$new$m|$rs|$nm
 "
 	done
+	# Commit applied state only after the network transaction succeeds.
+	: > "$DIR/block.pending" || return 1
+	printf '%s' "$new" > "$STATE.tmp.$$" || return 1
+	install_rules || return 1
+	previous="$DIR/block.previous.$$"
+	if [ -f "$STATE" ]; then cp "$STATE" "$previous" || return 1; fi
+	mv "$STATE.tmp.$$" "$STATE" || return 1
+	rm -f "$DIR/block.pending" || return 1
 	# журнал: фиксируем только изменения (после перезагрузки состояние неизвестно, тогда просто запоминаем)
-	if [ -f "$STATE" ]; then
+	if [ -f "$previous" ]; then
 		printf '%s' "$new" | while IFS='|' read -r m rs nm; do
 			[ -n "$m" ] || continue
-			grep -q "^$m|" "$STATE" && continue
+			grep -q "^$m|" "$previous" && continue
 			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа отключена вручную" ;; quota) why="лимит трафика" ;; *) why="расписание" ;; esac
 			logev "$m" "$nm" on "$why"
 			if [ "$rs" = quota ] && [ -x "$NOTIFY" ]; then
@@ -28,13 +48,12 @@ apply() {
 			printf '%s' "$new" | grep -q "^$m|" && continue
 			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа возвращена" ;; quota) why="новые сутки или возвращён" ;; *) why="расписание закончилось или возвращён" ;; esac
 			logev "$m" "$nm" off "$why"
-		done < "$STATE"
+		done < "$previous"
 	fi
-	mkdir -p "$DIR" 2>/dev/null; printf '%s' "$new" > "$STATE"
-	if [ -z "$macs" ]; then
-		$NFT delete table inet nightfall 2>/dev/null
-		return 0
-	fi
-	# одна транзакция: таблица создаётся (если не было), удаляется и создаётся заново с актуальным набором
-	printf 'add table inet nightfall\ndelete table inet nightfall\ntable inet nightfall {\n\tset blocked {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n\tchain forward {\n\t\ttype filter hook forward priority -10; policy accept;\n\t\tether saddr @blocked counter drop\n\t}\n}\n' "$macs" | $NFT -f - 2>/dev/null
+	return 0
+}
+
+apply_reply() {
+	apply || fail "Настройки сохранены, но применение правил не подтверждено. Повторите попытку."
+	printf '{"ok":true}\n'
 }

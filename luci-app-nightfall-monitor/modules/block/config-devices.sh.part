@@ -55,9 +55,9 @@ today() { [ -n "$NF_TODAY" ] && echo "$NF_TODAY" || date +%Y%m%d; }
 set_row() {
 	m=$(lower "$1")
 	touch "$LIST" 2>/dev/null || fail "не удалось записать список"
-	grep -v "^$m|" "$LIST" > "$LIST.tmp" 2>/dev/null
-	if [ "$3" = 1 ] || [ -n "$4" ] || [ -n "$6" ] || [ -n "$7" ]; then printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$m" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" >> "$LIST.tmp"; fi
-	mv "$LIST.tmp" "$LIST" 2>/dev/null || fail "не удалось записать список"
+	awk -F'|' -v m="$m" '$1 != m' "$LIST" > "$LIST.tmp.$$" 2>/dev/null || write_error
+	if [ "$3" = 1 ] || [ -n "$4" ] || [ -n "$6" ] || [ -n "$7" ]; then printf '%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$m" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" >> "$LIST.tmp.$$" || write_error; fi
+	mv "$LIST.tmp.$$" "$LIST" 2>/dev/null || fail "не удалось записать список"
 }
 
 row() { grep "^$(lower "$1")|" "$LIST" 2>/dev/null | head -n 1; }
@@ -69,4 +69,35 @@ load_row() {
 	R_T=$(printf '%s' "$r" | cut -d'|' -f5); R_Q=$(printf '%s' "$r" | cut -d'|' -f6); R_SN=$(printf '%s' "$r" | cut -d'|' -f7)
 	R_D=$(printf '%s' "$r" | cut -d'|' -f8); R_X=$(printf '%s' "$r" | cut -d'|' -f9)
 	[ -n "$R_MAN" ] || R_MAN=0
+}
+
+write_error() { fail "Не удалось записать настройки доступа"; }
+
+# One writer across LuCI, Telegram and the collector. No additional packages.
+writer_unlock() {
+	rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$"
+	rm -f "$lock/$$"
+	rmdir "$lock" 2>/dev/null || :
+}
+
+writer_lock() {
+	lock="$DIR/block.lock"
+	mkdir -p "$DIR" || write_error
+	attempt=0
+	while ! mkdir "$lock" 2>/dev/null; do
+		# Only the process that removed a dead owner's marker may reap its directory.
+		for marker in "$lock"/[0-9]*; do
+			[ -f "$marker" ] || continue
+			owner=${marker##*/}
+			case "$owner" in *[!0-9]*) continue ;; esac
+			kill -0 "$owner" 2>/dev/null && continue
+			rm "$marker" 2>/dev/null && rmdir "$lock" 2>/dev/null
+		done
+		attempt=$((attempt + 1))
+		[ "$attempt" -lt 150 ] || fail "Настройки доступа заняты. Повторите попытку."
+		sleep 0.1 2>/dev/null || sleep 1
+	done
+	trap writer_unlock EXIT
+	trap 'exit 1' HUP INT TERM
+	: > "$lock/$$" || write_error
 }

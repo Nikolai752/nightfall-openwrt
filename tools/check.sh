@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 sh luci-theme-nightfall/modules/build.sh || exit 1
 sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
+sh tools/test-block-commit.sh || exit 1
 fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static

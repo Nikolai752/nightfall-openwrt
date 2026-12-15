@@ -3,6 +3,11 @@
 grp_ok() { [ -n "$(grow "$1")" ] || fail "такой группы нет"; }
 
 case "$1" in
+	list|groups|log) ;;
+	*) writer_lock ;;
+esac
+
+case "$1" in
 list)
 	# устройства: ARP (кто в сети сейчас) + аренды DHCP (имена, давно не видимые) + уже заблокированные
 	{ [ -s "$DEVF" ] && awk -F'|' '$1 != "" { print "D|" $1 "|" $3 "|" $4 "|" $2 }' "$DEVF"
@@ -27,7 +32,11 @@ list)
 		printf '{"ok":true,"devices":['
 		c=0
 		while IFS='|' read -r m ipa nm on man f t q sn ic gr wfi dy xw link; do
-			rs=$(reason_all "$m")
+			if [ -e "$DIR/block.pending" ]; then
+				rs=$(awk -F'|' -v m="$m" '$1 == m {print $2; exit}' "$STATE" 2>/dev/null)
+			else
+				rs=$(reason_all "$m")
+			fi
 			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
@@ -44,16 +53,20 @@ block)
 	m=$(lower "$2")
 	own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
 	load_row "$m"; nn=$(clean "${3:-$R_NAME}")
-	set_row "$m" "$nn" 1 "$R_F" "$R_T" "$R_Q" "" "$R_D" "$R_X"; apply; printf '{"ok":true}\n' ;;
+	set_row "$m" "$nn" 1 "$R_F" "$R_T" "$R_Q" "" "$R_D" "$R_X"; apply_reply ;;
 unblock)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); load_row "$m"
 	[ "$(reason_all "$m")" = gmanual ] && fail "устройство отключено группой «$(group_of "$m")»: верните группу"
 	# если интернет отключён лимитом или расписанием, «вернуть» пропускает их до конца суток
 	rs=$(calc_reason "$m" 0 "$R_F" "$R_T" "$R_Q" "$R_SN" "$R_D" "$R_X"); sn=$R_SN
-	if [ -z "$rs" ] && [ "$R_MAN" != 1 ]; then rs=$(reason_all "$m"); fi
+	if [ -z "$rs" ] && [ "$R_MAN" != 1 ]; then if [ -e "$DIR/block.pending" ]; then
+				rs=$(awk -F'|' -v m="$m" '$1 == m {print $2; exit}' "$STATE" 2>/dev/null)
+			else
+				rs=$(reason_all "$m")
+			fi; fi
 	[ -n "$rs" ] && sn=$(today)
-	set_row "$m" "$R_NAME" 0 "$R_F" "$R_T" "$R_Q" "$sn" "$R_D" "$R_X"; apply; printf '{"ok":true}\n' ;;
+	set_row "$m" "$R_NAME" 0 "$R_F" "$R_T" "$R_Q" "$sn" "$R_D" "$R_X"; apply_reply ;;
 sched)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); load_row "$m"
@@ -63,7 +76,7 @@ sched)
 		own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
 		set_row "$m" "$(clean "${5:-$R_NAME}")" "$R_MAN" "$3" "$4" "$R_Q" "$R_SN" "$ND" "$R_X"   # первое окно заменяется, остальные остаются
 	fi
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 sadd|sdel)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); load_row "$m"
@@ -81,7 +94,7 @@ $3|$4|$ND"
 		pack_wins "$(printf '%s\n' "$cur" | sed "${3}d")"
 	fi
 	set_row "$m" "$R_NAME" "$R_MAN" "$W_F" "$W_T" "$R_Q" "$R_SN" "$W_D" "$W_X"
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 quota)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); load_row "$m"
@@ -92,17 +105,19 @@ quota)
 		own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
 		set_row "$m" "$(clean "${4:-$R_NAME}")" "$R_MAN" "$R_F" "$R_T" "$3" "" "$R_D" "$R_X"
 	fi
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 meta)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); nn=$(clean "$3"); ic=$(printf '%s' "$4" | tr -cd 'a-z')
 	[ -z "$ic" ] || case "$ICONS" in *" $ic "*) ;; *) fail "неизвестный значок" ;; esac
 	gg=$(gclean "$5"); [ -z "$gg" ] || grp_ok "$gg"
 	touch "$DEVF" 2>/dev/null || fail "не удалось записать список устройств"
-	awk -F'|' -v m="$m" '$1 != m' "$DEVF" > "$DEVF.tmp" 2>/dev/null
-	[ -n "$nn$ic$gg" ] && printf '%s|%s|%s|%s\n' "$m" "$nn" "$ic" "$gg" >> "$DEVF.tmp"
-	mv "$DEVF.tmp" "$DEVF" 2>/dev/null || fail "не удалось записать список устройств"
-	apply; printf '{"ok":true}\n' ;;
+	awk -F'|' -v m="$m" '$1 != m' "$DEVF" > "$DEVF.tmp.$$" 2>/dev/null || write_error
+	if [ -n "$nn$ic$gg" ]; then
+		printf '%s|%s|%s|%s\n' "$m" "$nn" "$ic" "$gg" >> "$DEVF.tmp.$$" || write_error
+	fi
+	mv "$DEVF.tmp.$$" "$DEVF" 2>/dev/null || fail "не удалось записать список устройств"
+	apply_reply ;;
 groups)
 	printf '{"ok":true,"groups":['
 	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8 }' "$GLIST"
@@ -114,9 +129,13 @@ gadd)
 	gset "$g" 0 "" "" "" "" "" ""; printf '{"ok":true}\n' ;;
 gdel)
 	g=$(gclean "$2"); grp_ok "$g"
-	awk -F'|' -v g="$g" '$1 != g' "$GLIST" > "$GLIST.tmp" 2>/dev/null; mv "$GLIST.tmp" "$GLIST"
-	[ -r "$DEVF" ] && { awk -F'|' -v g="$g" 'BEGIN { OFS = "|" } $4 == g { $4 = "" } $2 != "" || $3 != "" || $4 != "" { print }' "$DEVF" > "$DEVF.tmp" && mv "$DEVF.tmp" "$DEVF"; }
-	apply; printf '{"ok":true}\n' ;;
+	awk -F'|' -v g="$g" '$1 != g' "$GLIST" > "$GLIST.tmp.$$" 2>/dev/null || write_error
+	if [ -f "$DEVF" ]; then
+		awk -F'|' -v g="$g" 'BEGIN { OFS = "|" } $4 == g { $4 = "" } $2 != "" || $3 != "" || $4 != "" { print }' "$DEVF" > "$DEVF.tmp.$$" || write_error
+		mv "$DEVF.tmp.$$" "$DEVF" || write_error
+	fi
+	mv "$GLIST.tmp.$$" "$GLIST" || write_error
+	apply_reply ;;
 gblock|gunblock)
 	g=$(gclean "$2"); grp_ok "$g"; gr=$(grow "$g")
 	f=$(printf '%s' "$gr" | cut -d'|' -f3); t=$(printf '%s' "$gr" | cut -d'|' -f4); q=$(printf '%s' "$gr" | cut -d'|' -f5); sn=$(printf '%s' "$gr" | cut -d'|' -f6)
@@ -126,7 +145,7 @@ gblock|gunblock)
 		rs=$(calc_reason zz:zz 0 "$f" "$t" "" "$sn" "$gd" "$gx"); [ -n "$rs" ] && sn=$(today)   # расписание группы пропускается до конца суток
 		gset "$g" 0 "$f" "$t" "$q" "$sn" "$gd" "$gx"
 	fi
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 gsched)
 	g=$(gclean "$2"); grp_ok "$g"; gr=$(grow "$g")
 	m=$(printf '%s' "$gr" | cut -d'|' -f2); q=$(printf '%s' "$gr" | cut -d'|' -f5); sn=$(printf '%s' "$gr" | cut -d'|' -f6); gx=$(printf '%s' "$gr" | cut -d'|' -f8)
@@ -135,7 +154,7 @@ gsched)
 		win_ok "$3" "$4" "$5"
 		gset "$g" "$m" "$3" "$4" "$q" "$sn" "$ND" "$gx"
 	fi
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 gsadd|gsdel)
 	g=$(gclean "$2"); grp_ok "$g"; gr=$(grow "$g")
 	m=$(printf '%s' "$gr" | cut -d'|' -f2); f=$(printf '%s' "$gr" | cut -d'|' -f3); t=$(printf '%s' "$gr" | cut -d'|' -f4); q=$(printf '%s' "$gr" | cut -d'|' -f5)
@@ -152,7 +171,7 @@ $3|$4|$ND"
 		pack_wins "$(printf '%s\n' "$cur" | sed "${3}d")"
 	fi
 	gset "$g" "$m" "$W_F" "$W_T" "$q" "$sn" "$W_D" "$W_X"
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 gquota)
 	g=$(gclean "$2"); grp_ok "$g"; gr=$(grow "$g")
 	m=$(printf '%s' "$gr" | cut -d'|' -f2); f=$(printf '%s' "$gr" | cut -d'|' -f3); t=$(printf '%s' "$gr" | cut -d'|' -f4)
@@ -163,7 +182,7 @@ gquota)
 		[ "$3" -ge 1 ] && [ "$3" -le 1000000 ] || fail "лимит от 1 до 1000000 МБ"
 		gset "$g" "$m" "$f" "$t" "$3" "" "$gd" "$gx"
 	fi
-	apply; printf '{"ok":true}\n' ;;
+	apply_reply ;;
 log)
 	if [ "$2" = plain ]; then   # текст для бота: «время|имя|on/off|причина», новые сверху
 		[ -r "$LOGF" ] && tail -n 12 "$LOGF" | awk -F'|' 'NF >= 5 { l[++n] = $1 "|" ($3 != "" ? $3 : $2) "|" $4 "|" $5 } END { for (i = n; i >= 1; i--) print l[i] }'
