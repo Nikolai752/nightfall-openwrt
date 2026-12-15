@@ -157,7 +157,7 @@ check(api.appTrafficCategory('Прочее · rtcdn.ru') === 'Видео и ра
 check(api.appTrafficCategory('Прочее · apptracer.ru') === 'Реклама и аналитика', 'application telemetry is grouped with analytics');
 check(api.appTrafficDisplayName('Прочее · Нет DNS-имени') === 'IP без DNS-имени', 'missing DNS label is user friendly');
 check(api.appTrafficDisplayName('Прочее · Общий IP (CDN)') === 'Общий IP / CDN', 'shared CDN label is explicit');
-const view = fs.readFileSync('luci-app-nightfall-monitor/htdocs/luci-static/resources/view/nightfall/monitor.js', 'utf8');
+const view = fs.readFileSync('luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-apps.js', 'utf8');
 check(view.includes('...(coverageNote ? [ coverageNote ] : [])'), 'empty coverage note is omitted instead of rendering literal null');
 // Presentation and responsive-layout assertions belong to the browser smoke tests.
 // Keep this unit test focused on production data aggregation and classification logic.
