@@ -45,6 +45,10 @@ const EXEC = async (cmd, args) => {
 			const data = JSON.parse(raw);
 			/* Keep the temperature series deterministic in this browser fixture. */
 			data.temps = [ [ 'cpu-thermal', 52000 ] ];
+			if (args[0] === 'full') {
+				data.self = [[100,'collector',2048,100,1],[101,'observer',1024,30,1]];
+				data.selfMeta = { lite: 0, observer: 1, bot: 0, step: 15, dnsRecords: 42, timing: [NOW,2,0], persistState: 0 };
+			}
 			return JSON.stringify(data);
 		} catch (e) { return raw; }
 	}
@@ -436,6 +440,17 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
 				if (await p.evaluate(() => { const d = document.querySelector('.nfm-more'); return d && d.open; })) bad(vn + ': меню «⋯» открыто по умолчанию');
+				const self = p.locator('.nfm-self-monitor');
+				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
+				else {
+					const own = await self.textContent();
+					for (const w of ['Мониторинг Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
+					const geom = await self.evaluate(el => ({ right: el.getBoundingClientRect().right, width: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
+					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
+					await self.locator('summary').click();
+					if (await self.locator('details').evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');
+					await self.locator('summary').click();
+				}
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
 			if (k === 'wifi') {

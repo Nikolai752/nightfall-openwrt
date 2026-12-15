@@ -133,7 +133,7 @@ return baseclass.extend({
 		function renderSelf(d) {
 			const m = S.selfMonitor, x = m && m.current;
 			const now = Date.now() / 1000;
-			const fresh = x && now - x.sampled <= 60;
+			const fresh = x && now >= x.sampled && now - x.sampled <= 60;
 			const num = v => v == null ? '–' : nf1.format(v) + '%';
 			selfCpuValue.textContent = fresh ? num(x.cpu) : '–';
 			selfRamValue.textContent = fresh ? fmtMB(x.rss) : '–';
@@ -162,9 +162,14 @@ return baseclass.extend({
 				selfActivity.replaceChildren(
 					E('div', { class: 'nfm-host' }, [ E('span', {}, selfText('Последний этап учёта', 'Last accounting phase')), E('b', {}, timing) ]),
 					E('div', { class: 'nfm-host' }, [ E('span', {}, selfText('Записей DNS Observer', 'DNS Observer records')), E('b', {}, meta.dnsRecords == null ? '–' : nf0.format(meta.dnsRecords)) ]),
-					E('div', { class: 'nfm-note-s' }, selfText('Номинальный интервал Collector: ', 'Nominal Collector interval: ') + (meta.lite === 1 ? '60 s (Lite)' : meta.lite === 0 ? '15 s' : '–')));
+					E('div', { class: 'nfm-note-s' }, selfText('Интервал Collector: ', 'Collector interval: ') + (meta.step > 0 ? nf0.format(meta.step) + ' s' : '–')));
 				const disk = (name, pair) => E('div', { class: 'nfm-s' }, name + ': ' + (Array.isArray(pair) ? fmtMB(pair[1]) + ' / ' + fmtMB(pair[0]) : '–'));
-				selfStorage.replaceChildren(disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist));
+				const storageStatus = meta.persistState === 1 ? selfText('Постоянная история активна', 'Persistent history active') :
+					meta.persistState === 0 ? selfText('Только временная история', 'Temporary history only') : selfText('Постоянная история недоступна', 'Persistent history unavailable');
+				selfStorage.replaceChildren(disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist),
+					E('div', { class: 'nfm-s' }, storageStatus),
+					E('div', { class: 'nfm-s' }, meta.persistState === 1 && meta.persistKb != null ? selfText('Архив истории: ', 'History archive: ') + fmtMB(meta.persistKb) : ''),
+					E('div', { class: 'nfm-s' }, meta.persistState === 1 && meta.persistLast > 0 ? selfText('Последнее сохранение: ', 'Last save: ') + fmtTs(meta.persistLast) : ''));
 			}
 			if (m && selfDetails.open) {
 				const end = now, keep = m.times.map((t, i) => t >= end - 300 ? i : -1).filter(i => i >= 0);

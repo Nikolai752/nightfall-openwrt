@@ -8,7 +8,58 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,
   '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-collector.js'), 'utf8');
 
+function testSelfBackend() {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nightfall-self-'));
+  try {
+    const proc = path.join(tmp, 'proc'), data = path.join(tmp, 'data'), conf = path.join(tmp, 'conf');
+    fs.mkdirSync(proc); fs.mkdirSync(data);
+    function fixture(pid, ppid, name, argv, rss, ticks, start, state = 'S') {
+      const dir = path.join(proc, String(pid)); fs.mkdirSync(dir);
+      const fields = Array(30).fill(0);
+      fields[0] = state; fields[1] = ppid; fields[11] = ticks; fields[19] = start;
+      fs.writeFileSync(path.join(dir, 'stat'), pid + ' (' + name + ') ' + fields.join(' ') + '\n');
+      fs.writeFileSync(path.join(dir, 'status'), 'Name:\t' + name + '\nPid:\t' + pid + '\nVmRSS:\t' + rss + ' kB\n');
+      fs.writeFileSync(path.join(dir, 'cmdline'), argv.join('\0') + '\0');
+    }
+    fixture(100, 1, 'nightfall-colle', ['/bin/sh', '/usr/libexec/nightfall-collector'], 1000, 20, 1);
+    fixture(101, 100, 'sleep', ['sleep', '15'], 200, 1, 2);
+    fixture(102, 100, 'nightfall-notif', ['/bin/sh', '/usr/libexec/nightfall-notify', 'send'], 300, 10, 3);
+    fixture(103, 102, 'curl', ['curl', 'https://example.invalid'], 400, 5, 4);
+    fixture(104, 1, 'nightfall-dns-o', ['/usr/sbin/nightfall-dns-observer'], 500, 33, 5);
+    fixture(105, 1, 'sh', ['/bin/sh', '-c', '/usr/libexec/nightfall-collector'], 900, 999, 6);
+    fixture(106, 100, 'sleep', ['sleep'], 800, 22, 7, 'Z');
+    fixture(107, 1, 'busybox', ['/bin/busybox', 'sh', '/usr/libexec/nightfall-bot'], 600, 4, 8);
+    fixture(108, 104, 'sleep', ['sleep'], 200, 2, 1); // reused parent: child is older than parent
+    fs.writeFileSync(conf, 'LITE=0\nAPPS=0\nTG=0\nPERSIST_DIR=' + data + '\n');
+    fs.writeFileSync(path.join(data, 'dns-observer.map'), 'one\ntwo\n');
+    fs.writeFileSync(path.join(data, 'collector.timing'), 'start=100 dns_start=103 dev_done=109 rc=0\n');
+    fs.writeFileSync(path.join(data, 'info'), 'step=15\npersist=1\npersist_dir=' + data + '\npersist_kb=123\npersist_last=100\n');
+    const script = path.join(__dirname, '../luci-app-nightfall-monitor/root/usr/libexec/nightfall-stats');
+    const exec = args => {
+      const r = spawnSync('sh', [script, ...args], { encoding: 'utf8', env: { ...process.env, NF_SELF_PROC: proc, NF_SELF_DIR: data, NF_CONF: conf, NIGHTFALL_CT: path.join(tmp, 'missing') } });
+      assert.equal(r.status, 0, r.stderr);
+      return JSON.parse(r.stdout);
+    };
+    const d = exec(['full']);
+    assert.deepEqual(d.self.sort((a,b) => a[0]-b[0]), [
+      [100,'collector',1000,20,1], [101,'collector',200,1,2], [102,'notify',300,10,3],
+      [103,'notify',400,5,4], [104,'observer',500,33,5], [107,'bot',600,4,8]
+    ]);
+    assert.deepEqual(d.selfMeta.timing, [100,6,0]);
+    assert.equal(d.selfMeta.dnsRecords, 2);
+    assert.equal(d.selfMeta.step, 15);
+    assert.equal(d.selfMeta.persistState, 1);
+    assert.equal(d.selfMeta.persistKb, 123);
+    assert.equal(exec([]).self, undefined);
+    fs.rmSync(path.join(data, 'collector.timing'));
+    assert.equal(exec(['full']).selfMeta.timing, null);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
 async function test() {
+  testSelfBackend();
   let now = 1000000, broken = false, updates = 0, invalidations = 0;
   const samples = [], history = [], classes = new Set(), cache = new Map();
   const context = vm.createContext({

@@ -135,7 +135,10 @@ printf ',"ct":[%s,%s]' "${cc:-0}" "${cm:-0}"
 
 if [ -n "$full" ]; then
 	printf ',"procs":['
-	{ echo "@@STAT"; cat /proc/[0-9]*/stat 2>/dev/null; echo "@@STATUS"; cat /proc/[0-9]*/status 2>/dev/null; } | awk '
+	# Work inside the proc root so the test fixture uses the same parser.
+	(
+	cd "${NF_SELF_PROC:-/proc}" 2>/dev/null || cd /proc || exit 1
+	{ echo "@@STAT"; cat [0-9]*/stat 2>/dev/null; echo "@@STATUS"; cat [0-9]*/status 2>/dev/null; } | awk '
 		/^@@STAT$/ { mode = 1; next }
 		/^@@STATUS$/ { mode = 2; next }
 		mode == 1 {
@@ -157,7 +160,7 @@ if [ -n "$full" ]; then
 			# The kernel comm is truncated at 15 bytes; inspect exact argv paths,
 			# never substring-match arbitrary arguments or expose the command line.
 			if (nm[p] !~ /^(nightfall|ash$|sh$|busybox$|bash$|dash$)/) return ""
-			cmd = "tr \"\\000\" \"\\n\" < /proc/" p "/cmdline 2>/dev/null"
+			cmd = "tr \"\\000\" \"\\n\" 2>/dev/null < " p "/cmdline"
 			a = b = c = ""
 			cmd | getline a; cmd | getline b; cmd | getline c; close(cmd)
 			r = role(a)
@@ -187,11 +190,12 @@ if [ -n "$full" ]; then
 					printf "%s[%d,\"%s\",%d,%.0f,%.0f]", (n++ ? "," : ""), p, r, rs[p] + 0, tk[p] + 0, started[p] + 0
 			}
 		}'
+	)
 	printf ']'
 
 	# Optional metadata is read-only and contains no credentials.
 	self_cfg() { sed -n "s/^$1=\"\\{0,1\\}\\([^ #\\\"]*\\).*/\\1/p" "$FAN_CONF" 2>/dev/null | head -n 1; }
-	self_dir=/tmp/nightfall
+	self_dir=${NF_SELF_DIR:-/tmp/nightfall}
 	self_lite=0; [ "$(self_cfg LITE)" != 1 ] || self_lite=1
 	self_observer=0
 	if [ "$(self_cfg APPS)" = 1 ] && [ "$self_lite" = 0 ]; then
@@ -202,19 +206,30 @@ if [ -n "$full" ]; then
 	if [ "$(self_cfg TG)" = 1 ] && [ "$(self_cfg TG_BOT)" != 0 ] && [ -n "$(self_cfg TG_TOKEN)" ] && [ -n "$(self_cfg TG_CHAT)" ]; then self_bot=1; fi
 	printf ',"selfMeta":{"lite":%s,"observer":%s,"bot":%s' "$self_lite" "$self_observer" "$self_bot"
 	printf ',"dnsRecords":'
-	if [ -r "$self_dir/dns-observer.map" ]; then awk 'END { printf "%d", NR }' "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'; else printf 'null'; fi
+	if [ -r "$self_dir/dns-observer.map" ]; then
+		awk 'END { printf "%d", NR }' < "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'
+	else printf 'null'; fi
 	printf ',"timing":'
 	if [ -r "$self_dir/collector.timing" ]; then awk '{
 		for (i=1; i<=NF; i++) { split($i,a,"="); if (a[2] ~ /^[0-9]+$/) v[a[1]]=a[2]+0 }
 	}
 	END {
-		if (v["start"] > 0 && v["dev_done"] >= v["start"])
-			printf "[%.0f,%.0f,%.0f]",v["start"],v["dev_done"]-v["start"],v["rc"]
+		if (v["start"] > 0 && v["dns_start"] >= v["start"] && v["dev_done"] >= v["dns_start"])
+			printf "[%.0f,%.0f,%.0f]",v["start"],v["dev_done"]-v["dns_start"],v["rc"]
 		else printf "null"
-	}' "$self_dir/collector.timing" 2>/dev/null; else printf 'null'; fi
+	}' < "$self_dir/collector.timing" 2>/dev/null || printf 'null'; else printf 'null'; fi
+	# Reuse Collector metadata rather than scanning history with du on every poll.
 	self_persist=$(self_cfg PERSIST_DIR)
-	printf ',"persist":'
-	case "$self_persist" in /*) if [ -d "$self_persist" ]; then df_pair "$self_persist"; else printf 'null'; fi ;; *) printf 'null' ;; esac
+	self_info() { sed -n "s/^$1=//p" "$self_dir/info" 2>/dev/null | head -n 1; }
+	self_number() { case "$1" in ''|*[!0-9]*) printf 'null' ;; *) printf '%s' "$1" | awk '{ printf "%.0f", $1+0 }' ;; esac; }
+	printf ',"step":%s' "$(self_number "$(self_info step)")"
+	self_persist_state=0
+	if [ -n "$self_persist" ]; then
+		self_persist_state=2
+		if [ "$(self_info persist)" = 1 ] && [ "$(self_info persist_dir)" = "$self_persist" ] && [ -d "$self_persist" ]; then self_persist_state=1; fi
+	fi
+	printf ',"persistState":%s,"persistKb":%s,"persistLast":%s,"persist":' "$self_persist_state" "$(self_number "$(self_info persist_kb)")" "$(self_number "$(self_info persist_last)")"
+	case "$self_persist" in /*) if [ "$self_persist_state" = 1 ]; then df_pair "$self_persist"; else printf 'null'; fi ;; *) printf 'null' ;; esac
 	printf '}'
 
 
