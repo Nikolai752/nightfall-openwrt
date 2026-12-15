@@ -13,6 +13,8 @@ export NF_TG_TEST_IP_LOG="$T/ip-commands.log"
 : > "$NF_TG_TEST_IP_LOG"
 export NF_TG_TEST_UID=104
 export NF_TG_MATRIX_STATE="$T/matrix-state.json" NF_TG_MATRIX_LOCK="$T/matrix.lock"
+# Keep these legacy Steer/interface tests isolated from the optional Forkop backend.
+export NF_TG_FORKOP_BIN="$T/forkop-helper-disabled"
 
 ok() { echo "ok: $1"; }
 bad() { echo "ОШИБКА: $1" >&2; exit 1; }
