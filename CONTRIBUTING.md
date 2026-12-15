@@ -18,6 +18,21 @@ Check [existing issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 
 
 请先查阅[已有问题](https://github.com/Nikolai752/nightfall-openwrt/issues)。报告时注明版本、硬件、安装方式、复现步骤及预期结果。安全问题请私下报告。请从最新 `main` 创建分支，保持修改范围集中，使用模拟数据并添加回归测试。同步更新三种语言的相关说明，检查界面 `zh_Hans` 翻译。保留版权声明，注明新增资源的来源。提交 PR 时请区分模拟测试和实机测试，确认最新提交的两个工作流通过。参阅[发布流程](docs/release-process.zh-CN.md)。
 
+## Исходники · Sources · 源文件
+
+Правьте файлы `*.part` в `luci-theme-nightfall/modules/` и `luci-app-nightfall-monitor/modules/`. Порядок задаёт локальный `modules/build.sh`. Части одного файла используют общую область видимости. Сборка пакета, архива и `tools/check.sh` выполняет склейку автоматически. Перед отдельными тестами выполните команды ниже. Правки в сгенерированных файлах перезаписываются.
+
+Edit `*.part` files in each package's `modules/`. Its `build.sh` defines source order. Parts of one file share scope. Package builds, archives and `tools/check.sh` assemble automatically. Run the commands below before individual tests. Generated files are overwritten.
+
+请编辑各软件包 `modules/` 中的 `*.part` 文件。合并顺序由该目录中的 `build.sh` 指定。同一文件的各部分共享作用域。构建软件包、归档及运行 `tools/check.sh` 时会自动合并。单独测试前请执行以下命令。生成的文件会被覆盖。
+
+```sh
+sh luci-theme-nightfall/modules/build.sh
+sh luci-app-nightfall-monitor/modules/build.sh
+sh tools/test-module-build.sh
+node tools/test-overview-polling.js
+```
+
 ## Локальные проверки · Local checks · 本地检查
 
 Linux · POSIX shell · C compiler · Node.js 20
