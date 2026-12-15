@@ -1,11 +1,11 @@
 /* Demo-only layout. Production Nightfall tokens and tile rules are built into theme.css. */
 :root{--nf-g-down:#60cdff;--nf-g-up:#6ccb5f;--nf-g-3:#a88bff;--nf-g-4:#65d7c8;--nf-g-temp:#ffb45c;--nf-g-warn:#f5ae4d;--nf-g-bad:#ff7587;--demo-panel:var(--nf-card);--demo-border:var(--nf-stroke-strong)}
 html[data-darkmode="false"]{--nf-g-down:#0067c0;--nf-g-up:#147b20;--nf-g-3:#7551bd;--nf-g-4:#007a80;--nf-g-temp:#b25c00;--nf-g-warn:#9d5d00;--nf-g-bad:#b52619}
-html[data-demo-theme="nord"]{--nf-bg:#2e3440;--nf-card:#3b4252;--nf-card-alt:#434c5e;--nf-text:#eceff4;--nf-text-dim:#c1cbd9;--nf-accent:#88c0d0;--nf-bg-glow:#38485d;--nf-bg-glow2:#3e4555}
-html[data-demo-theme="dracula"]{--nf-bg:#282a36;--nf-card:#343746;--nf-card-alt:#44475a;--nf-text:#f8f8f2;--nf-text-dim:#c5c6d5;--nf-accent:#bd93f9;--nf-bg-glow:#393251;--nf-bg-glow2:#342944}
-html[data-demo-theme="oled"]{--nf-bg:#000;--nf-card:#111;--nf-card-alt:#1b1b1b;--nf-text:#fff;--nf-text-dim:#c5c5c5;--nf-bg-glow:#101016;--nf-bg-glow2:#11121c}
-html[data-demo-style="glass"]{--demo-panel:color-mix(in srgb,var(--nf-card) 74%,transparent);--nf-radius:16px}
-html[data-demo-style="mac"]{--nf-radius:13px}
+:root[data-demo-theme="nord"]{--nf-bg:#2e3440;--nf-card:#3b4252;--nf-card-alt:#434c5e;--nf-text:#eceff4;--nf-text-dim:#c1cbd9;--nf-accent:#88c0d0;--nf-bg-glow:#38485d;--nf-bg-glow2:#3e4555}
+:root[data-demo-theme="dracula"]{--nf-bg:#282a36;--nf-card:#343746;--nf-card-alt:#44475a;--nf-text:#f8f8f2;--nf-text-dim:#c5c6d5;--nf-accent:#bd93f9;--nf-bg-glow:#393251;--nf-bg-glow2:#342944}
+:root[data-demo-theme="oled"]{--nf-bg:#000;--nf-card:#111;--nf-card-alt:#1b1b1b;--nf-text:#fff;--nf-text-dim:#c5c5c5;--nf-bg-glow:#101016;--nf-bg-glow2:#11121c}
+:root[data-demo-style="glass"]{--demo-panel:color-mix(in srgb,var(--nf-card) 74%,transparent);--nf-radius:16px}
+:root[data-demo-style="mac"]{--nf-radius:13px}
 *{box-sizing:border-box}
 html{min-height:100%;font-family:var(--font-sans);color:var(--nf-text);background:var(--nf-bg);font-size:15px}
 body{margin:0;min-height:100vh;background:var(--nf-bg);color:var(--nf-text)}
