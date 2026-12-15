@@ -7,6 +7,8 @@ TMP=${TMPDIR:-/tmp}/nightfall-device-map-test.$$
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 : > "$TMP/static"
+export NF_DHCP6_FILE="$TMP/dhcp6" NF_V6_PAIRS="$TMP/pairs"
+: > "$NF_DHCP6_FILE"; : > "$NF_V6_PAIRS"
 export NF_CONFIRMED_DIR="$TMP/confirmed"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "OK: $*"; }
@@ -204,6 +206,63 @@ not_has 'fd61:1234:5678:0000:0000:0000:0000:55fa|02:11:22:33:44:66'
 pass 'conflicting trusted aliases remain unresolved'
 
 : > "$TMP/static"
+
+# Two clients share a single L2 hop. Never learn all its addresses as one.
+cat > "$TMP/leases" <<EOF
+$EXPIRY 02:11:22:33:44:55 192.0.2.21 phone
+$EXPIRY 02:11:22:33:44:66 192.0.2.22 phone
+EOF
+: > "$TMP/hints"
+proxy=02:00:00:00:00:09
+cat > "$TMP/neigh" <<EOF
+192.0.2.21 dev br-lan lladdr $proxy REACHABLE
+192.0.2.22 dev br-lan lladdr $proxy STALE
+fd12::ab34:5678 dev br-lan lladdr $proxy REACHABLE
+fd12::9876:1234 dev br-lan lladdr $proxy STALE
+fd12::fedc:8901 dev br-lan lladdr $proxy STALE
+EOF
+a='fd12:0000:0000:0000:0000:0000:ab34:5678'
+b='fd12:0000:0000:0000:0000:0000:9876:1234'
+c='fd12:0000:0000:0000:0000:0000:fedc:8901'
+one=02:11:22:33:44:55
+two=02:11:22:33:44:66
+echo "fd12::ab34:5678|fe80::11:22ff:fe33:4455|$proxy|$EXPIRY" > "$TMP/pairs"
+echo "fd12::9876:1234|fe80::11:22ff:fe33:4466|$proxy|$EXPIRY" >> "$TMP/pairs"
+run_map
+has "$a|$one"
+has "$b|$two"
+not_has "$c|$one"
+echo "fd12::fedc:8901|fe80::11:22ff:fe33:4455|$proxy|$EXPIRY" > "$TMP/pairs"
+run_map
+has "$c|$one"
+not_has "$a|$one"
+echo "fd12::11dc:8901 dev br-lan lladdr $proxy STALE" >> "$TMP/neigh"
+run_map
+not_has "$c|$one"
+echo "fd12::ab34:5678|fe80::11:22ff:fe33:4455|$proxy|1" > "$TMP/pairs"
+run_map
+not_has "$a|$one"
+echo "fd12::ab34:5678|fe80::11:22ff:fe33:4455|$proxy|$EXPIRY" > "$TMP/pairs"
+echo "fd12::ab34:5678|fe80::11:22ff:fe33:4466|$proxy|$EXPIRY" >> "$TMP/pairs"
+run_map
+not_has "$a|$one"
+not_has "$a|$two"
+: > "$TMP/pairs"
+cat > "$TMP/dhcp6" <<EOF
+00030001021122334455|fd12::ab34:5678|600|300
+0001000101020304021122334466|fd12::9876:1234|600|300
+00030001021122334455|fd12::fedc:8901|600|0
+EOF
+run_map
+has "$a|$one"
+has "$b|$two"
+not_has "$c|$one"
+echo "$two|fd12::ab34:5678" > "$TMP/hints"
+run_map
+not_has "$a|$one"
+not_has "$a|$two"
+: > "$TMP/dhcp6"; : > "$TMP/hints"
+pass 'automatic DAD/MLD rotation and DHCPv6 isolate shared clients and reject collisions, conflicts and expiry'
 
 # Run the production Host Hints path with a jshn compatibility fixture.
 # It emulates the unset-variable access that requires set +u in OpenWrt jshn.

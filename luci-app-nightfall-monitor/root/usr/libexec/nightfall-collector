@@ -287,7 +287,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 		if [ -x "$DEVICE_MAP_BIN" ] && (
 			umask 077
 			: > "$DEVICE_MAP.tmp"
-			NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
+			NF_V6_PAIRS="${DNS_OBSERVER_MAP:-$DIR/dns-observer.map}.v6" NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
 		); then
 			chmod 600 "$DEVICE_MAP.tmp"
 			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
