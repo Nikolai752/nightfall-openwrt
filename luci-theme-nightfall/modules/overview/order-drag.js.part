@@ -1,0 +1,207 @@
+/* ---------- cards: priority order, drag & drop ---------- */
+
+const PIN_KEY = 'nightfall-overview-pins-v1';
+const NAMES_KEY = 'nightfall-names-v1';
+let PIN_MEM = null, NAMES_MEM = null, EDITING = false;
+
+function loadPins() {
+	try { const v = JSON.parse(window.localStorage.getItem(PIN_KEY) || 'null'); return Array.isArray(v) ? v : (PIN_MEM || []); }
+	catch (e) { return PIN_MEM || []; }
+}
+
+function savePins(list) {
+	PIN_MEM = list;
+	try { window.localStorage.setItem(PIN_KEY, JSON.stringify(list)); } catch (e) { /* private mode */ }
+}
+
+function loadNames() {
+	try { const v = JSON.parse(window.localStorage.getItem(NAMES_KEY) || 'null'); return v && typeof v === 'object' ? v : (NAMES_MEM || {}); }
+	catch (e) { return NAMES_MEM || {}; }
+}
+
+function setName(key, value) {
+	const n = Object.assign({}, loadNames());
+	if (value) n[key] = value; else delete n[key];
+	NAMES_MEM = n;
+	try { window.localStorage.setItem(NAMES_KEY, JSON.stringify(n)); } catch (e) { /* private mode */ }
+}
+
+const nameKey = k => String(k || '').toUpperCase();
+
+/* inline rename: swaps the title box for an input; Enter or leaving the field saves, Esc cancels, empty text restores the automatic name */
+function editName(box, key, auto, done) {
+	const inp = E('input', { class: 'nf-rename', type: 'text', maxlength: '40', placeholder: auto, 'aria-label': tr('Своё имя устройства') });
+	inp.value = loadNames()[nameKey(key)] || '';
+	box.replaceChildren(inp);
+	EDITING = true;
+	inp.focus(); inp.select();
+	let fin = false;
+	const end = save => {
+		if (fin) return;
+		fin = true; EDITING = false;
+		if (save) setName(nameKey(key), inp.value.trim());
+		done();
+	};
+	inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') end(true); else if (ev.key === 'Escape') end(false); });
+	inp.addEventListener('blur', () => end(true));
+}
+
+let MEM = null;   /* fallback when localStorage is blocked: order survives until the page is reloaded */
+
+function loadOrder() {
+	try { const v = JSON.parse(window.localStorage.getItem(ORDER_KEY) || 'null'); return Array.isArray(v) ? v : MEM; }
+	catch (e) { return MEM; }
+}
+
+function saveOrder(list) {
+	MEM = list || null;
+	try {
+		if (list) window.localStorage.setItem(ORDER_KEY, JSON.stringify(list));
+		else window.localStorage.removeItem(ORDER_KEY);
+	} catch (e) { /* private mode */ }
+}
+
+function cardsOf(view) {
+	return Array.from(view.children).filter(c => c.classList.contains('cbi-section') && c.querySelector(':scope > .cbi-title h3'));
+}
+
+function titleOf(sec) {
+	const h = sec.querySelector(':scope > .cbi-title h3');
+	return h ? (h.getAttribute('data-nf-title') || h.textContent.trim()) : '';
+}
+
+function rank(title, index, saved, pins) {
+	const pin = pins && pins.includes(title) ? 0 : 1;
+	const si = saved ? saved.indexOf(title) : -1;
+	if (si >= 0) return [ pin, 0, si, 0 ];
+	let p = PRIORITY.findIndex(re => re.test(title));
+	if (p < 0) p = 100;
+	return [ pin, 1, p, index ];
+}
+
+function sortCards(view, saved) {
+	const cards = cardsOf(view);
+	if (cards.length < 2) return;
+	const pins = loadPins();
+	const sorted = cards.map((c, i) => ({ c, r: rank(titleOf(c), i, saved, pins) }))
+		.sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2] || a.r[3] - b.r[3]).map(x => x.c);
+	if (sorted.every((c, i) => c === cards[i])) return;   /* already in order: do not touch the DOM (restarts animations) */
+	const marker = document.createComment('nf');
+	view.insertBefore(marker, cards[0]);
+	sorted.forEach(c => view.insertBefore(c, marker));
+	marker.remove();
+}
+
+/* FLIP: remember where the elements were, run the change, then glide them from the old place to the new one */
+function flip(items, mutate) {
+	if (document.documentElement.getAttribute('data-nf-motion') === 'off') { mutate(); return; }
+	const before = new Map(items.map(e => [ e, e.getBoundingClientRect() ]));
+	mutate();
+	const moved = [];
+	items.forEach(e => {
+		const a = before.get(e), b = e.getBoundingClientRect();
+		const dx = a.left - b.left, dy = a.top - b.top;
+		if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+		e.style.transition = 'none';
+		e.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+		moved.push(e);
+	});
+	if (!moved.length) return;
+	void document.body.offsetWidth;
+	window.requestAnimationFrame(() => moved.forEach(e => {
+		e.classList.add('nf-moving');
+		e.style.transition = 'transform .3s cubic-bezier(.2, .8, .2, 1)';
+		e.style.transform = '';
+		let done = false;
+		const fin = () => { if (done) return; done = true; e.style.transition = ''; e.classList.remove('nf-moving'); e.removeEventListener('transitionend', fin); };
+		e.addEventListener('transitionend', fin);
+		window.setTimeout(fin, 420);
+	}));
+}
+
+/* pointer-driven drag: the card follows the cursor, a dashed slot marks where it will land, the others glide aside */
+function startDrag(view, sec, ev, persist) {
+	const rect = sec.getBoundingClientRect(), cs = window.getComputedStyle(sec);
+	const offX = ev.clientX - rect.left, offY = ev.clientY - rect.top;
+	let px = ev.clientX, py = ev.clientY, last = 0, raf = 0, ended = false;
+
+	const slot = E('div', { class: 'nf-slot' });
+	slot.style.gridColumn = cs.gridColumnStart + ' / ' + cs.gridColumnEnd;
+	slot.style.gridRowEnd = sec.style.gridRowEnd;
+	slot.style.height = rect.height + 'px';
+	slot.style.marginBottom = cs.marginBottom;
+	DRAG = true;
+	view.insertBefore(slot, sec);
+	document.body.classList.add('nf-drag-on');
+	sec.classList.add('nf-lifted');
+	sec.style.left = rect.left + 'px'; sec.style.top = rect.top + 'px';
+	sec.style.width = rect.width + 'px'; sec.style.height = rect.height + 'px';
+
+	const check = () => {
+		const now = performance.now();
+		if (now - last < 150) return;
+		const others = cardsOf(view).filter(c => c !== sec);
+		const target = others.find(c => { const r = c.getBoundingClientRect(); return px >= r.left && px <= r.right && py >= r.top && py <= r.bottom; });
+		if (!target) return;
+		const r = target.getBoundingClientRect(), wide = r.width > view.clientWidth * 0.7;
+		const rx = (px - r.left) / r.width - 0.5, ry = (py - r.top) / r.height - 0.5;
+		const before = (!wide && Math.abs(rx) > Math.abs(ry)) ? rx < 0 : ry < 0;
+		const ref = before ? target : target.nextSibling;
+		if (ref === slot || slot.nextSibling === ref) return;
+		flip(others, () => view.insertBefore(slot, ref));
+		last = now;
+	};
+
+	const loop = () => {
+		if (ended) return;
+		if (py < 70) window.scrollBy(0, -Math.min(22, (70 - py) / 3 + 4));
+		else if (py > window.innerHeight - 70) window.scrollBy(0, Math.min(22, (py - (window.innerHeight - 70)) / 3 + 4));
+		check();
+		raf = window.requestAnimationFrame(loop);
+	};
+
+	const move = e => {
+		px = e.clientX; py = e.clientY;
+		sec.style.left = (px - offX) + 'px'; sec.style.top = (py - offY) + 'px';
+		check();
+	};
+
+	const finish = () => {
+		if (ended) return;
+		ended = true;
+		window.cancelAnimationFrame(raf);
+		window.removeEventListener('pointermove', move);
+		window.removeEventListener('pointerup', finish);
+		window.removeEventListener('pointercancel', finish);
+		const t = slot.getBoundingClientRect();
+		const land = () => {
+			view.insertBefore(sec, slot);
+			slot.remove();
+			sec.classList.remove('nf-lifted', 'nf-landing');
+			sec.style.left = sec.style.top = sec.style.width = sec.style.height = sec.style.transition = '';
+			document.body.classList.remove('nf-drag-on');
+			persist();
+			DRAG = false;
+		};
+		if (document.documentElement.getAttribute('data-nf-motion') === 'off') { land(); return; }
+		sec.classList.add('nf-landing');
+		sec.style.left = t.left + 'px'; sec.style.top = t.top + 'px';
+		let done = false;
+		const fin = () => { if (done) return; done = true; land(); };
+		sec.addEventListener('transitionend', fin);
+		window.setTimeout(fin, 320);
+	};
+
+	window.addEventListener('pointermove', move);
+	window.addEventListener('pointerup', finish);
+	window.addEventListener('pointercancel', finish);
+	raf = window.requestAnimationFrame(loop);
+}
+
+const ICONS = [
+	[ /Интернет|Internet|互联网/i, 'net' ], [ /^(Сеть|Network|网络|网口)$/i, 'network' ], [ /порт|Port|端口/i, 'ports' ], [ /Беспровод|Wireless|Wi.?Fi|无线/i, 'wifi' ],
+	[ /Топ клиентов|最多客户端|客户端排行/i, 'top' ], [ /Состояние роутера|路由器状态/i, 'health' ], [ /Лента|событ|事件/i, 'events' ], [ /Быстрые|快捷|快速/i, 'quick' ],
+	[ /^(Система|System|系统)$/i, 'system' ], [ /Температур|温度/i, 'temp' ], [ /Память|Memory|内存/i, 'mem' ], [ /Хранилищ|Storage|存储/i, 'disk' ], [ /DHCP|Аренд|租约/i, 'dhcp' ]
+];
+const iconFor = title => (ICONS.find(x => x[0].test(title)) || [ 0, 'generic' ])[1];
+

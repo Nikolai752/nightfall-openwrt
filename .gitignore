@@ -3,3 +3,4 @@ dist/
 .DS_Store
 Thumbs.db
 tools/out/
+/luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js

@@ -1,0 +1,220 @@
+function fmtBytes(b) {
+	const u = [ tr('Б'), tr('КБ'), tr('МБ'), tr('ГБ'), tr('ТБ') ];
+	let i = 0;
+	while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+	return (i < 2 ? nf0 : nf2).format(b) + ' ' + u[i];
+}
+
+function normIp(ip) {
+	if (ip.indexOf(':') < 0) return ip;
+	const h = ip.toLowerCase().split('::');
+	const a = h[0] ? h[0].split(':') : [], b = h.length > 1 && h[1] ? h[1].split(':') : [];
+	const mid = h.length > 1 ? new Array(Math.max(0, 8 - a.length - b.length)).fill('0') : [];
+	return a.concat(mid, b).map(g => g.padStart(4, '0')).join(':');
+}
+
+function topClientIdentity(dv, names) {
+	const ipMac = {}, ipName = {}, dhcp = {}, dhcpNameMacs = {}, hintMacs = {}, neigh = {}, neighIps = {}, ambiguousHintNames = new Set();
+	const validMac = mac => /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(String(mac || '').toUpperCase());
+	const nameKey = name => String(name || '').trim().toLowerCase().replace(/\.lan$/i, '');
+	for (const row of dv && dv.leases || []) {
+		const ip = normIp(String(row && row[0] || '')), mac = String(row && row[1] || '').toUpperCase();
+		if (!ip || !validMac(mac)) continue;
+		(dhcp[ip] || (dhcp[ip] = new Set())).add(mac);
+		const name = String(row[2] || '').trim();
+		if (name && name !== '*') {
+			(ipName[ip] || (ipName[ip] = new Set())).add(name);
+			const key = nameKey(name);
+			if (key) (dhcpNameMacs[key] || (dhcpNameMacs[key] = new Set())).add(mac);
+		}
+	}
+	for (const [ ip0, mac0 ] of dv && dv.neigh || []) {
+		const ip = normIp(String(ip0 || '')), mac = String(mac0 || '').toUpperCase();
+		if (!ip || !validMac(mac)) continue;
+		neigh[ip] = mac;
+		if (ip.indexOf(':') < 0) (neighIps[mac] || (neighIps[mac] = new Set())).add(ip);
+	}
+	const proxyMacs = new Set(Object.keys(neighIps).filter(mac => neighIps[mac].size > 1));
+	for (const mac0 in names || {}) {
+		const mac = String(mac0).toUpperCase(), entry = names[mac0] || {};
+		if (!validMac(mac) || proxyMacs.has(mac)) continue;
+		for (const addr of (entry.ipaddrs || []).concat(entry.ip6addrs || [])) {
+			const ip = normIp(String(addr || ''));
+			if (!ip || dhcp[ip]) continue;
+			(hintMacs[ip] || (hintMacs[ip] = new Set())).add(mac);
+			if (entry.name) {
+				const name = String(entry.name).trim(), owners = dhcpNameMacs[nameKey(name)];
+				if (owners && Array.from(owners).some(owner => owner !== mac)) ambiguousHintNames.add(ip);
+				else (ipName[ip] || (ipName[ip] = new Set())).add(name);
+			}
+		}
+	}
+	for (const ip in dhcp) if (dhcp[ip].size === 1) ipMac[ip] = Array.from(dhcp[ip])[0];
+	for (const ip in hintMacs) if (!dhcp[ip] && hintMacs[ip].size === 1) ipMac[ip] = Array.from(hintMacs[ip])[0];
+	for (const ip in neigh) if (!ipMac[ip] && !dhcp[ip] && !proxyMacs.has(neigh[ip]) && !(hintMacs[ip] && hintMacs[ip].size > 1)) ipMac[ip] = neigh[ip];
+	for (const ip in ipName) ipName[ip] = ipName[ip].size === 1 ? Array.from(ipName[ip])[0] : '';
+	return { ipMac, ipName, leasedIps: new Set(Object.keys(dhcp)), ambiguousHintNames };
+}
+
+function topClientDisplayNames(rows) {
+	const counts = {}, labels = {};
+	for (const row of rows || []) {
+		const name = String(row && row.name || ''), ip = String(row && row.ip || '');
+		if (name && name !== ip) counts[name] = (counts[name] || 0) + 1;
+	}
+	for (const row of rows || []) {
+		const name = String(row && row.name || ''), ip = String(row && row.ip || '');
+		labels[row.k] = counts[name] > 1 ? name + ' · ' + ip : name;
+	}
+	return labels;
+}
+
+/* мини-график строки: values — массив чисел (старые слева); рисуется ломаной с заливкой */
+function miniSpark(vals, cls) {
+	const W = 100, H = 22, n = vals.length;
+	if (n < 2) return '';
+	const mx = Math.max(1, ...vals);
+	const pts = vals.map((v, i) => [ (i / (n - 1) * W).toFixed(1), (H - 2 - (v / mx) * (H - 4)).toFixed(1) ]);
+	const line = 'M' + pts.map(p => p.join(' ')).join('L');
+	return '<svg class="nf-msp ' + cls + '" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="' + line + 'L' + W + ' ' + H + 'L0 ' + H + 'Z"/><path class="l" d="' + line + '"/></svg>';
+}
+
+/* порядок дочерних узлов без лишнего «выдёргивания»: на месте стоящие строки не пересоздаются, их числа и графики обновляются плавно */
+function syncChildren(parent, nodes) {
+	nodes.forEach((nd, i) => { if (parent.children[i] !== nd) parent.insertBefore(nd, parent.children[i] || null); });
+	while (parent.children.length > nodes.length) parent.lastElementChild.remove();
+}
+
+function topCard() {
+	const body = E('div', { class: 'nf-top-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
+	let mode = 'now';
+	try { mode = localStorage.getItem('nightfall-top-mode') === 'day' ? 'day' : 'now'; } catch (e) { /* ignore */ }
+	const modeBtns = [ [ 'now', tr('Сейчас') ], [ 'day', tr('За сутки') ] ].map(([ k, t ]) => E('button', { type: 'button', class: 'nf-linkbtn' + (k === mode ? ' on' : ''), 'data-m': k,
+		click: ev => { ev.stopPropagation(); mode = k; try { localStorage.setItem('nightfall-top-mode', k); } catch (e) { /* ignore */ } modeBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === k)); render(last); } }, t));
+	const el = E('div', { class: 'cbi-section nf-top fade-in' }, [
+		E('div', { class: 'cbi-title nf-top-t' }, [ E('h3', {}, tr('Топ клиентов')), E('span', { class: 'nf-top-m', role: 'group', 'aria-label': tr('Период') }, modeBtns) ]), body ]);
+	let names = null, timer = null, DEVID = null, hrRows = null, hrAt = 0;
+	const live = {};            /* ключ устройства → последние замеры скорости (байт/с), для мини-графика «Сейчас» */
+	const rowsEl = new Map();   /* ключ → { el, parts }: строки живут между обновлениями */
+	L.require('nightfall-devid').then(m => { DEVID = m; if (last) render(last); }).catch(() => { /* пакет монитора без модуля: без значков */ });
+
+	let last = null;
+
+	function render(dv) {
+		if (EDITING) return;
+		last = dv;
+		if (!dv || !Array.isArray(dv.rate)) {
+			rowsEl.clear();
+			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет данных')), E('span', {}, tr('Сбор статистики по устройствам не запущен.')) ]));
+			return;
+		}
+		const identity = topClientIdentity(dv, names), ipName = {};
+		for (const ip in identity.ipMac) {
+			const mac = identity.ipMac[ip], hint = names && (names[mac] || names[mac.toLowerCase()]) || {};
+			const name = identity.ipName[ip] || (!identity.leasedIps.has(ip) && !identity.ambiguousHintNames.has(ip) ? hint.name : '');
+			if (name) ipName[ip] = { n: name, k: mac, h: name };
+		}
+		/* DHCP остаётся идентификатором клиента за мостом; общий proxy MAC ретранслятора не склеивает его клиентов. */
+		/* адреса самого роутера: текущие, прежние внешние и вся внешняя подсеть провайдера (адрес меняется) */
+		const routerIps = String((dv.info && dv.info.router_ips) || '').split(/\s+/).filter(Boolean), routerNets = [];
+		const ip4 = ip => { const a = String(ip).split('.'); return a.length === 4 && a.every(x => /^\d+$/.test(x)) ? ((+a[0] * 256 + +a[1]) * 256 + +a[2]) * 256 + +a[3] : -1; };
+		String((dv.info && dv.info.router_nets) || '').split(/\s+/).filter(Boolean).forEach(c => { const [ ip, bits ] = c.split('/'), b = ip4(ip), sz = Math.pow(2, 32 - (+bits || 32)); if (b >= 0) routerNets.push([ b - b % sz, sz ]); });
+		const isRouter = ip => { if (routerIps.includes(ip)) return true; const x = ip4(ip); return x >= 0 && routerNets.some(([ b, sz ]) => x >= b && x < b + sz); };
+		const rows = {};
+		const keyOf = ip => {
+			if (isRouter(ip)) return 'router';
+			const nm = ipName[normIp(ip)];
+			return identity.ipMac[normIp(ip)] || ip;
+		};
+		const row = ip => {
+			const k = keyOf(ip), nm = ipName[normIp(ip)];
+			return rows[k] || (rows[k] = { k, name: k === 'router' ? tr('Роутер') : nm ? nm.n : ip, host: nm ? nm.h : '', ip, rd: 0, ru: 0, dd: 0, du: 0 });
+		};
+		const fresh = dv.now - dv.ts <= 60;
+		if (fresh) for (const [ ip, d, u ] of dv.rate) { const r = row(ip); r.rd += d; r.ru += u; }
+		for (const [ ip, d, u ] of dv.day || []) { const r = row(ip); r.dd += d; r.du += u; }
+		/* замеры для мини-графика «Сейчас»: каждое обновление — одна точка, у кого трафика нет — ноль */
+		for (const k in live) if (!rows[k]) live[k].push(0);
+		for (const k in rows) (live[k] || (live[k] = [])).push(rows[k].rd + rows[k].ru);
+		for (const k in live) { if (live[k].length > 40) live[k].shift(); if (!rows[k] && live[k].every(v => v === 0)) delete live[k]; }
+		/* по часам за сутки: из почасовых итогов сборщика (devhr), номер часа считаем от текущего момента */
+		const hourly = {};
+		for (const [ ts, ip, d, u ] of hrRows || []) {
+			const i = Math.floor((dv.now - ts) / 3600);
+			if (i < 0 || i > 23) continue;
+			const a = hourly[keyOf(ip)] || (hourly[keyOf(ip)] = new Array(24).fill(0));
+			a[23 - i] += d + u;
+		}
+		/* трафик самого роутера (VPN, прокси) повторяет трафик устройств, поэтому в рейтинге «за сутки» и в долях его нет; в «Сейчас» он виден: так заметно, что роутер что-то качает */
+		const all = Object.values(rows).filter(r => r.rd + r.ru + r.dd + r.du > 0 && !(mode === 'day' && r.k === 'router')), dayTot = all.reduce((t, r) => t + r.dd + r.du, 0) || 1;
+		const displayNames = topClientDisplayNames(all);
+		const list = mode === 'day'
+			? all.sort((a, b) => (b.dd + b.du) - (a.dd + a.du) || (b.rd + b.ru) - (a.rd + a.ru)).slice(0, 8)
+			: all.sort((a, b) => (b.rd + b.ru) - (a.rd + a.ru) || (b.dd + b.du) - (a.dd + a.du)).slice(0, 5);
+		if (!list.length) {
+			rowsEl.clear();
+			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Пока тихо')), E('span', {}, tr('Сейчас нет заметного трафика от устройств.')) ]));
+			return;
+		}
+		if (body.firstElementChild && body.firstElementChild.classList.contains('nf-empty')) body.replaceChildren();
+		const val = r => mode === 'day' ? r.dd + r.du : r.rd + r.ru, mx = Math.max(1, ...list.map(val));
+		const seen = new Set();
+		const nodes = list.map(r => {
+			seen.add(r.k);
+			let rw = rowsEl.get(r.k);
+			if (!rw) {
+				rw = { nbox: E('div', { class: 'nf-top-n' }), sp: E('div', { class: 'nf-top-sp' }), bar: E('i'), dn: E('span'), up: E('span'), tot: E('b'), lbl: E('span') };
+				rw.el = E('div', { class: 'nf-top-r' }, [
+					rw.nbox,
+					E('div', { class: 'nf-top-g' }, [ rw.sp, E('div', { class: 'nf-top-bar' }, rw.bar) ]),
+					E('div', { class: 'nf-top-v' }, [ rw.dn, rw.up ]),
+					E('div', { class: 'nf-top-d' }, [ rw.tot, rw.lbl ]) ]);
+				rowsEl.set(r.k, rw);
+			}
+			const canName = r.k !== 'router' && /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(r.k);
+			const custom = canName ? loadNames()[nameKey(r.k)] : '';
+			const id = DEVID && canName ? DEVID.identify(r.k, r.host) : null;
+			/* имя: своё → из DHCP → вид устройства по MAC → адрес */
+			const shown = custom || (r.name !== r.ip ? displayNames[r.k] || r.name : (id && id.label && id.known ? id.label : r.name));
+			const sub = [ custom ? r.name : '', shown === r.ip ? '' : r.ip, id && id.vendor ? id.vendor : '', id && id.priv ? tr('частный MAC') : '' ].filter(Boolean);
+			const sig = [ shown, sub.join('|'), canName ? 1 : 0, id ? id.kind : '' ].join('\n');
+			if (rw.sig !== sig || !rw.nbox.firstChild || rw.nbox.querySelector('.nf-rename')) {
+				rw.sig = sig;
+				const nameEl = E('b', { title: (id && id.hint ? id.hint + '\n' : '') + r.k }, E('span', { class: 'nf-dv-t' }, shown));
+				if (id) {
+					const ic = E('i', { class: 'nf-dv-i' + (id.priv ? ' priv' : '') }); ic.innerHTML = DEVID.icon(id.kind);
+					nameEl.insertBefore(ic, nameEl.firstChild);
+				}
+				rw.nbox.replaceChildren(nameEl, E('span', {}, sub.join(' · ')));
+				if (canName) nameEl.appendChild(E('button', { type: 'button', class: 'nf-edit', title: tr('Своё имя'), 'aria-label': tr('Переименовать «') + shown + '»',
+					click: ev => { ev.stopPropagation(); editName(rw.nbox, r.k, r.name, () => { rw.sig = ''; render(last); }); } }));
+			}
+			rw.bar.style.width = Math.max(2, Math.round(val(r) / mx * 100)) + '%';
+			const dn = fmtRate(r.rd), up = fmtRate(r.ru);
+			setNum(rw.dn, '↓ ' + dn[0] + ' ' + dn[1]); setNum(rw.up, '↑ ' + up[0] + ' ' + up[1]);
+			setNum(rw.tot, fmtBytes(r.dd + r.du));
+			rw.lbl.textContent = tr('за день') + (mode === 'day' ? ' · ' + Math.max(1, Math.round((r.dd + r.du) / dayTot * 100)) + '%' : '');
+			const series = mode === 'day' ? hourly[r.k] : live[r.k];
+			rw.sp.innerHTML = series && series.some(v => v > 0) ? miniSpark(series, mode === 'day' ? 'h' : 'n') : '';
+			rw.sp.title = mode === 'day' ? tr('Трафик по часам за сутки') : tr('Скорость за последние минуты');
+			return rw.el;
+		});
+		for (const k of Array.from(rowsEl.keys())) if (!seen.has(k)) rowsEl.delete(k);
+		syncChildren(body, nodes);
+	}
+
+	function load() {
+		if (document.hidden || window.getComputedStyle(el).display === 'none') return;
+		const needHr = Date.now() - hrAt > 300000;
+		Promise.all([ fs.exec(HIST, [ 'devices' ]), names ? null : L.resolveDefault(callHints(), {}), needHr ? L.resolveDefault(fs.exec(HIST, [ 'devhr' ]), null) : null ]).then(r => {
+			if (r[1]) names = r[1];
+			if (needHr) { hrAt = Date.now(); try { hrRows = JSON.parse(r[2].stdout).rows; } catch (e) { /* старый сборщик без devhr */ } }
+			let dv = null;
+			try { dv = JSON.parse(r[0].stdout); } catch (e) { /* no collector */ }
+			render(dv);
+		}).catch(() => render(null));
+	}
+
+	return { el, contains: n => el.contains(n), start() { load(); timer = window.setInterval(load, 8000); } };
+}
+

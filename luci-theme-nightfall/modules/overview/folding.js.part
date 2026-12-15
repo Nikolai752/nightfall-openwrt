@@ -1,0 +1,40 @@
+/* Карточки, свёрнутые по умолчанию (v1.26.0): в заголовке короткий итог, нажатие разворачивает; выбор запоминается в браузере */
+const FOLD_KEY = 'nightfall-overview-fold-v1';
+const FOLD = { 'nf-apps': 'объём по приложениям за сутки', 'nf-block': 'блокировки, лимиты и расписание', 'nf-health': 'режим, аптайм, версии' };
+const foldLoad = () => { try { const v = JSON.parse(window.localStorage.getItem(FOLD_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+const foldSave = m => { try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ } };
+function foldSummary(el, key) {
+	let t = '';
+	if (key === 'nf-apps') { const n = el.querySelector('.nf-apps-sub'); t = n ? n.textContent.replace(/^\s*Крупнее всего:\s*/, '') : ''; }
+	else if (key === 'nf-block') {
+		const tabs = el.querySelectorAll('.nf-blk-tabs button');
+		t = Array.prototype.map.call(tabs, b => {
+			const label = b.querySelector('.nf-blk-tab-label');
+			const count = b.querySelector('.nf-blk-tab-count');
+			return [ label ? label.textContent.trim() : '', count ? count.textContent.trim() : '' ].filter(Boolean).join(' ');
+		}).filter(Boolean).join(' · ');
+	}
+	return tr(t || FOLD[key]).slice(0, 110);
+}
+function xcard(cls, title, body) {
+	const el = E('div', { class: 'cbi-section nf-xcard ' + cls + ' fade-in' }, [ E('div', { class: 'cbi-title' }, E('h3', {}, title)), body ]);
+	const key = Object.keys(FOLD).filter(k => cls.split(' ').indexOf(k) >= 0)[0];
+	if (!key) return el;
+	const head = el.querySelector('.cbi-title'), sum = E('span', { class: 'nf-fold-sum' }), arrow = E('span', { class: 'nf-fold-arrow', 'aria-hidden': 'true' });
+	head.appendChild(sum); head.appendChild(arrow);
+	el.classList.add('nf-fold');
+	const paint = () => { const open = !!foldLoad()[key]; el.classList.toggle('nf-open', open); head.setAttribute('aria-expanded', String(open)); sum.textContent = open ? '' : foldSummary(el, key); arrow.textContent = open ? '▴' : '▾'; };
+	head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0');
+	const toggle = ev => {
+		if (ev.target.closest && ev.target.closest('.nf-grip, .nf-pin, .nf-size, .nf-rs')) return;
+		const m = foldLoad(); if (m[key]) delete m[key]; else m[key] = 1; foldSave(m); paint(); window.dispatchEvent(new Event('resize'));
+	};
+	head.addEventListener('click', toggle);
+	head.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === head) { ev.preventDefault(); toggle(ev); } });
+	new MutationObserver(() => { if (!el.classList.contains('nf-open')) sum.textContent = foldSummary(el, key); }).observe(body, { childList: true, subtree: true, characterData: true });
+	paint();
+	return el;
+}
+
+function idle(el) { return document.hidden || window.getComputedStyle(el).display === 'none'; }
+

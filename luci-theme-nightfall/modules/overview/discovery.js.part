@@ -1,0 +1,35 @@
+/* ---------- плашка «Новое устройство в сети»: по событиям сборщика за последние сутки ---------- */
+function newDevBanner() {
+	const el = E('div', { class: 'nf-newdev', hidden: 'hidden' });
+	let timer = null;
+	const seenKey = 'nightfall-newdev-seen';
+	const seen = () => { try { return parseInt(localStorage.getItem(seenKey), 10) || 0; } catch (e) { return 0; } };
+	const mark = ts => { try { localStorage.setItem(seenKey, String(ts)); } catch (e) { /* ignore */ } };
+	function load() {
+		if (document.hidden) return;
+		fs.exec(HIST, [ 'series', 'fine' ]).then(res => {
+			let h = null;
+			try { h = JSON.parse(res.stdout); } catch (e) { /* no collector */ }
+			const now = Date.now() / 1000, last = seen();
+			const ev = ((h && h.events) || []).filter(e => typeof e[2] === 'string' && e[2].indexOf('Новое устройство в сети:') === 0 && e[0] > last && now - e[0] < 86400);
+			if (!ev.length) { el.hidden = true; return; }
+			const lastEv = ev[ev.length - 1], txt = lastEv[2].replace('Новое устройство в сети:', '').trim();
+			const mac = (txt.match(/([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})/) || [])[1];
+			const priv = /частный адрес/.test(txt);
+			const name = txt.split(',')[0].trim();
+			const acts = [ E('button', { type: 'button', class: 'nf-linkbtn', click: () => { mark(Math.ceil(lastEv[0])); el.hidden = true; } }, tr('Это моё')) ];
+			if (mac) acts.push(E('button', { type: 'button', class: 'nf-linkbtn nf-bad', click: ev2 => {
+				const b = ev2.currentTarget; b.disabled = true;
+				fs.exec(BLOCKBIN, [ 'block', mac, name === 'без имени' ? '' : name ]).then(() => { mark(Math.ceil(lastEv[0])); el.hidden = true; }).catch(() => { b.disabled = false; });
+			} }, tr('Отключить интернет')));
+			el.replaceChildren(E('span', { class: 'nf-newdev-i', 'aria-hidden': 'true' }, '🆕'),
+				E('div', { class: 'nf-newdev-t' }, [ E('b', {}, ev.length > 1 ? tr('Новых устройств: %s. Последнее:').format(ev.length) : tr('Новое устройство в сети')), E('span', {}, txt.replace(/\s*\(частный.*$/, '').replace(/^без имени,/, tr('без имени') + ',')) , priv ? E('span', { class: 'nf-newdev-n' }, tr('Частный адрес Wi-Fi: у телефона он может меняться.')) : '' ]),
+				E('div', { class: 'nf-newdev-a' }, acts));
+			el.hidden = false;
+		}).catch(() => {});
+	}
+	return { el, start() { load(); timer = window.setInterval(load, 30000); } };
+}
+
+/* ---------- top clients card ---------- */
+
