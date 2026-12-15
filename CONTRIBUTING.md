@@ -33,6 +33,14 @@ sh tools/test-module-build.sh
 node tools/test-overview-polling.js
 ```
 
+### Общие функции · Shared helpers · 共享函数
+
+Для изменения SVG, nfPlot, trBackup и trBackupOut правьте исходники темы. Выполните `node tools/sync-shared-ui.js --write` и добавьте изменения монитора в тот же коммит. Пакеты по-прежнему собираются отдельно.
+
+Edit SVG, nfPlot, trBackup and trBackupOut in the theme, run `node tools/sync-shared-ui.js --write` and commit the monitor updates together. The packages still build independently.
+
+在主题中修改 SVG、nfPlot、trBackup 和 trBackupOut 后，运行 `node tools/sync-shared-ui.js --write`，一并提交监控器的更改。两个软件包仍可独立构建。
+
 ## Локальные проверки · Local checks · 本地检查
 
 Linux · POSIX shell · C compiler · Node.js 20

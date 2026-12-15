@@ -1,14 +1,8 @@
 'use strict';
 'require baseclass';
+'require nightfall-monitor-charts as Charts';
 
-function SVG(tag, attrs, children) {
-	const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-	for (const k in attrs || {})
-		el.setAttribute(k, attrs[k]);
-	for (const c of [].concat(children || []))
-		if (c != null) el.appendChild(c);
-	return el;
-}
+const { SVG } = Charts;
 
 function tgPageIcon(name) {
 	const shapes = {

@@ -3,6 +3,7 @@
 'require rpc';
 'require fs';
 'require poll';
+'require nightfall-monitor-format as Format';
 
 /*
  * Nightfall: страница «Устройства». Карта сети (роутер в центре, устройства вокруг, живая скорость на линиях),
@@ -84,34 +85,8 @@ function svgEl(name, attrs, kids) {
 /* Self-contained styling: the nf-dv-* rules live here (not in the theme) so the
    page renders under any host theme. Colors chain through nightfall/luci
    variables first and fall back to --nfm-fb-* values, which the dark/light
-   detection below adapts to the host theme (same approach as monitor.js). */
-function nfmParseRgb(s) {
-	const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/.exec(s || '');
-	if (!m) return null;
-	let a = 1;
-	if (m[4] !== undefined) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-	return { r: +m[1], g: +m[2], b: +m[3], a: a };
-}
-
-function nfmLum(c) { return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
-
-function nfmDetectDark(root) {
-	const de = document.documentElement;
-	if (de.dataset.darkmode === 'true') return true;
-	if (de.dataset.darkmode === 'false') return false;
-	for (let el = root; el; el = el.parentElement) {
-		const c = nfmParseRgb(getComputedStyle(el).backgroundColor);
-		if (c && c.a > 0.5) return nfmLum(c) < 0.45;
-		if (el === de) break;
-	}
-	const fg = nfmParseRgb(getComputedStyle(document.body).color);
-	if (fg && fg.a > 0.5) return nfmLum(fg) > 0.6;
-	return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-}
-
-function nfmApplyTheme(root) {
-	root.classList.toggle('nfm-dark', nfmDetectDark(root));
-}
+   detection in Format adapts to the host theme. */
+const { nfmApplyTheme } = Format;
 
 const DVCSS = `
 .nf-dv { --nfm-fb-card:#fff; --nfm-fb-card2:#f4f4f4; --nfm-fb-text:inherit; --nfm-fb-dim:#666; --nfm-fb-border:rgba(128,128,128,.22);
