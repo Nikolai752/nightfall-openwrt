@@ -1,0 +1,57 @@
+cmd_clients() {
+	[ -r "$PROC/net/arp" ] || { reply "Таблица ARP недоступна."; return; }
+	wan=$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)
+	out=$( { names; echo ---; awk -v wan="$wan" 'NR > 1 && $3 == "0x2" { print $1, $4, $6 }' "$PROC/net/arp"; } | awk -v wan="$wan" '
+		/^---$/ { f = 1; next }
+		!f { nm[$1] = $2; next }
+		$3 == wan && !($1 in nm) { next }   # на WAN-интерфейсе только клиенты из аренд DHCP (схема «на одной ноге»)
+		{ n++; printf "• %s: %s (%s)\n", ($1 in nm && nm[$1] != "" ? nm[$1] : "без имени"), $1, $2 }
+		END { if (!n) print "Устройств не видно." }' | head -n 40)
+	reply "🖥 В сети сейчас:
+$out"
+}
+
+cmd_traffic() {
+	[ -s "$DIR/dev.day" ] || { reply "Данных о трафике за сегодня пока нет."; return; }
+	out=$( { names; echo ---; cat "$DIR/dev.day"; } | awk "$BYTES"'
+		/^---$/ { f = 1; next }
+		!f { nm[$1] = $2; next }
+		NF >= 3 { n++; if (n > 8) next; printf "• %s: ↓ %s, ↑ %s\n", ($1 in nm && nm[$1] != "" ? nm[$1] : $1), fb($2), fb($3) }')
+	reply "📈 Трафик устройств за сегодня:
+$out"
+}
+
+cmd_apps() {
+	[ "$(cfg APPS)" = 1 ] || { reply "Учёт по приложениям выключен. Включите его в карточке «Трафик по приложениям» на странице «Обзор»."; return; }
+	[ -s "$DIR/apps.day" ] || { reply "Данных по приложениям пока нет."; return; }
+	out=$(awk -F'|' "$BYTES"'
+		NF >= 5 { a = $2; if (a ~ /^Прочее/) a = "Прочее"; r = ($3 == "VPN" ? "v" : ($3 == "Direct" ? "d" : "x")); t = $4 + $5; total[a] += t; route[a, r] += t }
+		NF == 4 { a = $2; if (a ~ /^Прочее/) a = "Прочее"; total[a] += $3 + $4; route[a, "x"] += $3 + $4 }
+		END { for (a in total) printf "%.0f|%s|%.0f|%.0f|%.0f\n", total[a], a, route[a, "v"], route[a, "d"], route[a, "x"] }' "$DIR/apps.day" | sort -rn | head -n 10 | awk -F'|' "$BYTES"'{ printf "• %s: %s", $2, fb($1); if ($3 > 0) printf " · VPN %s", fb($3); if ($4 > 0) printf " · напрямую %s", fb($4); if ($5 > 0) printf " · неизвестно %s", fb($5); printf "\n" }')
+	reply "📱 Трафик по приложениям за сегодня:
+$out"
+}
+
+cmd_speed() {
+	l=$(tail -n 1 "$DIR/speed.log" 2>/dev/null)
+	[ -n "$l" ] || { reply "⚡ Замеров скорости пока нет. Нажмите «Замерить сейчас»." "$KB_SPEED"; return; }
+	set -- $l
+	when=$(date -d "@$1" '+%d.%m %H:%M' 2>/dev/null || echo "$1")
+	if [ "$6" = fail ]; then reply "⚡ Замер от $when не удался: нет связи или скорость слишком низкая. Попробуйте ещё раз." "$KB_SPEED"; return; fi
+	reply "⚡ Последний замер скорости ($when): $(awk -v m="$2" 'BEGIN { printf "%.0f Мбит/с", m }')" "$KB_SPEED"
+}
+# замер по кнопке: роутер качает тестовый файл около 12 секунд; когда закончит, это же сообщение покажет результат
+cmd_speedrun() {
+	"$SPEEDBIN" start >/dev/null 2>&1
+	reply "⏳ Замеряю скорость…
+Роутер качает тестовый файл, это займёт секунд 15." ""
+	[ -n "$MID" ] || MID=$LASTID
+	( i=0
+	  while [ "$i" -lt 45 ]; do
+		sleep 1; i=$((i + 1))
+		p=$(cat "$DIR/speed.lock" 2>/dev/null); [ -n "$p" ] && [ -d "$PROC/$p" ] || break
+	  done
+	  cmd_speed ) >/dev/null 2>&1 &
+}
+
+# ---- гостевой Wi-Fi по таймеру ----

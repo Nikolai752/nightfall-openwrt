@@ -40,3 +40,14 @@ bundle root/usr/libexec/nightfall-collector 755 \
     collector/persistence.sh.part \
     collector/journal-wifi-reports.sh.part \
     collector/main-loop.sh.part
+
+bundle root/usr/libexec/nightfall-bot 755 \
+    bot/startup-replies.sh.part \
+    bot/status-widgets.sh.part \
+    bot/traffic-speed.sh.part \
+    bot/guest-services.sh.part \
+    bot/device-access.sh.part \
+    bot/backup-reboot-reports.sh.part \
+    bot/permissions-updates.sh.part \
+    bot/dispatch.sh.part \
+    bot/polling.sh.part
