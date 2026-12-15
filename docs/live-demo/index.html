@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru" data-darkmode="true" data-demo-bg="mesh" data-demo-style="glass">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore Nightfall, a modern LuCI theme and resource monitor for OpenWrt, using safe simulated router data.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Nightfall · Live Demo</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="demo.css">
+<script src="demo.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="./" aria-label="Nightfall demo"><span class="moon" aria-hidden="true">☾</span> Nightfall <small>OpenWrt</small></a>
+  <div class="side-label" data-i18n="status">Статус</div>
+  <nav id="navigation" aria-label="Demo pages">
+    <button type="button" data-page="overview"><span aria-hidden="true">◉</span><span data-i18n="overview">Обзор</span></button>
+    <button type="button" data-page="monitor"><span aria-hidden="true">▥</span><span data-i18n="monitor">Монитор ресурсов</span></button>
+    <button type="button" data-page="traffic"><span aria-hidden="true">▤</span><span data-i18n="traffic">Трафик приложений</span></button>
+    <button type="button" data-page="wifi"><span aria-hidden="true">◌</span><span data-i18n="wifi">Wi-Fi</span></button>
+    <button type="button" data-page="devices"><span aria-hidden="true">▣</span><span data-i18n="devices">Устройства</span></button>
+    <button type="button" data-page="telegram"><span aria-hidden="true">➤</span><span data-i18n="telegram">Telegram</span></button>
+  </nav>
+  <div class="side-bottom"><button id="personalize" type="button">⚙ <span data-i18n="personalize">Персонализация</span></button><a href="https://github.com/Nikolai752/nightfall-openwrt" data-i18n="project">Проект на GitHub</a></div>
+</aside>
+<main class="workspace">
+  <div class="topbar"><strong class="mobile-brand">☾ Nightfall</strong><span class="demo-label" data-i18n="demo">LIVE DEMO · ТЕСТОВЫЕ ДАННЫЕ</span><div class="top-controls"><label class="sr-only" for="language">Language</label><select id="language"><option value="ru">Русский</option><option value="en">English</option><option value="zh">简体中文</option></select><button id="mode" type="button" aria-label="Toggle light and dark mode">☀</button><button id="mobile-settings" type="button" aria-label="Personalization">⚙</button></div></div>
+  <div class="notice" data-i18n="notice">Демонстрация интерфейса. Все данные вымышлены, действия имитируются. Подключение к роутеру отсутствует.</div>
+  <div class="heading"><div><p class="crumb">OpenWrt / <span id="crumb">Обзор</span></p><h1 id="page-title">Обзор</h1><p class="muted" data-i18n="router">Демо-роутер · OpenWrt 25.12</p></div><button id="pause" type="button" aria-pressed="false" data-i18n="pause">Пауза</button></div>
+  <div id="view"></div>
+  <footer><span data-i18n="footer">Nightfall · Apache-2.0 · Независимая демонстрация</span><a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest" data-i18n="download">Скачать Nightfall ↗</a></footer>
+</main>
+<dialog id="settings"><div class="dialog-head"><h2 data-i18n="personalize">Персонализация</h2><button id="close-settings" type="button" aria-label="Close">×</button></div><label for="theme" data-i18n="theme">Тема</label><select id="theme"><option value="dark" data-i18n="dark">Тёмная</option><option value="light" data-i18n="light">Светлая</option><option value="nord">Nord</option><option value="dracula">Dracula</option><option value="oled">OLED</option></select><label for="style" data-i18n="style">Стиль</label><select id="style"><option value="glass">Liquid Glass</option><option value="fluent">Windows 11</option><option value="mac">macOS</option></select><label for="background" data-i18n="background">Фон</label><select id="background"><option value="mesh">Mesh</option><option value="grid">Grid</option><option value="plain" data-i18n="plain">Однотонный</option><option value="ocean">Ocean</option></select><label for="accent" data-i18n="accent">Цвет акцента</label><input id="accent" type="color" value="#60cdff"><button id="reset" type="button" data-i18n="reset">Сбросить демо</button><p class="muted" data-i18n="local">Настройки действуют только в этом окне.</p></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Nightfall Live Demo requires JavaScript. / Для демонстрации нужен JavaScript.</noscript>
+</body></html>
