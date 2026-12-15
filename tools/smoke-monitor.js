@@ -45,6 +45,10 @@ const EXEC = async (cmd, args) => {
 			const data = JSON.parse(raw);
 			/* Keep the temperature series deterministic in this browser fixture. */
 			data.temps = [ [ 'cpu-thermal', 52000 ] ];
+			if (args[0] === 'full') {
+				data.self = [[100,'collector',2048,100,1],[101,'observer',1024,30,1]];
+				data.selfMeta = { lite: 0, observer: 1, bot: 0, step: 15, dnsRecords: 42, timing: [NOW,2,0], persistState: 0 };
+			}
 			return JSON.stringify(data);
 		} catch (e) { return raw; }
 	}
@@ -436,6 +440,60 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
 				if (await p.evaluate(() => { const d = document.querySelector('.nfm-more'); return d && d.open; })) bad(vn + ': меню «⋯» открыто по умолчанию');
+				const self = p.locator('.nfm-self-monitor');
+				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
+				else {
+					const own = await self.textContent();
+					for (const w of ['Ресурсы Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
+					const geom = await self.evaluate(el => ({ right: el.getBoundingClientRect().right, width: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
+					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
+					if (await self.evaluate(el => el.classList.contains('nfm-card'))) bad(vn + ': внешняя карточка мониторинга вернулась');
+					if (await self.locator('.nfm-self-table .nfm-self-state.ok').count() !== 2) bad(vn + ': неверные активные компоненты мониторинга');
+					const selfLayout = await self.evaluate(el => {
+						const cards = Array.from(el.querySelector('.nfm-self-content').children);
+						const a = cards[0].getBoundingClientRect(), b = cards[1].getBoundingClientRect();
+						const plot = cards[0].querySelector('.nfm-chart').getBoundingClientRect();
+						return { sameRow: Math.abs(a.top - b.top) < 2, delta: Math.abs(a.bottom - b.bottom),
+							plotHeight: plot.height, chartGap: a.bottom - plot.bottom, count: el.querySelectorAll('.nfm-self-diag-tile').length,
+							success: !!el.querySelector('.nfm-self-diag-value .nfm-self-state.ok') };
+					});
+					if (selfLayout.sameRow && selfLayout.delta > 2) bad(vn + ': карточки графика и компонентов разной высоты');
+					if (selfLayout.plotHeight < 156 || selfLayout.chartGap > 25) bad(vn + ': график не заполняет карточку');
+					if (selfLayout.count !== 4 || !selfLayout.success) bad(vn + ': неверное оформление диагностических показателей');
+					// The full sample fixture reports 3 MiB RSS, so the right axis
+					// is 0..5 MiB. On the chart's 100-unit SVG the line must be
+					// at y=40.1, not clipped to the CPU axis maximum (y=0.5).
+					const memPath = await self.locator('.nfm-self-chart-card .nfm-plot .nfm-line.c-mem').getAttribute('d');
+					const memY = memPath && memPath.match(/^M[\d.]+\s+([\d.]+)/);
+					if (!memY || Math.abs(Number(memY[1]) - 40.1) > 0.2)
+						bad(vn + ': линия RSS не соответствует правой шкале: ' + memPath);
+					const summary = self.locator('.nfm-self-summary');
+					const heading = await summary.locator('.nfm-self-heading').evaluate(el => {
+						const icon = el.querySelector('svg').getBoundingClientRect();
+						const style = getComputedStyle(el);
+						return { iconWidth: icon.width, iconHeight: icon.height, height: el.getBoundingClientRect().height, nowrap: style.whiteSpace === 'nowrap' };
+					});
+					if (heading.iconWidth > 18 || heading.iconHeight > 18 || heading.height > 22 || !heading.nowrap)
+						bad(vn + ': заголовок ресурсов Nightfall слишком большой или переносится');
+					const details = self.locator('.nfm-self-details');
+					const storage = self.locator('.nfm-self-footer-meta');
+					if (await storage.locator('details, summary').count()) bad(vn + ': хранилище не должно сворачиваться');
+					if (await storage.locator('.nfm-self-disk:visible').count() !== 2) bad(vn + ': отсутствуют видимые плитки файловых систем');
+					if (await storage.locator('.nfm-self-time-tile').count() !== 2) bad(vn + ': отсутствуют плитки времени хранилища');
+					if (!(await storage.locator('.nfm-self-time-tile time').first().getAttribute('datetime'))) bad(vn + ': время последнего учёта не отображается');
+					if (!(await self.locator('.nfm-self-diagnostics > .nfm-self-sample time').getAttribute('datetime'))) bad(vn + ': время последнего замера не отображается в четвёртой плитке');
+					const diag = await self.locator('.nfm-self-diagnostics').evaluate(el => {
+						const rects = Array.from(el.children, c => c.getBoundingClientRect());
+						return { widths: rects.map(r => r.width), overflow: el.scrollWidth > el.clientWidth + 3 };
+					});
+					if (diag.overflow || Math.max(...diag.widths) - Math.min(...diag.widths) > 2) bad(vn + ': диагностические плитки несимметричны');
+					const storageGeom = await storage.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, width: innerWidth }));
+					if (storageGeom.scroll > storageGeom.client + 3 || storageGeom.right > storageGeom.width + 1) bad(vn + ': хранилище выходит за ширину экрана');
+					await summary.click();
+					if (await details.evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');
+					await summary.click();
+					if (!(await details.evaluate(el => el.open))) bad(vn + ': мониторинг Nightfall не раскрывается');
+				}
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
 			if (k === 'wifi') {

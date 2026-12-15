@@ -7,7 +7,7 @@ return baseclass.extend({
 	build({ S, T, t, card, legendDot, Charts,
 		SVG, Format, Traffic, fs, ui, hints,
 		names, routerIps, lanDev, callReboot, copyDiag, groupedProcs,
-		pickFan, refresh, fmtTs }) {
+		pickFan, refresh, fmtTs, selfPanel }) {
 		const { ring, chart, sparkline } = Charts;
 
 		const { NF_LOC, nf0, nf1, nf2, fmtMB, fmtBytes,
@@ -104,6 +104,7 @@ return baseclass.extend({
 					E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')), fanLegend, legendDot('c-temp', _('Температура, °C')) ]) ], mainChart.el),
 				card(_('Сейчас больше всех'), top3Box)
 			]),
+			selfPanel.el,
 			card(_('Сеть сейчас'), netLine),
 			actions
 		]);
@@ -270,6 +271,7 @@ return baseclass.extend({
 			/* charts */
 			const dataMain = { cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan };
 			mainChart.update(S.times, dataMain, seriesMax());
+			if (S.tab === 'overview') selfPanel.render(d);
 		}
 
 		function renderNetworkSummary({ ifn, h, hm, dr, ur }) {

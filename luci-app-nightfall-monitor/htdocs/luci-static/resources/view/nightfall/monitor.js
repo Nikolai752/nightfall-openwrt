@@ -25,6 +25,7 @@
 'require nightfall-monitor-security as SecurityPanel';
 'require nightfall-monitor-settings as SettingsPanel';
 'require nightfall-monitor-collector as Collector';
+'require nightfall-monitor-self as SelfMonitor';
 
 /*
  * Nightfall resource monitor: CPU, memory, temperature, flash and network
@@ -127,7 +128,7 @@ return view.extend({
 		const MISSING = _('Сборщик истории не запущен. На роутере выполните: /etc/init.d/nightfall-collector enable && /etc/init.d/nightfall-collector start');
 		const { S, callCfg, callHistory, pickFan, createTick } = Collector.build({
 			fs, ui, CFG, INTERVAL, RANGES, SECBIN,
-			MISSING, callInitList, callServiceList
+			MISSING, callInitList, callServiceList, SelfMonitor
 		});
 		// Panels receive this callback before the poller is wired to all of them.
 		function tick() { return runTick(); }
@@ -143,11 +144,12 @@ return view.extend({
 			Format, Traffic, ifdump, hints, names, MISSING,
 			fmtTs, refresh
 		});
+		const selfPanel = SelfMonitor.build({ state: S.selfMonitor, card, legendDot, Charts, Format, fmtTs });
 		const { overview, renderMetrics, renderNetworkSummary, renderAlerts, renderHot } = OverviewPanel.build({
 			S, T, t, card, legendDot, Charts,
 			SVG, Format, Traffic, fs, ui, hints,
 			names, routerIps, lanDev, callReboot, copyDiag: () => copyDiag(), groupedProcs: () => groupedProcs(),
-			pickFan, refresh, fmtTs
+			pickFan, refresh, fmtTs, selfPanel
 		});
 
 		const { procs, groupedProcs, renderProcMem, renderResources, renderProcesses } = ProcessesPanel.build({
