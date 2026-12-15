@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Скачать Nightfall" src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="#скриншоты"><img alt="Скриншоты" src="https://img.shields.io/badge/%D0%A1%D0%BA%D1%80%D0%B8%D0%BD%D1%88%D0%BE%D1%82%D1%8B-475569?style=for-the-badge&logo=openwrt&logoColor=white"></a>
-  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Поддержать автора — CloudTips" src="https://img.shields.io/badge/%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C%20%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D0%B0-b45309?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Поддержать автора — CloudTips" src="https://img.shields.io/badge/%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C%20%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D0%B0-b45309?style=for-the-badge"></a>
 </p>
 
 <p align="center">Nightfall — бесплатный проект с открытым исходным кодом. Если он вам полезен, можно поддержать мою работу через CloudTips или поставить звезду на GitHub.<br><a href="#поддержать-проект">Поддержать проект</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Поставить звезду</a></p>
