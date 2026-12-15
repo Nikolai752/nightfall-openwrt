@@ -1,0 +1,31 @@
+# Steer DNS map (optional)
+
+[Русский](steer-dns-map.md) · [English](steer-dns-map.en.md) · [简体中文](steer-dns-map.zh-CN.md)
+
+Nightfall Collector can use the read-only local `steer dns-map` schema 1 interface introduced in Steer 2.7.0. Thanks to [xyzmean and the Steer project](https://github.com/splify2/steer/issues/45#issuecomment-7749112540) for implementing the API.
+
+The integration is optional; no Steer package, upgrade, route change, or DNS configuration change is required. Older versions (including Zapret Manager installations with Steer 2.5), disabled export, malformed or unsupported schema, timeout and incomplete pagination fall back to existing accounting. The collector checks availability by attempting the command and backs off on failure. DNS Observer, dnsmasq and existing IP-prefix rules keep their priority. The Steer map is a global last-resort source, not a per-client DNS record; conflicting labels are ambiguous, and channel/out never replace conntrack routing evidence.
+
+The collector refreshes at most every 30 seconds, with a five-minute retry delay after failure. Each command has a three-second timeout and a file size limit. The whole import has four seconds for up to 32 pages of 64 records. Partial snapshots are discarded. Real-IP TTL is capped locally at 60 seconds. Fake-IP uses a 30-second validity window and only the advertised address is classified. Pages are separate snapshots. Steer administrators can disable export with `dns.export_map: false`.
+
+A Steer label stays provisional for the lifetime of the flow, including brief gaps in conntrack dumps. Later Observer, dnsmasq or prefix evidence can correct subsequent traffic. Repeated domains attributed to one app do not create a conflict. For example, `chatgpt.com` and `codex-cloud-backend.chatgpt.com` on the same address both match OpenAI.
+
+## Verify on OpenWrt
+
+Enable application accounting in full mode. Wait for two collection cycles. Open **Resource Monitor → Overview → Nightfall resources**. The Steer panel is hidden when Steer is unavailable or accounting is disabled. Record and unique IP counts describe the last complete, deduplicated snapshot. Six domain–address pairs can represent four distinct IPs. Failed imports show no counts.
+
+**Overview → Traffic by application** shows the bytes identified through Steer as a share of all downloads and uploads for the selected device and period. This is a subset of the total. Other and conflicting labels do not count towards the numerator. History recorded before this update has no attribution, so older periods can show a lower share.
+
+```sh
+cat /tmp/nightfall/steer-dns.status
+cat /tmp/nightfall/collector.timing
+```
+
+- `ready` means the collector imported records. It does not imply active connections.
+- `empty` means the query succeeded with no usable records.
+- `unavailable` means Steer, timeout or the import helper is missing.
+- `failed` means the import failed. Check jshn and run `steer dns-map --limit 32` locally as root. Redact addresses and domains before sharing output.
+
+`elapsed_ms` measures import time at roughly 10 ms resolution. `helper_peak_kib` measures peak RSS of the shell script up to the last processed page. It excludes child processes and tmpfs files. Run `sh tools/test-steer-capacity.sh` from the source tree to test a synthetic 2,048-entry map. Only the jshn mode measures the device parser.
+
+The optional last field in `apps.day` (column 6) and `apps.hist` (column 7) stores Steer-attributed bytes. Missing values count as zero.

@@ -78,6 +78,12 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 - 路由器可使用多线程测试互联网速度，支持 Cloudflare、Yandex Mirror、Hetzner、OVH 或自定义地址，可手动或按计划运行。
 - 即使页面关闭，也可收到过热、内存不足、闪存空间不足、负载过高、互联网中断和新设备接入等提醒。
 
+### Nightfall 占用多少 CPU 和内存？
+
+打开**资源监控 → 概览 → Nightfall 资源**，查看最近五分钟的曲线以及 Collector、DNS Observer、Telegram Bot 和 Notify 的资源占用。CPU 百分比以所有核心的总算力为基准。多个进程的 RSS 可能重复计算共享内存，短时任务也可能在两次采样之间结束。
+
+在完整模式下启用应用统计后，Nightfall 会自动检查 **Steer 2.7.0 及以上版本**的本地 DNS 映射。多个服务可以共用一个 VPN 通道。[查看导入状态及指标说明](docs/steer-dns-map.zh-CN.md)。
+
 ### 按应用统计流量
 - 查看 YouTube、Telegram、Netflix、Google、Yandex 等服务今天、最近 7 天、最近 30 天或累计的流量，也可按设备查看。
 - 可对比不同时间段，并将流量、应用、图表和日志导出为 CSV。

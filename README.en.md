@@ -110,6 +110,12 @@ Live data is collected in RAM (`/tmp`). To keep history across reboots, set `PER
 ### Lite mode for weak routers
 Set `LITE` in Resource Monitor → settings. `LITE=0` (default) is the full mode: the collector samples every 15 s, per-app accounting and Wi‑Fi history are available. `LITE=1` is Lite: sampling every 60 s, no per-app accounting and no Wi‑Fi history, much lighter on CPU and RAM. The mode that is actually running is shown in the monitor header and in the "Router health" card ("Mode: Full" or "Mode: Lite"); it reflects the running collector, not just the settings file.
 
+### How much CPU and memory does Nightfall use?
+
+Open **Resource Monitor → Overview → Nightfall resources** for a five-minute graph and a breakdown by Collector, DNS Observer, Telegram Bot and Notify. CPU is a share of all cores combined. Shared memory can appear in more than one process’s RSS. Short tasks may finish between samples.
+
+With application accounting enabled in full mode, Nightfall automatically checks for a local DNS map from **Steer 2.7.0 or later**. Services can share one VPN channel. [Check imports and interpret the counters](docs/steer-dns-map.en.md).
+
 ### Traffic by application
 
 The "Traffic by application" card on the Overview page shows how much YouTube, Telegram, Netflix and other services downloaded (today, 7 and 30 days, in total or per device). Under "Other" you see the heaviest unrecognised domains.

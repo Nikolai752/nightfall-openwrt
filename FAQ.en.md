@@ -281,6 +281,12 @@ In Auto mode, look for `pwmN` under `/sys/class/hwmon/hwmon*/`. RPM needs a driv
 
 The `getMe` request checks Telegram API access from the router through the selected exit. Send a separate test notification to verify delivery to the intended chat. See [route checks](docs/TELEGRAM-VPN-COMPATIBILITY.en.md).
 
+### Why does Steer show 0% even though the map loaded?
+
+DNS responses alone do not generate application traffic. The device must transfer data. If DNS Observer, dnsmasq or an IP rule already identified the app, the bytes count toward the total without Steer attribution. A working import can therefore show 0%.
+
+Select the device and period, open a new connection and wait two collection cycles. Check **Resource Monitor → Overview → Nightfall resources**. [DNS map checks and limits](docs/steer-dns-map.en.md).
+
 ### Application traffic is too low or a service is not detected
 A VPN route does not prevent app identification. Enable application accounting and turn off Lite mode. Encrypted DNS or a tunnel on the phone can hide service names. Multiple apps may share a CDN address. Flow Offloading can reduce recorded totals.
 
