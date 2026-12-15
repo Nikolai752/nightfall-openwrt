@@ -459,7 +459,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					});
 					if (selfLayout.sameRow && selfLayout.delta > 2) bad(vn + ': карточки графика и компонентов разной высоты');
 					if (selfLayout.plotHeight < 156 || selfLayout.chartGap > 25) bad(vn + ': график не заполняет карточку');
-					if (selfLayout.count !== 3 || !selfLayout.success) bad(vn + ': неверное оформление диагностических показателей');
+					if (selfLayout.count !== 4 || !selfLayout.success) bad(vn + ': неверное оформление диагностических показателей');
 					// The full sample fixture reports 3 MiB RSS, so the right axis
 					// is 0..5 MiB. On the chart's 100-unit SVG the line must be
 					// at y=40.1, not clipped to the CPU axis maximum (y=0.5).
@@ -469,17 +469,19 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 						bad(vn + ': линия RSS не соответствует правой шкале: ' + memPath);
 					const summary = self.locator('.nfm-self-summary');
 					const details = self.locator('.nfm-self-details');
-					const storage = self.locator('.nfm-self-storage');
-					if (await storage.evaluate(el => el.open)) bad(vn + ': подробности хранилища открыты по умолчанию');
-					await storage.locator('summary').click();
-					if (!(await storage.evaluate(el => el.open))) bad(vn + ': подробности хранилища не раскрываются');
-					if (await storage.locator('.nfm-self-disk').count() !== 2) bad(vn + ': отсутствуют плитки файловых систем');
+					const storage = self.locator('.nfm-self-footer-meta');
+					if (await storage.locator('details, summary').count()) bad(vn + ': хранилище не должно сворачиваться');
+					if (await storage.locator('.nfm-self-disk:visible').count() !== 2) bad(vn + ': отсутствуют видимые плитки файловых систем');
 					if (await storage.locator('.nfm-self-time-tile').count() !== 2) bad(vn + ': отсутствуют плитки времени хранилища');
 					if (!(await storage.locator('.nfm-self-time-tile time').first().getAttribute('datetime'))) bad(vn + ': время последнего учёта не отображается');
-					if (!(await self.locator('.nfm-self-sample time').getAttribute('datetime'))) bad(vn + ': время последнего замера не отображается');
-					const expanded = await storage.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, width: innerWidth }));
-					if (expanded.scroll > expanded.client + 3 || expanded.right > expanded.width + 1) bad(vn + ': раскрытое хранилище выходит за ширину экрана');
-					await storage.locator('summary').click();
+					if (!(await self.locator('.nfm-self-diagnostics > .nfm-self-sample time').getAttribute('datetime'))) bad(vn + ': время последнего замера не отображается в четвёртой плитке');
+					const diag = await self.locator('.nfm-self-diagnostics').evaluate(el => {
+						const rects = Array.from(el.children, c => c.getBoundingClientRect());
+						return { widths: rects.map(r => r.width), overflow: el.scrollWidth > el.clientWidth + 3 };
+					});
+					if (diag.overflow || Math.max(...diag.widths) - Math.min(...diag.widths) > 2) bad(vn + ': диагностические плитки несимметричны');
+					const storageGeom = await storage.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, width: innerWidth }));
+					if (storageGeom.scroll > storageGeom.client + 3 || storageGeom.right > storageGeom.width + 1) bad(vn + ': хранилище выходит за ширину экрана');
 					await summary.click();
 					if (await details.evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');
 					await summary.click();

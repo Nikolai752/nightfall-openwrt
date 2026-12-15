@@ -97,14 +97,6 @@ return baseclass.extend({
 			timeTile(selfText('Последний этап учёта', 'Last accounting phase'), selfAccountTime, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-down'),
 			timeTile(selfText('Последнее сохранение', 'Last save'), selfSaveTime, 'M5 3h12l4 4v14H3V3zM7 3v7h10V3M7 21v-7h10v7', 'c-flash')
 		]);
-		const sampleTile = timeTile(selfText('Последний замер', 'Last sample'), selfStatus, 'M3 12h4l3-7 4 14 3-7h4', 'c-mem');
-		sampleTile.classList.add('nfm-self-sample');
-		const storageDetails = E('details', { class: 'nfm-self-storage' }, [
-			E('summary', { class: 'nfm-self-storage-summary' }, [
-				glyph('M4 13h16M6 4h12l3 9v6H3v-6zM7 16h1M16 16h1'),
-				toggleLabel(selfText('Подробнее о хранилище', 'Storage details'), selfText('Скрыть подробности', 'Hide details'))
-			]), selfStorage, storageTimes
-		]);
 		const diagnosticTile = (label, val, path, color, result) => E('div', { class: 'nfm-self-diag-tile ' + color }, [
 			E('span', { class: 'nfm-self-diag-icon' }, glyph(path)),
 			E('div', { class: 'nfm-self-diag-copy' }, [
@@ -112,6 +104,8 @@ return baseclass.extend({
 				E('div', { class: 'nfm-self-diag-value' }, result ? [ val, result ] : [ val ])
 			])
 		]);
+		const sampleTile = diagnosticTile(selfText('Последний замер', 'Last sample'), selfStatus, 'M3 12h4l3-7 4 14 3-7h4', 'c-temp');
+		sampleTile.classList.add('nfm-self-sample');
 		const selfDetails = E('details', { class: 'nfm-self-details', open: '' }, [
 			E('summary', { class: 'nfm-self-summary' }, [
 				E('span', { class: 'nfm-self-heading' }, [
@@ -133,9 +127,10 @@ return baseclass.extend({
 				E('div', { class: 'nfm-self-diagnostics' }, [
 					diagnosticTile(selfText('Записей DNS Observer', 'DNS Observer records'), selfDns, 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6', 'c-down'),
 					diagnosticTile(selfText('Интервал Collector', 'Collector interval'), selfStep, 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2', 'c-mem'),
-					diagnosticTile(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-flash', selfTimingResult)
+					diagnosticTile(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-flash', selfTimingResult),
+					sampleTile
 				]),
-				E('div', { class: 'nfm-self-footer-meta' }, [ storageDetails, sampleTile ])
+				E('div', { class: 'nfm-self-footer-meta' }, [ selfStorage, storageTimes ])
 			])
 		]);
 		try { selfDetails.open = window.localStorage.getItem('nfm_self_open') !== '0'; } catch (e) {}
