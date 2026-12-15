@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Download Nightfall" src="https://img.shields.io/badge/Download%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="#screenshots"><img alt="Screenshots" src="https://img.shields.io/badge/Screenshots-475569?style=for-the-badge&logo=openwrt&logoColor=white"></a>
-  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Support the author — CloudTips" src="https://img.shields.io/badge/Support%20the%20author-b45309?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Support the author — CloudTips" src="https://img.shields.io/badge/Support%20the%20author-b45309?style=for-the-badge"></a>
 </p>
 
 <p align="center">Nightfall is free and open source. If you find it useful, you can support my work through CloudTips or leave a star on GitHub.<br><a href="#support-the-project">Support the project</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Star on GitHub</a></p>
