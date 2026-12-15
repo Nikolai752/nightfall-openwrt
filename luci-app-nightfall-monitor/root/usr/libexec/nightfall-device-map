@@ -83,7 +83,9 @@ elif command -v ubus >/dev/null 2>&1 && [ -r "$JSHN" ]; then
 			: "${JSON_PREFIX:=}"
 			. "$JSHN"
 			json_load "$lease_json" || exit 0
-			json_select interface || exit 0
+			# odhcpd on OpenWrt 25.12 keys leases by device. Newer builds
+			# key them by interface. An empty optional reply is harmless.
+			json_select device 2>/dev/null || json_select interface 2>/dev/null || exit 0
 			json_get_keys interfaces
 			for net in $interfaces; do
 				json_select "$net" || continue

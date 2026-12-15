@@ -264,6 +264,51 @@ not_has "$a|$two"
 : > "$TMP/dhcp6"; : > "$TMP/hints"
 pass 'automatic DAD/MLD rotation and DHCPv6 isolate shared clients and reject collisions, conflicts and expiry'
 
+# Exercise both odhcpd reply layouts through the real jshn traversal.
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/ubus" <<'EOF'
+#!/bin/sh
+[ "$*" = "call dhcp ipv6leases" ] && echo '{}'
+EOF
+chmod +x "$TMP/bin/ubus"
+cat > "$TMP/jshn.sh" <<'EOF'
+json_load() { path=; }
+json_select() {
+  if [ "$1" = .. ]; then path=${path%/*}; return; fi
+  case "$path/$1" in
+    /$ROOTKEY|/$ROOTKEY/lan|/$ROOTKEY/lan/leases|/$ROOTKEY/lan/leases/[123]|/$ROOTKEY/lan/leases/[12]/ipv6_addr|/$ROOTKEY/lan/leases/[12]/ipv6_addr/1) path=$path/$1 ;;
+    *) return 1 ;;
+  esac
+}
+json_get_keys() {
+  case "$path" in
+    /$ROOTKEY) interfaces=lan ;;
+    */leases) ids='1 2 3' ;;
+    */ipv6_addr) indexes=1 ;;
+    *) return 1 ;;
+  esac
+}
+json_get_values() { flags=bound; }
+json_get_var() {
+  case "$path/$2" in
+    */duid) duid=00030001021122334455 ;;
+    */valid) valid=360 ;;
+    */1/ipv6_addr/1/address) addr=fd12::ab34:5678 ;;
+    */2/ipv6_addr/1/address) addr=fd12::1234 ;;
+    */1/ipv6_addr/1/valid_lifetime) life=300 ;;
+    */2/ipv6_addr/1/valid_lifetime) life=0 ;;
+    *) return 1 ;;
+  esac
+}
+EOF
+
+for ROOTKEY in device interface; do
+  ROOTKEY="$ROOTKEY" NF_DHCP6_FILE= NF_JSHN="$TMP/jshn.sh" PATH="$TMP/bin:$PATH" run_map
+  has "$a|$one"
+  not_has "fd12:0000:0000:0000:0000:0000:0000:1234|$one"
+done
+pass 'odhcpd device and interface layouts skip expired addresses and delegated prefixes'
+
 # Run the production Host Hints path with a jshn compatibility fixture.
 # It emulates the unset-variable access that requires set +u in OpenWrt jshn.
 mkdir -p "$TMP/bin"
