@@ -5,3 +5,4 @@ Thumbs.db
 tools/out/
 /luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js
 /luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js
+/luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-telegram-panel.js

@@ -1,0 +1,267 @@
+		/* Колонки без пустот: карточка «Обнаруженная интеграция» живёт под левой колонкой, если там есть место, иначе уходит в нижний ряд */
+		let tgBalanceQueued = false;
+		function tgScheduleBalance() {
+			if (tgBalanceQueued) return;
+			tgBalanceQueued = true;
+			window.requestAnimationFrame(() => { tgBalanceQueued = false; tgBalance(); });
+		}
+		function tgBalance() {
+			if (tgTab.hidden || !tgMainGrid.offsetParent) return;
+			const side = tgRouteCard.offsetLeft > tgLeftColumn.offsetLeft + 40, inLeft = tgIntegrationCard.parentNode === tgLeftColumn, gap = 14;
+			const last = tgLeftColumn.lastElementChild; last.style.flex = '0 0 auto';
+			const leftH = Array.from(tgLeftColumn.children).reduce((a, k) => a + k.offsetHeight, 0) + gap * (tgLeftColumn.children.length - 1);
+			const rightH = tgRouteCard.offsetHeight, ih = tgIntegrationCard.offsetHeight;
+			last.style.flex = '';
+			const want = !side ? false : inLeft ? leftH <= rightH + 70 : leftH + gap + ih * 1.1 <= rightH + 30;
+			if (want === inLeft) return;
+			if (want) tgLeftColumn.appendChild(tgIntegrationCard); else tgStatusGrid.insertBefore(tgIntegrationCard, tgStatusGrid.firstChild);
+		}
+		window.addEventListener('resize', tgScheduleBalance);
+		function renderTgAccess() {
+			const chat = (cfgInputs.TG_CHAT.value || '').trim(), group = /^-/.test(chat);
+			const raw = (cfgInputs.TG_USERS.value || '').trim(), ids = raw ? raw.split(',').map(x => x.trim()).filter(Boolean) : [];
+			const bad = ids.filter(x => !/^\d+$/.test(x)) , spaced = /\s/.test(raw), valid = ids.length > 0 && !bad.length && !spaced;
+			const key = JSON.stringify([ chat, raw ]);
+			if (key === tgAccessKey) return;
+			tgAccessKey = key;
+			tgAccessModeTitle.textContent = chat ? _('Режим доступа: ') + (group ? _('групповой чат') : _('личный чат')) : _('Режим доступа: Chat ID не задан');
+			tgAccessModeHint.textContent = !chat ? _('Укажите Chat ID, чтобы определить, кто может управлять ботом.') : group ? _('Доступ в группе ограничивается списком Telegram ID.') : _('Бот отвечает владельцу; группа не настроена.');
+			tgAccessPersonalValue.textContent = !chat ? _('Не определён') : group ? _('Не используется') : _('Владелец авторизован');
+			tgAccessGroupValue.textContent = !chat ? _('ID не заданы') : group ? (valid ? _('Разрешено ID: ') + ids.length : _('ID не заданы')) : _('ID не требуются');
+			tgAccessPersonalCard.className = 'nfm-tg-access-status ' + (!chat ? 'is-neutral' : !group ? 'is-good' : 'is-neutral');
+			tgAccessGroupCard.className = 'nfm-tg-access-status ' + (group ? valid ? 'is-good' : 'is-warn' : 'is-neutral');
+			let cls = '', text;
+			if (!chat) text = _('Для личного чата оставьте список пустым; для группы укажите Telegram ID через запятую.');
+			else if (!group) { cls = 'is-good'; text = _('Для личного чата список пользователей не требуется.'); }
+			else if (!ids.length) { cls = 'is-warn'; text = _('Для доступа к управлению в группе добавьте числовые ID пользователей через запятую.'); }
+			else if (bad.length || spaced) { cls = 'is-bad'; text = _('Проверьте список: нужны только числовые ID через запятую без пробелов.'); }
+			else { cls = 'is-good'; text = _('Управление ботом разрешено указанным пользователям.'); }
+			tgAccessState.className = 'nfm-tg-access-hint' + (cls ? ' ' + cls : '');
+			tgAccessState.textContent = text;
+		}
+		['input', 'change'].forEach(ev => { cfgInputs.TG_USERS.addEventListener(ev, renderTgAccess); cfgInputs.TG_CHAT.addEventListener(ev, renderTgAccess); });
+		const tgAccessCard = card(_('Доступ и расширенные настройки'), E('div', { class: 'nfm-tg-access nfm-tg-access-compact' }, [
+			E('div', { class: 'nfm-tg-access-mode' }, [ tgAccessModeTitle, tgAccessModeHint ]),
+			E('div', { class: 'nfm-tg-access-status-grid' }, [ tgAccessPersonalCard, tgAccessGroupCard ]),
+			tgAccessState,
+			E('div', { class: 'nfm-tg-access-input' }, [ E('div', { class: 'nfm-tg-access-input-label' }, _('ID участников группы — только если требуется доступ в группе')), tgUsersField ])
+		]), 'nfm-tg-manage-card');
+
+		/* Уведомления: та же карточка и те же строки, что у «Управление ботом» */
+		const tgNotifyCard = card(_('Уведомления'), E('div', { class: 'nfm-tg-opts' }, [
+			tgOpt('TG_ALERTS', 'bell', _('Предупреждения и перезагрузки'), _('Сообщения о проблемах роутера и о его перезагрузке.')),
+			tgOpt('TG_UPDATES', 'send', _('Новые версии темы'), _('Сообщать в Telegram, когда вышла новая версия Nightfall.')),
+			tgOpt('TG_SEC', 'shield', _('Неудачные входы'), _('Сообщать о всплеске неудачных попыток входа в роутер.')),
+			tgOpt('FAN_ALERTS', 'fan', _('Перегрев вентилятора'), _('Предупреждать, если PWM долго на максимуме, а температура продолжает расти.')),
+			E('div', { class: 'nfm-cfg' }, [ cfgField('FAN_ALERT_PWM'), cfgField('FAN_ALERT_HOLD'), cfgField('FAN_ALERT_RISE'), cfgField('FAN_ALERT_COOLDOWN'), cfgField('TG_REPORT') ])
+		]), 'nfm-tg-notify-card');
+		const tgLeftColumn = E('div', { class: 'nfm-tg-left-column' }, [ tgConnectionCard, tgNotifyCard, tgRouteStatusCard ]);
+		const tgMainGrid = E('div', { class: 'nfm-tg-main-grid' }, [ tgLeftColumn, tgRouteCard ]);
+		const tgStatusGrid = E('div', { class: 'nfm-tg-status-grid' }, [ tgIntegrationCard, tgApiCard, tgProvisionCard ]);
+		const tgOptionsGrid = E('div', { class: 'nfm-tg-options-grid nfm-tg-manage-grid' }, [ tgBotCard, tgAccessCard ]);
+		const tgSaveCard = card(_('Сохранение настроек'), E('div', { class: 'nfm-tg-save-row' }, [
+			E('div', {}, [ E('b', {}, _('Настройки бота')), E('div', { class: 'nfm-note-s' }, _('Сохраняет токен, Chat ID и параметры уведомлений. Маршрут VPN применяется отдельно.')) ]),
+			E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => saveTelegramConfig().then(r => {
+				tgSettingsMsg.textContent = r ? _('Настройки Telegram сохранены.') : _('Не удалось сохранить настройки Telegram.');
+			}) }, _('Сохранить настройки')),
+			tgSettingsMsg
+		]));
+		const tgFooterStack = E('div', { class: 'nfm-tg-footer-stack' }, [ tgOptionsGrid, tgSaveCard ]);
+		const tgTab = E('div', { hidden: true, class: 'nfm-tg-page' }, [
+			E('style', {}, [ Styles.telegram ]),
+			tgHero,
+			tgHealthGrid,
+			tgMainGrid,
+			tgStatusGrid,
+			tgFooterStack
+		]);
+
+		function setTgHeroRoute(state, title, detail, icon) {
+			tgHeroRoute.className = 'nfm-tg-hero-route is-' + state;
+			tgHeroRouteValue.textContent = title;
+			tgHeroRouteMeta.textContent = detail;
+			tgHeroRoute.querySelector('.nfm-tg-hero-route-mark').textContent = icon;
+		}
+
+		function renderTelegramRuntime(mode) {
+			const status = S.tgRouteRuntime;
+			if (!status || !status.ok) {
+				setTgHeroRoute('pending', _('Проверка маршрута'), status && status.error ? _('Не удалось прочитать статус ядра') : _('Ожидаю подтверждение от OpenWrt'), '…');
+				tgRouteStatus.textContent = status && status.error
+					? _('Не удалось получить состояние маршрута: ') + trCfgErr(status.error)
+					: _('Проверяю, установлен ли отдельный маршрут Telegram…');
+				tgRouteStatus.classList.remove('is-good', 'is-bad');
+				return;
+			}
+			if (status.blocked) {
+				setTgHeroRoute('blocked', _('Защитная блокировка'), _('Telegram не отправляется напрямую'), '⛨');
+				tgRouteStatus.textContent = _('Защитная блокировка активна: Telegram не уйдёт напрямую. Выход: ') + (status.output || cfgInputs.TG_ROUTE_OUTPUT.value || 'VPN');
+				tgRouteStatus.classList.add('is-bad');
+				tgRouteStatus.classList.remove('is-good');
+				return;
+			}
+			if (status.active) {
+				const routeName = String(status.device || status.output || '').replace(/^(steer:|iface:)/, '');
+				const routeDetails = [ status.source === 'steer' ? 'Steer' : _('VPN'), status.table ? _('таблица ') + status.table : '' ].filter(Boolean).join(' · ');
+				setTgHeroRoute('active', routeName || _('VPN-выход активен'), routeDetails || _('Изолированный маршрут Telegram подтверждён'), '✓');
+				tgRouteStatus.textContent = _('Маршрут ядра активен: ') +
+					(status.source === 'steer' ? 'Steer' : _('VPN-интерфейс')) +
+					' · ' + (status.device || status.output || '') +
+					(status.table ? ' · table ' + status.table : '');
+				tgRouteStatus.classList.add('is-good');
+				tgRouteStatus.classList.remove('is-bad');
+				return;
+			}
+			if (mode === 'system') setTgHeroRoute('system', _('Системный маршрут'), _('Telegram использует маршрут OpenWrt'), '↗');
+			else if (mode === 'proxy') setTgHeroRoute('pending', _('Прокси выбран'), _('Проверьте соединение с Telegram API'), '⇄');
+			else setTgHeroRoute('pending', _('VPN не применён'), _('Проверенный выход ещё не активирован'), '↗');
+			tgRouteStatus.textContent = mode === 'system'
+				? _('Отдельные правила не установлены. Telegram использует системный маршрут OpenWrt.')
+				: mode === 'proxy'
+					? _('Прокси выбран. Проверка доступности Telegram появится после тестового запроса.')
+					: _('VPN выбран, но изолированный маршрут ещё не применён. Нажмите «Сохранить и применить маршрут».');
+			tgRouteStatus.classList.remove('is-good', 'is-bad');
+		}
+
+		function renderTelegram() {
+			/* Do not paint a fake default route while the saved UCI configuration is still loading. */
+			if (S.cfg === undefined || S.cfg === null) {
+				setTgHeroRoute('pending', _('Загружаю состояние…'), _('Проверяю маршрут ядра'), '…');
+				for (const key of Object.keys(tgModeRadios)) tgModeRadios[key].checked = false;
+				tgProxyPane.hidden = true;
+				tgVpnPane.hidden = true;
+				tgModeDescription.textContent = _('Загружаю сохранённые настройки Telegram…');
+				tgRouteState.textContent = _('Читаю сохранённый режим маршрутизации.');
+				tgRouteStatus.textContent = _('Ожидаю загрузку конфигурации…');
+				tgApplyRouteButton.disabled = true;
+				tgTestButton.disabled = true;
+				return;
+			}
+			const values = S.cfg && S.cfg.values || {};
+			const mode = cfgInputs.TG_ROUTE_MODE.value || values.TG_ROUTE_MODE || (values.TG_PROXY ? 'proxy' : values.TG_IFACE ? 'vpn' : 'system');
+			// Migrate legacy TG_IFACE/TG_PROXY values into the new route fields
+			// before any save action can overwrite the old configuration.
+			if (!cfgInputs.TG_ROUTE_MODE.value) cfgInputs.TG_ROUTE_MODE.value = mode;
+			if (!cfgInputs.TG_ROUTE_OUTPUT.value)
+				cfgInputs.TG_ROUTE_OUTPUT.value = values.TG_ROUTE_OUTPUT || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
+			if (!cfgInputs.TG_IFACE.value && values.TG_IFACE) cfgInputs.TG_IFACE.value = values.TG_IFACE;
+			for (const key of Object.keys(tgModeRadios))
+				tgModeRadios[key].checked = key === mode;
+			tgProxyPane.hidden = mode !== 'proxy';
+			tgVpnPane.hidden = mode !== 'vpn';
+			tgModeDescription.textContent = mode === 'system'
+				? _('Используется системный маршрут OpenWrt.')
+				: mode === 'proxy'
+					? _('Telegram API будет доступен только через указанный прокси.')
+					: _('VPN-режим использует отдельный UID и policy routing. При отсутствии рабочего выхода отправка блокируется.');
+
+			const info = S.tgInfo && S.tgInfo.ok ? S.tgInfo : {};
+			if (!S.tgInfo || !S.tgInfo.ok) {
+				tgSteerValue.textContent = S.tgInfo && S.tgInfo.error ? _('Ошибка обнаружения') : _('Не проверено');
+				tgRouteState.textContent = S.tgInfo && S.tgInfo.error ? _('Не удалось обнаружить выходы: ') + S.tgInfo.error : _('Обнаружение VPN-выходов ещё не завершено.');
+			} else {
+				tgSteerValue.textContent = info.steer && info.steer.found
+					? _('Steer ') + (info.steer.version || _('обнаружен'))
+					: _('Универсальный Linux policy routing');
+			}
+			const outputs = allTgOutputs();
+			const readyCount = outputs.filter(item => item.ready !== false).length;
+			tgOutputCount.textContent = _('%d обнаружено · %d доступны для проверки').format(outputs.length, readyCount);
+			const runtime = S.tgRouteRuntime || {};
+			const activeOutput = runtime.active && runtime.output ? runtime.output : '';
+			const apiResults = S.tgMatrix && S.tgMatrix.state === 'done' && Array.isArray(S.tgMatrix.results) ? S.tgMatrix.results : null;
+			const apiConfirmed = apiResults ? apiResults.filter(row => row.health && row.health.api === true).length : null;
+			tgIntegrationRingCount.textContent = String(outputs.length);
+			tgIntegrationRingLabel.textContent = _('НАЙДЕНО');
+			tgIntegrationRing.classList.toggle('has-outputs', outputs.length > 0);
+			tgIntegrationRing.setAttribute('aria-label', _('Найдено VPN-выходов: ') + outputs.length);
+			tgIntegrationReadyValue.textContent = outputs.length ? readyCount + ' / ' + outputs.length : '0';
+			tgIntegrationConfirmedValue.textContent = outputs.length ? (apiConfirmed == null ? '0 / ' + outputs.length : apiConfirmed + ' / ' + outputs.length) : '0';
+			const integrationReady = !!(S.tgInfo && S.tgInfo.ok && outputs.length);
+			tgIntegrationStatus.className = 'nfm-tg-integration-status ' + (integrationReady ? 'is-good' : S.tgInfo && S.tgInfo.error ? 'is-bad' : 'is-pending');
+			tgIntegrationStatus.textContent = integrationReady ? _('ОБНАРУЖЕН') : S.tgInfo && S.tgInfo.error ? _('ОШИБКА') : _('ПРОВЕРЯЕТСЯ');
+			const savedOutput = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
+			const current = tgPendingOutput || activeOutput || savedOutput;
+			const selectedItem = outputs.find(item => item.id === current);
+			const selectedVerified = !!(selectedItem && (selectedItem.verified || (activeOutput && activeOutput === current)));
+			const flowRoute = mode === 'vpn'
+				? (selectedItem ? (selectedItem.label || selectedItem.id) + (activeOutput === current ? '' : selectedVerified ? _(' · проверен, не применён') : _(' · ожидает проверки')) : _('Выход не выбран'))
+				: mode === 'proxy' ? _('Настроенный прокси') : _('Маршрут OpenWrt');
+			tgRouteFlowValues[0].textContent = mode === 'vpn' ? 'nightfall-tg' : _('Бот Telegram');
+			tgRouteFlowMeta[0].textContent = mode === 'vpn' ? _('Изолированный UID') : _('Источник трафика');
+			tgRouteFlowValues[1].textContent = mode === 'vpn' ? _('Policy routing') : mode === 'proxy' ? _('Прокси') : _('Системный маршрут');
+			tgRouteFlowMeta[1].textContent = mode === 'vpn' && runtime.active ? _('Подтверждено ядром') : _('Режим Telegram');
+			tgRouteFlowValues[2].textContent = mode === 'vpn' ? flowRoute : _('Telegram API');
+			tgRouteFlowMeta[2].textContent = mode === 'vpn' ? _('Выход Telegram') : mode === 'proxy' ? _('Через прокси') : _('Через OpenWrt');
+			/* Keep the route confirmed by the kernel visible first; discovered alternatives remain explicitly unverified. */
+			const displayOutputs = outputs.slice().sort((a, b) => Number(b.id === activeOutput) - Number(a.id === activeOutput) || Number(b.id === current) - Number(a.id === current));
+			tgOutputListCount.textContent = activeOutput ? _('Активен · %d выходов').format(outputs.length) : _('%d найдено').format(outputs.length);
+			const outputSignature = JSON.stringify(displayOutputs.map(item => [ item.id, item.label || '', item.ready !== false, !!item.verified, item.device || '', item.table || '', item.mark || '' ]));
+			/* Build the compact choice cards only when discovery changes; clicks update state in place. */
+			if (outputSignature !== tgOutputSignature) {
+				const choices = displayOutputs.map(item => E('button', {
+					type: 'button', class: 'nfm-tg-output-choice', 'data-output': item.id,
+					'aria-pressed': 'false', 'aria-disabled': 'false'
+				}, [
+					E('span', { class: 'nfm-tg-output-radio', 'aria-hidden': 'true' }),
+					E('span', { class: 'nfm-tg-output-copy' }, [
+						E('span', { class: 'nfm-tg-output-name' }, item.label || item.id),
+						E('small', { class: 'nfm-tg-output-detail' }, [ item.device || '', item.table ? 'table ' + item.table : '', item.mark || '' ].filter(Boolean).join(' · ') || _('Интерфейс обнаружен'))
+					]),
+					E('span', { class: 'nfm-tg-output-state' }, '')
+				]));
+				tgOutputList.replaceChildren(...(choices.length ? choices : [ E('div', { class: 'nfm-note-s' }, _('Отдельные VPN-интерфейсы не обнаружены. Для TProxy/REDIRECT-менеджера нужен адаптер, который публикует его список выходов.')) ]));
+				tgOutputSignature = outputSignature;
+			}
+			Array.from(tgOutputList.querySelectorAll('button[data-output]')).forEach(button => {
+				/* Discovery state is informational. Every discovered route remains selectable for a probe. */
+				button.disabled = false;
+				button.removeAttribute('disabled');
+				button.setAttribute('aria-disabled', 'false');
+				const id = button.getAttribute('data-output');
+				const item = outputs.find(output => output.id === id);
+				const selected = id === current;
+				const active = id === activeOutput;
+				const verified = !!(item && item.verified) || active;
+				button.classList.toggle('selected', selected);
+				button.classList.toggle('is-active', active);
+				button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+				const state = button.querySelector('.nfm-tg-output-state');
+				const matrixResult = S.tgMatrix && (S.tgMatrix.results || []).find(row => row.id === id);
+				const apiReachable = matrixResult && matrixResult.health && matrixResult.health.api === true;
+				const routeVerified = matrixResult && matrixResult.probe && matrixResult.probe.verified === true;
+				if (state) {
+					state.className = 'nfm-tg-output-state' + (matrixResult ? (apiReachable ? ' is-verified' : ' is-unavailable') : (active ? ' is-active' : verified ? ' is-verified' : item && item.ready !== false ? ' is-found' : ' is-unavailable'));
+					state.textContent = matrixResult ? (apiReachable ? _('TELEGRAM ДОСТУПЕН') : routeVerified ? _('МАРШРУТ ЕСТЬ · API НЕТ') : _('МАРШРУТ НЕ ПРОЙДЕН')) : active ? _('АКТИВЕН') : verified ? _('МАРШРУТ ПРОВЕРЕН') : item && item.ready !== false ? (selected ? _('ВЫБРАН · ПРОВЕРИТЬ') : _('ПРОВЕРИТЬ')) : _('НЕДОСТУПЕН');
+				}
+			});
+			tgProbeButton.disabled = !selectedItem || tgProbeBusy || tgApplyBusy || tgMatrixBusy || (selectedItem.activeOnly && activeOutput === current);
+			tgMatrixButton.disabled = tgMatrixBusy || tgProbeBusy || tgApplyBusy || !outputs.length;
+			tgMatrixButton.textContent = tgMatrixBusy ? _('Проверка ') + ((S.tgMatrix && S.tgMatrix.done) || 0) + '/' + ((S.tgMatrix && S.tgMatrix.total) || '…') : S.tgMatrix && S.tgMatrix.state === 'done' ? _('Проверить все выходы ещё раз') : _('Проверить все выходы');
+			tgProbeButton.textContent = tgProbeBusy ? _('Проверяю…') : selectedItem && selectedItem.activeOnly && activeOutput === current ? _('Маршрут уже активен') : selectedVerified ? _('Проверить ещё раз') : _('Проверить выбранный выход');
+			if (mode === 'vpn') {
+				if (!selectedItem) tgOutputSelection.textContent = current ? _('Сохранённый выход не найден в списке обнаружения.') : _('Выберите выход в списке.');
+				else if (activeOutput === current) tgOutputSelection.textContent = _('Сейчас реально активен: ') + (selectedItem.device || current) + (selectedItem.table ? ' · table ' + selectedItem.table : '');
+				else if (selectedItem.verified) tgOutputSelection.textContent = _('Проверка пройдена: ') + (selectedItem.device || current) + (selectedItem.table ? ' · table ' + selectedItem.table : '') + _(' · готов к применению');
+				else if (selectedItem.probeError) tgOutputSelection.textContent = _('Последняя проверка не пройдена: ') + selectedItem.probeError;
+				else tgOutputSelection.textContent = selectedItem.ready === false ? _('Интерфейс или таблица сейчас недоступны.') : _('Выход только обнаружен. Сначала выполните проверку маршрута.');
+			} else tgOutputSelection.textContent = _('Выбор VPN применяется только в режиме «Через VPN».');
+			if (tgApplyRouteButton) tgApplyRouteButton.disabled = tgApplyBusy || tgMatrixBusy || (mode === 'vpn' && (!selectedItem || selectedItem.ready === false || !selectedVerified));
+			if (mode === 'vpn') {
+				const selected = outputs.find(item => item.id === current);
+				tgRouteState.textContent = selected
+					? (selected.ready === false ? _('Сохранённый выход сейчас не готов. Выберите доступный выход.') : _('Выбранный выход: ') + (selected.label || selected.id))
+					: current ? _('Сохранённый VPN-выход не обнаружен. Выберите другой выход или восстановите подключение.') : _('Выберите VPN-выход. Автоматически первый выход не выбирается.');
+			} else if (mode === 'proxy') {
+				tgRouteState.textContent = cfgInputs.TG_PROXY.value ? _('Прокси указан. После сохранения можно проверить Telegram API.') : _('Укажите адрес прокси для этого режима.');
+			} else {
+				tgRouteState.textContent = _('Telegram использует стандартную маршрутизацию OpenWrt.');
+			}
+			renderTelegramRuntime(mode);
+			renderTgDetail(mode === 'vpn' ? selectedItem : null, activeOutput, current);
+			renderTgHeroBot();
+			renderTgAccess();
+			tgScheduleBalance();
+			syncTelegramTestButton();
+		}
+

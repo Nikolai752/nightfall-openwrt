@@ -16,6 +16,10 @@ LUCI_MINIFY_CSS:=0
 
 PKG_LICENSE:=Apache-2.0
 
+define Build/Prepare/luci-app-nightfall-monitor
+	sh ./modules/build.sh "$(PKG_BUILD_DIR)"
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature

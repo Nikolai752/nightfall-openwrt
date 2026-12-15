@@ -1,0 +1,108 @@
+		function runTgMatrix() {
+			if (tgMatrixBusy || tgProbeBusy || tgApplyBusy) return Promise.resolve(null);
+			tgMatrixBusy = true;
+			tgMatrixStartedAt = Date.now();
+			tgMatrixStatus.textContent = _('Запускаю проверку всех обнаруженных VPN-выходов…');
+			renderTelegram();
+			function pollMatrix() {
+				return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-status' ]).then(res => {
+					let status = null;
+					try { status = JSON.parse(res.stdout || '{}'); } catch (e) {}
+					if (!status || !status.ok) throw new Error((status && status.error) || _('Не удалось прочитать состояние проверки'));
+					S.tgMatrix = status;
+					if (status.state === 'running') {
+						tgMatrixStatus.textContent = _('Проверяю выходы: ') + status.done + '/' + status.total + _(' · запросы Telegram идут по очереди');
+						renderTelegram();
+						if (Date.now() - tgMatrixStartedAt > 300000) {
+							tgMatrixBusy = false;
+							tgMatrixStatus.textContent = _('Проверка продолжается на роутере. Обновите вкладку позже, чтобы увидеть итог.');
+							renderTelegram();
+							return status;
+						}
+						return new Promise(resolve => setTimeout(resolve, 1200)).then(pollMatrix);
+					}
+					tgMatrixBusy = false;
+					const passed = (status.results || []).filter(row => row.health && row.health.api === true).length;
+					tgMatrixStatus.textContent = status.state === 'done'
+						? _('Telegram API доступен через ') + passed + '/' + status.total + _(' выходов. Исходный маршрут восстановлен.')
+						: (status.error || _('Проверка завершилась с ошибкой.'));
+					renderTelegram();
+					return status;
+				});
+			}
+			return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-start' ]).then(res => {
+				let start = null;
+				try { start = JSON.parse(res.stdout || '{}'); } catch (e) {}
+				if (!start || !start.ok) throw new Error((start && start.error) || _('Не удалось запустить проверку'));
+				return pollMatrix();
+			}).catch(err => {
+				tgMatrixBusy = false;
+				tgMatrixStatus.textContent = _('Проверка не запущена: ') + ((err && err.message) || String(err));
+				renderTelegram();
+				return null;
+			});
+		}
+
+		function applyTelegramRoute() {
+			const selected = selectedTgOutput(), mode = cfgInputs.TG_ROUTE_MODE.value || 'system';
+			if (mode === 'vpn' && (!selected.item || selected.item.ready === false)) {
+				tgRouteState.textContent = _('Сначала выберите обнаруженный VPN-выход.');
+				return Promise.resolve(null);
+			}
+			if (mode === 'vpn' && !selected.item.verified && selected.id !== selected.active) {
+				tgRouteState.textContent = _('Сначала отдельно проверьте выбранный выход.');
+				return Promise.resolve(null);
+			}
+			if (tgApplyBusy || tgMatrixBusy) return Promise.resolve(null);
+			tgApplyBusy = true;
+			const values = S.cfg && S.cfg.values || {};
+			const previousMode = values.TG_ROUTE_MODE || (selected.active ? 'vpn' : (cfgInputs.TG_ROUTE_MODE.value || 'system'));
+			const previousOutput = selected.active || values.TG_ROUTE_OUTPUT || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
+			const candidate = selected.id;
+			if (mode === 'vpn') {
+				cfgInputs.TG_ROUTE_MODE.value = 'vpn';
+				cfgInputs.TG_ROUTE_OUTPUT.value = candidate;
+			}
+			tgRouteState.textContent = _('Сохраняю настройки и применяю проверенный маршрут…');
+			const restoreSavedRoute = () => {
+				cfgInputs.TG_ROUTE_MODE.value = previousMode;
+				cfgInputs.TG_ROUTE_OUTPUT.value = previousOutput;
+				return saveTelegramConfig();
+			};
+			return saveTelegramConfig().then(saved => {
+				if (!saved) return null;
+				return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'apply' ]).then(res => {
+					let result = null;
+					try { result = JSON.parse(res.stdout || '{}'); } catch (e) {}
+					if (result && result.ok) {
+						if (S.cfg && S.cfg.values) {
+							S.cfg.values.TG_ROUTE_MODE = cfgInputs.TG_ROUTE_MODE.value;
+							S.cfg.values.TG_ROUTE_OUTPUT = cfgInputs.TG_ROUTE_OUTPUT.value;
+						}
+						tgPendingOutput = null;
+						tgRouteState.textContent = result.mode === 'vpn'
+							? _('Маршрут подтверждён: ') + (result.output || candidate) + ' · ' + (result.device || '') + (result.table ? ' · table ' + result.table : '')
+							: result.mode === 'proxy' ? _('Прокси сохранён и готов к проверке.') : _('Используется системный маршрут OpenWrt.');
+						tgRouteStatus.textContent = tgRouteState.textContent;
+						return loadTelegram(true).then(() => result);
+					}
+					return restoreSavedRoute().then(() => {
+						tgRouteState.textContent = result && result.error ? trCfgErr(result.error) + ' · ' + _('Предыдущие настройки сохранены.') : _('Не удалось применить маршрут Telegram. Предыдущие настройки восстановлены.');
+						tgRouteStatus.textContent = tgRouteState.textContent;
+						return loadTelegram(true).then(() => null);
+					});
+				}).catch(err => restoreSavedRoute().then(() => {
+					tgRouteState.textContent = _('Не удалось запустить маршрутизацию: ') + (err.message || err) + ' · ' + _('Настройки предыдущего маршрута восстановлены.');
+					tgRouteStatus.textContent = tgRouteState.textContent;
+					return loadTelegram(true).then(() => null);
+				}));
+			}).then(result => {
+				tgApplyBusy = false;
+				renderTelegram();
+				return result;
+			});
+		}
+
+		return { tgTab, renderTelegram, ensureTgConfig, loadTgHealth, loadTelegram };
+	}
+});

@@ -4,6 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 sh luci-theme-nightfall/modules/build.sh || exit 1
+sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 VERSION=${VERSION:-}
 OUT=$(pwd)/dist
 STAGE=$(mktemp -d)
