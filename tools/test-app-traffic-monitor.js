@@ -2,15 +2,10 @@
 'use strict';
 const fs = require('fs');
 const vm = require('vm');
-const source = fs.readFileSync('luci-app-nightfall-monitor/htdocs/luci-static/resources/view/nightfall/monitor.js', 'utf8');
-const normStart = source.indexOf('function normalizeMonitorIp');
-const normEnd = source.indexOf('\n}', normStart) + 2;
-const bytesStart = source.indexOf('function trafficBytes');
-const bytesEnd = source.indexOf('\n}', bytesStart) + 2;
-const start = source.indexOf('const APP_TRAFFIC_CATEGORIES =');
-const end = source.indexOf('\n/* ---------- widgets ---------- */', start);
-if (normStart < 0 || normEnd <= normStart || bytesStart < 0 || bytesEnd <= bytesStart || start < 0 || end < 0) throw new Error('application traffic classifier not found');
-const api = vm.runInNewContext(source.slice(normStart, normEnd) + '\n' + source.slice(bytesStart, bytesEnd) + '\n' + source.slice(start, end) + '\n;({ normalizeMonitorIp, trafficBytes, monitorDeviceOwnsHistoricalRow, appTrafficCategory, appTrafficDisplayName, sumMonitorAppTraffic, sumMonitorDeviceApps, sumMonitorAppDeviceTraffic, monitorBuildIpMacMap, sumMonitorDeviceDailyTraffic, sumMonitorDestinationTraffic });', { _: msgid => msgid });
+const source = fs.readFileSync('luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js', 'utf8');
+const api = vm.runInNewContext('(function () {\n' + source + '\n})()', {
+  baseclass: { extend: methods => methods }, _: msgid => msgid
+});
 const check = (ok, message) => { if (!ok) throw new Error('FAIL: ' + message); };
 const data = {
   today: '20261118',
@@ -162,7 +157,8 @@ check(api.appTrafficCategory('Прочее · rtcdn.ru') === 'Видео и ра
 check(api.appTrafficCategory('Прочее · apptracer.ru') === 'Реклама и аналитика', 'application telemetry is grouped with analytics');
 check(api.appTrafficDisplayName('Прочее · Нет DNS-имени') === 'IP без DNS-имени', 'missing DNS label is user friendly');
 check(api.appTrafficDisplayName('Прочее · Общий IP (CDN)') === 'Общий IP / CDN', 'shared CDN label is explicit');
-check(source.includes('...(coverageNote ? [ coverageNote ] : [])'), 'empty coverage note is omitted instead of rendering literal null');
+const view = fs.readFileSync('luci-app-nightfall-monitor/htdocs/luci-static/resources/view/nightfall/monitor.js', 'utf8');
+check(view.includes('...(coverageNote ? [ coverageNote ] : [])'), 'empty coverage note is omitted instead of rendering literal null');
 // Presentation and responsive-layout assertions belong to the browser smoke tests.
 // Keep this unit test focused on production data aggregation and classification logic.
 console.log('Resource monitor application traffic logic tests: all passed.');
