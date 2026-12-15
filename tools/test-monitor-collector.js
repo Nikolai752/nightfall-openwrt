@@ -18,7 +18,7 @@ async function test() {
   });
   vm.runInContext("String.prototype.format = function (v) { return this.replace('%s', v); }", context);
   const collector = vm.runInContext('(function () {\n' + source + '\n})()', context);
-  let iface = 'eth0';
+  let iface = 'eth0', selfRows = [];
   const rpc = {
     async exec(file, args) {
       if (file.endsWith('/nightfall-history')) {
@@ -32,6 +32,7 @@ async function test() {
       return { stdout: JSON.stringify({
         up, cpu: [[up, 0, 0, up, 0, 0, 0, 0]], mem: { total: 400, avail: 100 },
         temps: [['cpu', 52000]], net: [[iface, up * 100, 0, 0, 0, up * 20]],
+        self: args[0] === 'full' ? selfRows : undefined,
         procs: args[0] === 'full' ? [] : undefined
       }) };
     },
@@ -52,7 +53,10 @@ async function test() {
     invalidateAppTraffic: () => invalidations++
   });
 
+  selfRows = [[42, 'collector', 1000, 100, 20], [43, 'notify', 500, 10, 21]];
   await tick();
+  assert.equal(S.selfMonitor.current.count, 2);
+  assert.equal(S.selfMonitor.current.cpu, null);
   S.paused = true;
   await tick();
   assert.equal(samples.length, 1);
@@ -60,6 +64,7 @@ async function test() {
   for (let i = 1; i <= 5; i++) {
     now += 2000;
     if (i === 4) S.tab = 'apps';
+    if (i === 5) selfRows = [[42, 'collector', 1200, 102, 20], [43, 'notify', 600, 900, 99]];
     await tick();
   }
   assert.deepEqual(samples, ['full', 'brief', 'brief', 'brief', 'brief', 'full']);
@@ -67,6 +72,10 @@ async function test() {
   assert.equal(invalidations, 1);
   assert.equal(S.appTraffic.enabled, 1);
   assert.equal(S.cpuNow.pct, 50);
+  assert.equal(S.selfMonitor.current.cpu, 10);
+  assert.equal(S.selfMonitor.current.groups.notify.cpu, null);
+  assert.equal(S.selfMonitor.current.rss, 1800);
+  assert.equal(S.selfMonitor.current.groups.collector.count, 1);
   assert.equal(S.mem.at(-1), 75);
   assert.equal(S.temp.at(-1), 52);
   assert.equal(S.rates.eth0.rx, 100);
