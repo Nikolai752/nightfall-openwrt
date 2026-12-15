@@ -53,6 +53,16 @@ function testSelfBackend() {
     assert.equal(d.selfMeta.persistState, 1);
     assert.equal(d.selfMeta.persistKb, 123);
     assert.equal(exec([]).self, undefined);
+    const status = path.join(data, 'steer-dns.status');
+    fs.writeFileSync(status, 'state=ready checked=1795032000 retry_seconds=30 pages=1 elapsed_ms=120 helper_peak_kib=3072 entries=6 unique_ips=4\n');
+    assert.equal(exec(['full']).selfMeta.steer, undefined);
+    fs.writeFileSync(conf, 'LITE=0\nAPPS=1\n');
+    const steer = exec(['full']).selfMeta.steer;
+    assert.deepEqual([steer.state, steer.entries, steer.uniqueIps, steer.pages, steer.ms, steer.peakKiB], ['ready',6,4,1,120,3072]);
+    fs.writeFileSync(status, 'state=failed checked=1795032000 entries=6 unique_ips=4\n');
+    assert.equal(exec(['full']).selfMeta.steer.entries, undefined);
+    fs.writeFileSync(conf, 'LITE=1\nAPPS=1\n');
+    assert.equal(exec(['full']).selfMeta.steer, undefined);
     fs.rmSync(path.join(data, 'collector.timing'));
     assert.equal(exec(['full']).selfMeta.timing, null);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

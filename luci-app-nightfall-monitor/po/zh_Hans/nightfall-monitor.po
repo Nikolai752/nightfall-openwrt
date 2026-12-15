@@ -5896,3 +5896,27 @@ msgstr "上次采样"
 
 msgid "Нет свежих данных"
 msgstr "无最新数据"
+
+msgid "Ошибка импорта"
+msgstr "导入失败"
+
+msgid "Карта пуста"
+msgstr "映射为空"
+
+msgid "Карта загружена"
+msgstr "映射已加载"
+
+msgid "Записей DNS"
+msgstr "DNS 记录数"
+
+msgid "Уникальных IP"
+msgstr "不同 IP 数"
+
+msgid "Время импорта"
+msgstr "导入耗时"
+
+msgid "страниц"
+msgstr "页数"
+
+msgid "Пик памяти скрипта"
+msgstr "脚本峰值内存"

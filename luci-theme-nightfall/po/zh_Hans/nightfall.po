@@ -3515,21 +3515,3 @@ msgstr "无法确认路由器已重启。请手动刷新页面。"
 
 msgid "Распознано через Steer"
 msgstr "由 Steer 识别"
-
-msgid "данные устарели"
-msgstr "数据已过期"
-
-msgid "карта загружена"
-msgstr "映射已加载"
-
-msgid "карта пуста"
-msgstr "映射为空"
-
-msgid "ошибка импорта"
-msgstr "导入失败"
-
-msgid "Страниц"
-msgstr "页数"
-
-msgid "Пик памяти скрипта"
-msgstr "脚本峰值内存"

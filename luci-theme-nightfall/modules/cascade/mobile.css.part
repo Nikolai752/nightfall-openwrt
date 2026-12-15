@@ -513,7 +513,6 @@ html[data-darkmode="true"] .nf-cl-b.warn { color: #fca5a5; }
 .nf-steer-summary { margin:0 0 12px; padding:9px 12px; border-inline-start:3px solid var(--nf-accent,#508bf5); background:color-mix(in srgb,var(--nf-text) 4%,transparent); border-radius:8px; }
 .nf-steer-share { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; font-size:calc(13px * var(--nf-fsz,1)); }
 .nf-steer-share b { font-variant-numeric:tabular-nums; }
-.nf-steer-summary small { display:block; line-height:1.55; color:var(--nf-text-dim); }
 /* Service health indicators inside the Status → Overview application traffic card. */
 .nf-app-health { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 10px; }
 .nf-app-health-item { display:inline-flex; align-items:center; gap:7px; min-width:0; padding:5px 10px; border:1px solid var(--nf-stroke); border-radius:999px; background:color-mix(in srgb,var(--nf-text) 3%,transparent); font-size:calc(12px * var(--nf-fsz,1)); }

@@ -205,6 +205,21 @@ if [ -n "$full" ]; then
 	self_bot=0
 	if [ "$(self_cfg TG)" = 1 ] && [ "$(self_cfg TG_BOT)" != 0 ] && [ -n "$(self_cfg TG_TOKEN)" ] && [ -n "$(self_cfg TG_CHAT)" ]; then self_bot=1; fi
 	printf ',"selfMeta":{"lite":%s,"observer":%s,"bot":%s' "$self_lite" "$self_observer" "$self_bot"
+	# Only read aggregate counters from the last import. Never query Steer on a UI refresh.
+	if [ "$self_observer" != 0 ] && [ -r "$self_dir/steer-dns.status" ]; then
+		awk -v now="$(date +%s)" 'NR == 1 {
+			for (i=1; i<=NF; i++) {
+				if (split($i,p,"=") == 2 && p[2] ~ /^[0-9]+$/) v[p[1]]=p[2]+0
+				if (p[1]=="state") state=p[2]
+			}
+			if (state !~ /^(ready|empty|failed)$/ || !v["checked"]) exit
+			printf ",\"steer\":{\"state\":\"%s\",\"checked\":%.0f,\"age\":%.0f",state,v["checked"],now-v["checked"]
+			printf ",\"pages\":%.0f,\"ms\":%.0f,\"peakKiB\":%.0f",v["pages"],v["elapsed_ms"],v["helper_peak_kib"]
+			if (state!="failed" && ("entries" in v) && ("unique_ips" in v))
+				printf ",\"entries\":%.0f,\"uniqueIps\":%.0f",v["entries"],v["unique_ips"]
+			printf "}"
+		}' "$self_dir/steer-dns.status"
+	fi
 	printf ',"dnsRecords":'
 	if [ -r "$self_dir/dns-observer.map" ]; then
 		awk 'END { printf "%d", NR }' < "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'

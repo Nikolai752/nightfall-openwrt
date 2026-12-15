@@ -106,6 +106,32 @@ return baseclass.extend({
 		]);
 		const sampleTile = diagnosticTile(selfText('Последний замер', 'Last sample'), selfStatus, 'M3 12h4l3-7 4 14 3-7h4', 'c-temp');
 		sampleTile.classList.add('nfm-self-sample');
+		const steerPanel = E('div', { class: 'nfm-self-steer', hidden: '' });
+		function renderSteer(s, delay) {
+			steerPanel.hidden = !s;
+			if (!s) { steerPanel.replaceChildren(); return; }
+			const stale = s.age < 0 || s.age + delay > (s.state === 'failed' ? 330 : 60);
+			const badge = E('span');
+			if (stale) setState(badge, 'muted', selfText('Нет свежих данных', 'No recent data'));
+			else if (s.state === 'failed') setState(badge, 'warn', selfText('Ошибка импорта', 'Import failed'));
+			else if (s.state === 'empty') setState(badge, 'muted', selfText('Карта пуста', 'Empty map'));
+			else setState(badge, 'ok', selfText('Карта загружена', 'Map loaded'));
+			const item = (label, value) => E('div', {}, [ E('small', {}, label), E('b', {}, value) ]);
+			const count = v => Number.isFinite(v) ? nf0.format(v) : '–';
+			const checked = E('time');
+			setTime(checked, s.checked);
+			steerPanel.replaceChildren(
+				E('div', { class: 'nfm-steer-head' }, [
+					E('b', {}, 'Steer DNS Map'), badge,
+					E('span', { class: 'nfm-s' }, [ selfText('Последний опрос', 'Last check') + ' ', checked ])
+				]),
+				E('div', { class: 'nfm-self-diagnostics' }, [
+					item(selfText('Записей DNS', 'DNS records'), count(s.entries)),
+					item(selfText('Уникальных IP', 'Unique IPs'), count(s.uniqueIps)),
+					item(selfText('Время импорта', 'Import time') + ' · ' + selfText('страниц', 'pages') + ' ' + count(s.pages), count(s.ms) + ' ' + selfText('мс', 'ms')),
+					item(selfText('Пик памяти скрипта', 'Script peak RSS'), s.peakKiB > 0 ? fmtMB(s.peakKiB) : '–')
+				]));
+		}
 		const selfDetails = E('details', { class: 'nfm-self-details', open: '' }, [
 			E('summary', { class: 'nfm-self-summary' }, [
 				E('span', { class: 'nfm-self-heading' }, [
@@ -130,6 +156,7 @@ return baseclass.extend({
 					diagnosticTile(selfText('Последний этап учёта', 'Last accounting phase'), selfTiming, 'M9 3h6M12 3v3M19 6l2 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 9v5l3 2', 'c-flash', selfTimingResult),
 					sampleTile
 				]),
+				steerPanel,
 				E('div', { class: 'nfm-self-footer-meta' }, [ selfStorage, storageTimes ])
 			])
 		]);
@@ -143,6 +170,7 @@ return baseclass.extend({
 			const m = state, x = m.current;
 			const now = Date.now() / 1000;
 			const fresh = x && now >= x.sampled && now - x.sampled <= 60;
+			renderSteer(fresh && x.meta.steer, fresh ? now - x.sampled : 0);
 			const num = v => v == null ? '–' : nf1.format(v) + '%';
 			selfRamValue.textContent = fresh ? fmtMB(x.rss) : '–';
 			selfCount.textContent = fresh ? String(x.count) : '–';

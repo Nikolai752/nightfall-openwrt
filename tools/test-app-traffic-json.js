@@ -44,7 +44,7 @@ try {
   fs.appendFileSync(path.join(dir, 'apps.day'), '192.168.1.110|OpenAI|VPN|4200000000|10|4000000000\n');
   fs.appendFileSync(path.join(dir, 'apps.hist'), '20261209|192.168.1.110|OpenAI|VPN|4200000000|10|3900000000\n');
   const result = runHistoryApps('x86_64');
-  assert.deepStrictEqual(result.steer, { state:'ready', checked:1795032000, pages:32, ms:670, peakKiB:3240 });
+  assert.strictEqual(result.steerActive, true);
   assert.strictEqual(result.day.pop()[5], 4000000000);
   assert.strictEqual(result.hist.pop()[6], 3900000000);
   const armResult = runHistoryApps('aarch64');
@@ -53,7 +53,7 @@ try {
   assert.strictEqual(result.lite, 0, 'Lite state must be present in apps JSON');
   fs.writeFileSync(conf, 'APPS=1\nLITE=1\n');
   const liteResult = runHistoryApps('aarch64');
-  assert.strictEqual(liteResult.steer, undefined);
+  assert.strictEqual(liteResult.steerActive, undefined);
   assert.strictEqual(liteResult.lite, 1, 'Lite state must reflect the configured value');
   fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');
   assert.strictEqual(result.day.length, 3, 'all daily app rows must be serialized');

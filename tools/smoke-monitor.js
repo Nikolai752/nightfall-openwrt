@@ -48,6 +48,7 @@ const EXEC = async (cmd, args) => {
 			if (args[0] === 'full') {
 				data.self = [[100,'collector',2048,100,1],[101,'observer',1024,30,1]];
 				data.selfMeta = { lite: 0, observer: 1, bot: 0, step: 15, dnsRecords: 42, timing: [NOW,2,0], persistState: 0 };
+				data.selfMeta.steer = { state: 'ready', checked: NOW, age: 2, entries: 486, uniqueIps: 213, pages: 8, ms: 175, peakKiB: 3072 };
 			}
 			return JSON.stringify(data);
 		} catch (e) { return raw; }
@@ -444,6 +445,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
 				else {
 					const own = await self.textContent();
+					const steer = await self.locator('.nfm-self-steer').innerText();
+					for (const w of ['Steer DNS Map','486','213','175']) if (!steer.includes(w)) bad(vn + ': Steer missing ' + w);
 					for (const w of ['Ресурсы Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
 					const geom = await self.evaluate(el => ({ right: el.getBoundingClientRect().right, width: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
 					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
@@ -482,7 +485,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					if (await storage.locator('.nfm-self-time-tile').count() !== 2) bad(vn + ': отсутствуют плитки времени хранилища');
 					if (!(await storage.locator('.nfm-self-time-tile time').first().getAttribute('datetime'))) bad(vn + ': время последнего учёта не отображается');
 					if (!(await self.locator('.nfm-self-diagnostics > .nfm-self-sample time').getAttribute('datetime'))) bad(vn + ': время последнего замера не отображается в четвёртой плитке');
-					const diag = await self.locator('.nfm-self-diagnostics').evaluate(el => {
+					const diag = await self.locator('.nfm-self-footer > .nfm-self-diagnostics').evaluate(el => {
 						const rects = Array.from(el.children, c => c.getBoundingClientRect());
 						return { widths: rects.map(r => r.width), overflow: el.scrollWidth > el.clientWidth + 3 };
 					});

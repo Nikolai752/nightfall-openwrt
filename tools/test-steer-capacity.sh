@@ -50,4 +50,5 @@ now=$(date +%s)
 do_steer_dns
 echo "Steer capacity ($parser, 2048 entries): $(cat "$DIR/steer-dns.status")"
 grep -q '^state=ready .* pages=32 ' "$DIR/steer-dns.status"
+grep -q ' entries=2048 unique_ips=2048$' "$DIR/steer-dns.status"
 [ "$(grep -c '|OpenAI|' "$DIR/steer-dns.apps.map")" -eq 2048 ]

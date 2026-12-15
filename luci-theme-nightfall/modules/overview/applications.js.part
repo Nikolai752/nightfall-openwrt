@@ -165,25 +165,12 @@ function appsCard() {
 			const routeCards = [ [ 'VPN', routes.VPN, 'vpn' ], [ tr('Напрямую'), routes.Direct, 'direct' ], [ tr('Не определено'), routes.Unknown, 'unknown' ] ];
 			content.push(E('div', { class: 'nf-apps-summary' }, routeCards.map(x => E('div', { class: 'nf-apps-summary-item ' + x[2] }, [ E('span', {}, x[0]), E('b', {}, fmtBytes(x[1])), E('small', {}, nf1.format(x[1] / sum * 100) + '%') ]))));
 		}
-		const snapshot = data.steer;
-		if (snapshot || steerBytes > 0) {
-			const parts = [];
-			if (sum > 0) {
-				const pct = steerBytes / sum * 100;
-				parts.push(E('div', { class: 'nf-steer-share' }, [
-					E('span', {}, tr('Распознано через Steer')),
-					E('b', {}, fmtBytes(steerBytes) + ' · ' + (pct > 0 && pct < 0.1 ? '<' + nf1.format(0.1) : nf1.format(pct)) + '%')
-				]));
-			}
-			if (snapshot) {
-				const age = data.now - snapshot.checked;
-				const status = age < 0 || age > (snapshot.state === 'failed' ? 330 : 60) ? tr('данные устарели')
-					: snapshot.state === 'ready' ? tr('карта загружена') : snapshot.state === 'empty' ? tr('карта пуста') : tr('ошибка импорта');
-				const details = [ 'Steer DNS · ' + status, tr('Страниц') + ' ' + snapshot.pages, snapshot.ms + ' ' + tr('мс') ];
-				if (snapshot.peakKiB > 0) details.push(tr('Пик памяти скрипта') + ' ' + fmtBytes(snapshot.peakKiB * 1024));
-				parts.push(E('small', {}, details.join(' · ')));
-			}
-			content.push(E('div', { class: 'nf-steer-summary' }, parts));
+		if (sum > 0 && (data.steerActive || steerBytes > 0)) {
+			const pct = steerBytes / sum * 100;
+			content.push(E('div', { class: 'nf-steer-summary nf-steer-share' }, [
+				E('span', {}, tr('Распознано через Steer')),
+				E('b', {}, fmtBytes(steerBytes) + ' · ' + (pct > 0 && pct < 0.1 ? '<' + nf1.format(0.1) : nf1.format(pct)) + '%')
+			]));
 		}
 		if (!list.length) {
 			content.push(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Пока пусто')), E('span', {}, data.dnsmap > 0 ? tr('Данных за этот период ещё нет.') : tr('Журнал DNS пока пуст. Подождите несколько минут, пока устройства сделают запросы. Если ничего не появляется, проверьте, что устройства используют DNS роутера (а не DoH/DoT в браузере или телефоне).')) ]));

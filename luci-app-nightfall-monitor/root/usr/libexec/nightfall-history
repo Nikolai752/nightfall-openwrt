@@ -165,10 +165,7 @@ apps)
 	[ -r "$DIR/apps.ip.hist" ] && tail -n 30000 "$DIR/apps.ip.hist" | awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.ip.hist"
 	printf ']'
 	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$DIR/steer-dns.status" ]; then
-		awk -F'[ =]' 'NR==1 && NF==12 && $2 ~ /^(ready|empty|failed)$/ {
-			for(i=4;i<=12;i+=2) if ($i !~ /^[0-9]+$/) exit
-			printf ",\"steer\":{\"state\":\"%s\",\"checked\":%.0f,\"pages\":%.0f,\"ms\":%.0f,\"peakKiB\":%.0f}", $2,$4,$8,$10,$12
-		}' "$DIR/steer-dns.status"
+		if grep -Eq '^state=(ready|empty) ' "$DIR/steer-dns.status"; then printf ',"steerActive":true'; fi
 	fi
 	printf '}\n' ;;
 journal)

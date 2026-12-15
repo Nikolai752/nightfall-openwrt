@@ -105,4 +105,9 @@ while :; do
 done
 # Only a fully traversed snapshot is published. Do not retain rows from old snapshots.
 sh "$CLASSIFIER" "$RULES" "$USER_RULES" "$work/apps" "$NOW" steer < "$work/raw"
+# Count the deduplicated snapshot once, inside the import time budget.
+awk -F'|' -v pages="$page" -v peak="$peak" '
+    !seen[$1]++ { unique++ }
+    END { print pages, peak, NR, unique+0 }
+' "$work/apps" > "$MAP.metrics"
 mv -f "$work/apps" "$MAP"

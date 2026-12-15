@@ -74,7 +74,7 @@ SH
 NOW=1795032000
 run() { sh "$LIB/nightfall-steer-dns-map" "$RULES" "$TMP/no-user" "$TMP/map" "$NOW"; }
 run
-grep -Eq '^3 [0-9]+$' "$TMP/map.metrics"
+grep -Eq '^3 [0-9]+ 4 3$' "$TMP/map.metrics"
 grep -Fqx "203.0.113.1|YouTube|$((NOW+60))|www.youtube.com" "$TMP/map"
 grep -Fqx "2001:db8::1|YouTube|$((NOW+10))|www.youtube.com" "$TMP/map"
 grep -Fqx "198.18.0.1|YouTube|$((NOW+30))|www.youtube.com" "$TMP/map"
@@ -83,6 +83,7 @@ if grep -q '^203\.0\.113\.9|' "$TMP/map"; then exit 1; fi
 SCENARIO=openai
 export SCENARIO
 run
+grep -Eq '^1 [0-9]+ 6 4$' "$TMP/map.metrics"
 awk -F'|' -v now="$NOW" '
   { ips[$1]=1; if ($2!="OpenAI" || $3!=now+($4=="chatgpt.com"?54:60)) exit 1 }
   END { for (ip in ips) n++; if (NR!=6 || n!=4) exit 1 }
