@@ -5854,3 +5854,21 @@ msgstr "历史记录归档："
 
 msgid "Последнее сохранение: "
 msgstr "上次保存："
+
+msgid "Нагрузка Nightfall"
+msgstr "Nightfall 负载"
+
+msgid "Подробнее о хранилище"
+msgstr "存储详情"
+
+msgid "Собственная нагрузка"
+msgstr "自身资源占用"
+
+msgid "Интервал Collector"
+msgstr "Collector 采样间隔"
+
+msgid "Активные компоненты: "
+msgstr "活动组件："
+
+msgid "Компоненты в норме"
+msgstr "组件运行正常"

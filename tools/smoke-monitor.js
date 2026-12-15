@@ -447,9 +447,19 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					for (const w of ['Мониторинг Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
 					const geom = await self.evaluate(el => ({ right: el.getBoundingClientRect().right, width: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
 					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
-					await self.locator('summary').click();
-					if (await self.locator('details').evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');
-					await self.locator('summary').click();
+					if (await self.evaluate(el => el.classList.contains('nfm-card'))) bad(vn + ': внешняя карточка мониторинга вернулась');
+					if (await self.locator('.nfm-self-table .nfm-self-state.ok').count() !== 2) bad(vn + ': неверные активные компоненты мониторинга');
+					const summary = self.locator('.nfm-self-summary');
+					const details = self.locator('.nfm-self-details');
+					const storage = self.locator('.nfm-self-storage');
+					if (await storage.evaluate(el => el.open)) bad(vn + ': подробности хранилища открыты по умолчанию');
+					await storage.locator('summary').click();
+					if (!(await storage.evaluate(el => el.open))) bad(vn + ': подробности хранилища не раскрываются');
+					await storage.locator('summary').click();
+					await summary.click();
+					if (await details.evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');
+					await summary.click();
+					if (!(await details.evaluate(el => el.open))) bad(vn + ': мониторинг Nightfall не раскрывается');
 				}
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
