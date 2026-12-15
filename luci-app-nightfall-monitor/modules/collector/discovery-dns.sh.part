@@ -34,8 +34,31 @@ do_newdev() {
 }
 
 # журнал DNS dnsmasq -> dns.map («адрес приложение»): по именам из ответов определяем, какому сервису принадлежит адрес
+# Refresh at most every 30 seconds; unsupported/failed exports back off for 5 minutes.
+# The separate TTL map never replaces DNS Observer or dnsmasq evidence.
+do_steer_dns() {
+    local helper="${NF_STEER_DNSMAP:-/usr/libexec/nightfall-steer-dns-map}" last
+    local output="$DIR/steer-dns.apps.map"
+    last=${NF_STEER_DNS_LAST:-0}
+    [ "$now" -ge "$last" ] && [ "$((now-last))" -lt "${NF_STEER_DNS_DELAY:-30}" ] && return 0
+    NF_STEER_DNS_LAST=$now
+    NF_STEER_DNS_DELAY=300
+    if [ -r "$helper" ] && command -v timeout >/dev/null 2>&1 &&
+        command -v "${NF_STEER_BIN:-steer}" >/dev/null 2>&1 &&
+        timeout -k 1 4 sh "$helper" "$RULES" "$RULES_USER" "$output" "$now" >/dev/null 2>&1; then
+        NF_STEER_DNS_DELAY=30
+    else
+        rm -f "$output"
+    fi
+    return 0
+}
+
 do_dns() {
-	[ "$APPS" = 1 ] || return 0
+    if [ "$APPS" != 1 ]; then
+        [ ! -e "$DIR/steer-dns.apps.map" ] || rm -f "$DIR/steer-dns.apps.map"
+        NF_STEER_DNS_LAST=0
+        return 0
+    fi
 	if [ -r "$DNSLOG" ]; then
 		size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || size=0
 		# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade.
@@ -60,5 +83,6 @@ do_dns() {
 	else
 		rm -f "$DNS_OBSERVER_APPS"
 	fi
+	do_steer_dns
 }
 

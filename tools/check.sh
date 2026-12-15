@@ -99,6 +99,7 @@ sh tools/test-app-catalog.sh || err "проверка каталога прил�
 if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"
 sh tools/test-dns-map.sh || err "проверка DNS-карты приложений"
+sh tools/test-steer-dns-map.sh || err "проверка импорта DNS-карты Steer"
 sh tools/test-dns-retention-migration.sh || err "проверка миграции срока хранения DNS"
 sh tools/test-dns-keep-hours.sh || err "проверка десятичной нормализации срока хранения DNS"
 sh tools/test-app-ip-accounting.sh || err "проверка детализации трафика по IP назначения"

@@ -1,0 +1,94 @@
+#!/bin/sh
+# Steer schema 1 -> private, bounded Nightfall snapshot. Called by Collector
+# under a total timeout. No routing changes, no per-LuCI-request calls.
+set -e
+RULES=$1; USER_RULES=$2; MAP=$3; NOW=$4
+STEER=${NF_STEER_BIN:-steer}
+JSHN=${NF_JSHN:-/usr/share/libubox/jshn.sh}
+CLASSIFIER=${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}
+command -v "$STEER" >/dev/null 2>&1 || exit 1
+[ -r "$JSHN" ] || exit 1
+umask 077
+work=$(mktemp -d "${MAP%/*}/steer-dns.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+. "$JSHN"
+: > "$work/raw"
+: > "$work/cursors"
+cursor=
+page=0
+while :; do
+    page=$((page+1))
+    [ "$page" -le 32 ] || exit 1
+    # Limit file size before parsing, as well as requested page size.
+    if [ -z "$cursor" ]; then
+        (ulimit -f 256; "$STEER" dns-map --limit 64) > "$work/page" || exit 1
+    else
+        (ulimit -f 256; "$STEER" dns-map --limit 64 --cursor "$cursor") > "$work/page" || exit 1
+    fi
+    json_load "$(cat "$work/page")" || exit 1
+    json_get_type typ schema; json_get_var schema schema
+    [ "$typ" = int ] && [ "$schema" = 1 ] || exit 1
+    json_get_type typ running; json_get_var running running
+    [ "$typ" = boolean ] && [ "$running" = 1 ] || exit 1
+    json_get_type typ entries
+    [ "$typ" = array ] || exit 1
+    json_select entries || exit 1
+    json_get_keys keys
+    count=0
+    for key in $keys; do
+        count=$((count+1))
+        [ "$count" -le 64 ] || exit 1
+        json_select "$key" || exit 1
+        json_get_type typ name; [ "$typ" = string ] || exit 1
+        json_get_var name name
+        json_get_type typ ip; [ "$typ" = string ] || exit 1
+        json_get_var ip ip
+        json_get_type typ family; [ "$typ" = int ] || exit 1
+        json_get_var family family
+        json_get_type typ source; [ "$typ" = string ] || exit 1
+        json_get_var source source
+        json_get_type typ ttl
+        case "$source:$typ" in
+            real-ip:int)
+                json_get_var ttl ttl
+                case "$ttl" in ''|*[!0-9]*) exit 1 ;; esac
+                # A short local validity window limits stale evidence if Steer stops.
+                if [ "${#ttl}" -gt 2 ] || [ "$ttl" -gt 60 ]; then ttl=60; fi
+                ;;
+            fake-ip:null) ttl=30 ;;
+            *) exit 1 ;;
+        esac
+        case "$name" in ''|*[!a-zA-Z0-9._-]*) exit 1 ;; esac
+        [ "${#name}" -le 254 ] || exit 1
+        case "$family:$ip" in
+            4:*) case "$ip" in ''|*[!0-9.]*) exit 1 ;; esac ;;
+            6:*) case "$ip" in ''|*[!0-9a-fA-F:.]*) exit 1 ;; esac ;;
+            *) exit 1 ;;
+        esac
+        [ "${#ip}" -le 45 ] || exit 1
+        # Use the actual advertised IP only. A fake-IP backend may be a shared CDN.
+        # Channel/out are deliberately not used to infer actual conntrack routes.
+        if [ "$ttl" -gt 0 ]; then
+            printf '%s|%s|%s\n' "$ip" "$name" "$((NOW+ttl))" >> "$work/raw"
+        fi
+        json_select .. || exit 1
+    done
+    json_select .. || exit 1
+    json_get_type typ next
+    case "$typ" in
+        null) break ;;
+        string)
+            json_get_var cursor next
+            [ -n "$cursor" ] && [ "${#cursor}" -le 1024 ] || exit 1
+            # Treat cursor as an opaque argument; reject control characters.
+            case "$cursor" in *[![:graph:]]*) exit 1 ;; esac
+            if grep -Fqx -e "$cursor" "$work/cursors"; then exit 1; fi
+            printf '%s\n' "$cursor" >> "$work/cursors"
+            ;;
+        *) exit 1 ;;
+    esac
+done
+# Only a fully traversed snapshot is published. Do not retain rows from old snapshots.
+sh "$CLASSIFIER" "$RULES" "$USER_RULES" "$work/apps" "$NOW" steer < "$work/raw"
+mv -f "$work/apps" "$MAP"

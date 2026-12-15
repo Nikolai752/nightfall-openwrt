@@ -182,7 +182,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -229,8 +229,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
 			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
+			close(obsf)
+			while ((getline l < steerf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts) mapadd(a[1], a[2], "", "steer") }
+			close(steerf)
 			mapfinish()
-			close(mapf)
 			ld(urules); ld(rules)
 			while ((getline l < appf) > 0) { split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0 }
 			close(appf)
@@ -298,9 +300,15 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		return "Unknown"
 	}
 	# One public IP can serve several unrelated apps (CDN/anycast). Never let the last DNS answer win.
-	function mapadd(ip, name, client, key) {
+	function mapadd(ip, name, client, source, key) {
 		ip = normip(ip)
 		if (ip == "" || name == "") return
+		# Steer has no client identity: conflicting domains cannot select a service.
+		if (source == "steer") {
+			if (!(ip in sam)) sam[ip] = name
+			else if (sam[ip] != name) sam_conflict[ip] = 1
+			return
+		}
 		# Observer mappings are scoped to a resolved endpoint when possible; unresolved
 		# clients retain their individual IP key. dnsmasq remains a global fallback.
 		if (client != "") {
@@ -334,6 +342,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (key in cam) return cam[key]
 		if (ip in am) return am[ip]
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
+		if (ip in sam_conflict) return "Прочее · Общий IP (CDN)"
+		if (ip in sam) return sam[ip]
 		# No recent DNS answer was observed for this destination. This does not prove
 		# DoH/DoT: it can also be direct-IP traffic, external DNS, cache/TTL expiry or missing logs.
 		return "Прочее · Нет DNS-имени"

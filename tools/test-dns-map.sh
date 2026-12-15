@@ -140,3 +140,15 @@ sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.lis
 [ "$(wc -l < "$TMP/full")" -eq 20000 ]
 [ "$(head -1 "$TMP/full")" = "203.0.113.99|YouTube|$NOW|www.youtube.com" ]
 echo "DNS application map tests: all passed."
+
+# Steer snapshot uses the same catalog, exact TTL, and no previous snapshot retention.
+printf '%s\n' "203.0.113.90|www.youtube.com|$((NOW+30))" \
+  "203.0.113.90|mail.google.com|$((NOW+30))" \
+  "2001:db8::90|www.youtube.com|$((NOW+30))" \
+  "203.0.113.91|www.youtube.com|$NOW" > "$TMP/steer.raw"
+printf '%s\n' "203.0.113.99|YouTube|$((NOW+60))|www.youtube.com" > "$TMP/steer.apps"
+sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/steer.apps" "$NOW" steer < "$TMP/steer.raw"
+grep -Fqx "203.0.113.90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
+grep -Fqx "2001:db8::90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
+[ "$(grep -c '^203\.0\.113\.90|' "$TMP/steer.apps")" -eq 2 ]
+! grep -Eq '^203\.0\.113\.(91|99)\|' "$TMP/steer.apps"

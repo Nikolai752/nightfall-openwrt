@@ -2,6 +2,7 @@
 # Build bounded DNS-to-application maps from dnsmasq logs or passive Observer answers.
 # dnsmasq format: ip|application|last_seen_epoch|queried_hostname.
 # observer format: ip|application|expires_epoch|queried_hostname|client_ip.
+# steer format: ip|application|expires_epoch|queried_hostname (fresh snapshot only).
 set -eu
 RULES=${1:-/usr/share/nightfall/apps.list}
 USER_RULES=${2:-/etc/nightfall-apps.list}
@@ -71,7 +72,7 @@ BEGIN {
   # Schema 2 stores the original queried hostname, not only the derived app label.
   # Re-evaluate every retained mapping against the current catalog on each run.
   # Legacy rows without a hostname are dropped because their old attribution cannot be audited.
-  while ((getline l < map)>0) {
+  while (mode!="steer" && (getline l < map)>0) {
     n=split(l,a,"|")
     if (n>=(mode=="observer" ? 5 : 4) && a[3] ~ /^[0-9]+$/ && (mode=="observer" ? a[3]+0>now : a[3]+0>=now-keep) && a[1]!="" && a[4]!="" && (mode!="observer" || a[5] ~ /^[0-9a-fA-F:.]+$/)) {
       host=tolower(a[4]); sub(/\.$/,"",host)
@@ -86,6 +87,15 @@ BEGIN {
   close(map)
 }
 {
+  if (mode == "steer") {
+    n=split($0,a,"|")
+    if (n != 3 || a[3] !~ /^[0-9]+$/ || a[3]+0 <= now || a[1] !~ /^[0-9a-fA-F:.]+$/ || a[2] !~ /^[a-zA-Z0-9._-]+$/) next
+    host=tolower(a[2]); sub(/\.$/,"",host)
+    app=cls(host)
+    if(app=="") app="Прочее · " sld(host)
+    put(tolower(a[1]),app,a[3],host,"")
+    next
+  }
   if (mode == "observer") {
     n=split($0,a,"|")
     if (n < 5 || a[3] !~ /^[0-9]+$/ || a[3]+0 <= now || a[1] !~ /^[0-9a-fA-F:.]+$/ || a[2] == "" || a[4] !~ /^[0-9a-fA-F:.]+$/) next
