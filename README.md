@@ -2,6 +2,14 @@
 
 **Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md) | [Документация](docs/README.md)
 
+<p align="center">
+  <img src="docs/media/nightfall-banner.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
+</p>
+
+<p align="center"><strong>Современная тема LuCI и центр мониторинга домашнего роутера</strong></p>
+
+[**Скачать стабильную версию**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**Установка**](#установка) · [**Документация**](docs/README.md) · [**Что нового**](CHANGELOG.md) · [**Сообщить об ошибке**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
+
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Views](https://gitviews.com/repo/Nikolai752/nightfall-openwrt.svg?style=flat-square&label=views&label-color=%23555&color=%2310B981)](https://github.com/Nikolai752/nightfall-openwrt)
@@ -12,13 +20,28 @@
 
 Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
+## Nightfall за минуту
+
+| Возможность | Что даёт Nightfall |
+| --- | --- |
+| **🎨 Оформление** | Светлая и тёмная темы, живые фоны, персонализация LuCI. |
+| **📊 Монитор ресурсов** | CPU, RAM, температура, история и состояние сети. |
+| **🌐 Трафик приложений** | Статистика по устройствам, VPN / Direct, DNS Observer. Классификация имеет ограничения. |
+| **🤖 Telegram** | Уведомления, отчёты, состояние роутера и управление устройствами. |
+| **📱 Мобильный интерфейс** | Адаптивные страницы, быстрые действия и настройки. |
+| **🛠 Диагностика** | Проверки сети, журнал событий, управление доступом. |
+
+Целевая платформа — OpenWrt 25.12 с LuCI. Доступны режим Lite и сохранение истории на внешнем накопителе. Интерфейс — русский и упрощённый китайский; английская локализация интерфейса пока неполная.
+
+[Совместимость и отчёты тестировщиков](docs/compatibility/README.md) · [Медиаматериалы и скриншоты](docs/media/README.md) · [Как помочь проекту](CONTRIBUTING.md)
+
 ## Скриншоты
 
 > **Тестовые снимки.** Три больших снимка вверху и телефон слева в нижнем ряду собраны на демонстрационной странице с выдуманными данными (устройства, трафик и цифры не настоящие), чтобы показать вид темы. Снимки «Монитор ресурсов», «Обзор» и два телефона справа сделаны на реальном роутере.
 
-![Светлая тема, фон «Перелив» (тестовый снимок)](docs/demo/desktop-light.png)
-
 ![Тёмная тема, фон «Аврора» (тестовый снимок)](docs/demo/desktop-dark.png)
+
+![Светлая тема, фон «Перелив» (тестовый снимок)](docs/demo/desktop-light.png)
 
 ![Готовая тема Nord и меню персонализации (тестовый снимок)](docs/demo/desktop-nord.png)
 
@@ -179,6 +202,8 @@
 Нужен **curl** (`apk add curl`). Если `api.telegram.org` у вас закрыт, укажите «Прокси для Telegram» (например `socks5h://127.0.0.1:1080`) или «Интерфейс VPN» (например `wg0`): запросы к Telegram пойдут через них. Известные устройства хранятся в `/etc/nightfall-known.list`; телефоны со случайным Wi-Fi адресом могут считаться новыми. Токен бота хранится в `/etc/nightfall-monitor.conf` (права 600) и не отображается в интерфейсе.
 
 ## Поддержать проект
+
+Если Nightfall оказался полезен, поставьте ⭐ на GitHub — это поможет другим пользователям узнать о проекте.
 
 Если тема пригодилась, можно угостить автора чаем. Это добровольно и ни на что не влияет.
 
