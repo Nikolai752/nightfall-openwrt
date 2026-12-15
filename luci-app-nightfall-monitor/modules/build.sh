@@ -51,3 +51,23 @@ bundle root/usr/libexec/nightfall-bot 755 \
     bot/permissions-updates.sh.part \
     bot/dispatch.sh.part \
     bot/polling.sh.part
+
+bundle htdocs/luci-static/resources/nightfall-monitor-styles.js 644 \
+    monitor-styles/services-details.js.part \
+    monitor-styles/applications.js.part \
+    monitor-styles/history-layout.js.part \
+    monitor-styles/responsive-tables.js.part \
+    monitor-styles/wifi-clients.js.part \
+    monitor-styles/base.js.part \
+    monitor-styles/calendar-charts.js.part \
+    monitor-styles/cards-tables.js.part \
+    monitor-styles/navigation.js.part \
+    monitor-styles/settings.js.part \
+    monitor-styles/devices-actions.js.part \
+    monitor-styles/alerts-logs-diagnostics.js.part \
+    monitor-styles/telegram-layout.js.part \
+    monitor-styles/telegram-health.js.part \
+    monitor-styles/telegram-controls.js.part \
+    monitor-styles/telegram-routing.js.part \
+    monitor-styles/telegram-access.js.part \
+    monitor-styles/exports.js.part

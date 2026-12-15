@@ -1,0 +1,28 @@
+/* Responsive monitor fixes: keep tables and navigation within the viewport. */
+.nfm, .nfm-top, .nfm-grid, .nfm-card, .nfm-table { min-width:0; max-width:100%; box-sizing:border-box; }
+.nfm .nfm-table { table-layout:fixed; }
+.nfm .nfm-table td, .nfm .nfm-table th { min-width:0; overflow-wrap:anywhere; }
+.nfm .nfm-ports-table { table-layout:auto; }
+@media (max-width:640px) {
+  .nfm .nfm-ports-table thead { display:none; }
+  .nfm .nfm-ports-table tbody tr { display:block !important; width:100%; padding:9px 2px; border-bottom:1px solid var(--nfm-border); }
+  .nfm .nfm-ports-table tbody td, .nfm .nfm-ports-table tbody td:first-child {
+    display:flex !important; width:100%; min-width:0; box-sizing:border-box; align-items:flex-start;
+    justify-content:flex-start; gap:10px; padding:5px 2px; text-align:left; font-size:12px;
+    font-weight:400; border:0; overflow-wrap:anywhere; word-break:normal;
+  }
+  .nfm .nfm-ports-table tbody td::before { content:attr(data-l); display:block; flex:0 0 92px; width:92px;
+    color:var(--nfm-dim); font-size:11px; font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+  .nfm .nfm-ports-table tbody td:first-child { font-weight:700; }
+  .nfm-top > .nfm-tabs { display:flex !important; flex-wrap:nowrap !important; justify-content:flex-start !important;
+    width:100% !important; max-width:100% !important; min-width:0 !important; overflow-x:auto !important;
+    overflow-y:hidden !important; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .nfm-top > .nfm-tabs::-webkit-scrollbar { display:none; }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti { flex:0 0 38px !important; width:38px !important; min-width:38px !important;
+    max-width:38px !important; padding:6px 2px !important; display:inline-flex !important; align-items:center;
+    justify-content:center; font-size:0 !important; line-height:0 !important; }
+  .nfm-top > .nfm-tabs > .nfm-tab.nfm-ti::before { flex:0 0 16px !important; width:16px !important; height:16px !important; margin:0 !important; }
+  html body.nf-app { padding-bottom:calc(124px + env(safe-area-inset-bottom, 0px)) !important; }
+  html #view { padding-bottom:28px !important; }
+}
+

@@ -9,3 +9,4 @@ tools/out/
 /luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css
 /luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector
 /luci-app-nightfall-monitor/root/usr/libexec/nightfall-bot
+/luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-styles.js
