@@ -89,6 +89,14 @@ writer_unlock() {
 writer_lock() {
 	lock="$DIR/block.lock"
 	mkdir -p "$DIR" || write_error
+	# Prefer a kernel lock when available. It is released even on SIGKILL.
+	# BusyBox builds without flock use the directory protocol below.
+	if command -v flock >/dev/null 2>&1; then
+		exec 9>"$DIR/block.writer"
+		flock -w 15 9 || fail "Настройки доступа заняты. Повторите попытку."
+		trap 'rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$"' EXIT
+		return 0
+	fi
 	attempt=0
 	while ! mkdir "$lock" 2>/dev/null; do
 		# Only the process that removed a dead owner's marker may reap its directory.

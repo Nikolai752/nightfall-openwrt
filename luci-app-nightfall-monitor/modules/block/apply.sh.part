@@ -40,7 +40,7 @@ apply() {
 			logev "$m" "$nm" on "$why"
 			if [ "$rs" = quota ] && [ -x "$NOTIFY" ]; then
 				k=$(printf '%s' "$m" | tr -d ':')
-				"$NOTIFY" send "🚫 ${nm:-$m}: достиг суточного лимита, интернет отключён до конца суток." "{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть на сегодня\",\"callback_data\":\"ub:$k\"}]]}" >/dev/null 2>&1 &
+				"$NOTIFY" send "🚫 ${nm:-$m}: достиг суточного лимита, интернет отключён до конца суток." "{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть на сегодня\",\"callback_data\":\"ub:$k\"}]]}" 9>&- >/dev/null 2>&1 &
 			fi
 		done
 		while IFS='|' read -r m rs nm; do

@@ -51,23 +51,37 @@ test "$(wc -l < "$NF_BLOCKLOG")" -eq 2
 test ! -f "$NF_DIR/block.pending"
 echo 'Network failure, retry and already absent table passed'
 RESULT=ok
+check_writers() {
+    for pid in $writers; do
+        wait "$pid" || { echo "Writer $pid failed"; exit 1; }
+    done
+    writers=
+}
+check_row() {
+    if ! grep -Fq '"ok":true' "$1" || ! grep -Fq "$2" "$3"; then
+        echo "Missing expected row $2 in $3"
+        cat "$1" "$3" >&2
+        exit 1
+    fi
+}
+writers=
 for id in 10 11 12 13 14 15 16 17; do
     sh "$B" meta "02:00:00:00:00:$id" "Demo$id" phone "" > "$T/out$id" &
+    writers="$writers $!"
 done
-wait
+check_writers
 for id in 10 11 12 13 14 15 16 17; do
-    grep -q '"ok":true' "$T/out$id"
-    grep -q "^02:00:00:00:00:$id|Demo$id|phone|" "$NF_DEVICES"
+    check_row "$T/out$id" "02:00:00:00:00:$id|Demo$id|phone|" "$NF_DEVICES"
 done
 test "$(wc -l < "$NF_DEVICES")" -eq 8
 echo 'Eight concurrent updates retained'
 for name in one two three four; do
     sh "$B" gadd "$name" > "$T/group-$name" &
+    writers="$writers $!"
 done
-wait
+check_writers
 for name in one two three four; do
-    grep -q '"ok":true' "$T/group-$name"
-    grep -q "^$name|" "$NF_GROUPS"
+    check_row "$T/group-$name" "$name|" "$NF_GROUPS"
 done
 expect true meta "$mac" Demo phone one
 expect true gdel one
