@@ -444,7 +444,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
 				else {
 					const own = await self.textContent();
-					for (const w of ['Мониторинг Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
+					for (const w of ['Ресурсы Nightfall','Collector','DNS Observer','Telegram Bot','Telegram Notify','42']) if (!own.includes(w)) bad(vn + ': в мониторинге Nightfall нет ' + w);
 					const geom = await self.evaluate(el => ({ right: el.getBoundingClientRect().right, width: innerWidth, scroll: el.scrollWidth, client: el.clientWidth }));
 					if (geom.right > geom.width + 1 || geom.scroll > geom.client + 3) bad(vn + ': мониторинг Nightfall выходит за ширину экрана');
 					if (await self.evaluate(el => el.classList.contains('nfm-card'))) bad(vn + ': внешняя карточка мониторинга вернулась');
@@ -455,6 +455,9 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					if (await storage.evaluate(el => el.open)) bad(vn + ': подробности хранилища открыты по умолчанию');
 					await storage.locator('summary').click();
 					if (!(await storage.evaluate(el => el.open))) bad(vn + ': подробности хранилища не раскрываются');
+					if (await storage.locator('.nfm-self-disk').count() !== 2) bad(vn + ': отсутствуют плитки файловых систем');
+					const expanded = await storage.evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, right: el.getBoundingClientRect().right, width: innerWidth }));
+					if (expanded.scroll > expanded.client + 3 || expanded.right > expanded.width + 1) bad(vn + ': раскрытое хранилище выходит за ширину экрана');
 					await storage.locator('summary').click();
 					await summary.click();
 					if (await details.evaluate(el => el.open)) bad(vn + ': мониторинг Nightfall не сворачивается');

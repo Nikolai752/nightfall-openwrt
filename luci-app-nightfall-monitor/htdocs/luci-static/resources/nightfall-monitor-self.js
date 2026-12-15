@@ -63,29 +63,41 @@ return baseclass.extend({
 		const selfRows = E('tbody'), selfStorage = E('div', { class: 'nfm-self-storage-body' });
 		const selfArchive = E('b', {}, '–'), selfStorageState = E('div', { class: 'nfm-self-state muted' }, '–');
 		const selfDns = E('b', {}, '–'), selfStep = E('b', {}, '–'), selfTiming = E('b', {}, '–');
-		const selfNote = E('div', { class: 'nfm-note-s' }, selfText('RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер.', 'RSS is approximate: shared memory may be counted more than once. Short-lived processes may be missed by CPU sampling.'));
+		const samplingNote = selfText('RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер.', 'RSS is approximate: shared memory may be counted more than once. Short-lived processes may be missed by CPU sampling.');
+		const toggleLabel = (closed, opened) => E('span', { class: 'nfm-self-toggle' }, [
+			E('span', { class: 'nfm-self-label-closed' }, closed), E('span', { class: 'nfm-self-label-open' }, opened),
+			E('i', { class: 'nfm-self-chevron', 'aria-hidden': 'true' })
+		]);
+		const glyph = (path) => Charts.SVG('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, [
+			Charts.SVG('path', { d: path, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+		]);
 		const selfChart = chart({ right: true, height: 156, series: [
 			{ key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf1.format(v) + '%', gaps: true },
 			{ key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf1.format(v) + ' MiB', gaps: true }
 		], fmtLeft: v => nf1.format(v) + '%', fmtRight: v => nf1.format(v) + ' MiB' });
 		const storageDetails = E('details', { class: 'nfm-self-storage' }, [
-			E('summary', {}, selfText('Подробнее о хранилище', 'Storage details')), selfStorage, selfNote
+			E('summary', { class: 'nfm-self-storage-summary' }, [
+				glyph('M4 13h16M6 4h12l3 9v6H3v-6zM7 16h1M16 16h1'),
+				toggleLabel(selfText('Подробнее о хранилище', 'Storage details'), selfText('Скрыть подробности', 'Hide details'))
+			]), selfStorage
 		]);
 		const diagnostic = (label, val) => E('div', {}, [ E('small', {}, label), val ]);
 		const selfDetails = E('details', { class: 'nfm-self-details', open: '' }, [
 			E('summary', { class: 'nfm-self-summary' }, [
-				E('span', { class: 'nfm-self-heading' }, selfText('Мониторинг Nightfall', 'Nightfall monitoring')), selfHealth
+				E('span', { class: 'nfm-self-heading' }, [
+					glyph('M3 12h4l3-7 4 14 3-7h4'), selfText('Ресурсы Nightfall', 'Nightfall resources')
+				]), selfHealth, toggleLabel(selfText('Развернуть', 'Expand'), selfText('Свернуть', 'Collapse'))
 			]),
 			E('div', { class: 'nfm-grid nfm-g4 nfm-self-grid' }, [
 				metric(selfCPU, _('Процессор'), E('div', { class: 'nfm-v' }, selfText('Нагрузка Nightfall', 'Nightfall load')), E('div', { class: 'nfm-s' }, selfText('Доля всех ядер', 'Share of all cores'))),
-				metric(selfRAM, _('Память'), E('div', { class: 'nfm-v' }, selfRamValue), E('div', { class: 'nfm-s' }, 'RSS')),
+				metric(selfRAM, _('Память'), E('div', { class: 'nfm-v' }, selfRamValue), E('div', { class: 'nfm-s', title: samplingNote }, 'RSS')),
 				stat(selfText('Процессы Nightfall', 'Nightfall processes'), selfCount, selfActive),
 				stat(selfText('Хранилище истории', 'History storage'), selfArchive, selfStorageState)
 			]),
 			E('div', { class: 'nfm-grid nfm-self-content' }, [
 				card([ selfText('Собственная нагрузка', 'Nightfall resource usage'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-legend' }, [ legendDot('c-cpu', _('Процессор')), legendDot('c-mem', _('Память')) ]) ], selfChart.el),
 				card(selfText('Компоненты Nightfall', 'Nightfall components'), E('table', { class: 'nfm-table nfm-self-table' }, [
-					E('thead', {}, E('tr', {}, [ E('th', {}, selfText('Компонент', 'Component')), E('th', { class: 'r' }, 'CPU'), E('th', { class: 'r' }, 'RSS') ])), selfRows ]))
+					E('thead', {}, E('tr', {}, [ E('th', {}, selfText('Компонент', 'Component')), E('th', { class: 'r' }, 'CPU'), E('th', { class: 'r', title: samplingNote }, 'RSS') ])), selfRows ]))
 			]),
 			E('div', { class: 'nfm-card nfm-self-footer' }, [
 				E('div', { class: 'nfm-self-diagnostics' }, [
@@ -141,7 +153,7 @@ return baseclass.extend({
 					setState(selfHealth, 'ok', selfText('Компоненты в норме', 'Components OK'));
 				selfRows.replaceChildren(...components.map(([ k, name ]) => {
 					const g = x.groups[k], [kind, label] = status(k, g);
-					return E('tr', {}, [ E('td', {}, [ E('b', {}, name), E('div', { class: 'nfm-self-state ' + kind }, label) ]),
+					return E('tr', {}, [ E('td', {}, E('div', { class: 'nfm-self-component' }, [ E('b', {}, name), E('span', { class: 'nfm-self-state ' + kind }, label) ])),
 						E('td', { class: 'r' }, num(g.cpu)), E('td', { class: 'r' }, fmtMB(g.rss)) ]);
 				}));
 				const tm = meta.timing;
@@ -149,15 +161,26 @@ return baseclass.extend({
 				selfStep.textContent = meta.step > 0 ? nf0.format(meta.step) + ' s' : '–';
 				selfTiming.textContent = Array.isArray(tm) && tm[0] > 0 ? nf0.format(tm[1]) + ' s · rc=' + tm[2] : '–';
 				if (Array.isArray(tm) && tm[0] > 0) selfTiming.title = fmtTs(tm[0]); else selfTiming.removeAttribute('title');
-				const disk = (name, pair) => E('div', { class: 'nfm-host' }, [ E('span', {}, name), E('b', {}, Array.isArray(pair) ? fmtMB(pair[1]) + ' / ' + fmtMB(pair[0]) : '–') ]);
+				const disk = (name, pair) => {
+					const valid = Array.isArray(pair) && Number.isFinite(pair[0]) && Number.isFinite(pair[1]) && pair[0] > 0 && pair[1] >= 0;
+					const pct = valid ? Math.max(0, Math.min(100, 100 * pair[1] / pair[0])) : 0;
+					return E('div', { class: 'nfm-self-disk' }, [
+						E('div', { class: 'nfm-self-disk-head' }, [ E('b', {}, name), E('span', { class: 'nfm-s' }, valid ? num(pct) : '–') ]),
+						E('div', { class: 'nfm-self-disk-value' }, valid ? fmtMB(pair[1]) + ' / ' + fmtMB(pair[0]) : '–'),
+						E('div', { class: 'nfm-bar', 'aria-hidden': 'true' }, E('div', { class: 'nfm-bar-fill c-flash', style: 'width:' + pct + '%;background:var(--c)' }))
+					]);
+				};
 				const storageState = meta.persistState === 1 ? ['ok', selfText('Постоянная история активна', 'Persistent history active')] :
 					meta.persistState === 0 ? ['muted', selfText('Только временная история', 'Temporary history only')] :
 					meta.persistState === 2 ? ['warn', selfText('Постоянная история недоступна', 'Persistent history unavailable')] : ['muted', selfText('Нет данных', 'No data')];
 				selfArchive.textContent = meta.persistState === 1 && meta.persistKb != null ? fmtMB(meta.persistKb) : '–';
 				setState(selfStorageState, storageState[0], storageState[1]);
-				selfStorage.replaceChildren(disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist),
-					E('div', { class: 'nfm-note-s' }, Array.isArray(tm) && tm[0] > 0 ? selfText('Последний этап учёта', 'Last accounting phase') + ': ' + fmtTs(tm[0]) : '–'),
-					E('div', { class: 'nfm-note-s' }, meta.persistState === 1 && meta.persistLast > 0 ? selfText('Последнее сохранение: ', 'Last save: ') + fmtTs(meta.persistLast) : ''));
+				selfStorage.replaceChildren(
+					E('div', { class: 'nfm-self-disk-grid' }, [ disk('/tmp', x.tmp), disk(selfText('Настроенный накопитель', 'Configured filesystem'), meta.persist) ]),
+					E('div', { class: 'nfm-self-storage-meta' }, [
+						diagnostic(selfText('Последний этап учёта', 'Last accounting phase'), E('b', {}, Array.isArray(tm) && tm[0] > 0 ? fmtTs(tm[0]) : '–')),
+						diagnostic(selfText('Последнее сохранение', 'Last save'), E('b', {}, meta.persistState === 1 && meta.persistLast > 0 ? fmtTs(meta.persistLast) : '–'))
+					]));
 			}
 			if (selfDetails.open) {
 				const end = now, keep = m.times.map((t, i) => t >= end - WINDOW ? i : -1).filter(i => i >= 0);
