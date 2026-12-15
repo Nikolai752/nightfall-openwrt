@@ -10,6 +10,14 @@
 
 [**Download stable release**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**Installation**](#installation) · [**Documentation**](docs/README.md) · [**Changelog**](CHANGELOG.md) · [**Report an issue**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
 
+<p align="center">
+  <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Download Nightfall" src="https://img.shields.io/badge/Download%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="#screenshots"><img alt="Screenshots" src="https://img.shields.io/badge/Screenshots-475569?style=for-the-badge&logo=openwrt&logoColor=white"></a>
+  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Support the author — CloudTips" src="https://img.shields.io/badge/Support%20the%20author-b45309?style=for-the-badge&logo=buymeacoffee&logoColor=white"></a>
+</p>
+
+<p align="center">Nightfall is free and open source. If you find it useful, you can support my work through CloudTips or leave a star on GitHub.<br><a href="#support-the-project">Support the project</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Star on GitHub</a></p>
+
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Views](https://gitviews.com/repo/Nikolai752/nightfall-openwrt.svg?style=flat-square&label=views&label-color=%23555&color=%2310B981)](https://github.com/Nikolai752/nightfall-openwrt)
@@ -37,9 +45,13 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 [Device compatibility and test reports](docs/compatibility/README.md) · [Media kit and screenshots](docs/media/README.md) · [Contributing](CONTRIBUTING.md)
 
+**Quick navigation:** [Features](#features) · [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration) · [Compatibility](#requirements-and-compatibility) · [FAQ](FAQ.en.md)
+
 ## Screenshots
 
 > **Demo screenshots.** The three large images at the top and the phone on the left of the bottom row were taken on a demo page with made-up data (devices, traffic and numbers are not real) to show how the theme looks. "Resource Monitor", "Overview" and the two phones on the right are from a real router.
+
+### Themes and personalization
 
 ![Dark theme, "Aurora" background (demo screenshot)](docs/demo/desktop-dark.png)
 
@@ -48,9 +60,13 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 ![Built-in Nord theme and the personalisation menu (demo screenshot)](docs/demo/desktop-nord.png)
 
 
+### Resource Monitor and Overview
+
 ![Resource Monitor](docs/monitor.png)
 
 ![Overview](docs/overview.png)
+
+### On mobile
 
 <p align="center">
   <img src="docs/demo/mobile-dark.png" width="30%" alt="Phone, dark theme, Neon background (demo screenshot)">
@@ -188,6 +204,12 @@ If Nightfall is useful to you, consider leaving a ⭐ on GitHub to help other Op
 If you find the theme useful, you can buy the author a cup of tea. It is voluntary and changes nothing.
 
 [![Support via CloudTips](docs/donate.png)](https://pay.cloudtips.ru/p/7e7fa6da)
+
+**[Support the author · CloudTips](https://pay.cloudtips.ru/p/7e7fa6da)** · [Star on GitHub](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
+
+Support is entirely optional: all Nightfall features remain free.
+
+You can also help without donating: [report an issue](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose), [share hardware test results](docs/compatibility/README.md) or [contribute code and translations](CONTRIBUTING.md).
 
 ## Installation
 
