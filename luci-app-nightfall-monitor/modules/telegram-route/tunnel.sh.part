@@ -1,0 +1,52 @@
+apply_interface() {
+	DEV=$(printf '%s' "$OUTPUT" | sed 's/^iface://')
+	kind=$(iface_kind "$DEV") || { err "Интерфейс $DEV не распознан как VPN-туннель или point-to-point"; return 1; }
+	updev "$DEV" || { err "Интерфейс $DEV сейчас не активен"; return 1; }
+	MODE=iface; FAIL=0; MARK=; OWN=1
+	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	if read_state && [ "$S_MODE" = "$MODE" ] && [ "$S_UID" = "$UID_TG" ] &&
+	   [ "$S_OUTPUT" = "$OUTPUT" ] && [ "$S_DEVICE" = "$DEV" ] && [ "$S_FAIL" = 0 ] && guard_ready &&
+	   "$IP" -4 route show table "$S_TABLE" default 2>/dev/null | grep -Fq "dev $DEV"; then
+		unlock
+		printf '{"ok":true,"mode":"vpn","source":"interface","device":"%s","table":%s,"reused":true}\n' "$DEV" "$S_TABLE"
+		return 0
+	fi
+	remove_previous
+	find_table || { unlock; err "Нет свободной таблицы маршрутизации Telegram"; return 1; }
+	find_priority || { unlock; err "Нет свободного приоритета policy routing"; return 1; }
+	"$IP" -4 route replace default dev "$DEV" table "$TABLE" 2>/dev/null || { unlock; err "Не удалось создать IPv4-маршрут через $DEV"; return 1; }
+	"$IP" -6 route replace default dev "$DEV" table "$TABLE" 2>/dev/null || :
+	if ! "$IP" -4 rule add priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null ||
+	   ! "$IP" -4 rule add priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null ||
+	   ! "$IP" -6 rule add priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null ||
+	   ! "$IP" -6 rule add priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null; then
+		"$IP" -4 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
+		"$IP" -4 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
+		"$IP" -6 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
+		"$IP" -6 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
+		"$IP" -4 route flush table "$TABLE" 2>/dev/null || :
+		"$IP" -6 route flush table "$TABLE" 2>/dev/null || :
+		unlock; err "Ядро не поддерживает uidrange policy routing"; return 1
+	fi
+	if ! write_state || ! nft_install; then
+		"$IP" -4 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
+		"$IP" -4 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
+		"$IP" -6 rule del priority "$PREF" uidrange "$UID_TG-$UID_TG" lookup "$TABLE" 2>/dev/null || :
+		"$IP" -6 rule del priority "$((PREF + 1))" uidrange "$UID_TG-$UID_TG" unreachable 2>/dev/null || :
+		"$IP" -4 route flush table "$TABLE" 2>/dev/null || :
+		"$IP" -6 route flush table "$TABLE" 2>/dev/null || :
+		rm -f "$STATE" "$STATE.tmp"
+		if table_exists; then "$NFT" delete table inet nightfall_telegram >/dev/null 2>&1 || :; fi
+		unlock; err "Не удалось установить egress guard для VPN-интерфейса"; return 1
+	fi
+	lookup=$("$IP" -4 route get 149.154.167.220 uid "$UID_TG" 2>&1)
+	if ! printf '%s\n' "$lookup" | grep -Fq "table $TABLE" ||
+	   ! printf '%s\n' "$lookup" | grep -Fq "dev $DEV"; then
+		remove_previous; install_drop; unlock
+		err "Проверка маршрута VPN-интерфейса не прошла; Telegram заблокирован без обхода через WAN"
+		return 1
+	fi
+	unlock
+	printf '{"ok":true,"mode":"vpn","source":"interface","device":"%s","table":%s}\n' "$DEV" "$TABLE"
+}

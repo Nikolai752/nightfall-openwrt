@@ -184,7 +184,10 @@ const uiM = { addNotification() {}, showModal(t, c) { const d = document.createE
 const pollM = { fn: null, add(f) { this.fn = f; }, remove() {}, start() {}, stop() {} };
 window.__runMonitorTick = () => pollM.fn ? pollM.fn() : Promise.resolve();
 const netM = { getWifiNetworks: () => ok([]), getHostHints: () => ok({ getMACHints: () => [] }) };
-const modules = Object.values(MODULES).map(source => new Function('baseclass', source)({ extend: o => o }));
+const baseclass = { extend: o => o };
+const charts = new Function('baseclass', MODULES.Charts)(baseclass);
+const modules = Object.entries(MODULES).map(([name, source]) => name === 'Charts' ? charts :
+	new Function('baseclass', 'Charts', source)(baseclass, charts));
 window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevId', ...Object.keys(MODULES), SRC.replace(/^'require[^\\n]*\\n/gm, '')))(viewM, rpcM, fsM, pollM, uiM, netM, { identify: () => null }, ...modules);
 `;
 (async () => {

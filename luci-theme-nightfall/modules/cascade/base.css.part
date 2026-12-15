@@ -1,0 +1,1086 @@
+/*!
+ * LuCI Nightfall Theme - Windows 11 / Fluent style (based on LuCI Bootstrap Theme)
+ * Copyright 2012 Nut & Bolt
+ * By David Menting <david@nut-bolt.nl>
+ * Based on Bootstrap v1.4.0
+ *
+ * Copyright 2011 Twitter, Inc
+ * Licensed under the Apache License v2.0
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Designed and built with all the love in the world @twitter by @mdo and @fat.
+ */
+
+/* Variables
+ * --------- */
+
+:root {
+	--background-color-delta-l-sign: -1;
+	--background-color-h: 0;
+	--background-color-s: 0%;
+	--background-color-l: 100%;
+
+	--background-color-high-hsl:
+		var(--background-color-h),
+		var(--background-color-s),
+		var(--background-color-l);
+	--background-color-high: hsl(var(--background-color-high-hsl));
+
+	--background-color-medium-hsl:
+		var(--background-color-h),
+		var(--background-color-s),
+		calc(var(--background-color-l) + var(--background-color-delta-l-sign) * 2.35%);
+	--background-color-medium: hsl(var(--background-color-medium-hsl));
+
+	--background-color-low-hsl:
+		var(--background-color-h),
+		var(--background-color-s),
+		calc(var(--background-color-l) + var(--background-color-delta-l-sign) * 3.92%);
+	--background-color-low: hsl(var(--background-color-low-hsl));
+
+	--text-color-delta-l-sign: 1;
+	--text-color-h: 0;
+	--text-color-s: 0%;
+	--text-color-l: -9%;
+
+	--text-color-highest-hsl:
+		var(--text-color-h),
+		var(--text-color-s),
+		var(--text-color-l);
+	--text-color-highest: hsl(var(--text-color-highest-hsl));
+
+	--text-color-high-hsl:
+		var(--text-color-h),
+		var(--text-color-s),
+		calc(var(--text-color-l) + var(--text-color-delta-l-sign) * 25.1%);
+	--text-color-high: hsl(var(--text-color-high-hsl));
+
+	--text-color-medium-hsl:
+		var(--text-color-h),
+		var(--text-color-s),
+		calc(var(--text-color-l) + var(--text-color-delta-l-sign) * 50.2%);
+	--text-color-medium: hsl(var(--text-color-medium-hsl));
+
+	--text-color-low-hsl:
+		var(--text-color-h),
+		var(--text-color-s),
+		calc(var(--text-color-l) + var(--text-color-delta-l-sign) * 74.9%);
+	--text-color-low: hsl(var(--text-color-low-hsl));
+
+	--border-color-delta-l-sign: -1;
+	--border-color-h: var(--background-color-h);
+	--border-color-s: var(--background-color-s);
+	--border-color-l: var(--background-color-l);
+
+	--border-color-high-hsl:
+		var(--border-color-h),
+		var(--border-color-s),
+		calc(var(--border-color-l) + var(--border-color-delta-l-sign) * 20%);
+	--border-color-high: hsl(var(--border-color-high-hsl));
+
+	--border-color-medium-hsl:
+		var(--border-color-h),
+		var(--border-color-s),
+		calc(var(--border-color-l) + var(--border-color-delta-l-sign) * 13.33%);
+	--border-color-medium: hsl(var(--border-color-medium-hsl));
+
+	--border-color-low-hsl:
+		var(--border-color-h),
+		var(--border-color-s),
+		calc(var(--border-color-l) + var(--border-color-delta-l-sign) * 6.67%);
+	--border-color-low: hsl(var(--border-color-low-hsl));
+
+	--primary-color-high: #0067c0;
+	--primary-color-medium: #005a9e;
+	--primary-color-low: #004275;
+	--on-primary-color: #ffffff;
+
+	--error-color-high-rgb: 196, 43, 28;
+	--error-color-high: rgb(var(--error-color-high-rgb));
+	--error-color-medium: #b52619;
+	--error-color-low: #9e2015;
+	--on-error-color: var(--background-color-high);
+
+	--success-color-high-rgb: 15, 123, 15;
+	--success-color-high: rgb(var(--success-color-high-rgb));
+	--success-color-medium: #0c6a0c;
+	--success-color-low: #095809;
+	--on-success-color: var(--background-color-high);
+
+	--warn-color-high: #efbd0b;
+	--warn-color-medium: #f0c629;
+	--warn-color-low: #f2d24f;
+	--on-warn-color: var(--text-color-highest);
+
+	--disabled-opacity: .7;
+
+	color-scheme: light;
+
+	--font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+	--font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+	/* Windows 11 / Fluent design tokens */
+	--nf-bg: #f3f3f3;
+	--nf-bg-glow: #d6e6f8;
+	--nf-bg-glow2: #e7def5;
+	--nf-card: #fcfcfc;
+	--nf-card-alt: #f3f3f3;
+	--nf-flyout: #fbfbfb;
+	--nf-ctrl: #fdfdfd;
+	--nf-ctrl-hover: #f6f6f6;
+	--nf-ctrl-active: #f0f0f0;
+	--nf-input-bg: #fdfdfd;
+	--nf-input-line: rgba(0, 0, 0, .46);
+	--nf-stroke: rgba(0, 0, 0, .075);
+	--nf-stroke-strong: rgba(0, 0, 0, .16);
+	--nf-hover: rgba(0, 0, 0, .045);
+	--nf-text: #1a1a1a;
+	--nf-text-dim: #5f5f5f;
+	--nf-accent: #0067c0;
+	--nf-accent-hover: #1975c5;
+	--nf-accent-press: #3183ca;
+	--nf-on-accent: #ffffff;
+	--nf-header-bg: rgba(243, 243, 243, .78);
+	--nf-info-bg: #f6f6f6;
+	--nf-warn-bg: #fff4ce;
+	--nf-warn-fg: #9d5d00;
+	--nf-error-bg: #fde7e9;
+	--nf-ok-bg: #dff6dd;
+	--nf-shadow-card: 0 1px 2px rgba(0, 0, 0, .04);
+	--nf-shadow-flyout: 0 8px 16px rgba(0, 0, 0, .14), 0 0 2px rgba(0, 0, 0, .12);
+	--nf-shadow-dialog: 0 32px 64px rgba(0, 0, 0, .28), 0 0 8px rgba(0, 0, 0, .16);
+	--nf-radius: 8px;
+	--nf-radius-sm: 4px;
+}
+
+:root[data-darkmode="true"] {
+	--background-color-delta-l-sign: 1;
+	--background-color-h: 0;
+	--background-color-s: 0%;
+	--background-color-l: 12.5%;
+	--text-color-delta-l-sign: -1;
+	--text-color-h: 0;
+	--text-color-s: 0%;
+	--text-color-l: 115%;
+	--border-color-delta-l-sign: 1;
+
+	--primary-color-high: #60cdff;
+	--primary-color-medium: #4cb8e8;
+	--primary-color-low: #3aa0cf;
+	--on-primary-color: #000000;
+
+	--error-color-high-rgb: 255, 153, 164;
+	--error-color-medium: #e8838f;
+	--error-color-low: #d46f7b;
+	--on-error-color: #000000;
+
+	--success-color-high-rgb: 108, 203, 95;
+	--success-color-medium: #5db852;
+	--success-color-low: #4fa346;
+	--on-success-color: #000000;
+
+	--warn-color-high: #fce100;
+	--warn-color-medium: #e6cd00;
+	--warn-color-low: #cfb900;
+	--on-warn-color: #000000;
+
+	--disabled-opacity: .4;
+
+	color-scheme: dark;
+
+
+	--nf-bg: #202020;
+	--nf-bg-glow: #14304f;
+	--nf-bg-glow2: #2a1b45;
+	--nf-card: #2b2b2b;
+	--nf-card-alt: #333333;
+	--nf-flyout: #2c2c2c;
+	--nf-ctrl: rgba(255, 255, 255, .06);
+	--nf-ctrl-hover: rgba(255, 255, 255, .085);
+	--nf-ctrl-active: rgba(255, 255, 255, .04);
+	--nf-input-bg: rgba(255, 255, 255, .06);
+	--nf-input-line: rgba(255, 255, 255, .54);
+	--nf-stroke: rgba(255, 255, 255, .09);
+	--nf-stroke-strong: rgba(255, 255, 255, .17);
+	--nf-hover: rgba(255, 255, 255, .06);
+	--nf-text: #ffffff;
+	--nf-text-dim: #c5c5c5;
+	--nf-accent: #60cdff;
+	--nf-accent-hover: #6bd3ff;
+	--nf-accent-press: #4cb8e8;
+	--nf-on-accent: #000000;
+	--nf-header-bg: rgba(32, 32, 32, .78);
+	--nf-info-bg: #393939;
+	--nf-warn-bg: #433519;
+	--nf-warn-fg: #fce100;
+	--nf-error-bg: #442726;
+	--nf-ok-bg: #393d1b;
+	--nf-shadow-card: none;
+	--nf-shadow-flyout: 0 8px 16px rgba(0, 0, 0, .38), 0 0 2px rgba(0, 0, 0, .5);
+	--nf-shadow-dialog: 0 32px 64px rgba(0, 0, 0, .55), 0 0 8px rgba(0, 0, 0, .4);
+}
+
+/* Reset.less
+ * Props to Eric Meyer (meyerweb.com) for his CSS reset file. We're using an adapted version here	that cuts out some of the reset HTML elements we will never need here (i.e., dfn, samp, etc).
+ * ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
+
+* {
+	scroll-margin-top: 40px;
+}
+
+*, *::before, *::after {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	box-sizing: border-box;
+}
+
+abbr[title], acronym[title] {
+	border-bottom: 1px dotted;
+	font-weight: inherit;
+	cursor: help;
+}
+
+table {
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+
+ol, ul {
+	list-style: none;
+}
+
+html {
+	font-size: 100%;
+	height: 100%;
+}
+
+a:focus {
+	outline: thin dotted;
+}
+
+a:hover, a:active {
+	outline: 0;
+}
+
+sub, sup {
+	font-size: 75%;
+	line-height: 0;
+	position: relative;
+	vertical-align: baseline;
+}
+
+sup {
+	top: -0.5em;
+}
+
+sub {
+	bottom: -0.25em;
+}
+
+img {
+	-ms-interpolation-mode: bicubic;
+}
+
+button,
+input,
+select,
+option,
+textarea {
+	font-size: 100%;
+	margin: 0;
+	box-sizing: border-box;
+	vertical-align: baseline;
+	line-height: 2em;
+}
+
+button,
+input[type="button"],
+input[type="reset"],
+input[type="submit"] {
+	cursor: pointer;
+	-webkit-appearance: button;
+	word-break: break-all;
+}
+
+button[disabled],
+input[type="button"][disabled],
+input[type="reset"][disabled],
+input[type="submit"][disabled] {
+	opacity: var(--disabled-opacity);
+}
+
+input[type="search"] {
+	-webkit-appearance: textfield;
+	box-sizing: content-box;
+}
+
+input[type="search"]::-webkit-search-decoration {
+	-webkit-appearance: none;
+}
+
+textarea {
+	overflow: auto;
+	vertical-align: top;
+	font-family: monospace;
+}
+
+.control-group {
+	display: inline-flex;
+	gap: .2em;
+}
+
+.control-group > input + :not(input):not(select),
+.control-group > select + :not(input):not(select) {
+	margin-left: calc(-.2em + -2px);
+	border-radius: 0 3px 3px 0;
+	padding: 0 6px;
+}
+
+/*
+ * Scaffolding
+ * Basic and global styles for generating a grid system, structural layout, and page templates
+ * ------------------------------------------------------------------------------------------- */
+body {
+	background-color: var(--background-color-high);
+	font-family: var(--font-sans);
+	font-size: calc(13px * var(--nf-fsz, 1));
+	font-weight: normal;
+	line-height: calc(18px * var(--nf-fsz, 1));
+	color: var(--text-color-high);
+	padding: 5px;
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	overflow-y: scroll;
+}
+
+.container {
+	width: 100%;
+	max-width: 1180px;
+	margin-left: auto;
+	margin-right: auto;
+	zoom: 1;
+}
+
+a {
+	color: var(--primary-color-high);
+	text-decoration: none;
+	line-height: inherit;
+	font-weight: inherit;
+}
+
+a:hover {
+	color: var(--primary-color-low);
+	text-decoration: underline;
+}
+
+.pull-right {
+	float: right;
+}
+
+.pull-left {
+	float: left;
+}
+
+.nowrap:not(span) {
+/*	Sometimes you need to wrap: badges on narrow screens look weird 
+	and nowrap defeats other width constraints, so exclude span */
+	white-space: nowrap;
+}
+
+/* Typography.less
+ * Headings, body text, lists, code, and more for a versatile and durable typography system
+ * ---------------------------------------------------------------------------------------- */
+p,
+.cbi-map-descr,
+.cbi-section-descr,
+.table .tr.cbi-section-table-descr .th {
+	font-size: calc(13px * var(--nf-fsz, 1));
+	font-weight: normal;
+	line-height: calc(18px * var(--nf-fsz, 1));
+	margin-bottom: 9px;
+}
+
+p small {
+	font-size: calc(11px * var(--nf-fsz, 1));
+	color: var(--text-color-low);
+}
+
+h1,
+h2,
+h3, legend,
+h4,
+h5,
+h6 {
+	font-weight: bold;
+	color: var(--text-color-high);
+}
+
+h1 small,
+h2 small,
+h3 small,
+h4 small,
+h5 small,
+h6 small {
+	color: var(--text-color-low);
+}
+
+h1 {
+	margin-bottom: 18px;
+	font-size: calc(30px * var(--nf-fsz, 1));
+	line-height: calc(36px * var(--nf-fsz, 1));
+}
+
+h1 small {
+	font-size: calc(18px * var(--nf-fsz, 1));
+}
+
+h2 {
+	font-size: calc(24px * var(--nf-fsz, 1));
+	line-height: calc(36px * var(--nf-fsz, 1));
+}
+
+h2 small {
+	font-size: calc(14px * var(--nf-fsz, 1));
+}
+
+h3, legend,
+h4,
+h5,
+h6 {
+	line-height: calc(36px * var(--nf-fsz, 1));
+}
+
+h3, legend {
+	font-size: calc(18px * var(--nf-fsz, 1));
+}
+
+h3 small {
+	font-size: calc(14px * var(--nf-fsz, 1));
+}
+
+h4 {
+	font-size: calc(16px * var(--nf-fsz, 1));
+}
+
+h4 small {
+	font-size: calc(12px * var(--nf-fsz, 1));
+}
+
+h5 {
+	font-size: calc(14px * var(--nf-fsz, 1));
+}
+
+h6 {
+	font-size: calc(13px * var(--nf-fsz, 1));
+	color: var(--text-color-low);
+	text-transform: uppercase;
+}
+
+ul, ol {
+	margin: 0 0 18px 25px;
+}
+
+ul ul,
+ul ol,
+ol ol,
+ol ul {
+	margin-bottom: 0;
+}
+
+ul {
+	list-style: disc;
+}
+
+ol {
+	list-style: decimal;
+}
+
+li {
+	line-height: calc(18px * var(--nf-fsz, 1));
+	color: var(--text-color-medium);
+}
+
+ul.unstyled {
+	list-style: none;
+	margin-left: 0;
+}
+
+dl {
+	margin-bottom: 18px;
+}
+
+dl dt, dl dd {
+	line-height: calc(18px * var(--nf-fsz, 1));
+}
+
+dl dt {
+	font-weight: bold;
+}
+
+dl dd {
+	margin-left: 9px;
+}
+
+hr {
+	margin: 20px 0 19px;
+	border: 0;
+	border-bottom: 1px solid var(--border-color-low);
+}
+
+strong {
+	font-style: inherit;
+	font-weight: bold;
+}
+
+em {
+	font-style: italic;
+	font-weight: inherit;
+	line-height: inherit;
+}
+
+small { font-size: 0.9em }
+
+address {
+	display: block;
+	line-height: calc(18px * var(--nf-fsz, 1));
+	margin-bottom: 18px;
+}
+
+code, pre {
+	padding: 0 3px 2px;
+	font-family: var(--font-mono);
+	font-size: calc(12px * var(--nf-fsz, 1));
+	border-radius: 3px;
+}
+
+code {
+	background-color: var(--border-color-low);
+	color: var(--text-color-high);
+	padding: 1px 3px;
+}
+
+pre {
+	--border-color-h: var(--background-color-h);
+	--border-color-s: var(--background-color-s);
+	--border-color-delta-l: 100%;
+	--border-color-l: calc(var(--background-color-l) + var(--background-color-delta-l-sign) * var(--border-color-delta-l));
+	--border-color-a: 0.15;
+	--border-color: hsla(var(--border-color-hsl), var(--border-color-a));
+
+	background-color: var(--background-color-low);
+	display: block;
+	padding: 8.5px;
+	margin: 0 0 18px;
+	line-height: calc(18px * var(--nf-fsz, 1));
+	font-size: calc(12px * var(--nf-fsz, 1));
+	border: 1px solid var(--border-color);
+	border-radius: 3px;
+	white-space: pre;
+	white-space: pre-wrap;
+	word-wrap: break-word;
+}
+
+/* Forms.less
+ * Base styles for various input types, form layouts, and states
+ * ------------------------------------------------------------- */
+fieldset {
+	margin-bottom: 9px;
+	padding-top: 9px;
+}
+
+fieldset legend {
+	display: block;
+	font-size: calc(19.5px * var(--nf-fsz, 1));
+	line-height: 1;
+	color: var(--text-color-high);
+	padding-top: 20px;
+}
+
+label,
+input,
+button,
+select {
+	font-family: var(--font-sans);
+	font-size: calc(13px * var(--nf-fsz, 1));
+	font-weight: normal;
+	line-height: normal;
+}
+
+.cbi-value {
+	display: flex;
+	flex-wrap: wrap;
+	margin-bottom: 18px;
+	align-items: baseline;
+}
+
+.cbi-value-field {
+	margin-left: 20px;
+	flex: 1;
+}
+
+.cbi-value label.cbi-value-title {
+	padding-top: 6px;
+	font-size: calc(13px * var(--nf-fsz, 1));
+	line-height: calc(18px * var(--nf-fsz, 1));
+	flex: 0 0 180px;
+	text-align: right;
+	color: var(--text-color-high);
+}
+
+.cbi-value > .cbi-section,
+.cbi-value > .cbi-tblsection {
+	width: 100%;
+}
+
+label > input[type="checkbox"],
+label > input[type="radio"] {
+	vertical-align: text-top;
+	margin: 0;
+}
+
+label[for] {
+	cursor: pointer;
+}
+
+input,
+textarea,
+select,
+.cbi-select,
+.cbi-dropdown:not(.btn):not(.cbi-button) {
+	display: inline-block;
+	width: 210px;
+	padding: 4px;
+	background: var(--background-color-high);
+	color: var(--text-color-high);
+	font-size: calc(13px * var(--nf-fsz, 1));
+	line-height: calc(18px * var(--nf-fsz, 1));
+	border: 1px solid var(--border-color-high);
+	border-radius: 3px;
+}
+
+@media screen and (min-width: 768px) {
+	#localtime {
+		width: 300px;
+	}
+}
+
+input,
+select,
+.cbi-select,
+.cbi-dropdown:not(.btn):not(.cbi-button) {
+	height: 30px;
+}
+
+.cbi-dropdown:not(.btn):not(.cbi-button),
+.cbi-dynlist {
+	min-width: 210px;
+	max-width: 400px;
+	width: auto;
+}
+
+.cbi-dynlist {
+	height: auto;
+	min-height: 30px;
+	display: inline-flex;
+	flex-direction: column;
+}
+
+.cbi-dynlist > .item {
+	margin-bottom: 4px;
+	box-shadow: 0 0 2px var(--border-color-high);
+	background: var(--background-color-high);
+	padding: 6px 2em 6px 4px;
+	border: 1px solid var(--border-color-high);
+	border-radius: 3px;
+	color: var(--text-color-high);
+	position: relative;
+	pointer-events: auto; /* needed for drag-and-drop in UIDynamicList */
+	overflow: hidden;
+	word-break: break-all;
+	cursor: move; /* drag-and-drop */
+	user-select: text; /* text selection in drag-and-drop */
+}
+
+.cbi-dynlist > .item::after {
+	content: "×";
+	position: absolute;
+	display: inline-flex;
+	align-items: center;
+	top: -1px;
+	right: -1px;
+	bottom: -1px;
+	padding: 0 6px;
+	border: 1px solid var(--border-color-high);
+	border-radius: 0 3px 3px 0;
+	font-weight: bold;
+	color: #c44;
+	pointer-events: auto;
+}
+
+/* indication line for drag-and-drop in UIDynamicList*/
+.cbi-dynlist > .item.drag-over { 
+	border-top: 1px solid var(--text-color-highest);
+}
+
+/* Make item being dragged in UIDynamicList partially transparent*/
+.cbi-dynlist > .item.dragging {
+	opacity: 0.5;
+}
+
+/* prevent pointer changing when over the span element in UIDynamicList */
+.cbi-dynlist > .item > span {
+	pointer-events: none;
+}
+
+.cbi-dynlist > .add-item {
+	display: flex;
+}
+
+/* indication line for drag-and-drop in UIDynamicList*/
+.cbi-dynlist > .add-item > .cbi-input-text.drag-over {
+	border-top: 1px solid var(--text-color-highest);
+}
+
+/* indication line for drag-and-drop in UIDynamicList*/
+.cbi-dynlist > .add-item > .cbi-button-add.drag-over {
+	border-top: 1px solid var(--text-color-highest);
+}
+
+.cbi-dynlist > .add-item > input,
+.cbi-dynlist > .add-item > button {
+	flex: 1 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cbi-value-field > .cbi-checkbox,
+.cbi-value-field > div > .cbi-radio {
+	height: 30px;
+	display: inline-flex;
+	align-items: center;
+}
+
+.cbi-radio {
+	cursor: pointer;
+	gap: .125em;
+}
+
+.cbi-select {
+	padding: 0;
+	position: relative;
+	background: linear-gradient(var(--background-color-high), var(--border-color-low));
+}
+
+.cbi-select select,
+.cbi-select select:focus {
+	-webkit-appearance: none;
+	appearance: none;
+	outline: none;
+	border: none;
+	background: transparent;
+	height: 100%;
+	width: 100%;
+	padding: 0 .3em;
+	cursor: pointer;
+	margin-right: .6em;
+}
+
+.cbi-select::before {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	content: "▾";
+	padding: 0 .3em;
+	background: linear-gradient(var(--background-color-high), var(--border-color-low));
+	pointer-events: none;
+	border-radius: 3px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.cbi-select select option {
+	background: var(--background-color-low);
+	color: var(--text-color-high);
+}
+
+.cbi-select select option:hover {
+	background: var(--primary-color-low);
+	color: var(--on-primary-color);
+}
+
+.cbi-select select option:checked {
+	background: var(--primary-color-medium);
+	color: var(--on-primary-color);
+}
+
+input[type=file] {
+	padding: initial;
+	border: initial;
+	line-height: initial;
+	box-shadow: none;
+	width: auto !important;
+}
+
+input[type=button], input[type=reset], input[type=submit] {
+	width: auto;
+	height: auto;
+}
+
+select[multiple] {
+	height: inherit;
+	background-color: #fff;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+	--bd-color: var(--border-color-high);
+	--fg-color: var(--text-color-high);
+
+	appearance: none;
+	-webkit-appearance: none;
+	width: 14px;
+	height: 14px;
+	color: var(--fg-color);
+	position: relative;
+	display: inline-block;
+	cursor: pointer;
+	background: none;
+	border: none;
+}
+
+input[type="checkbox"]::before,
+input[type="checkbox"]::after,
+input[type="radio"]::before,
+input[type="radio"]::after {
+	position: absolute;
+	content: "";
+}
+
+input[type="checkbox"]::before,
+input[type="radio"]::before {
+	top: 0;
+	left: 0;
+	width: 14px;
+	height: 14px;
+	background: linear-gradient(var(--background-color-high), var(--background-color-low));
+	border: 1px solid var(--bd-color);
+	border-radius: 2px;
+}
+
+input[type="radio"],
+input[type="radio"]::before {
+	border-radius: 50%;
+}
+
+input[type="checkbox"]::after,
+input[type="radio"]::after {
+	top: 2px;
+	left: 2px;
+	width: 10px;
+	height: 10px;
+}
+
+input[type="checkbox"]:checked::after,
+input[type="radio"]:checked::after {
+	--checkmark-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='m2.5 7.4 7.5 7.5-2.5 2.4L0 10Zm15-5L20 4.9 7.5 17.3 5 15Z'/></svg>");
+	-webkit-mask: var(--checkmark-icon) center/cover no-repeat;
+	mask: var(--checkmark-icon) center/cover no-repeat;
+	background: var(--fg-color);
+}
+
+input[type="radio"]:checked:after {
+	--checkmark-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='7'/></svg>");
+}
+
+input[type="checkbox"].cbi-input-invalid,
+input[type="radio"].cbi-input-invalid {
+	--bd-color: var(--error-color-medium);
+	--fg-color: var(--error-color-high);
+}
+
+.td > input[type=text],
+.td > input[type=password],
+.td > select,
+.td > .cbi-dropdown:not(.btn):not(.cbi-button),
+.cbi-dynlist > .add-item > .cbi-dropdown {
+	width: 100%;
+}
+
+::placeholder {
+	color: var(--text-color-medium);
+}
+
+.item::after,
+.btn,
+.cbi-button,
+.cbi-select,
+.cbi-dropdown,
+.cbi-dynlist > .item,
+input[type="checkbox"]::before,
+input[type="radio"]::before,
+input, button, textarea, select {
+	transition: border linear 0.2s, box-shadow linear 0.2s;
+	box-shadow: inset 0 1px 3px hsla(var(--border-color-low-hsl), .01);
+}
+
+.item:hover::after,
+.btn:hover, .btn:focus,
+.cbi-button:hover, .cbi-button:focus,
+.cbi-select.focus,
+.cbi-dropdown:focus, .cbi-dropdown[open],
+.cbi-dynlist > .item:focus,
+input[type="checkbox"]:focus::before,
+input[type="radio"]:focus::before,
+input:focus, button:hover, textarea:focus, select:focus {
+	--focus-color-rgb: 82, 168, 236;
+
+	outline: 0;
+	border-color: rgba(var(--focus-color-rgb), 0.8) !important;
+	box-shadow: inset 0 1px 3px hsla(var(--border-color-low-hsl), .01), 0 0 8px rgba(var(--focus-color-rgb), 0.6);
+	text-decoration: none;
+}
+
+.cbi-input-invalid:focus,
+.cbi-select.cbi-input-invalid,
+input[type="checkbox"].cbi-input-invalid:focus::before,
+input[type="radio"].cbi-input-invalid:focus::before {
+	--focus-color-rgb: var(--error-color-high-rgb);
+}
+
+input[disabled],
+button[disabled],
+select[disabled],
+textarea[disabled],
+.cbi-select[disabled]::before,
+.cbi-dropdown[disabled]:not(.btn):not(.cbi-button),
+input[type="checkbox"][disabled]::before,
+input[type="checkbox"][disabled]::after,
+input[type="radio"][disabled]::before,
+input[type="radio"][disabled]::after {
+	opacity: var(--disabled-opacity);
+	pointer-events: none;
+	cursor: default;
+}
+
+input[readonly],
+select[readonly],
+textarea[readonly] {
+	border-color: hsla(var(--border-color-high-hsl), var(--disabled-opacity));
+	pointer-events: auto;
+	cursor: auto;
+}
+
+.cbi-optionals,
+.cbi-section-create {
+	padding: 0 0 10px 10px;
+}
+
+.cbi-section-create {
+	margin: -3px;
+	display: inline-flex;
+	align-items: center;
+}
+
+.cbi-section-create > * {
+	margin: 3px;
+	flex: 1 1 auto;
+}
+
+.cbi-section-create > * > input {
+	width: 100%;
+}
+
+.actions,
+.cbi-page-actions {
+	background: var(--background-color-low);
+	margin-bottom: 18px;
+	padding: 17px 20px 18px 17px;
+	border-top: 1px solid var(--border-color-medium);
+	border-radius: 0 0 3px 3px;
+	text-align: right;
+}
+
+.actions .secondary-action,
+.cbi-page-actions .secondary-action{
+	float: right;
+}
+
+.actions .secondary-action a,
+.cbi-page-actions .secondary-action a {
+	line-height: calc(30px * var(--nf-fsz, 1));
+}
+
+.actions .secondary-action a:hover,
+.cbi-page-actions .secondary-action a:hover {
+	text-decoration: underline;
+}
+
+.cbi-page-actions > form {
+	display: inline;
+	margin: 0;
+}
+
+/*
+ * Tables.less
+ * Tables for, you guessed it, tabular data
+ * ---------------------------------------- */
+.tr { display: table-row; }
+.table[width="33%"], .th[width="33%"], .td[width="33%"] { width: 33%; }
+.table[width="100%"], .th[width="100%"], .td[width="100%"] { width: 100%; }
+
+.table {
+	display: table;
+	width: 100%;
+	margin-bottom: 18px;
+	padding: 0;
+	font-size: calc(13px * var(--nf-fsz, 1));
+	border-collapse: collapse;
+	position: relative;
+}
+
+.table .th, .table .td {
+	display: table-cell;
+	vertical-align: middle; /* Fixme */
+	padding: 10px 10px 9px;
+	line-height: calc(18px * var(--nf-fsz, 1));
+	text-align: left;
+}
+
+.table .tr:first-child .th {
+	padding-top: 9px;
+	font-weight: bold;
+	vertical-align: top;
+}
+
+.table .td, .table .th {
+	border-top: 1px solid var(--border-color-medium);
+}
+
+.tr.placeholder {
+	height: calc(3em + 20px);
+}
+
+.tr.placeholder > .td {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	text-align: center;
+	line-height: 3em;
+}
+
+.tr.drag-over-above,
+.tr.drag-over-below {
+	border: 2px solid #0069d6;
+	border-width: 2px 0 0 0;
+}
+
+.tr.drag-over-below {
+	border-width: 0 0 2px 0;
+}
+

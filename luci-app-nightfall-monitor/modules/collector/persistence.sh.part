@@ -1,0 +1,280 @@
+# Возвращает устройство и самую длинную точку монтирования, содержащую путь.
+# NF_MOUNTS позволяет тестировать поведение без изменения настоящей таблицы монтирования.
+persist_mount_info() {
+	local p
+	p=$1
+	[ -n "$p" ] || return 1
+	awk -v p="$p" '
+		function unescape(s) {
+			gsub(/\\040/, " ", s); gsub(/\\011/, "\t", s)
+			gsub(/\\012/, "\n", s); gsub(/\\134/, "\\", s)
+			return s
+		}
+		BEGIN { while (length(p) > 1 && substr(p, length(p), 1) == "/") p = substr(p, 1, length(p) - 1) }
+		{
+			dev = $1; mp = unescape($2)
+			match_path = (mp == "/" ? substr(p, 1, 1) == "/" : (p == mp || index(p, mp "/") == 1))
+			if (match_path && length(mp) > best) { best = length(mp); bestdev = dev; bestmp = mp }
+		}
+		END { if (best) print bestdev "|" bestmp }
+	' "${NF_MOUNTS:-/proc/mounts}" 2>/dev/null
+}
+
+on_flash() {    # 0 = встроенное/неподтверждённое хранилище (запись запрещена), 1 = внешний mount
+	local mi fd mp
+	mi=$(persist_mount_info "$1")
+	[ -n "$mi" ] || return 0
+	fd=${mi%%|*}; mp=${mi#*|}
+	# Корневую файловую систему и ROM не используем. Запись в overlay разрешена
+	# только при явном PERSIST_ANY=1: пользователь принимает износ флеш-памяти.
+	case "$mp" in /|/rom|/rom/*) return 0 ;; esac
+	case "$mp" in /overlay|/overlay/*) [ "$PERSIST_ANY" = 1 ] && return 1; return 0 ;; esac
+	[ "$PERSIST_ANY" = 1 ] && return 1
+	# Только явно распознанные внешние блочные устройства. Неизвестные источники запрещаем по умолчанию.
+	case "$fd" in /dev/mmcblk*|/dev/sd[a-z]*|/dev/nvme*|/dev/vd[a-z]*|/dev/loop*) return 1 ;; esac
+	return 0
+}
+
+persist_overlay_space_ok() {
+	local mp dfbin free
+	mp=$1; dfbin=${NF_DF:-df}
+	free=$("$dfbin" -Pk "$mp" 2>/dev/null | awk 'NR == 2 { print $4 }')
+	case "$free" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$free" -ge "${NF_PERSIST_MIN_FREE_KB:-2048}" ]
+}
+
+PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
+procmem_point() {   # раз в 15 минут: память (RSS, КБ) десяти самых «толстых» программ; по ней монитор ищет утечки
+	[ "$LITE" = 1 ] && return 0
+	cat "${NF_PROCDIR:-/proc}"/[0-9]*/status 2>/dev/null | awk '
+		/^Name:/ { n = $2 } /^VmRSS:/ { if (n != "") { m[n] += $2; n = "" } }
+		END { for (k in m) if (m[k] >= 1024) print m[k], k }' | sort -rn | head -n 10 | awk -v t="$(date +%s)" '{ printf "%s%s:%s", (n++ ? " " : t " "), $2, $1 } END { if (n) print "" }' >> "$DIR/procmem.log"
+}
+extip_point() {   # адрес роутера на WAN: пишем только когда он сменился
+	ip=$(ifstatus wan 2>/dev/null | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)
+	[ -n "$ip" ] || return 0
+	[ "$(tail -n 1 "$DIR/extip.log" 2>/dev/null | awk '{ print $2 }')" = "$ip" ] && return 0
+	echo "$(date +%s) $ip" >> "$DIR/extip.log"
+}
+persist_warn() {
+	if [ "${persist_error_notified:-0}" != 1 ]; then event warn "$1"; fi
+	persist_ok=0; persist_error=$2; persist_error_notified=1
+}
+
+persist() {
+	local mi mp rel rc
+	[ -n "$PERSIST_DIR" ] || return 0
+	mi=$(persist_mount_info "$PERSIST_DIR")
+	if [ -z "$mi" ] || on_flash "$PERSIST_DIR"; then
+		case "$PERSIST_DIR" in
+			/overlay|/overlay/*) persist_warn "Сохранение во внутреннюю флеш-память запрещено. Включите «Разрешить запись во внутреннюю флеш-память» и учитывайте износ и свободное место" 0 ;;
+			*) persist_warn "Постоянная история недоступна: $PERSIST_DIR не находится на подключённом накопителе с разрешённым типом хранения. Сбор данных продолжается в RAM" 0 ;;
+		esac
+		return 1
+	fi
+	mp=${mi#*|}; rel=${PERSIST_DIR#"$mp"}; rel=${rel#/}
+	case "$mp" in
+		/overlay|/overlay/*)
+			if ! persist_overlay_space_ok "$mp"; then
+				persist_warn "Недостаточно свободного места во внутренней флеш-памяти (нужно не менее ${NF_PERSIST_MIN_FREE_KB:-2048} КБ). История продолжает собираться в RAM" 0
+				return 1
+			fi ;;
+	esac
+	case "/$rel/" in */../*) persist_warn "Некорректный путь постоянной истории: $PERSIST_DIR" 1; return 1 ;; esac
+
+	# При первом подключении или после возврата USB объединяем временную RAM-историю с архивной.
+	if [ "${persist_need_restore:-0}" = 1 ]; then
+		restore || :
+		[ "${persist_need_restore:-0}" = 0 ] || { persist_warn "Не удалось восстановить историю; архив оставлен без изменений" 1; return 1; }
+	fi
+
+	# Переход внутрь mount удерживает файловую систему на время записи: штатное отключение не
+	# сможет незаметно переключить путь в нижележащий overlay.
+	(
+		cd "$mp" 2>/dev/null || exit 3
+		on_flash "$PWD" && exit 2
+		if [ -n "$rel" ]; then
+			mkdir -p "$rel" 2>/dev/null || exit 3
+			cd "$rel" 2>/dev/null || exit 3
+		fi
+		on_flash "$PWD" && exit 2
+		# Проверяем реальную возможность записи, но только после входа в подтверждённый mount.
+		probe=".nightfall-write-test.$$"
+		(umask 077; : > "$probe") 2>/dev/null || exit 3
+		rm -f "$probe" 2>/dev/null || exit 3
+		for f in $PFILES; do
+			[ -f "$DIR/$f" ] || continue
+			cmp -s "$DIR/$f" "$f" 2>/dev/null && continue
+			if ! cp "$DIR/$f" "$f.tmp.$$" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
+			if on_flash "$PWD"; then rm -f "$f.tmp.$$"; exit 2; fi
+			if ! mv "$f.tmp.$$" "$f" 2>/dev/null; then rm -f "$f.tmp.$$"; exit 3; fi
+		done
+	)
+	rc=$?
+	if [ "$rc" = 2 ]; then
+		persist_warn "Внешний накопитель $PERSIST_DIR отключён; запись на внутреннюю память запрещена. Сбор данных продолжается в RAM" 0
+		return 1
+	elif [ "$rc" != 0 ]; then
+		persist_warn "Не удалось сохранить постоянную историю в $PERSIST_DIR; проверьте накопитель и файловую систему" 1
+		return 1
+	fi
+
+	persist_ok=1
+	persist_last=$(date +%s)
+	persist_kb=$(du -sk "$PERSIST_DIR" 2>/dev/null | awk '{ print $1 + 0 }')
+	if [ "${persist_error_notified:-0}" = 1 ]; then event ok "Постоянное хранение Nightfall снова работает"; fi
+	persist_error=0; persist_error_notified=0
+	return 0
+}
+
+# Проверяем доступность USB на каждом пятиминутном цикле. Если накопитель
+# вернулся после отключения, сохраняем RAM-историю сразу, не ожидая PERSIST_HOURS.
+# При штатной работе периодичность записи остаётся прежней.
+persist_check() {
+	local mi mp
+	[ -n "$PERSIST_DIR" ] || return 0
+	mi=$(persist_mount_info "$PERSIST_DIR")
+	if [ -z "$mi" ] || on_flash "$PERSIST_DIR"; then
+		case "$PERSIST_DIR" in
+			/overlay|/overlay/*) persist_warn "Сохранение во внутреннюю флеш-память запрещено или недоступно. Включите явное разрешение и проверьте свободное место" 0 ;;
+			*) persist_warn "Постоянная история недоступна: $PERSIST_DIR не находится на подключённом накопителе с разрешённым типом хранения. Сбор данных продолжается в RAM" 0 ;;
+		esac
+		return 1
+	fi
+	mp=${mi#*|}
+	case "$mp" in
+		/overlay|/overlay/*)
+			if ! persist_overlay_space_ok "$mp"; then
+				persist_warn "Недостаточно свободного места во внутренней флеш-памяти (нужно не менее ${NF_PERSIST_MIN_FREE_KB:-2048} КБ). История продолжает собираться в RAM" 0
+				return 1
+			fi ;;
+	esac
+	if [ "${persist_ok:-0}" != 1 ] || [ $((tick % (AGG * 12 * PERSIST_HOURS))) = 0 ]; then
+		persist
+	fi
+}
+
+restore() {
+	local mi mp rel f rc app_version stage ram
+	[ "${persist_need_restore:-0}" = 1 ] || return 0
+	[ -n "$PERSIST_DIR" ] || return 0
+	mi=$(persist_mount_info "$PERSIST_DIR")
+	[ -n "$mi" ] && ! on_flash "$PERSIST_DIR" || return 0
+	mp=${mi#*|}; rel=${PERSIST_DIR#"$mp"}; rel=${rel#/}
+	case "/$rel/" in */../*) return 1 ;; esac
+	stage=$(mktemp -d "$DIR/.restore.XXXXXX") || return 1
+	ram=$DIR
+	(
+		cd "$mp" 2>/dev/null || exit 1
+		on_flash "$PWD" && exit 1
+		[ -n "$rel" ] && { [ -e "$rel" ] || exit 0; cd "$rel" 2>/dev/null || exit 1; }
+		on_flash "$PWD" && exit 1
+		app_version=""
+		if [ -e apps.v ]; then app_version=$(cat apps.v) || exit 1; fi
+		DIR=$stage
+		for f in $PFILES; do
+			case "$f" in apps.day|apps.hist|apps.v) [ "$app_version" = 2 ] || continue ;; esac
+			[ -e "$f" ] || continue
+			[ -f "$f" ] || exit 1
+			if [ -f "$ram/$f" ]; then ln "$ram/$f" "$DIR/$f" || exit 1; fi
+			if [ ! -f "$DIR/$f" ]; then
+				cp "$f" "$DIR/$f" 2>/dev/null || exit 1
+				continue
+			fi
+			# Исторические ряды объединяем по полным строкам и времени, чтобы подключение USB
+			# после длительного отсутствия не затирало архив свежей RAM-историей.
+			case "$f" in
+				extip.log|hist.coarse|temps.coarse|hist.long|wifi.hr|dev.hr|events.log|speed.log)
+					cat "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
+					sort -n -k1,1 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					case "$f" in
+						extip.log) limit=200 ;;
+						hist.coarse|temps.coarse) limit=2016 ;;
+						hist.long) limit=$((HIST_DAYS * 48)) ;;
+						wifi.hr) limit=12000 ;;
+						dev.hr) limit=6000 ;;
+						events.log) limit=300 ;;
+						speed.log) limit=400 ;;
+					esac
+					tail -n "$limit" "$DIR/$f.merge" > "$DIR/$f.trim" && mv "$DIR/$f.trim" "$DIR/$f" || exit 1
+					rm -f "$DIR/$f.merge"
+					;;
+				router.ips)
+					cat "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 16 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				dev.day|apps.day)
+					cmp -s "$f" "$DIR/$f" && continue
+					# Суточные счётчики складываем только если USB и RAM относятся к одной дате.
+					pday=""; if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi; rday=$(cat "$ram/day.date" 2>/dev/null || true)
+					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
+					if [ "$f" = dev.day ]; then
+						awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%.0f %s %.0f %.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
+						head -n 64 < "$stage/part2" > "$stage/part3" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
+					else
+						awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%.0f %s|%.0f|%.0f\n", d[k]+u[k], k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+						LC_ALL=C sort -nr < "$stage/part1" > "$stage/part2" || exit 1
+						head -n 600 < "$stage/part2" > "$stage/part3" || exit 1
+						cut -d' ' -f2- < "$stage/part3" > "$DIR/$f.merge" || exit 1
+					fi
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				traffic.daily)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk '{ d[$1]+=$2; u[$1]+=$3 } END { for (k in d) printf "%s %.0f %.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 400 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				dev.daily)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk '{ k=$1 "|" $2 "|" $5; d[k]+=$3; u[k]+=$4 } END { for (k in d) { split(k,a,/[|]/); printf "%s %s %.0f %.0f %s\n",a[1],a[2],d[k],u[k],a[3] } }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 6000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				apps.hist)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -t'|' -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 18000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				apps.ip.day)
+					cmp -s "$f" "$DIR/$f" && continue
+					pday=""; if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi; rday=$(cat "$ram/day.date" 2>/dev/null || true)
+					[ -n "$pday" ] && [ "$pday" = "$rday" ] || continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3; d[k]+=$4; u[k]+=$5 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				apps.ip.hist)
+					cmp -s "$f" "$DIR/$f" && continue
+					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					sort -t'|' -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
+					tail -n 30000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+			esac
+		done
+		# Publish only after every read and merge succeeded. Unchanged hard
+		# links point at the same inode and need no replacement.
+		for f in $PFILES; do
+			[ -f "$stage/$f" ] || continue
+			[ "$stage/$f" -ef "$ram/$f" ] && continue
+			mv "$stage/$f" "$ram/$f" || exit 1
+		done
+	)
+	rc=$?
+	rm -rf "$stage"
+	if [ "$rc" = 0 ]; then
+		printf "%s\n" "$PERSIST_DIR" > "$DIR/restored.tmp" && mv "$DIR/restored.tmp" "$DIR/restored" || return 1
+		persist_need_restore=0
+	fi
+	return "$rc"
+}
+

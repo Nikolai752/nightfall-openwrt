@@ -1,0 +1,49 @@
+function healthCard() {
+	const C = 2 * Math.PI * 38;
+	const ARC = 'M46 8a38 38 0 1 1 0 76a38 38 0 1 1 0-76';
+	const fg = SVG('path', { class: 'fg', d: ARC, 'stroke-dasharray': C.toFixed(1), 'stroke-dashoffset': C.toFixed(1) });
+	const num = E('b', {}, '–'), head = E('strong', {}, tr('Собираю данные…')), chips = E('div', { class: 'nf-chips' });
+	const ring = E('div', { class: 'nf-ring' }, [ SVG('svg', { viewBox: '0 0 92 92' }, [ SVG('path', { class: 'bg', d: ARC }), fg ]), num ]);
+	const el = xcard('nf-health', tr('Состояние роутера'), E('div', { class: 'nf-health-b' }, [ ring, E('div', { class: 'nf-health-t' }, [ head, chips ]) ]));
+
+	function render() {
+		const s = SHARED;
+		if (s.t == null || idle(el)) return;
+		let score = 100;
+		const f = [];
+		const add = (pen, lvl, text) => { score -= pen; f.push([ lvl, text ]); };
+
+		if (s.online === false) add(50, 'bad', tr('Нет интернета'));
+		else if (s.online === true) f.push([ 'ok', tr('Интернет работает') ]);
+		if (s.ping != null && s.ping >= 0) {
+			if (s.ping > 150) add(15, 'bad', tr('Высокий пинг ') + nf0.format(s.ping) + tr(' мс'));
+			else if (s.ping > 80) add(6, 'warn', tr('Пинг ') + nf0.format(s.ping) + tr(' мс'));
+		}
+		if (s.loss != null && s.loss > 2) add(s.loss > 10 ? 20 : 10, s.loss > 10 ? 'bad' : 'warn', tr('Потери ') + nf0.format(s.loss) + '%');
+		const [ cpuMid, cpuBad ] = thr('cpu', 60, 85), [ memMid, memBad ] = thr('mem', 70, 88), [ tempMid, tempBad ] = thr('temp', 70, 85);
+		if (s.cpu != null) {
+			if (s.cpu >= cpuBad) add(20, 'bad', tr('Процессор ') + nf0.format(s.cpu) + '%');
+			else if (s.cpu >= cpuMid) add(8, 'warn', tr('Процессор ') + nf0.format(s.cpu) + '%');
+		}
+		if (s.mem != null) {
+			if (s.mem >= memBad) add(20, 'bad', tr('Память ') + nf0.format(s.mem) + '%');
+			else if (s.mem >= memMid) add(8, 'warn', tr('Память ') + nf0.format(s.mem) + '%');
+		}
+		if (s.temp != null) {
+			if (s.temp >= tempBad) add(25, 'bad', tr('Жарко ') + nf0.format(s.temp) + ' °C');
+			else if (s.temp >= tempMid) add(12, 'warn', tr('Тепло ') + nf0.format(s.temp) + ' °C');
+		}
+		score = Math.max(0, Math.min(100, Math.round(score)));
+		const bad = f.filter(x => x[0] !== 'ok');
+		if (!bad.length) f.push([ 'ok', tr('Нагрузка в норме') ]);
+
+		num.textContent = String(score);
+		fg.setAttribute('stroke-dashoffset', (C * (1 - score / 100)).toFixed(1));
+		ring.style.setProperty('--c', score >= 85 ? 'var(--nf-g-up, #2ea043)' : score >= 65 ? '#e8a317' : 'var(--nf-g-bad, #e5484d)');
+		head.textContent = score >= 85 ? tr('Всё хорошо') : score >= 65 ? tr('Есть замечания') : score >= 40 ? tr('Нужно внимание') : tr('Проблемы');
+		chips.replaceChildren(...f.slice(0, 6).map(x => E('span', { class: 'nf-chip ' + x[0] }, x[1])), ...(SHARED.mode ? [ modeChip(SHARED.mode) ] : []));
+	}
+
+	return { el, contains: n => el.contains(n), start: cardStarter(render, 3000) };
+}
+

@@ -1,0 +1,145 @@
+	/* ---- подсказки по терминам ---- */
+	var installEvt = null;
+	window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); installEvt = ev; if (refs.install) refs.install.hidden = false; });
+
+	var GLOSS = [
+		[ 'MTU', 'MTU', tr('Максимальный размер одного пакета в байтах. Обычно 1500, для PPPoE 1492. Слишком большое значение ломает часть сайтов.') ],
+		[ 'DHCP', 'DHCP', tr('Служба, которая автоматически выдаёт устройствам IP-адрес, шлюз и DNS при подключении к сети.') ],
+		[ 'DNS', 'DNS', tr('Переводит имена сайтов в IP-адреса. Если DNS не отвечает, сайты не открываются, хотя интернет есть.') ],
+		[ 'NAT', 'NAT', tr('Трансляция адресов: все устройства дома выходят в интернет под одним внешним адресом роутера.') ],
+		[ 'SSID', 'SSID', tr('Имя Wi‑Fi сети, которое видно в списке сетей на телефоне и ноутбуке.') ],
+		[ 'WPA3', 'WPA3', tr('Новый стандарт защиты Wi‑Fi. Надёжнее WPA2, но старые устройства могут его не поддерживать.') ],
+		[ 'WPA2', 'WPA2', tr('Распространённый стандарт защиты Wi‑Fi паролем. Подходит почти всем устройствам.') ],
+		[ 'VLAN', 'VLAN', tr('Логическое разделение сети на изолированные сегменты на одних и тех же кабелях и портах.') ],
+		[ 'MAC', tr('MAC-адрес'), tr('Уникальный адрес сетевой карты устройства. По нему роутер отличает одно устройство от другого.') ],
+		[ 'IPv6', 'IPv6', tr('Новая версия адресов в интернете с гораздо большим пространством, чем IPv4.') ],
+		[ 'TTL', 'TTL', tr('Сколько «прыжков» через роутеры может пройти пакет, прежде чем будет отброшен.') ],
+		[ 'QoS', 'QoS', tr('Приоритизация трафика: например, звонки и игры получают канал раньше загрузок.') ],
+		[ 'SQM', 'SQM', tr('Умное управление очередями, снижает задержку под нагрузкой (bufferbloat).') ],
+		[ 'WAN', 'WAN', tr('Внешняя сеть: подключение роутера к провайдеру и интернету.') ],
+		[ 'LAN', 'LAN', tr('Локальная сеть дома: устройства, подключённые к роутеру кабелем или по Wi‑Fi.') ],
+		[ 'PPPoE', 'PPPoE', tr('Способ подключения к провайдеру по логину и паролю. Часто встречается у DSL и некоторых оптоволоконных провайдеров.') ],
+		[ 'DMZ', 'DMZ', tr('Устройство, для которого открыты все входящие соединения. Используйте с осторожностью.') ],
+		[ 'DFS', 'DFS', tr('Каналы 5 ГГц, которые нужно освобождать при обнаружении радара. Могут быть чище, но иногда переключаются сами.') ],
+		[ 'ARP', 'ARP', tr('Сопоставляет IP-адреса и MAC-адреса устройств в локальной сети.') ],
+		[ 'NTP', 'NTP', tr('Синхронизация времени через интернет. Нужна для журналов и сертификатов.') ],
+		[ 'SSH', 'SSH', tr('Защищённый удалённый доступ к командной строке роутера.') ],
+		[ tr('шлюз'), tr('Шлюз'), tr('Адрес устройства, через которое трафик уходит за пределы вашей сети, обычно роутер провайдера.') ],
+		[ tr('маска'), tr('Маска подсети'), tr('Определяет, какая часть IP-адреса относится к сети, а какая к устройству. Чаще всего 255.255.255.0.') ],
+		[ tr('мост'), tr('Мост'), tr('Объединяет несколько портов или сетей в одну, как будто они подключены к одному коммутатору.') ],
+		[ 'Bridge', tr('Мост (bridge)'), tr('Объединяет несколько портов или сетей в одну, как будто они подключены к одному коммутатору.') ],
+		[ 'Beamforming', 'Beamforming', tr('Роутер направляет сигнал Wi‑Fi в сторону устройства, улучшая скорость и дальность.') ],
+		[ 'Mesh', 'Mesh', tr('Несколько точек доступа образуют одну Wi‑Fi сеть с бесшовным переходом между ними.') ],
+		[ 'DDNS', 'DDNS', tr('Постоянное имя для роутера, даже если провайдер меняет внешний IP-адрес.') ],
+		[ 'Firewall', tr('Файрвол'), tr('Межсетевой экран: решает, какой трафик пропускать, а какой блокировать.') ],
+		[ tr('Межсетевой экран'), tr('Межсетевой экран'), tr('Решает, какой трафик пропускать, а какой блокировать.') ]
+	].map(function (g) {
+		var w = g[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		return { re: new RegExp('(^|[^\\p{L}\\d])' + w + '(?![\\p{L}\\d])', 'iu'), t: g[1], d: g[2] };
+	});
+	var tip = null, tipOwner = null;
+
+	function showTip(el) {
+		if (!el.getAttribute('data-t') || document.body.classList.contains('nf-blank')) return;
+		if (!tip) { tip = document.createElement('div'); tip.id = 'nf-tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+		tip.textContent = '';
+		tip.appendChild(h('b', { text: el.getAttribute('data-t') }));
+		tip.appendChild(document.createTextNode(el.getAttribute('data-d')));
+		var r = el.getBoundingClientRect();
+		tip.style.left = '0px'; tip.style.top = '0px';
+		var w = tip.offsetWidth, hh = tip.offsetHeight;
+		var x = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+		var y = r.bottom + 8 + hh > window.innerHeight ? r.top - hh - 8 : r.bottom + 8;
+		tip.style.left = x + 'px'; tip.style.top = Math.max(8, y) + 'px';
+		tip.classList.add('on'); tipOwner = el;
+	}
+	function hideTip() { if (tip) tip.classList.remove('on'); tipOwner = null; }
+
+	function addHints() {
+		if (prefs.hints === false) return;
+		var list = document.querySelectorAll('#maincontent .cbi-value-title:not([data-nfh]), #maincontent .table .th:not([data-nfh])');
+		Array.prototype.forEach.call(list, function (el) {
+			el.setAttribute('data-nfh', '1');
+			var txt = el.textContent || '';
+			if (txt.length > 90) return;
+			for (var i = 0; i < GLOSS.length; i++) {
+				if (GLOSS[i].re.test(txt)) {
+					el.appendChild(h('i', { 'class': 'nf-hint', tabindex: '0', role: 'note', 'data-t': GLOSS[i].t, 'data-d': GLOSS[i].d, 'aria-label': GLOSS[i].t + ': ' + GLOSS[i].d, text: '?' }));
+					break;
+				}
+			}
+		});
+	}
+	/* Вызываем сразу из MutationObserver (до отрисовки кадра): LuCI пересоздаёт таблицы при каждом опросе,
+	   и значок «?», добавленный позже по таймеру, каждый раз сдвигал заголовки и дёргал страницу. */
+	function scheduleHints() { addHints(); }
+	document.addEventListener('DOMContentLoaded', function () {
+		scheduleHints();
+		new MutationObserver(scheduleHints).observe(document.body, { childList: true, subtree: true });
+		document.addEventListener('mouseover', function (ev) { var t = ev.target.closest && ev.target.closest('.nf-hint'); if (t) showTip(t); });
+		document.addEventListener('mouseout', function (ev) { var t = ev.target.closest && ev.target.closest('.nf-hint'); if (t) hideTip(); });
+		document.addEventListener('focusin', function (ev) { var t = ev.target.closest && ev.target.closest('.nf-hint'); if (t) showTip(t); });
+		document.addEventListener('focusout', hideTip);
+		document.addEventListener('click', function (ev) {
+			var t = ev.target.closest && ev.target.closest('.nf-hint');
+			if (t) { ev.preventDefault(); ev.stopPropagation(); if (tipOwner === t) hideTip(); else showTip(t); } else hideTip();
+		}, true);
+		window.addEventListener('scroll', hideTip, true);
+	});
+
+	/* ---- icons in card titles (Overview, Monitor): one set, drawn per style in CSS ---- */
+	var TITLE_ICONS = [
+		[ /интернет|互联网/i, 'globe' ], [ /порт|端口/i, 'port' ], [ /беспровод|wi.?fi|радио|эфир|无线/i, 'wifi' ], [ /состояние роутера|здоров|路由器|健康/i, 'pulse' ],
+		[ /^сеть|сетев|интерфейс|адрес|шлюз|^网络|网卡|接口|地址|网关/i, 'net' ], [ /процессор|нагрузка|системн|^система|^cpu|处理器|负载|系统/i, 'cpu' ], [ /памят|озу|ram|内存/i, 'mem' ],
+		[ /хранил|диск|накопит|flash|флеш|存储|磁盘|硬盘|闪存/i, 'disk' ], [ /dhcp|аренд|клиент|устройств|租约|客户端|设备/i, 'users' ], [ /событ|журнал|лог|事件|日志/i, 'bell' ],
+		[ /быстр|действ|快速|操作|动作/i, 'bolt' ], [ /топ|трафик|скорост|график|статистик|流量|速率|图表|统计/i, 'chart' ], [ /соединен|conntrack|连接/i, 'link' ],
+		[ /маршрут|路由/i, 'route' ], [ /брандмауэр|firewall|защит|зон|防火墙|防护/i, 'shield' ], [ /температур|охлажд|温度|散热/i, 'temp' ], [ /процесс|进程/i, 'cpu' ]
+	];
+	function iconFor(text) {
+		for (var i = 0; i < TITLE_ICONS.length; i++) if (TITLE_ICONS[i][0].test(text)) return TITLE_ICONS[i][1];
+		return 'grid';
+	}
+	function addIcons() {
+		Array.prototype.forEach.call(document.querySelectorAll('#maincontent .nf-ttl:not([data-ic]), #maincontent .nfm-card-title:not([data-ic])'), function (t) {
+			var grip = t.querySelector(':scope > .nf-grip');
+			var text = (t.textContent || '').replace(/[⋮\s]+/g, ' ').trim();
+			if (!text) return;
+			t.setAttribute('data-ic', '1');
+			var ic = h('span', { 'class': 'nf-ic', 'data-ic': iconFor(text), 'aria-hidden': 'true' });
+			if (grip) t.insertBefore(ic, grip.nextSibling); else t.insertBefore(ic, t.firstChild);
+		});
+	}
+	/* то же для иконок в заголовках карточек: без задержки, чтобы заголовок не подпрыгивал после опроса */
+	function scheduleIcons() { addIcons(); }
+
+	/* ---- the active menu item is a pill that glides to the item under the cursor and back ---- */
+	function initPill() {
+		var menu = document.getElementById('topmenu');
+		if (!menu || menu.querySelector('.nf-pill') || !window.requestAnimationFrame) return;
+		var pill = h('span', { 'class': 'nf-pill', 'aria-hidden': 'true' });
+		menu.insertBefore(pill, menu.firstChild);
+		document.body.classList.add('nf-pill-on');
+		var hover = null, raf = 0;
+		function current() { return menu.querySelector('li.open .dropdown-menu li.active > a') || menu.querySelector(':scope > li.active > a'); }
+		function place() {
+			raf = 0;
+			var a = hover || current();
+			if (!a || !a.offsetWidth) { pill.style.opacity = '0'; return; }
+			var m = menu.getBoundingClientRect(), r = a.getBoundingClientRect();
+			pill.style.opacity = '1';
+			pill.classList.toggle('hov', !!hover && a !== current());
+			pill.style.transform = 'translate(' + Math.round(r.left - m.left) + 'px,' + Math.round(r.top - m.top) + 'px)';
+			pill.style.width = Math.round(r.width) + 'px'; pill.style.height = Math.round(r.height) + 'px';
+		}
+		function sched() { if (!raf) raf = window.requestAnimationFrame(place); }
+		menu.addEventListener('mouseover', function (ev) { var a = ev.target.closest && ev.target.closest('a'); if (a && menu.contains(a)) { hover = a; sched(); } });
+		menu.addEventListener('mouseleave', function () { hover = null; sched(); });
+		menu.addEventListener('transitionend', sched);
+		new MutationObserver(sched).observe(menu, { subtree: true, attributes: true, attributeFilter: [ 'class' ], childList: true });
+		if (window.ResizeObserver) new ResizeObserver(sched).observe(menu);
+		window.addEventListener('resize', sched);
+		window.setTimeout(sched, 350);
+		sched();
+	}
+
+

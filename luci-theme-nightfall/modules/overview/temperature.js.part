@@ -1,0 +1,146 @@
+/* nf-temps:begin */
+/* ---------- «Температуры»: своя карточка вместо штатной «Температура» (v1.18.0) ----------
+   Данные: nightfall-history temps fine|coarse (сборщик пишет все датчики: час с шагом 15 с и 7 суток с шагом 5 мин). */
+const TEMP_RANGES = [ [ '5m', '5 минут', 300, 'fine' ], [ '1h', 'Час', 3600, 'fine' ], [ '24h', 'Сутки', 86400, 'coarse' ], [ '7d', 'Неделя', 604800, 'coarse' ] ];
+const TEMP_KEY = 'nightfall-temps-range';
+const TEMP_WIFI = /phy|mt76|mt79|wifi|wlan|ath|iwlwifi/i;
+
+function tempLabel(raw) {
+	const b = String(raw).replace(/#\d+$/, '');
+	const ph = /phy(\d+)/i.exec(b);
+	if (TEMP_WIFI.test(b)) return ph ? tr('Wi‑Fi, радио ') + (+ph[1] + 1) : tr('Wi‑Fi');
+	if (/cpu|soc|core|a53|a73|a72|thermal/i.test(b)) return 'Процессор';
+	if (/nvme|ssd|drive|disk/i.test(b)) return 'Накопитель';
+	if (/gpu/i.test(b)) return 'Графика';
+	return b;
+}
+/* скорость изменения, °C в минуту: наклон прямой по замерам за последние 2 минуты (одиночные скачки датчика её не ломают) */
+function tempSlope(times, vals, win) {
+	win = win || 120;
+	const n = times.length, pts = [];
+	if (!n) return null;
+	const end = times[n - 1];
+	for (let i = 0; i < n; i++) if (vals[i] != null && end - times[i] <= win) pts.push([ times[i], vals[i] ]);
+	if (pts.length < 4 || pts[pts.length - 1][0] - pts[0][0] < 45) return null;
+	const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+	let sxy = 0, sxx = 0;
+	for (const p of pts) { sxy += (p[0] - mx) * (p[1] - my); sxx += (p[0] - mx) * (p[0] - mx); }
+	return sxx > 0 ? 60 * sxy / sxx : null;
+}
+const tempLevel = r => r == null ? '' : r <= 0.5 ? 'ok' : r <= 2 ? 'warn' : 'bad';
+/* шкала графика: запас в градус и не уже 6 °C, чтобы шаг датчика в 1 °C не превращался в пилу */
+function tempScale(vals) {
+	const v = vals.filter(x => x != null);
+	if (!v.length) return [ 20, 100 ];
+	let lo = Math.floor(Math.min(...v)) - 1, hi = Math.ceil(Math.max(...v)) + 1;
+	if (hi - lo < 6) { const c = (hi + lo) / 2; lo = Math.floor(c - 3); hi = lo + 6; }
+	return [ lo, hi ];
+}
+
+function tempCard() {
+	let range = '5m';
+	try { const v = localStorage.getItem(TEMP_KEY); if (TEMP_RANGES.some(r => r[0] === v)) range = v; } catch (e) { /* ignore */ }
+	const body = E('div', { class: 'nf-tt-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
+	const btns = TEMP_RANGES.map(r => E('button', { type: 'button', class: 'nf-linkbtn' + (r[0] === range ? ' on' : ''), 'data-r': r[0],
+		click: ev => { ev.stopPropagation(); range = r[0]; try { localStorage.setItem(TEMP_KEY, range); } catch (e) { /* ignore */ } btns.forEach(b => b.classList.toggle('on', b.getAttribute('data-r') === range)); render(); load(); } }, tr(r[1])));
+	const el = E('div', { class: 'cbi-section nf-temps fade-in' }, [
+		E('div', { class: 'cbi-title nf-top-t' }, [ E('h3', {}, tr('Температуры')), E('span', { class: 'nf-top-m', role: 'group', 'aria-label': tr('Период') }, btns) ]), body ]);
+	const tiles = new Map();
+	const syncStock = () => { if (el.parentNode) hideStockTemp(el.parentNode, [ { el, isReady: () => ready } ]); };
+	let fine = null, coarse = null, coarseAt = 0, timer = null, ready = false;
+
+	const run = args => fs.exec(HIST, args).then(r => { try { return JSON.parse(r.stdout); } catch (e) { return null; } }).catch(() => null);
+
+	function seriesOf(d, idx, win) {
+		const t = [], v = [];
+		if (!d || !Array.isArray(d.rows) || !d.rows.length) return { t, v };
+		const end = d.rows[d.rows.length - 1][0];
+		for (const r of d.rows) {
+			if (end - r[0] > win) continue;
+			t.push(r[0]); v.push(r[idx + 1] >= 0 ? r[idx + 1] : null);
+		}
+		return { t, v };
+	}
+	function tile(name) {
+		let o = tiles.get(name);
+		if (o) return o;
+		const sp = spark([ 'nf-c-temp' ]);
+		o = { sp, n: E('b', { class: 'nf-tt-n' }), raw: E('small', {}), v: E('div', { class: 'nf-tt-v' }, '–'), r: E('div', { class: 'nf-tt-r' }), m: E('div', { class: 'nf-tt-m' }) };
+		o.el = E('div', { class: 'nf-tt' }, [ E('div', { class: 'nf-tt-h' }, [ o.n, o.raw ]), E('div', { class: 'nf-tt-row' }, [ o.v, o.r ]), sp.el, o.m ]);
+		tiles.set(name, o);
+		return o;
+	}
+	function render() {
+		if (!fine || !Array.isArray(fine.names) || !fine.names.length) {
+			ready = false; tiles.clear(); syncStock();
+			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет данных')), E('span', {}, fine ? tr('Датчики температуры не найдены или сборщик истории ещё не записал замеры.') : tr('Не удалось получить данные. Если вы только что обновили тему, выйдите и войдите в LuCI снова.')) ]));
+			return;
+		}
+		ready = true; syncStock();
+		const rg = TEMP_RANGES.find(r => r[0] === range) || TEMP_RANGES[0];
+		const src = rg[3] === 'coarse' && coarse && Array.isArray(coarse.rows) && coarse.rows.length ? coarse : fine;
+		/* датчики, которых нет в последних замерах (например, переименованные), не показываем */
+		const lastRows = fine.rows.slice(-4);
+		const alive = fine.names.map((n, i) => [ n, i ]).filter(([ , i ]) => lastRows.some(r => r[i + 1] >= 0));
+		const order = alive.sort((a, b) => ((tempLabel(a[0]) === 'Процессор' ? 0 : 1) - (tempLabel(b[0]) === 'Процессор' ? 0 : 1)) || a[0].localeCompare(b[0]));
+		const nodesN = order.length;
+		const nodes = order.map(([ name, i ]) => {
+			const o = tile(name), f = seriesOf(fine, i, Math.max(300, 5 * (+fine.step || 15))), s = seriesOf(src === fine ? fine : src, src === fine ? i : (src.names || []).indexOf(name), rg[2]);
+			const swin = Math.max(120, 5 * (+fine.step || 15)), cur = f.v.length ? f.v[f.v.length - 1] : null, rate = tempSlope(f.t, f.v, swin);
+			const tl = tempLabel(name);
+			o.n.textContent = tl === name ? name : tr(tl);
+			o.raw.textContent = tl !== name ? name : '';
+			o.v.textContent = cur == null ? '–' : nf1.format(cur) + ' °C';
+			o.r.textContent = rate == null ? tr('считаю…') : Math.abs(rate) < 0.1 ? tr('→ стабильно') : (rate > 0 ? '↑ +' : '↓ ') + nf1.format(rate) + tr(' °C/мин');
+			o.r.setAttribute('data-lv', rate == null ? '' : Math.abs(rate) < 0.1 ? 'ok' : tempLevel(rate));
+			o.r.title = tr('Скорость изменения температуры за последние ') + (swin / 60) + tr(' мин');
+			const [ lo, hi ] = tempScale(s.v);
+			o.sp.update(s.t, [ s.v ], hi, lo);
+			const sv = s.v.filter(x => x != null);
+			o.m.textContent = sv.length ? tr('за ') + tr(rg[1]).toLowerCase() + tr(': мин ') + nf1.format(Math.min(...sv)) + tr(' · макс ') + nf1.format(Math.max(...sv)) : tr('нет замеров за этот период');
+			o.el.classList.toggle('nf-tt-main', nodesN === 3 && tempLabel(name) === 'Процессор');
+			return o.el;
+		});
+		for (const k of Array.from(tiles.keys())) if (!alive.some(x => x[0] === k)) tiles.delete(k);
+		if (body.firstChild && body.firstChild.className === 'nf-tt-grid') {
+			const g = body.firstChild;
+			if (g.children.length !== nodes.length || nodes.some((n, i) => g.children[i] !== n)) g.replaceChildren(...nodes);
+		}
+		else body.replaceChildren(E('div', { class: 'nf-tt-grid' }, nodes));
+		/* раскладка по числу датчиков: три — процессор на всю ширину сверху, два Wi‑Fi под ним; иначе обычная сетка */
+		body.firstChild.setAttribute('data-lay', nodesN === 3 && nodes.some(n => n.classList.contains('nf-tt-main')) ? 'main3' : 'grid');
+	}
+	function load() {
+		if (idle(el)) return Promise.resolve();
+		const now = Date.now(), rg = TEMP_RANGES.find(r => r[0] === range) || TEMP_RANGES[0];
+		const need = rg[3] === 'coarse' && now - coarseAt > 60000;
+		return Promise.all([ run([ 'temps', 'fine' ]), need ? run([ 'temps', 'coarse' ]) : Promise.resolve(coarse) ]).then(([ f, c ]) => {
+			fine = f; if (need) { coarse = c; coarseAt = now; } else coarse = c;
+			render();
+		});
+	}
+	const api = { el, contains: n => el.contains(n), isReady: () => ready, start() { load(); timer = window.setInterval(load, 10000); } };
+	return api;
+}
+/* nf-temps:end */
+
+/* штатную карточку «Температура» скрываем, когда своя уже получила данные; если данных нет, остаётся штатная */
+function hideStockTemp(view, extras) {
+	const mine = (extras || []).find(x => x.el && x.el.classList.contains('nf-temps'));
+	const on = !!(mine && mine.isReady());
+	view.querySelectorAll(':scope > .cbi-section').forEach(sec => {
+		if (sec.classList.contains('nf-temps')) return;
+		const h = sec.querySelector(':scope > .cbi-title h3');
+		const t = h && (h.getAttribute('data-nf-title') || h.textContent || '').trim();
+		if (t && /^(Температура|Temperature)$/i.test(t)) sec.classList.toggle('nf-stock-hidden', on);
+	});
+}
+
+/* режим сборщика: «Мощный» (шаг 15 с, всё включено) или Lite (для слабых роутеров); берётся из info сборщика, то есть показывает то, что реально работает */
+function modeChip(mode) {
+	const lite = mode === 'lite';
+	return E('span', { class: 'nf-chip nf-mode ' + (lite ? 'lite' : 'full'),
+		title: lite ? tr('Режим Lite: сборщик замеряет раз в 60 секунд, без учёта по приложениям и истории Wi‑Fi. Меняется в «Монитор ресурсов» → настройки (LITE).') : tr('Мощный режим: сборщик замеряет каждые 15 секунд, доступны все функции. Для слабого роутера включите Lite в настройках монитора (LITE).') },
+		tr('Режим: ') + (lite ? 'Lite' : tr('Мощный')));
+}
+

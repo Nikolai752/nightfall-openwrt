@@ -1,0 +1,19 @@
+inspect() {
+	command -v "$IP" >/dev/null 2>&1 || { err "Команда ip не найдена"; return 1; }
+	steer_found=false; steer_version=
+	if command -v "$STEER" >/dev/null 2>&1; then
+		steer_found=true
+		steer_version=$("$STEER" --version 2>/dev/null | head -n 1 | sed 's/^[^0-9]*//')
+		[ -n "$steer_version" ] || steer_version=detected
+	fi
+	tmp=$(mktemp /tmp/nightfall-tg-inspect.XXXXXX) || { err "Нет временного места"; return 1; }
+	discover_steer > "$tmp"
+	outputs=$(sed '$s/,$//' "$tmp" | tr -d '\n')
+	: > "$tmp"
+	discover_interfaces > "$tmp"
+	interfaces=$(sed '$s/,$//' "$tmp" | tr -d '\n')
+	rm -f "$tmp"
+	printf '{"ok":true,"steer":{"found":%s,"version":"%s"},"outputs":[%s],"interfaces":[%s],"selected_mode":"%s","selected_output":"%s"}\n' \
+		"$steer_found" "$(esc "$steer_version")" "$outputs" "$interfaces" \
+		"$(esc "$(cfg TG_ROUTE_MODE)")" "$(esc "$(cfg TG_ROUTE_OUTPUT)")"
+}

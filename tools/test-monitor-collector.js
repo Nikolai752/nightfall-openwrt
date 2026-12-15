@@ -18,6 +18,7 @@ async function test() {
   });
   vm.runInContext("String.prototype.format = function (v) { return this.replace('%s', v); }", context);
   const collector = vm.runInContext('(function () {\n' + source + '\n})()', context);
+  let iface = 'eth0';
   const rpc = {
     async exec(file, args) {
       if (file.endsWith('/nightfall-history')) {
@@ -30,7 +31,7 @@ async function test() {
       const up = now / 1000;
       return { stdout: JSON.stringify({
         up, cpu: [[up, 0, 0, up, 0, 0, 0, 0]], mem: { total: 400, avail: 100 },
-        temps: [['cpu', 52000]], net: [['eth0', up * 100, 0, 0, 0, up * 20]],
+        temps: [['cpu', 52000]], net: [[iface, up * 100, 0, 0, 0, up * 20]],
         procs: args[0] === 'full' ? [] : undefined
       }) };
     },
@@ -84,6 +85,20 @@ async function test() {
   assert.ok(!classes.has('paused'));
   assert.equal(S.times.length, 1);
   assert.equal(S.net.eth0.rx.length, 1);
+  now += 2000;
+  await tick();
+  iface = 'vpn0';
+  now += 2000;
+  await tick();
+  assert.equal(S.net.eth0.rx.at(-1), null);
+  assert.equal(S.net.eth0.rx.at(-2), 100);
+  assert.equal(S.net.vpn0.rx.length, S.times.length);
+  assert.equal(collector.build(options).S.net.vpn0, undefined);
+  for (let i = 0; i < 160; i++) { now += 2000; await tick(); }
+  assert.deepEqual(Object.keys(S.net), ['vpn0']);
+  assert.equal(S.net.vpn0.rx.length, 151);
+  assert.equal(S.net.vpn0.tx.length, 151);
+  assert.deepEqual(Object.keys(collector.build(options).S.net), ['vpn0']);
 }
 
 test().then(() => console.log('Monitor collector tests passed.')).catch(error => {

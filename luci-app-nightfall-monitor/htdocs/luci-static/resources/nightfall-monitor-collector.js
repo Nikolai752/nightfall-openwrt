@@ -14,7 +14,7 @@ return baseclass.extend({
 	build({ fs, ui, CFG, INTERVAL, RANGES, SECBIN,
 		MISSING, callInitList, callServiceList }) {
 		const S = {
-			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: {},
+			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: Object.create(null),
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
 			at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
@@ -27,8 +27,12 @@ return baseclass.extend({
 				const keep = saved.times.map((t, i) => t >= cut ? i : -1).filter(i => i >= 0);
 				S.times = keep.map(i => saved.times[i]);
 				for (const k of [ 'cpu', 'mem', 'temp', 'fan' ]) S[k] = keep.map(i => saved[k] && saved[k][i] != null ? saved[k][i] : null);
-				for (const n in saved.net)
-					S.net[n] = { rx: keep.map(i => saved.net[n].rx[i]), tx: keep.map(i => saved.net[n].tx[i]) };
+				for (const n in saved.net) {
+					const row = saved.net[n];
+					if (!row || !Array.isArray(row.rx) || !Array.isArray(row.tx)) continue;
+					const rx = keep.map(i => row.rx[i] ?? null), tx = keep.map(i => row.tx[i] ?? null);
+					if (rx.some(Number.isFinite) || tx.some(Number.isFinite)) S.net[n] = { rx, tx };
+				}
 			}
 		} catch (e) {}
 
@@ -107,15 +111,27 @@ return baseclass.extend({
 				const fan = pickFan(d.fans);
 				S.temp.push(tp.main);
 				S.fan.push(fan ? fan.percent : null);
-				for (const n of d.net) {
-					const h = S.net[n[0]] || (S.net[n[0]] = { rx: [], tx: [] });
-					while (h.rx.length < S.times.length - 1) { h.rx.unshift(null); h.tx.unshift(null); }
-					h.rx.push(rates[n[0]] ? rates[n[0]].rx : null);
-					h.tx.push(rates[n[0]] ? rates[n[0]].tx : null);
+				/* Keep missing samples at their actual timestamps, including reconnects. */
+				const active = new Set(d.net.map(row => row[0]));
+				for (const name of active) {
+					if (!S.net[name]) {
+						const size = S.times.length - 1;
+						S.net[name] = { rx: Array(size).fill(null), tx: Array(size).fill(null) };
+					}
+				}
+				for (const name in S.net) {
+					const rate = rates[name], row = S.net[name];
+					row.rx.push(rate ? rate.rx : null);
+					row.tx.push(rate ? rate.tx : null);
 				}
 				while (S.times.length && S.times[0] < now - WINDOW) {
 					S.times.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift(); S.fan.shift();
 					for (const n in S.net) { S.net[n].rx.shift(); S.net[n].tx.shift(); }
+				}
+				for (const name in S.net) {
+					const row = S.net[name];
+					if (!active.has(name) && !row.rx.some(Number.isFinite) && !row.tx.some(Number.isFinite))
+						delete S.net[name];
 				}
 				try {
 					window.sessionStorage.setItem(STORE_KEY, JSON.stringify({ times: S.times, cpu: S.cpu, mem: S.mem, temp: S.temp, fan: S.fan, net: S.net }));

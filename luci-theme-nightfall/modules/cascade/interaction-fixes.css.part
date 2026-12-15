@@ -1,0 +1,491 @@
+/* ======== v20261123: LuCI interaction and layout regression fixes ======== */
+
+/* DHCP lease tables: an empty-state row must not widen the table on every poll.
+ * The fixed layout gives the placeholder a stable containing width while a
+ * collapsed card is opened; long DUID/IAID values may wrap instead of pushing
+ * the whole page into horizontal scrolling. */
+html body #view #lease_status_table,
+html body #view #lease6_status_table,
+html body #view #status_leases,
+html body #view #status_leases6 {
+	width: 100% !important;
+	max-width: 100% !important;
+	table-layout: fixed !important;
+	box-sizing: border-box;
+}
+html body #view #lease_status_table .td,
+html body #view #lease6_status_table .td,
+html body #view #status_leases .td,
+html body #view #status_leases6 .td {
+	min-width: 0 !important;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	word-break: normal;
+	box-sizing: border-box;
+}
+
+
+/* Network → Interfaces: keep the port tooltip outside the rounded interface card.
+ * The card surface remains rounded through its own head/body corners. */
+html body[data-page="admin-network-network"] #view .ifacebox {
+	position: relative;
+	overflow: visible !important;
+}
+html body[data-page="admin-network-network"] #view .ifacebox:hover {
+	z-index: 30;
+}
+html body[data-page="admin-network-network"] #view .ifacebox .ifacebox-head {
+	border-radius: 7px 7px 0 0;
+}
+html body[data-page="admin-network-network"] #view .ifacebox .ifacebox-body {
+	border-radius: 0 0 7px 7px;
+}
+html body[data-page="admin-network-network"] #view .ifacebox .cbi-tooltip-container {
+	position: relative;
+	z-index: 1200;
+	overflow: visible;
+}
+html body[data-page="admin-network-network"] #view .ifacebox .cbi-tooltip {
+	z-index: 1200;
+	overflow: visible;
+}
+
+/* macOS: the secondary Save button must stay visible against both palettes. */
+html[data-nf-style="mac"] body .cbi-page-actions .cbi-button-save,
+html[data-nf-style="mac"] body #view > .cbi-page-actions .cbi-button-save,
+html[data-nf-style="mac"] body #cbi-tachyon ~ .cbi-page-actions .cbi-button-save {
+	display: inline-flex !important;
+	visibility: visible !important;
+	flex: 0 0 auto !important;
+	width: auto !important;
+	min-width: 108px !important;
+	min-height: 38px !important;
+	align-items: center;
+	justify-content: center;
+	padding: 0 16px !important;
+	color: var(--nf-text) !important;
+	-webkit-text-fill-color: var(--nf-text) !important;
+	background: var(--nf-ctrl) !important;
+	border: 1px solid var(--nf-stroke-strong) !important;
+	border-bottom-color: var(--nf-stroke-strong) !important;
+	border-radius: 999px !important;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .10) !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	line-height: 1.2 !important;
+	text-align: center !important;
+	text-indent: 0 !important;
+	text-shadow: none !important;
+	white-space: nowrap !important;
+	opacity: 1 !important;
+}
+html[data-nf-style="mac"] body .cbi-page-actions .cbi-button-save:hover {
+	background: var(--nf-ctrl-hover) !important;
+	border-color: var(--nf-accent) !important;
+}
+
+/* Validation errors: give the field a soft red surface as well as a red border.
+ * This is intentionally limited to invalid controls and does not mark untouched
+ * optional fields as errors. */
+.cbi-input-invalid:not([type="checkbox"]):not([type="radio"]),
+.cbi-value-error input:not([type="checkbox"]):not([type="radio"]),
+.cbi-value-error select,
+.cbi-value-error textarea,
+[aria-invalid="true"]:not([type="checkbox"]):not([type="radio"]) {
+	color: var(--nf-text) !important;
+	background: color-mix(in srgb, var(--nf-error-bg) 72%, var(--nf-input-bg, var(--background-color-high))) !important;
+	border-color: var(--error-color-high) !important;
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--error-color-high) 16%, transparent) !important;
+}
+.cbi-input-invalid:focus,
+.cbi-value-error input:focus,
+.cbi-value-error select:focus,
+.cbi-value-error textarea:focus,
+[aria-invalid="true"]:focus {
+	border-color: var(--error-color-high) !important;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--error-color-high) 24%, transparent) !important;
+	outline: 0;
+}
+.cbi-input-invalid.cbi-dropdown:not(.btn):not(.cbi-button),
+.cbi-input-invalid.cbi-dropdown:not([open]) > ul > li {
+	background: color-mix(in srgb, var(--nf-error-bg) 78%, var(--nf-card, var(--background-color-high))) !important;
+	border-color: var(--error-color-high) !important;
+}
+html[data-nf-style="mac"] .cbi-tooltip.error {
+	background: var(--nf-error-bg) !important;
+	color: var(--nf-text) !important;
+	border: 1px solid var(--error-color-high) !important;
+	border-radius: 8px !important;
+	box-shadow: 0 8px 24px color-mix(in srgb, var(--error-color-high) 22%, transparent) !important;
+}
+
+
+/* Nightfall mobile Wi-Fi client table: readable cards with no horizontal overflow. */
+@media screen and (max-width:899px) {
+  html #wifi_assoclist_table { display:block !important; width:100% !important; max-width:100% !important;
+    min-width:0 !important; box-sizing:border-box !important; overflow:visible !important; }
+  html #wifi_assoclist_table > .tr { display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:7px 12px; width:100% !important; max-width:100% !important; min-width:0 !important;
+    box-sizing:border-box; padding:12px 10px; border-bottom:1px solid var(--nf-stroke); align-items:start; }
+  html #wifi_assoclist_table > .tr:first-child { display:none !important; }
+  html #wifi_assoclist_table > .tr > .td, html #wifi_assoclist_table > .tr > td {
+    display:block !important; width:auto !important; min-width:0 !important; max-width:100% !important;
+    box-sizing:border-box; overflow-wrap:anywhere; white-space:normal !important; padding:3px 0; text-align:left !important; }
+  html #wifi_assoclist_table > .tr > :nth-child(1), html #wifi_assoclist_table > .tr > :nth-child(3),
+  html #wifi_assoclist_table > .tr > :nth-child(5), html #wifi_assoclist_table > .tr > :nth-child(6) { grid-column:1 / -1; }
+  html #wifi_assoclist_table > .tr > :nth-child(1) .ifacebadge { display:flex; width:100% !important;
+    max-width:100% !important; min-width:0 !important; min-height:46px; align-items:center; justify-content:center;
+    white-space:normal; overflow-wrap:anywhere; box-sizing:border-box; }
+  html #wifi_assoclist_table > .tr > :nth-child(2)::before { content:"MAC-адрес"; }
+  html #wifi_assoclist_table > .tr > :nth-child(3)::before { content:"Хост"; }
+  html #wifi_assoclist_table > .tr > :nth-child(4)::before { content:"Сигнал / шум"; }
+  html #wifi_assoclist_table > .tr > :nth-child(5)::before { content:"Скорость приёма / отправки"; }
+  html #wifi_assoclist_table > .tr > :nth-child(2)::before, html #wifi_assoclist_table > .tr > :nth-child(3)::before,
+  html #wifi_assoclist_table > .tr > :nth-child(4)::before, html #wifi_assoclist_table > .tr > :nth-child(5)::before {
+    display:block; margin-bottom:3px; color:var(--nf-text-dim); font-size:11px; font-weight:600; }
+  html #wifi_assoclist_table > .tr > :nth-child(6) { display:flex !important; justify-content:flex-start; }
+  html #wifi_assoclist_table > .tr > :nth-child(6) .cbi-button, html #wifi_assoclist_table > .tr > :nth-child(6) button,
+  html #wifi_assoclist_table > .tr > :nth-child(6) .btn { width:auto !important; max-width:100% !important;
+    min-width:112px !important; white-space:nowrap; margin:2px 0 0; }
+  html .cbi-page-actions { position:static !important; inset:auto !important; width:100% !important; max-width:100% !important;
+    box-sizing:border-box; margin:12px 0 18px !important; padding:10px !important; display:flex !important;
+    flex-wrap:wrap; gap:8px; justify-content:stretch; transform:none !important; }
+  html .cbi-page-actions > * { flex:1 1 calc(50% - 8px); min-width:0 !important; max-width:100% !important;
+    box-sizing:border-box; white-space:normal; text-align:center; }
+  html body.nf-app { padding-bottom:calc(116px + env(safe-area-inset-bottom, 0px)) !important; }
+  html #view, html .container, html .cbi-map, html .cbi-section, html fieldset.cbi-section {
+    min-width:0; max-width:100%; box-sizing:border-box; }
+  html body { overflow-x:hidden; }
+}
+
+/* Standard LuCI Network → Wireless: keep radio/AP rows inside narrow phones. */
+@media screen and (max-width:640px) {
+  html body[data-page="admin-network-wireless"] #view,
+  html body[data-page="admin-network-wireless"] #view .container,
+  html body[data-page="admin-network-wireless"] #view .cbi-map,
+  html body[data-page="admin-network-wireless"] #view .cbi-section,
+  html body[data-page="admin-network-wireless"] #view fieldset.cbi-section {
+    width:100% !important; max-width:100% !important; min-width:0 !important; box-sizing:border-box !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table {
+    display:block !important; width:100% !important; max-width:100% !important; min-width:0 !important;
+    overflow:visible !important; box-sizing:border-box !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr {
+    display:flex !important; flex-wrap:wrap !important; align-items:stretch !important; gap:7px 8px;
+    width:100% !important; max-width:100% !important; min-width:0 !important; box-sizing:border-box !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr > .td,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr > td {
+    flex:1 1 100% !important; width:auto !important; min-width:0 !important; max-width:100% !important;
+    box-sizing:border-box !important; white-space:normal !important; overflow-wrap:anywhere !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr .ifacebadge,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr .cbi-button,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr button,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr .btn {
+    max-width:100% !important; box-sizing:border-box !important; white-space:normal !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr .cbi-button,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr button,
+  html body[data-page="admin-network-wireless"] #view .cbi-section-table .tr .btn {
+    flex:1 1 0 !important; min-width:0 !important;
+  }
+  html body[data-page="admin-network-wireless"] #view .cbi-page-actions {
+    position:static !important; display:flex !important; flex-wrap:wrap !important; gap:8px !important;
+    width:100% !important; max-width:100% !important; box-sizing:border-box !important;
+    margin:12px 0 calc(124px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+
+
+/* Journal event filters: keep every category reachable on narrow screens. */
+.nfm .nfm-log-event-tabs {
+  display:flex !important; flex-wrap:nowrap !important; align-items:center;
+  width:100% !important; max-width:100% !important; min-width:0 !important;
+  overflow-x:auto !important; overflow-y:hidden !important;
+  -webkit-overflow-scrolling:touch; scrollbar-width:thin;
+  padding:3px !important; gap:4px !important;
+}
+.nfm .nfm-log-event-tabs > .nfm-tab {
+  flex:0 0 auto !important; min-width:max-content !important;
+  white-space:nowrap !important; overflow:visible !important;
+  padding:7px 11px !important; line-height:1.25 !important;
+}
+.nfm .nfm-log-event-tabs::-webkit-scrollbar { height:3px; }
+.nfm .nfm-log-event-tabs::-webkit-scrollbar-thumb { background:var(--nfm-border); border-radius:4px; }
+
+/* Associated stations in LuCI: use stable flex columns instead of conflicting
+ * six-track grids. Some OpenWrt versions render five cells, others six. */
+@media screen and (min-width:900px) {
+  html #wifi_assoclist_table { display:block !important; width:100% !important;
+    max-width:100% !important; min-width:0 !important; box-sizing:border-box !important; }
+  html #wifi_assoclist_table > .tr { display:flex !important; flex-wrap:nowrap !important;
+    align-items:center !important; gap:8px !important; width:100% !important;
+    min-width:0 !important; max-width:100% !important; box-sizing:border-box !important; }
+  html #wifi_assoclist_table > .tr > .td,
+  html #wifi_assoclist_table > .tr > td { display:block !important; flex:1 1 0;
+    min-width:0 !important; max-width:none !important; box-sizing:border-box !important;
+    white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal !important;
+    background:transparent !important; box-shadow:none !important; border-left:0 !important;
+    border-right:0 !important; }
+  html #wifi_assoclist_table > .tr > :nth-child(1) { flex:1.15 1 150px; }
+  html #wifi_assoclist_table > .tr > :nth-child(2) { flex:1 1 130px; }
+  html #wifi_assoclist_table > .tr > :nth-child(3) { flex:1.8 1 190px; }
+  html #wifi_assoclist_table > .tr > :nth-child(4) { flex:.9 1 105px; }
+  html #wifi_assoclist_table > .tr > :nth-child(5) { flex:1.8 1 220px; }
+  html #wifi_assoclist_table > .tr > :nth-child(6) { flex:.85 1 100px; }
+  html #wifi_assoclist_table > .tr > :nth-child(4) { justify-content:center !important; }
+  html #wifi_assoclist_table > .tr.table-titles > :nth-child(4) { text-align:center !important; }
+  html #wifi_assoclist_table > .tr:not(:first-child) { padding:8px 6px !important;
+    border-bottom:1px solid var(--nf-stroke) !important; }
+  html #wifi_assoclist_table > .tr:not(:first-child):nth-child(even) { background:color-mix(in srgb, var(--nf-card) 55%, transparent) !important; }
+}
+
+/* Alpha.6: center signal quality and disconnect action in mobile station cards. */
+@media screen and (max-width:899px) {
+  html #wifi_assoclist_table > .tr > :nth-child(4) {
+    grid-column:1 / -1 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    text-align:center !important;
+    width:100% !important;
+    margin-inline:auto !important;
+  }
+  html #wifi_assoclist_table > .tr > :nth-child(4) img,
+  html #wifi_assoclist_table > .tr > :nth-child(4) .ifacebadge,
+  html #wifi_assoclist_table > .tr > :nth-child(4) > * {
+    margin-inline:auto !important;
+    text-align:center !important;
+  }
+  html #wifi_assoclist_table > .tr > :nth-child(6) {
+    display:flex !important;
+    width:100% !important;
+    justify-content:center !important;
+    align-items:center !important;
+    text-align:center !important;
+  }
+  html #wifi_assoclist_table > .tr > :nth-child(6) .cbi-button,
+  html #wifi_assoclist_table > .tr > :nth-child(6) button,
+  html #wifi_assoclist_table > .tr > :nth-child(6) .btn {
+    display:inline-flex !important;
+    margin:4px auto 0 !important;
+    justify-content:center !important;
+    align-items:center !important;
+  }
+}
+
+/* Alpha.6: remove the stacked per-cell rectangles in the dark wireless client
+ * table. Keep the AP badge and action button as intentional controls. */
+@media screen and (min-width:900px) {
+  html #wifi_assoclist_table > .tr:not(:first-child),
+  html #wifi_assoclist_table > .tr:not(:first-child):nth-child(even) {
+    background:transparent !important;
+    box-shadow:none !important;
+  }
+  html #wifi_assoclist_table > .tr > .td,
+  html #wifi_assoclist_table > .tr > td {
+    background:transparent !important;
+    background-color:transparent !important;
+    box-shadow:none !important;
+    outline:0 !important;
+  }
+  html #wifi_assoclist_table > .tr > .td:not(:first-child) > :not(.ifacebadge):not(.cbi-button):not(button):not(.btn),
+  html #wifi_assoclist_table > .tr > td:not(:first-child) > :not(.ifacebadge):not(.cbi-button):not(button):not(.btn) {
+    background:transparent !important;
+    box-shadow:none !important;
+  }
+  html #wifi_assoclist_table > .tr:not(:first-child) {
+    border-bottom:1px solid var(--nf-stroke) !important;
+  }
+
+}
+
+/* Hide the redundant standalone MAC column at every viewport size. This selector
+ * outranks LuCI's !important cell-layout rules, which otherwise expose it again. */
+html #wifi_assoclist_table.nf-hostmerged > .tr > .nf-wifi-mac-cell {
+  display:none !important; flex:0 0 0 !important; width:0 !important; padding:0 !important;
+}
+
+/* Alpha.7: remove LuCI's per-cell separator bars and row-style blocks from
+ * the associated-stations table. Keep one clean separator per client row. */
+html #wifi_assoclist_table > .tr:not(:first-child),
+html #wifi_assoclist_table > .tr:not(:first-child).cbi-rowstyle-2,
+html #wifi_assoclist_table > .tr:not(:first-child):nth-child(even),
+html #wifi_assoclist_table > .tr:not(:first-child):nth-child(odd) {
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+html #wifi_assoclist_table > .tr:not(:first-child) > .td,
+html #wifi_assoclist_table > .tr:not(:first-child) > td {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  outline: 0 !important;
+}
+html #wifi_assoclist_table > .tr:not(:first-child):hover > .td,
+html #wifi_assoclist_table > .tr:not(:first-child):hover > td {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html #wifi_assoclist_table > .tr:not(:first-child) {
+  border-bottom: 1px solid var(--nf-stroke) !important;
+}
+html #wifi_assoclist_table > .tr:not(:first-child) > :first-child .ifacebadge,
+html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button, button, .btn) {
+  background-color: var(--nf-ctrl, var(--nf-card)) !important;
+}
+
+
+/* Alpha.8: dedicated mobile layout for the monitor's Wi-Fi clients table.
+ * Each field gets a full-width label/value row; long bridge/AP badges never
+ * collapse into narrow chips and signal remains aligned with its value. */
+@media screen and (max-width: 640px) {
+  html .nfm .nfm-clients-table { display:block !important; width:100% !important; table-layout:auto !important; }
+  html .nfm .nfm-clients-table thead { display:none !important; }
+  html .nfm .nfm-clients-table tbody { display:block !important; width:100% !important; }
+  html .nfm .nfm-clients-table tbody tr {
+    display:grid !important; grid-template-columns:minmax(0,1fr) !important;
+    gap:0 !important; padding:9px 0 !important; margin:0 !important;
+    border:0 !important; border-bottom:1px solid var(--nfm-border) !important;
+    border-radius:0 !important; background:transparent !important; box-shadow:none !important;
+  }
+  html .nfm .nfm-clients-table tbody tr:last-child { border-bottom:0 !important; }
+  html .nfm .nfm-clients-table tbody td {
+    display:grid !important; grid-template-columns:minmax(76px, 28%) minmax(0,1fr) !important;
+    align-items:start !important; justify-content:stretch !important;
+    gap:8px !important; width:100% !important; min-width:0 !important;
+    padding:5px 3px !important; margin:0 !important; border:0 !important;
+    text-align:left !important; white-space:normal !important;
+    overflow-wrap:anywhere !important; background:transparent !important;
+    box-shadow:none !important;
+  }
+  html .nfm .nfm-clients-table tbody td::before {
+    content:attr(data-l); display:block !important; grid-column:1;
+    color:var(--nfm-muted,var(--nfm-text-dim)); font-size:11px !important;
+    line-height:1.35 !important; text-align:left !important; white-space:normal !important;
+  }
+  html .nfm .nfm-clients-table tbody td:first-child {
+    display:block !important; padding:5px 3px 8px !important;
+    font-size:13px !important; font-weight:650 !important;
+  }
+  html .nfm .nfm-clients-table tbody td:first-child::before { content:none !important; }
+  html .nfm .nfm-clients-table .nfm-client-value {
+    display:flex !important; flex-wrap:wrap !important; align-items:center !important;
+    justify-content:flex-start !important; gap:5px 8px !important;
+    min-width:0 !important; max-width:100% !important; text-align:left !important;
+    white-space:normal !important; overflow-wrap:anywhere !important;
+  }
+  html .nfm .nfm-clients-table .nfm-client-device { font-weight:650 !important; }
+  html .nfm .nfm-clients-table .nfm-chip {
+    display:inline-flex !important; flex:0 1 auto !important; width:auto !important;
+    min-width:0 !important; max-width:100% !important; white-space:normal !important;
+    overflow-wrap:anywhere !important; line-height:1.3 !important;
+  }
+  html .nfm .nfm-clients-table .nfm-client-signal-value {
+    flex-direction:row !important; align-items:center !important;
+  }
+  html .nfm .nfm-clients-table .nfm-client-signal-value .nfm-sig {
+    display:inline-flex !important; flex:none !important; margin:0 !important;
+  }
+}
+
+
+/* Keep the Stars canvas behind LuCI panels and navigation without
+   overriding the desktop fixed sidebar or the mobile sticky header. */
+html[data-nf-bg="stars"] #maincontent { position: relative; z-index: 1; }
+html[data-nf-bg="stars"] header { z-index: 5; }
+
+/* Nightfall seasonal canvas layers.
+   Winter is a foreground effect; the other scenes remain behind LuCI content. */
+/* Seasonal canvas belongs to the theme pages only. The login screen has
+   its own loginBg and must never inherit the selected theme season. */
+#nf-snow-canvas { display: none; }
+html[data-nf-bg="snow"] body:not(.nf-blank) > #nf-snow-canvas {
+	display: block; z-index: 2501 !important; pointer-events: none;
+}
+html[data-nf-bg="leaves"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="spring"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="summer"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="aurora"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="fogmount"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="rain"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="underwater"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="stars"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="sunset"] body:not(.nf-blank) > #nf-snow-canvas,
+html[data-nf-bg="ocean"] body:not(.nf-blank) > #nf-snow-canvas {
+	display: block; z-index: 0 !important; pointer-events: none;
+}
+/* The same seasonal renderer is reused on the login screen, but only when
+   a separate login season has been selected. */
+html[data-nf-login-season="winter"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="spring"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="summer"] body.nf-blank > #nf-snow-canvas,
+html[data-nf-login-season="autumn"] body.nf-blank > #nf-snow-canvas {
+	display: block !important; z-index: 0 !important; pointer-events: none;
+}
+
+html[data-nf-bg="snow"] body:not(.nf-blank)::before,
+html[data-nf-bg="snow"] body:not(.nf-blank)::after {
+	background-image: none !important; animation: none !important;
+}
+/* Summer is painted entirely by summer.js; disable the former blurred pseudo-scene. */
+html[data-nf-bg="summer"] body:not(.nf-blank)::before,
+html[data-nf-bg="summer"] body:not(.nf-blank)::after {
+	background: none !important; background-image: none !important;
+	animation: none !important; opacity: 0 !important;
+}
+body > header { z-index: 800; }
+body > #maincontent, body > footer { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+	html[data-nf-bg="snow"] #nf-snow-canvas,
+	html[data-nf-bg="leaves"] #nf-snow-canvas,
+	html[data-nf-bg="spring"] #nf-snow-canvas,
+	html[data-nf-bg="summer"] #nf-snow-canvas { animation: none !important; }
+}
+
+
+/* Background library: categories, search, favourites, recents and live hover preview */
+.nf-bg-search { width: 100%; margin: 0 0 8px; }
+.nf-bg-catalog { display: flex; flex-direction: column; gap: 7px; }
+.nf-bg-group { border: 1px solid var(--nf-stroke); border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--nf-card) 72%, transparent); }
+.nf-bg-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 6px 10px; text-align: left; color: var(--nf-text); background: var(--nf-card-alt); border: 0; font-size: calc(12.5px * var(--nf-fsz, 1)); font-weight: 600; cursor: pointer; }
+.nf-bg-group-head:hover { background: var(--nf-hover); }
+.nf-bg-group-head.is-static { cursor: default; }
+.nf-bg-group-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-bg-group-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; margin-left: auto; }
+.nf-bg-group-count { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border: 1px solid var(--nf-stroke); border-radius: 999px; color: var(--nf-text-dim); background: color-mix(in srgb, var(--nf-card) 75%, transparent); font-size: 10px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.nf-bg-group-chevron { position: relative; width: 8px; height: 8px; margin-right: 2px; border-right: 1.5px solid var(--nf-text-dim); border-bottom: 1.5px solid var(--nf-text-dim); transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
+.nf-bg-group-head[aria-expanded="true"] .nf-bg-group-chevron { transform: rotate(225deg) translate(-1px, -1px); }
+.nf-bg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 7px; }
+.nf-bg-item { position: relative; min-width: 0; }
+.nf-bg-card { display: flex; align-items: center; width: 100%; min-height: 36px; padding: 6px 30px 6px 9px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--nf-text); background: var(--nf-ctrl); border: 1px solid var(--nf-stroke) !important; border-radius: 7px; font-size: calc(12px * var(--nf-fsz, 1)); cursor: pointer; }
+.nf-bg-card:hover { border-color: var(--nf-accent) !important; background: var(--nf-hover); }
+.nf-bg-card[aria-pressed="true"] { border-color: var(--nf-accent) !important; box-shadow: inset 0 0 0 1px var(--nf-accent); font-weight: 700; }
+.nf-bg-star { position: absolute; top: 3px; right: 4px; width: 26px; height: 28px; padding: 0; color: var(--nf-text-dim); background: transparent; border: 0; font-size: 17px; cursor: pointer; }
+.nf-bg-star[aria-pressed="true"] { color: var(--nf-accent); }
+.nf-bg-caption { padding: 4px 2px; color: var(--nf-text-dim); font-size: 11px; }
+@media (max-width: 420px) { .nf-bg-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .nf-bg-card, .nf-bg-group-head { transition: none !important; } }
+
+
+/* Keep the background catalogue inside the personalisation flyout,
+   including the search input's native padding and border. */
+.nf-pop { box-sizing: border-box; max-width: calc(100vw - 24px); min-width: 0; overflow-x: hidden; }
+.nf-pop *, .nf-pop *::before, .nf-pop *::after { box-sizing: border-box; }
+.nf-pop-sec, .nf-bg-catalog, .nf-bg-group, .nf-bg-grid, .nf-bg-item { min-width: 0; max-width: 100%; }
+.nf-bg-search {
+	display: block !important;
+	width: calc(100% - 8px) !important;
+	min-width: 0 !important;
+	max-width: calc(100% - 8px) !important;
+	margin-right: 8px;
+	box-sizing: border-box !important;
+}

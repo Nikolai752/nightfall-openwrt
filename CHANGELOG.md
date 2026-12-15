@@ -1,3 +1,34 @@
+## v1.30.25 · Управление доступом и обновление графиков
+
+- [Доступ в интернет] Если роутер не смог применить правило, Nightfall сообщает об ошибке. Сохранённое правило остаётся для повторной попытки. Журнал и уведомления обновляются после успешного применения.
+- [Устройства] Одновременные изменения из LuCI и Telegram записываются по очереди, чтобы сохранить правки разных устройств и групп.
+- [Обзор] Медленные ответы больше не заменяют свежие замеры. Карточки используют один запрос, когда им одновременно нужна одна и та же история.
+- [Графики] При переподключении интерфейса пропуски остаются на своих местах. Пустые ряды исчезнувших интерфейсов удаляются из кеша.
+- [Перезагрузка] Если за три минуты не удалось подтвердить возвращение роутера, «Обзор» предлагает обновить страницу вручную.
+- [Сборка] Исходники темы, «Обзора», стилей, Telegram, сборщика статистики и управления доступом разделены на 104 части. Из них собираются девять файлов по прежним путям. Исправлены права запуска утилиты подготовки Telegram.
+
+### English
+
+## v1.30.25 · Internet access controls and chart updates
+
+- [Internet access] Nightfall reports an error if the router cannot apply a rule. The saved rule remains available for retry. Logs and notifications reflect successfully applied changes.
+- [Devices] Changes from LuCI and Telegram are written in sequence to preserve concurrent edits to devices and groups.
+- [Overview] Slow responses no longer overwrite newer samples. Cards share a request when they need the same history at the same time.
+- [Charts] Gaps stay at the correct timestamps when an interface reconnects. Empty series for disconnected interfaces are removed from the cache.
+- [Reboot] If the router’s return cannot be confirmed within three minutes, Overview prompts you to refresh the page manually.
+- [Build] The theme, Overview, styles, Telegram, collector and access control sources are split into 104 parts. They build into nine files at their existing paths. The Telegram provisioning helper now has executable permissions.
+
+### 中文
+
+## v1.30.25 · 互联网访问控制与图表更新
+
+- [互联网访问] 路由器无法应用规则时，Nightfall 会提示错误，并保留已保存的规则以便重试。规则成功应用后才会更新日志并发送通知。
+- [设备] 依次写入来自 LuCI 和 Telegram 的更改，避免同时修改设备或分组时丢失设置。
+- [概览] 响应较慢的请求不会再覆盖较新的采样数据。多个卡片同时需要相同的历史数据时会共用一次请求。
+- [图表] 接口重新连接后，缺失的数据仍对应原来的时间点。已断开接口的空数据序列会从缓存中清除。
+- [重启] 如果三分钟内无法确认路由器已恢复在线，概览页面会提示手动刷新。
+- [构建] 主题、概览、样式、Telegram、采集器和访问控制的源代码已拆分为 104 个部分，构建后仍按原路径生成九个文件。已修复 Telegram 初始化工具的执行权限。
+
 ## v1.30.24 · Модульная структура монитора ресурсов
 
 - [Монитор] Код вкладок, стили и сбор данных разделены на модули LuCI. Все 13 вкладок сохранили прежний вид и расположение. Основной файл `monitor.js` сократился с 6 253 до 421 строки.

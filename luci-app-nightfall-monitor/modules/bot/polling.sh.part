@@ -1,0 +1,58 @@
+fails=0
+# Пульс бота хранится рядом с историей API: USB при наличии, иначе /tmp.
+hb() {
+	tg_store_lock || return 0
+	_tgdata=$(tg_store_dir)
+	[ -n "$_tgdata" ] || _tgdata=$DIR
+	printf '%s %s\n' "$(date +%s)" "$1" >> "$_tgdata/bot.health" 2>/dev/null
+	HBN=$(( ${HBN:-0} + 1 ))
+	if [ $((HBN % 200)) -eq 0 ]; then
+		_hb_tmp=$(mktemp "$_tgdata/.bot.health.XXXXXX" 2>/dev/null)
+		[ -z "$_hb_tmp" ] || { tail -n 25000 "$_tgdata/bot.health" > "$_hb_tmp" 2>/dev/null && mv "$_hb_tmp" "$_tgdata/bot.health" || rm -f "$_hb_tmp"; }
+	fi
+	tg_store_unlock
+	return 0
+}
+while :; do
+	upd_auto
+	r=$(NF_TMO=45 "$NOTIFY" raw getUpdates -d "offset=$off" -d timeout=30 -d 'allowed_updates=["message","callback_query","widget_query"]' 2>/dev/null)
+	case "$r" in
+	*'"ok":true'*)
+		fails=0; hb 1
+		printf '%s' "$r" | parse > "$DIR/bot.upd"
+		while IFS='|' read -r id chat frm cb dt mid wq txt; do
+			[ -n "$id" ] || continue
+			off=$((id + 1))
+			[ "$chat" = "$CHAT" ] || continue          # чужим не отвечаем
+			FROM=$frm; ADM=0; is_admin "$frm" && ADM=1
+			if [ -n "$wq" ]; then   # запрос из виджета: ответить надо в течение 15 секунд, состояние хранит бот
+				case "$dt" in s) ans=$(status_json) ;; *) ans="" ;; esac
+				"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" --data-urlencode "data=$ans" >/dev/null 2>&1
+				continue
+			fi
+			# «убирать за собой»: в личном чате в чате остаётся один свежий ответ внизу (в группе чужие сообщения не трогаем)
+			CLEAN=1; [ "$(cfg TG_CLEAN)" = 0 ] && CLEAN=0; case "$CHAT" in -*) CLEAN=0 ;; esac
+			OLD=""
+			if [ -n "$cb" ]; then
+				"$NOTIFY" raw answerCallbackQuery -d "callback_query_id=$cb" >/dev/null 2>&1 &   # подтверждение нажатия в фоне, чтобы не задерживать ответ
+				MID=$mid; UMID=""
+				# Keep the document message visible; restore steps are posted as separate messages.
+				case "$dt" in bk:check:*) MID="" ;; esac
+				# кнопку нажали на старом ответе, который уже не внизу: присылаем новый, старый удаляем
+				if grep -qx "$mid" "$DIR/bot.widgets" 2>/dev/null; then OLD="$mid"; MID=""   # кнопка под виджетом: его правкой не заменить, присылаем новое сообщение
+				elif [ "$CLEAN" = 1 ] && grep -qx "$mid" "$MSGS" 2>/dev/null && [ "$(tail -n 1 "$MSGS")" != "$mid" ]; then OLD=$(cat "$MSGS"); : > "$MSGS"; MID=""; fi
+				run "$dt"; MID=""
+			else
+				UMID=$mid; [ -z "$UMID" ] || track "$UMID"
+				if [ "$CLEAN" = 1 ]; then OLD="$(cat "$MSGS") $(cat "$DIR/bot.panel" 2>/dev/null)"; : > "$MSGS"; fi   # и прежняя панель, даже если её нет в списке
+				handle "$txt"; UMID=""
+			fi
+			[ -z "$OLD" ] || purge $OLD
+		done < "$DIR/bot.upd" ;;
+	*)
+		fails=$((fails + 1)); hb 0; d=$((fails * 10)); [ "$d" -le 120 ] || d=120
+		printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$r" | head -c 300 | tr -d '\n')" > "$DIR/bot.err"   # последняя ошибка: смотреть командой cat /tmp/nightfall/bot.err
+		[ -n "$NF_NOSLEEP" ] || sleep "$d" ;;
+	esac
+	[ -n "$NF_ONCE" ] && break
+done

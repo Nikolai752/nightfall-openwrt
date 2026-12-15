@@ -1,0 +1,67 @@
+load_status() {
+	command -v "$STEER" >/dev/null 2>&1 || return 1
+	STATUS_JSON=$("$STEER" status 2>/dev/null) || return 1
+	[ -n "$STATUS_JSON" ] && [ -r "$JSHN" ] || return 1
+	. "$JSHN"
+	json_load "$STATUS_JSON" >/dev/null 2>&1 || return 1
+	json_select outputs >/dev/null 2>&1 || return 1
+}
+read_steer_output() {
+	KIND= DEV= TABLE= MARK= READY=false
+	outname "$OUT_NAME" || return 1
+	json_select "$OUT_NAME" >/dev/null 2>&1 || return 1
+	json_get_vars kind device table mark up failed
+	KIND=$kind; DEV=$device; TABLE=$table; MARK=$mark
+	if [ -z "$DEV" ] && json_select group >/dev/null 2>&1; then
+		json_get_var selected selected
+		# Current object -> outputs map -> selected member. Keep the jshn cursor
+		# on the selected output when returning to the caller.
+		json_select ..
+		json_select ..
+		if outname "$selected" && json_select "$selected" >/dev/null 2>&1; then
+			json_get_var member_device device
+			json_get_var member_table table
+			json_get_var member_mark mark
+			[ -n "$DEV" ] || DEV=$member_device
+			[ -n "$TABLE" ] || TABLE=$member_table
+			[ -n "$MARK" ] || MARK=$member_mark
+			json_select ..
+			json_select "$OUT_NAME" >/dev/null 2>&1 || return 1
+		else
+			json_select "$OUT_NAME" >/dev/null 2>&1 || return 1
+		fi
+	fi
+	json_select .. >/dev/null 2>&1 || :
+	# OpenWrt jshn exports JSON booleans as 1/0, not true/false.
+	case "$up:$failed" in 1:|1:0|true:|true:false) READY=true ;; esac
+	devname "$DEV" || READY=false
+	num "$TABLE" || READY=false
+	printf '%s' "$MARK" | grep -qE '^0x[0-9A-Fa-f]{1,8}$' || READY=false
+	updev "$DEV" || READY=false
+	route=$("$IP" -4 route show table "$TABLE" default 2>/dev/null | head -n 1)
+	[ -n "$route" ] && printf '%s\n' "$route" | grep -Fq "dev $DEV" || READY=false
+}
+discover_steer() {
+	load_status || return 0
+	json_get_keys OUT_NAMES
+	for OUT_NAME in $OUT_NAMES; do
+		read_steer_output
+		num "$TABLE" || continue
+		kind_label=$KIND; [ -n "$kind_label" ] || kind_label=Steer
+		dev_label=$DEV; [ -n "$dev_label" ] || dev_label=?
+		printf '{"id":"steer:%s","label":"%s","device":"%s","table":%s,"mark":"%s","ready":%s},\n' \
+			"$OUT_NAME" "$(esc "$OUT_NAME · $kind_label · $dev_label")" "$(esc "$DEV")" "$TABLE" "$MARK" "$READY"
+	done
+	json_select ..
+}
+discover_interfaces() {
+	"$IP" -o link show 2>/dev/null | while IFS= read -r line; do
+		name=$(printf '%s\n' "$line" | awk '{n=$2;sub(/:$/,"",n);sub(/@.*/,"",n);print n}')
+		devname "$name" || continue
+		[ "$name" = lo ] && continue
+		flags=$(printf '%s\n' "$line" | sed -n 's/^[^<]*<\([^>]*\)>.*/\1/p')
+		case ",$flags," in *,UP,*) ;; *) continue ;; esac
+		kind=$(iface_kind "$name") || continue
+		printf '{"id":"iface:%s","label":"%s · %s","device":"%s","ready":true},\n' "$name" "$(esc "$name")" "$kind" "$name"
+	done
+}

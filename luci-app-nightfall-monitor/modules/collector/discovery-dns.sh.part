@@ -1,0 +1,64 @@
+# ---------- новые устройства ----------
+# Источник: ARP-таблица (проводные и Wi-Fi) и аренды DHCP. Первый запуск только запоминает то, что уже есть.
+do_newdev() {
+	[ "$NEWDEV" = 1 ] || return 0
+	[ -r "$PROC/net/arp" ] || return 0
+	seed=0; [ -f "$KNOWN" ] || seed=1
+	awk -v known="$KNOWN" -v leases="$LEASES" -v seed="$seed" -v out="$DIR/newdev.out" -v wan="$wdev" '
+		BEGIN {
+			while ((getline l < known) > 0) { split(l, a, "|"); k[a[1]] = 1 }
+			close(known)
+			while ((getline l < leases) > 0) { split(l, a, " "); m = tolower(a[2]); nm[m] = (a[4] == "*" ? "" : a[4]); ip[m] = a[3]; ls[m] = 1 }
+			close(leases)
+		}
+		NR > 1 && $3 == "0x2" && $4 != "00:00:00:00:00:00" && ($6 != wan || (tolower($4) in ls)) {   # на WAN-интерфейсе берём только клиентов из аренд DHCP (схема «на одной ноге»)
+			m = tolower($4); ip[m] = $1
+			if (!(m in k)) { k[m] = 1; print m "|" nm[m] "|" ip[m] > out; n++ }
+		}
+		END {
+			# арендованные, но сейчас не видимые адреса тоже считаем знакомыми (иначе после включения «новыми» станут свои выключенные устройства)
+			for (m in ls) if (!(m in k)) { k[m] = 1; print m "|" nm[m] "|" ip[m] > out }
+		}' "$PROC/net/arp"
+	[ -s "$DIR/newdev.out" ] || { rm -f "$DIR/newdev.out"; [ "$seed" = 1 ] && : > "$KNOWN"; return 0; }
+	while IFS='|' read -r m nm ipa; do
+		printf '%s|%s|%s\n' "$m" "$nm" "$now" >> "$KNOWN"
+		[ "$seed" = 1 ] && continue
+		h=$(printf '%s' "$m" | cut -c2)
+		priv=""; case "$h" in 2|6|a|e|A|E) priv=" (частный адрес Wi-Fi, у телефона он может меняться)" ;; esac
+		txt="Новое устройство в сети: ${nm:-без имени}, $ipa, $m$priv"
+		event warn "$txt" quiet
+		k=$(printf '%s' "$m" | tr -d ':')
+		tgsend "🆕 $(clean "$txt"). Если это ваше устройство, больше это сообщение не повторится." "{\"inline_keyboard\":[[{\"text\":\"✅ Это моё\",\"callback_data\":\"ok:$k\"},{\"text\":\"🚫 Заблокировать\",\"callback_data\":\"bk:$k\"}]]}"
+	done < "$DIR/newdev.out"
+	rm -f "$DIR/newdev.out"
+}
+
+# журнал DNS dnsmasq -> dns.map («адрес приложение»): по именам из ответов определяем, какому сервису принадлежит адрес
+do_dns() {
+	[ "$APPS" = 1 ] || return 0
+	if [ -r "$DNSLOG" ]; then
+		size=$(wc -c < "$DNSLOG" 2>/dev/null | tr -d ' '); [ -n "$size" ] || size=0
+		# DNS map schema 2 stores the original queried hostname. Rebuild once on upgrade.
+		rebuild=0
+		if [ "$(cat "$DIR/dns.map.v" 2>/dev/null)" != 2 ]; then
+			rm -f "$DIR/dns.map"; : > "$DIR/dns.off"; off=0; rebuild=1
+		fi
+		off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
+		[ "$size" -ge "$off" ] || off=0
+		if [ "$size" -gt "$off" ]; then
+			tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
+		fi
+		[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
+		# журнал не должен расти бесконечно
+		if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi
+		echo "$size" > "$DIR/dns.off"
+	fi
+	# Passive Observer is an additional source. Keep its TTL map separate from dnsmasq's
+	# last-seen map so an expired answer cannot extend its lifetime.
+	if [ -r "$DNS_OBSERVER_MAP" ]; then
+		sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DNS_OBSERVER_APPS" "$now" observer < "$DNS_OBSERVER_MAP" || :
+	else
+		rm -f "$DNS_OBSERVER_APPS"
+	fi
+}
+

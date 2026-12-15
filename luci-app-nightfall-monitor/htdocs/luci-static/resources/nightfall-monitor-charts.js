@@ -9,8 +9,8 @@ function SVG(tag, attrs, children) {
 	const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
 	for (const k in attrs || {})
 		el.setAttribute(k, attrs[k]);
-	for (const child of [].concat(children || []))
-		if (child != null) el.appendChild(child);
+	for (const c of [].concat(children || []))
+		if (c != null) el.appendChild(c);
 	return el;
 }
 
@@ -234,4 +234,4 @@ function sparkline(cls) {
 }
 
 
-return baseclass.extend({ ring, chart, sparkline });
+return baseclass.extend({ SVG, ring, chart, sparkline });

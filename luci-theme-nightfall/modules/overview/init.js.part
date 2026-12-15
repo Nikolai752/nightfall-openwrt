@@ -1,0 +1,61 @@
+/* ---------- init ---------- */
+
+return baseclass.extend({
+	blockCard: blockCard,   /* карточка «Доступ в интернет» целиком, её же показывает вкладка «Устройства» монитора */
+	__init__() {
+		const path = (L.env.dispatchpath || []).join('/');
+		if (path !== 'admin/status/overview') return;
+
+		const view = document.getElementById('view');
+		if (!view) return;
+
+		let strip = null, extras = [], ready = false, timer = null;
+		const relayout = gridLayout(view);
+
+		const run = () => {
+			timer = null;
+			if (DRAG || !cardsOf(view).length) return;
+
+			if (!ready) {
+				ready = true;
+				strip = liveStrip();
+				strip.resetBtn.addEventListener('click', () => { saveOrder(null); sortCards(view, null); });
+				sortCards(view, loadOrder());
+				view.insertBefore(strip.el, cardsOf(view)[0]);
+				const nd = newDevBanner(); strip.el.insertBefore(nd.el, strip.el.firstChild); nd.start();
+				strip.start();
+				extras = [ healthCard(), wifiCard(), eventsCard(), quickCard(), topCard(), tempCard(), appsCard(), blockCard() ];
+				extras.forEach(x => { view.appendChild(x.el); x.start(); });
+			}
+			else {
+				sortCards(view, loadOrder());
+				const first = cardsOf(view)[0];
+				if (first && strip.el.nextSibling !== first && strip.el.parentNode === view)
+					view.insertBefore(strip.el, first);
+			}
+
+			decorateCards(view);
+			hideStockTemp(view, extras);
+			syncPins(view);
+			syncSizes(view);
+			markNoWrap(view); decorateHosts(view); levelFree(view);
+			enhanceBadges(view);
+			applyColumns(view, relayout);
+		};
+
+		const schedule = muts => {
+			if (timer || (muts && muts.every(m => (strip && strip.el.contains(m.target)) || extras.some(x => x.contains(m.target)) || (m.target === view && DRAG)))) return;
+			timer = window.setTimeout(run, 250);
+		};
+		new MutationObserver(muts => {
+			const own = muts.every(m => (strip && strip.el.contains(m.target)) || extras.some(x => x.contains(m.target)) || (m.target === view && DRAG));
+			if (!own) { enhanceBadges(view); markNoWrap(view); decorateHosts(view); levelFree(view); stabilizeTables(view); }
+			schedule(muts);
+		}).observe(view, { childList: true, subtree: true, characterData: true });
+		/* значки сигнала и Wi-Fi в таблицах догружаются уже после вставки строк: учитываем их размер сразу, не ждать следующего опроса */
+		view.addEventListener('load', ev => { if (ev.target && ev.target.tagName === 'IMG') stabilizeTables(view); }, true);
+		window.addEventListener('resize', () => { applyColumns(view); relayout(); });
+		new MutationObserver(() => { applyColumns(view); relayout(); }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-ov-cols', 'data-nf-ov-size', 'data-nf-ov-wide' ] });
+		schedule();
+	}
+});

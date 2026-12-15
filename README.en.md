@@ -142,6 +142,8 @@ The monitor can message you in Telegram when the internet goes down or comes bac
 
 **Device blocking.** The "Block" button lists devices (🟢 online, 🔴 blocked, ⏰ has a schedule); tapping one cuts it off the internet or restores it. The "Internet access" card on the Overview page does the same and also sets a daily "from … to …" schedule (may cross midnight). Only internet forwarding is blocked, by MAC address (a separate nft table `inet nightfall`); the router and the LAN stay reachable. Phones with a random Wi-Fi address are better blocked in the phone's own settings. The list lives in `/etc/nightfall-block.list`.
 
+**Confirming changes.** If the router cannot confirm a rule change, check the device on the Internet access card. [How to retry](FAQ.en.md#access-and-retries).
+
 **Quotas and log.** In the "Internet access" card (the ⏰ button on a device) you can set a daily traffic quota: when the device downloads more, its internet is cut until the end of the day and Telegram sends a "Restore for today" button. "Restore" also works for schedules: the rule is skipped until the end of the day. The log shows who was blocked, when and why (`/etc/nightfall-block.log`).
 
 **New device** messages arrive in Telegram with "It's mine" and "Block" buttons.

@@ -1,0 +1,256 @@
+	/* ---------- резервная копия настроек Nightfall на роутере ---------- */
+	var backupRestorePath = '', backupBusy = false;
+	/* Backend /usr/libexec/nightfall-backup streams Russian progress/error
+	   texts; rebuild the known shapes through catalog templates at display
+	   time. Unknown texts pass through unchanged. */
+	function trBackup(tx) {
+		if (typeof tx !== 'string') return tx;
+		var exact = {
+			'Архив проверен. Состав:': 1, 'Блок принят.': 1, 'Временная загрузка удалена.': 1,
+			'Загрузка начата.': 1, 'Настройки Nightfall восстановлены.': 1,
+			'TG_TOKEN и TG_PROXY не включены. Сетевые настройки OpenWrt не включены.': 1,
+			'Сетевые настройки OpenWrt не менялись. TG_TOKEN сохранён из текущей конфигурации.': 1,
+			'Перезапустите сборщик: /etc/init.d/nightfall-collector restart': 1,
+			'Предварительный просмотр завершён. Для восстановления выполните:': 1,
+			'Проверьте TG_PROXY и при необходимости задайте его заново.': 1,
+			'архив изменился или прочитан не полностью': 1, 'архив не найден': 1,
+			'архив не найден или недоступен для чтения': 1, 'архив повреждён или не является gzip-архивом': 1,
+			'архив пустой': 1, 'архив пустой или превышает 5 МБ': 1,
+			'архив содержит недопустимые пути или файлы': 1, 'в архиве нет настроек Nightfall': 1,
+			'в архиве обнаружены ссылки или специальные файлы': 1, 'в архиве отсутствует манифест': 1,
+			'в распакованной копии обнаружена символическая ссылка': 1,
+			'внешний накопитель отключился до создания копии': 1,
+			'восстановление отменено; исходные настройки возвращены': 1,
+			'загрузка не найдена': 1, 'запрошен пустой блок за концом архива': 1,
+			'идентификатор загрузки уже используется': 1, 'имя архива должно оканчиваться на .tar.gz': 1,
+			'каталог резервных копий не может быть символической ссылкой': 1,
+			'контрольные суммы не совпали; восстановление запрещено': 1,
+			'КРИТИЧЕСКАЯ ОШИБКА: не удалось полностью вернуть исходные настройки. Проверьте /etc вручную': 1,
+			'на роутере не найдены файлы настроек Nightfall': 1, 'небезопасный каталог резервных копий': 1,
+			'неверные параметры загрузки': 1, 'неверный идентификатор загрузки': 1, 'неверный размер блока': 1,
+			'недопустимое имя архива': 1, 'недопустимые символы блока': 1, 'неизвестный режим': 1,
+			'не найден sha256sum': 1, 'не найден tar': 1,
+			'не найдена base64. Установите пакет coreutils-base64 (apk add coreutils-base64) или используйте сборку BusyBox с applet base64': 1,
+			'не удалось безопасно декодировать архив': 1, 'не удалось безопасно начать загрузку': 1,
+			'не удалось выделить блок архива': 1, 'не удалось закодировать блок архива': 1,
+			'не удалось записать блок': 1, 'не удалось определить размер архива': 1, 'не удалось открыть /etc': 1,
+			'не удалось передать кодированный блок': 1, 'не удалось подготовить архив': 1,
+			'не удалось подготовить временные файлы': 1, 'не удалось подготовить временный блок': 1,
+			'не удалось подготовить защищённый файл секретов': 1, 'не удалось подготовить конфигурацию': 1,
+			'не удалось подготовить транзакцию восстановления': 1, 'не удалось посчитать контрольные суммы': 1,
+			'не удалось проверить архив': 1, 'не удалось проверить кодированный блок': 1,
+			'не удалось проверить прочитанный блок': 1, 'не удалось проверить размер блока': 1,
+			'не удалось прочитать архив': 1, 'не удалось распаковать архив': 1, 'не удалось собрать архив': 1,
+			'не удалось создать временный каталог': 1, 'не удалось создать каталог назначения': 1,
+			'не удалось создать каталог резервных копий': 1, 'не удалось сохранить TG_PROXY': 1,
+			'не удалось сохранить TG_TOKEN': 1, 'не удалось сохранить архив': 1,
+			'не удалось сохранить текущие секреты': 1, 'не удалось удалить секреты из копии': 1,
+			'смещение за пределами архива': 1, 'созданный gzip-архив не прошёл проверку целостности': 1,
+			'созданный tar-архив не прошёл проверку состава': 1, 'создан пустой архив': 1,
+			'точка монтирования изменилась; резервная копия не создана': 1, 'укажите путь к архиву': 1
+		};
+		if (exact[tx]) return tr(tx);
+		var m;
+		if ((m = /^Архив загружен: (.+)$/.exec(tx))) return tr('Архив загружен: %s').format(m[1]);
+		if ((m = /^архив не найден: (.+)$/.exec(tx))) return tr('архив не найден: %s').format(m[1]);
+		if ((m = /^Ошибка: (.+)$/.exec(tx))) return tr('Ошибка: %s').format(m[1]);
+		if ((m = /^Резервная копия создана: (.+)$/.exec(tx))) return tr('Резервная копия создана: %s').format(m[1]);
+		if ((m = /^Файлов: (\d+)$/.exec(tx))) return tr('Файлов: %s').format(m[1]);
+		if ((m = /^неполный base64-блок: (\d+) вместо (\d+) символов$/.exec(tx))) return tr('неполный base64-блок: %s вместо %s символов').format(m[1], m[2]);
+		if ((m = /^неполный блок архива: (\d+) из (\d+) байт$/.exec(tx))) return tr('неполный блок архива: %s из %s байт').format(m[1], m[2]);
+		if ((m = /^не удалось подготовить (.+)$/.exec(tx))) return tr('не удалось подготовить %s').format(m[1]);
+		if ((m = /^не удалось скопировать (.+)$/.exec(tx))) return tr('не удалось скопировать %s').format(m[1]);
+		if ((m = /^не удалось создать каталог (.+)$/.exec(tx))) return tr('не удалось создать каталог %s').format(m[1]);
+		if ((m = /^небезопасный тип текущего файла (\/etc\/\S+); восстановление остановлено$/.exec(tx))) return tr('небезопасный тип текущего файла %s; восстановление остановлено').format(m[1]);
+		if ((m = /^не удалось сохранить текущий файл (\/etc\/\S+)$/.exec(tx))) return tr('не удалось сохранить текущий файл %s').format(m[1]);
+		if ((m = /^Ошибка установки (\/etc\/\S+)\. Возвращаю исходные настройки…$/.exec(tx))) return tr('Ошибка установки %s. Возвращаю исходные настройки…').format(m[1]);
+		if ((m = /^Хранилище: USB\/SD \((\S+)\); оставляем последние (\d+) копий\.$/.exec(tx))) return tr('Хранилище: USB/SD (%s); оставляем последние %s копий.').format(m[1], m[2]);
+		if ((m = /^Хранилище: временное \((\S+)\); постоянный USB\/SD не обнаружен или PERSIST_DIR не настроен\.$/.exec(tx))) return tr('Хранилище: временное (%s); постоянный USB/SD не обнаружен или PERSIST_DIR не настроен.').format(m[1]);
+		return tx;
+	}
+
+	function trBackupOut(tx) {
+		if (typeof tx !== 'string') return tx;
+		return tx.split('\n').map(trBackup).join('\n');
+	}
+
+	function backupNote(text, bad) {
+		if (!refs.backupNote) return;
+		refs.backupNote.textContent = trBackupOut(text);
+		refs.backupNote.classList.toggle('bad', !!bad);
+	}
+	function backupExec(args) {
+		var env = sid();
+		if (!env || !window.fetch) return Promise.reject(new Error(tr('Сначала войдите в LuCI.')));
+		return window.fetch(env.ubuspath || '/ubus/', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'call', params: [ env.sessionid, 'file', 'exec', { command: '/usr/libexec/nightfall-backup', params: args } ] })
+		}).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+			var res = j && j.result;
+			if (!res || res[0] !== 0) throw new Error(res && res[0] === 6 ? tr('Нет прав на резервное копирование. Выйдите и войдите в LuCI заново.') : (j && j.error && j.error.message) || tr('Ошибка вызова роутера.'));
+			var data = res[1] || {};
+			if (data.code !== undefined && +data.code !== 0) throw new Error(String(data.stderr || data.stdout || tr('Команда завершилась с ошибкой.')).trim());
+			return String(data.stdout || '').replace(/\s+$/, '');
+		});
+	}
+	function backupBusyState(on) {
+		backupBusy = !!on;
+		if (!pop) return;
+		Array.prototype.forEach.call(pop.querySelectorAll('.nf-backup-sec button'), function (b) { b.disabled = backupBusy; });
+	}
+	function decodeBackupChunk(b64) {
+		var raw = window.atob(b64), bytes = new Uint8Array(raw.length);
+		for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+		return bytes;
+	}
+	function saveBackupBlob(parts, name) {
+		var blob = new Blob(parts, { type: 'application/gzip' }), url = URL.createObjectURL(blob), a = h('a', { href: url, download: name });
+		a.addEventListener('click', function (ev) { ev.stopPropagation(); });
+		document.body.appendChild(a); a.click();
+		window.setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+	}
+	function createAndDownloadBackup() {
+		if (backupBusy) return;
+		backupBusyState(true); backupNote(tr('Создаю резервную копию…'));
+		backupExec([ 'create' ]).then(function (out) {
+			var m = out.match(/Резервная копия создана:\s*(\/[^\s]+\.tar\.gz)/);
+			if (!m) throw new Error(out || tr('Роутер не сообщил путь к архиву.'));
+			var name = m[1].split('/').pop(), parts = [], offset = 0, chunkSize = 24576;
+			return backupExec([ 'download-info', name ]).then(function (info) {
+				var sm = info.match(/(?:^|\s)size=(\d+)(?:\s|$)/), hm = info.match(/(?:^|\s)sha256=([a-f0-9]{64})(?:\s|$)/i);
+				if (!sm || !hm) throw new Error(tr('Роутер не сообщил размер и контрольную сумму архива.'));
+				var expectedSize = Number(sm[1]), expectedHash = hm[1].toLowerCase();
+				if (!isFinite(expectedSize) || expectedSize < 1 || expectedSize > 5 * 1024 * 1024) throw new Error(tr('Недопустимый размер архива: ') + expectedSize + tr(' байт.'));
+				backupNote(tr('Архив создан (') + expectedSize + tr(' байт). Скачиваю на устройство…'));
+				function next() {
+					if (offset >= expectedSize) return Promise.resolve();
+					return backupExec([ 'download', name, String(offset), String(chunkSize) ]).then(function (b64) {
+						if (!b64) throw new Error(tr('Роутер вернул пустой блок на смещении ') + offset + tr(' из ') + expectedSize + tr(' байт.'));
+						var bytes = decodeBackupChunk(b64), expectedChunk = Math.min(chunkSize, expectedSize - offset);
+						if (bytes.length !== expectedChunk) throw new Error(tr('Получен неполный блок: ') + bytes.length + tr(' из ') + expectedChunk + tr(' байт.'));
+						parts.push(bytes); offset += bytes.length;
+						backupNote(tr('Скачано ') + Math.round(offset / expectedSize * 100) + '%…');
+						return next();
+					});
+				}
+				return next().then(function () {
+					var blob = new Blob(parts, { type: 'application/gzip' });
+					if (blob.size !== expectedSize) throw new Error(tr('Размер скачанного файла не совпадает: ') + blob.size + tr(' из ') + expectedSize + tr(' байт.'));
+					if (!parts.length || parts[0].length < 2 || parts[0][0] !== 31 || parts[0][1] !== 139) throw new Error(tr('Полученный файл не имеет заголовка gzip.'));
+					/* SHA-256 сверяем там, где браузер разрешает Web Crypto (обычно HTTPS/localhost). */
+					var verifyHash = Promise.resolve(false);
+					if (window.crypto && window.crypto.subtle && blob.arrayBuffer) {
+						verifyHash = blob.arrayBuffer().then(function (buffer) {
+							return window.crypto.subtle.digest('SHA-256', buffer);
+						}).then(function (digest) {
+							var actualHash = Array.prototype.map.call(new Uint8Array(digest), function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+							if (actualHash !== expectedHash) throw new Error(tr('SHA-256 скачанного файла не совпадает с роутером.'));
+							return true;
+						});
+					}
+					return verifyHash.then(function (hashChecked) {
+						/* В браузерах с DecompressionStream дополнительно проверяем gzip CRC и длину потока. */
+						if (window.DecompressionStream && blob.stream && window.Response) {
+							return new window.Response(blob.stream().pipeThrough(new window.DecompressionStream('gzip'))).arrayBuffer().then(function () {
+								saveBackupBlob(parts, name);
+								backupNote(tr('Резервная копия скачана и проверена: ') + name + ' (' + expectedSize + tr(' байт). ') + (hashChecked ? tr('SHA-256 подтверждён.') : tr('SHA-256 роутера: ') + expectedHash));
+							}).catch(function () { throw new Error(tr('Проверка gzip не пройдена: архив повреждён или скачан не полностью.')); });
+						}
+						saveBackupBlob(parts, name);
+						backupNote(tr('Резервная копия скачана: ') + name + ' (' + expectedSize + tr(' байт). ') + (hashChecked ? tr('SHA-256 подтверждён.') : tr('SHA-256 роутера: ') + expectedHash));
+					});
+				});
+			});
+		}).catch(function (e) { backupNote(tr('Не удалось создать или скачать архив: ') + e.message, true); }).then(function () { backupBusyState(false); }, function (e) { backupNote(tr('Ошибка: ') + e.message, true); backupBusyState(false); });
+	}
+	function readFileChunk(file, start, end) {
+		return new Promise(function (resolve, reject) {
+			var rd = new FileReader();
+			rd.onload = function () { var s = String(rd.result || ''), i = s.indexOf(','); resolve(i >= 0 ? s.slice(i + 1) : ''); };
+			rd.onerror = function () { reject(new Error(tr('Не удалось прочитать выбранный файл.'))); };
+			rd.readAsDataURL(file.slice(start, end));
+		});
+	}
+	function uploadAndPreviewBackup(file) {
+		if (!file || backupBusy) return;
+		if (!/\.tar\.gz$/i.test(file.name) || file.size < 1 || file.size > 5 * 1024 * 1024) { backupNote(tr('Выберите архив .tar.gz размером до 5 МБ.'), true); return; }
+		var id = (Date.now().toString(16) + Math.floor(Math.random() * 0xffffffff).toString(16)).slice(-8).toLowerCase();
+		backupRestorePath = ''; refs.backupApply.hidden = true;
+		backupBusyState(true); backupNote(tr('Подготавливаю загрузку архива…'));
+		var chunkSize = 24576, offset = 0;
+		backupExec([ 'upload-start', id ]).then(function sendNext() {
+			if (offset >= file.size) return backupExec([ 'upload-finish', id ]);
+			var start = offset, end = Math.min(file.size, start + chunkSize);
+			return readFileChunk(file, start, end).then(function (b64) {
+				return backupExec([ 'upload-chunk', id, b64 ]).then(function () { offset = end; backupNote(tr('Загружено ') + Math.round(offset / file.size * 100) + '%…'); return sendNext(); });
+			});
+		}).then(function (out) {
+			var m = out.match(/Архив загружен:\s*(\/[^\s]+\.tar\.gz)/);
+			if (!m) throw new Error(out || tr('Не удалось проверить загруженный архив.'));
+			backupRestorePath = m[1]; refs.backupApply.hidden = false;
+			backupNote(out + tr('\nАрхив проверен. Нажмите «Восстановить настройки», когда будете готовы.'));
+		}).catch(function (e) {
+			backupExec([ 'upload-abort', id ]).catch(function () {});
+			backupNote(tr('Загрузка или проверка не удалась: ') + e.message, true);
+		}).then(function () { backupBusyState(false); });
+	}
+	function applyUploadedBackup() {
+		if (!backupRestorePath || backupBusy) return;
+		if (!window.confirm(tr('Восстановить настройки Nightfall из выбранного архива? Текущие настройки Nightfall будут заменены. Сетевые настройки OpenWrt не меняются; текущий TG_TOKEN сохраняется.'))) return;
+		backupBusyState(true); backupNote(tr('Восстанавливаю настройки…'));
+		backupExec([ 'restore', backupRestorePath, 'apply' ]).then(function (out) {
+			backupNote(out + tr('\nПерезагрузите страницу LuCI, чтобы применить настройки персонализации.'));
+			backupRestorePath = ''; refs.backupApply.hidden = true;
+		}).catch(function (e) { backupNote(tr('Восстановление не выполнено: ') + e.message, true); }).then(function () { backupBusyState(false); });
+	}
+
+	/* ---------- экспорт и импорт настроек вида одним файлом ---------- */
+	function ioNote(text, bad) {
+		if (!refs.ioNote) return;
+		refs.ioNote.textContent = text; refs.ioNote.classList.toggle('bad', !!bad);
+		window.clearTimeout(ioNote.t); ioNote.t = window.setTimeout(function () { refs.ioNote.textContent = ''; }, 6000);
+	}
+	function exportPrefs() {
+		var out = {};
+		Object.keys(DEFAULTS).forEach(function (k) { out[k] = prefs[k]; });
+		var blob = new Blob([ JSON.stringify({ app: 'nightfall', v: 1, prefs: out }, null, 2) ], { type: 'application/json' });
+		var a = h('a', { href: URL.createObjectURL(blob), download: 'nightfall-settings.json' });
+		a.addEventListener('click', function (ev) { ev.stopPropagation(); });   /* иначе панель решит, что кликнули снаружи, и закроется */
+		document.body.appendChild(a); a.click();
+		window.setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+		ioNote(tr('Файл nightfall-settings.json сохранён.'));
+	}
+	/* из файла берём только известные ключи с тем же типом значения, цвета и время проверяем по шаблону */
+	function cleanPrefs(src) {
+		var out = {}, n = 0;
+		Object.keys(DEFAULTS).forEach(function (k) {
+			if (!Object.prototype.hasOwnProperty.call(src, k)) return;
+			var v = src[k], d = DEFAULTS[k];
+			if (typeof v !== typeof d) return;
+			if (typeof v === 'string') {
+				if (v.length > 32) return;
+				if ((k === 'accent' || k === 'cusBg' || k === 'cusCard' || k === 'cusText') && v !== '' && !/^#[0-9a-fA-F]{6}$/.test(v)) return;
+				if ((k === 'nightFrom' || k === 'dayFrom') && !/^\d\d:\d\d$/.test(v)) return;
+				if (k !== 'accent' && k !== 'cusBg' && k !== 'cusCard' && k !== 'cusText' && k !== 'nightFrom' && k !== 'dayFrom' && !/^[A-Za-z0-9_-]*$/.test(v)) return;
+			}
+			if (typeof v === 'number' && (!isFinite(v) || v < 0 || v > 1000 || (k === 'cusRadius' && v > 28))) return;
+			out[k] = v; n++;
+		});
+		return n ? out : null;
+	}
+	function importPrefs(file) {
+		if (!file) return;
+		if (file.size > 65536) { ioNote(tr('Файл слишком большой для файла настроек.'), true); return; }
+		var rd = new FileReader();
+		rd.onload = function () {
+			var d = null;
+			try { d = JSON.parse(String(rd.result)); } catch (e) { /* ниже сообщим */ }
+			var src = d && typeof d === 'object' ? (d.prefs || d.p || d) : null;
+			var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
+			if (!clean) { ioNote(tr('Это не файл настроек Nightfall.'), true); return; }
+			prefs = Object.assign({}, DEFAULTS, clean); save(); applyAll(); refreshPanel();
+			ioNote(tr('Настройки загружены.'));
+		};
+		rd.onerror = function () { ioNote(tr('Не удалось прочитать файл.'), true); };
+		rd.readAsText(file);
+	}
+

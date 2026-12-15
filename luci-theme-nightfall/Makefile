@@ -27,6 +27,10 @@ define Package/luci-theme-nightfall/postrm
 }
 endef
 
+define Build/Prepare/luci-theme-nightfall
+	sh ./modules/build.sh "$(PKG_BUILD_DIR)"
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature

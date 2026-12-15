@@ -86,38 +86,7 @@ function legendDot(cls, text) {
 	return E('span', { class: 'nfm-leg' }, [ E('i', { class: 'nfm-dot ' + cls }), text ]);
 }
 
-/* Dark/light detection for non-nightfall themes: --nf-* and --background-color-*
-   are absent there, so the fallbacks must match the host theme. Walk the
-   ancestors of the monitor root — the first opaque background is what sits
-   behind the cards; if everything is transparent (background-image themes
-   like kucat), fall back to body text luminance, then prefers-color-scheme. */
-function nfmParseRgb(s) {
-	const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/.exec(s || '');
-	if (!m) return null;
-	let a = 1;
-	if (m[4] !== undefined) a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-	return { r: +m[1], g: +m[2], b: +m[3], a: a };
-}
-
-function nfmLum(c) { return (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255; }
-
-function nfmDetectDark(root) {
-	const de = document.documentElement;
-	if (de.dataset.darkmode === 'true') return true;
-	if (de.dataset.darkmode === 'false') return false;
-	for (let el = root; el; el = el.parentElement) {
-		const c = nfmParseRgb(getComputedStyle(el).backgroundColor);
-		if (c && c.a > 0.5) return nfmLum(c) < 0.45;
-		if (el === de) break;
-	}
-	const fg = nfmParseRgb(getComputedStyle(document.body).color);
-	if (fg && fg.a > 0.5) return nfmLum(fg) > 0.6;
-	return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-}
-
-function nfmApplyTheme(root) {
-	root.classList.toggle('nfm-dark', nfmDetectDark(root));
-}
+const { nfmApplyTheme } = Format;
 
 return view.extend({
 	handleSaveApply: null,

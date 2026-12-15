@@ -1,0 +1,476 @@
+/* размер карточки: '' (обычная) → wide → min; запоминается по названию карточки */
+let SIZE_MEM = null;
+function loadSizes() {
+	try { const v = JSON.parse(window.localStorage.getItem(SIZE_KEY) || 'null'); return v && typeof v === 'object' ? v : (SIZE_MEM || {}); }
+	catch (e) { return SIZE_MEM || {}; }
+}
+function saveSizes(m) {
+	SIZE_MEM = m;
+	try { window.localStorage.setItem(SIZE_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
+}
+/* высота карточки, которую пользователь задал, потянув за уголок (px, по названию карточки) */
+let H_MEM = null;
+function loadHeights() {
+	try { const v = JSON.parse(window.localStorage.getItem(HEIGHT_KEY) || 'null'); return v && typeof v === 'object' ? v : (H_MEM || {}); }
+	catch (e) { return H_MEM || {}; }
+}
+function saveHeights(m) {
+	H_MEM = m;
+	try { window.localStorage.setItem(HEIGHT_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
+}
+/* IP и MAC в таблицах (аренда DHCP, Wi‑Fi) не переносим по символам */
+const NW_RE = /^((\d{1,3}\.){3}\d{1,3}|([0-9a-f]{2}[:-]){5}[0-9a-f]{2})$/i;
+function markNoWrap(view) {
+	view.querySelectorAll('.td, td').forEach(td => {
+		if (!td.classList.contains('nf-nw') && NW_RE.test(td.textContent.trim())) td.classList.add('nf-nw');
+	});
+}
+
+/* Таблицы с живыми данными (Wi‑Fi клиенты, аренды DHCP): LuCI пересобирает строки каждые 5 секунд, и ширина колонок и высота строк
+   «дышат» из-за меняющегося текста (сигнал, скорость, подписи). Запоминаем наибольшие размеры и не даём таблице сжиматься обратно.
+   Вызывается синхронно из MutationObserver, до отрисовки кадра, поэтому скачка не видно. Сбрасывается при изменении размера окна. */
+let STAB_GEN = 0, STAB_W = window.innerWidth;
+const STAB_MEM = {};   /* наибольшие размеры по id таблицы: LuCI создаёт таблицу заново при каждом опросе, память должна переживать смену элемента */
+window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - STAB_W) > 2) { STAB_W = window.innerWidth; STAB_GEN++; } });
+/* смена размера карточек, плотности, шрифта или стиля в «Персонализации»: забываем накопленные минимумы, иначе таблицы остались бы прежнего размера */
+new MutationObserver(() => {
+	STAB_GEN++;
+	const v = document.getElementById('view');
+	if (v) { v.querySelectorAll('.cbi-section').forEach(c => { if (!c.classList.contains('nf-fixh')) c.style.minHeight = ''; }); window.setTimeout(() => { stabilizeTables(v); window.dispatchEvent(new Event('resize')); }, 120); }
+}).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-ov-size', 'data-nf-density', 'data-nf-font', 'data-nf-style', 'data-nf-radius', 'data-nf-fsz', 'data-nf-ovwide', 'data-nf-ov-cols', 'style' ] });
+/* «Подключённые клиенты»: имя узла в первой строке, ниже IP и MAC (отдельный столбец MAC скрывается) */
+function decorateHosts(view) {
+	view.querySelectorAll('#wifi_assoclist_table').forEach(tb => {
+		let any = false;
+		const headings = tb.querySelector('.table-titles');
+		const headerCells = headings && headings.querySelectorAll(':scope > .th, :scope > th');
+		if (headerCells && headerCells[1]) headerCells[1].classList.add('nf-wifi-mac-cell');
+		tb.querySelectorAll('tr.tr, .tr').forEach(r => {
+			if (r.classList.contains('table-titles') || r.querySelector(':scope > .th, :scope > th')) return;
+			const c = r.querySelectorAll(':scope > .td, :scope > td');
+			if (c.length >= 3) c[1].classList.add('nf-wifi-mac-cell');
+			if (c.length < 3 || c[2].querySelector('.nf-host')) { if (c.length >= 3) any = true; return; }
+			const mac = (c[1].textContent || '').trim(), raw = (c[2].textContent || '').trim();
+			const m = /^(.+?)\s*\(([^)]*)\)\s*$/.exec(raw);
+			const name = m ? m[1] : '', addrs = (m ? m[2] : raw).split(/\s*,\s*/).filter(Boolean);
+			const v4 = addrs.find(a => /^\d+\.\d+\.\d+\.\d+$/.test(a)) || addrs[0] || '';
+			const wrap = E('div', { class: 'nf-host', title: raw }), isMac = x => x && /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(x);
+			if (name) {
+				wrap.appendChild(E('div', { class: 'nf-h1' }, name));
+				wrap.appendChild(E('div', { class: 'nf-h2' }, [ v4, isMac(mac) ? E('span', { class: 'nf-h2m' }, ' · ' + mac) : '' ]));
+			} else wrap.appendChild(E('div', { class: 'nf-h1 nf-h1ip' }, [ v4 || '?', isMac(mac) ? E('span', { class: 'nf-h2m' }, ' · ' + mac) : '' ]));
+			c[2].textContent = ''; c[2].appendChild(wrap);
+			any = true;
+		});
+		tb.classList.toggle('nf-hostmerged', any);
+	});
+}
+/* «Свободно» в памяти: чем больше свободного, тем лучше. Зелёный — запас есть, жёлтый — средне, красный — мало (обратно обычным полосам) */
+/* цвет линии по нагрузке: зелёный, жёлтый, красный */
+/* пороги цвета плиток из настроек темы (атрибут на <html>, «середина,плохо») */
+function thr(k, mid, bad) {
+	const p = (document.documentElement.getAttribute('data-nf-thr-' + k) || '').split(',').map(parseFloat);
+	return p.length === 2 && isFinite(p[0]) && isFinite(p[1]) && p[0] < p[1] ? p : [ mid, bad ];
+}
+
+function setLvl(el, v, mid, bad) {
+	const tile = el && el.closest ? el.closest('.nf-tile') : null;
+	if (tile) {
+		tile.setAttribute('data-lvl', v == null ? '' : v >= bad ? 'bad' : v >= mid ? 'mid' : 'ok');
+		tile.style.setProperty('--ring', v == null || !(v > 0) ? 0 : Math.max(4, Math.min(100, v)));
+	}
+}
+/* число на карточке плавно «докручивается» до нового значения */
+function setNum(el, text) {
+	const m = /^(\D*)(-?\d+(?:[.,]\d+)?)(.*)$/.exec(text), off = document.documentElement.getAttribute('data-nf-motion') === 'off';
+	if (el._nfR) { cancelAnimationFrame(el._nfR); el._nfR = 0; }
+	const to = m ? parseFloat(m[2].replace(',', '.')) : null, from = el._nfN, sfx = m ? m[1] + '|' + m[3] : '';
+	const same = el._nfS === sfx;      /* единица или приставка сменилась (Кбит → Мбит): число не докручиваем */
+	el._nfN = to; el._nfS = sfx;
+	if (!m || off || from == null || from === to || !same || Math.abs(to - from) > 1e6) { el.textContent = text; return; }
+	const dec = (m[2].split(/[.,]/)[1] || '').length, sep = m[2].indexOf(',') >= 0 ? ',' : '.', t0 = performance.now(), D = 500;
+	const step = now => {
+		const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+		el.textContent = k >= 1 ? text : m[1] + (from + (to - from) * e).toFixed(dec).replace('.', sep) + m[3];
+		el._nfR = k < 1 ? requestAnimationFrame(step) : 0;
+	};
+	el._nfR = requestAnimationFrame(step);
+}
+function levelFree(view) {
+	const fmt = (n, u) => (Math.round(n * 100) / 100).toFixed(2) + ' ' + u;
+	view.querySelectorAll('.cbi-progressbar').forEach(pb => {
+		const row = pb.closest('.tr, tr'), lab = row && row.querySelector('.td, td');
+		if (!lab) return;
+		const t = (lab.textContent || '').trim(), title = pb.getAttribute('title') || '';
+		const m = /\((\d+(?:[.,]\d+)?)%\)\s*$/.exec(title); if (!m) return;
+		const f = parseFloat(m[1].replace(',', '.'));
+		if (/^(свободно|free|available|доступно|可用|空闲|剩余)$/i.test(t)) pb.setAttribute('data-nf-free', f >= 30 ? 'ok' : f >= 12 ? 'mid' : 'low');
+		else if (/^(занято|used|в\s+использовании|已用|占用|使用中|使用)$/i.test(t)) {
+			/* «Занято» = всё, что не свободно (вместе с кэшем): 67% свободно → 33% занято */
+			const fr = Array.from((row.closest('.table, table') || view).querySelectorAll('.cbi-progressbar')).find(x => { const r = x.closest('.tr, tr'), l = r && r.querySelector('.td, td'); return l && /^(свободно|free|available|доступно|可用|空闲|剩余)$/i.test((l.textContent || '').trim()) && x !== pb; });
+			const fm = fr && /([\d.,]+)\s*([KMGT]?i?B)\s*\/\s*([\d.,]+)\s*([KMGT]?i?B)\s*\((\d+(?:[.,]\d+)?)%\)/.exec(fr.getAttribute('title') || '');
+			let u = f;
+			if (fm && fm[2] === fm[4]) {
+				const tot = parseFloat(fm[3].replace(',', '.')), fre = parseFloat(fm[1].replace(',', '.'));
+				u = Math.max(0, Math.min(100, Math.round(100 - parseFloat(fm[5].replace(',', '.')))));
+				const nt = fmt(tot - fre, fm[2]) + ' / ' + fmt(tot, fm[4]) + ' (' + u + '%)';
+				if (title !== nt) { pb.setAttribute('title', nt); pb.setAttribute('data-nf-fixed', '1'); }
+				const bar = pb.firstElementChild; if (bar && bar.style.width !== u + '%') bar.style.width = u + '%';
+			}
+			pb.setAttribute('data-nf-free', u < 60 ? 'ok' : u < 85 ? 'mid' : 'low');
+		}
+		else if (/^(буферизовано|кэшировано|кешировано|buffered|cached|shared)/i.test(t)) pb.setAttribute('data-nf-free', 'dim');
+		else if (/(дисков|временн|storage|disk|temporary|tmp|overlay|root)/i.test(t)) pb.setAttribute('data-nf-free', f < 70 ? 'ok' : f < 90 ? 'mid' : 'low');   /* хранилище: заполнение */
+	});
+}
+function stabilizeTables(view) {
+	view.querySelectorAll('.table').forEach(tb => {
+		if (!tb.querySelector('.td[data-title], td')) return;
+		const st = tb.id ? (STAB_MEM[tb.id] = STAB_MEM[tb.id] || {}) : (tb.__nfSt = tb.__nfSt || {});
+		if (st.gen !== STAB_GEN) { st.gen = STAB_GEN; st.col = []; st.row = []; st.h = 0; }
+		if (tb.__nfGen !== STAB_GEN) { tb.__nfGen = STAB_GEN; tb.querySelectorAll('.tr, tr').forEach(r => { r.style.minHeight = ''; r.querySelectorAll('.td, .th, td, th').forEach(c => { c.style.minWidth = ''; }); }); tb.style.minHeight = ''; }
+		const rows = Array.from(tb.querySelectorAll(':scope > .tr, :scope > tbody > tr, :scope > thead > tr'));
+		if (!rows.length || tb.getBoundingClientRect().width < 40) return;
+		/* число строк изменилось (клиент ушёл или появился): высота запоминается заново, иначе под таблицей остаётся пустое место */
+		if (st.n !== rows.length) {
+			if (st.n != null) { st.row = []; st.h = 0; tb.style.minHeight = ''; rows.forEach(r => { r.style.minHeight = ''; }); }
+			st.n = rows.length;
+		}
+		/* запомненные ширины не должны выпирать из карточки: при переполнении сбрасываем и меряем заново */
+		const box = tb.parentElement;
+		if (box && st.col.length && tb.getBoundingClientRect().width > box.clientWidth + 2) {
+			st.col = []; tb.querySelectorAll('.td, .th, td, th').forEach(c => { c.style.minWidth = ''; });
+			st.noW = Date.now();
+		}
+		const keepW = !st.noW || Date.now() - st.noW > 60000;   /* после переполнения минуту не фиксируем ширины */
+		rows.forEach((r, ri) => {
+			const cells = Array.from(r.querySelectorAll(':scope > .td, :scope > .th, :scope > td, :scope > th'));
+			cells.forEach((c, ci) => {
+				const w = Math.ceil(c.getBoundingClientRect().width);
+				if (!keepW) return;
+				if (w > (st.col[ci] || 0)) st.col[ci] = w;
+				if (st.col[ci] && c.style.minWidth !== st.col[ci] + 'px') c.style.minWidth = st.col[ci] + 'px';
+			});
+			const h = Math.ceil(r.getBoundingClientRect().height);
+			if (h > (st.row[ri] || 0)) st.row[ri] = h;
+			if (st.row[ri] && r.style.minHeight !== st.row[ri] + 'px') r.style.minHeight = st.row[ri] + 'px';
+		});
+		const th = Math.ceil(tb.getBoundingClientRect().height);
+		if (th > st.h) st.h = th;
+		if (st.h && tb.style.minHeight !== st.h + 'px') tb.style.minHeight = st.h + 'px';
+	});
+}
+
+function syncSizes(view, relayoutNow) {
+	const m = loadSizes();
+	cardsOf(view).forEach(sec => {
+		const t = titleOf(sec), v = m[t] || '';
+		sec.classList.toggle('nf-wide', v === 'wide');
+		sec.classList.toggle('nf-min', v === 'min');
+		const hh = +loadHeights()[t] || 0;
+		sec.style.minHeight = hh && v !== 'min' ? hh + 'px' : '';
+		sec.classList.toggle('nf-fixh', !!hh && v !== 'min');
+		const b = sec.querySelector(':scope > .cbi-title .nf-size');
+		if (b) { b.setAttribute('data-s', v); b.title = v === 'wide' ? tr('Широкая. Нажмите, чтобы свернуть') : v === 'min' ? tr('Свёрнута. Нажмите, чтобы вернуть обычный размер') : tr('Обычный размер. Нажмите, чтобы растянуть на всю ширину'); }
+	});
+	if (relayoutNow) window.dispatchEvent(new Event('resize'));
+}
+
+function syncPins(view) {
+	const pins = loadPins();
+	cardsOf(view).forEach(sec => {
+		const on = pins.includes(titleOf(sec));
+		sec.classList.toggle('nf-pinned', on);
+		const b = sec.querySelector(':scope > .cbi-title .nf-pin');
+		if (b) { b.setAttribute('aria-pressed', String(on)); b.title = on ? tr('Открепить') : tr('Закрепить вверху'); }
+	});
+}
+
+function decorateCards(view) {
+	const persist = () => saveOrder(cardsOf(view).map(titleOf));
+
+	cardsOf(view).forEach(sec => {
+		if (sec.hasAttribute('data-nf-card')) { if (sec.__nfRs && sec.__nfRs.parentNode !== sec) sec.appendChild(sec.__nfRs); return; }   /* LuCI может пересобрать содержимое: возвращаем уголок на место */
+		sec.setAttribute('data-nf-card', '1');
+
+		const h3 = sec.querySelector(':scope > .cbi-title h3');
+		const tn = h3.firstChild;
+		if (!tn || tn.nodeType !== 3) return;
+
+		const title = tn.data.trim();
+		h3.setAttribute('data-nf-title', title);
+		const grip = E('span', {
+			class: 'nf-grip', role: 'button', tabindex: '0', title: tr('Потяните, чтобы переместить карточку (или нажмите ↑ ↓ на этом значке)'),
+			'aria-label': tr('Переместить карточку «') + title + '»'
+		}, '⋮⋮');
+		const pin = E('button', { type: 'button', class: 'nf-pin', title: tr('Закрепить вверху'), 'aria-label': tr('Закрепить карточку «') + title + '»', 'aria-pressed': 'false' });
+		pin.addEventListener('click', ev => {
+			ev.preventDefault(); ev.stopPropagation();
+			const pins = loadPins().filter(t => t !== title);
+			if (!loadPins().includes(title)) pins.push(title);
+			savePins(pins);
+			syncPins(view);
+			flip(cardsOf(view), () => sortCards(view, loadOrder()));
+		});
+		const size = E('button', { type: 'button', class: 'nf-size', 'data-s': '', 'aria-label': tr('Размер карточки «') + title + '»' });
+		size.addEventListener('click', ev => {
+			ev.preventDefault(); ev.stopPropagation();
+			const m = Object.assign({}, loadSizes()), cur = m[title] || '';
+			const nx = cur === '' ? 'wide' : cur === 'wide' ? 'min' : '';
+			if (nx) m[title] = nx; else delete m[title];
+			saveSizes(m);
+			syncSizes(view, true);
+		});
+		h3.replaceChild(E('span', { class: 'nf-ttl' }, [ grip, E('i', { class: 'nf-ci', 'data-i': iconFor(title), 'aria-hidden': 'true' }), title, pin, size ]), tn);
+
+		const hb = h3.querySelector(':scope > .label[data-indicator], :scope > .cbi-button, :scope > button');
+		if (hb) {
+			const sync = () => {
+				const tx = (hb.textContent || '').trim();
+				if (tx) { hb.setAttribute('title', tx); hb.setAttribute('aria-label', tx); }
+				hb.classList.toggle('nf-show', /показ|разв|show|unhide/i.test(tx));
+			};
+			sync(); hb.addEventListener('mouseenter', sync); hb.addEventListener('focus', sync);
+			hb.addEventListener('click', () => { window.setTimeout(sync, 60); window.setTimeout(sync, 400); });
+		}
+
+		grip.addEventListener('pointerdown', ev => {
+			if (DRAG || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+			ev.preventDefault();
+			const x0 = ev.clientX, y0 = ev.clientY;
+			const probe = e => {
+				if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) < 4) return;
+				drop();
+				startDrag(view, sec, e, persist);
+			};
+			const drop = () => { window.removeEventListener('pointermove', probe); window.removeEventListener('pointerup', drop); window.removeEventListener('pointercancel', drop); };
+			window.addEventListener('pointermove', probe);
+			window.addEventListener('pointerup', drop);
+			window.addEventListener('pointercancel', drop);
+		});
+
+		/* уголок для растягивания: вправо/влево меняет ширину (одна колонка или вся ширина), вниз/вверх высоту */
+		const rs = E('span', { class: 'nf-rs', role: 'slider', tabindex: '0', 'aria-label': tr('Размер карточки «') + title + tr('»: стрелки меняют ширину и высоту, Delete сбрасывает'),
+			title: tr('Потяните, чтобы изменить размер. Двойное нажатие сбрасывает.') });
+		sec.appendChild(rs); sec.__nfRs = rs;
+		const setH = (px, save) => {
+			const m = Object.assign({}, loadHeights());
+			if (px) m[title] = Math.round(px); else delete m[title];
+			if (save) saveHeights(m);
+			sec.style.minHeight = px ? Math.round(px) + 'px' : '';
+			sec.classList.toggle('nf-fixh', !!px);
+		};
+		const setW = wide => {
+			const m = Object.assign({}, loadSizes());
+			if (wide) m[title] = 'wide'; else delete m[title];
+			saveSizes(m);
+			syncSizes(view, true);
+		};
+		rs.addEventListener('pointerdown', ev => {
+			if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+			ev.preventDefault(); ev.stopPropagation();
+			const x0 = ev.clientX, y0 = ev.clientY, h0 = sec.getBoundingClientRect().height, wide0 = sec.classList.contains('nf-wide');
+			const multi = window.matchMedia('(min-width: 900px)').matches;
+			rs.setPointerCapture(ev.pointerId);
+			sec.classList.add('nf-resizing');
+			let moved = false;
+			const mv = e => {
+				const dy = e.clientY - y0, dx = e.clientX - x0;
+				if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+				if (!moved) return;
+				setH(Math.max(90, h0 + dy), false);
+				if (multi) {
+					if (!wide0 && dx > 70) sec.classList.add('nf-wide');
+					else if (wide0 && dx < -70) sec.classList.remove('nf-wide');
+					else sec.classList.toggle('nf-wide', wide0);
+				}
+				window.dispatchEvent(new Event('resize'));
+			};
+			const up = () => {
+				rs.removeEventListener('pointermove', mv); rs.removeEventListener('pointerup', up); rs.removeEventListener('pointercancel', up);
+				sec.classList.remove('nf-resizing');
+				if (!moved) return;   /* простое нажатие ничего не запоминает */
+				const hh = Math.round(sec.getBoundingClientRect().height);
+				saveHeights(Object.assign({}, loadHeights(), { [title]: Math.max(90, hh) }));
+				const m = Object.assign({}, loadSizes());
+				if (sec.classList.contains('nf-wide')) m[title] = 'wide'; else if (m[title] === 'wide') delete m[title];
+				saveSizes(m);
+				syncSizes(view, true);
+			};
+			rs.addEventListener('pointermove', mv); rs.addEventListener('pointerup', up); rs.addEventListener('pointercancel', up);
+		});
+		rs.addEventListener('dblclick', () => { setH(0, true); setW(false); });
+		rs.addEventListener('keydown', ev => {
+			const cur = sec.getBoundingClientRect().height;
+			if (ev.key === 'ArrowRight') setW(true);
+			else if (ev.key === 'ArrowLeft') setW(false);
+			else if (ev.key === 'ArrowDown') setH(cur + 40, true);
+			else if (ev.key === 'ArrowUp') setH(Math.max(90, cur - 40), true);
+			else if (ev.key === 'Delete' || ev.key === 'Backspace' || ev.key === 'Home') { setH(0, true); setW(false); }
+			else return;
+			ev.preventDefault(); window.dispatchEvent(new Event('resize'));
+		});
+
+		grip.addEventListener('keydown', ev => {
+			if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+			ev.preventDefault();
+			const list = cardsOf(view), i = list.indexOf(sec);
+			let ok = false;
+			if (ev.key === 'ArrowUp' && i > 0) { flip(list, () => view.insertBefore(sec, list[i - 1])); ok = true; }
+			else if (ev.key === 'ArrowDown' && i < list.length - 1) { flip(list, () => view.insertBefore(list[i + 1], sec)); ok = true; }
+			if (!ok) return;
+			grip.focus();
+			persist();
+		});
+	});
+}
+
+/* ---------- status badges ---------- */
+
+function signalLevel(dbm) {
+	if (dbm >= -60) return [ 'ok', tr('Отличный') ];
+	if (dbm >= -70) return [ 'ok', tr('Хороший') ];
+	if (dbm >= -80) return [ 'warn', tr('Слабый') ];
+	return [ 'bad', tr('Плохой') ];
+}
+
+/* Идемпотентно: вызывается синхронно из MutationObserver (до отрисовки кадра),
+   поэтому «сырой» текст LuCI («нет соединения», «1 GbE») ни разу не попадает на экран. */
+function enhanceBadges(view) {
+	/* Wi-Fi clients: signal strength */
+	view.querySelectorAll('.ifacebadge[data-signal]').forEach(b => {
+		const raw = b.getAttribute('data-signal');
+		const have = b.querySelector(':scope > .nf-badge');
+		if (have && b.getAttribute('data-nf-q') === raw) return;
+		const dbm = parseInt(raw, 10);
+		b.setAttribute('data-nf-q', raw);
+		if (!isFinite(dbm)) return;
+		const [ kind, text ] = signalLevel(dbm);
+		if (have) { have.className = 'nf-badge ' + kind; if (have.textContent !== text) have.textContent = text; }
+		else b.appendChild(badge(kind, text));
+	});
+
+	/* port boxes: link state next to the speed */
+	view.querySelectorAll('.ifacebox').forEach(box => {
+		const img = box.querySelector('.ifacebox-body > img[src*="port_"], .ifacebox-body > img[src*="/pse_"]');
+		if (!img) return;
+		const head = box.querySelector('.ifacebox-head');
+		if (head) {
+			let titleEl = head.querySelector('strong, h3, h4, .nf-port-title');
+			if (!titleEl) {
+				/* LuCI 25.12 renders the port name as a bare text node, not as strong/h3.
+				   Wrap that node so the edit control has a stable target and survives observer passes. */
+				const textNode = Array.from(head.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+				if (textNode) {
+					titleEl = document.createElement('span');
+					titleEl.className = 'nf-port-title';
+					titleEl.textContent = textNode.textContent.trim();
+					head.replaceChild(titleEl, textNode);
+				}
+				else titleEl = head.firstElementChild;
+			}
+			if (titleEl) {
+				if (!box.hasAttribute('data-nf-port-key')) box.setAttribute('data-nf-port-key', titleEl.textContent.trim());
+				const key = box.getAttribute('data-nf-port-key');
+				if (key) {
+					const custom = portLabelsLoad()[key] || '';
+					if (titleEl.textContent !== (custom || key)) titleEl.textContent = custom || key;
+					let edit = head.querySelector(':scope > .nf-port-edit');
+					if (!edit) {
+						edit = document.createElement('button');
+						edit.type = 'button'; edit.className = 'nf-port-edit'; edit.textContent = '✎'; edit.style.cssText = 'margin-left:6px;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.7;padding:2px 5px;border-radius:6px;font:inherit';
+						edit.title = tr('Изменить подпись карточки (только в этом браузере)');
+						edit.setAttribute('aria-label', tr('Изменить подпись порта') + ' ' + key);
+						edit.addEventListener('click', ev => {
+							ev.preventDefault(); ev.stopPropagation();
+							const current = portLabelsLoad()[key] || '';
+							const value = window.prompt(tr('Подпись для карточки') + ' ' + key + tr('. Пустое поле вернёт исходное название:'), current);
+							if (value === null) return;
+							const next = portLabelsLoad(), label = value.trim().slice(0, 40);
+							if (label) next[key] = label; else delete next[key];
+							if (!portLabelsSave(next)) { window.alert(tr('Не удалось сохранить подпись в браузере.')); return; }
+							titleEl.textContent = label || key;
+						});
+						head.appendChild(edit);
+					}
+				}
+			}
+		}
+		const up = /_up\.svg/.test(img.getAttribute('src'));
+		const state = up ? 'up' : 'down';
+		if (box.getAttribute('data-nf-port') !== state) box.setAttribute('data-nf-port', state);
+		const body = img.parentNode, node = body.lastChild;
+		if (!node || node === img || node.nodeName === 'BR') return;
+		if (node.nodeType === 3) {
+			const raw = node.data.trim();
+			if (!raw) return;
+			let txt = raw;
+			if (!up && /соедин|no link|not connected|disconnected|нет/i.test(txt)) txt = tr('нет связи');
+			const bd = badge(up ? 'ok' : 'off', txt);
+			bd.title = raw;
+			body.replaceChild(bd, node);
+		}
+		else if (!node.classList.contains('nf-badge') || !node.classList.contains(up ? 'ok' : 'off')) {
+			node.classList.remove('ok', 'off');
+			node.classList.add('nf-badge', up ? 'ok' : 'off');
+		}
+	});
+}
+
+/* ---------- dense grid layout: each card spans N rows of 8px ---------- */
+
+/* Раскладка карточек по столбцам. Считаем здесь, а не в таблице стилей: так работает независимо от того, какие классы LuCI успел навесить.
+   «Авто» повторяет прежние правила: 2 столбца, 3 при «Компактных» на экране от 1700 px, 1 при «Крупных» или «Один столбец». */
+function applyColumns(view, relayout) {
+	const root = document.documentElement, pref = root.getAttribute('data-nf-ov-cols') || '0';
+	const size = root.getAttribute('data-nf-ov-size') || 'md', wideOn = root.getAttribute('data-nf-ov-wide') === 'on';
+	const w = window.innerWidth;
+	let n = pref === '1' || pref === '2' || pref === '3' ? +pref : (size === 'lg' || wideOn ? 1 : size === 'sm' && w >= 1700 ? 3 : 2);
+	if (w < 900) n = 0;
+	const imp = (el, k, v) => el.style.setProperty(k, v, 'important');
+	const clear = (el, ks) => ks.forEach(k => el.style.removeProperty(k));
+	const kids = Array.from(view.children).filter(c => c.nodeType === 1);
+	if (!n) {
+		clear(view, [ 'display', 'grid-template-columns', 'grid-auto-rows', 'grid-auto-flow', 'column-gap', 'row-gap', 'align-items', 'column-count' ]);
+		kids.forEach(c => { clear(c, [ 'grid-column', 'margin', 'align-self', 'min-width', 'width', 'break-inside', 'column-span' ]); c.style.gridRowEnd = ''; });
+		if (relayout) relayout();
+		return;
+	}
+	/* плотная сетка: ряды по 8 px, карточка занимает столько рядов, сколько ей нужно; dense подтягивает следующие карточки в свободные места */
+	imp(view, 'display', 'grid'); imp(view, 'column-count', 'auto'); imp(view, 'grid-template-columns', 'repeat(' + n + ', minmax(0, 1fr))');
+	imp(view, 'grid-auto-rows', '8px'); imp(view, 'grid-auto-flow', 'row dense'); imp(view, 'column-gap', '16px'); imp(view, 'row-gap', '0'); imp(view, 'align-items', 'start');
+	kids.forEach(c => {
+		const card = c.classList.contains('cbi-section') && !c.classList.contains('nf-live');
+		const span = !card || (n > 1 && (c.classList.contains('nf-wide') || !!c.querySelector('.table .th:nth-child(5)')));
+		clear(c, [ 'break-inside', 'column-span', 'width' ]);
+		imp(c, 'grid-column', span ? '1 / -1' : 'auto'); imp(c, 'min-width', '0'); imp(c, 'align-self', 'start');
+		if (card || c.classList.contains('nf-live')) imp(c, 'margin', '0');
+	});
+	if (relayout) relayout();
+}
+
+function gridLayout(view) {
+	const ROW = 8, GAP = 16;
+	let raf = 0;
+	const ro = new ResizeObserver(() => schedule());
+	const seen = new WeakSet();
+
+	function apply() {
+		raf = 0;
+		const grid = window.getComputedStyle(view).display === 'grid';
+		Array.from(view.children).forEach(el => {
+			if (el.nodeType !== 1 || window.getComputedStyle(el).display === 'none') return;
+			if (!seen.has(el)) { seen.add(el); ro.observe(el); }
+			if (!grid) { el.style.gridRowEnd = ''; return; }
+			const h = el.getBoundingClientRect().height;
+			el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((h + GAP) / ROW));
+		});
+	}
+	function schedule() { if (!raf) raf = window.requestAnimationFrame(apply); }
+
+	window.addEventListener('resize', schedule);
+	return schedule;
+}
+
+
+

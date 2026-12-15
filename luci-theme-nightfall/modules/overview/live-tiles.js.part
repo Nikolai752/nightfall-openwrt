@@ -1,0 +1,398 @@
+/* ---------- live tiles ---------- */
+
+function liveStrip() {
+	const S = {
+		t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, day: null,
+		last: null, wan: null, online: null, gw: null, net: null, loss: null
+	};
+	const R = {};   /* DOM refs */
+
+	const sp = {
+		net: spark([ 'nf-c-down' ]), wan: spark([ 'nf-c-down', 'nf-c-up' ]), cpu: spark([ 'nf-c-cpu' ]),
+		temp: spark([ 'nf-c-temp' ]), mem: spark([ 'nf-c-mem' ]), ct: spark([ 'nf-c-mem' ]), lo: spark([ 'nf-c-temp' ])
+	};
+
+	const tile = (key, title, extra, ...rows) => E('div', { class: 'nf-tile', 'data-tile': key }, [
+		E('div', { class: 'nf-tile-k' }, [ E('span', {}, title), extra || '' ]) ].concat(rows));
+
+	R.netBadge = E('span', {}, badge('off', '—'));
+	R.tempBadge = E('span');
+	R.vdT = E('b', {}, tr('Загружаю…')); R.vdS = E('small');
+	R.verdict = E('div', { class: 'nf-verdict', 'data-k': 'ok' }, [
+		E('i', { class: 'nf-vd' }),
+		E('div', { class: 'nf-vd-t' }, [ R.vdT, R.vdS ]),
+		R.vdDismiss = E('button', { type: 'button', class: 'nf-vd-dismiss', title: tr('Скрыть это замечание до изменения состояния'), 'aria-label': tr('Скрыть замечание') }, '×')
+	]);
+	/* Telegram health is read from the collector journal; this never makes a network request. */
+	R.tgDot = E('i', { class: 'nf-vd' }); R.tgTxt = E('span');
+	R.tgRow = E('div', { class: 'nf-tgrow', 'data-k': 'ok', hidden: true }, [ R.tgDot, R.tgTxt ]);
+	const verdictDismissKey = 'nightfall-overview-verdict-dismissed';
+	let dismissedVerdictSignature = '';
+	R.vdDismiss.textContent = tr('Понятно');
+	R.vdDismiss.setAttribute('aria-label', tr('Понятно'));
+	R.vdDismiss.addEventListener('click', ev => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		dismissedVerdictSignature = R.verdict.dataset.signature || '';
+		try { localStorage.setItem(verdictDismissKey, dismissedVerdictSignature); } catch (e) {}
+		R.verdict.hidden = true;
+	});
+	const strip = E('div', { class: 'nf-live' }, [
+		R.verdict,
+		R.tgRow,
+		E('div', { class: 'nf-editnote' }, tr('Режим раскладки: потяните ⋮⋮ за заголовок карточки, чтобы переместить её; значки рядом закрепляют карточку и меняют её размер; уголок растягивает. Закончив, нажмите «Вид → Готово».')),
+		E('div', { class: 'nf-live-h' }, [
+			E('span', {}, tr('Сейчас')),
+			E('span', { class: 'nf-live-acts' }, [
+				E('details', { class: 'nf-viewmenu' }, [ E('summary', { class: 'nf-linkbtn', title: tr('Столбцы, раскладка, порядок карточек, QR Wi-Fi') }, tr('⚙ Вид ▾')),
+					E('div', { class: 'nf-viewlist' }, [
+				R.cols = E('span', { class: 'nf-colsel', title: tr('Сколько столбцов карточек на «Обзоре»; карточки плотно, без пустых мест') }, [ E('span', {}, tr('Столбцы:')) ].concat([ [ '0', tr('Авто') ], [ '1', '1' ], [ '2', '2' ], [ '3', '3' ] ].map(c => E('button', { type: 'button', class: 'nf-linkbtn', 'data-c': c[0] }, c[1])))),
+				R.lay = E('span', { class: 'nf-colsel nf-laysel', title: tr('Какие плитки показывать и как расположить карточки: одной кнопкой') }, [ E('span', {}, tr('Раскладка:')) ].concat([ [ 'std', tr('Стандарт') ], [ 'home', tr('Дом') ], [ 'min', tr('Минимал') ], [ 'admin', tr('Админ') ] ].map(c => E('button', { type: 'button', class: 'nf-linkbtn', 'data-l': c[0] }, c[1])))),
+				R.edit = E('button', { type: 'button', class: 'nf-linkbtn nf-editbtn', title: tr('Показать значки перемещения, закрепления и размера на карточках'), 'aria-pressed': 'false' }, tr('Изменить раскладку')),
+				R.reset = E('button', { type: 'button', class: 'nf-linkbtn', title: tr('Вернуть порядок карточек по умолчанию') }, tr('Сбросить порядок карточек')),
+				R.qrBtn = E('button', { type: 'button', class: 'nf-linkbtn', title: tr('QR-код для подключения к Wi-Fi') }, 'QR Wi-Fi')
+					]) ]),
+				R.boardBtn = E('button', { type: 'button', class: 'nf-linkbtn', title: tr('Полноэкранное табло: время, скорость, пинг, нагрузка') }, tr('Табло'))
+			])
+		]),
+		E('div', { class: 'nf-live-grid' }, [
+			tile('net', tr('Интернет'), R.netBadge,
+				R.netV = E('div', { class: 'nf-tile-v' }, '–'), R.netS = E('div', { class: 'nf-tile-s' }, ' '), sp.net.el),
+			tile('wan', tr('Трафик WAN'), null,
+				R.wanV = E('div', { class: 'nf-tile-v' }, '–'), R.wanS = E('div', { class: 'nf-tile-s' }, ' '), sp.wan.el),
+			tile('cpu', tr('Процессор'), null,
+				R.cpuV = E('div', { class: 'nf-tile-v' }, '–'), R.cpuS = E('div', { class: 'nf-tile-s' }, ' '), sp.cpu.el),
+			tile('temp', tr('Температура'), R.tempBadge,
+				R.tempV = E('div', { class: 'nf-tile-v' }, '–'), R.tempS = E('div', { class: 'nf-tile-s' }, ' '),
+				R.tempFan = E('div', { class: 'nf-tile-s nf-tile-fan', hidden: true }, [
+					R.tempFanIcon = E('span', { class: 'nf-tile-fan-icon', 'aria-hidden': 'true' }, '✥'),
+					R.tempFanText = E('span', { class: 'nf-tile-fan-text' }, '')
+				]), sp.temp.el),
+			tile('mem', tr('Память'), null,
+				R.memV = E('div', { class: 'nf-tile-v' }, '–'), R.memS = E('div', { class: 'nf-tile-s' }, ' '), sp.mem.el),
+			tile('ct', tr('Соединения'), null,
+				R.ctV = E('div', { class: 'nf-tile-v' }, '–'), R.ctS = E('div', { class: 'nf-tile-s' }, ' '), sp.ct.el),
+			tile('up', tr('Аптайм'), null,
+				R.upV = E('div', { class: 'nf-tile-v' }, '–'), R.upS = E('div', { class: 'nf-tile-s' }, ' ')),
+			tile('cli', tr('Wi‑Fi клиенты'), null,
+				R.cliV = E('div', { class: 'nf-tile-v' }, '–'), R.cliS = E('div', { class: 'nf-tile-s' }, ' ')),
+			tile('loss', tr('Потери пакетов'), null,
+				R.lossV = E('div', { class: 'nf-tile-v' }, '–'), R.lossS = E('div', { class: 'nf-tile-s' }, ' '), sp.lo.el),
+			tile('sig', tr('Сигнал Wi‑Fi'), null,
+				R.sigV = E('div', { class: 'nf-tile-v' }, '–'), R.sigS = E('div', { class: 'nf-tile-s' }, ' ')),
+			tile('day', tr('Трафик за сутки'), null,
+				R.dayV = E('div', { class: 'nf-tile-v' }, '–'), R.dayS = E('div', { class: 'nf-tile-s' }, ' ')),
+			tile('stor', tr('Хранилище'), null,
+				R.storV = E('div', { class: 'nf-tile-v' }, '–'), R.storS = E('div', { class: 'nf-tile-s' }, ' '))
+		])
+	]);
+
+	/* режим «Табло»: крупные часы и показатели на весь экран (планшет на полке, второй монитор) */
+	let boardEl = null, boardTimer = 0;
+	const txt = el => (el && el.textContent || '').trim() || '–';
+	function closeBoard() {
+		if (!boardEl) return;
+		clearInterval(boardTimer); boardEl.remove(); boardEl = null;
+		if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+	}
+	function openBoard() {
+		if (boardEl) return;
+		const val = E('div', { class: 'nf-bd-v' }), clock = E('div', { class: 'nf-bd-clock' }), date = E('div', { class: 'nf-bd-date' });
+		const cell = (k, title) => { const v = E('div', { class: 'nf-bd-n' }), s = E('div', { class: 'nf-bd-s' }); return { k, v, s, el: E('div', { class: 'nf-bd-c', 'data-k': k }, [ E('div', { class: 'nf-bd-t' }, title), v, s ]) }; };
+		const cells = [ cell('net', tr('Интернет')), cell('wan', tr('Трафик')), cell('cpu', tr('Процессор')), cell('temp', tr('Температура')), cell('mem', tr('Память')) ];
+		boardEl = E('div', { class: 'nf-board', role: 'dialog', 'aria-label': tr('Табло') }, [
+			E('button', { type: 'button', class: 'nf-bd-x', 'aria-label': tr('Закрыть') }, '✕'), clock, date,
+			E('div', { class: 'nf-bd-grid' }, cells.map(c => c.el)) ]);
+		const tick = () => {
+			const d = new Date();
+			clock.textContent = d.toLocaleTimeString(NFLOC, { hour: '2-digit', minute: '2-digit' });
+			date.textContent = d.toLocaleDateString(NFLOC, { weekday: 'long', day: 'numeric', month: 'long' });
+			const src = { net: [ R.netV, R.netS ], wan: [ R.wanV, R.wanS ], cpu: [ R.cpuV, R.cpuS ], temp: [ R.tempV, R.tempS ], mem: [ R.memV, R.memS ] };
+			cells.forEach(c => {
+				c.v.textContent = txt(src[c.k][0]); c.s.textContent = txt(src[c.k][1]) === '–' ? '' : txt(src[c.k][1]);
+				const t = document.querySelector('.nf-tile[data-tile="' + c.k + '"]');
+				c.el.setAttribute('data-lvl', t && t.getAttribute('data-lvl') || '');
+			});
+		};
+		tick(); boardTimer = setInterval(tick, 1000);
+		boardEl.addEventListener('click', closeBoard);
+		document.body.appendChild(boardEl);
+		const rq = boardEl.requestFullscreen || boardEl.webkitRequestFullscreen;
+		if (rq) { try { const p = rq.call(boardEl); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+	}
+	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeBoard(); });
+	document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) closeBoard(); });
+	R.boardBtn.addEventListener('click', openBoard);
+	function openQr() {
+		if (document.querySelector('.nf-qr-ov')) return;
+		const esc = v => String(v).replace(/([\\;,:"])/g, '\\$1');
+		const body = E('div', { class: 'nf-qr-body' }, tr('Загрузка…'));
+		const ov = E('div', { class: 'nf-qr-ov' }, E('div', { class: 'nf-qr-box' }, [
+			E('div', { class: 'nf-qr-h' }, [ E('b', {}, tr('QR-код Wi-Fi')), E('button', { type: 'button', class: 'nf-linkbtn', 'data-close': '1' }, tr('Закрыть')) ]),
+			body,
+			E('div', { class: 'nf-qr-note' }, tr('Наведите камеру телефона — он предложит подключиться. Пароль виден только вам и не покидает роутер.'))
+		]));
+		ov.addEventListener('click', ev => { if (ev.target === ov || (ev.target.getAttribute && ev.target.getAttribute('data-close'))) ov.remove(); });
+		document.body.appendChild(ov);
+		callUci('wireless').then(v => {
+			const list = Object.keys(v).map(k => v[k]).filter(x => x['.type'] === 'wifi-iface' && x.mode !== 'sta' && x.ssid);
+			body.textContent = '';
+			if (!list.length) { body.textContent = tr('Сети Wi-Fi не найдены.'); return; }
+			const seen = {};
+			list.forEach(x => {
+				const open = !x.encryption || x.encryption === 'none';
+				const sae = /^sae/.test(x.encryption || '') && !/psk/.test(x.encryption || '');
+				const key = x.key || '';
+				const k = x.ssid + '|' + key; if (seen[k]) return; seen[k] = 1;
+				const txt = 'WIFI:T:' + (open ? 'nopass' : (sae ? 'SAE' : 'WPA')) + ';S:' + esc(x.ssid) + ';' + (open ? '' : 'P:' + esc(key) + ';') + (x.hidden === '1' ? 'H:true;' : '') + ';';
+				const m = NfQr.encode(txt);
+				const card = E('div', { class: 'nf-qr-card' });
+				if (!m) card.appendChild(E('div', {}, tr('Слишком длинные данные')));
+				else if (!open && !key) card.appendChild(E('div', {}, tr('Пароль не задан в настройках (возможно, радиус-сервер).')));
+				else {
+					const n = m.length, q = 3, NS = 'http://www.w3.org/2000/svg';
+					const svg = document.createElementNS(NS, 'svg');
+					svg.setAttribute('viewBox', '0 0 ' + (n + 2 * q) + ' ' + (n + 2 * q)); svg.setAttribute('class', 'nf-qr-svg'); svg.setAttribute('shape-rendering', 'crispEdges');
+					const bg = document.createElementNS(NS, 'rect'); bg.setAttribute('width', n + 2 * q); bg.setAttribute('height', n + 2 * q); bg.setAttribute('fill', '#fff'); svg.appendChild(bg);
+					let d = ''; m.forEach((r, i) => r.forEach((c, j) => { if (c) d += 'M' + (j + q) + ' ' + (i + q) + 'h1v1h-1z'; }));
+					const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', '#000'); svg.appendChild(p);
+					card.appendChild(svg);
+				}
+				card.appendChild(E('div', { class: 'nf-qr-ssid' }, x.ssid));
+				card.appendChild(E('div', { class: 'nf-qr-sub' }, open ? tr('без пароля') : (x.encryption || '') + (x.disabled === '1' ? tr(' · выключена') : '')));
+				body.appendChild(card);
+			});
+			/* гостевая сеть по таймеру: сети с «guest/гост» в названии и выключенные сети */
+			const cands = Object.keys(v).filter(k => v[k]['.type'] === 'wifi-iface' && v[k].mode !== 'sta' && v[k].ssid && (v[k].disabled === '1' || /guest|гост|访客/i.test((v[k].network || '') + ' ' + v[k].ssid)));
+			const gbox = E('div', { class: 'nf-qr-guest' });
+			if (!cands.length) {
+				gbox.appendChild(E('div', { class: 'nf-qr-sub' }, tr('Гостевая сеть по таймеру: создайте отдельную сеть Wi-Fi (например, guest) в Сеть → Беспроводная сеть, и здесь появятся кнопки включения.')));
+			} else {
+				fs.exec(GUESTBIN, [ 'status' ]).then(r => { let st = null; try { st = JSON.parse(r.stdout); } catch (e) { /* ignore */ } return st; }).catch(() => null).then(st => {
+					const until = {}; ((st && st.list) || []).forEach(x => { until[x[0]] = x[1]; });
+					const hm = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+					const reopen = () => { ov.remove(); window.setTimeout(openQr, 400); };
+					const act = (b, args) => { b.disabled = true; fs.exec(GUESTBIN, args).then(reopen).catch(() => { b.disabled = false; }); };
+					gbox.appendChild(E('div', { class: 'nf-qr-gh' }, tr('Гостевая сеть по таймеру')));
+					cands.forEach(id => {
+						const x = v[id], on = x.disabled !== '1';
+						const btns = on ? [ E('button', { type: 'button', class: 'nf-linkbtn nf-bad', click: ev => act(ev.currentTarget, [ 'off', id ]) }, tr('Выключить')) ]
+							: [ [ 30, tr('30 мин') ], [ 60, tr('1 час') ], [ 240, tr('4 часа') ], [ 1440, tr('Сутки') ] ].map(([ m, t ]) => E('button', { type: 'button', class: 'nf-linkbtn', click: ev => act(ev.currentTarget, [ 'on', id, String(m) ]) }, t));
+						gbox.appendChild(E('div', { class: 'nf-qr-gr' }, [
+							E('div', { class: 'nf-qr-gn' }, [ E('b', {}, x.ssid), E('span', { class: 'nf-qr-sub' }, on ? (until[id] ? tr('включена до ') + hm(until[id]) : tr('включена, без таймера')) : tr('выключена')) ]),
+							E('div', { class: 'nf-qr-ga' }, btns) ]));
+					});
+					if (cands.some(id => v[id].disabled === '1')) gbox.appendChild(E('div', { class: 'nf-qr-note' }, tr('После включения сеть появится через несколько секунд. Сама выключится по таймеру.')));
+				});
+			}
+			body.appendChild(gbox);
+		}).catch(() => { body.textContent = tr('Нет доступа к настройкам Wi-Fi. Обновите пакет и перезайдите в LuCI.'); });
+	}
+	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const o = document.querySelector('.nf-qr-ov'); if (o) o.remove(); } });
+	R.qrBtn.addEventListener('click', openQr);
+	R.edit.addEventListener('click', () => {
+		const root = document.documentElement, on = !root.hasAttribute('data-nf-edit');
+		root.toggleAttribute('data-nf-edit', on);
+		R.edit.textContent = on ? tr('Готово') : tr('Изменить раскладку'); R.edit.setAttribute('aria-pressed', String(on));
+		const m = R.edit.closest('details'); if (m) m.open = false;
+		window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
+	});
+	document.addEventListener('click', ev => { const m = document.querySelector('.nf-viewmenu[open]'); if (m && !m.contains(ev.target)) m.open = false; });
+	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const m = document.querySelector('.nf-viewmenu[open]'); if (m) m.open = false; } });
+
+	const paintCols = () => { const cur = document.documentElement.getAttribute('data-nf-ov-cols') || '0'; R.cols.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.getAttribute('data-c') === cur)); };
+	R.cols.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button[data-c]'); if (!b) return; if (window.Nightfall && window.Nightfall.set) window.Nightfall.set('ovCols', b.getAttribute('data-c')); paintCols(); window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60); });
+	new MutationObserver(paintCols).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-ov-cols' ] }); paintCols();
+	const paintLay = () => { const cur = (window.Nightfall && window.Nightfall.prefs && window.Nightfall.prefs().ovLay) || ''; R.lay.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.getAttribute('data-l') === cur)); };
+	R.lay.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button[data-l]'); if (!b) return; if (window.Nightfall && window.Nightfall.layout) window.Nightfall.layout(b.getAttribute('data-l')); paintLay(); });
+	new MutationObserver(paintLay).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-hide', 'data-nf-ov-cols', 'data-nf-ov-size' ] }); paintLay();
+	strip.addEventListener('click', ev => {
+		const t = ev.target.closest && ev.target.closest('.nf-tile[data-tile]');
+		if (t) openDetail(t.getAttribute('data-tile'), t);
+	});
+	strip.addEventListener('keydown', ev => {
+		const t = ev.target.closest && ev.target.closest('.nf-tile[data-tile]');
+		if (t && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openDetail(t.getAttribute('data-tile'), t); }
+	});
+	strip.querySelectorAll('.nf-tile').forEach(t => { const k = t.getAttribute('data-tile'); if (!DETAIL[k] && !INFO[k]) return; t.setAttribute('tabindex', '0'); t.setAttribute('role', 'button'); t.setAttribute('title', tr('Нажмите, чтобы открыть график')); });
+
+	function trim(now) {
+		while (S.t.length && S.t[0] < now - WIN) {
+			S.t.shift(); S.cpu.shift(); S.mem.shift(); S.temp.shift(); S.rx.shift(); S.tx.shift(); S.ping.shift(); S.ct.shift(); S.lo.shift();
+		}
+	}
+
+	function pickFan(list) {
+		if (!Array.isArray(list)) return null;
+		return list.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100
+			&& Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) || null;
+	}
+
+	function pickTemp(list) {
+		let main = null, first = null, wifi = null;
+		for (const [ n, v ] of list || []) {
+			const c = v / 1000;
+			if (!isFinite(c) || c <= 0) continue;
+			if (/phy|mt76|mt79|wifi|wlan|ath|iwlwifi/i.test(n)) { if (wifi == null) wifi = c; continue; }
+			if (first == null) first = c;
+			if (main == null && /cpu|soc|core|a53|a73|thermal/i.test(n)) main = c;
+		}
+		/* у роутеров без датчика процессора (MikroTik hAP ac2) берём датчик Wi‑Fi‑чипа */
+		return main != null ? main : first != null ? first : wifi;
+	}
+
+	function ingest(d) {
+		const now = Date.now() / 1000, prev = S.last;
+		S.last = d;
+		if (!prev || d.up <= prev.up) return;
+
+		const sum = x => x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7];
+		const dt = sum(d.cpu[0]) - sum(prev.cpu[0]);
+		const cpu = dt > 0 ? 100 * (1 - ((d.cpu[0][3] + d.cpu[0][4]) - (prev.cpu[0][3] + prev.cpu[0][4])) / dt) : null;
+
+		const up = d.up - prev.up;
+		let rx = null, tx = null;
+		const dev = S.wan;
+		if (dev) {
+			const a = prev.net.find(n => n[0] === dev), b = d.net.find(n => n[0] === dev);
+			if (a && b && up > 0) {
+				rx = Math.max(0, (b[1] - a[1]) / up);
+				tx = Math.max(0, (b[5] - a[5]) / up);
+			}
+		}
+
+		S.t.push(now); S.cpu.push(cpu);
+		S.mem.push(100 * (d.mem.total - d.mem.avail) / d.mem.total);
+		S.temp.push(pickTemp(d.temps));
+		S.rx.push(rx); S.tx.push(tx);
+		S.ping.push(S.net != null && S.net >= 0 ? S.net : null);
+		S.ct.push(d.ct && d.ct[0] >= 0 ? d.ct[0] : null);
+		S.lo.push(S.loss);
+		trim(now);
+	}
+
+	function render() {
+		const d = S.last;
+		if (!d) return;
+		const lastOf = a => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+
+		/* internet */
+		R.netBadge.replaceChildren(S.online === true ? badge('ok', tr('Онлайн')) : S.online === false ? badge('bad', tr('Нет связи')) : badge('off', tr('Нет данных')));
+		setNum(R.netV, S.net != null && S.net >= 0 ? nf0.format(S.net) + tr(' мс') : (S.online === false ? '—' : '–'));
+		R.netS.textContent = S.gw != null && S.gw >= 0 ? tr('до шлюза ') + nf1.format(S.gw) + tr(' мс') : (S.online == null ? tr('история не собирается') : ' ');
+		sp.net.update(S.t, [ S.ping ], niceCeil(Math.max(20, ...S.ping.filter(v => v != null))));
+
+		/* WAN speed */
+		const rx = lastOf(S.rx), tx = lastOf(S.tx);
+		if (rx != null) {
+			const r = fmtRate(rx), u = fmtRate(tx || 0);
+			setNum(R.wanV, '↓ ' + r[0] + ' ' + r[1]);
+			setNum(R.wanS, '↑ ' + u[0] + ' ' + u[1]);
+		}
+		else R.wanV.textContent = S.wan ? '–' : tr('WAN не найден');
+		sp.wan.update(S.t, [ S.rx, S.tx ], niceCeil(Math.max(12500, ...S.rx.filter(v => v != null), ...S.tx.filter(v => v != null))));
+
+		/* CPU */
+		const cpu = lastOf(S.cpu);
+		setNum(R.cpuV, cpu != null ? nf0.format(cpu) + '%' : '–');
+		R.cpuS.textContent = tr('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
+		setLvl(R.cpuV, cpu, ...thr('cpu', 60, 85));
+		sp.cpu.update(S.t, [ S.cpu ], 100);
+
+		/* temperature and optional fan telemetry */
+		const fan = pickFan(d.fans);
+		R.tempFan.hidden = !fan;
+		if (fan) {
+			const pct = Math.max(0, Math.min(100, +fan.percent));
+			const speed = pct > 0 ? (2.5 - 2.25 * pct / 100) : 0;
+			R.tempFanIcon.style.animationDuration = speed > 0 ? speed.toFixed(2) + 's' : '0s';
+			R.tempFanIcon.classList.toggle('is-stopped', pct === 0);
+			R.tempFanText.textContent = FAN_LABEL + ' ' + nf0.format(pct) + '% (' + nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + ')' +
+				(fan.rpm != null && Number.isFinite(+fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : '');
+		} else {
+			R.tempFanText.textContent = '';
+		}
+		const t = lastOf(S.temp);
+		if (t != null) {
+			setNum(R.tempV, nf1.format(t) + ' °C');
+			const [ tempMid, tempBad ] = thr('temp', 70, 85);
+			R.tempBadge.replaceChildren(t >= tempBad ? badge('bad', tr('Жарко')) : t >= tempMid ? badge('warn', tr('Тепло')) : badge('ok', tr('Норма')));
+			R.tempS.textContent = tr('процессор');
+		}
+		else { R.tempV.textContent = '–'; R.tempS.textContent = tr('нет датчика'); R.tempBadge.replaceChildren(); }
+		setLvl(R.tempV, t, ...thr('temp', 70, 85));
+		sp.temp.update(S.t, [ S.temp ], 100, 30);
+
+		/* memory */
+		const m = d.mem, used = m.total - m.avail;
+		setNum(R.memV, nf0.format(100 * used / m.total) + '%');
+		R.memS.textContent = nf0.format(used / 1024) + tr(' МБ из ') + nf0.format(m.total / 1024) + tr(' МБ');
+		setLvl(R.memV, 100 * used / m.total, ...thr('mem', 70, 88));
+		sp.mem.update(S.t, [ S.mem ], 100);
+
+		/* строка-вывод: одно слово вместо россыпи бейджей */
+		{
+			const bad = [], warn = [], memP = 100 * used / m.total, loss = S.loss != null ? S.loss : null;
+			if (S.online === false) bad.push(tr('нет связи с интернетом'));
+			const [ tempMid, tempBad ] = thr('temp', 70, 85), [ memMid, memBad ] = thr('mem', 70, 88), [ cpuMid, cpuBad ] = thr('cpu', 60, 85);
+			if (t != null && t >= tempBad) bad.push(tr('перегрев ') + nf0.format(t) + ' °C'); else if (t != null && t >= tempMid) warn.push(tr('температура ') + nf0.format(t) + ' °C');
+			if (memP >= memBad) bad.push(tr('память заполнена на ') + nf0.format(memP) + '%'); else if (memP >= memMid) warn.push(tr('память ') + nf0.format(memP) + '%');
+			if (cpu != null && cpu >= cpuBad) bad.push(tr('высокая нагрузка процессора ') + nf0.format(cpu) + '%'); else if (cpu != null && cpu >= cpuMid) warn.push(tr('процессор ') + nf0.format(cpu) + '%');
+			if (loss != null && loss >= 5) warn.push(tr('потери пакетов ') + nf1.format(loss) + '%');
+			const k = bad.length ? 'bad' : warn.length ? 'warn' : 'ok', all = bad.concat(warn);
+			const signature = k + '|' + all.join('|');
+			R.verdict.setAttribute('data-k', k);
+			R.verdict.dataset.signature = signature;
+			let dismissed = '';
+			try { dismissed = localStorage.getItem(verdictDismissKey) || ''; } catch (e) {}
+			if (dismissedVerdictSignature === signature) dismissed = signature;
+			if (dismissed && dismissed !== signature) {
+				try { localStorage.removeItem(verdictDismissKey); } catch (e) {}
+				dismissed = '';
+			}
+			if (dismissed !== signature) dismissedVerdictSignature = '';
+			R.verdict.hidden = k !== 'ok' && dismissed === signature;
+			R.vdDismiss.hidden = k === 'ok';
+			if (k === 'ok') {
+				try { localStorage.removeItem(verdictDismissKey); } catch (e) {}
+			}
+			R.vdT.textContent = k === 'ok' ? tr('Всё в порядке') : k === 'bad' ? tr('Требует внимания') : tr('Есть замечания');
+			R.vdS.textContent = k === 'ok' ? [ S.online === true ? tr('интернет работает') : '', t != null ? tr('температура ') + nf0.format(t) + ' °C' : '', tr('память ') + nf0.format(memP) + '%' ].filter(Boolean).join(' · ') : all.join(' · ');
+		}
+
+		/* соединения, аптайм, клиенты Wi‑Fi: необязательные плитки (включаются в настройках «Сейчас») */
+		const ct = d.ct && d.ct[1] > 0 ? d.ct : null;
+		setNum(R.ctV, ct ? nf0.format(ct[0]) : '–');
+		R.ctS.textContent = ct ? tr('из ') + nf0.format(ct[1]) + ' (' + nf0.format(100 * ct[0] / ct[1]) + '%)' : tr('нет данных');
+		setLvl(R.ctV, ct ? 100 * ct[0] / ct[1] : null, 70, 90);
+		sp.ct.update(S.t, [ S.ct ], niceCeil(Math.max(50, ...S.ct.filter(v => v != null))));
+		const us = d.up || 0, ud = Math.floor(us / 86400), uh = Math.floor(us % 86400 / 3600), um = Math.floor(us % 3600 / 60);
+		R.upV.textContent = ud > 0 ? ud + tr(' д ') + uh + tr(' ч') : uh > 0 ? uh + tr(' ч ') + um + tr(' мин') : um + tr(' мин');
+		R.upS.textContent = tr('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
+		setNum(R.cliV, S.cli != null ? String(S.cli) : '–');
+		R.cliS.textContent = S.cli == null ? tr('считаю…') : tr('подключено по Wi‑Fi');
+
+		/* потери, сигнал Wi‑Fi, трафик за сутки, хранилище */
+		setNum(R.lossV, S.loss != null ? nf1.format(S.loss) + '%' : '–');
+		R.lossS.textContent = S.net != null && S.net >= 0 ? tr('пинг ') + nf0.format(S.net) + tr(' мс') : tr('нет данных');
+		setLvl(R.lossV, S.loss, 2, 5);
+		sp.lo.update(S.t, [ S.lo ], niceCeil(Math.max(5, ...S.lo.filter(v => v != null))));
+		if (S.sig) {
+			setNum(R.sigV, nf0.format(S.sig.avg) + tr(' дБм'));
+			R.sigS.textContent = tr('худший ') + nf0.format(S.sig.worst) + tr(' дБм · клиентов ') + S.sig.n;
+			setLvl(R.sigV, S.sig.avg >= -67 ? 0 : 100 - Math.max(0, S.sig.avg + 100) * 1.2, 40, 70);
+		}
+		else { R.sigV.textContent = '–'; R.sigS.textContent = S.cli === 0 ? tr('нет клиентов Wi‑Fi') : tr('считаю…'); setLvl(R.sigV, null, 40, 70); }
+		if (S.day) { setNum(R.dayV, '↓ ' + fmtBytes(S.day[0])); R.dayS.textContent = '↑ ' + fmtBytes(S.day[1]); }
+		else { R.dayV.textContent = '–'; R.dayS.textContent = tr('счётчики не накоплены'); }
+		if (d.flash && d.flash[0] > 0) {
+			const fp = 100 * d.flash[1] / d.flash[0], fr = (d.flash[0] - d.flash[1]) / 1048576;
+			setNum(R.storV, nf0.format(fp) + '%'); R.storS.textContent = tr('свободно ') + (fr >= 1 ? nf1.format(fr) + tr(' ГБ') : nf0.format(fr * 1024) + tr(' МБ'));
+			setLvl(R.storV, fp, 75, 90);
+		}
+		else { R.storV.textContent = '–'; R.storS.textContent = tr('нет данных'); }
+
+		SHARED.t = Date.now(); SHARED.cpu = cpu; SHARED.mem = 100 * used / m.total; SHARED.temp = t;
+		SHARED.online = S.online; SHARED.ping = S.net; SHARED.loss = S.loss;
+	}
+

@@ -1,0 +1,101 @@
+	/* ---------- редактор своей темы ----------
+	 * Окно с цветами, скруглением, шрифтом и тенями. Страница вокруг и есть предпросмотр: всё применяется сразу.
+	 * Тему можно отправить другому текстом-кодом (одна строка) и применить у него. */
+	var ed = null, edRefs = {};
+	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'snowDensity', 'snowWind', 'snowPile', 'snowInteraction', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
+	function themeCode() {
+		var o = {}; CODE_KEYS.forEach(function (k) { o[k] = prefs[k]; });
+		var js = JSON.stringify(o), b;
+		try { b = window.btoa(unescape(encodeURIComponent(js))); } catch (e) { b = ''; }
+		return 'NF1:' + b;
+	}
+	function applyCode(txt) {
+		var m = /^\s*NF1:([A-Za-z0-9+\/=]+)\s*$/.exec(String(txt || ''));
+		if (!m) return tr('Это не код темы Nightfall (он начинается с NF1:).');
+		var src = null;
+		try { src = JSON.parse(decodeURIComponent(escape(window.atob(m[1])))); } catch (e) { return tr('Код повреждён.'); }
+		var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
+		if (!clean) return tr('В коде нет настроек темы.');
+		var out = {}; CODE_KEYS.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(clean, k)) out[k] = clean[k]; });
+		normalizeLegacyAnimation(out);
+		Object.assign(prefs, out, { preset: '' }); save(); applyAll(); refreshPanel(); refreshEditor();
+		return '';
+	}
+	function refreshEditor() {
+		if (!ed) return;
+		edRefs.on.checked = !!prefs.cusOn;
+		ed.toggleAttribute('data-off', !prefs.cusOn);
+		[ [ 'cusBg', '#f3f3f3', '#202020' ], [ 'cusCard', '#fcfcfc', '#2b2b2b' ], [ 'cusText', '#1a1a1a', '#ffffff' ] ].forEach(function (c) {
+			edRefs[c[0]].value = hex6(prefs[c[0]]) || (isDark() ? c[2] : c[1]);
+			edRefs[c[0] + 'x'].hidden = !hex6(prefs[c[0]]);
+		});
+		edRefs.base.light.setAttribute('aria-pressed', String(!isDark())); edRefs.base.dark.setAttribute('aria-pressed', String(isDark()));
+		edRefs.radius.value = String(+prefs.cusRadius || 0); paintRange(edRefs.radius);
+		[ [ 'cusFont', '' ], [ 'cusShadow', '' ] ].forEach(function (k) { Object.keys(edRefs[k[0]]).forEach(function (v) { edRefs[k[0]][v].setAttribute('aria-pressed', String((prefs[k[0]] || '') === (v === '_' ? '' : v))); }); });
+		edRefs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
+	}
+	function openEditor() {
+		if (!ed) buildEditor();
+		if (pop) toggle(false);
+		ed.classList.add('open'); refreshEditor();
+		var x = ed.querySelector('.nf-pop-x'); if (x) x.focus();
+	}
+	function buildEditor() {
+		function color(key, label) {
+			var inp = edRefs[key] = h('input', { type: 'color', 'class': 'nf-color', 'aria-label': label, oninput: function (ev) { prefs.cusOn = true; set(key, ev.target.value); refreshEditor(); } });
+			var x = edRefs[key + 'x'] = h('button', { type: 'button', 'class': 'nf-ed-x', title: tr('Вернуть как в теме'), 'aria-label': tr('Сбросить: ') + label, text: '↺', onclick: function () { set(key, ''); refreshEditor(); } });
+			return h('div', { 'class': 'nf-ed-c' }, [ h('span', { text: label }), inp, x ]);
+		}
+		function seg(key, label, items) {
+			var m = edRefs[key] = {};
+			var el = h('div', { 'class': 'nf-seg nf-seg-wrap', role: 'group', 'aria-label': label }, items.map(function (i) {
+				return m[i[0]] = h('button', { type: 'button', text: i[1], onclick: function () { prefs.cusOn = true; set(key, i[0] === '_' ? '' : i[0]); refreshEditor(); } });
+			}));
+			return [ h('div', { 'class': 'nf-pop-l', text: label }), el ];
+		}
+		edRefs.on = h('input', { type: 'checkbox', onchange: function (ev) { set('cusOn', ev.target.checked); refreshEditor(); } });
+		edRefs.base = {
+			light: h('button', { type: 'button', text: tr('Светлая основа'), onclick: function () { prefs.schedule = false; set('mode', 'light'); refreshEditor(); } }),
+			dark: h('button', { type: 'button', text: tr('Тёмная основа'), onclick: function () { prefs.schedule = false; set('mode', 'dark'); refreshEditor(); } })
+		};
+		edRefs.color = h('input', { type: 'color', 'class': 'nf-color', 'aria-label': tr('Цвет акцента'), oninput: function (ev) { set('accent', ev.target.value); refreshEditor(); } });
+		edRefs.radius = h('input', { type: 'range', min: '0', max: '28', step: '1', 'aria-label': tr('Скругление, пикселей'), oninput: function (ev) { prefs.cusOn = true; set('cusRadius', +ev.target.value); } });
+		edRefs.radius.setAttribute('data-unit', 'px');
+		edRefs.code = h('textarea', { 'class': 'nf-ed-code', rows: '3', spellcheck: 'false', 'aria-label': tr('Код темы'), placeholder: tr('Вставьте сюда код чужой темы (начинается с NF1:)') });
+		edRefs.note = h('div', { 'class': 'nf-pop-ionote', role: 'status' });
+		var note = function (t, bad) { edRefs.note.textContent = t; edRefs.note.classList.toggle('bad', !!bad); };
+		var rngRow = h('label', { 'class': 'nf-rng' }, [ h('span', { 'class': 'nf-rng-t' }, [ h('span', { text: tr('Скругление углов') }), h('output', { 'class': 'nf-rng-v' }) ]), edRefs.radius ]);
+		ed = h('div', { 'class': 'nf-pop nf-ed', role: 'dialog', 'aria-label': tr('Редактор темы') }, [
+			h('div', { 'class': 'nf-pop-h' }, [ h('span', { text: tr('Редактор темы') }), h('button', { type: 'button', 'class': 'nf-pop-x', 'aria-label': tr('Закрыть'), title: tr('Закрыть'), text: '×', onclick: function () { ed.classList.remove('open'); } }) ]),
+			h('div', { 'class': 'nf-pop-note', text: tr('Изменения видны сразу на этой странице. Выберите основу и подстройте цвета, форму и шрифт.') }),
+			h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Использовать свою тему') }), h('span', { 'class': 'cbi-checkbox' }, [ edRefs.on ]) ]),
+			h('div', { 'class': 'nf-seg', role: 'group', 'aria-label': tr('Основа') }, [ edRefs.base.light, edRefs.base.dark ]),
+			h('div', { 'class': 'nf-ed-body' }, [
+				color('cusBg', tr('Фон страницы')), color('cusCard', tr('Карточки')), color('cusText', tr('Текст')),
+				h('div', { 'class': 'nf-ed-c' }, [ h('span', { text: tr('Акцент') }), edRefs.color ]),
+				rngRow
+			].concat(seg('cusFont', tr('Шрифт'), [ [ '_', tr('Как в теме') ], [ 'system', tr('Системный') ], [ 'rounded', tr('Округлый') ], [ 'humanist', tr('Мягкий') ], [ 'serif', tr('Засечки') ], [ 'mono', tr('Моно') ] ]),
+				seg('cusShadow', tr('Тени карточек'), [ [ '_', tr('Как в теме') ], [ 'none', tr('Без теней') ], [ 'soft', tr('Мягкие') ], [ 'deep', tr('Глубокие') ] ]),
+				[ h('div', { 'class': 'nf-ed-prev' }, [ h('b', { text: tr('Так выглядит карточка') }), h('span', { text: tr('Текст, ссылки и кнопки в выбранных цветах.') }), h('button', { type: 'button', 'class': 'cbi-button cbi-button-action', text: tr('Кнопка') }) ]) ])),
+			h('div', { 'class': 'nf-pop-l', text: tr('Поделиться темой') }),
+			edRefs.code,
+			h('div', { 'class': 'nf-pop-io' }, [
+				h('button', { type: 'button', text: tr('Показать код моей темы'), onclick: function () { edRefs.code.value = themeCode(); edRefs.code.select(); note(tr('Скопируйте код и отправьте: на другом роутере вставьте его сюда и нажмите «Применить код».')); } }),
+				h('button', { type: 'button', text: tr('Копировать'), onclick: function () {
+					if (!edRefs.code.value) edRefs.code.value = themeCode(); edRefs.code.select();
+					var ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* ignore */ }
+					if (!ok && navigator.clipboard) { navigator.clipboard.writeText(edRefs.code.value).then(function () { note(tr('Код скопирован.')); }, function () { note(tr('Выделите код и скопируйте вручную.'), true); }); return; }
+					note(ok ? tr('Код скопирован.') : tr('Выделите код и скопируйте вручную.'), !ok);
+				} }),
+				h('button', { type: 'button', text: tr('Применить код'), onclick: function () { var e = applyCode(edRefs.code.value); note(e || tr('Тема применена.'), !!e); } })
+			]),
+			edRefs.note,
+			h('button', { type: 'button', 'class': 'nf-pop-reset', text: tr('Сбросить свою тему'), onclick: function () {
+				[ 'cusBg', 'cusCard', 'cusText', 'cusFont', 'cusShadow' ].forEach(function (k) { prefs[k] = ''; }); prefs.cusRadius = 0; prefs.cusOn = false; save(); applyAll(); refreshPanel(); refreshEditor();
+			} })
+		]);
+		ed.addEventListener('input', function (ev) { if (ev.target.type === 'range') paintRange(ev.target); });
+		document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && ed.classList.contains('open')) ed.classList.remove('open'); });
+		document.body.appendChild(ed);
+	}
+

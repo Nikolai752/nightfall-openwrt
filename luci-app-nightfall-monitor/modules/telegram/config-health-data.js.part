@@ -1,0 +1,227 @@
+		function ensureTgConfig(force) {
+			if (S.cfg && S.cfg.values) return Promise.resolve(S.cfg);
+			if (tgConfigRequest) return tgConfigRequest;
+			const startedAt = Date.now();
+			if (!force && startedAt - tgConfigAttemptAt < 30000) return Promise.resolve(null);
+			tgConfigAttemptAt = startedAt;
+			const requestId = ++tgConfigGeneration, range = S.tgRange || '24h';
+			S.tgHealthRpcDiag = { phase: 'config-running', configReady: false, requestId, range };
+			tgHealthError = '';
+			renderTgHealth();
+			let timer;
+			const configRequest = fs.exec(CFG, [ 'get' ]).then(res => {
+				const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
+				const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
+				const diag = { phase: 'config-response', configReady: false, requestId, code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [], range };
+				let config;
+				try {
+					config = JSON.parse(stdout || '{}');
+					diag.parsed = true;
+					diag.keys = config && typeof config === 'object' ? Object.keys(config).slice(0, 12) : [];
+					diag.hasValues = !!(config && config.values && typeof config.values === 'object');
+				} catch (err) {
+					diag.parseError = (err && err.message) || String(err);
+					if (requestId === tgConfigGeneration) S.tgHealthRpcDiag = diag;
+					throw new Error(_('Не удалось разобрать ответ nightfall-config: ') + diag.parseError);
+				}
+				if (requestId === tgConfigGeneration) S.tgHealthRpcDiag = diag;
+				if (!(config && config.values)) throw new Error(stderr.trim() || _('Служба настроек не вернула конфигурацию.'));
+				return config;
+			});
+			const timeout = new Promise((resolve, reject) => {
+				timer = window.setTimeout(() => reject(new Error(_('nightfall-config get не ответил за 15 секунд.'))), 15000);
+			});
+			let request;
+			request = Promise.race([ configRequest, timeout ]).then(config => {
+				S.cfg = config;
+				fillCfg(config.values);
+				renderTelegram();
+				renderDisks();
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { phase: 'config-ok', configReady: true, requestId, range });
+				return config;
+			}).catch(err => {
+				const message = (err && err.message) || _('Не удалось загрузить настройки Telegram.');
+				if (requestId === tgConfigGeneration) {
+					S.cfg = null;
+					tgHealthError = message;
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, { phase: 'config-error', configReady: false, requestId, error: message, timedOut: /15 секунд/.test(message), range });
+					renderTgHealth();
+				}
+				return null;
+			}).finally(() => {
+				window.clearTimeout(timer);
+				if (tgConfigRequest === request) tgConfigRequest = null;
+			});
+			tgConfigRequest = request;
+			return request;
+		}
+		function loadTgHealth(force, periodOnly, rangeOverride) {
+			if (tgHealthBusy) {
+				/*
+				 * A busy flag without an active promise is an orphaned lock: the previous
+				 * invocation failed synchronously before it could publish its request.
+				 * Do not leave the panel forever at "configuration loaded" in that state.
+				 */
+				if (!tgHealthActivePromise) {
+					tgHealthBusy = false;
+					tgHealthActiveRange = '';
+					tgHealthActiveForce = false;
+					tgHealthPending = false;
+					tgHealthPendingForce = false;
+					tgHealthPendingRange = '';
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+						phase: 'history-orphan-recovered',
+						orphanedBusy: true,
+						recoveredAt: Math.floor(Date.now() / 1000)
+					});
+				} else {
+					/* Coalesce duplicate refreshes, but queue a genuinely different range or a forced probe. */
+					const requested = rangeOverride || S.tgRange || '24h';
+					/*
+					 * A user period selection is an explicit request, even when it matches
+					 * the in-flight range. Keep the latest click as the single queued rerun.
+					 * This also prevents a same-range click from masking a later selection.
+					 */
+					if (periodOnly || force) {
+						tgHealthPending = true;
+						tgHealthPendingRange = requested;
+						tgHealthPendingForce = tgHealthPendingForce || !!force;
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							busy: true, queued: true, activeRange: tgHealthActiveRange,
+							pendingRange: requested, pendingForce: tgHealthPendingForce
+						});
+					}
+					return tgHealthActivePromise;
+				}
+			}
+			if (!force && document.hidden) return Promise.resolve();
+			if (!(S.cfg && S.cfg.values))
+				return ensureTgConfig(force).then(config => config ? loadTgHealth(true, periodOnly, rangeOverride) : undefined);
+			const now = Date.now(), doProbe = !periodOnly && (force || now - (S.tgHealthAt || 0) >= 300000), doLog = force || periodOnly || now - (S.tgHealthLogAt || 0) >= 60000;
+			if (!doProbe && !doLog) return Promise.resolve();
+			if (doProbe) S.tgHealthAt = now;
+			if (doLog) S.tgHealthLogAt = now;
+			tgHealthBusy = true;
+			const requestId = ++tgHealthRequest, requestedRange = rangeOverride || S.tgRange || '24h', on = cfgInputs.TG && cfgInputs.TG.checked;
+			tgHealthActiveRange = requestedRange;
+			tgHealthActiveForce = !!force;
+			if (force) { tgHealthError = ''; renderTgHealth(); }
+			if (doLog) {
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+					phase: 'history-running', requestId, range: requestedRange,
+					startedAt: Math.floor(now / 1000), configReady: true,
+					busy: true, queued: false, activeRange: requestedRange, pendingRange: ''
+				});
+				renderTgHealth();
+			}
+			const probeRequest = on && doProbe
+				? tgRequestWithTimeout(notifyExec(force ? [ 'health', 'force' ] : [ 'health' ]),
+					() => ({ ok: false, error: _('Проверка Telegram API не ответила за 20 секунд.'), timedOut: true }))
+				: Promise.resolve(null);
+			const historyRequest = doLog
+				? tgRequestWithTimeout(notifyExecHistory([ 'health-log', requestedRange ]),
+					() => ({ ok: false, error: _('Запрос истории Telegram API не ответил за 20 секунд.'), _rpcDiag: {
+						phase: 'history-timeout', timedOut: true, range: requestedRange, requestId
+					} }))
+				: Promise.resolve(null);
+			const requests = [];
+			if (on && doProbe) {
+				requests.push(probeRequest.then(r => {
+					if (requestId !== tgHealthRequest || !r) return;
+					S.tgHealthNow = r.ok ? r : { api: false, error: r.error, ts: Math.floor(Date.now() / 1000) };
+					/* Probe failures are rendered from tgHealthNow; do not overwrite history/RPC errors. */
+					renderTgHealth();
+				}));
+			}
+			if (doLog) {
+				requests.push(historyRequest.then(log => {
+					if (requestId !== tgHealthRequest) return;
+					const rpcDiag = log && log._rpcDiag;
+					if (rpcDiag) delete log._rpcDiag;
+					const validHistory = !!(log && log.ok && log.bot && log.stat && Array.isArray(log.api));
+					const shape = {
+						phase: validHistory ? 'history-accepted' : (rpcDiag && rpcDiag.phase) || 'history-rejected',
+						accepted: validHistory,
+						timedOut: !!(rpcDiag && rpcDiag.timedOut),
+						stdoutLength: rpcDiag && rpcDiag.stdoutLength,
+						stderr: rpcDiag && rpcDiag.stderr,
+						code: rpcDiag && rpcDiag.code,
+						parsed: rpcDiag && rpcDiag.parsed,
+						keys: rpcDiag && rpcDiag.keys,
+						parseError: rpcDiag && rpcDiag.parseError,
+						rpcError: rpcDiag && rpcDiag.rpcError,
+						responseOk: !!(log && log.ok),
+						hasProbe: !!(log && log.probe),
+						hasBot: !!(log && log.bot),
+						hasStat: !!(log && log.stat),
+						apiIsArray: !!(log && Array.isArray(log.api)),
+						apiSamples: log && Array.isArray(log.api) ? log.api.length : 0,
+						stale: false,
+						requestId: requestId,
+						currentRequestId: tgHealthRequest,
+						range: requestedRange
+					};
+					S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, shape);
+					if (validHistory) {
+						S.tgHealthLog = log;
+						S.tgHealthLogAt = Date.now();
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							validHistory: true,
+							apiSamples: log.api.length,
+							botBuckets: log.bot.buckets && log.bot.buckets.length || 0,
+							scheduleEnabled: !!(log.probe && log.probe.enabled),
+							scheduleInterval: log.probe && log.probe.interval,
+							scheduleNext: log.probe && log.probe.next
+						});
+						tgHealthError = '';
+					}
+					else {
+						tgHealthError = (log && log.error) || (log && log.ok
+							? _('Служба вернула неполную историю Telegram API (нет bot/stat/api).')
+							: _('Не удалось получить ответ health-log через LuCI RPC.'));
+					}
+					renderTgHealth();
+				}));
+			}
+			const request = Promise.all(requests).catch(err => {
+				if (requestId === tgHealthRequest) tgHealthError = _('Ошибка проверки Telegram API: ') + ((err && err.message) || String(err));
+			}).finally(() => {
+				tgHealthBusy = false;
+				tgHealthNowButton.disabled = !(cfgInputs.TG && cfgInputs.TG.checked);
+				tgHealthNowButton.textContent = _('Проверить сейчас');
+				renderTgHealth(); renderTelegram();
+				tgHealthActivePromise = null;
+				tgHealthActiveRange = '';
+				tgHealthActiveForce = false;
+				S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+					busy: false, queued: !!tgHealthPending, activeRange: '',
+					pendingRange: tgHealthPendingRange || ''
+				});
+				if (tgHealthPending) {
+					const rerunForce = tgHealthPendingForce;
+					const rerunRange = tgHealthPendingRange || S.tgRange || '24h';
+					tgHealthPending = false;
+					tgHealthPendingForce = false;
+					tgHealthPendingRange = '';
+					/*
+					 * Start the queued range synchronously after releasing the previous
+					 * request. Deferring this to another microtask left a window in which
+					 * a refresh/tab lifecycle could start a competing request and consume
+					 * the pending selection before its history RPC was issued.
+					 */
+					try {
+						loadTgHealth(rerunForce, !rerunForce, rerunRange);
+					} catch (err) {
+						tgHealthError = _('Не удалось запустить отложенную загрузку истории: ') + ((err && err.message) || String(err));
+						S.tgHealthRpcDiag = Object.assign({}, S.tgHealthRpcDiag || {}, {
+							phase: 'history-queued-start-error',
+							range: rerunRange,
+							error: (err && err.message) || String(err)
+						});
+						renderTgHealth();
+					}
+				}
+			});
+			tgHealthActivePromise = request;
+			return request;
+		}

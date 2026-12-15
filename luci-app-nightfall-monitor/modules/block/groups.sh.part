@@ -1,0 +1,25 @@
+
+gclean() { printf '%s' "$1" | tr -d '"\\|' | tr '\n' ' ' | sed 's/^ *//; s/ *$//' | cut -c1-30; }
+group_of() { [ -r "$DEVF" ] && awk -F'|' -v m="$1" '$1 == m { print $4; exit }' "$DEVF"; }
+grow() { [ -r "$GLIST" ] && awk -v g="$1" -F'|' '$1 == g { print; exit }' "$GLIST"; }
+dev_name() { [ -r "$DEVF" ] && awk -F'|' -v m="$1" '$1 == m { print $2; exit }' "$DEVF"; }
+# запись группы: gset ГРУППА ВРУЧНУЮ С ДО ЛИМИТ ПРОПУСК ДНИ ДОПОЛНИТЕЛЬНЫЕ_ОКНА
+gset() {
+	touch "$GLIST" 2>/dev/null || fail "не удалось записать список групп"
+	# строка группы заменяется на месте (порядок групп не меняется: бот ссылается на них по номеру)
+	awk -F'|' -v g="$1" -v row="$1|$2|$3|$4|$5|$6|$7|$8" '$1 == g { print row; done = 1; next } { print } END { if (!done) print row }' "$GLIST" > "$GLIST.tmp.$$" 2>/dev/null || write_error
+	mv "$GLIST.tmp.$$" "$GLIST" 2>/dev/null || fail "не удалось записать список групп"
+}
+# причина отключения с учётом правил группы: manual, gmanual, quota, sched или пусто
+reason_all() {  # reason_all MAC
+	load_row "$1"
+	rs=$(calc_reason "$1" "$R_MAN" "$R_F" "$R_T" "$R_Q" "$R_SN" "$R_D" "$R_X"); [ -n "$rs" ] && { echo "$rs"; return; }
+	g=$(group_of "$1"); [ -n "$g" ] || return 0
+	gr=$(grow "$g"); [ -n "$gr" ] || return 0
+	gm=$(printf '%s' "$gr" | cut -d'|' -f2); gf=$(printf '%s' "$gr" | cut -d'|' -f3); gt=$(printf '%s' "$gr" | cut -d'|' -f4)
+	gq=$(printf '%s' "$gr" | cut -d'|' -f5); gs=$(printf '%s' "$gr" | cut -d'|' -f6)
+	gd=$(printf '%s' "$gr" | cut -d'|' -f7); gx=$(printf '%s' "$gr" | cut -d'|' -f8)
+	[ "$gm" = 1 ] && { echo gmanual; return; }
+	[ "$R_SN" = "$(today)" ] && return 0
+	calc_reason "$1" 0 "$gf" "$gt" "$gq" "$gs" "$gd" "$gx"
+}

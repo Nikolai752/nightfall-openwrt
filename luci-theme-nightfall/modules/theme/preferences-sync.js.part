@@ -1,0 +1,192 @@
+/*
+ * Nightfall theme: personalisation (mode, accent colour, motion).
+ * Loaded from <head> so that the preferences are applied before first paint.
+ * Preferences live in localStorage of the current browser, like Windows
+ * "Personalization" lives in the current user profile.
+ */
+(function () {
+	'use strict';
+	/* перевод строк темы: window._ появляется после cbi.js, поэтому ищем её при каждом вызове */
+	function tr(s) { var t = window._; return t ? t(s) : s; }
+
+	var KEY = 'nightfall-prefs-v1';
+	var root = document.documentElement;
+	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
+		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', loginSeason: 'off', snowDensity: 55, snowWind: 30, snowPile: 150, snowInteraction: true, ovLive: true, ovBadges: true,
+		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
+		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
+
+	var PRESETS = [
+		[ 'win11', 'Windows 11', { style: '', accent: '', bg: 'mica', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'glass', 'Liquid Glass', { style: 'glass', accent: '#0a84ff', bg: 'mica', density: 'normal', font: 'md', radius: 'round', glass: 'on', motion: true } ],
+		[ 'macos', 'macOS', { style: 'mac', accent: '#007aff', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: false } ],
+		[ 'night', 'Ночь', { style: '', mode: 'dark', accent: '#4f6bed', bg: 'stars', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'aurora', 'Аврора', { style: 'glass', mode: 'dark', accent: '#038387', bg: 'aurora', density: 'normal', font: 'md', radius: 'round', glass: 'on', motion: true } ],
+		[ 'graphite', 'Графит', { style: '', mode: 'dark', accent: '#69797e', bg: 'flat', density: 'compact', font: 'md', radius: 'sharp', glass: 'on', motion: true } ],
+		[ 'sakura', 'Сакура', { style: 'glass', mode: 'light', accent: '#e3008c', bg: 'waves', density: 'normal', font: 'md', radius: 'round', glass: 'on', motion: true } ],
+		[ 'nord', 'Nord', { style: '', mode: 'dark', accent: '#88c0d0', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#2e3440', cusCard: '#3b4252', cusText: '#eceff4' } ],
+		[ 'dracula', 'Dracula', { style: '', mode: 'dark', accent: '#bd93f9', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#282a36', cusCard: '#343746', cusText: '#f8f8f2' } ],
+		[ 'tokyo', 'Tokyo Night', { style: '', mode: 'dark', accent: '#7aa2f7', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#1a1b26', cusCard: '#24283b', cusText: '#c0caf5' } ],
+		[ 'gruvbox', 'Gruvbox', { style: '', mode: 'dark', accent: '#d79921', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#282828', cusCard: '#3c3836', cusText: '#ebdbb2' } ],
+		[ 'mocha', 'Catppuccin', { style: '', mode: 'dark', accent: '#cba6f7', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#1e1e2e', cusCard: '#313244', cusText: '#cdd6f4' } ],
+		[ 'rosepine', 'Rosé Pine', { style: '', mode: 'dark', accent: '#ebbcba', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#191724', cusCard: '#1f1d2e', cusText: '#e0def4' } ],
+		[ 'oled', 'OLED', { style: '', mode: 'dark', accent: '#0a84ff', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#000000', cusCard: '#0c0c0e', cusText: '#f2f2f2' } ],
+		[ 'terminal', 'Terminal', { style: '', mode: 'dark', accent: '#33ff66', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#050a06', cusCard: '#0b140d', cusText: '#b8f5c4', cusFont: 'mono', cusRadius: 2 } ],
+		[ 'paper', 'Бумага', { style: '', mode: 'light', accent: '#b45309', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#f4efe6', cusCard: '#fbf7ef', cusText: '#2b2620', cusFont: 'serif' } ],
+		[ 'newyear', 'Новый год', { style: '', mode: 'dark', accent: '#e5484d', bg: 'garland', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#0b1a14', cusCard: '#12261d', cusText: '#f3efe6' } ],
+		[ 'autumn', 'Осень', { style: '', mode: 'light', accent: '#c2410c', bg: 'leaves', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#f6ece0', cusCard: '#fff8ef', cusText: '#3a2a1c' } ],
+		[ 'solard', 'Solarized Dark', { style: '', mode: 'dark', accent: '#268bd2', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#002b36', cusCard: '#073642', cusText: '#93a1a1' } ],
+		[ 'solarl', 'Solarized Light', { style: '', mode: 'light', accent: '#268bd2', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#fdf6e3', cusCard: '#eee8d5', cusText: '#586e75' } ],
+		[ 'latte', 'Catppuccin Latte', { style: '', mode: 'light', accent: '#8839ef', bg: 'flat', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true, cusOn: true, cusBg: '#eff1f5', cusCard: '#e6e9ef', cusText: '#4c4f69' } ],
+		[ 'mountains', 'Горы', { style: '', mode: 'dark', accent: '#7c9cff', bg: 'mountains', loginBg: 'mountains', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'city', 'Ночной город', { style: '', mode: 'dark', accent: '#c084fc', bg: 'city', loginBg: 'city', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'space', 'Космос', { style: '', mode: 'dark', accent: '#8b5cf6', bg: 'space', loginBg: 'space', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'lava', 'Лава', { style: '', mode: 'dark', accent: '#ff6b35', bg: 'lava', loginBg: 'lava', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'synthwave', 'Синтвейв', { style: '', mode: 'dark', accent: '#ff3d9a', bg: 'cyber', loginBg: 'cyber', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'rainy', 'Дождливый вечер', { style: '', mode: 'dark', accent: '#7fb2ff', bg: 'rainglass', loginBg: 'rainglass', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'nightforest', 'Ночной лес', { style: '', mode: 'dark', accent: '#9be15d', bg: 'forest', loginBg: 'forest', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'fogpeaks', 'Туманные горы', { style: '', mode: 'dark', accent: '#c58bd6', bg: 'fogmount', loginBg: 'fogmount', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'deepsea', 'Подводный мир', { style: '', mode: 'dark', accent: '#4fd1e8', bg: 'underwater', loginBg: 'underwater', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+	];
+	var BGS = [ [ 'snow', '❄️ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀️ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
+	var BG_CATEGORIES = [
+		[ 'seasons', 'Сезоны', [ 'snow', 'leaves', 'spring', 'summer' ] ],
+		[ 'nature', 'Природа', [ 'ocean', 'mountains', 'forest', 'underwater', 'lava' ] ],
+		[ 'weather', 'Погода и атмосфера', [ 'weather', 'rain', 'rainglass', 'fogmount', 'tod' ] ],
+		[ 'light', 'Свет и эффекты', [ 'aurora', 'waves', 'mesh', 'drift', 'neon', 'sunset', 'garland' ] ],
+		[ 'patterns', 'Узоры и материалы', [ 'mica', 'flat', 'dots', 'grid', 'stars' ] ],
+		[ 'worlds', 'Миры и фантастика', [ 'city', 'space', 'cyber', 'live' ] ]
+	];
+	var BG_LIBRARY_KEY = 'nightfall-bg-library-v1';
+	var bgLibrary = (function () {
+		try {
+			var d = JSON.parse(window.localStorage.getItem(BG_LIBRARY_KEY) || 'null') || {};
+			return { favorites: Array.isArray(d.favorites) ? d.favorites.filter(function (k) { return BGS.some(function (b) { return b[0] === k; }); }).slice(0, 30) : [],
+				recent: Array.isArray(d.recent) ? d.recent.filter(function (k, i, a) { return BGS.some(function (b) { return b[0] === k; }) && a.indexOf(k) === i; }).slice(0, 8) : [],
+				category: d.category === '' ? '' : (BG_CATEGORIES.some(function (c) { return c[0] === d.category; }) ? d.category : 'seasons') };
+		} catch (e) { return { favorites: [], recent: [], category: 'seasons' }; }
+	})();
+	function saveBgLibrary() {
+		try { window.localStorage.setItem(BG_LIBRARY_KEY, JSON.stringify(bgLibrary)); } catch (e) { /* private mode or storage quota */ }
+	}
+	function rememberBg(key) {
+		bgLibrary.recent = [ key ].concat(bgLibrary.recent.filter(function (k) { return k !== key; })).slice(0, 8);
+		saveBgLibrary();
+	}
+
+
+	var ACCENTS = [
+		[ '', 'Синий (по умолчанию)', '#0067c0' ],
+		[ '#4f6bed', 'Индиго' ], [ '#8764b8', 'Фиолетовый' ], [ '#b146c2', 'Орхидея' ],
+		[ '#e3008c', 'Розовый' ], [ '#d13438', 'Красный' ], [ '#ca5010', 'Оранжевый' ],
+		[ '#c19c00', 'Золотой' ], [ '#498205', 'Олива' ], [ '#107c10', 'Зелёный' ],
+		[ '#038387', 'Бирюзовый' ], [ '#69797e', 'Графит' ]
+	];
+
+	/* плитки «Потери пакетов», «Сигнал Wi‑Fi», «Трафик за сутки», «Хранилище» (v1.15): у тех, кто уже настраивал плитки, они скрыты, пока их не включат */
+	function tilesV2(p) {
+		if (p && typeof p === 'object' && p.ovTv !== 2) {
+			if (typeof p.ovHide === 'string') {
+				var h = p.ovHide.split(',').filter(Boolean);
+				[ 'loss', 'sig', 'day', 'stor' ].forEach(function (k) { if (h.indexOf(k) < 0) h.push(k); });
+				p.ovHide = h.join(',');
+				if (!p.ovLay && p.ovHide === 'ct,up,cli,loss,sig,day,stor') p.ovLay = 'std';
+			}
+			p.ovTv = 2;
+		}
+		return p;
+	}
+	function normalizeLegacyAnimation(p) {
+		if (p && p.constKind === 'fire') p.constKind = 'net';
+		return p;
+	}
+
+	function load() {
+		try {
+			var p = normalizeLegacyAnimation(tilesV2(JSON.parse(window.localStorage.getItem(KEY) || 'null')));
+			if (p && typeof p === 'object' && p.snowPile != null && !p.snowPileScaleV2) {
+				/* Convert the old 10–100 snow-depth scale to the expanded 10–200 scale. */
+				p.snowPile = Math.max(10, Math.min(200, Math.round((+p.snowPile || 65) * 1.5)));
+				p.snowPileScaleV2 = true;
+			}
+			return Object.assign({}, DEFAULTS, p && typeof p === 'object' ? p : {});
+		} catch (e) {
+			return Object.assign({}, DEFAULTS);
+		}
+	}
+
+	function save() {
+		try { window.localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* private mode */ }
+		if (!fromRouter) { setLocalT(Date.now()); push(); }
+	}
+
+	/* ---------- копия настроек на роутере ----------
+	 * Настройки лежат в localStorage, а он у каждого браузера (и у ярлыка на экране «Домой») свой и может очищаться.
+	 * Поэтому после входа копия пишется на роутер (/etc/nightfall-prefs.json, раздаётся как prefs.json),
+	 * а при открытии страницы, в том числе экрана входа, подтягивается более новая версия. */
+	var TKEY = 'nightfall-prefs-t';
+	var fromRouter = false, pushTimer = 0, dirty = false;
+	var BASE = (function () { var s = document.currentScript; return s && s.src ? s.src.replace(/[^\/]*$/, '') : '/luci-static/nightfall/'; })();
+	function localT() { try { return +window.localStorage.getItem(TKEY) || 0; } catch (e) { return 0; } }
+	function setLocalT(t) { try { window.localStorage.setItem(TKEY, String(t)); } catch (e) { /* ignore */ } }
+	function sid() { var l = window.L; return l && l.env && l.env.sessionid ? l.env : null; }
+	var syncMsg = '';
+	function syncNote(t) { syncMsg = t; var n = document.querySelector('.nf-sync-note'); if (n) n.textContent = t; }
+	function hhmm() { var d = new Date(); return (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+	function pushNow(manual) {
+		clearTimeout(pushTimer); pushTimer = 0;
+		var env = sid();
+		if (!env || !window.fetch) { if (manual === true) syncNote(tr('Копия на роутер пишется только после входа в LuCI.')); return Promise.resolve(); }
+		if (!dirty && manual !== true) return Promise.resolve();
+		dirty = false;
+		var data = JSON.stringify({ t: localT() || Date.now(), p: prefs });
+		return window.fetch(env.ubuspath || '/ubus/', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'call', params: [ env.sessionid, 'file', 'exec',
+				{ command: '/usr/libexec/nightfall-config', params: [ 'prefs-set', data ] } ] }) })
+			.then(function (r) { return r.json(); })
+			.then(function (j) {
+				var res = j && j.result, ok = false, why = '';
+				if (res && res[0] === 0) { try { ok = !!JSON.parse((res[1] && res[1].stdout) || '{}').ok; if (!ok) why = (JSON.parse(res[1].stdout).error) || ''; } catch (e) { ok = false; } }
+				else if (res && res[0] === 6) why = tr('нет прав: выйдите и войдите в LuCI заново');
+				else if (j && j.error) why = j.error.message || tr('ошибка rpc');
+				else why = tr('роутер не ответил (установлен ли пакет монитора nightfall?)');
+				if (ok) syncNote(tr('Настройки сохранены на роутере в ') + hhmm() + tr(': в других браузерах они подтянутся сами.'));
+				else { dirty = true; syncNote(tr('Не удалось сохранить на роутере') + (why ? ': ' + why : '') + '.'); }
+			}).catch(function () { dirty = true; syncNote(tr('Не удалось сохранить на роутере: нет связи.')); });
+	}
+	function push() {
+		dirty = true;
+		clearTimeout(pushTimer);
+		pushTimer = setTimeout(pushNow, 3000);      /* ползунки не должны писать на флеш на каждый шаг, но другой браузер должен увидеть изменения быстро */
+	}
+	function pull(force) {
+		if (!window.fetch) return Promise.resolve();
+		return window.fetch(BASE + 'prefs.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+			var lt = localT(), hasLocal = false;
+			try { hasLocal = !!window.localStorage.getItem(KEY); } catch (e) { /* ignore */ }
+			if (d && typeof d.t === 'number' && d.p && typeof d.p === 'object') {
+				if (d.t > lt || force === true) {
+					fromRouter = true;
+					prefs = Object.assign({}, DEFAULTS, normalizeLegacyAnimation(tilesV2(d.p)));
+					try { window.localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignore */ }
+					setLocalT(d.t); fromRouter = false;
+					applyAll(); refreshPanel();
+					return;
+				}
+				if (d.t === lt) return;
+			}
+			if (hasLocal && sid()) { if (!lt) setLocalT(Date.now()); dirty = true; pushNow(); }   /* на роутере нет или старее: сохраняем текущие */
+		}).catch(function () { /* нет копии на роутере — работаем с локальной */ });
+	}
+	var lastPull = 0;
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'hidden') pushNow();
+		else if (Date.now() - lastPull > 20000) { lastPull = Date.now(); pull(); }      /* вернулись во вкладку: подтягиваем свежие настройки с роутера */
+	});
+	window.addEventListener('pagehide', function () { pushNow(); });
+	window.addEventListener('load', function () { window.setTimeout(function () { pull(); window.setTimeout(fetchLogo, 700); window.setTimeout(fetchPhoto, 900); }, 200); window.setTimeout(loadVer, 600); });
+
+	var prefs = load();
+	var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+	var mqMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+

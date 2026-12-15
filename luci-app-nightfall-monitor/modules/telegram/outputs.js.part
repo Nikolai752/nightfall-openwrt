@@ -1,0 +1,297 @@
+		function allTgOutputs() {
+			const info = S.tgInfo || {};
+			const steer = info.outputs || [];
+			const devices = new Set(steer.map(item => item.device).filter(Boolean));
+			const outputs = steer.concat((info.interfaces || []).filter(item => !devices.has(item.device)));
+			const runtime = S.tgRouteRuntime || {};
+			/* Never show an empty selector while the kernel confirms a live route. */
+			if (runtime.active && runtime.output && !outputs.some(item => item.id === runtime.output)) {
+				outputs.unshift({ id: runtime.output, label: runtime.output.replace(/^(steer:|iface:)/, '') + ' · ' + _('текущий маршрут'), device: runtime.device || '', table: runtime.table || 0, mark: runtime.mark || '', ready: true, verified: true, activeOnly: true });
+			}
+			return outputs;
+		}
+		function telegramTestBlockReason(status, requireFresh) {
+			const values = S.cfg && S.cfg.values || {};
+			const mode = cfgInputs.TG_ROUTE_MODE.value || values.TG_ROUTE_MODE || (values.TG_PROXY ? 'proxy' : values.TG_IFACE ? 'vpn' : 'system');
+			if (mode === 'vpn') {
+				/* A test-send decision must never fall back to cached runtime status. */
+				if (requireFresh && (!status || !status.ok)) return _('Тест заблокирован: не удалось получить свежее подтверждение маршрута ядром. Сообщение не отправлено.');
+				const currentStatus = status && status.ok ? status : S.tgRouteRuntime || {};
+				const selected = selectedTgOutput();
+				if (!selected.id || !selected.item) return _('Тест заблокирован: нет выбранного и обнаруженного VPN-выхода. Обновите список и выберите маршрут.');
+				if (selected.item.ready === false) return _('Тест заблокирован: выбранный VPN-выход недоступен.');
+				if (!currentStatus.active || currentStatus.output !== selected.id) return _('Тест не отправлен: сначала выберите, проверьте и примените VPN-выход. Сейчас активный маршрут не совпадает с выбранным.');
+			}
+			if (mode === 'proxy' && !(cfgInputs.TG_PROXY.value || values.TG_PROXY || '').trim()) return _('Тест заблокирован: сначала укажите адрес прокси.');
+			return '';
+		}
+		function syncTelegramTestButton() {
+			const reason = telegramTestBlockReason();
+			tgTestButton.disabled = tgTestBusy || tgTestRouteUnavailable || !!reason;
+			tgTestButton.title = reason || _('Отправить проверочное сообщение по текущему активному способу подключения');
+		}
+		function selectedTgOutput() {
+			const runtime = S.tgRouteRuntime || {};
+			const values = S.cfg && S.cfg.values || {};
+			const info = S.tgInfo || {};
+			const saved = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');
+			const active = runtime.active && runtime.output ? runtime.output : '';
+			const id = tgPendingOutput || active || saved;
+			return { id, item: allTgOutputs().find(item => item.id === id), active };
+		}
+		function probeTgOutput() {
+			const selected = selectedTgOutput(), item = selected.item;
+			if (!item || tgProbeBusy || tgApplyBusy || tgMatrixBusy) return Promise.resolve(null);
+			tgProbeBusy = true;
+			tgOutputSelection.textContent = _('Проверяю маршрут через ') + (item.label || item.id) + '…';
+			tgProbeButton.disabled = true;
+			return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'probe', item.id ]).then(res => {
+				let result = null;
+				try { result = JSON.parse(res.stdout || '{}'); } catch (e) {}
+				item.verified = !!(result && result.ok && result.verified);
+				item.probeError = item.verified ? '' : (trCfgErr((result && result.error) || '') || _('Ядро не подтвердило этот маршрут.'));
+				if (item.verified) {
+					item.probe = result;
+					tgOutputSelection.textContent = _('Проверка успешна: ') + item.device + (item.table ? ' · table ' + item.table : '') + _(' · можно применять');
+				} else {
+					tgOutputSelection.textContent = _('Проверка не пройдена: ') + item.probeError;
+				}
+				return result;
+			}).catch(err => {
+				item.verified = false;
+				item.probeError = (err && err.message) || String(err);
+				tgOutputSelection.textContent = _('Ошибка проверки: ') + item.probeError;
+				return null;
+			}).then(result => {
+				tgProbeBusy = false;
+				renderTelegram();
+				return result;
+			});
+		}
+		const tgProxyField = cfgField('TG_PROXY');
+		const tgProxyPane = E('div', { class: 'nfm-tg-mode-pane' }, [
+			E('div', { class: 'nfm-note-s' }, _('Прокси используется только запросами Nightfall к Telegram API. Для DNS через прокси используйте socks5h://.')),
+			tgProxyField
+		]);
+		const tgVpnPane = E('div', { class: 'nfm-tg-mode-pane nfm-tg-vpn-pane' }, [
+			E('div', { class: 'nfm-tg-output-heading' }, [ E('b', {}, _('VPN-выход для Telegram')), tgOutputListCount ]),
+			E('div', { class: 'nfm-tg-vpn-split' }, [ tgOutputList, tgDetail ]),
+			tgOutputSelection,
+			E('div', { class: 'nfm-tg-note nfm-tg-output-help' }, _('Проверка всех выходов по очереди временно направляет запрос Telegram API через каждого кандидата и затем восстанавливает исходный маршрут. Сообщения в чат не отправляются; обычные Telegram-запросы на время проверки блокируются.')),
+			tgMatrixStatus
+		]);
+		const tgModeDescription = E('div', { class: 'nfm-note-s', style: 'margin-top:10px' });
+		const tgApplyRouteButton = E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => applyTelegramRoute() }, _('Применить выбранный выход'));
+		function setTgMode(mode) {
+			cfgInputs.TG_ROUTE_MODE.value = mode;
+			renderTelegram();
+		}
+		function tgModeChoice(mode, title, description) {
+			const radio = E('input', { type: 'radio', name: 'nfm-tg-route-mode', value: mode, change: () => setTgMode(mode) });
+			tgModeRadios[mode] = radio;
+			const icon = mode === 'system' ? 'route' : mode === 'proxy' ? 'proxy' : 'shield';
+			return E('label', { class: 'nfm-tg-mode-choice', 'data-mode': mode }, [
+				radio,
+				E('span', { class: 'nfm-tg-mode-icon', 'aria-hidden': 'true' }, tgPageIcon(icon)),
+				E('span', { class: 'nfm-tg-mode-copy' }, [
+					E('b', {}, title),
+					E('small', {}, description)
+				])
+			]);
+		}
+		const tgRouteCard = card(_('Маршрут Telegram'), E('div', {}, [
+			E('div', { class: 'nfm-tg-mode-list' }, [
+				tgModeChoice('system', _('Система'), _('Стандартный маршрут OpenWrt')),
+				tgModeChoice('proxy', _('Прокси'), _('SOCKS5 / SOCKS5H / HTTP(S)')),
+				tgModeChoice('vpn', _('VPN'), _('Отдельный маршрут только для Telegram'))
+			]),
+			tgProxyPane, tgVpnPane,
+			E('div', { class: 'nfm-note-s nfm-tg-mode-description' }, tgModeDescription),
+			E('div', { class: 'nfm-tg-route-actions' }, [
+				E('button', { type: 'button', class: 'nfm-act', click: () => loadTelegram(true) }, _('Обновить выходы')),
+				tgProbeButton,
+				tgMatrixButton,
+				tgApplyRouteButton
+			]),
+			E('div', { class: 'nfm-tg-route-state' }, tgRouteState)
+		]));
+
+		const tgMasterField = cfgField('TG');
+		const tgHero = E('div', { class: 'nfm-tg-hero' }, [
+			E('div', { class: 'nfm-tg-brand' }, [
+				E('div', { class: 'nfm-tg-logo', 'aria-hidden': 'true' }, tgPageIcon('send')),
+				E('div', {}, [
+					E('h2', {}, _('Telegram-бот')),
+					E('div', { class: 'nfm-sub' }, _('Управление роутером и получение уведомлений через Telegram'))
+				])
+			]),
+			tgHeroRoute,
+			tgHeroBot,
+			E('div', { class: 'nfm-tg-master' }, [
+				E('span', {}, _('Бот и уведомления')),
+				tgMasterField
+			])
+		]);
+		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
+		const tgIntegrationStatus = E('span', { class: 'nfm-tg-integration-status is-pending' }, _('Проверяется'));
+		const tgIntegrationRingCount = E('b', {}, '—');
+		const tgIntegrationRingLabel = E('small', {}, _('НАЙДЕНО'));
+		const tgIntegrationRing = E('div', { class: 'nfm-tg-integration-ring', role: 'img', 'aria-label': _('Количество найденных VPN-выходов') },
+			E('div', { class: 'nfm-tg-integration-ring-center' }, [ tgIntegrationRingCount, tgIntegrationRingLabel ]));
+		const tgIntegrationReadyValue = E('b', {}, '—');
+		const tgIntegrationConfirmedValue = E('b', {}, '—');
+		const tgIntegrationMeters = E('div', { class: 'nfm-tg-integration-visual' }, [
+			E('div', { class: 'nfm-tg-integration-ring-wrap' }, tgIntegrationRing),
+			E('div', { class: 'nfm-tg-integration-stats' }, [
+				E('div', { class: 'nfm-tg-integration-stat is-ready' }, [
+					E('i', { 'aria-hidden': 'true' }),
+					E('div', {}, [ E('b', {}, _('Доступны для проверки')), E('small', {}, _('Интерфейсы и группы найдены в системе')) ]),
+					tgIntegrationReadyValue
+				]),
+				E('div', { class: 'nfm-tg-integration-stat is-api' }, [
+					E('i', { 'aria-hidden': 'true' }),
+					E('div', {}, [ E('b', {}, _('Подтверждены по Telegram API')), E('small', {}, _('Успешный ответ через выбранные выходы')) ]),
+					tgIntegrationConfirmedValue
+				])
+			])
+		]);
+		const tgApiCalls = E('div', { class: 'nfm-tg-api-calls' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Загрузка статистики API…')));
+		const tgRouteFlowValues = [ E('b', {}, _('Telegram bot')), E('b', {}, _('Маршрут OpenWrt')), E('b', {}, _('Telegram API')) ];
+		const tgRouteFlowMeta = [ E('small', {}, _('Источник трафика')), E('small', {}, _('Текущий режим')), E('small', {}, _('Назначение')) ];
+		const tgRouteFlow = E('div', { class: 'nfm-tg-route-flow' }, [
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[0], tgRouteFlowValues[0] ]),
+			E('span', { class: 'nfm-tg-route-flow-arrow', 'aria-hidden': 'true' }, '→'),
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[1], tgRouteFlowValues[1] ]),
+			E('span', { class: 'nfm-tg-route-flow-arrow', 'aria-hidden': 'true' }, '→'),
+			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[2], tgRouteFlowValues[2] ])
+		]);
+		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', { class: 'nfm-tg-integration-body' }, [
+			E('div', { class: 'nfm-tg-integration-manager' }, [
+				E('div', {}, [ E('small', {}, _('VPN-МЕНЕДЖЕР')), tgSteerValue ]), tgIntegrationStatus
+			]),
+			tgIntegrationMeters,
+			E('div', { class: 'nfm-tg-note' }, _('Обнаружение проверяет конфигурацию и policy routing; доступность Telegram подтверждается отдельным API-запросом.'))
+		]));
+		const tgApiCard = card(_('Адреса Telegram'), E('div', { class: 'nfm-tg-api-address' }, [
+			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Основной endpoint')), E('b', {}, 'api.telegram.org') ]),
+			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Транспорт')), E('b', {}, 'HTTPS · 443') ]),
+			tgApiCalls
+		]));
+		const tgRouteStatusCard = card(_('Статус маршрута'), E('div', { class: 'nfm-tg-route-status-body' }, [
+			tgRouteStatus,
+			tgRouteFlow,
+			E('div', { class: 'nfm-tg-note' }, _('Ядро проверяет отдельные правила для процесса Telegram; остальной трафик роутера остаётся без изменений.'))
+		]));
+		/* Local-only Telegram prerequisites: read-only check or explicit repair. */
+		const tgProvisionSummary = E('div', { class: 'nfm-tg-state' }, _('Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов.'));
+		const tgProvisionRows = E('div', { class: 'nfm-tg-provision-rows' });
+		const tgProvisionDetails = E('details', { class: 'nfm-tg-disclosure' }, [
+			E('summary', {}, _('Подробности проверки')),
+			tgProvisionRows
+		]);
+		const tgProvisionNames = {
+			curl: 'curl', su: 'su', chown: 'chown',
+			user: _('Пользователь nightfall-tg'), uid: 'UID'
+		};
+		const tgProvisionText = value => ({
+			found: _('Найдено'), missing: _('Отсутствует'), invalid: _('Некорректно'),
+			not_required: _('Не требуется'), unknown: _('Не определён')
+		})[value] || value || _('Нет данных');
+		const tgProvisionParse = output => {
+			const data = {};
+			(output || '').split(/\r?\n/).forEach(line => {
+				const p = line.indexOf('|');
+				if (p > 0) data[line.slice(0, p)] = line.slice(p + 1).trim();
+			});
+			return data;
+		};
+		const renderTgProvision = (before, after, repairError) => {
+			tgProvisionRows.replaceChildren();
+			const keys = [ 'curl', 'su', 'chown', 'user', 'uid' ];
+			keys.forEach(key => {
+				const oldValue = before && before[key] ? before[key] : after[key];
+				const newValue = after[key] || 'unknown';
+				const fixed = oldValue === 'missing' && newValue === 'found';
+				const bad = newValue === 'missing' || newValue === 'invalid' || newValue === 'unknown';
+				const oldText = tgProvisionText(oldValue);
+				const newText = tgProvisionText(newValue);
+				const value = before ? (fixed ? _('Исправлено: ') : _('Было: ')) + oldText + ' → ' + newText :
+					(key === 'uid' && newValue !== 'unknown' ? newValue : newText);
+				const stateClass = bad ? 'is-unavailable' : fixed ? 'is-active' : newValue === 'found' ? 'is-verified' : '';
+				tgProvisionRows.appendChild(E('div', { class: 'nfm-tg-info-row' }, [
+					E('span', {}, tgProvisionNames[key]),
+					E('b', { class: 'nfm-tg-output-state' + (stateClass ? ' ' + stateClass : '') }, value)
+				]));
+			});
+			const enabled = after.enabled === '1';
+			const mode = after.mode || 'unknown';
+			const allGood = (mode === 'system' || mode === 'proxy' || mode === 'vpn') && after.curl === 'found' && (mode !== 'vpn' ||
+				(after.su === 'found' && after.chown === 'found' && after.user === 'found'));
+			tgProvisionSummary.className = 'nfm-tg-state' + (repairError || !allGood && enabled ? ' is-bad' : allGood && enabled ? ' is-good' : '');
+			tgProvisionSummary.textContent = repairError ? _('Ошибка подготовки: ') + repairError :
+				!enabled ? _('Telegram-уведомления отключены. Изменения не выполнялись.') :
+				allGood ? _('Локальные системные компоненты готовы. Режим: ') + mode :
+				_('Обнаружены отсутствующие или некорректные компоненты. Режим: ') + mode;
+		};
+		const runTgProvision = repair => {
+			tgProvisionSummary.className = 'nfm-tg-state';
+			tgProvisionSummary.textContent = repair ? _('Проверка и подготовка компонентов…') : _('Проверка компонентов…');
+			const run = args => fs.exec('/usr/libexec/nightfall-tg-provision', args);
+			const read = () => run([ 'report' ]).then(r => {
+				if (r.code !== 0) throw new Error(r.stderr || _('Не удалось получить отчёт'));
+				return tgProvisionParse(r.stdout);
+			});
+			if (!repair) {
+				read().then(data => renderTgProvision(null, data, '')).catch(err => {
+					tgProvisionSummary.className = 'nfm-tg-state is-bad';
+					tgProvisionSummary.textContent = _('Ошибка проверки: ') + ((err && err.message) || String(err));
+				});
+				return;
+			}
+			read().then(before => run([ 'ensure' ]).then(result =>
+				read().then(after => renderTgProvision(before, after, result.code === 0 ? '' : (result.stderr || _('Не удалось исправить все компоненты')))
+			))).catch(err => {
+				tgProvisionSummary.className = 'nfm-tg-state is-bad';
+				tgProvisionSummary.textContent = _('Ошибка подготовки: ') + ((err && err.message) || String(err));
+			});
+		};
+		const tgProvisionCard = card(_('Системные компоненты Telegram'), E('div', {}, [
+			E('div', { class: 'nfm-tg-note' }, _('Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются.')),
+			tgProvisionSummary,
+			E('div', { class: 'nfm-tg-save-row' }, [
+				E('button', { type: 'button', class: 'nfm-act', click: () => runTgProvision(false) }, _('Проверить')),
+				E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: () => runTgProvision(true) }, _('Исправить компоненты'))
+			]),
+			tgProvisionDetails
+		]));
+		/* Управление ботом: компактная раскладка макета, исходные переключатели сохранены. */
+		const tgOpt = (key, icon, title, desc) => {
+			cfgField(key);
+			return E('label', { class: 'nfm-cfg-i nfm-cfg-toggle nfm-tg-opt' }, [
+				E('span', { class: 'nfm-tg-opt-copy' }, [ E('b', {}, title), E('small', {}, desc) ]),
+				E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
+		};
+		const TG_COMMANDS = [ [ '/menu', _('меню с кнопками') ], [ '/status', _('состояние роутера') ], [ '/clients', _('кто в сети') ], [ '/traffic', _('трафик устройств') ], [ '/apps', _('трафик по приложениям') ], [ '/block', _('блокировка устройств') ], [ '/guest', _('гостевой Wi-Fi') ], [ '/report', _('отчёт за сутки') ], [ '/reboot', _('перезагрузка') ], [ '/clear', _('очистить чат') ] ];
+		const tgBotCard = card(_('Управление ботом'), E('div', { class: 'nfm-tg-opts nfm-tg-opts-compact' }, [
+			tgOpt('TG_BOT', 'menu', _('Бот с кнопками'), _('Меню команд и действий')),
+			tgOpt('TG_CLEAN', 'clean', _('Чистый чат'), _('Удаление старых ответов бота')),
+			tgOpt('TG_WIDGETS', 'widget', _('Живые виджеты'), _('Интерактивный статус в личном чате')),
+			E('div', { class: 'nfm-tg-cmds-title' }, _('Команды')),
+			E('div', { class: 'nfm-tg-cmds nfm-tg-cmds-compact' }, TG_COMMANDS.map(c => E('span', { class: 'nfm-tg-cmd', title: c[1] }, E('code', {}, c[0]))))
+		]), 'nfm-tg-manage-card');
+		/* Динамическое состояние доступа: отображение остаётся связано с Chat ID и списком пользователей. */
+		const tgUsersField = cfgField('TG_USERS');
+		cfgInputs.TG_USERS.placeholder = _('ID участников группы — только если требуется доступ в группе');
+		cfgInputs.TG_USERS.setAttribute('aria-label', _('Telegram ID пользователей, которым разрешено управлять ботом'));
+		const tgAccessModeTitle = E('b', {}, _('Определяю режим доступа…'));
+		const tgAccessModeHint = E('small', {}, _('Читаю Chat ID'));
+		const tgAccessPersonalValue = E('b', {}, '—');
+		const tgAccessGroupValue = E('b', {}, '—');
+		const tgAccessPersonalCard = E('div', { class: 'nfm-tg-access-status is-neutral' }, [
+			E('small', {}, _('ЛИЧНЫЙ ЧАТ')), tgAccessPersonalValue
+		]);
+		const tgAccessGroupCard = E('div', { class: 'nfm-tg-access-status is-neutral' }, [
+			E('small', {}, _('ГРУППОВОЙ ДОСТУП')), tgAccessGroupValue
+		]);
+		const tgAccessState = E('div', { class: 'nfm-tg-access-hint' });
+		let tgAccessKey = null;

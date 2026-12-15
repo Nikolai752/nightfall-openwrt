@@ -1,0 +1,372 @@
+'use strict';
+'require baseclass';
+'require fs';
+'require rpc';
+'require nightfall-qr as NfQr';
+
+/*
+ * Nightfall: Status → Overview extras.
+ *  - a strip of live tiles with mini graphs (internet, WAN speed, CPU, temperature, memory);
+ *  - cards sorted by priority, can be dragged (or moved with ↑ ↓ on the grip) and remembered per browser;
+ *  - coloured status badges for Wi-Fi signal and port link state.
+ * Data comes from /usr/libexec/nightfall-stats and /usr/libexec/nightfall-history (Nightfall monitor package).
+ */
+
+const STATS = '/usr/libexec/nightfall-stats';
+const HIST = '/usr/libexec/nightfall-history';
+const APPSBIN = '/usr/libexec/nightfall-apps';
+const NOTIFYBIN = '/usr/libexec/nightfall-notify';
+const ORDER_KEY = 'nightfall-overview-order-v1';
+const SIZE_KEY = 'nightfall-overview-size-v1';
+const HEIGHT_KEY = 'nightfall-overview-h-v1';
+const PORT_LABEL_KEY = 'nightfall-port-labels-v1';
+function portLabelsLoad() {
+	try { return JSON.parse(localStorage.getItem(PORT_LABEL_KEY) || '{}') || {}; }
+	catch (e) { return {}; }
+}
+function portLabelsSave(v) {
+	try { localStorage.setItem(PORT_LABEL_KEY, JSON.stringify(v)); return true; }
+	catch (e) { return false; }
+}
+const WIN = 600;            /* seconds shown in mini graphs */
+const EVERY = 3000;         /* ms between samples */
+const ALERTS_EVERY = 5;     /* ping / alerts every N samples */
+
+const callIfaces = rpc.declare({ object: 'network.interface', method: 'dump' });
+const callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', expect: { '': {} } });
+const callWireless = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
+const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
+const callIwInfo = rpc.declare({ object: 'iwinfo', method: 'info', params: [ 'device' ] });
+const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device' ], expect: { results: [] } });
+const callUci = rpc.declare({ object: 'uci', method: 'get', params: [ 'config' ], expect: { values: {} } });
+const callReboot = rpc.declare({ object: 'system', method: 'reboot' });
+const callBoard = rpc.declare({ object: 'system', method: 'board' });
+const callNightfallService = rpc.declare({ object: 'service', method: 'list', params: [ 'name' ] });
+
+function tr(s) { var t = window._; return t ? t(s) : s; }
+const FAN_LABEL = /^en/i.test(document.documentElement.lang || '') ? 'Fan' : tr('Кулер');
+
+/* shared live numbers (filled by the live strip, read by the health card) */
+const SHARED = { mode: null, t: null, cpu: null, mem: null, temp: null, online: null, ping: null, loss: null };
+let DRAG = false;           /* true while a card is being dragged: the DOM observer must not re-sort */
+
+const NFLOC = /^zh/i.test(document.documentElement.lang || '') ? 'zh-CN' : 'ru-RU';
+const nf0 = new Intl.NumberFormat(NFLOC, { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat(NFLOC, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat(NFLOC, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+
+/* card priority: lower goes first; unknown cards keep their order after the known ones */
+const PRIORITY = [
+	/Интернет|Internet|互联网/i, /^(Сеть|Network|网络|网口)$/i, /порт|Port|端口/i, /Беспровод|Wireless|Wi-?Fi|无线/i, /Топ клиентов|最多客户端|客户端排行/i, /Трафик по приложениям|应用流量/i, /Доступ в интернет|互联网连接/i,
+	/Состояние роутера|路由器状态/, /сейчас$|^现在$|^当前/, /Лента событий|事件动态|事件流/, /Быстрые действия|快捷操作|快速操作/,
+	/^(Система|System|系统)$/i, /Температур|Temperature|温度/i, /Память|Memory|内存/i, /Хранилищ|Storage|存储/i, /DHCP|Аренд|租约/i, /DSL/i
+];
+
+function fmtRate(bps) {
+	const bits = bps * 8;
+	if (bits >= 1e9) return [ nf2.format(bits / 1e9), tr('Гбит/с') ];
+	if (bits >= 1e6) return [ (bits >= 1e8 ? nf0 : nf1).format(bits / 1e6), tr('Мбит/с') ];
+	if (bits >= 1e3) return [ nf0.format(bits / 1e3), tr('Кбит/с') ];
+	return [ nf0.format(bits), tr('бит/с') ];
+}
+
+function niceCeil(v) {
+	if (v <= 0) return 1;
+	const p = Math.pow(10, Math.floor(Math.log10(v)));
+	for (const m of [ 1, 2, 2.5, 5, 10 ])
+		if (v <= m * p) return m * p;
+	return 10 * p;
+}
+
+function SVG(tag, attrs, children) {
+	const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+	for (const k in attrs || {})
+		el.setAttribute(k, attrs[k]);
+	for (const c of [].concat(children || []))
+		if (c != null) el.appendChild(c);
+	return el;
+}
+
+
+/* стиль графиков из настроек темы (Персонализация → Графики): заливка, линия, столбики, ступени; сглаживание */
+function nfPlot(segs, H) {
+	const root = document.documentElement, kind = root.getAttribute('data-nf-chart') || 'area', smooth = root.getAttribute('data-nf-chart-smooth') !== 'off';
+	const f = n => n.toFixed(1);
+	let line = '', area = '';
+	segs.forEach(p => {
+		if (!p.length) return;
+		let d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
+		if (kind === 'bars') {   /* столбики: вертикальные штрихи цвета ряда (без заливки) */
+			p.forEach(q => { line += 'M' + f(q[0]) + ' ' + f(q[1]) + 'V' + H; });
+			return;
+		}
+		if (kind === 'step') {
+			for (let i = 1; i < p.length; i++) d += 'L' + f(p[i][0]) + ' ' + f(p[i - 1][1]) + 'L' + f(p[i][0]) + ' ' + f(p[i][1]);
+		}
+		else if (smooth && p.length > 2) {
+			/* монотонная кубическая кривая: не выходит за пределы данных и не петляет там, где точки стоят неравномерно (пропуски в истории) */
+			const n = p.length, dx = [], m = [], t = [];
+			for (let i = 0; i < n - 1; i++) { dx[i] = p[i + 1][0] - p[i][0]; m[i] = dx[i] > 0 ? (p[i + 1][1] - p[i][1]) / dx[i] : 0; }
+			t[0] = m[0]; t[n - 1] = m[n - 2];
+			for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+			for (let i = 0; i < n - 1; i++) {
+				if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+				const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+				if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+			}
+			for (let i = 0; i < n - 1; i++) {
+				const h = dx[i] / 3, b = p[i], c = p[i + 1];
+				d += 'C' + f(b[0] + h) + ' ' + f(Math.max(0, Math.min(H, b[1] + t[i] * h))) + ' ' + f(c[0] - h) + ' ' + f(Math.max(0, Math.min(H, c[1] - t[i + 1] * h))) + ' ' + f(c[0]) + ' ' + f(c[1]);
+			}
+		}
+		else for (let i = 1; i < p.length; i++) d += 'L' + f(p[i][0]) + ' ' + f(p[i][1]);
+		line += d;
+		if (kind !== 'line') area += d + 'L' + f(p[p.length - 1][0]) + ' ' + H + 'L' + f(p[0][0]) + ' ' + H + 'Z';
+	});
+	return { line, area };
+}
+
+/* time based mini graph; classes[i] is the colour class of series i */
+let sparkSeq = 0;
+function spark(classes, winSec) {
+	const W = 100, H = 34, win = winSec || WIN;
+	const uid = 'nfg' + (++sparkSeq) + '_';
+	/* заливка под линией — плавный градиент от линии вниз, без сплошного прямоугольника */
+	const grads = classes.map((c, i) => SVG('linearGradient', { id: uid + i, x1: 0, y1: 0, x2: 0, y2: 1, class: c }, [
+		SVG('stop', { offset: 0, 'stop-color': 'currentColor', 'stop-opacity': .26 }),
+		SVG('stop', { offset: .55, 'stop-color': 'currentColor', 'stop-opacity': 0 }),
+		SVG('stop', { offset: 1, 'stop-color': 'currentColor', 'stop-opacity': 0 })
+	]));
+	const parts = classes.map((c, i) => ({
+		area: SVG('path', { class: 'a ' + c, style: `fill:url(#${uid + i});opacity:1` }),
+		line: SVG('path', { class: 'l ' + c, pathLength: 1 }),
+		glint: SVG('path', { class: 's ' + c })
+	}));
+	const el = SVG('svg', { class: 'nf-spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' },
+		[ SVG('defs', {}, grads) ].concat(parts.reduce((a, p) => a.concat([ p.area, p.line, p.glint ]), [])));
+
+	return {
+		el,
+		update(times, arrays, max, min) {
+			const now = times.length ? times[times.length - 1] : 0, lo = min || 0, span = (max - lo) || 1;
+			parts.forEach((p, i) => {
+				const vals = arrays[i] || [];
+				const pts = [];
+				for (let k = 0; k < times.length; k++) {
+					if (vals[k] == null || now - times[k] > win) continue;
+					pts.push([ W - (now - times[k]) / win * W, H - 2 - Math.max(0, Math.min(1, (vals[k] - lo) / span)) * (H - 4) ]);
+				}
+				const pl = nfPlot([ pts ], H);
+				p.line.setAttribute('d', pl.line);
+				p.glint.setAttribute('d', pl.line);
+				p.area.setAttribute('d', classes.length === 1 ? pl.area : '');
+			});
+		}
+	};
+}
+
+function badge(kind, text) {
+	return E('span', { class: 'nf-badge ' + kind }, text);
+}
+
+/* ---------- tile details: a dialog with a longer history chart ---------- */
+
+const DETAIL = {
+	net: { title: 'Интернет', cols: [ [ 7, 'Интернет', 'nf-c-down' ], [ 6, 'До шлюза', 'nf-c-up' ] ], fmt: v => nf0.format(v) + ' ' + tr('мс'), ceil: v => niceCeil(Math.max(20, v)) },
+	wan: { title: 'Трафик WAN', cols: [ [ 4, 'Загрузка', 'nf-c-down' ], [ 5, 'Отдача', 'nf-c-up' ] ], fmt: v => fmtRate(v).join(' '), ceil: v => niceCeil(Math.max(12500, v)) },
+	cpu: { title: 'Процессор', cols: [ [ 1, 'Загрузка', 'nf-c-cpu' ] ], fmt: v => nf0.format(v) + '%', ceil: () => 100 },
+	temp: { title: 'Температура', cols: [ [ 3, 'Процессор', 'nf-c-temp' ] ], fmt: v => nf1.format(v) + ' °C', ceil: v => Math.max(100, niceCeil(v)), floor: 30 },
+	mem: { title: 'Память', cols: [ [ 2, 'Занято', 'nf-c-mem' ] ], fmt: v => nf0.format(v) + '%', ceil: () => 100 },
+	ct: { title: 'Соединения', cols: [ [ 9, 'Соединений', 'nf-c-mem' ] ], fmt: v => nf0.format(v), ceil: v => niceCeil(Math.max(50, v)) },
+	loss: { title: 'Потери пакетов', icon: 'net', cols: [ [ 8, 'Потери', 'nf-c-temp' ] ], fmt: v => nf1.format(v) + '%', ceil: v => niceCeil(Math.max(5, v)) },
+	/* сигнал Wi‑Fi: средний и худший по всем клиентам; за час, сутки и неделю из «wifi», за месяц и больше из почасовых «wifi-hr» */
+	sig: { title: 'Сигнал Wi‑Fi', icon: 'wifi', neg: true, cols: [ [ 1, 'Средний', 'nf-c-down' ], [ 2, 'Худший', 'nf-c-up' ] ], fmt: v => nf0.format(v) + ' ' + tr('дБм'), ceil: () => -30, floor: -95,
+		load: range => fs.exec(HIST, [ range === 'm' || range === 'q' ? 'wifi-hr' : 'wifi' ]).then(res => {
+			const h = JSON.parse(res.stdout), step = range === 'm' || range === 'q' ? 3600 : 60, g = new Map();
+			for (const r of h.rows || []) {
+				const v = +r[2]; if (!isFinite(v) || v >= 0 || v < -120) continue;
+				const t = Math.round(r[0] / step) * step, e = g.get(t) || [ 0, 0, 0 ];
+				e[0] += v; e[1]++; e[2] = e[1] === 1 ? v : Math.min(e[2], v); g.set(t, e);
+			}
+			return { now: h.now, info: h.info, rows: Array.from(g.entries()).sort((a, b) => a[0] - b[0]).map(([ t, e ]) => [ t, e[0] / e[1], e[2] ]) };
+		})
+	}
+};
+const INFO = { up: 1, cli: 1, day: 1, stor: 1 };
+const DRANGE = { h: [ 'fine', 3600, 'Час' ], d: [ 'coarse', 86400, 'Сутки' ], w: [ 'coarse', 604800, 'Неделя' ], m: [ 'long', 2592000, 'Месяц' ], q: [ 'long', 7776000, '3 мес.' ] };
+
+function openDetail(key, from) {
+	if (INFO[key] && !document.querySelector('.nf-dlg-bg')) return openInfo(key, from);
+	const cfg = DETAIL[key];
+	if (!cfg || document.querySelector('.nf-dlg-bg')) return;
+	const two = v => String(v).padStart(2, '0');
+	const clock = (ts, long) => { const d = new Date(ts * 1000); return (long ? two(d.getDate()) + '.' + two(d.getMonth() + 1) + ' ' : '') + two(d.getHours()) + ':' + two(d.getMinutes()); };
+	let range = 'h', data = null;
+
+	const W = 600, H = 220;
+	const svg = SVG('svg', { class: 'nf-dchart', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
+	const xl = E('div', { class: 'nf-dx' });
+	const tip = E('div', { class: 'nf-dtip', hidden: '' });
+	const wrap = E('div', { class: 'nf-dplot' }, [ svg, tip ]);
+	const stats = E('div', { class: 'nf-dstats' });
+	const note = E('div', { class: 'nf-dnote' });
+	const tabs = {};
+	const seg = E('div', { class: 'nf-dseg', role: 'tablist' }, Object.keys(DRANGE).map(k =>
+		tabs[k] = E('button', { type: 'button', click: () => { range = k; load(); } }, tr(DRANGE[k][2]))));
+	const legend = E('div', { class: 'nf-dleg' }, cfg.cols.map(x => E('span', {}, [ E('i', { class: x[2] }), tr(x[1]) ])));
+
+	const bg = E('div', { class: 'nf-dlg-bg' });
+	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
+	const onKey = ev => { if (ev.key === 'Escape') close(); };
+	const dlg = E('div', { class: 'nf-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(cfg.title) }, [
+		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': cfg.icon || (key === 'wan' || key === 'net' ? 'net' : key === 'cpu' ? 'system' : key) }), tr(cfg.title) ]), seg,
+			E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),
+		stats, legend, wrap, xl, note ]);
+	bg.appendChild(dlg);
+	bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(); });
+	document.addEventListener('keydown', onKey);
+	document.body.appendChild(bg);
+	window.requestAnimationFrame(() => bg.classList.add('on'));
+	const closeBtn = dlg.querySelector('.nf-dlg-x'); closeBtn.focus();
+
+	function draw() {
+		const R = DRANGE[range];
+		Object.keys(tabs).forEach(k => tabs[k].setAttribute('aria-pressed', String(k === range)));
+		svg.replaceChildren(); xl.replaceChildren(); tip.hidden = true;
+		if (!data || !data.rows) { note.textContent = data === false ? tr('Сборщик истории не запущен: графика нет.') : tr('Загружаю…'); stats.replaceChildren(); return; }
+		const end = data.now, win = R[1];
+		const rows = data.rows.filter(r => end - r[0] <= win);
+		if (rows.length < 2) { note.textContent = tr('Пока мало данных за этот период.'); stats.replaceChildren(); return; }
+		note.textContent = '';
+		const series = cfg.cols.map(x => rows.map(r => r[x[0]] != null && (cfg.neg ? isFinite(r[x[0]]) : r[x[0]] >= 0) ? r[x[0]] : null));
+		const all = [].concat(...series).filter(v => v != null);
+		const hi = cfg.ceil(all.length ? Math.max(...all) : 1), lo = cfg.floor || 0, span = (hi - lo) || 1;
+		const t0 = end - win;
+		const X = t => (t - t0) / win * W, Y = v => H - 4 - Math.max(0, Math.min(1, (v - lo) / span)) * (H - 10);
+		for (let i = 0; i <= 4; i++) svg.appendChild(SVG('line', { class: 'g', x1: 0, x2: W, y1: Y(lo + span * i / 4), y2: Y(lo + span * i / 4) }));
+		series.forEach((vals, si) => {
+			let d = '', ad = '', fx = 0, lx = 0, open = false;
+			rows.forEach((r, k) => {
+				const v = vals[k];
+				if (v == null) { open = false; return; }
+				const x = X(r[0]).toFixed(1), y = Y(v).toFixed(1);
+				d += (open ? 'L' : 'M') + x + ' ' + y;
+				if (!open) fx = x;
+				lx = x; open = true;
+			});
+			if (cfg.cols.length === 1 && d) ad = d + 'L' + lx + ' ' + H + 'L' + fx + ' ' + H + 'Z';
+			if (ad) svg.appendChild(SVG('path', { class: 'a ' + cfg.cols[si][2], d: ad }));
+			svg.appendChild(SVG('path', { class: 'l ' + cfg.cols[si][2], d, pathLength: 1 }));
+		});
+		const cur = SVG('line', { class: 'cur', y1: 0, y2: H, x1: 0, x2: 0, visibility: 'hidden' });
+		svg.appendChild(cur);
+		for (const f of [ 0, .25, .5, .75, 1 ]) xl.appendChild(E('span', {}, clock(t0 + win * f, range !== 'h' && win > 86400 * 1.5)));
+
+		const st = cfg.cols.map((x, si) => {
+			const v = series[si].filter(q => q != null);
+			return v.length ? [ x[1], v[v.length - 1], Math.min(...v), v.reduce((s, q) => s + q, 0) / v.length, Math.max(...v) ] : null;
+		}).filter(Boolean);
+		const loss = key === 'net' ? rows.map(r => r[8]).filter(v => v != null && v >= 0) : [];
+		const cells = [].concat(...st.map(s => [ [ s[0] + (st.length > 1 ? tr(' · сейчас') : tr(': сейчас')), s[1] ], [ st.length > 1 ? s[0] + tr(' · мин') : tr('мин'), s[2] ], [ st.length > 1 ? s[0] + tr(' · средн.') : tr('средн.'), s[3] ], [ st.length > 1 ? s[0] + tr(' · макс') : tr('макс'), s[4] ] ]
+			.map(x => E('div', { class: 'nf-ds' }, [ E('span', {}, x[0]), E('b', {}, cfg.fmt(x[1])) ]))));
+		if (loss.length) cells.push(E('div', { class: 'nf-ds' }, [ E('span', {}, tr('потери в среднем')), E('b', {}, nf1.format(loss.reduce((s, q) => s + q, 0) / loss.length) + '%') ]));
+		stats.replaceChildren(...cells);
+
+		const move = ev => {
+			const r = wrap.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), t = t0 + f * win;
+			let bi = 0, bd = 1e12;
+			rows.forEach((q, k) => { const dd = Math.abs(q[0] - t); if (dd < bd) { bd = dd; bi = k; } });
+			const x = X(rows[bi][0]);
+			cur.setAttribute('x1', x); cur.setAttribute('x2', x); cur.setAttribute('visibility', 'visible');
+			tip.replaceChildren(E('span', {}, clock(rows[bi][0], win > 86400)), ...cfg.cols.map((cc, si) => E('div', {}, [ E('i', { class: cc[2] }), tr(cc[1]) + ' ', E('b', {}, series[si][bi] != null ? cfg.fmt(series[si][bi]) : '–') ])));
+			tip.hidden = false;
+			const px = x / W * r.width;
+			tip.style.left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, px + 12)) + 'px';
+		};
+		wrap.onpointermove = move;
+		wrap.onpointerleave = () => { cur.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+	}
+
+	function load() {
+		draw();
+		const src = cfg.load ? cfg.load(range) : fs.exec(HIST, [ 'series', DRANGE[range][0] ]).then(res => JSON.parse(res.stdout));
+		src.then(d => { data = d; if (data && data.info && !data.info.started) data = false; draw(); }).catch(() => { data = false; draw(); });
+	}
+	load();
+}
+
+/* ---------- окна без графика: аптайм, Wi‑Fi клиенты, трафик за сутки, хранилище ---------- */
+function openInfo(key, from) {
+	const T = { up: [ tr('Аптайм и перезагрузки'), 'system' ], cli: [ tr('Wi‑Fi клиенты'), 'wifi' ], day: [ tr('Трафик за сутки'), 'net' ], stor: [ tr('Хранилище'), 'system' ] }[key];
+	const body = E('div', { class: 'nf-info' }, E('div', { class: 'nf-empty' }, tr('Загружаю…')));
+	const bg = E('div', { class: 'nf-dlg-bg' });
+	const onKey = ev => { if (ev.key === 'Escape') close(); };
+	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
+	bg.appendChild(E('div', { class: 'nf-dlg nf-dlg-info', role: 'dialog', 'aria-modal': 'true', 'aria-label': T[0] }, [
+		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': T[1] }), T[0] ]), E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),
+		body ]));
+	bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(); });
+	document.addEventListener('keydown', onKey);
+	document.body.appendChild(bg);
+	window.requestAnimationFrame(() => bg.classList.add('on'));
+	bg.querySelector('.nf-dlg-x').focus();
+	const two = v => String(v).padStart(2, '0');
+	const when = ts => { const d = new Date(ts * 1000); return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); };
+	const row = (a, b, bar) => E('div', { class: 'nf-info-row' }, [ E('span', {}, a), bar != null ? E('span', { class: 'nf-info-bar' }, E('i', { class: bar > 90 ? 'low' : bar > 75 ? 'mid' : '', style: 'width:' + Math.max(2, Math.min(100, bar)) + '%' })) : '', E('b', {}, b) ]);
+	const head = t => E('div', { class: 'nf-info-h' }, t);
+	const fill = (...n) => body.replaceChildren(...n.flat().filter(Boolean));
+	const dur = sec => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); return (d ? d + tr(' д ') : '') + (d || h ? h + tr(' ч ') : '') + m + tr(' мин'); };
+	const J = f => fs.exec(HIST, f).then(r => JSON.parse(r.stdout)).catch(() => null);
+
+	if (key === 'up') {
+		Promise.all([ fs.exec(STATS, []).then(r => JSON.parse(r.stdout)).catch(() => null), J([ 'journal' ]) ]).then(([ d, j ]) => {
+			if (!d) { fill(E('div', { class: 'nf-empty' }, tr('Нет данных.'))); return; }
+			const boots = ((j && j.rows) || []).filter(r => r[1] === 'boot').sort((a, b) => b[0] - a[0]).slice(0, 8);
+			fill(row(tr('Работает без перезагрузки'), dur(d.up)), row(tr('Включён'), when(Date.now() / 1000 - d.up)),
+				row(tr('Нагрузка за 1 / 5 / 15 минут'), d.load.map(v => nf2.format(v)).join(' · ')),
+				head(tr('Последние перезагрузки')),
+				boots.length ? boots.map(r => row(when(r[0]), tr('перезагрузка'))) : E('div', { class: 'nf-info-row' }, tr('Журнал пока пуст: сборщик записывает перезагрузки с момента установки.')),
+				E('div', { class: 'nf-dnote' }, tr('Полный журнал обрывов и перезагрузок: Монитор ресурсов → История.')));
+		});
+	}
+	else if (key === 'cli') {
+		Promise.all([ L.resolveDefault(callIwDevs(), []), L.resolveDefault(callHints(), {}), L.require('nightfall-devid').catch(() => null) ]).then(([ devs, hints, DEVID ]) =>
+			Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), []).then(l => (Array.isArray(l) ? l : []).map(c => Object.assign({ dev: dv }, c))))).then(lists => {
+				const cl = [].concat(...lists).sort((a, b) => (a.signal || -200) - (b.signal || -200));
+				if (!cl.length) { fill(E('div', { class: 'nf-empty' }, tr('Сейчас по Wi‑Fi никто не подключён.'))); return; }
+				const q = v => v >= -60 ? tr('отлично') : v >= -67 ? tr('хорошо') : v >= -75 ? tr('слабовато') : tr('плохо');
+				fill(cl.map(c => {
+					const mac = String(c.mac || '').toUpperCase(), h = hints[mac] || {}, id = DEVID && mac ? DEVID.identify(mac, h.name || '') : null;
+					const name = h.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || mac;
+					const rate = c.rx && c.rx.rate ? ' · ↓ ' + nf0.format(c.rx.rate / 1000) + tr(' Мбит/с') : '';
+					return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (c.signal != null ? c.signal + tr(' дБм · ') + q(c.signal) : '–') + rate, c.signal != null ? Math.max(0, Math.min(100, (c.signal + 95) * 100 / 50)) : null);
+				}), E('div', { class: 'nf-dnote' }, tr('Сверху самые слабые. Цвет полосы: чем длиннее, тем лучше сигнал. График по часам: Монитор → История → «Сигнал Wi‑Fi по часам».')));
+			}));
+	}
+	else if (key === 'day') {
+		J([ 'traffic' ]).then(t => {
+			const rows = ((t && t.rows) || []).slice().sort((a, b) => a[0].localeCompare(b[0]));
+			if (!rows.length) { fill(E('div', { class: 'nf-empty' }, tr('Счётчики пока не накопились.'))); return; }
+			const d0 = new Date(), key0 = d => d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate());
+			const by = {}; rows.forEach(r => { by[r[0]] = r; });
+			const days = []; for (let i = 0; i < 14; i++) { const d = new Date(d0.getTime() - i * 86400000), r = by[key0(d)]; days.push([ d, r ? r[1] : 0, r ? r[2] : 0 ]); }
+			const sum = (n, k) => days.slice(0, n).reduce((a, x) => a + x[k], 0), mx = Math.max(1, ...days.map(x => x[1] + x[2]));
+			fill(row(tr('Сегодня'), '↓ ' + fmtBytes(days[0][1]) + ' · ↑ ' + fmtBytes(days[0][2])), row(tr('Вчера'), '↓ ' + fmtBytes(days[1][1]) + ' · ↑ ' + fmtBytes(days[1][2])),
+				row(tr('За 7 дней'), '↓ ' + fmtBytes(sum(7, 1)) + ' · ↑ ' + fmtBytes(sum(7, 2))), row(tr('За 14 дней'), '↓ ' + fmtBytes(sum(14, 1)) + ' · ↑ ' + fmtBytes(sum(14, 2))),
+				head(tr('По дням (скачано + отдано)')),
+				days.map(x => row(x[0].toLocaleDateString(NFLOC, { weekday: 'short', day: 'numeric', month: 'short' }), fmtBytes(x[1] + x[2]), 100 * (x[1] + x[2]) / mx)),
+				E('div', { class: 'nf-dnote' }, tr('Итоги по счётчикам порта WAN, а если они занижены (аппаратное ускорение), по данным устройств. Разбивка по устройствам и месяцам: Монитор → История → «Трафик по месяцам».')));
+		});
+	}
+	else {
+		fs.exec(STATS, []).then(r => JSON.parse(r.stdout)).then(d => {
+			const m = d.mem, used = m.total - m.avail, fm = kb => fmtBytes(kb * 1024);
+			fill(d.flash ? row(tr('Флеш-память (настройки и пакеты)'), fm(d.flash[1]) + tr(' из ') + fm(d.flash[0]), 100 * d.flash[1] / d.flash[0]) : '',
+				d.flash ? row(tr('Свободно во флеш-памяти'), fm(d.flash[0] - d.flash[1])) : '',
+				d.tmp ? row(tr('/tmp (оперативная память: история, журналы)'), fm(d.tmp[1]) + tr(' из ') + fm(d.tmp[0]), 100 * d.tmp[1] / d.tmp[0]) : '',
+				row(tr('Оперативная память'), fm(used) + tr(' из ') + fm(m.total), 100 * used / m.total),
+				E('div', { class: 'nf-dnote' }, tr('Подключённые флешки и SD-карты, на которые можно сохранять историю: Монитор → История → «Накопители».')));
+		}).catch(() => fill(E('div', { class: 'nf-empty' }, tr('Нет данных.'))));
+	}
+}
+

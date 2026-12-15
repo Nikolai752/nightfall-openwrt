@@ -1,0 +1,66 @@
+apply_route() {
+	if [ -d "$MATRIX_LOCK" ] && [ "$NF_TG_MATRIX_INTERNAL" != 1 ]; then
+		err "Выполняется проверка всех Telegram VPN-выходов; повторите после её завершения"; return 1
+	fi
+	mode=$(cfg TG_ROUTE_MODE); OUTPUT=$(cfg TG_ROUTE_OUTPUT)
+	proxy=$(cfg TG_PROXY); legacy=$(cfg TG_IFACE)
+	if [ -z "$mode" ]; then
+		if [ -n "$proxy" ]; then mode=proxy
+		elif [ -n "$legacy" ]; then mode=vpn; OUTPUT="iface:$legacy"
+		else mode=system; fi
+	fi
+	case "$mode" in
+		system|proxy)
+			[ "$mode" != proxy ] || [ -n "$proxy" ] || { err "Для режима через прокси укажите адрес"; return 1; }
+			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+			clear_all; unlock
+			printf '{"ok":true,"mode":"%s"}\n' "$mode"; return 0 ;;
+		vpn) ;;
+		*) err "Неизвестный режим маршрутизации Telegram"; return 1 ;;
+	esac
+	prepare_user || { err "$ERR"; return 1; }
+	case "$OUTPUT" in steer:*) apply_steer ;; iface:*) apply_interface ;; *) err "Выберите доступный VPN-выход"; return 1 ;; esac
+}
+	route_status() {
+		if ! read_state; then
+			printf '{"ok":true,"active":false}\n'
+			return 0
+		fi
+		MODE=$S_MODE; UID_TG=$S_UID; DEV=$S_DEVICE; MARK=$S_MARK
+		TABLE=$S_TABLE; OUTPUT=$S_OUTPUT
+		if [ "$S_FAIL" = 1 ] || ! guard_ready; then
+			printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s"}\n' "$(esc "$S_OUTPUT")"
+			return 0
+		fi
+		if [ "$MODE" = steer ]; then
+			OUT_NAME=$(printf '%s' "$S_OUTPUT" | sed 's/^steer://')
+			if ! load_status || ! read_steer_output; then
+				printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s"}\n' "$(esc "$S_OUTPUT")"
+				return 0
+			fi
+			json_select .. >/dev/null 2>&1 || :
+			mark_num=$((MARK | ZAPRET_SKIP_MARK))
+			current_mark=$(printf '0x%08x' "$mark_num")
+			if [ "$READY" != true ] || [ "$DEV" != "$S_DEVICE" ] || [ "$TABLE" != "$S_TABLE" ] || [ "$current_mark" != "$S_MARK" ]; then
+				printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s","device":"%s"}\n' "$(esc "$S_OUTPUT")" "$(esc "$S_DEVICE")"
+				return 0
+			fi
+			lookup=$("$IP" -4 route get 149.154.167.220 mark "$S_MARK" uid "$S_UID" 2>/dev/null)
+		else
+			lookup=$("$IP" -4 route get 149.154.167.220 uid "$S_UID" 2>/dev/null)
+		fi
+		if [ "$MODE" = steer ]; then
+			# A Steer numeric table may be rendered by iproute2 using its
+			# symbolic rt_tables name; the marked lookup is validated by device.
+			if ! printf '%s\n' "$lookup" | grep -Fq "dev $S_DEVICE"; then
+				printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s","device":"%s"}\n' "$(esc "$S_OUTPUT")" "$(esc "$S_DEVICE")"
+				return 0
+			fi
+		elif ! printf '%s\n' "$lookup" | grep -Fq "table $S_TABLE" ||
+		     ! printf '%s\n' "$lookup" | grep -Fq "dev $S_DEVICE"; then
+			printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s","device":"%s"}\n' "$(esc "$S_OUTPUT")" "$(esc "$S_DEVICE")"
+			return 0
+		fi
+		printf '{"ok":true,"active":true,"mode":"vpn","source":"%s","uid":%s,"table":%s,"device":"%s","output":"%s"}\n' \
+			"$MODE" "$S_UID" "$S_TABLE" "$(esc "$S_DEVICE")" "$(esc "$S_OUTPUT")"
+	}

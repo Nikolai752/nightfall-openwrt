@@ -1,0 +1,52 @@
+apply_steer() {
+	OUT_NAME=$(printf '%s' "$OUTPUT" | sed 's/^steer://')
+	outname "$OUT_NAME" || { err "Некорректное имя выхода Steer"; return 1; }
+	load_status || {
+		fail_close_if_same_output
+		err "Не удалось получить steer status; другой активный выход сохранён, отказ текущего выхода заблокирован"
+		return 1
+	}
+	read_steer_output || READY=false
+	json_select .. >/dev/null 2>&1 || :
+	if [ "$READY" != true ]; then
+		fail_close_if_same_output
+		err "Выход Steer сейчас не готов. Другой активный выход сохранён; отказ текущего выхода блокируется."
+		return 1
+	fi
+	# Validate the candidate mark against the kernel BEFORE touching the currently
+	# active Telegram rules. A failed candidate must never tear down a working route.
+	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	mark_num=$((MARK | ZAPRET_SKIP_MARK))
+	MARK=$(printf '0x%08x' "$mark_num")
+	lookup=$("$IP" -4 route get 149.154.167.220 mark "$MARK" uid "$UID_TG" 2>&1)
+	if ! printf '%s\n' "$lookup" | grep -Fq "dev $DEV"; then
+		fail_close_if_same_output
+		err "Проверка маршрута Steer не пройдена для $OUTPUT; другой активный выход сохранён, отказ текущего выхода заблокирован"
+		return 1
+	fi
+	MODE=steer; FAIL=0; OWN=0; PREF=
+	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+	if read_state && [ "$S_MODE" = "$MODE" ] && [ "$S_UID" = "$UID_TG" ] &&
+	   [ "$S_OUTPUT" = "$OUTPUT" ] && [ "$S_DEVICE" = "$DEV" ] &&
+	   [ "$S_TABLE" = "$TABLE" ] && [ "$S_MARK" = "$MARK" ] && [ "$S_FAIL" = 0 ] && guard_ready; then
+		unlock
+		printf '{"ok":true,"mode":"vpn","source":"steer","output":"%s","device":"%s","table":%s,"reused":true}\n' \
+			"$(esc "$OUTPUT")" "$(esc "$DEV")" "$TABLE"
+		return 0
+	fi
+	remove_previous
+	write_state && nft_install || { unlock; err "Не удалось установить метку и egress guard Steer для Telegram"; return 1; }
+	lookup=$("$IP" -4 route get 149.154.167.220 mark "$MARK" uid "$UID_TG" 2>&1)
+	# "steer status" exposes a numeric table ID (e.g. 304), while iproute2
+	# may print its /etc/iproute2/rt_tables alias (e.g. steer_zm_vpn2).
+	# read_steer_output already checked that the numeric table's default route
+	# points to DEV; this marked lookup confirms the kernel selects that device.
+	if ! printf '%s\n' "$lookup" | grep -Fq "dev $DEV"; then
+		remove_previous; install_drop; unlock
+		err "Проверка маршрута Steer не прошла; Telegram заблокирован без обхода через WAN"
+		return 1
+	fi
+	unlock
+	printf '{"ok":true,"mode":"vpn","source":"steer","output":"%s","device":"%s","table":%s}\n' \
+		"$(esc "$OUTPUT")" "$(esc "$DEV")" "$TABLE"
+}

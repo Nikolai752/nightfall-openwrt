@@ -1,0 +1,129 @@
+	function sample() {
+		return fs.exec(STATS, []).then(res => {
+			let d = null;
+			try { d = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
+			if (!d) throw new Error('no data');
+			ingest(d);
+			render();
+		});
+	}
+
+	function history() {
+		return fs.exec(HIST, [ 'alerts' ]).then(res => {
+			let h = null;
+			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
+			if (!h || !h.info || !h.info.started) { S.online = null; return; }
+			const last = (h.last || [])[0];
+			const fresh = last && h.now - last[0] <= 90;
+			S.net = fresh ? last[7] : null;
+			S.gw = fresh ? last[6] : null;
+			S.loss = fresh && last[8] != null && last[8] >= 0 ? last[8] : null;
+			S.online = fresh ? last[7] >= 0 : null;
+			if ((h.active || []).some(a => a[0] === 'wan')) S.online = false;
+			return fresh;
+		}).catch(() => { S.online = null; });
+	}
+
+	function seed() {
+		return fineHistory().then(res => {
+			let h = null;
+			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
+			if (!h || !h.rows) return;
+			if (h.info && h.info.mode) SHARED.mode = h.info.mode;
+			for (const r of h.rows) {
+				if (h.now - r[0] > WIN) continue;
+				S.t.push(r[0]); S.cpu.push(r[1] >= 0 ? r[1] : null); S.mem.push(r[2] >= 0 ? r[2] : null);
+				S.temp.push(r[3] >= 0 ? r[3] : null); S.rx.push(r[4] >= 0 ? r[4] : null); S.tx.push(r[5] >= 0 ? r[5] : null);
+				S.ping.push(r[7] >= 0 ? r[7] : null);
+				S.ct.push(r[9] != null && r[9] >= 0 ? r[9] : null);
+				S.lo.push(r[8] != null && r[8] >= 0 ? r[8] : null);
+			}
+		}).catch(() => {});
+	}
+
+	/* Bot state and API latency from the collector journal; no network access. */
+	let botAt = 0;
+	function botline(force) {
+		if (!force && Date.now() - botAt < 60000) return Promise.resolve();
+		botAt = Date.now();
+		return fs.exec(NOTIFYBIN, [ 'health-log' ]).then(res => {
+			let h = null;
+			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
+			if (!h || !h.ok) { R.tgRow.hidden = true; return; }
+			const bl = (h.bot && h.bot.last) || [ 0, 0 ], api = h.api || [], la = api.length ? api[api.length - 1] : null, out = h.outage || [ 0, 0 ];
+			const botKnown = bl[0] > 0, botOn = botKnown && bl[1] === 1 && h.now - bl[0] <= 200;
+			const apiFresh = la && h.now - la[0] <= 900, apiOk = apiFresh && la[1] === 1 && la[2] >= 0;
+			if (!botKnown && !apiFresh) { R.tgRow.hidden = true; return; }
+			const parts = [];
+			if (botKnown) parts.push(botOn ? tr('Бот онлайн') : tr('Бот не отвечает'));
+			if (apiFresh) parts.push(apiOk ? 'API ' + nf0.format(la[2]) + tr(' мс') : tr('API недоступен'));
+			const bad = (botKnown && !botOn) || (apiFresh && !apiOk) || (out[0] && !out[1]);
+			const slow = apiOk && la[2] >= 3000;
+			R.tgRow.setAttribute('data-k', bad ? 'bad' : slow ? 'warn' : 'ok');
+			R.tgTxt.textContent = parts.join(' · ');
+			R.tgRow.title = tr('Telegram-бот и связь с Bot API; подробности на вкладке TG Bot');
+			R.tgRow.hidden = false;
+		}).catch(() => { R.tgRow.hidden = true; });
+	}
+
+	function clients() {
+		const hid = document.documentElement.getAttribute('data-nf-hide') || '';
+		if (hid.indexOf(' cli ') >= 0 && hid.indexOf(' sig ') >= 0) return Promise.resolve();
+		return L.resolveDefault(callIwDevs(), []).then(devs => Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), [])))).then(lists => {
+			const all = [].concat(...lists.map(l => Array.isArray(l) ? l : []));
+			S.cli = all.length;
+			const sg = all.map(c => +c.signal).filter(v => isFinite(v) && v < 0 && v > -120);
+			S.sig = sg.length ? { avg: sg.reduce((a, b) => a + b, 0) / sg.length, worst: Math.min(...sg), n: sg.length } : null;
+		}).catch(() => {});
+	}
+
+	/* трафик за сегодня по счётчикам WAN (нужен плитке «Трафик за сутки») */
+	function today() {
+		if ((document.documentElement.getAttribute('data-nf-hide') || '').indexOf(' day ') >= 0) return Promise.resolve();
+		return fs.exec(HIST, [ 'traffic' ]).then(res => {
+			const h = JSON.parse(res.stdout), d = new Date(), k = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+			const r = (h.rows || []).find(x => x[0] === k);
+			S.day = r ? [ r[1], r[2] ] : null;
+		}).catch(() => {});
+	}
+
+	function findWan() {
+		return callIfaces().then(res => {
+			for (const i of (res && res.interface) || []) {
+				const dev = i.l3_device || i.device;
+				if (dev && i.up && (i.route || []).some(r => r.target === '0.0.0.0' || r.target === '::')) { S.wan = dev; return; }
+			}
+		}).catch(() => {});
+	}
+
+	/* плитку включили в настройках или сменили раскладку: данные для неё подгружаем сразу, а не через цикл опроса */
+	new MutationObserver(() => { Promise.all([ clients(), today() ]).then(render); }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-hide' ] });
+
+	let n = 0, timer = null, sampling = false;
+	function tick(initialHistoryFresh) {
+		if (sampling || idle(strip)) return;
+		sampling = true;
+		return sample().finally(() => { sampling = false; }).then(() => {
+			if (n++ % ALERTS_EVERY !== 0) return;
+			/* Reuse the initial alerts only on this tick. Retry failed or stale reads. */
+			const jobs = [ clients(), today(), botline() ];
+			if (!initialHistoryFresh) jobs.push(history());
+			return Promise.all(jobs).then(render);
+		}).catch(() => {
+			/* stats script not available (no ACL or package missing): drop the strip */
+			if (!S.last) { strip.remove(); window.clearInterval(timer); }
+		});
+	}
+
+	return {
+		el: strip,
+		resetBtn: R.reset,
+		start() {
+			Promise.all([ findWan(), seed() ]).then(() => history()).then(fresh => {
+				tick(fresh);
+				timer = window.setInterval(tick, EVERY);
+			});
+		}
+	};
+}
+

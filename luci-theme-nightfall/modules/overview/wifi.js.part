@@ -1,0 +1,85 @@
+function wifiCard() {
+	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
+	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body);
+	let names = null;
+	const BAND = { '2g': tr('2,4 ГГц'), '5g': tr('5 ГГц'), '6g': tr('6 ГГц'), '60g': tr('60 ГГц') };
+
+	const open = new Set();
+	let lastList = null;
+	const dur = s => { s = +s || 0; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? d + tr(' д ') + h + tr(' ч') : h ? h + tr(' ч ') + m + tr(' мин') : m + tr(' мин'); };
+
+	function render(list) {
+		if (EDITING) return;
+		lastList = list;
+		if (!list.length) {
+			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Никого нет')), E('span', {}, tr('К Wi‑Fi сейчас не подключено ни одно устройство.')) ]));
+			return;
+		}
+		list.sort((a, b) => b.signal - a.signal);
+		body.replaceChildren(...list.map(s => {
+			const lv = signalLevel(s.signal), n = lv[0] === 'ok' ? (s.signal >= -60 ? 4 : 3) : lv[0] === 'warn' ? 2 : 1;
+			const mac = nameKey(s.mac), hint = names && names[mac] || {};
+			const auto = hint.name || s.mac, custom = loadNames()[mac] || '', shown = custom || auto;
+			const rx = s.rx && s.rx.rate ? nf0.format(s.rx.rate / 1000) : '–', tx = s.tx && s.tx.rate ? nf0.format(s.tx.rate / 1000) : '–';
+			const isOpen = open.has(mac);
+			const title = E('b', { title: s.mac }, shown);
+			const row = E('div', { class: 'nf-sta', role: 'button', tabindex: '0', 'aria-expanded': String(isOpen) }, [
+				E('div', { class: 'nf-av' }, shown.charAt(0)),
+				title,
+				E('div', { class: 'nf-sig', 'data-l': lv[0] }, [
+					E('i', {}, [ 1, 2, 3, 4 ].map(k => E('s', { class: k <= n ? 'on' : '', style: 'height:' + (4 + k * 3) + 'px' }))),
+					E('span', {}, nf0.format(s.signal) + tr(' дБм')) ]),
+				E('small', {}, [ s.ssid, s.band, '↓' + rx + ' ↑' + tx + tr(' Мбит/с') ].filter(Boolean).join(' · '))
+			]);
+			const kv = (k, v) => v == null || v === '' ? null : E('div', {}, [ E('span', {}, k), E('b', {}, v) ]);
+			const snr = s.noise != null && s.noise < 0 ? s.signal - s.noise : null;
+			const det = E('div', { class: 'nf-sta-d' }, [
+				kv('MAC', s.mac), kv('IP', ((hint.ipaddrs || [])[0]) || ((hint.ip6addrs || [])[0])), kv(tr('Сеть'), [ s.ssid, s.band ].filter(Boolean).join(' · ')),
+				kv(tr('Сигнал'), nf0.format(s.signal) + tr(' дБм · ') + lv[1]), kv(tr('Шум'), s.noise != null && s.noise < 0 ? nf0.format(s.noise) + tr(' дБм') : ''), kv(tr('Запас сигнала'), snr != null ? nf0.format(snr) + tr(' дБ') : ''),
+				kv(tr('Скорость ↓'), s.rx && s.rx.rate ? nf0.format(s.rx.rate / 1000) + tr(' Мбит/с') + (s.rx.mhz ? ' · ' + s.rx.mhz + tr(' МГц') : '') : ''),
+				kv(tr('Скорость ↑'), s.tx && s.tx.rate ? nf0.format(s.tx.rate / 1000) + tr(' Мбит/с') + (s.tx.mhz ? ' · ' + s.tx.mhz + tr(' МГц') : '') : ''),
+				kv(tr('Подключён'), s.connected_time ? dur(s.connected_time) : ''), kv(tr('Был тих'), s.inactive != null ? nf0.format(s.inactive) + tr(' мс') : ''),
+				kv(tr('Пакетов ↓/↑'), s.rx && s.tx && s.rx.packets != null ? nf0.format(s.rx.packets) + ' / ' + nf0.format(s.tx.packets) : ''),
+				kv(tr('Режим'), [ s.he ? 'Wi‑Fi 6' : s.vht ? 'Wi‑Fi 5' : s.ht ? 'Wi‑Fi 4' : '' ].filter(Boolean).join(''))
+			].filter(Boolean));
+			const rn = E('button', { type: 'button', class: 'nf-qa nf-rn', click: ev => {
+				ev.stopPropagation();
+				editName(title.parentNode.querySelector('b'), mac, auto, () => render(lastList));
+			} }, custom ? tr('Изменить имя') : tr('Дать имя'));
+			det.appendChild(E('div', { class: 'nf-sta-a' }, rn));
+			const toggle = () => { if (open.has(mac)) open.delete(mac); else open.add(mac); render(lastList); };
+			row.addEventListener('click', toggle);
+			row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+			return E('div', { class: 'nf-sta-w' + (isOpen ? ' open' : '') }, isOpen ? [ row, det ] : [ row ]);
+		}));
+	}
+
+	function load() {
+		if (idle(el)) return;
+		Promise.all([ callWireless().then(v => v || {}, () => null), names ? null : L.resolveDefault(callHints(), {}) ]).then(r => {
+			if (r[0] === null) { body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет доступа к данным Wi‑Fi')), E('span', {}, tr('После обновления темы выйдите из LuCI и войдите заново, затем выполните: /etc/init.d/rpcd restart')) ])); return; }
+			if (r[1]) names = Object.keys(r[1]).reduce((o, k) => { o[k.toUpperCase()] = r[1][k]; return o; }, {});
+			const ifs = [];
+			for (const radio in r[0] || {}) {
+				const rc = r[0][radio] || {};
+				for (const i of rc.interfaces || []) {
+					const cfg = i.config || {};
+					if (i.ifname && (cfg.mode || 'ap') === 'ap')
+						ifs.push({ dev: i.ifname, ssid: cfg.ssid || '', band: BAND[(rc.config || {}).band] || '' });
+				}
+			}
+			const next = ifs.length ? Promise.resolve(ifs) : L.resolveDefault(callIwDevs(), []).then(d => (d || []).map(dev => ({ dev, ssid: '', band: '' })));
+			return next.then(list => {
+			if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ])); return; }
+			return Promise.all(list.map(i => Promise.all([ L.resolveDefault(callAssoc(i.dev), []), (i.ssid && i.band) ? null : L.resolveDefault(callIwInfo(i.dev), null) ]).then(r => {
+					const inf = r[1] || {}, f = +inf.frequency || 0;
+					const band = i.band || (f ? (f < 3000 ? BAND['2g'] : f < 5925 ? BAND['5g'] : BAND['6g']) : '');
+					return (r[0] || []).map(s => Object.assign({}, s, { ssid: i.ssid || inf.ssid || '', band }));
+				}))).then(l => render([].concat(...l)));
+			});
+		}).catch(() => {});
+	}
+
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 8000) };
+}
+

@@ -1,0 +1,91 @@
+run() {  # run КОМАНДА (из текста «/status» или из кнопки «status»)
+	case "$1" in
+	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:yes|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
+		[ "$ADM" = 1 ] || { reply "🔒 Управление доступно только администраторам. Ваш id: ${FROM:-неизвестен}. Владелец может добавить его в настройку TG_USERS (Монитор → История → Настройки)." ""; return; } ;;
+	esac
+	case "$1" in
+		start|menu|help) if [ "$1" = help ]; then cmd_help; else cmd_menu; fi ;;
+		status) cmd_status ;;
+		up|update) cmd_update ;;
+		up:go) cmd_update_go ;;
+		up:skip) cmd_update_skip ;;
+		widget) cmd_widget ;;
+		clients) cmd_clients ;;
+		traffic) cmd_traffic ;;
+		apps) cmd_apps ;;
+		speed) cmd_speed ;;
+		sp:run) cmd_speedrun ;;
+		gs|guest) cmd_guest ;;
+		gs:*) a=${1#gs:}; k=${a%%:*}; a=${a#*:}; cb_guest "$k" "${a%%:*}" "$(case "$a" in *:*) echo "${a#*:}" ;; esac)" ;;
+		svc|restart) cmd_services ;;
+		rs:y:*) cb_restart_do "${1#rs:y:}" ;;
+		rs:*) cb_restart_ask "${1#rs:}" ;;
+		cl|clear) cmd_clear ;;
+		block) cmd_block ;;
+		bl) cmd_blocklog ;;
+		wk|wake) cmd_wake ;;
+		wk:*) cb_wake "${1#wk:}" ;;
+		gr) cmd_groups ;;
+		gt:*) cb_gtoggle "${1#gt:}" ;;
+		bk) cmd_backup ;;
+		backup) cmd_backup ;;
+		bk:check:*) cb_backup_check "${1#bk:check:}" ;;
+		bk:apply:*) cb_backup_apply "${1#bk:apply:}" ;;
+		bk:cancel:*) cb_backup_cancel "${1#bk:cancel:}" ;;
+		ok:*|bk:*|ub:*) cb_newdev "${1%%:*}" "${1#*:}" ;;
+		rb|reboot) cmd_reboot ;;
+		rb:yes) do_reboot ;;
+		report) cmd_report ;;
+		tb:*) cb_toggle "${1#tb:}" ;;
+		*) reply "Не знаю такой команды. Откройте /menu." ;;
+	esac
+}
+
+handle() {  # handle ТЕКСТ
+	c=$(printf '%s' "$1" | awk '{ print $1 }' | sed 's/@.*//' | tr 'A-Z' 'a-z')
+	case "$c" in
+		/*) run "${c#/}" ;;
+		*) cmd_menu ;;
+	esac
+}
+
+# разбор ответа getUpdates: строки «update_id|chat_id|id_отправителя|id_нажатия|данные_кнопки|id_сообщения|id_запроса_виджета|текст»
+parse() {
+	tr '\n' ' ' | sed 's/{"update_id":/\n&/g' | awk '
+		/^\{"update_id":/ {
+			id = $0; sub(/^\{"update_id":/, "", id); sub(/[^0-9].*/, "", id)
+			chat = ""; if (match($0, /"chat":\{"id":-?[0-9]+/)) chat = substr($0, RSTART + 13, RLENGTH - 13)
+			frm = ""; if (match($0, /"from":\{"id":[0-9]+/)) frm = substr($0, RSTART + 13, RLENGTH - 13)   # первый «from» в обновлении это человек, а не бот
+			cb = ""; dt = ""; mid = ""
+			if (match($0, /"callback_query":\{"id":"[^"]*"/)) {
+				cb = substr($0, RSTART + 24, RLENGTH - 25)
+				if (match($0, /"data":"[^"]*"/)) dt = substr($0, RSTART + 8, RLENGTH - 9)
+			}
+			if (match($0, /"message":\{"message_id":[0-9]+/)) mid = substr($0, RSTART + 24, RLENGTH - 24)
+			wq = ""
+			if (match($0, /"widget_query":\{"id":"[^"]*"/)) {   # запрос из виджета: id, данные и сообщение
+				wq = substr($0, RSTART + 22, RLENGTH - 23)
+				if (match($0, /"data":"[^"]*"/)) dt = substr($0, RSTART + 8, RLENGTH - 9)
+				if (match($0, /"message_id":[0-9]+/)) mid = substr($0, RSTART + 13, RLENGTH - 13)
+			}
+			txt = ""
+			if (cb == "" && wq == "" && match($0, /"text":"[^"]*"/)) txt = substr($0, RSTART + 8, RLENGTH - 9)
+			print id "|" chat "|" frm "|" cb "|" dt "|" mid "|" wq "|" txt
+		}'
+}
+
+if [ "$1" = report ]; then reply() { printf '%s\n' "$1"; }; cmd_report; exit 0; fi
+
+[ -n "$CHAT" ] || { echo "TG_CHAT не задан" >&2; exit 1; }
+
+# меню команд в Telegram (кнопка «Меню» у бота)
+"$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"Меню с кнопками"},{"command":"status","description":"Состояние роутера"},{"command":"clients","description":"Кто в сети"},{"command":"traffic","description":"Трафик устройств"},{"command":"apps","description":"Трафик по приложениям"},{"command":"block","description":"Блокировка устройств"},{"command":"guest","description":"Гостевой Wi-Fi"},{"command":"clear","description":"Очистить чат"},{"command":"report","description":"Отчёт за сутки"},{"command":"reboot","description":"Перезагрузить роутер"}]' >/dev/null 2>&1
+
+date +%s > "$DIR/bot.start"; rm -f "$DIR/bot.err"
+upd_done
+# накопившиеся за время простоя команды пропускаем
+off=0
+r=$("$NOTIFY" raw getUpdates -d offset=-1 2>/dev/null)
+last=$(printf '%s' "$r" | parse | tail -n 1 | cut -d'|' -f1)
+[ -n "$last" ] && off=$((last + 1))
+
