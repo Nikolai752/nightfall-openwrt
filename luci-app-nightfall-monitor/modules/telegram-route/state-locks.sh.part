@@ -1,0 +1,49 @@
+table_exists() { "$NFT" list table inet nightfall_telegram >/dev/null 2>&1; }
+steer_mark_key() { printf '0x%08x' "$((MARK & STEER_MARK_MASK))"; }
+steer_mark_rule() { printf 'meta mark set (meta mark & %s) | %s' "$STEER_MARK_KEEP" "$MARK"; }
+guard_ready() {
+	[ -n "$UID_TG" ] && table_exists || return 1
+	case "$MODE" in
+		steer)
+			BASE_MARK=$(steer_mark_key)
+			"$NFT" list chain inet nightfall_telegram route_output 2>/dev/null | grep -Fq "nightfall-telegram-steer-mark-preserve" &&
+			"$NFT" list chain inet nightfall_telegram output_guard 2>/dev/null | grep -Fq "nightfall-telegram-steer-local-output-redir" &&
+			"$NFT" list chain inet nightfall_telegram output_guard 2>/dev/null | grep -Fq "meta skuid $UID_TG oifname != \"$DEV\" drop" &&
+			"$NFT" list chain inet nightfall_telegram egress_guard 2>/dev/null | grep -Fq "nightfall-telegram-steer-local-egress-redir" &&
+			"$NFT" list chain inet nightfall_telegram egress_guard 2>/dev/null | grep -Fq "meta skuid $UID_TG oifname != \"$DEV\" drop" ;;
+		iface)
+			"$NFT" list chain inet nightfall_telegram egress_guard 2>/dev/null | grep -Fq "meta skuid $UID_TG oifname != \"$DEV\" drop" ;;
+		*) return 1 ;;
+	esac
+}
+
+lock() {
+	mkdir -p "$(dirname "$LOCK")" 2>/dev/null || return 1
+	if ! mkdir "$LOCK" 2>/dev/null; then
+		pid=$(cat "$LOCK/pid" 2>/dev/null)
+		if num "$pid" && kill -0 "$pid" 2>/dev/null; then return 1; fi
+		rm -rf "$LOCK" 2>/dev/null || return 1
+		mkdir "$LOCK" 2>/dev/null || return 1
+	fi
+	echo "$$" > "$LOCK/pid"
+}
+unlock() { rm -rf "$LOCK" 2>/dev/null; }
+
+read_state() {
+	S_MODE= S_UID= S_PREF= S_TABLE= S_OWN= S_OUTPUT= S_DEVICE= S_MARK= S_FAIL=
+	[ -r "$STATE" ] || return 1
+	while IFS='=' read -r k v; do
+		case "$k" in
+			MODE) S_MODE=$v ;; UID) S_UID=$v ;; PREF) S_PREF=$v ;;
+			TABLE) S_TABLE=$v ;; OWN) S_OWN=$v ;; OUTPUT) S_OUTPUT=$v ;;
+			DEVICE) S_DEVICE=$v ;; MARK) S_MARK=$v ;; FAIL) S_FAIL=$v ;;
+		esac
+	done < "$STATE"
+	num "$S_UID"
+}
+write_state() {
+	umask 077
+	printf 'MODE=%s\nUID=%s\nPREF=%s\nTABLE=%s\nOWN=%s\nOUTPUT=%s\nDEVICE=%s\nMARK=%s\nFAIL=%s\n' \
+		"$MODE" "$UID_TG" "$PREF" "$TABLE" "$OWN" "$OUTPUT" "$DEV" "$MARK" "$FAIL" > "$STATE.tmp" &&
+		mv "$STATE.tmp" "$STATE"
+}

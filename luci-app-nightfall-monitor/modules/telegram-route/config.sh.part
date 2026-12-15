@@ -1,0 +1,37 @@
+#!/bin/sh
+# Nightfall Telegram-only route manager.
+# Steer: use the real output mark/table and a private egress guard.
+# Plain tunnel: use a private policy table and the same egress guard.
+# Never modify Steer-owned rules, routes or nft tables.
+set -f
+CONF=$NF_CONF; [ -n "$CONF" ] || CONF=/etc/nightfall-monitor.conf
+IP=$NF_IP; [ -n "$IP" ] || IP=ip
+NFT=$NF_NFT; [ -n "$NFT" ] || NFT=nft
+STEER=$NF_STEER; [ -n "$STEER" ] || STEER=steer
+USER_NAME=$NF_TG_USER; [ -n "$USER_NAME" ] || USER_NAME=nightfall-tg
+STATE=$NF_TG_STATE; [ -n "$STATE" ] || STATE=/var/run/nightfall-telegram-route.state
+LOCK=$NF_TG_LOCK; [ -n "$LOCK" ] || LOCK=/var/lock/nightfall-telegram-route.lock
+JSHN=$NF_JSHN; [ -n "$JSHN" ] || JSHN=/usr/share/libubox/jshn.sh
+MATRIX_LOCK=${NF_TG_MATRIX_LOCK:-/var/lock/nightfall-telegram-matrix.lock}
+MATRIX_STATE=${NF_TG_MATRIX_STATE:-/var/run/nightfall-telegram-matrix.json}
+NOTIFY_BIN=${NF_TG_NOTIFY_BIN:-/usr/libexec/nightfall-notify}
+JSONFILTER=${NF_JSONFILTER:-jsonfilter}
+# Steer 2.1.4 (OpenWrt): preserve unrelated packet marks outside the output field and zapret opt-out.
+STEER_MARK_MASK=0x0ff00000
+ZAPRET_SKIP_MARK=0x40000000
+STEER_MARK_KEEP=0xb00fffff
+
+cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$CONF" | head -n 1; }
+esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
+err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
+num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+block_route() {
+	prepare_user || { err "$ERR"; return 1; }
+	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)
+	lock || { err "Не удалось получить блокировку маршрута"; return 1; }
+	remove_previous
+	MODE=fail; FAIL=1; DEV=; MARK=; PREF=; TABLE=0; OWN=0
+	write_state && nft_install || { unlock; err "Не удалось включить защитную блокировку Telegram"; return 1; }
+	unlock
+	printf '{"ok":true,"blocked":true}\n'
+}

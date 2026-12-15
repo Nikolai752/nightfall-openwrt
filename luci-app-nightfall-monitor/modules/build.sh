@@ -71,3 +71,19 @@ bundle htdocs/luci-static/resources/nightfall-monitor-styles.js 644 \
     monitor-styles/telegram-routing.js.part \
     monitor-styles/telegram-access.js.part \
     monitor-styles/exports.js.part
+
+bundle root/usr/libexec/nightfall-telegram-route 755 \
+    telegram-route/config.sh.part \
+    telegram-route/matrix.sh.part \
+    telegram-route/interfaces.sh.part \
+    telegram-route/state-locks.sh.part \
+    telegram-route/policy-tables.sh.part \
+    telegram-route/rules.sh.part \
+    telegram-route/discovery.sh.part \
+    telegram-route/probes.sh.part \
+    telegram-route/inspect.sh.part \
+    telegram-route/fallback.sh.part \
+    telegram-route/steer.sh.part \
+    telegram-route/tunnel.sh.part \
+    telegram-route/apply-status.sh.part \
+    telegram-route/commands.sh.part

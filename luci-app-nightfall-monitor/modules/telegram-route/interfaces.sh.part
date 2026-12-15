@@ -1,0 +1,17 @@
+devname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,15}$'; }
+outname() { printf '%s' "$1" | grep -qE '^[A-Za-z0-9_.-]{1,31}$'; }
+updev() { "$IP" -o link show dev "$1" 2>/dev/null | grep -q '<[^>]*UP'; }
+iface_kind() {
+	devname "$1" || return 1
+	detail=$("$IP" -d link show dev "$1" 2>/dev/null)
+	case "$detail" in
+		*wireguard*) printf WireGuard ;;
+		*"tun type tun"*|*" tun "*) printf TUN ;;
+		*ppp*) printf PPP ;;
+		*gre*) printf GRE ;;
+		*xfrm*) printf XFRM ;;
+		*)
+			flags=$("$IP" -o link show dev "$1" 2>/dev/null | sed -n 's/^[^<]*<\([^>]*\)>.*/\1/p')
+			case ",$flags," in *,POINTOPOINT,*) printf Point-to-point ;; *) return 1 ;; esac ;;
+	esac
+}
