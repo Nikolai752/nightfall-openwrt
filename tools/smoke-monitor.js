@@ -460,6 +460,13 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					if (selfLayout.sameRow && selfLayout.delta > 2) bad(vn + ': карточки графика и компонентов разной высоты');
 					if (selfLayout.plotHeight < 156 || selfLayout.chartGap > 25) bad(vn + ': график не заполняет карточку');
 					if (selfLayout.count !== 3 || !selfLayout.success) bad(vn + ': неверное оформление диагностических показателей');
+					// The full sample fixture reports 3 MiB RSS, so the right axis
+					// is 0..5 MiB. On the chart's 100-unit SVG the line must be
+					// at y=40.1, not clipped to the CPU axis maximum (y=0.5).
+					const memPath = await self.locator('.nfm-self-chart-card .nfm-plot .nfm-line.c-mem').getAttribute('d');
+					const memY = memPath && memPath.match(/^M[\d.]+\s+([\d.]+)/);
+					if (!memY || Math.abs(Number(memY[1]) - 40.1) > 0.2)
+						bad(vn + ': линия RSS не соответствует правой шкале: ' + memPath);
 					const summary = self.locator('.nfm-self-summary');
 					const details = self.locator('.nfm-self-details');
 					const storage = self.locator('.nfm-self-storage');

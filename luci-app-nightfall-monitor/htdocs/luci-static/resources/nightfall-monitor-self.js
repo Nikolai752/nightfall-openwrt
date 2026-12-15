@@ -74,7 +74,7 @@ return baseclass.extend({
 		]);
 		const selfChart = chart({ right: true, height: 156, series: [
 			{ key: 'cpu', cls: 'c-cpu', label: _('Процессор'), fmt: v => nf1.format(v) + '%', gaps: true },
-			{ key: 'mem', cls: 'c-mem', label: _('Память'), fmt: v => nf1.format(v) + ' MiB', gaps: true }
+			{ key: 'mem', cls: 'c-mem', axis: 'right', label: _('Память'), fmt: v => nf1.format(v) + ' MiB', gaps: true }
 		], fmtLeft: v => nf1.format(v) + '%', fmtRight: v => nf1.format(v) + ' MiB' });
 		const storageDetails = E('details', { class: 'nfm-self-storage' }, [
 			E('summary', { class: 'nfm-self-storage-summary' }, [
