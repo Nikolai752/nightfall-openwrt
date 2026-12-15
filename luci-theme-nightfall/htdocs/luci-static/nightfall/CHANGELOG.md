@@ -1,3 +1,25 @@
+## v1.30.24 · Модульная структура монитора ресурсов
+
+- [Монитор] Код вкладок, стили и сбор данных разделены на модули LuCI. Все 13 вкладок сохранили прежний вид и расположение. Основной файл `monitor.js` сократился с 6 253 до 421 строки.
+- [Обновление данных] «Обзор» и «Сеть» используют один расчёт скорости для выбранного интерфейса. Интервал обновления монитора остался прежним — 2 секунды.
+- [Тесты] Добавлены автоматические проверки паузы и возобновления опроса, восстановления после ошибки и сохранения данных графиков при повторном открытии монитора.
+
+### English
+
+## v1.30.24 · Modular resource monitor
+
+- [Monitor] The tabs, styles and data collector now live in separate LuCI modules. All 13 tabs retain their layout and order. The main `monitor.js` file went from 6,253 lines to 421.
+- [Data updates] Overview and Network share the same speed calculation for the selected interface. The monitor still refreshes every two seconds.
+- [Tests] New automated checks cover pausing and resuming polling, recovering from a failed sample and restoring chart data when the monitor reopens.
+
+### 中文
+
+## v1.30.24 · 资源监视器模块化
+
+- [监视器] 将各选项卡、样式和数据采集逻辑拆分为独立的 LuCI 模块。全部 13 个选项卡均保留原有布局和顺序。主文件 `monitor.js` 从 6,253 行精简至 421 行。
+- [数据更新] 概览和网络选项卡共用所选接口的速率计算结果。监视器仍每 2 秒刷新一次。
+- [测试] 新增自动化测试，涵盖暂停和恢复轮询、采样失败后恢复以及重新打开监视器时恢复图表数据。
+
 ## v1.30.23 · Точный учёт трафика после простоя и автоматическое определение IPv6 за репитером
 
 - [Исправлено] **Повторный учёт трафика** — если соединение ненадолго пропадало из таблицы conntrack, при его возвращении весь загруженный объём мог повторно попасть в статистику. Теперь Collector до 120 секунд хранит последние счётчики таких потоков и при продолжении соединения учитывает только прирост.
