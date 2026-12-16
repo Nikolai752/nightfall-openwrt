@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">Nightfall for OpenWrt</title>
+  <desc id="desc">A crescent moon above a dark, atmospheric gradient. Your router. Reimagined.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b1220"/><stop offset="1" stop-color="#172c46"/></linearGradient>
+    <linearGradient id="accent" x2="1" y2="1"><stop stop-color="#9ae7df"/><stop offset="1" stop-color="#8f9cf5"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#83cbd4" stop-opacity=".24"/><stop offset="1" stop-color="#83cbd4" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="1278" height="318" rx="26" fill="url(#bg)" stroke="#354d69"/>
+  <ellipse cx="640" cy="65" rx="420" ry="180" fill="url(#glow)"/>
+  <g fill="none" stroke="#81bbcd" stroke-opacity=".14" stroke-width="1.5">
+    <path d="M1 258 Q180 208 340 274 T680 248 T1020 266 T1279 230"/>
+    <path d="M1 283 Q200 237 360 295 T700 270 T1060 292 T1279 253"/>
+  </g>
+  <g fill="#c1d9f6" opacity=".65"><circle cx="288" cy="69" r="2"/><circle cx="1000" cy="83" r="2"/><circle cx="170" cy="170" r="1.5"/><circle cx="1100" cy="154" r="1.5"/></g>
+  <path d="M647 29 A40 40 0 1 0 673 91 A36 36 0 0 1 647 29Z" fill="url(#accent)"/>
+  <path d="M679 30l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="#c1d9f6"/>
+  <g text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="640" y="165" font-size="66" font-weight="700" letter-spacing="11" fill="#eef5ff">NIGHTFALL</text>
+    <text x="640" y="209" font-size="26" font-weight="500" fill="#c2d6ee">Your router. Reimagined.</text>
+    <text x="640" y="248" font-size="20" letter-spacing="1" fill="#9ab2ce">LuCI theme · Resource Monitor · OpenWrt</text>
+  </g>
+</svg>
