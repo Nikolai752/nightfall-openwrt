@@ -517,6 +517,8 @@ html[data-darkmode="true"] .nf-cl-b.warn { color: #fca5a5; }
 .nf-app-coverage progress::-moz-progress-bar { background:var(--nf-accent,#508bf5); border-radius:6px; }
 .nf-steer-summary { margin:0 0 12px; padding:9px 12px; border-inline-start:3px solid var(--nf-accent,#508bf5); background:color-mix(in srgb,var(--nf-text) 4%,transparent); border-radius:8px; }
 .nf-steer-share { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; font-size:calc(13px * var(--nf-fsz,1)); }
+.nf-diag-flow { margin-top:8px; padding-top:6px; border-top:1px solid rgba(128,128,128,.25); overflow-wrap:anywhere; }
+.nf-diag-flow small { opacity:.8; }
 .nf-steer-share b { font-variant-numeric:tabular-nums; white-space:nowrap; }
 .nf-steer-share + .nf-steer-share { margin-top:6px; }
 .nf-steer-summary small { display:block; margin-top:6px; color:var(--nf-text-dim); line-height:1.4; }

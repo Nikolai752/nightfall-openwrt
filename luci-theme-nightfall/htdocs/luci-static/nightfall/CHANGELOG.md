@@ -1,5 +1,7 @@
 ## v1.30.26 · Ресурсы Nightfall и распознавание приложений через Steer
 
+- В «Трафике по приложениям» за сегодня можно посмотреть вклад каждого источника, объём расхождений и крупнейшие назначения «Прочего». Домен vkuserlive.net закреплён за VK Видео.
+
 - [Распознавание] Индикатор показывает долю трафика, для которого удалось определить приложение. В расчёт входят все приложения за выбранный период. Уточнены правила для Wildberries, Apple и IPv6. Поздний ответ DNS Observer может вывести новые байты активного соединения из «Прочего».
 
 - [Монитор ресурсов] На вкладке «Обзор» появился сворачиваемый блок «Ресурсы Nightfall». Он показывает нагрузку на процессор и память за последние пять минут, состояние компонентов, время последнего учёта и сохранения истории.
@@ -13,6 +15,8 @@
 
 ## v1.30.26 · Nightfall resources and app identification with Steer
 
+- Today’s app diagnostics show attribution by source, overlapping disagreements and top Other destinations. VK Video now owns vkuserlive.net.
+
 - [Identification] A progress bar shows the share of traffic identified across all apps in the selected period. Updated Wildberries, Apple and IPv6 matching. A late DNS Observer answer can identify subsequent bytes on a connection previously shown under Other.
 
 - [Resource Monitor] The new collapsible Nightfall resources panel on Overview shows five minutes of CPU and memory usage, component status, the last accounting run and the last history save.
@@ -25,6 +29,8 @@
 ### 中文
 
 ## v1.30.26 · Nightfall 资源监控与 Steer 应用识别
+
+- 今天的应用诊断显示各来源的流量、来源冲突和“其他”的主要目标。vkuserlive.net 归入 VK 视频。
 
 - [应用识别] 进度条显示所选时段内所有已识别应用的流量占比。改进了 Wildberries、Apple 和 IPv6 的匹配规则。DNS Observer 的延迟响应可以识别之前归入“其他”的连接的后续流量。
 

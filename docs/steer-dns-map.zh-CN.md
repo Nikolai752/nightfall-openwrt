@@ -29,3 +29,14 @@ cat /tmp/nightfall/collector.timing
 导入间隔至少 30 秒，失败后等待 5 分钟。单次命令限时 3 秒，整个导入限时 4 秒，最多 32 页，每页 64 条。未完成的快照会被丢弃。真实 IP 的 TTL 最长保留 60 秒，虚拟 IP 仅使用返回给客户端的地址并保留 30 秒。管理员可以设置 `dns.export_map: false` 关闭导出。
 
 `elapsed_ms` 是导入耗时，精度约为 10 毫秒。`helper_peak_kib` 是处理最后一页时导入脚本进程的峰值 RSS，不含子进程和 tmpfs 文件。在源码根目录执行 `sh tools/test-steer-capacity.sh` 可使用 2048 条模拟记录进行测试。只有 jshn 模式会使用设备上的实际解析器。
+
+## 识别诊断
+
+在完整模式下启用应用统计，选择今天和设备。按客户端统计各来源、来源未知的旧连接和其他流量。如果不同来源明确指向不同应用，最后一列会单独记录这部分流量，已包含在总量中。内存最多保留 128 个客户端地址和全网流量最大的 512 条其他记录。被淘汰的记录可能从零开始。安装后开始收集，跨日、重启、清空或禁用时重置。
+
+~~~text
+/tmp/nightfall/apps.sources
+client|observer|dnsmasq|steer|ip_rules|legacy|other|disagreement_bytes
+/tmp/nightfall/apps.other
+client|destination|protocol|port|route|nodns/cdn/multi/domain|bytes
+~~~

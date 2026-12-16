@@ -29,8 +29,8 @@ archive_devday() {   # итоги устройств за закончившие
 }
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
-	local ledger limit
-	[ "$APPS" = 1 ] || rm -f "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
+	local ledger limit saved_mask
+	[ "$APPS" = 1 ] || rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
 	# intentionally not used: a repeater may proxy the MAC of several downstream clients.
@@ -75,6 +75,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 			fi
 			: > "$DIR/apps.day"
 			: > "$DIR/apps.ip.day"
+			rm -f "$DIR/apps.sources" "$DIR/apps.other"
 			echo "$today" > "$DIR/day.date"
 			: > "$DIR/dev.day"
 		fi
@@ -174,15 +175,17 @@ else
 fi
 routes_done=$(date +%s)
 first=0; [ -f "$DIR/ct.state" ] || first=1
-	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
+	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
 	# A successful empty sample is a valid baseline, unlike a failed read.
 	: > "$DIR/ct.state.new" || return 1
 	: > "$DIR/ct.recent.tmp" || return 1
 	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
+	saved_mask=$(umask)
+	umask 077
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -211,6 +214,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			k = a[1]; gap[k] = 1; seen[k] = a[5]+0; prev_id[k] = a[6]
 			po[k] = a[2]+0; pr[k] = a[3]+0; pc[k] = a[4]
 			if (apps == 1 && parts[2] != "") flowapp[k] = parts[2]
+			if (apps == 1) origin[k] = parts[3]
 			if (apps == 1 && parts[3] == "steer") provisional[k] = 1
 		}
 		close(recent)
@@ -219,6 +223,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 				n = split(l, a, "\t")
 				if (n < 2 || a[1] == "") continue
 				flowapp[a[1]] = a[2]
+				origin[a[1]] = a[3]
 				if (a[3] == "steer") provisional[a[1]] = 1
 			}
 			close(flowstatef)
@@ -240,6 +245,17 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			close(steerf)
 			mapfinish()
 			ld(urules); ld(rules)
+			# RAM only. Source totals are independent of eviction from the destination list.
+			while ((getline l < srcfile) > 0) {
+				if (split(l,a,"|") != 8) continue
+				clients[a[1]] = 1
+				for (j=2; j<=8; j++) stat[a[1],j] = a[j]+0
+			}
+			close(srcfile)
+			while ((getline l < otherfile) > 0) {
+				if (split(l,a,"|") == 7) unknown[a[1] "|" a[2] "|" a[3] "|" a[4] "|" a[5] "|" a[6]] = a[7]+0
+			}
+			close(otherfile)
 			while ((getline l < appf) > 0) {
 				split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0
 				if (a[6] ~ /^[0-9]+$/ && a[6]+0 <= adl[k]+aul[k]) steerbytes[k] = a[6]+0
@@ -359,7 +375,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip, client, key, i, raw) {
+	function appof(ip, client, key, i, raw, prefix, candidate) {
+		chosen = ""
+		disagree = 0
 		from_steer = 0
 		client_known = 0
 		steer_match = 0
@@ -370,19 +388,35 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# Independent of classification. Count each delta once even for shared IPs.
 		steer_match = (ip in sam)
 		key = devicekey(client) SUBSEP ip
+		raw = tolower(raw)
+		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(raw, pf[i]) == 1) { prefix = pfa[i]; break }
+		# Compare only unambiguous named answers applicable to this endpoint.
+		if ((key in cam_known) && !(key in cam_conflict)) candidate = cam_known[key]
+		if ((ip in am_known) && !(ip in am_conflict)) {
+			if (candidate != "" && candidate != am_known[ip]) disagree = 1
+			candidate = am_known[ip]
+		}
+		if ((ip in sam) && !(ip in sam_conflict) && sam[ip] !~ /^Прочее( ·|$)/) {
+			if (candidate != "" && candidate != sam[ip]) disagree = 1
+			candidate = sam[ip]
+		}
+		if (candidate != "" && prefix != "" && prefix != candidate) disagree = 1
 		if (key in cam) {
+			chosen = "observer"
 			client_known = ((key in cam_known) && !(key in cam_conflict))
 			return cam[key]
 		}
 		if (ip in am) {
+			chosen = "dnsmasq"
 			# Only a single unclassified dnsmasq domain can be refined.
 			if ((ip in am_known) || (ip in am_fallback_conflict) || !(ip in am_fallback)) return am[ip]
 			if (ip in sam_conflict) return am[ip]
 			weak_global = am[ip]
 		}
-		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
+		if (prefix != "") { chosen = "ip"; return prefix }
 		if (weak_global != "" && (!steer_match || sam[ip] ~ /^Прочее( ·|$)/)) return weak_global
 		if (ip in sam) {
+			chosen = "steer"
 			from_steer = 1
 			return (ip in sam_conflict ? "Прочее · Общий IP (CDN)" : sam[ip])
 		}
@@ -424,10 +458,24 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		    ((flow in provisional) && from_steer && (current == "Прочее · Общий IP (CDN)" ||
 		        (flowapp[flow] ~ /^Прочее( ·|$)/ && current !~ /^Прочее( ·|$)/)))) {
 			flowapp[flow] = current
+			origin[flow] = chosen
 			if (from_steer) provisional[flow] = 1
 			else delete provisional[flow]
 		}
 		return flowapp[flow]
+	}
+	function diagnose(key, src, dst, route, app, bytes, col, reason, id) {
+		clients[src] = 1
+		if (disagree) stat[src,8] += bytes
+		if (app ~ /^Прочее( ·|$)/) {
+			col = 7
+			reason = (app == "Прочее · Нет DNS-имени" ? "nodns" : app == "Прочее · Общий IP (CDN)" ? "cdn" : app == "Прочее · Несколько доменов" ? "multi" : "domain")
+			id = src "|" tolower(dst) "|" sp3[key] "|" (sdp[key] == "" ? "-" : sdp[key]) "|" route "|" reason
+			unknown[id] += bytes
+		} else {
+			col = (origin[key] == "observer" ? 2 : origin[key] == "dnsmasq" ? 3 : origin[key] == "steer" ? 4 : origin[key] == "ip" ? 5 : 6)
+		}
+		stat[src,col] += bytes
 	}
 	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
@@ -439,7 +487,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		app = ""
 		if (apps == 1) {
 			app = appforflow(key, tolower(dst), src, fresh)
-			printf "%s\t%s%s\n", key, app, (key in provisional ? "\tsteer" : "") > flownewf
+			printf "%s\t%s%s\n", key, app, (origin[key] != "" ? "\t" origin[key] : "") > flownewf
 		}
 		if (first) return
 		if (key in po) { do_ = ob - po[key]; dr_ = rb - pr[key]; if (do_ < 0) do_ = ob; if (dr_ < 0) dr_ = rb }
@@ -452,6 +500,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			if (!islan(dst) && !isrouter(dst)) {
 				dk = src " " dst; ds_d[dk] += dr_; ds_u[dk] += do_
 				if (apps == 1) {
+					diagnose(key, src, dst, route, app, dr_ + do_)
 					ak = src "|" app "|" route; adl[ak] += dr_; aul[ak] += do_
 					# Subset of existing bytes. Unknown domains and CDN conflicts do not count.
 					if ((key in provisional) && app !~ /^Прочее( ·|$)/) steerbytes[ak] += dr_ + do_
@@ -467,7 +516,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A completely empty table is an explicit retirement of all flows.
 		if (NR > 0) for (k in po) {
 			if ((k in so) || seen[k] > ts || ts-seen[k] > 120) continue
-			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : ""), (k in provisional ? "\tsteer" : "") > pending
+			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : ""), (apps == 1 && origin[k] != "" ? "\t" origin[k] : "") > pending
 		}
 		print ts > ratef
 		for (ip in cd) {
@@ -476,6 +525,17 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 		}
 		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
+		if (apps == 1 && !first) {
+			for (k in clients) {
+				line = k; total = 0
+				for (j=2; j<=8; j++) {
+					line = line sprintf("|%.0f", stat[k,j]+0)
+					if (j < 8) total += stat[k,j]
+				}
+				printf "%.0f %s\n", total, line > (srcfile ".tmp")
+			}
+			for (k in unknown) printf "%.0f %s|%.0f\n", unknown[k], k, unknown[k] > (otherfile ".tmp")
+		}
 		if (apps == 1 && !first) for (k in adl) {
 			extra = ""
 			if ((k in matchbytes) || (k in steerbytes))
@@ -488,9 +548,11 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
 		}
 	}' "$CT" || {
-		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
+		umask "$saved_mask"
+		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
 		return 1
 	}
+	umask "$saved_mask"
 	if [ "$first" = 0 ]; then
 		{ echo "$now"; [ -f "$DIR/svc.raw" ] && sort -k4,4nr "$DIR/svc.raw" | head -n 40; } > "$DIR/svc.rate.new"; mv "$DIR/svc.rate.new" "$DIR/svc.rate"
 		{ echo "$now"; [ -f "$DIR/dst.raw" ] && sort -k3,3nr "$DIR/dst.raw" | head -n 40; } > "$DIR/dst.rate.new"; mv "$DIR/dst.rate.new" "$DIR/dst.rate"
@@ -499,10 +561,13 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	account_done=$(date +%s)
 	# Rank by total bytes, not by client address. Prepare all outputs
 	# before advancing the baseline, so a failed sort is retryable.
-	for ledger in dev.day apps.day apps.ip.day; do
+	for ledger in dev.day apps.day apps.ip.day apps.sources apps.other; do
 		[ -f "$DIR/$ledger.tmp" ] || continue
-		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; esac
-		prepare_ledger "$DIR/$ledger" "$limit" || return 1
+		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; apps.sources) limit=128 ;; apps.other) limit=512 ;; esac
+		case "$ledger" in
+			apps.sources|apps.other) (umask 077; prepare_ledger "$DIR/$ledger" "$limit") || return 1 ;;
+			*) prepare_ledger "$DIR/$ledger" "$limit" || return 1 ;;
+		esac
 	done
 	# Limit RAM use during churn, retaining the largest counters first.
 	if [ -s "$DIR/ct.recent.tmp" ]; then
@@ -521,7 +586,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		rm -f "$DIR/ct.apps.state.new"
 	fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
-	for ledger in dev.day apps.day apps.ip.day; do
+	for ledger in dev.day apps.day apps.ip.day apps.sources apps.other; do
 		[ -f "$DIR/$ledger.tmp" ] || continue
 		mv "$DIR/$ledger.new" "$DIR/$ledger" || return 1
 		rm -f "$DIR/$ledger.tmp"

@@ -13,6 +13,10 @@ const start = source.indexOf('function sumApps(');
 const end = source.indexOf('\nfunction appsCard()', start);
 if (start < 0 || end < 0) throw new Error('sumApps() not found');
 const sumApps = vm.runInNewContext('(' + source.slice(start, end).replace(/^function sumApps/, 'function') + ')', { ymd: d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() });
+const diag = vm.runInNewContext('(' + source.slice(source.indexOf('function appDiagnostics('), start) + ')');
+const sample = { sources: [['a', 100,0,10,0,0,5,20], ['b',20,0,0,0,0,0,0]], otherFlows: [['a'],['b']] };
+check(diag(sample,'a').flows.length === 1 && diag(sample,'a').totals.join() === '100,0,10,0,0,5,20', 'device diagnostics');
+check(diag(sample,'').totals[0] === 120, 'all device diagnostics');
 const repeater = 'DE:0D:AB:73:AA:8E';
 const clients = identityApi.topClientIdentity({
   leases: [

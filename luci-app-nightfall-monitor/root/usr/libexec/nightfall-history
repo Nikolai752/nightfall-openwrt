@@ -164,6 +164,24 @@ apps)
 	printf '],"iphist":['
 	[ -r "$DIR/apps.ip.hist" ] && tail -n 30000 "$DIR/apps.ip.hist" | awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.ip.hist"
 	printf ']'
+	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ "$(cat "$DIR/day.date" 2>/dev/null)" = "$(date +%Y%m%d)" ]; then
+		printf ',"sources":['
+		[ -r "$DIR/apps.sources" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'
+			NR<=128 && NF==8 && $1 ~ /^[a-fA-F0-9:.]+$/ && !mine($1) {
+				for(i=2;i<=8;i++) if ($i !~ /^[0-9]+$/) next
+				printf "%s[\"%s\"", (n++ ? "," : ""), $1
+				for(i=2;i<=8;i++) printf ",%.0f", $i
+				printf "]"
+			}' "$DIR/apps.sources"
+		printf '],"otherFlows":['
+		[ -r "$DIR/apps.other" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'
+			NR<=512 && NF==7 && $1 ~ /^[a-fA-F0-9:.]+$/ && !mine($1) && $2 ~ /^[a-fA-F0-9:.]+$/ &&
+			$3 ~ /^[a-zA-Z0-9_-]+$/ && $4 ~ /^(-|[0-9]+)$/ && $5 ~ /^(Direct|VPN|Unknown)$/ &&
+			$6 ~ /^(nodns|cdn|multi|domain)$/ && $7 ~ /^[0-9]+$/ {
+				printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%.0f]", (n++ ? "," : ""), $1,$2,$3,$4,$5,$6,$7
+			}' "$DIR/apps.other"
+		printf ']'
+	fi
 	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$DIR/steer-dns.status" ]; then
 		if grep -Eq '^state=(ready|empty) ' "$DIR/steer-dns.status"; then printf ',"steerActive":true'; fi
 	fi

@@ -31,3 +31,14 @@ cat /tmp/nightfall/collector.timing
 `elapsed_ms` measures import time at roughly 10 ms resolution. `helper_peak_kib` measures peak RSS of the shell script up to the last processed page. It excludes child processes and tmpfs files. Run `sh tools/test-steer-capacity.sh` from the source tree to test a synthetic 2,048-entry map. Only the jshn mode measures the device parser.
 
 Optional fields 6 and 7 in `apps.day` store additional and IP-matched bytes respectively. In `apps.hist` they are fields 7 and 8. Missing fields count as zero. Previous intervals are not recalculated.
+
+## Attribution diagnostics
+
+In full mode with app accounting enabled, select Today and a device. Per-client totals include each source, older connections without a recorded source and Other. The final column counts bytes where unambiguous sources name different apps. These bytes are already included. RAM retains up to 128 client addresses and the 512 largest Other combinations across the network. Evicted records may restart at zero. Collection starts at installation and resets at midnight, reboot, clearing or disabling accounting.
+
+~~~text
+/tmp/nightfall/apps.sources
+client|observer|dnsmasq|steer|ip_rules|legacy|other|disagreement_bytes
+/tmp/nightfall/apps.other
+client|destination|protocol|port|route|nodns/cdn/multi/domain|bytes
+~~~

@@ -43,7 +43,13 @@ try {
   fs.writeFileSync(path.join(dir, 'steer-dns.status'), 'state=ready checked=1795032000 retry_seconds=30 pages=32 elapsed_ms=670 helper_peak_kib=3240\n');
   fs.appendFileSync(path.join(dir, 'apps.day'), '192.168.1.110|OpenAI|VPN|4200000000|10|4000000000|4100000000\n');
   fs.appendFileSync(path.join(dir, 'apps.hist'), '20261209|192.168.1.110|OpenAI|VPN|4200000000|10|3900000000|4050000000\n');
+  const date = new Date();
+  fs.writeFileSync(path.join(dir, 'day.date'), String(date.getFullYear()*10000 + (date.getMonth()+1)*100 + date.getDate()) + '\n');
+  fs.writeFileSync(path.join(dir, 'apps.sources'), '192.168.1.214|4200000000|1|2|3|0|50|10\n');
+  fs.writeFileSync(path.join(dir, 'apps.other'), '192.168.1.214|2001:db8::1|udp|443|Direct|nodns|50\nbad"ip|1|udp|443|VPN|cdn|30\n');
   const result = runHistoryApps('x86_64');
+  assert.deepStrictEqual(result.sources, [['192.168.1.214',4200000000,1,2,3,0,50,10]]);
+  assert.deepStrictEqual(result.otherFlows, [['192.168.1.214','2001:db8::1','udp','443','Direct','nodns',50]]);
   assert.strictEqual(result.steerActive, true);
   assert.deepStrictEqual(result.day.pop().slice(5), [4000000000,4100000000]);
   assert.deepStrictEqual(result.hist.pop().slice(6), [3900000000,4050000000]);
@@ -53,6 +59,7 @@ try {
   assert.strictEqual(result.lite, 0, 'Lite state must be present in apps JSON');
   fs.writeFileSync(conf, 'APPS=1\nLITE=1\n');
   const liteResult = runHistoryApps('aarch64');
+  assert(!liteResult.sources && !liteResult.otherFlows);
   assert.strictEqual(liteResult.steerActive, undefined);
   assert.strictEqual(liteResult.lite, 1, 'Lite state must reflect the configured value');
   fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');

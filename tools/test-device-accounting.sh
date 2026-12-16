@@ -196,6 +196,7 @@ grep -qx '192.168.1.110|YouTube|Direct|65900|2100' "$DIR/apps.day" || fail "rese
 APPS=0
 do_devices
 [ ! -e "$DIR/ct.apps.state" ] || fail "disabled APPS retained labels"
+[ ! -e "$DIR/apps.other" ] && [ ! -e "$DIR/apps.sources" ] || fail "disabled APPS retained diagnostics"
 APPS=1
 printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" > "$DIR/dns.map"
 mkct 200 1900 3000 40000 900000
@@ -277,10 +278,17 @@ echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.120" > "$DIR/dns-obse
 sample_udp 3000 300 id=3
 grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer TTL or subset incorrect"
 grep -Fxq '192.168.1.120|GitHub|Direct|1000|100' "$DIR/apps.day" || fail "late Observer delta incorrect"
+grep -Fxq '192.168.1.120|1100|2816371578|2200|0|0|27000|0' "$DIR/apps.sources" || fail "origins across gaps: $(cat "$DIR/apps.sources")"
+grep -Fxq '192.168.1.120|203.0.113.20|udp|443|Direct|nodns|27000' "$DIR/apps.other" || fail "unknown detail"
 ok "Steer subset, gap and late Observer correction"
 echo "203.0.113.20|GitHub|$((now+60))|github.com" > "$DIR/steer-dns.apps.map"
 echo "203.0.113.20|GitHub|$((now+60))|api.github.com" >> "$DIR/steer-dns.apps.map"
 sample_udp 4000 400 id=3
+echo "203.0.113.20|OpenAI|$((now+60))|chatgpt.com" > "$DIR/steer-dns.apps.map"
+echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.121" > "$DIR/dns-observer.apps.map"
+echo 'ipv4 2 tcp 6 300 src=192.168.1.121 dst=203.0.113.20 sport=44001 dport=443 bytes=12 bytes=50 mark=0' >> "$CT"
+do_devices
+grep -Fxq '192.168.1.121|62|0|0|0|0|0|62' "$DIR/apps.sources" || fail "conflict or double counting"
 grep -Fxq '192.168.1.120|GitHub|Direct|2000|200|0|1100' "$DIR/apps.day" || fail "Observer overlap double counted"
 grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer history lost"
 

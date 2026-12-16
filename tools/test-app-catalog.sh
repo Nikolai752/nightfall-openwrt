@@ -14,6 +14,9 @@ function load(f, line, a, d, n, i) {
     if (n < 2 || a[1] == "") { print "FAIL: malformed rule: " line > "/dev/stderr"; failed++; continue }
     split(a[2], d, " ")
     for (i in d) if (d[i] != "") {
+      key = tolower(d[i])
+      if (key in owner && owner[key] != a[1]) { print "FAIL: duplicate domain " key ": " owner[key] " / " a[1]; failed++ }
+      owner[key] = a[1]
       if (index(d[i], "*")) { nglob++; gpat[nglob] = d[i]; gapp[nglob] = a[1] }
       else if (!(d[i] in dom)) dom[d[i]] = a[1]
     }
@@ -68,6 +71,7 @@ BEGIN {
   check("yt-video-upload.l.google.com", "YouTube")
   check("video.rutube.ru", "RuTube")
   check("cdn.rtbcdn.ru", "")
+  check("stream.vkuserlive.net", "VK Видео")
   check("video.vkvideo.ru", "VK Видео")
   check("st-ok.cdn-vk.ru", "ВКонтакте")
   check("api.vkontakte.ru", "ВКонтакте")
