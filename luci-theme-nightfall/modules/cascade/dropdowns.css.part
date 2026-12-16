@@ -1,0 +1,82 @@
+/* #200: rich LuCI menus on narrow viewports. No desktop or closed-widget
+ * geometry changes. The theme keeps LuCI's original option nodes and events. */
+@media (max-width: 899px) {
+	/* LuCI clones the entire option list into ul.preview on open. Only
+	 * items carrying its display attribute belong in the anchor. */
+	html .cbi-dropdown:not(.btn):not(.cbi-button) > ul:not(.dropdown) > li:not([display]) {
+		display: none !important;
+	}
+	html .cbi-dropdown:not(.btn):not(.cbi-button) > ul:not(.dropdown) {
+		min-width: 0;
+	}
+	html .cbi-dropdown:not(.btn):not(.cbi-button):not([multiple]) > ul:not(.dropdown) > li[display] {
+		display: block !important;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	html .cbi-dropdown[open]:not(.btn):not(.cbi-button) > ul.preview > li[display] {
+		background: transparent;
+	}
+
+	html .cbi-value:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]),
+	html .cbi-value-field:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]),
+	html .table .td:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]) {
+		position: relative;
+		overflow: visible !important;
+		z-index: 1200;
+	}
+	html .cbi-dropdown[open]:has(> ul[data-nf-mobile-menu]) { z-index: 1200; }
+	html .cbi-dropdown[open] > ul.dropdown[data-nf-mobile-menu] {
+		box-sizing: border-box !important;
+		left: var(--nf-dd-left, 0px) !important;
+		right: auto !important;
+		top: calc(100% + 3px) !important;
+		bottom: auto !important;
+		width: var(--nf-dd-width, 100%) !important;
+		min-width: 0 !important;
+		max-width: calc(100vw - 16px) !important;
+		max-height: var(--nf-dd-height, 45vh) !important;
+		overflow-x: hidden !important;
+		overflow-y: auto !important;
+		overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+		/* An opaque underlay keeps mac/glass flyout tints without ghost text. */
+		background-color: var(--background-color-high, #fff) !important;
+		background-image: linear-gradient(var(--nf-flyout, var(--nf-card)), var(--nf-flyout, var(--nf-card))) !important;
+		opacity: 1;
+	}
+	html .cbi-dropdown[open] > ul.dropdown[data-nf-mobile-menu][data-nf-dd-up] {
+		top: auto !important;
+		bottom: calc(100% + 3px) !important;
+	}
+	html .cbi-dropdown[open] > ul.dropdown[data-nf-mobile-menu] > li,
+	html .cbi-dropdown[open] > ul.dropdown[data-nf-mobile-menu] > li > label {
+		box-sizing: border-box;
+		min-width: 0 !important;
+		max-width: 100%;
+		white-space: normal !important;
+		overflow-wrap: anywhere;
+		word-break: normal;
+		text-overflow: clip;
+		line-height: 1.35;
+	}
+	/* A single choice may contain text + <strong> + punctuation. Flex
+	 * would split these into separate anonymous boxes and break addresses. */
+	html .cbi-dropdown[open]:not([multiple]) > ul.dropdown[data-nf-mobile-menu] > li {
+		display: block !important;
+		padding: 10px 8px;
+	}
+	html .cbi-dropdown[multiple][open] > ul.dropdown[data-nf-mobile-menu] > li {
+		padding: 8px;
+		align-items: center;
+	}
+	html .cbi-dropdown[multiple][open] > ul.dropdown[data-nf-mobile-menu] > li > label {
+		display: block !important;
+		flex: 1 1 auto;
+	}
+	html .cbi-dropdown[multiple][open] > ul.dropdown[data-nf-mobile-menu] > li > form {
+		flex: 0 0 auto;
+	}
+}
