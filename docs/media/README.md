@@ -6,7 +6,7 @@ Use these existing project images when introducing Nightfall in a community, art
 
 | Asset · Материал · 图片 | Source · Источник · 来源 | Data · Данные · 数据 |
 | --- | --- | --- |
-| Project banner | [SVG](nightfall-banner.svg) | Branding |
+| Project banner | [SVG](nightfall-banner-light.svg) | Branding |
 | Dark desktop | [PNG](../demo/desktop-dark.png) | Demo / 模拟 / демонстрация |
 | Light desktop | [PNG](../demo/desktop-light.png) | Demo / 模拟 / демонстрация |
 | Nord preset | [PNG](../demo/desktop-nord.png) | Demo / 模拟 / демонстрация |
