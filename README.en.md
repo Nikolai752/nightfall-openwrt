@@ -88,7 +88,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - Animations: smooth page changes, a pulsing "Online" dot, a ripple on buttons (all can be turned off in Personalisation).
 - The Personalisation menu is split into tabs: Theme, Look, Login, Overview, More. Settings are stored on the router and follow you across browsers.
 - Collapsible menu, page search (`Ctrl+K` or `/`), quick theme toggle button.
-- Mobile layout: bottom section bar, settings shown as cards, a compact one-row "Apply / Save / Reset" bar that adapts to the phone screen.
+- Mobile layout: bottom section bar, settings shown as cards, a compact one-row "Apply / Save / Reset" bar that adapts to the phone screen. Dropdowns fit the available space and empty tables are centered.
 - Lock-screen style login page with a router summary (shown to local-network clients only).
 - Can be added to a phone home screen as an app. Appearance settings are stored on the router and survive switching browsers.
 - A "System → Nightfall: all elements" page with every button, form, table and notification, to check the look quickly on phone and desktop.
@@ -108,7 +108,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - **Settings checks** in Security (root password, Wi‑Fi encryption, SSH password login, HTTPS for LuCI), a period picker and CSV export in Log, and a per-service log button in Services.
 - **Blocking offenders:** in Security a "Close for 24 h" button next to noisy addresses (nft table `nightfall_ban`, cleared on router reboot), a list of closed addresses with an "Open" button; the bot reports bursts of failed logins in Telegram (`TG_SEC`).
 - **Router log** (logread) with search and filters in the Log tab, **DNS statistics** in Network (needs `dhcp.@dnsmasq[0].logqueries=1`) and a **device card** opened by clicking a row in Devices.
-- **Diagnostics:** ping, background traceroute and per-hop loss checks, DNS, router speed tests and a "Check everything" button (gateway, internet, DNS). Long-running route checks no longer depend on a single long RPC request.
+- **Diagnostics:** ping, background traceroute and per-hop loss checks, DNS, router speed tests and a "Check everything" button (gateway, internet, DNS). Long-running route checks no longer depend on a single long RPC request. If the gateway does not respond to ICMP, its neighbor state is checked; when the internet works this is a warning, not an error.
 - **Security:** failed and successful SSH and LuCI logins, most frequent offenders, open router ports, port forwards, new devices, versions. Read-only: it only shows what the router already logs.
 - **Log:** events, outages, reboots and blocks in one feed with search and filter.
 - CPU, temperature, memory, flash storage, per-core load, memory by process.

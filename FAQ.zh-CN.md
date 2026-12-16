@@ -337,6 +337,12 @@ sysctl net.netfilter.nf_conntrack_acct
 
 ---
 
+## 为什么互联网正常但网关无法 ping 通？
+
+部分网关不响应 ICMP。从 v1.30.28 起，诊断根据实际 WAN 路由进行检查，无响应时检查邻居状态。如果互联网可达，网关无响应显示为警告而非错误。`REACHABLE` 表示链路层可达，并不保证所有客户端路由均正常。
+
+---
+
 ## 如何报告问题
 
 创建一个 [Issue](https://github.com/Nikolai752/nightfall-openwrt/issues/new)，并提供以下信息：

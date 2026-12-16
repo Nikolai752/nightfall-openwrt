@@ -337,6 +337,12 @@ To enable it again: **/etc/init.d/nightfall-collector enable && /etc/init.d/nigh
 
 ---
 
+## Why does the gateway not respond to ping when the internet works?
+
+Some gateways do not reply to ICMP. Starting with v1.30.28, the check determines the actual WAN route and checks the neighbor state if there is no reply. When the internet is reachable, a missing gateway response is a warning rather than an error. `REACHABLE` confirms link-layer reachability, not that every client route works.
+
+---
+
 ## How to report an issue
 
 Create an [Issue](https://github.com/Nikolai752/nightfall-openwrt/issues/new) and include:
