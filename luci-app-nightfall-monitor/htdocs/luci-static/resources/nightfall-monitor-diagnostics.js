@@ -24,7 +24,7 @@ return baseclass.extend({
 		}
 		function renderDiagHist() {
 			const l = diagLoad();
-			diagHistBox.replaceChildren(...(l.length ? l.map(x => E('div', { class: 'nfm-ev-i ' + (/❌|сильный/.test(x.out) ? 'crit' : /заметно/.test(x.out) ? 'warn' : 'info'), style: 'cursor:pointer', title: _('Показать результат'), click: () => { diagOut.textContent = trDiagOut(x.out); } }, [ E('i'), E('time', {}, fmtTs(x.t)), E('span', {}, DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag((x.out.split('\n').find(z => /[✅❌]|Вывод/.test(z)) || x.out.split('\n')[0]).slice(0, 90))) ])) : [ E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')) ]));
+			diagHistBox.replaceChildren(...(l.length ? l.map(x => E('div', { class: 'nfm-ev-i ' + (/❌|сильный/.test(x.out) ? 'crit' : /⚠|заметно/.test(x.out) ? 'warn' : 'info'), style: 'cursor:pointer', title: _('Показать результат'), click: () => { diagOut.textContent = trDiagOut(x.out); } }, [ E('i'), E('time', {}, fmtTs(x.t)), E('span', {}, DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag((x.out.split('\n').find(z => /[✅❌⚠]|Вывод/.test(z)) || x.out.split('\n')[0]).slice(0, 90))) ])) : [ E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')) ]));
 		}
 		async function runDiagAsync(cmd, host) {
 			let taskId = '';
@@ -155,6 +155,8 @@ return baseclass.extend({
 			'Не установлен traceroute. Установите: apk add traceroute (или opkg install traceroute)': 1,
 			'❌ Нет ответа от 1.1.1.1: проверьте подключение к интернету': 1,
 			'❌ Маршрут по умолчанию не найден (нет подключения к провайдеру)': 1,
+			'⚠️ Не удалось определить маршрут до 1.1.1.1': 1,
+			'❌ Не удалось определить маршрут до 1.1.1.1': 1,
 			'Под нагрузкой: ответов нет (канал забит полностью)': 1,
 			'Вывод: сильный bufferbloat. Включите SQM (luci-app-sqm, cake).': 1,
 			'Вывод: сильный bufferbloat. Включите SQM (luci-app-sqm, cake) и задайте скорость около 90% от тарифа.': 1,
@@ -168,6 +170,13 @@ return baseclass.extend({
 		if ((m = /^❌ DNS: (\S+) не разрешается$/.exec(line))) return _('❌ DNS: %s не разрешается').format(m[1]);
 		if ((m = /^✅ Интернет: (\S+) — (.+)$/.exec(line))) return _('✅ Интернет: %s — %s').format(m[1], m[2]);
 		if ((m = /^❌ Интернет: (\S+) не отвечает$/.exec(line))) return _('❌ Интернет: %s не отвечает').format(m[1]);
+		if ((m = /^✅ Шлюз (\S+) доступен на канальном уровне \(ARP\)$/.exec(line))) return _('✅ Шлюз %s доступен на канальном уровне (ARP)').format(m[1]);
+		if ((m = /^⚠️ Шлюз (\S+) не отвечает на ICMP$/.exec(line))) return _('⚠️ Шлюз %s не отвечает на ICMP').format(m[1]);
+		if ((m = /^⚠️ Шлюз (\S+) не отвечает на ICMP; интернет доступен$/.exec(line))) return _('⚠️ Шлюз %s не отвечает на ICMP; интернет доступен').format(m[1]);
+		if ((m = /^⚠️ Шлюз (\S+) не отвечает на ICMP; доступность не подтверждена$/.exec(line))) return _('⚠️ Шлюз %s не отвечает на ICMP; доступность не подтверждена').format(m[1]);
+		if ((m = /^❌ Шлюз (\S+): не удалось разрешить MAC-адрес \(ARP\)$/.exec(line))) return _('❌ Шлюз %s: не удалось разрешить MAC-адрес (ARP)').format(m[1]);
+		if ((m = /^⚠️ Шлюз IPv4 не указан в маршруте до 1\.1\.1\.1 \(интерфейс (\S+)\)$/.exec(line))) return _('⚠️ Шлюз IPv4 не указан в маршруте до 1.1.1.1 (интерфейс %s)').format(m[1]);
+		if ((m = /^❌ Шлюз (\S+) не отвечает$/.exec(line))) return _('❌ Шлюз %s не отвечает').format(m[1]);
 		if ((m = /^✅ Шлюз (\S+): (.+)$/.exec(line))) return _('✅ Шлюз %s: %s').format(m[1], m[2]);
 		if ((m = /^Время ответа: (\d+) мс$/.exec(line))) return _('Время ответа: %s мс').format(m[1]);
 		if ((m = /^Задержка до 1\.1\.1\.1 без нагрузки: (.+)$/.exec(line))) return _('Задержка до 1.1.1.1 без нагрузки: %s').format(m[1]);
