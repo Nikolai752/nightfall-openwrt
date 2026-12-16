@@ -196,6 +196,47 @@ if (apLayout.action.right > apLayout.table.right + 2 || apLayout.action.width < 
 	for (const k of ['карточка настроек', 'окно сканирования'])
 		if (mo[k].dx > 4 || mo[k].w < mo[k].tw - 30) bad('телефон, ' + k + ': «пусто» не по центру (сдвиг ' + Math.round(mo[k].dx) + ', ширина ' + Math.round(mo[k].w) + ' из ' + Math.round(mo[k].tw) + ')');
 	if (mo.spin.w > 24 || mo.spin.gap < 2) bad('телефон: индикатор сканирования: ' + Math.round(mo.spin.w) + ' px, зазор до текста ' + Math.round(mo.spin.gap) + ' px');
+	// Real TableSection markup: header and data have separate containers.
+	// Run without the JS fallback so the CSS regression cannot be masked.
+	for (const width of [320, 393, 440, 1280]) {
+		const mobile = width < 899;
+		const ctx = await b.newContext({ viewport: { width, height: 900 }, screen: { width, height: 900 }, isMobile: mobile, hasTouch: mobile });
+		const page = await ctx.newPage();
+		const dataRow = '<tr class="tr cbi-section-table-row"><td class="td cbi-section-table-cell" data-title="Имя">HTTPS</td><td class="td cbi-section-table-cell" data-title="Порт">443</td><td class="td cbi-section-table-cell" data-title="Адрес">192.168.1.10</td></tr>';
+		const placeholder = '<tr class="tr cbi-section-table-row placeholder"><td class="td"><em>Здесь пока что пусто</em></td></tr>';
+		const table = (id, rows) => '<table class="table cbi-section-table" id="' + id + '"><thead><tr class="tr cbi-section-table-titles">' +
+			['Имя','Порт','Адрес'].map(t => '<th class="th cbi-section-table-cell">' + t + '</th>').join('') +
+			'</tr></thead><tbody>' + rows + '</tbody></table>';
+		await page.setContent('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+			CSS + (mobile ? '\n' + MCSS : '') + '</style></head><body data-page="admin-network-firewall-forwards"><div id="maincontent"><div id="view"><div class="cbi-map"><div class="cbi-section"><div class="cbi-section-node">' +
+			table('empty-native', placeholder) + table('populated-native', dataRow + dataRow) +
+			'</div></div></div></div></div></body></html>');
+		const read = () => page.evaluate(() => {
+			const table = document.querySelector('#empty-native'), body = table.tBodies[0], row = body.rows[0], cell = row.cells[0], text = cell.querySelector('em');
+			const rect = e => { const r = e.getBoundingClientRect(); return { w:r.width, cx:r.left+r.width/2 }; };
+			const range = document.createRange(); range.selectNodeContents(text); const r = range.getBoundingClientRect();
+			const full = document.querySelector('#populated-native tbody');
+			const selector = 'html body #view .table > tbody:has(> .tr.placeholder:only-child)';
+			return { table:rect(table), body:rect(body), row:rect(row), cell:rect(cell), textCx:r.left+r.width/2,
+				emptyMatches:body.matches(selector), dataMatches:full.matches(selector),
+				dataDisplay:getComputedStyle(full).display, dataRows:full.rows.length,
+				dataWidths:[...full.rows[0].cells].map(c=>c.getBoundingClientRect().width) };
+		});
+		const before = await read();
+		if (!before.emptyMatches || before.dataMatches || before.dataRows !== 2 || before.dataWidths.some(w=>w<=0))
+			bad(width + ': native tbody fixture or selector isolation failed: ' + JSON.stringify(before));
+		if (mobile && ([before.body,before.row,before.cell].some(r=>r.w < before.table.w-4 || Math.abs(r.cx-before.table.cx)>4) || Math.abs(before.textCx-before.table.cx)>4))
+			bad(width + ': native empty tbody not centered: ' + JSON.stringify(before));
+		// Once real data is inserted, the targeted rule must no longer match.
+		const changed = await page.evaluate(rowHtml => {
+			const body = document.querySelector('#empty-native tbody');
+			body.innerHTML = rowHtml;
+			return { match:body.matches('html body #view .table > tbody:has(> .tr.placeholder:only-child)'), cells:body.rows[0].cells.length, display:getComputedStyle(body).display };
+		}, dataRow);
+		if (changed.match || changed.cells !== 3 || changed.display !== before.dataDisplay)
+			bad(width + ': native tbody retained empty-only layout after inserting data: ' + JSON.stringify(changed));
+		await ctx.close();
+	}
 	// запасной JS: даже если стили сжимают ячейку с !important на самом элементе-строке (специфичнее наших), nightfall.js растягивает её
 	const NJS = fs.readFileSync(path.join(__dirname, '..', 'luci-theme-nightfall', 'htdocs', 'luci-static', 'nightfall', 'nightfall-empty.js'), 'utf8');
 	await mp.addStyleTag({ content: 'html body .table .tr.placeholder > .td { width: 40% !important; flex: 0 0 40% !important; display: inline-block !important; position: absolute !important; left: 0 !important; }' });
