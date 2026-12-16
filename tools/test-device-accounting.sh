@@ -275,9 +275,14 @@ sample_udp gap
 sample_udp 2000 200 id=3
 echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.120" > "$DIR/dns-observer.apps.map"
 sample_udp 3000 300 id=3
-grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200' "$DIR/apps.day" || fail "Steer subset incorrect"
+grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer TTL or subset incorrect"
 grep -Fxq '192.168.1.120|GitHub|Direct|1000|100' "$DIR/apps.day" || fail "late Observer delta incorrect"
 ok "Steer subset, gap and late Observer correction"
+echo "203.0.113.20|GitHub|$((now+60))|github.com" > "$DIR/steer-dns.apps.map"
+echo "203.0.113.20|GitHub|$((now+60))|api.github.com" >> "$DIR/steer-dns.apps.map"
+sample_udp 4000 400 id=3
+grep -Fxq '192.168.1.120|GitHub|Direct|2000|200|0|1100' "$DIR/apps.day" || fail "Observer overlap double counted"
+grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer history lost"
 
 sh -n "$COLLECTOR"
 

@@ -41,12 +41,12 @@ const runHistoryApps = arch => JSON.parse(execFileSync('sh', [history, 'apps'], 
 
 try {
   fs.writeFileSync(path.join(dir, 'steer-dns.status'), 'state=ready checked=1795032000 retry_seconds=30 pages=32 elapsed_ms=670 helper_peak_kib=3240\n');
-  fs.appendFileSync(path.join(dir, 'apps.day'), '192.168.1.110|OpenAI|VPN|4200000000|10|4000000000\n');
-  fs.appendFileSync(path.join(dir, 'apps.hist'), '20261209|192.168.1.110|OpenAI|VPN|4200000000|10|3900000000\n');
+  fs.appendFileSync(path.join(dir, 'apps.day'), '192.168.1.110|OpenAI|VPN|4200000000|10|4000000000|4100000000\n');
+  fs.appendFileSync(path.join(dir, 'apps.hist'), '20261209|192.168.1.110|OpenAI|VPN|4200000000|10|3900000000|4050000000\n');
   const result = runHistoryApps('x86_64');
   assert.strictEqual(result.steerActive, true);
-  assert.strictEqual(result.day.pop()[5], 4000000000);
-  assert.strictEqual(result.hist.pop()[6], 3900000000);
+  assert.deepStrictEqual(result.day.pop().slice(5), [4000000000,4100000000]);
+  assert.deepStrictEqual(result.hist.pop().slice(6), [3900000000,4050000000]);
   const armResult = runHistoryApps('aarch64');
   assert.strictEqual(result.observer_supported, 0, 'non-AArch64 targets must report Observer as unsupported');
   assert.strictEqual(armResult.observer_supported, 1, 'AArch64 targets must report Observer as supported');

@@ -87,9 +87,11 @@ check(source.includes('IP без DNS-имени'), 'missing DNS is explained sep
 check(source.includes('Общий IP / CDN'), 'shared CDN conflict is visible');
 check(source.includes('DoH/DoT, внешний DNS'), 'UI lists possible reasons without claiming certainty');
 const steerSample = { today: '20261212', day: [
-  ['a', 'OpenAI', 'VPN', 200, 100, 150], ['b', 'YouTube', 'Direct', 30, 20, 50],
-  ['a', 'Прочее · Общий IP (CDN)', 'Unknown', 100, 100, 200], ['a', 'Old', 'Direct', 30, 20]
-], hist: [['20261211', 'a', 'OpenAI', 'VPN', 500, 300, 400], ['20261101', 'a', 'OpenAI', 'VPN', 100, 50, 150]] };
+  ['a', 'OpenAI', 'VPN', 200, 100, 150, 260], ['b', 'YouTube', 'Direct', 30, 20, 50],
+  ['a', 'Прочее · Общий IP (CDN)', 'Unknown', 100, 100, 200, 100], ['a', 'Old', 'Direct', 30, 20]
+], hist: [['20261211', 'a', 'OpenAI', 'VPN', 500, 300, 400, 500], ['20261101', 'a', 'OpenAI', 'VPN', 100, 50, 150, 100]] };
+check(sumApps(steerSample, 1, '').matchBytes === 360, 'IP overlap includes CDN without inferring an app');
+check(sumApps(steerSample, 7, 'a').matchBytes === 860, 'IP overlap by device and period');
 check(sumApps(steerSample, 1, '').steerBytes === 200, 'Steer excludes ambiguous and legacy rows');
 check(sumApps(steerSample, 7, 'a').steerBytes === 550, 'Steer respects device and period filters');
 check(sumApps(steerSample, 1, 'a').routes.VPN === 300, 'Steer is a subset, never additional traffic');

@@ -156,9 +156,9 @@ apps)
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
 	printf '{"now":%s,"enabled":%s,"lite":%s,"observer_supported":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${lite:-0}" "$observer_supported" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
 	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
-	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) : "") }' "$DIR/apps.day"
+	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") : "") }' "$DIR/apps.day"
 	printf '],"hist":['
-	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") }' "$DIR/apps.hist"
+	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) ($8 ~ /^[0-9]+$/ ? sprintf(",%.0f",$8) : "") : "") }' "$DIR/apps.hist"
 	printf '],"ipday":['
 	[ -r "$DIR/apps.ip.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.ip.day"
 	printf '],"iphist":['

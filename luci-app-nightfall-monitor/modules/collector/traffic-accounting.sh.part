@@ -243,6 +243,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			while ((getline l < appf) > 0) {
 				split(l, a, "|"); k = a[1] "|" a[2] "|" a[3]; adl[k] = a[4] + 0; aul[k] = a[5] + 0
 				if (a[6] ~ /^[0-9]+$/ && a[6]+0 <= adl[k]+aul[k]) steerbytes[k] = a[6]+0
+				if (a[7] ~ /^[0-9]+$/ && a[7]+0 <= adl[k]+aul[k]) matchbytes[k] = a[7]+0
 			}
 			close(appf)
 			# Destination-level counters are independent of app aggregates, so later DNS evidence can explain old unknown bytes.
@@ -345,12 +346,22 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	}
 	function appof(ip, client, key, i, raw) {
 		from_steer = 0
+		steer_match = 0
+		weak_global = ""
 		raw = ip
 		ip = normip(ip)
 		if (ip == "") return "Прочее · Нет DNS-имени"
+		# Independent of classification. Count each delta once even for shared IPs.
+		steer_match = (ip in sam)
 		key = devicekey(client) SUBSEP ip
 		if (key in cam) return cam[key]
-		if (ip in am) return am[ip]
+		if (ip in am) {
+			# Only a single unclassified dnsmasq domain can be refined.
+			if ((ip in am_known) || (ip in am_fallback_conflict) || !(ip in am_fallback)) return am[ip]
+			if (ip in sam_conflict) return am[ip]
+			weak_global = am[ip]
+			if (!steer_match || sam[ip] ~ /^Прочее( ·|$)/) return am[ip]
+		}
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
 		if (ip in sam) {
 			from_steer = 1
@@ -388,7 +399,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
 		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени" ||
-		    ((flow in provisional) && !from_steer && current != "Прочее · Нет DNS-имени")) {
+		    (from_steer && weak_global != "" && flowapp[flow] == weak_global) ||
+		    ((flow in provisional) && !from_steer && current != weak_global && current != "Прочее · Нет DNS-имени") ||
+		    ((flow in provisional) && from_steer && (current == "Прочее · Общий IP (CDN)" ||
+		        (flowapp[flow] ~ /^Прочее( ·|$)/ && current !~ /^Прочее( ·|$)/)))) {
 			flowapp[flow] = current
 			if (from_steer) provisional[flow] = 1
 			else delete provisional[flow]
@@ -421,6 +435,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 					ak = src "|" app "|" route; adl[ak] += dr_; aul[ak] += do_
 					# Subset of existing bytes. Unknown domains and CDN conflicts do not count.
 					if ((key in provisional) && app !~ /^Прочее( ·|$)/) steerbytes[ak] += dr_ + do_
+					if (steer_match) matchbytes[ak] += dr_ + do_
 					ik = src "|" tolower(dst) "|" route; aipd[ik] += dr_; aipu[ik] += do_
 				}
 			}
@@ -442,7 +457,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		}
 		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
 		if (apps == 1 && !first) for (k in adl) {
-			extra = (k in steerbytes && steerbytes[k] > 0 ? sprintf("|%.0f", steerbytes[k]) : "")
+			extra = ""
+			if ((k in matchbytes) || (k in steerbytes))
+				extra = sprintf("|%.0f|%.0f", steerbytes[k]+0, matchbytes[k]+0)
 			printf "%.0f %s|%.0f|%.0f%s\n", adl[k]+aul[k], k, adl[k], aul[k], extra > appn
 		}
 		if (apps == 1) { for (k in aipd) printf "%.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }

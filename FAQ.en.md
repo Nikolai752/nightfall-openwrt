@@ -283,7 +283,7 @@ The `getMe` request checks Telegram API access from the router through the selec
 
 ### Why does Steer show 0% even though the map loaded?
 
-DNS responses alone do not generate application traffic. The device must transfer data. If DNS Observer, dnsmasq or an IP rule already identified the app, the bytes count toward the total without Steer attribution. A working import can therefore show 0%.
+IP matches count traffic to addresses in the live Steer map at sampling time, including shared IPs and apps already identified by Observer. Additional identification counts bytes only when Steer supplied the app label. Eleven matching addresses can therefore contribute zero additional bytes. DNS lookups alone add no traffic.
 
 Select the device and period, open a new connection and wait two collection cycles. Check **Resource Monitor → Overview → Nightfall resources**. [DNS map checks and limits](docs/steer-dns-map.en.md).
 

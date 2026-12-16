@@ -14,7 +14,9 @@ A Steer label stays provisional for the lifetime of the flow, including brief ga
 
 Enable application accounting in full mode. Wait for two collection cycles. Open **Resource Monitor → Overview → Nightfall resources**. The Steer panel is hidden when Steer is unavailable or accounting is disabled. Record and unique IP counts describe the last complete, deduplicated snapshot. Six domain–address pairs can represent four distinct IPs. Failed imports show no counts.
 
-**Overview → Traffic by application** shows the bytes identified through Steer as a share of all downloads and uploads for the selected device and period. This is a subset of the total. Other and conflicting labels do not count towards the numerator. History recorded before this update has no attribution, so older periods can show a lower share.
+IP matches count traffic to addresses in the live Steer map at sampling time, including shared IPs and apps already identified by Observer. Additional identification counts bytes only when Steer supplied the app label. Eleven matching addresses can therefore contribute zero additional bytes. DNS lookups alone add no traffic.
+
+Both percentages use all uploads and downloads for the selected period and device. Do not add them. An established flow can keep its app label after the IP expires. A single unknown dnsmasq domain can be refined by an unambiguous Steer label if there is no device-specific answer, conflict or matching prefix.
 
 ```sh
 cat /tmp/nightfall/steer-dns.status
@@ -28,4 +30,4 @@ cat /tmp/nightfall/collector.timing
 
 `elapsed_ms` measures import time at roughly 10 ms resolution. `helper_peak_kib` measures peak RSS of the shell script up to the last processed page. It excludes child processes and tmpfs files. Run `sh tools/test-steer-capacity.sh` from the source tree to test a synthetic 2,048-entry map. Only the jshn mode measures the device parser.
 
-The optional last field in `apps.day` (column 6) and `apps.hist` (column 7) stores Steer-attributed bytes. Missing values count as zero.
+Optional fields 6 and 7 in `apps.day` store additional and IP-matched bytes respectively. In `apps.hist` they are fields 7 and 8. Missing fields count as zero. Previous intervals are not recalculated.

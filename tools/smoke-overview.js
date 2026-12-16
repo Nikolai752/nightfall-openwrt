@@ -159,7 +159,7 @@ window.__mod = mod; mod.__init__();
 		await p.screenshot({ path: path.join(OUT, 'overview-' + vn + '.png'), fullPage: true });
 		// A historic VPN row must not make today's indicator green when today's
 		// only accounting is Unknown (or absent).
-		appFixture = { enabled: true, lite: false, observer_supported: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200, 150 ]], hist: [],
+		appFixture = { enabled: true, lite: false, observer_supported: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200, 0, 150 ]], hist: [],
 			now: 100, steerActive: true };
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
@@ -167,7 +167,7 @@ window.__mod = mod; mod.__init__();
 		const unsupported = p.locator('.nf-apps .nf-app-health-item').filter({ hasText: 'DNS 观察器' });
 		const unsupportedText = await unsupported.innerText().catch(() => '');
 		const steerText = await p.locator('.nf-steer-summary').first().innerText().catch(() => '');
-		if (!/50[.,]0%/.test(steerText) || steerText.includes('Steer DNS')) bad(vn + ': Steer summary: ' + steerText);
+		if (!/50[.,]0%[\s\S]*\s0[.,]0%/.test(steerText)) bad(vn + ': Steer summary: ' + steerText);
 		const unsupportedClass = await unsupported.getAttribute('class').catch(() => '');
 		if (!unsupportedText.includes('недоступен на этой архитектуре') || !unsupportedClass.includes(' off')) bad(vn + ': Observer on non-AArch64 must be informational, not red: ' + unsupportedText + ' / ' + unsupportedClass);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'Unknown app', 'Unknown', 100, 200 ]], hist: [[ '20261211', '192.168.1.10', 'YouTube', 'VPN', 9000, 9000 ]] };

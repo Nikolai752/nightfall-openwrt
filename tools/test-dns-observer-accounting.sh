@@ -83,6 +83,21 @@ BEGIN {
   npf=1; pf[1]="203.0.113.70"; pfa[1]="Prefix"
   check("203.0.113.70", "192.168.1.110", "Prefix")
   npf=0
+  mapadd("203.0.113.80", "Прочее · example.org", "")
+  mapadd("203.0.113.81", "Прочее · example.org", "")
+  mapadd("203.0.113.81", "Прочее · example.net", "")
+  mapadd("203.0.113.81", "OpenAI", "", "steer")
+  mapadd("203.0.113.80", "Прочее · client.org", "192.168.1.191")
+  mapfinish()
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "Прочее · example.org", 1)
+  mapadd("203.0.113.80", "OpenAI", "", "steer")
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "OpenAI", 0)
+  check("203.0.113.80", "192.168.1.191", "Прочее · client.org")
+  check("203.0.113.81", "192.168.1.110", "Прочее · Несколько доменов")
+  mapadd("203.0.113.80", "Telegram", "", "steer")
+  check("203.0.113.80", "192.168.1.110", "Прочее · example.org")
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "Прочее · example.org", 0)
+  if ("weak" in provisional) failed++
 
   check("74.125.100.241", "192.168.1.191", "YouTube")
   check("74.125.100.241", "192.168.1.180", "Google")
