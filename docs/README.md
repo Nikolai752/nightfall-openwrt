@@ -11,6 +11,8 @@
 | Telegram | [Telegram, VPN и Steer](TELEGRAM-VPN-COMPATIBILITY.md) | [Telegram, VPN and Steer](TELEGRAM-VPN-COMPATIBILITY.en.md) | [Telegram、VPN 与 Steer](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md) |
 | Steer DNS Map | [Импорт DNS-карты](steer-dns-map.md) | [DNS map import](steer-dns-map.en.md) | [导入 DNS 映射](steer-dns-map.zh-CN.md) |
 | DNS Observer | [DNS Observer и Device Map](dns-observer.ru.md) | [DNS Observer and Device Map](dns-observer.md) | [DNS Observer 和设备映射](dns-observer.zh-CN.md) |
+| Showcase · Презентация · 展示 | [Медиаматериалы](media/README.md) | [Media kit](media/README.md) | [媒体资源](media/README.md) |
+| Hardware · Устройства · 设备 | [Совместимость](compatibility/README.md) | [Compatibility](compatibility/README.md) | [兼容性](compatibility/README.md) |
 
 [История изменений · Changelog · 更新日志](../CHANGELOG.md)
 

@@ -2,6 +2,22 @@
 
 [Русский](README.md) | [English](README.en.md) | **简体中文** | [常见问题](FAQ.zh-CN.md) | [文档](docs/README.md)
 
+<p align="center">
+  <img src="docs/media/nightfall-banner-light.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
+</p>
+
+<p align="center"><strong>现代 LuCI 主题与家庭路由器监控中心</strong></p>
+
+[**下载稳定版**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**安装**](#安装) · [**文档**](docs/README.md) · [**更新日志**](CHANGELOG.md) · [**反馈问题**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
+
+<p align="center">
+  <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="下载 Nightfall" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="#截图"><img alt="截图" src="https://img.shields.io/badge/%E6%88%AA%E5%9B%BE-475569?style=for-the-badge&logo=openwrt&logoColor=white"></a>
+  <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="支持作者 — CloudTips" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-b45309?style=for-the-badge"></a>
+</p>
+
+<p align="center">Nightfall 是免费开源项目。如果它对您有帮助，欢迎通过 CloudTips 支持我的工作，或在 GitHub 上为项目点星。<br><a href="#支持项目">支持项目</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">GitHub 点星</a></p>
+
 [![最新版本](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Views](https://gitviews.com/repo/Nikolai752/nightfall-openwrt.svg?style=flat-square&label=views&label-color=%23555&color=%2310B981)](https://github.com/Nikolai752/nightfall-openwrt)
@@ -14,19 +30,42 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 > **语言说明：** Nightfall 主题和资源监视器提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
+## 快速了解 Nightfall
+
+| 功能 | Nightfall 提供的能力 |
+| --- | --- |
+| **🎨 界面设计** | 浅色与深色模式、动态背景、LuCI 个性化。 |
+| **📊 资源监视器** | CPU、内存、温度、历史记录及网络状态。 |
+| **🌐 应用流量** | 按设备统计、VPN / Direct、DNS Observer。流量识别存在一定限制。 |
+| **🤖 Telegram** | 通知、报告、路由器状态与设备管理。 |
+| **📱 移动端** | 自适应页面、快捷操作及设置。 |
+| **🛠 诊断** | 网络检测、事件日志和互联网访问控制。 |
+
+目标平台为 OpenWrt 25.12 与 LuCI。支持 Lite 模式及外部存储历史记录。界面提供俄语和简体中文，英语界面翻译尚未完成。
+
+[设备兼容性与实机测试反馈](docs/compatibility/README.md) · [媒体资源和截图](docs/media/README.md) · [参与贡献](CONTRIBUTING.md)
+
+**快速导航:** [功能](#功能) · [安装](#安装) · [更新](#更新) · [配置](#配置) · [兼容性](#系统要求与兼容性) · [常见问题](FAQ.zh-CN.md)
+
 ## 截图
 
 > **演示截图说明：** 顶部三张大图和底部左侧手机截图来自演示页面，设备、流量和数字均为虚构数据，仅用于展示主题外观。“资源监视器”“概览”以及底部右侧两张手机截图来自真实路由器。
 
-![浅色主题，“流光”背景（演示截图）](docs/demo/desktop-light.png)
+### 主题与个性化
 
 ![深色主题，“极光”背景（演示截图）](docs/demo/desktop-dark.png)
 
+![浅色主题，“流光”背景（演示截图）](docs/demo/desktop-light.png)
+
 ![Nord 预设主题和个性化菜单（演示截图）](docs/demo/desktop-nord.png)
+
+### 资源监视器与概览
 
 ![资源监视器](docs/monitor.png)
 
 ![概览](docs/overview.png)
+
+### 移动端
 
 <p align="center">
   <img src="docs/demo/mobile-dark.png" width="30%" alt="手机、深色主题、霓虹背景（演示截图）">
@@ -139,9 +178,17 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 ## 支持项目
 
+如果 Nightfall 对您有帮助，欢迎在 GitHub 上点亮 ⭐，让更多 OpenWrt 用户了解本项目。
+
 如果 Nightfall 对你有帮助，可以请作者喝杯茶。完全自愿，不会影响任何功能。
 
 [![通过 CloudTips 支持](docs/donate.png)](https://pay.cloudtips.ru/p/7e7fa6da)
+
+**[支持作者 · CloudTips](https://pay.cloudtips.ru/p/7e7fa6da)** · [GitHub 点星](https://github.com/Nikolai752/nightfall-openwrt/stargazers)
+
+支持完全自愿：Nightfall 的所有功能均可免费使用。
+
+无需捐助也能帮助项目：[反馈问题](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)、[分享实机测试结果](docs/compatibility/README.md) 或 [参与开发和翻译](CONTRIBUTING.md)。
 
 ## 安装
 
