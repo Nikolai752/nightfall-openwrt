@@ -8,7 +8,7 @@
 
 <p align="center"><strong>A modern LuCI theme and a monitoring hub for your home router</strong></p>
 
-A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
+A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates.
 
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Download Nightfall" src="https://img.shields.io/badge/Download%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
@@ -41,7 +41,7 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 | **📱 Mobile experience** | Responsive pages, quick actions and settings. |
 | **🛠 Diagnostics** | Network checks, event log and internet access controls. |
 
-Lite mode and external history storage are available.
+For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram. Lite mode and external history storage are available.
 
 [Device compatibility and test reports](docs/compatibility/README.md) · [Media kit and screenshots](docs/media/README.md) · [Contributing](CONTRIBUTING.md)
 
