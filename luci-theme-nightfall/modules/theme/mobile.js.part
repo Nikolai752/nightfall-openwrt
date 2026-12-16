@@ -182,7 +182,7 @@
 		});
 	}
 	function initMobile() {
-		initPull(); initSwipe();
+		initPull(); initSwipe(); initMobileDropdowns();
 		var raf = 0;
 		new MutationObserver(function () { if (!raf) raf = requestAnimationFrame(function () { raf = 0; labelTables(); }); })
 			.observe(document.body, { childList: true, subtree: true });
