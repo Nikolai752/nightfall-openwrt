@@ -184,31 +184,37 @@ window.__mod = mod; mod.__init__();
 			else document.documentElement.setAttribute('data-nf-hide', original);
 		}, originalTileHide);
 		// Exercise the shared access card and both journal link states.
-		// Mount an independent instance to avoid the overview folding preference.
-		await p.evaluate(() => {
-			const card = window.__mod.blockCard();
-			const fixture = document.createElement('div');
-			fixture.id = 'journal-fixture';
-			fixture.appendChild(card.el);
-			document.body.appendChild(fixture);
-			card.start();
-		});
-		const journal = p.locator('#journal-fixture .nf-blk-log-toggle');
+		// Use the real overview card: it is folded by default, including
+		// independently created blockCard instances. Open it through its
+		// public header and restore the original state afterwards.
+		const blockCard = p.locator('#view .nf-block.nf-fold');
+		const blockHeader = blockCard.locator(':scope > .cbi-title');
+		const originalExpanded = await blockHeader.getAttribute('aria-expanded');
+		if (originalExpanded !== 'true') await blockHeader.click();
+		const journal = blockCard.locator('.nf-blk-log-toggle');
 		await journal.waitFor({ state: 'visible' });
-		for (const expanded of ['false', 'true']) {
-			if (await journal.getAttribute('aria-expanded') !== expanded) bad(vn + ': journal toggle state');
-			if (vn === 'desktop') await journal.hover();
-			await journal.focus();
-			const style = await journal.evaluate(el => {
-				const c = getComputedStyle(el);
-				return { background: c.backgroundColor, image: c.backgroundImage, shadow: c.boxShadow, outline: c.outlineStyle };
-			});
-			if (style.background !== 'rgba(0, 0, 0, 0)' || style.image !== 'none' || style.shadow !== 'none')
-				bad(vn + ': у ссылки журнала появился фон: ' + JSON.stringify(style));
-			await journal.click();
-			await p.waitForFunction(state => document.querySelector('#journal-fixture .nf-blk-log-toggle')?.getAttribute('aria-expanded') === state, expanded === 'false' ? 'true' : 'false');
+		try {
+			for (const expanded of ['false', 'true']) {
+				if (await journal.getAttribute('aria-expanded') !== expanded) bad(vn + ': journal toggle state');
+				const checkStyle = async state => {
+					const style = await journal.evaluate(el => {
+						const c = getComputedStyle(el);
+						return { background: c.backgroundColor, image: c.backgroundImage, shadow: c.boxShadow };
+					});
+					if (style.background !== 'rgba(0, 0, 0, 0)' || style.image !== 'none' || style.shadow !== 'none')
+						bad(vn + ': у ссылки журнала появился фон (' + state + '): ' + JSON.stringify(style));
+				};
+				await checkStyle('normal');
+				if (vn === 'desktop') { await journal.hover(); await checkStyle('hover'); }
+				await journal.focus();
+				await checkStyle('focus');
+				await journal.click();
+				await journal.and(blockCard.locator('[aria-expanded="' + (expanded === 'false' ? 'true' : 'false') + '"]')).waitFor({ state: 'visible' });
+			}
+		} finally {
+			if (originalExpanded !== 'true') await blockHeader.click();
 		}
-		await p.locator('#journal-fixture').evaluate(el => el.remove());
+
 		const unknownRouteStyle = await p.evaluate(() => {
 			const row = document.createElement('div'); row.className = 'nf-apps-other-row';
 			row.innerHTML = '<div class="nf-apps-other-label"><span class="nf-apps-other-domain">video-convert.pro</span><small class="nf-apps-other-route nf-apps-route-direct">Напрямую</small></div><b class="nf-apps-other-size">13,45 МБ</b><span class="nf-apps-other-share">10,2%</span>';
