@@ -69,9 +69,34 @@
 			});
 		}
 		const tgProxyField = cfgField('TG_PROXY');
+		const tgNetshiftSelect = E('select', { class: 'nfm-cfg-in', 'aria-label': _('Секция Forkozz / NetShift'), change: () => {
+			if (tgNetshiftSelect.value) {
+				cfgInputs.TG_PROXY.value = tgNetshiftSelect.value;
+				renderTelegram();
+			}
+		} });
+		const tgNetshiftNote = E('div', { class: 'nfm-note-s' });
+		const tgNetshiftPane = E('div', { class: 'nfm-tg-mode-pane', hidden: true }, [
+			E('b', {}, _('Forkozz / NetShift')), tgNetshiftSelect, tgNetshiftNote
+		]);
+		let tgNetshiftSignature = '';
+		function renderNetshiftProxies(info) {
+			const manager = info.netshift || {}, options = Array.isArray(manager.outputs) ? manager.outputs : [];
+			tgNetshiftPane.hidden = !manager.found && !String(cfgInputs.TG_PROXY.value || '').startsWith('netshift://');
+			const signature = JSON.stringify(options);
+			if (signature !== tgNetshiftSignature) {
+				tgNetshiftSelect.replaceChildren(E('option', { value: '' }, _('Выберите секцию Mixed Proxy')), ...options.map(item => E('option', { value: item.id }, item.label)));
+				tgNetshiftSignature = signature;
+			}
+			const selected = cfgInputs.TG_PROXY.value;
+			tgNetshiftSelect.value = options.some(item => item.id === selected) ? selected : '';
+			tgNetshiftSelect.disabled = !options.length;
+			tgNetshiftNote.textContent = options.length ? _('Выберите уже настроенный Mixed Proxy секции, затем примените и отправьте проверку Telegram.') :
+				_('Доступных секционных Mixed Proxy нет. Включите и настройте Mixed Proxy в Forkozz/NetShift самостоятельно, затем обновите выходы. Nightfall не открывает порты автоматически.');
+		}
 		const tgProxyPane = E('div', { class: 'nfm-tg-mode-pane' }, [
 			E('div', { class: 'nfm-note-s' }, _('Прокси используется только запросами Nightfall к Telegram API. Для DNS через прокси используйте socks5h://.')),
-			tgProxyField
+			tgNetshiftPane, tgProxyField
 		]);
 		const tgVpnPane = E('div', { class: 'nfm-tg-mode-pane nfm-tg-vpn-pane' }, [
 			E('div', { class: 'nfm-tg-output-heading' }, [ E('b', {}, _('VPN-выход для Telegram')), tgOutputListCount ]),

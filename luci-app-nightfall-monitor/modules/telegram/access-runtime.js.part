@@ -116,13 +116,14 @@
 					: _('VPN-режим использует отдельный UID и policy routing. При отсутствии рабочего выхода отправка блокируется.');
 
 			const info = S.tgInfo && S.tgInfo.ok ? S.tgInfo : {};
+			renderNetshiftProxies(info);
 			if (!S.tgInfo || !S.tgInfo.ok) {
 				tgSteerValue.textContent = S.tgInfo && S.tgInfo.error ? _('Ошибка обнаружения') : _('Не проверено');
 				tgRouteState.textContent = S.tgInfo && S.tgInfo.error ? _('Не удалось обнаружить выходы: ') + S.tgInfo.error : _('Обнаружение VPN-выходов ещё не завершено.');
 			} else {
 				tgSteerValue.textContent = info.steer && info.steer.found
 					? _('Steer ') + (info.steer.version || _('обнаружен'))
-					: _('Универсальный Linux policy routing');
+					: info.netshift && info.netshift.found ? 'Forkozz / NetShift' : _('Универсальный Linux policy routing');
 			}
 			const outputs = allTgOutputs();
 			const readyCount = outputs.filter(item => item.ready !== false).length;
@@ -137,7 +138,7 @@
 			tgIntegrationRing.setAttribute('aria-label', _('Найдено VPN-выходов: ') + outputs.length);
 			tgIntegrationReadyValue.textContent = outputs.length ? readyCount + ' / ' + outputs.length : '0';
 			tgIntegrationConfirmedValue.textContent = outputs.length ? (apiConfirmed == null ? '0 / ' + outputs.length : apiConfirmed + ' / ' + outputs.length) : '0';
-			const integrationReady = !!(S.tgInfo && S.tgInfo.ok && outputs.length);
+			const integrationReady = !!(S.tgInfo && S.tgInfo.ok && (outputs.length || (info.netshift && info.netshift.found)));
 			tgIntegrationStatus.className = 'nfm-tg-integration-status ' + (integrationReady ? 'is-good' : S.tgInfo && S.tgInfo.error ? 'is-bad' : 'is-pending');
 			tgIntegrationStatus.textContent = integrationReady ? _('ОБНАРУЖЕН') : S.tgInfo && S.tgInfo.error ? _('ОШИБКА') : _('ПРОВЕРЯЕТСЯ');
 			const savedOutput = cfgInputs.TG_ROUTE_OUTPUT.value || values.TG_ROUTE_OUTPUT || info.selected_output || (values.TG_IFACE ? 'iface:' + values.TG_IFACE : '');

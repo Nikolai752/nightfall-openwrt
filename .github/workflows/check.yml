@@ -59,6 +59,8 @@ jobs:
 
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
+      - name: NetShift Telegram section proxy
+        run: sh tools/test-netshift-telegram.sh
 
       - name: История температур по датчикам
         run: sh tools/test-temps.sh
