@@ -3,7 +3,7 @@
 [Русский](README.md) | [English](README.en.md) | **简体中文** | [常见问题](FAQ.zh-CN.md) | [文档](docs/README.md)
 
 <p align="center">
-  <img src="docs/media/nightfall-banner.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
+  <img src="docs/media/nightfall-banner-light.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
 </p>
 
 <p align="center"><strong>现代 LuCI 主题与家庭路由器监控中心</strong></p>
