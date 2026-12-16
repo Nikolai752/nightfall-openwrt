@@ -370,8 +370,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			}
 			if (k === 'svcs') {
 				const details = p.locator('.nfm-svc-scripts');
-				const summary = details.locator('.nfm-svc-summary');
-				const icon = summary.locator('.nfm-svc-chevron');
+				const summary = details.locator('.nfm-disclosure-summary');
+				const icon = summary.locator('.nfm-disclosure-chevron');
 				await summary.waitFor({ state: 'visible' });
 				const before = await icon.evaluate(el => ({ transform: getComputedStyle(el, '::before').transform, marker: getComputedStyle(el.parentElement).listStyleType, width: el.getBoundingClientRect().width }));
 				if (before.marker !== 'none' || before.width < 14 || await details.evaluate(el => el.open))
@@ -543,6 +543,21 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
 			}
 			if (k === 'settings') {
+				const help = p.locator('.nfm-cfg-help');
+				const helpSummary = help.locator('.nfm-disclosure-summary');
+				const helpIcon = helpSummary.locator('.nfm-disclosure-chevron');
+				await helpSummary.waitFor({ state: 'visible' });
+				const before = await helpIcon.evaluate(el => ({ transform: getComputedStyle(el, '::before').transform, marker: getComputedStyle(el.parentElement).listStyleType, width: el.getBoundingClientRect().width }));
+				if (before.marker !== 'none' || before.width < 14 || await help.evaluate(el => el.open))
+					bad(vn + ': некорректный закрытый значок справки');
+				await helpSummary.click();
+				await p.waitForTimeout(200);
+				const after = await helpIcon.evaluate(el => getComputedStyle(el, '::before').transform);
+				if (!(await help.evaluate(el => el.open)) || before.transform === after || !(await help.locator(':scope > div').isVisible()))
+					bad(vn + ': значок или справка не раскрылись');
+				await helpSummary.focus();
+				await p.keyboard.press('Enter');
+				if (await help.evaluate(el => el.open)) bad(vn + ': справка не свернулась с клавиатуры');
 				const st = await p.locator('.nfm-settings').textContent();
 				if (!st.includes('Настройки предупреждений') || !st.includes('Хранение истории'))
 					bad(vn + ': во вкладке «Настройки» отсутствуют общие параметры мониторинга');
