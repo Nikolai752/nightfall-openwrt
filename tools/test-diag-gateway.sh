@@ -15,7 +15,7 @@ case "$*" in
 		ppp) echo '1.1.1.1 dev pppoe-wan src 192.0.2.2';;
 		*) echo '1.1.1.1 via 10.109.0.1 dev wan src 10.109.75.205 uid 0'; echo '    cache';;
 	esac ;;
-'-4 neigh show to 10.109.0.1 dev wan')
+'-4 neigh show')
 	case "$CASE" in
 		reachable|reachable-offline) echo '10.109.0.1 dev wan lladdr c0:19:44:13:de:16 REACHABLE';;
 		stale) echo '10.109.0.1 dev wan lladdr c0:19:44:13:de:16 STALE';;

@@ -82,7 +82,7 @@ if [ "$cmd" = check ]; then   # быстрая проверка: шлюз, ин�
 		if [ "$gr" = fail ]; then
 			# Only fresh REACHABLE + MAC is affirmative evidence. STALE,
 			# DELAY, PROBE and absent entries are not proof of reachability.
-			neigh=$(ip -4 neigh show to "$gw" dev "$dev" 2>/dev/null | awk -v gw="$gw" -v dev="$dev" '
+			neigh=$(ip -4 neigh show 2>/dev/null | awk -v gw="$gw" -v dev="$dev" '
 				$1 == gw {
 					iface = ""; mac = ""; state = ""
 					for (i = 2; i <= NF; i++) {
