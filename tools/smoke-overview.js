@@ -47,6 +47,8 @@ const EXEC = (cmd, args) => {
 			return '';
 		}
 	}
+	if (n === 'nightfall-block' && args[0] === 'list') return JSON.stringify({ ok: true, devices: [] });
+	if (n === 'nightfall-block' && args[0] === 'log') return JSON.stringify({ ok: true, log: [] });
 	if (n === 'nightfall-history' && args[0] === 'traffic') {
 		const now = new Date();
 		const rows = [15, 34, 104, 185, 23, 0, 0].map((gb, i) => {
@@ -168,6 +170,32 @@ window.__mod = mod; mod.__init__();
 			await dialog.locator('.nf-dlg-x').click();
 			await dialog.waitFor({ state: 'detached' });
 		}
+		// Exercise the shared access card and both journal link states.
+		// Mount an independent instance to avoid the overview folding preference.
+		await p.evaluate(() => {
+			const card = window.__mod.blockCard();
+			const fixture = document.createElement('div');
+			fixture.id = 'journal-fixture';
+			fixture.appendChild(card.el);
+			document.body.appendChild(fixture);
+			card.start();
+		});
+		const journal = p.locator('#journal-fixture .nf-blk-log-toggle');
+		await journal.waitFor({ state: 'visible' });
+		for (const expanded of ['false', 'true']) {
+			if (await journal.getAttribute('aria-expanded') !== expanded) bad(vn + ': journal toggle state');
+			if (vn === 'desktop') await journal.hover();
+			await journal.focus();
+			const style = await journal.evaluate(el => {
+				const c = getComputedStyle(el);
+				return { background: c.backgroundColor, image: c.backgroundImage, shadow: c.boxShadow, outline: c.outlineStyle };
+			});
+			if (style.background !== 'rgba(0, 0, 0, 0)' || style.image !== 'none' || style.shadow !== 'none')
+				bad(vn + ': у ссылки журнала появился фон: ' + JSON.stringify(style));
+			await journal.click();
+			await p.waitForFunction(state => document.querySelector('#journal-fixture .nf-blk-log-toggle')?.getAttribute('aria-expanded') === state, expanded === 'false' ? 'true' : 'false');
+		}
+		await p.locator('#journal-fixture').evaluate(el => el.remove());
 		const unknownRouteStyle = await p.evaluate(() => {
 			const row = document.createElement('div'); row.className = 'nf-apps-other-row';
 			row.innerHTML = '<div class="nf-apps-other-label"><span class="nf-apps-other-domain">video-convert.pro</span><small class="nf-apps-other-route nf-apps-route-direct">Напрямую</small></div><b class="nf-apps-other-size">13,45 МБ</b><span class="nf-apps-other-share">10,2%</span>';
