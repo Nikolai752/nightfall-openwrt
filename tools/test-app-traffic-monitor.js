@@ -154,6 +154,7 @@ check(api.appTrafficCategory('Прочее · snapchat.com') === 'Социаль
 check(api.appTrafficCategory('Прочее · palmplaystore.com') === 'Магазины приложений', 'Palm app store has a dedicated category');
 check(api.appTrafficCategory('Прочее · revenuecat.com') === 'Платежи в приложениях', 'in-app billing stays distinct');
 check(api.appTrafficCategory('Прочее · rtcdn.ru') === 'Видео и развлечения', 'RuTube CDN is grouped with video');
+for (const name of ['Plati.Market','DigiSeller']) check(api.appTrafficCategory(name) === 'Магазины и маркетплейсы', 'store category: ' + name);
 check(api.appTrafficCategory('Прочее · apptracer.ru') === 'Реклама и аналитика', 'application telemetry is grouped with analytics');
 check(api.appTrafficDisplayName('Прочее · Нет DNS-имени') === 'IP без DNS-имени', 'missing DNS label is user friendly');
 check(api.appTrafficDisplayName('Прочее · Общий IP (CDN)') === 'Общий IP / CDN', 'shared CDN label is explicit');

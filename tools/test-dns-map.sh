@@ -68,10 +68,28 @@ Nov 18 19:11:22 dnsmasq[1]: query[A] club.x5club.ru from 127.0.0.1
 Nov 18 19:11:22 dnsmasq[1]: reply club.x5club.ru is 203.0.113.34
 Nov 18 19:11:23 dnsmasq[1]: query[A] media.x5media.ru from 127.0.0.1
 Nov 18 19:11:23 dnsmasq[1]: reply media.x5media.ru is 203.0.113.35
+dnsmasq[1]: 184119 127.0.0.1/52184 query[A] vkvideo.ru from 127.0.0.1
+dnsmasq[1]: 184120 127.0.0.1/52184 query[A] api.push.apple.com from 127.0.0.1
+dnsmasq[1]: 184119 127.0.0.1/52184 reply vkvideo.ru is <CNAME>
+dnsmasq[1]: 184120 127.0.0.1/52184 cached api.push.apple.com is <CNAME>
+dnsmasq[1]: 184119 127.0.0.1/52184 reply one.example.net is <CNAME>
+dnsmasq[1]: 184121 127.0.0.1/52184 reply plati.market is 203.0.113.72
+dnsmasq[1]: 184119 127.0.0.1/52184 reply two.example.net is 203.0.113.70
+dnsmasq[1]: 184120 127.0.0.1/52184 cached edge.example.net is 203.0.113.71
+dnsmasq[1]: 184122 127.0.0.1/52184 reply plati.ru is 203.0.113.72
+dnsmasq[1]: 184123 127.0.0.1/52184 reply digiseller2.mycdn.ink is 203.0.113.73
+dnsmasq[1]: 184124 127.0.0.1/52184 reply unrelated.mycdn.ink is 203.0.113.74
 LOG
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/map" "$NOW" < "$TMP/dns.log"
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
 lacks() { grep -Fq "$1" "$TMP/map" && { echo "FAIL: unexpected $1" >&2; exit 1; } || :; }
+has "203.0.113.70|VK Видео|$NOW|vkvideo.ru"
+lacks "203.0.113.70|Apple|"
+has "203.0.113.71|Apple|$NOW|api.push.apple.com"
+has "203.0.113.72|Plati.Market|$NOW|plati.market"
+has "203.0.113.72|Plati.Market|$NOW|plati.ru"
+has "203.0.113.73|DigiSeller|$NOW|digiseller2.mycdn.ink"
+has "203.0.113.74|Прочее · mycdn.ink|$NOW|unrelated.mycdn.ink"
 has "192.0.2.2|YouTube|$((NOW-60))|www.youtube.com"
 has "192.0.2.3|Одноклассники|$((NOW-60))|cdn.okcdn.ru"
 has "192.0.2.4|Прочее · rtbcdn.ru|$((NOW-60))|cdn.rtbcdn.ru"

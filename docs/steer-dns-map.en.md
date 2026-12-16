@@ -34,6 +34,8 @@ Optional fields 6 and 7 in `apps.day` store additional and IP-matched bytes resp
 
 ## Attribution diagnostics
 
+Nightfall separates concurrent CNAME chains in numbered dnsmasq logs. Today shows IPv4 UDP bindings for 127.0.0.1#port entries in the first dnsmasq instance. This checks local sockets without testing resolution or changing settings. Added Plati.Market and digiseller2.mycdn.ink.
+
 In full mode with app accounting enabled, select Today and a device. Per-client totals include each source, older connections without a recorded source and Other. The final column counts bytes where unambiguous sources name different apps. These bytes are already included. RAM retains up to 128 client addresses and the 512 largest Other combinations across the network. Evicted records may restart at zero. Collection starts at installation and resets at midnight, reboot, clearing or disabling accounting.
 
 ~~~text

@@ -34,9 +34,12 @@ fs.writeFileSync(path.join(dir, 'apps.hist'), [
 const conf = path.join(dir, 'monitor.conf');
 fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');
 
+const udp = path.join(dir,'udp');
+fs.writeFileSync(udp,'1: 0100007F:13BD 00000000:0000 07\n2: 0101A8C0:13BE 00000000:0000 07\n');
+fs.writeFileSync(path.join(bin,'uci'), "#!/bin/sh\necho '127.0.0.1#5054 /example.org/ 127.0.0.1#5053 127.0.0.1#5053 127.0.0.1#99999'\n", {mode:0o755});
 const runHistoryApps = arch => JSON.parse(execFileSync('sh', [history, 'apps'], {
   encoding: 'utf8',
-  env: { ...process.env, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
+  env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, NF_UDP_TABLE: udp, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
 }));
 
 try {
@@ -50,6 +53,7 @@ try {
   const result = runHistoryApps('x86_64');
   assert.deepStrictEqual(result.sources, [['192.168.1.214',4200000000,1,2,3,0,50,10]]);
   assert.deepStrictEqual(result.otherFlows, [['192.168.1.214','2001:db8::1','udp','443','Direct','nodns',50]]);
+  assert.deepStrictEqual(result.localDns.sort(), [[5053,true],[5054,false]]);
   assert.strictEqual(result.steerActive, true);
   assert.deepStrictEqual(result.day.pop().slice(5), [4000000000,4100000000]);
   assert.deepStrictEqual(result.hist.pop().slice(6), [3900000000,4050000000]);
@@ -59,7 +63,7 @@ try {
   assert.strictEqual(result.lite, 0, 'Lite state must be present in apps JSON');
   fs.writeFileSync(conf, 'APPS=1\nLITE=1\n');
   const liteResult = runHistoryApps('aarch64');
-  assert(!liteResult.sources && !liteResult.otherFlows);
+  assert(!liteResult.localDns && !liteResult.sources && !liteResult.otherFlows);
   assert.strictEqual(liteResult.steerActive, undefined);
   assert.strictEqual(liteResult.lite, 1, 'Lite state must reflect the configured value');
   fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');

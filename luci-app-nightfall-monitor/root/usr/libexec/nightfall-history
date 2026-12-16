@@ -182,6 +182,26 @@ apps)
 			}' "$DIR/apps.other"
 		printf ']'
 	fi
+	# Read-only IPv4 loopback socket check. A bound port does not prove DNS health.
+	udp_table=${NF_UDP_TABLE:-/proc/net/udp}
+	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$udp_table" ]; then
+		servers=$(uci -q get 'dhcp.@dnsmasq[0].server' 2>/dev/null) || servers=
+		case "$servers" in *127.0.0.1'#'*)
+			printf ',"localDns":['
+			awk -v servers="$servers" '
+				BEGIN {
+					n=split(servers,s," ")
+					for(i=1;i<=n;i++) if(s[i] ~ /^127\.0\.0\.1#[0-9]+$/) {
+						split(s[i],a,"#"); p=a[2]+0
+						if(p>0 && p<=65535) ports[sprintf("%04X",p)]=p
+					}
+				}
+				$2 ~ /^(0100007F|7F000001|00000000):/ && $4=="07" { bound[substr($2,10)]=1 }
+				END { for(hex in ports) printf "%s[%d,%s]", (count++ ? "," : ""), ports[hex], (hex in bound ? "true" : "false") }
+			' "$udp_table" 2>/dev/null
+			printf ']'
+		;; esac
+	fi
 	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$DIR/steer-dns.status" ]; then
 		if grep -Eq '^state=(ready|empty) ' "$DIR/steer-dns.status"; then printf ',"steerActive":true'; fi
 	fi

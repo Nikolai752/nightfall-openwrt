@@ -262,13 +262,19 @@ function appsCard() {
 				}
 			});
 		}
-		if (period === 'day' && (data.sources || []).length) {
+		const localDns = data.localDns || [];
+		const missing = localDns.filter(row => !row[1]).map(row => row[0]);
+		if (period === 'day' && ((data.sources || []).length || localDns.length)) {
 			const { totals, flows } = appDiagnostics(data, dev);
 			const labels = [ 'DNS Observer', 'dnsmasq', 'Steer', tr('IP-правила'), tr('Источник неизвестен'), tr('Прочее'), tr('Расхождения источников') ];
 			const reasons = { nodns: tr('IP без DNS-имени'), cdn: tr('Общий IP / CDN'), multi: tr('Несколько доменов'), domain: tr('Вне каталога') };
 			const panel = [ E('button', { type: 'button', class: 'nf-apps-more', 'aria-expanded': String(showDiag),
 				click: () => { showDiag = !showDiag; render(); } }, (showDiag ? '▾ ' : '▸ ') + tr('Диагностика распознавания')) ];
+			if (missing.length) panel.push(E('div', { class: 'nf-diag-flow' }, tr('dnsmasq: нет локального UDP-сокета на порту ') + missing.join(', ')));
 			if (showDiag) {
+				for (const [port, bound] of localDns) panel.push(E('div', { class: 'nf-steer-share' }, [
+					E('span', {}, 'dnsmasq → 127.0.0.1:' + port), E('b', {}, bound ? tr('UDP-порт занят') : tr('UDP-порт свободен'))
+				]));
 				panel.push(E('p', { class: 'nf-apps-other-note' }, tr('Сегодня с начала сбора в памяти. Расхождения уже входят в итог. Показаны крупнейшие назначения «Прочего».')));
 				totals.forEach((value, i) => {
 					if (i === 4 && !value) return;
@@ -285,7 +291,7 @@ function appsCard() {
 				if (flows.length > 6) panel.push(E('button', { type: 'button', class: 'nf-apps-more', 'aria-expanded': String(showFlows),
 					click: () => { showFlows = !showFlows; render(); } }, showFlows ? tr('Свернуть список') : tr('Показать все (') + flows.length + ')'));
 			}
-			if (flows.length || totals.some(Boolean)) content.push(E('section', { class: 'nf-apps-other-panel' }, panel));
+			if (localDns.length || flows.length || totals.some(Boolean)) content.push(E('section', { class: 'nf-apps-other-panel' }, panel));
 		}
 		body.replaceChildren(E('div', { class: 'nf-apps-bar' }, [ seg, sel ]), ...content,
 			E('div', { class: 'nf-apps-f' }, [

@@ -108,12 +108,26 @@ BEGIN {
   k=0
   for(i=1;i<=NF;i++) if ($i ~ /^query\[/ || $i=="reply" || $i=="cached") { k=i; break }
   if(!k) next
-  if($k ~ /^query\[/) { cur=$(k+1); chain=0; next }
+  # log-queries=extra: concurrent queries can share a client and source port.
+  # Only keep active alias roots, bounded even when the log contains no final reply.
+  tagged=(k>=3 && $(k-2) ~ /^[0-9]+$/ && $(k-1) ~ /^[a-fA-F0-9:.]+\/[0-9]+$/)
+  if(tagged) {
+    id=$(k-2) SUBSEP $(k-1)
+    slot=($(k-2)+0)%1024
+    if($k ~ /^query\[/) { delete owner[slot]; delete root[slot]; next }
+  } else if($k ~ /^query\[/) { cur=tolower($(k+1)); chain=0; next }
   name=$(k+1); v=$(k+3)
   if($(k+2)!="is") next
-  if(v=="<CNAME>") { chain=1; next }
+  if(v=="<CNAME>") {
+    if(tagged) {
+      if(owner[slot]!=id) { owner[slot]=id; root[slot]=name }
+    } else if(tolower(name)==cur) chain=1
+    next
+  }
   if(v !~ /^[0-9a-fA-F.:]+$/) next
-  host=tolower(chain ? cur : name); sub(/\.$/,"",host)
+  if(tagged) host=(owner[slot]==id ? root[slot] : name)
+  else host=(chain && cur!="" ? cur : name)
+  host=tolower(host); sub(/\.$/,"",host)
   app=cls(host)
   if(app=="") { fallback=sld(host); if(fallback!="" && fallback ~ /\./) app="Прочее · " fallback }
   if(app!="") put(tolower(v),app,now,host)
