@@ -1,6 +1,6 @@
 # Nightfall для OpenWrt
 
-**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md) | [FAQ: частые проблемы](FAQ.md) | [Документация](docs/README.md)
+**Русский** | [English](README.en.md) | [简体中文](README.zh-CN.md)
 
 <p align="center">
   <img src="docs/media/nightfall-banner-light.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
@@ -8,7 +8,7 @@
 
 <p align="center"><strong>Современная тема LuCI и центр мониторинга домашнего роутера</strong></p>
 
-[**Скачать стабильную версию**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**Установка**](#установка) · [**Документация**](docs/README.md) · [**Что нового**](CHANGELOG.md) · [**Сообщить об ошибке**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
+Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
 
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Скачать Nightfall" src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
@@ -16,7 +16,7 @@
   <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Поддержать автора — CloudTips" src="https://img.shields.io/badge/%D0%9F%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C%20%D0%B0%D0%B2%D1%82%D0%BE%D1%80%D0%B0-b45309?style=for-the-badge"></a>
 </p>
 
-<p align="center">Nightfall — бесплатный проект с открытым исходным кодом. Если он вам полезен, можно поддержать мою работу через CloudTips или поставить звезду на GitHub.<br><a href="#поддержать-проект">Поддержать проект</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Поставить звезду</a></p>
+<p align="center">Nightfall — бесплатный проект с открытым исходным кодом. Если он вам полезен, можно поддержать мою работу через CloudTips или поставить звезду на GitHub.</p>
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -26,7 +26,7 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-Тема для LuCI в стиле Windows 11 и Liquid Glass плюс страница **«Монитор ресурсов»** с историей, графиками, учётом трафика по устройствам и приложениям, уведомлениями в Telegram и обновлением в один клик. Интерфейс темы и монитора доступен на русском и упрощённом китайском (`zh_Hans`); стандартные страницы LuCI используют установленные переводы LuCI. Целевая платформа — **OpenWrt 25.12**; установщик сам проверяет и при необходимости устанавливает `coreutils-base64` для резервного копирования (`curl` нужен только для обновления и Telegram).
+**Навигация:** [Возможности](#возможности) · [Установка](#установка) · [Обновление](#обновление) · [Настройка](#настройка) · [Документация](docs/README.md) · [FAQ](FAQ.md) · [Что нового](CHANGELOG.md) · [Совместимость](#требования-и-совместимость) · [Сообщить об ошибке](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
 
 ## Nightfall за минуту
 
@@ -39,11 +39,9 @@
 | **📱 Мобильный интерфейс** | Адаптивные страницы, быстрые действия и настройки. |
 | **🛠 Диагностика** | Проверки сети, журнал событий, управление доступом. |
 
-Целевая платформа — OpenWrt 25.12 с LuCI. Доступны режим Lite и сохранение истории на внешнем накопителе. Интерфейс — русский и упрощённый китайский; английская локализация интерфейса пока неполная.
+Доступны режим Lite и сохранение истории на внешнем накопителе. Английская локализация интерфейса пока неполная.
 
 [Совместимость и отчёты тестировщиков](docs/compatibility/README.md) · [Медиаматериалы и скриншоты](docs/media/README.md) · [Как помочь проекту](CONTRIBUTING.md)
-
-**Быстрая навигация:** [Возможности](#возможности) · [Установка](#установка) · [Обновление](#обновление) · [Настройка](#настройка) · [Совместимость](#требования-и-совместимость) · [FAQ](FAQ.md)
 
 ## Скриншоты
 
