@@ -1,6 +1,6 @@
 # Nightfall for OpenWrt
 
-[Русский](README.md) | **English** | [简体中文](README.zh-CN.md) | [FAQ](FAQ.en.md) | [Documentation](docs/README.md)
+[Русский](README.md) | **English** | [简体中文](README.zh-CN.md)
 
 <p align="center">
   <img src="docs/media/nightfall-banner-light.svg" alt="Nightfall for OpenWrt — Your router. Reimagined." width="100%">
@@ -8,7 +8,7 @@
 
 <p align="center"><strong>A modern LuCI theme and a monitoring hub for your home router</strong></p>
 
-[**Download stable release**](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) · [**Installation**](#installation) · [**Documentation**](docs/README.md) · [**Changelog**](CHANGELOG.md) · [**Report an issue**](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
+A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="Download Nightfall" src="https://img.shields.io/badge/Download%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
@@ -16,7 +16,7 @@
   <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Support the author — CloudTips" src="https://img.shields.io/badge/Support%20the%20author-b45309?style=for-the-badge"></a>
 </p>
 
-<p align="center">Nightfall is free and open source. If you find it useful, you can support my work through CloudTips or leave a star on GitHub.<br><a href="#support-the-project">Support the project</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Star on GitHub</a></p>
+<p align="center">Nightfall is free and open source. If you find it useful, you can support my work through CloudTips or leave a star on GitHub.</p>
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
 [![Downloads](https://img.shields.io/github/downloads/Nikolai752/nightfall-openwrt/total?style=flat-square&label=downloads)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -26,7 +26,7 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
+**Navigation:** [Features](#features) · [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration) · [Documentation](docs/README.md) · [FAQ](FAQ.en.md) · [Changelog](CHANGELOG.md) · [Compatibility](#requirements-and-compatibility) · [Report an issue](https://github.com/Nikolai752/nightfall-openwrt/issues/new/choose)
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
@@ -41,11 +41,9 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 | **📱 Mobile experience** | Responsive pages, quick actions and settings. |
 | **🛠 Diagnostics** | Network checks, event log and internet access controls. |
 
-Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage are available. The UI supports Russian and Simplified Chinese; English UI localization is not yet complete.
+Lite mode and external history storage are available.
 
 [Device compatibility and test reports](docs/compatibility/README.md) · [Media kit and screenshots](docs/media/README.md) · [Contributing](CONTRIBUTING.md)
-
-**Quick navigation:** [Features](#features) · [Installation](#installation) · [Updating](#updating) · [Configuration](#configuration) · [Compatibility](#requirements-and-compatibility) · [FAQ](FAQ.en.md)
 
 ## Screenshots
 
