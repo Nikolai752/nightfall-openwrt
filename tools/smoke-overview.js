@@ -35,6 +35,10 @@ const EXEC = (cmd, args) => {
 			const pwmPath = path.join(FAN_HW, 'pwm1');
 			const pwmExists = fs.existsSync(pwmPath);
 			const pwmValue = pwmExists ? +fs.readFileSync(pwmPath, 'utf8').trim() : null;
+			// Deterministic capacities for the actual storage dialog.
+			data.flash = [ 128 * 1024, 37 * 1024 ];
+			data.tmp = [ 120 * 1024, 512 ];
+			data.mem = Object.assign({}, data.mem, { total: 256 * 1024, avail: 164 * 1024 });
 			data.fans = pwmExists ? [ { name: 'pwmfan', channel: 1, pwm: pwmValue, max: 255, percent: Math.floor(pwmValue * 100 / 255), rpm: 1200 } ] : [];
 			console.log('[overview fixture] pwmExists=' + pwmExists + ' pwm=' + pwmValue + ' fans=' + JSON.stringify(data.fans));
 			return JSON.stringify(data);
@@ -42,6 +46,15 @@ const EXEC = (cmd, args) => {
 			statsExecError = (e && e.message ? e.message : String(e)) + (e && e.stdout ? '\\nstdout: ' + e.stdout.toString().slice(0, 500) : '') + (e && e.stderr ? '\\nstderr: ' + e.stderr.toString().slice(0, 500) : '');
 			return '';
 		}
+	}
+	if (n === 'nightfall-history' && args[0] === 'traffic') {
+		const now = new Date();
+		const rows = [15, 34, 104, 185, 23, 0, 0].map((gb, i) => {
+			const d = new Date(now.getTime() - i * 86400000);
+			const key = String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+			return [ key, gb * 1024 ** 3, gb ? 256 * 1024 ** 2 : 0 ];
+		});
+		return JSON.stringify({ rows });
 	}
 	if (n === 'nightfall-history' && args[0] === 'apps') return JSON.stringify(appFixture);
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
@@ -127,6 +140,34 @@ window.__mod = mod; mod.__init__();
 					const t0 = await p.evaluate(() => document.body.textContent);
 		if (!/Всё в порядке|Есть замечания|Требует внимания/.test(t0)) bad(vn + ': нет строки-вывода');
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
+		// Real overview dialogs, not a duplicate HTML mock. Mixed-length and zero totals.
+		for (const [tile, dialogClass, count] of [['day', 'nf-dlg-day', 14], ['stor', 'nf-dlg-storage', 3]]) {
+			await p.locator('.nf-tile[data-tile="' + tile + '"]').click();
+			const dialog = p.locator('.' + dialogClass);
+			const tracks = dialog.locator('.nf-info-bar');
+			await tracks.first().waitFor({ state: 'visible' });
+			await p.waitForTimeout(300);
+			if (await tracks.count() !== count) bad(vn + ': ' + tile + ': неверное количество полос');
+			const geom = await dialog.evaluate(el => {
+				const rect = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width }; };
+				const rows = [...el.querySelectorAll('.nf-info-row')].filter(row => row.querySelector('b')).map(row => {
+					const bar = row.querySelector('.nf-info-bar');
+					return { row: rect(row), label: rect(row.querySelector('span:first-child')), value: rect(row.querySelector('b')), bar: bar ? rect(bar) : null, overflow: row.scrollWidth > row.clientWidth + 1 };
+				});
+				return { rows, dialog: rect(el) };
+			});
+			const bars = geom.rows.filter(r => r.bar), first = bars[0];
+			if (!first || first.bar.w < 20) bad(vn + ': ' + tile + ': полоса отсутствует или слишком узкая');
+			if (first && bars.some(r => Math.abs(r.bar.l - first.bar.l) > 1 || Math.abs(r.bar.r - first.bar.r) > 1))
+				bad(vn + ': ' + tile + ': полосы не выровнены');
+			if (geom.rows.length && geom.rows.some(r => r.overflow || Math.abs(r.value.r - geom.rows[0].value.r) > 1 || r.value.r > r.row.r + 1 || r.label.l < r.row.l - 1))
+				bad(vn + ': ' + tile + ': значения не выровнены или выходят за строку');
+			if (bars.some(r => vn === 'mobile' ? r.bar.t < Math.max(r.label.b, r.value.b) - 1 : r.bar.l < r.label.r - 1 || r.bar.r > r.value.l + 1))
+				bad(vn + ': ' + tile + ': полоса перекрывает текст');
+			await p.screenshot({ path: path.join(OUT, 'overview-' + tile + '-' + vn + '.png') });
+			await dialog.locator('.nf-dlg-x').click();
+			await dialog.waitFor({ state: 'detached' });
+		}
 		const unknownRouteStyle = await p.evaluate(() => {
 			const row = document.createElement('div'); row.className = 'nf-apps-other-row';
 			row.innerHTML = '<div class="nf-apps-other-label"><span class="nf-apps-other-domain">video-convert.pro</span><small class="nf-apps-other-route nf-apps-route-direct">Напрямую</small></div><b class="nf-apps-other-size">13,45 МБ</b><span class="nf-apps-other-share">10,2%</span>';
