@@ -117,21 +117,6 @@
 		]));
 
 		const tgMasterField = cfgField('TG');
-		const tgHero = E('div', { class: 'nfm-tg-hero' }, [
-			E('div', { class: 'nfm-tg-brand' }, [
-				E('div', { class: 'nfm-tg-logo', 'aria-hidden': 'true' }, tgPageIcon('send')),
-				E('div', {}, [
-					E('h2', {}, _('Telegram-бот')),
-					E('div', { class: 'nfm-sub' }, _('Управление роутером и получение уведомлений через Telegram'))
-				])
-			]),
-			tgHeroRoute,
-			tgHeroBot,
-			E('div', { class: 'nfm-tg-master' }, [
-				E('span', {}, _('Бот и уведомления')),
-				tgMasterField
-			])
-		]);
 		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
 		const tgIntegrationStatus = E('span', { class: 'nfm-tg-integration-status is-pending' }, _('Проверяется'));
 		const tgIntegrationRingCount = E('b', {}, '—');
