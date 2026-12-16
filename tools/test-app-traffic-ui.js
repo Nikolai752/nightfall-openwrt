@@ -104,4 +104,8 @@ check(sumApps(steerSample, 7, 'a').matchBytes === 860, 'IP overlap by device and
 check(sumApps(steerSample, 1, '').steerBytes === 200, 'Steer excludes ambiguous and legacy rows');
 check(sumApps(steerSample, 7, 'a').steerBytes === 550, 'Steer respects device and period filters');
 check(sumApps(steerSample, 1, 'a').routes.VPN === 300, 'Steer is a subset, never additional traffic');
+check(source.includes("detailsButton(tr('Не распознано')") && source.includes("tr('Диагностика распознавания'), hint"), 'both lists open from the application card');
+check(source.includes("class: 'nf-dlg-bg nf-apps-overlay'") && source.includes("'aria-haspopup': 'dialog'"), 'Overview dialog surface and trigger');
+check(!source.includes('showFlows ? flows') && !source.includes('showOther ? top'), 'no inline expansion or truncation');
+check(source.includes('idle(el) || busy || EDITING || detailsOpen'), 'polling leaves an open dialog and its trigger intact');
 console.log('Application traffic UI tests: all passed.');

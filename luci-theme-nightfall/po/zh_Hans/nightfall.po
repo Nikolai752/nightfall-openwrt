@@ -3551,3 +3551,6 @@ msgstr "UDP 端口已绑定"
 
 msgid "UDP-порт свободен"
 msgstr "UDP 端口未绑定"
+
+msgid "Поиск по списку…"
+msgstr "搜索列表…"

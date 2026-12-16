@@ -71,10 +71,70 @@ function sumApps(data, days, ip) {
 }
 
 function appsCard() {
+	// Keep the snapshot and the trigger stable during the 15-second overview poll.
+	let detailsOpen = false;
+	function detailsButton(title, hint, amount, icon, context, build) {
+		const trigger = E('button', { type: 'button', class: 'nf-apps-other-panel nf-apps-other-head nf-apps-open',
+			'aria-haspopup': 'dialog', click: open }, [
+			E('span', { class: 'nf-apps-other-heading' }, [ E('b', {}, title), E('span', {}, hint) ]),
+			amount ? E('strong', {}, amount) : null,
+			E('span', { class: 'nf-apps-chevron', 'aria-hidden': 'true' }, '›')
+		]);
+		function open() {
+			if (detailsOpen || document.querySelector('.nf-dlg-bg')) return;
+			const bg = E('div', { class: 'nf-dlg-bg nf-apps-overlay' });
+			const closeBtn = E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×');
+			const scroll = E('div', { class: 'nf-apps-scroll', tabindex: '0', role: 'region', 'aria-label': title }, build());
+			const rows = Array.from(scroll.querySelectorAll('.nf-apps-other-row, .nf-diag-flow'));
+			const count = E('span', { 'aria-live': 'polite' }, String(rows.length));
+			const search = E('input', { type: 'search', placeholder: tr('Поиск по списку…'), 'aria-label': tr('Поиск по списку…') });
+			search.addEventListener('input', () => {
+				const query = search.value.trim().toLowerCase();
+				let found = 0;
+				for (const row of rows) {
+					row.hidden = !row.textContent.toLowerCase().includes(query);
+					if (!row.hidden) found++;
+				}
+				count.textContent = found + ' / ' + rows.length;
+				scroll.scrollTop = 0;
+			});
+			const dlg = E('div', { class: 'nf-dlg nf-apps-dialog' + (rows.length > 10 ? ' nf-apps-long' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, [
+				E('div', { class: 'nf-dlg-h' }, [
+					E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': icon }), title ]), closeBtn
+				]),
+				E('div', { class: 'nf-apps-context' }, [ E('span', {}, context), amount ? E('b', {}, amount) : null ]),
+				rows.length ? E('div', { class: 'nf-apps-find' }, [ search, count ]) : null, scroll
+			]);
+			let closing = false;
+			function close() {
+				if (closing) return;
+				closing = true;
+				bg.classList.remove('on');
+				window.setTimeout(() => {
+					bg.remove();
+					detailsOpen = false;
+					if (trigger.isConnected) trigger.focus({ preventScroll: true });
+				}, 200);
+			}
+			bg.addEventListener('keydown', ev => {
+				if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+				if (ev.key !== 'Tab') return;
+				if (ev.shiftKey && ev.target === closeBtn) { ev.preventDefault(); scroll.focus(); }
+				else if (!ev.shiftKey && ev.target === scroll) { ev.preventDefault(); closeBtn.focus(); }
+			});
+			bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
+			bg.appendChild(dlg);
+			detailsOpen = true;
+			document.body.appendChild(bg);
+			window.requestAnimationFrame(() => { if (!closing) bg.classList.add('on'); });
+			closeBtn.focus({ preventScroll: true });
+		}
+		return trigger;
+	}
 	const health = E('div', { class: 'nf-app-health', 'aria-live': 'polite' });
 	const body = E('div', { class: 'nf-apps-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
 	const el = xcard('nf-apps', tr('Трафик по приложениям'), E('div', {}, [ health, body ]));
-	let names = null, data = null, serviceInfo = null, period = 'day', dev = '', busy = false, showOther = false, showDiag = false, showFlows = false;
+	let names = null, data = null, serviceInfo = null, period = 'day', dev = '', busy = false;
 
 	function commandInstance(instances, command) {
 		return Object.values(instances || {}).find(instance =>
@@ -133,7 +193,7 @@ function appsCard() {
 	}
 
 	function render() {
-		if (EDITING || busy) return;
+		if (EDITING || busy || detailsOpen) return;
 		if (!data || typeof data.enabled === 'undefined') {
 			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет данных')), E('span', {}, tr('Сборщик статистики не запущен или не обновлён до версии с учётом приложений.')) ]));
 			return;
@@ -172,6 +232,7 @@ function appsCard() {
 		const rows = Object.values(byApp).filter(r => r.t > 0).sort((x, y) => (x.a === 'Прочее') - (y.a === 'Прочее') || y.t - x.t);
 		const sum = rows.reduce((n, r) => n + r.t, 0);
 		const list = rows.filter(r => r.a !== 'Прочее').slice(0, 8).concat(rows.filter(r => r.a === 'Прочее').slice(0, 1));
+		const context = tr(p[1]) + ' · ' + (dev ? (label(dev) === dev ? dev : label(dev) + ' · ' + dev) : tr('Все устройства'));
 		const content = [];
 		if (sum > 0) {
 			const routeCards = [ [ 'VPN', routes.VPN, 'vpn' ], [ tr('Напрямую'), routes.Direct, 'direct' ], [ tr('Не определено'), routes.Unknown, 'unknown' ] ];
@@ -238,25 +299,17 @@ function appsCard() {
 					}).filter(x => x.t > 0).sort((x, y) => y.t - x.t);
 					if (top.length) {
 						const otherTotal = top.reduce((n, x) => n + x.t, 0);
-						const shown = showOther ? top : top.slice(0, 6);
-						content.push(E('section', { class: 'nf-apps-other-panel', 'aria-label': tr('Состав нераспознанного трафика') }, [
-							E('div', { class: 'nf-apps-other-head' }, [
-								E('div', { class: 'nf-apps-other-heading' }, [
-									E('b', {}, tr('Не распознано')),
-									E('span', {}, top.length + tr(' сочетаний домена и маршрута'))
-								]),
-								E('strong', {}, fmtBytes(otherTotal))
-							]),
+						content.push(detailsButton(tr('Не распознано'), top.length + tr(' сочетаний домена и маршрута'),
+							fmtBytes(otherTotal), 'net', context, () => [
 							E('p', { class: 'nf-apps-other-note' }, tr('IP без DNS-имени может означать прямое подключение, DoH/DoT, внешний DNS или истёкшую запись. Общие CDN и конфликтующие домены остаются здесь, пока приложение нельзя определить надёжно.')),
-							E('div', { class: 'nf-apps-other-list' }, shown.map(x => E('div', { class: 'nf-apps-other-row' }, [
+							E('div', { class: 'nf-apps-other-list' }, top.map(x => E('div', { class: 'nf-apps-other-row' }, [
 								E('div', { class: 'nf-apps-other-label' }, [
 									E('span', { class: 'nf-apps-other-domain', title: x.reason || x.domain }, x.domain),
 									E('small', { class: 'nf-apps-other-route nf-apps-route-' + x.route.toLowerCase() }, x.route === 'VPN' ? 'VPN' : x.route === 'Direct' ? tr('Напрямую') : tr('Неизв.'))
 								]),
 								E('b', { class: 'nf-apps-other-size' }, fmtBytes(x.t)),
 								E('span', { class: 'nf-apps-other-share' }, nf1.format(x.t / otherTotal * 100) + '%')
-							]))),
-							top.length > 6 ? E('button', { type: 'button', class: 'nf-apps-more', 'aria-expanded': String(showOther), click: () => { showOther = !showOther; render(); } }, showOther ? tr('Свернуть список') : tr('Показать все (') + top.length + ')') : null
+							])))
 						]));
 					}
 				}
@@ -268,10 +321,11 @@ function appsCard() {
 			const { totals, flows } = appDiagnostics(data, dev);
 			const labels = [ 'DNS Observer', 'dnsmasq', 'Steer', tr('IP-правила'), tr('Источник неизвестен'), tr('Прочее'), tr('Расхождения источников') ];
 			const reasons = { nodns: tr('IP без DNS-имени'), cdn: tr('Общий IP / CDN'), multi: tr('Несколько доменов'), domain: tr('Вне каталога') };
-			const panel = [ E('button', { type: 'button', class: 'nf-apps-more', 'aria-expanded': String(showDiag),
-				click: () => { showDiag = !showDiag; render(); } }, (showDiag ? '▾ ' : '▸ ') + tr('Диагностика распознавания')) ];
-			if (missing.length) panel.push(E('div', { class: 'nf-diag-flow' }, tr('dnsmasq: нет локального UDP-сокета на порту ') + missing.join(', ')));
-			if (showDiag) {
+			const hint = missing.length ? tr('dnsmasq: нет локального UDP-сокета на порту ') + missing.join(', ') :
+				tr('Расхождения источников') + ' · ' + fmtBytes(totals[6]);
+			if (localDns.length || flows.length || totals.some(Boolean)) content.push(detailsButton(
+				tr('Диагностика распознавания'), hint, '', 'system', context, () => {
+				const panel = [];
 				for (const [port, bound] of localDns) panel.push(E('div', { class: 'nf-steer-share' }, [
 					E('span', {}, 'dnsmasq → 127.0.0.1:' + port), E('b', {}, bound ? tr('UDP-порт занят') : tr('UDP-порт свободен'))
 				]));
@@ -280,7 +334,7 @@ function appsCard() {
 					if (i === 4 && !value) return;
 					panel.push(E('div', { class: 'nf-steer-share' }, [ E('span', {}, labels[i]), E('b', {}, fmtBytes(value)) ]));
 				});
-				for (const [client, dst, proto, port, route, reason, bytes] of (showFlows ? flows : flows.slice(0, 6))) {
+				for (const [client, dst, proto, port, route, reason, bytes] of flows) {
 					const endpoint = (dst.includes(':') ? '[' + dst + ']' : dst) + (port === '-' ? '' : ':' + port);
 					const path = route === 'Direct' ? tr('Напрямую') : route === 'VPN' ? route : tr('Неизв.');
 					panel.push(E('div', { class: 'nf-diag-flow' }, [
@@ -288,10 +342,8 @@ function appsCard() {
 						E('small', {}, client + ' · ' + path + ' · ' + reasons[reason])
 					]));
 				}
-				if (flows.length > 6) panel.push(E('button', { type: 'button', class: 'nf-apps-more', 'aria-expanded': String(showFlows),
-					click: () => { showFlows = !showFlows; render(); } }, showFlows ? tr('Свернуть список') : tr('Показать все (') + flows.length + ')'));
-			}
-			if (localDns.length || flows.length || totals.some(Boolean)) content.push(E('section', { class: 'nf-apps-other-panel' }, panel));
+				return panel;
+			}));
 		}
 		body.replaceChildren(E('div', { class: 'nf-apps-bar' }, [ seg, sel ]), ...content,
 			E('div', { class: 'nf-apps-f' }, [
@@ -301,7 +353,7 @@ function appsCard() {
 	}
 
 	function load() {
-		if (idle(el) || busy || EDITING) return;
+		if (idle(el) || busy || EDITING || detailsOpen) return;
 		Promise.all([
 			fs.exec_direct(HIST, [ 'apps' ], 'json').catch(() => null),
 			names ? null : L.resolveDefault(callHints(), {}),

@@ -677,3 +677,38 @@ body.nf-blank .modal.login > .spinning::before {
 }
 
 
+
+/* Application drill-downs reuse the Overview dialog surface and backdrop. */
+button.nf-apps-open {
+	display:flex; width:100%; min-height:46px; box-sizing:border-box; text-align:left;
+	color:var(--nf-text); font:inherit; cursor:pointer; box-shadow:none; white-space:normal;
+}
+.nf-apps-open .nf-apps-other-heading { flex:1; overflow-wrap:anywhere; }
+.nf-apps-open:hover { background:var(--nf-hover); }
+.nf-apps-open:focus-visible, .nf-apps-scroll:focus-visible { outline:2px solid var(--nf-accent); outline-offset:1px; }
+.nf-apps-chevron { flex:none; color:var(--nf-accent); font-size:22px; line-height:1; }
+html:has(.nf-apps-overlay), body:has(.nf-apps-overlay) { overflow:hidden; }
+.nf-apps-overlay { overscroll-behavior:contain; box-sizing:border-box; }
+.nf-apps-overlay .nf-apps-dialog {
+	display:flex; flex-direction:column; box-sizing:border-box; min-width:0;
+	max-height:min(82vh,850px); max-height:min(86dvh,850px); overflow:hidden;
+}
+.nf-apps-dialog.nf-apps-long { height:min(78vh,730px); height:min(78dvh,730px); }
+.nf-apps-dialog .nf-dlg-h { position:static; flex:none; margin:0 0 8px; padding:0; background:none; }
+.nf-apps-dialog .nf-dlg-h h4 { flex:1; min-width:0; overflow-wrap:anywhere; }
+.nf-apps-context, .nf-apps-find { display:flex; flex:none; align-items:center; gap:10px; margin-bottom:10px; color:var(--nf-text-dim); font-size:calc(12px * var(--nf-fsz,1)); }
+.nf-apps-context span { flex:1; overflow-wrap:anywhere; }
+.nf-apps-context b { color:var(--nf-text); white-space:nowrap; }
+.nf-apps-find input[type=search] { flex:1; min-width:0; width:100%; padding:7px 10px; border:1px solid var(--nf-stroke); border-radius:9px; background:var(--nf-hover); color:var(--nf-text); font:inherit; }
+.nf-apps-find span { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.nf-apps-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; padding:1px 5px 4px 1px; }
+.nf-apps-scroll [hidden] { display:none !important; }
+.nf-apps-scroll .nf-apps-other-domain { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+.nf-apps-scroll .nf-apps-other-label { flex-wrap:wrap; }
+.nf-apps-scroll .nf-apps-other-domain, .nf-apps-scroll .nf-apps-other-size { font-size:calc(13px * var(--nf-fsz,1)); }
+.nf-apps-scroll .nf-apps-other-share, .nf-apps-scroll .nf-apps-other-route { font-size:calc(11px * var(--nf-fsz,1)); }
+@media (max-width:600px) {
+	.nf-apps-find input[type=search] { font-size:16px; }
+	.nf-apps-dialog .nf-dlg-h h4 { font-size:calc(16px * var(--nf-fsz,1)); }
+	.nf-apps-open .nf-apps-other-heading { flex-direction:column; }
+}
