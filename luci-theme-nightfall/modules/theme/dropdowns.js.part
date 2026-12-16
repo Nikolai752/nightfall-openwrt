@@ -74,12 +74,12 @@
 		/* LuCI changes [open] before adding the dropdown class and may scroll
 		 * the anchor into view over subsequent frames on touch devices. */
 		new MutationObserver(function (records) {
-			if (records.some(function (r) {
-				return r.target.matches('.cbi-dropdown');
+			if ((active && !active.isConnected) || records.some(function (r) {
+				return r.type === 'attributes' && r.target.matches('.cbi-dropdown');
 			})) schedule();
-		}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+		}).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
 		window.addEventListener('scroll', function (ev) {
-			if (active && !active.contains(ev.target)) schedule();
+			if (active && (!(ev.target instanceof Node) || !active.contains(ev.target))) schedule();
 		}, { capture: true, passive: true });
 		window.addEventListener('resize', schedule, { passive: true });
 		document.addEventListener('animationend', function (ev) {

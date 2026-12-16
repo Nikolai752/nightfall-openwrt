@@ -95,6 +95,7 @@ async function geometry(page) {
                 assert(!multiple || g.labelDisplay === 'block', msg);
                 assert(/^rgb\(/.test(g.background) || /^rgba\([^)]*,\s*1\)$/.test(g.background), msg);
                 assert(g.hit, msg);
+                assert(g.up ? g.bottom <= g.anchorTop + 1 : g.top >= g.anchorBottom - 1, msg);
                 if (modal) {
                   assert(g.top >= g.dialogTop - 1 && g.bottom <= g.dialogBottom + 1, msg);
                   if (g.footerTop > g.anchorTop) assert(g.bottom <= g.footerTop + 1, msg);
