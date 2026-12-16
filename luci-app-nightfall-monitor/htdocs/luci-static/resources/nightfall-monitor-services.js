@@ -11,6 +11,14 @@ return baseclass.extend({
 		const svcFilter = E('input', { class: 'nfm-in', type: 'search', placeholder: _('Найти службу…'), input: () => renderServices() });
 		const svcBox = E('div');
 		const svcMore = E('div');
+		// Keep the native disclosure node across polls and filter changes.
+		const scriptsTitle = E('span', { class: 'nfm-disclosure-title' });
+		const scriptsRows = E('div', { style: 'margin-top:8px' });
+		const scriptsDetails = E('details', { class: 'nfm-card nfm-svc-scripts' }, [
+			E('summary', { class: 'nfm-disclosure-summary' }, [
+				E('span', { class: 'nfm-disclosure-chevron', 'aria-hidden': 'true' }), scriptsTitle
+			]), scriptsRows
+		]);
 		const svcs = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid' }, [ card([ _('Состояние служб'), E('span', { class: 'nfm-spacer' }), svcFilter ], E('div', {}, [ svcBox,
 				E('div', { class: 'nfm-note-s', style: 'margin-top:10px' }, _('Красным отмечены службы, которые включены в автозапуск, но сейчас не работают. Ключевые службы (сеть, веб-сервер, SSH, файрвол) нельзя остановить отсюда, чтобы не потерять доступ.')) ])) ]),
@@ -67,8 +75,13 @@ return baseclass.extend({
 						E('button', { class: 'nfm-mini', disabled: prot && x.en, title: prot && x.en ? _('Ключевая служба: автозапуск менять нельзя') : '', click: () => svcAction(x.n, x.en ? 'disable' : 'enable', (x.en ? _('Отключить автозапуск ') : _('Включить автозапуск ')) + x.n) }, x.en ? _('Автозапуск: вкл') : _('Автозапуск: выкл')) ]) ]);
 			};
 			svcBox.replaceChildren(...(proc.length ? proc.map(row) : [ E('div', { class: 'nfm-empty' }, q ? _('Ничего не найдено') : _('Работающих служб не найдено')) ]));
-			svcMore.replaceChildren(other.length ? E('details', { class: 'nfm-card nfm-svc-scripts' }, [ E('summary', { class: 'nfm-disclosure-summary' }, [ E('span', { class: 'nfm-disclosure-chevron', 'aria-hidden': 'true' }), E('span', { class: 'nfm-disclosure-title' }, _('Скрипты без отдельного процесса (%s)').format(other.length)) ]),
-				E('div', { style: 'margin-top:8px' }, other.map(row)) ]) : '');
+			if (other.length) {
+				scriptsTitle.textContent = _('Скрипты без отдельного процесса (%s)').format(other.length);
+				scriptsRows.replaceChildren(...other.map(row));
+				if (scriptsDetails.parentNode !== svcMore) svcMore.replaceChildren(scriptsDetails);
+			} else {
+				svcMore.replaceChildren();
+			}
 		}
 
 		return { svcs, renderServices };

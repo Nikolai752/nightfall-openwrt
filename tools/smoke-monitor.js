@@ -381,10 +381,30 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				const after = await icon.evaluate(el => getComputedStyle(el, '::before').transform);
 				if (!(await details.evaluate(el => el.open)) || before.transform === after || !(await details.locator('.nfm-svc').first().isVisible()))
 					bad(vn + ': значок или список скриптов не раскрылся');
+				// Actual refresh() rebuilds the service rows every poll. The summary
+				// must survive, preserving native open state and keyboard focus.
+				await summary.focus();
+				await summary.evaluate(el => { el.dataset.nfTestIdentity = 'original'; });
+				for (let i = 0; i < 3; i++) {
+					await p.evaluate(() => window.__runMonitorTick());
+					if (!(await details.evaluate(el => el.open)) || !(await details.locator('.nfm-svc').first().isVisible()) ||
+						await summary.getAttribute('data-nf-test-identity') !== 'original' ||
+						!(await summary.evaluate(el => document.activeElement === el)))
+						bad(vn + ': список скриптов свернулся или потерял фокус при обновлении');
+				}
 				await p.screenshot({ path: path.join(OUT, 'monitor-services-' + vn + '.png') });
 				await summary.focus();
 				await p.keyboard.press('Enter');
 				if (await details.evaluate(el => el.open)) bad(vn + ': список скриптов не свернулся с клавиатуры');
+				await p.evaluate(() => window.__runMonitorTick());
+				if (await details.evaluate(el => el.open)) bad(vn + ': закрытый список скриптов сам раскрылся при обновлении');
+				await summary.click();
+				const search = p.locator('input.nfm-in[type="search"]:visible');
+				await search.fill('nf-no-such-service-fixture');
+				if (await details.count()) bad(vn + ': пустой результат поиска оставил список скриптов');
+				await search.fill('');
+				if (!(await details.evaluate(el => el.open))) bad(vn + ': список скриптов потерял состояние после очистки поиска');
+				await summary.click();
 			}
 			if (k === 'log') {
 				for (const w of [ 'Обрыв связи', 'Камера: доступ закрыт', 'Камера: доступ открыт' ]) if (!vis.includes(w)) bad(vn + ': в «Журнале» нет «' + w + '»');
