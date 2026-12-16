@@ -97,6 +97,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tools/smoke.js
           node tools/smoke-layout.js
+          node tools/smoke-dropdown.js
           node tools/smoke-login.js
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
