@@ -75,72 +75,12 @@ done
 [ "$(wc -l < "$DB" | tr -d ' ')" = 1 ] || { echo "FAIL: user creation was not idempotent"; exit 1; }
 [ "$(cat "$DB")" = "nightfall-tg:1201" ] || { echo "FAIL: unexpected user record"; exit 1; }
 sh "$SCRIPT" report | grep -q '^user|found$'
-sh "$SCRIPT" report | grep -q '^uid|1201
-
-# Implicit VPN selection must honor TG_ROUTE_OUTPUT even without TG_IFACE.
-printf 'TG="1"\nTG_ROUTE_OUTPUT="iface:zmwarp"\n' > "$NF_CONF"
-sh "$SCRIPT" report | grep -q '^mode|vpn$'
-
-# Reserved and out-of-range UIDs are rejected without rewriting existing accounts.
-for uid in 0 65534 65535; do
-	printf 'nightfall-tg:%s\n' "$uid" > "$DB"
-	if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID $uid"; exit 1; fi
-	[ "$(cat "$DB")" = "nightfall-tg:$uid" ] || { echo "FAIL: modified conflicting account"; exit 1; }
-done
-
-# Disabled Telegram is a no-op, including report mode.
-printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
-: > "$DB"
-sh "$SCRIPT" ensure
-[ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
-
-echo "Telegram provisioning tests: PASS"
-
-sh "$SCRIPT" report | grep -q '^ip_full|found
-
-# Implicit VPN selection must honor TG_ROUTE_OUTPUT even without TG_IFACE.
-printf 'TG="1"\nTG_ROUTE_OUTPUT="iface:zmwarp"\n' > "$NF_CONF"
-sh "$SCRIPT" report | grep -q '^mode|vpn$'
-
-# Reserved and out-of-range UIDs are rejected without rewriting existing accounts.
-for uid in 0 65534 65535; do
-	printf 'nightfall-tg:%s\n' "$uid" > "$DB"
-	if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID $uid"; exit 1; fi
-	[ "$(cat "$DB")" = "nightfall-tg:$uid" ] || { echo "FAIL: modified conflicting account"; exit 1; }
-done
-
-# Disabled Telegram is a no-op, including report mode.
-printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
-: > "$DB"
-sh "$SCRIPT" ensure
-[ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
-
-echo "Telegram provisioning tests: PASS"
-
+sh "$SCRIPT" report | grep -q '^uid|1201$'
+sh "$SCRIPT" report | grep -q '^ip_full|found$'
 sh "$SCRIPT" check
 rm -f "$BIN/ip-full"
 if sh "$SCRIPT" check; then echo "FAIL: missing ip-full accepted"; exit 1; fi
-sh "$SCRIPT" report | grep -q '^ip_full|missing
-
-# Implicit VPN selection must honor TG_ROUTE_OUTPUT even without TG_IFACE.
-printf 'TG="1"\nTG_ROUTE_OUTPUT="iface:zmwarp"\n' > "$NF_CONF"
-sh "$SCRIPT" report | grep -q '^mode|vpn$'
-
-# Reserved and out-of-range UIDs are rejected without rewriting existing accounts.
-for uid in 0 65534 65535; do
-	printf 'nightfall-tg:%s\n' "$uid" > "$DB"
-	if sh "$SCRIPT" ensure >/dev/null 2>&1; then echo "FAIL: accepted UID $uid"; exit 1; fi
-	[ "$(cat "$DB")" = "nightfall-tg:$uid" ] || { echo "FAIL: modified conflicting account"; exit 1; }
-done
-
-# Disabled Telegram is a no-op, including report mode.
-printf 'TG="0"\nTG_ROUTE_MODE="vpn"\n' > "$NF_CONF"
-: > "$DB"
-sh "$SCRIPT" ensure
-[ ! -s "$DB" ] || { echo "FAIL: created a user while Telegram is disabled"; exit 1; }
-
-echo "Telegram provisioning tests: PASS"
-
+sh "$SCRIPT" report | grep -q '^ip_full|missing$'
 sh "$SCRIPT" ensure
 sh "$SCRIPT" check
 
