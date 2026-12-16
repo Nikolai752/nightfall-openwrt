@@ -75,7 +75,7 @@ function tgStatFor(log) {
 	return ss;
 }
 /* из чего складывается задержка: DNS, соединение, TLS-рукопожатие, ожидание ответа Telegram (среднее по проверкам за сутки) */
-const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--tg-cyan)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
+const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--c-mem)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
 function tgHistoryParts(log) {
 	const stat = log && log.stat && Array.isArray(log.stat.parts) ? log.stat.parts.map(Number) : null;
 	if (stat && stat.length === 4 && stat.every(v => Number.isFinite(v) && v >= 0)) return stat;
@@ -99,7 +99,7 @@ function tgBreakdown(parts, last, currentOnly, rangeLabel) {
 		E('div', { class: 'nfm-tg-parts-bar', role: 'img', 'aria-label': _('Разбор задержки по этапам') }, values.map((v, i) => available[i] ? E('i', { style: 'flex:' + Math.max(v, 0.5) + ';background:' + TG_PARTS[i][1], title: TG_PARTS[i][0] + ': ' + v + _(' мс') }) : null).filter(Boolean)),
 		E('div', { class: 'nfm-tg-parts-list' }, shown),
 		currentOnly ? E('div', { class: 'nfm-tg-note' }, available.every(Boolean) ? _('Показаны фактические этапы последнего запроса к Telegram API.') : _('Для части этапов curl не вернул отдельное время; доступные измерения показаны выше.')) :
-			E('div', { class: 'nfm-tg-note' }, (available.every(Boolean) ? _('Дольше всего: ') + TG_PARTS[big][0].toLowerCase() + (sum ? ' (' + Math.round(values[big] * 100 / sum) + '%). ' : '. ') : _('Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения. ')) +
+			E('div', { class: 'nfm-tg-note' }, (available.every(Boolean) ? _('Дольше всего: ') + TG_PARTS[big][0] + (sum ? ' (' + Math.round(values[big] * 100 / sum) + '%). ' : '. ') : _('Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения. ')) +
 				(netShare >= .5 ? _('Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN. ') : '') +
 				(lastOk ? _('Последняя проверка: DNS ') + last[0] + _(', соединение ') + last[1] + _(', TLS ') + last[2] + _(', ответ ') + last[3] + _(' мс.') : ''))
 	]);
@@ -114,51 +114,79 @@ function tgRing(pct) {
 		(() => { const t = SVG('text', { x: 44, y: 49, 'text-anchor': 'middle', 'font-size': has ? 17 : 13, 'font-weight': 800, fill: 'currentColor' }); t.textContent = has ? (pct >= 100 ? '100' : pct.toFixed(1)) + '%' : '—'; return t; })()
 	]);
 }
-/* 48 столбиков по 30 минут за сутки: зелёный — все опросы удались, жёлтый/красный — были ошибки, серый — данных нет */
-function tgBars(buckets, now) {
-	const W = 7, H = 44, svg = SVG('svg', { viewBox: '0 0 ' + (48 * W) + ' ' + H, preserveAspectRatio: 'none', class: 'nfm-tg-bars', role: 'img', 'aria-label': _('Доступность бота по получасам за 24 часа') });
-	for (let i = 0; i < 48; i++) {
-		const b = buckets[i] || [ 0, 0 ], n = b[0] + b[1], fr = n ? b[1] / n : 0;
-		const col = !n ? 'currentColor' : fr === 0 ? 'var(--tg-green)' : fr < .25 ? '#d9a64c' : '#e05252';
-		const rect = SVG('rect', { x: i * W + 1, y: n ? 2 : H - 8, width: W - 2, height: n ? H - 4 : 6, rx: 2, fill: col, 'fill-opacity': n ? .92 : .13 });
-		const tt = SVG('title'), t0 = now ? now - 86400 + i * 1800 : 0;
-		tt.textContent = (t0 ? tgClock(t0) + '–' + tgClock(t0 + 1800) + ' · ' : '') + (n ? Math.round(b[0] * 1000 / n) / 10 + '% ' + _('успешных опросов') : _('нет данных'));
-		rect.appendChild(tt); svg.appendChild(rect);
-	}
-	return svg;
+/* Шкала показывает весь период, даже если история пока неполная. */
+function tgTimeline(range, end) {
+	const win = range === '1h' ? 3600 : range === '7d' ? 604800 : 86400;
+	const labels = Array.from({ length: 5 }, (unused, i) => {
+		const ts = end - win * (4 - i) / 4;
+		if (i === 4) return _('сейчас');
+		if (range === '24h') return '−' + (24 - 6 * i) + ' ' + _('ч');
+		return range === '7d' ? new Date(ts * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : tgClock(ts);
+	});
+	return { win, end, labels };
 }
-/* линия задержки: сбои отмечены красными метками внизу */
-function tgLine(samples, opts) {
-	opts = opts || {};
-	const W = 400, H = opts.h || 120, L = 54, B = 16, T = 10, R = 8, pts = samples || [];
-	const okp = pts.filter(s => s[1] === 1 && s[2] >= 0);
-	if (!pts.length) return E('div', { class: 'nfm-tg-chart-empty' }, _('Проверок Telegram API пока нет.'));
-	const mx = okp.length ? Math.max.apply(null, okp.map(s => s[2])) : 0, need = mx * 1.1, top = [ 100, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000 ].find(v => v >= need) || Math.ceil(need / 1000) * 1000;
-	const single = pts.length === 1, t0 = single ? pts[0][0] - 30 : pts[0][0], t1 = single ? pts[0][0] + 30 : pts[pts.length - 1][0], span = Math.max(1, t1 - t0);
-	const X = ts => L + (ts - t0) / span * (W - L - R), Y = ms => T + (1 - ms / top) * (H - T - B);
-	const svg = SVG('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'nfm-tg-line', style: 'overflow:visible', role: 'img', 'aria-label': _('График задержки Telegram API'),
-		'data-range': opts.range || '', 'data-sample-count': pts.length, 'data-success-count': okp.length,
-		'data-failure-count': pts.length - okp.length });
-	for (let g = 0; g <= 2; g++) {
-		const v = top * g / 2, y = Y(v);
-		svg.appendChild(SVG('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' }));
-		const t = SVG('text', { x: L - 5, y: y + 3, 'text-anchor': 'end', 'font-size': 9, fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = Math.round(v) + (g === 2 ? _(' мс') : ''); svg.appendChild(t);
+
+function tgAvailability(buckets, now) {
+	const end = Number(now) || Math.floor(Date.now() / 1000);
+	const times = [], success = [], failure = [];
+	for (let i = 0; i < 48; i++) {
+		const [ok, fail] = buckets[i] || [0, 0], n = ok + fail;
+		times.push(end - 86400 + i * 1800 + 900);
+		success.push(n ? 100 * ok / n : null);
+		failure.push(n ? 100 * fail / n : null);
 	}
-	if (okp.length) {
-		const line = okp.map((s, i) => (i ? 'L' : 'M') + X(s[0]).toFixed(1) + ' ' + Y(s[2]).toFixed(1)).join(' ');
-		if (okp.length > 1) svg.appendChild(SVG('path', { d: line + ' L' + X(okp[okp.length - 1][0]).toFixed(1) + ' ' + (H - B) + ' L' + X(okp[0][0]).toFixed(1) + ' ' + (H - B) + ' Z', fill: 'var(--tg-cyan)', 'fill-opacity': '.12' }));
-		if (okp.length > 1) svg.appendChild(SVG('path', { d: line, fill: 'none', stroke: 'var(--tg-cyan)', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-		if (okp.length === 1) svg.appendChild(SVG('circle', { cx: X(okp[0][0]), cy: Y(okp[0][2]), r: 4, fill: 'var(--tg-cyan)', stroke: 'var(--nfm-card)', 'stroke-width': 2 }));
-	}
-	pts.filter(s => s[1] !== 1).forEach(s => svg.appendChild(SVG('rect', { x: X(s[0]) - 2, y: H - B - 11, width: 4, height: 11, rx: 2, fill: '#e05252' })));
-	[ [ t0, 'start' ], [ t1, 'end' ] ].forEach(([ ts, a ]) => { const t = SVG('text', { x: a === 'start' ? L : W - R, y: H - 3, 'text-anchor': a, 'font-size': 9, fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = single ? (a === 'start' ? _('сейчас') : _('последний замер')) : tgClock(ts); svg.appendChild(t); });
-	return svg;
+	const fmt = v => Math.round(v * 10) / 10 + '%';
+	const graph = Charts.chart({
+		divisions: 4,
+		fmtLeft: fmt, tipTime: t => tgClock(t - 900) + '–' + tgClock(t + 900),
+		series: [
+			{ key: 'success', cls: 'c-up', label: _('Успешно'), gaps: true, markSingles: true, fmt },
+			{ key: 'failure', cls: 'c-temp', label: _('Ошибки'), gaps: true, markSingles: true, fmt }
+		]
+	});
+	graph.el.classList.add('nfm-tg-availability');
+	graph.el.dataset.sampleCount = times.length;
+	graph.el.dataset.range = '24h';
+	graph.el.setAttribute('aria-label', _('Доступность бота по получасам за 24 часа'));
+	graph.update(times, { success, failure }, { left: 100 }, tgTimeline('24h', end));
+	if (!success.some(v => v != null))
+		graph.el.querySelector('.nfm-plotw').appendChild(E('span', { class: 'nfm-tg-no-polls' }, _('Нет данных')));
+	return graph.el;
+}
+
+function tgLine(samples, opts = {}) {
+	if (!samples || !samples.length) return E('div', { class: 'nfm-tg-chart-empty' }, _('Проверок Telegram API пока нет.'));
+	const range = opts.range || '24h';
+	const view = tgTimeline(range, Number(opts.end) || Math.floor(Date.now() / 1000));
+	const times = samples.map(s => Number(s[0]));
+	const latency = samples.map(s => s[1] === 1 && s[2] != null && s[2] >= 0 ? Number(s[2]) : null);
+	const ok = latency.filter(v => v != null);
+	const need = ok.reduce((max, v) => Math.max(max, v), 0) * 1.1;
+	const top = [100, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000].find(v => v >= need) || Math.ceil(need / 1000) * 1000;
+	const graph = Charts.chart({
+		divisions: 4,
+		height: opts.h, fmtLeft: v => Math.round(v) + (v === top ? _(' мс') : ''),
+		series: [{ key: 'latency', cls: 'c-cpu', label: _('Telegram API'), gaps: true, markSingles: true,
+			fmt: v => v + _(' мс'), missing: _('нет ответа') }]
+	});
+	graph.el.classList.add('nfm-tg-line');
+	Object.assign(graph.el.dataset, { range, sampleCount: times.length, successCount: ok.length, failureCount: times.length - ok.length });
+	graph.el.setAttribute('aria-label', _('График задержки Telegram API'));
+	graph.update(times, { latency }, { left: top }, view);
+	// Mark failed requests at the baseline without treating them as zero latency.
+	const plot = graph.el.querySelector('.nfm-plot'), box = plot.viewBox.baseVal;
+	latency.forEach((v, i) => {
+		if (v != null) return;
+		const x = 1 - (view.end - times[i]) / view.win;
+		if (x >= 0 && x <= 1) plot.appendChild(SVG('rect', { x: x * box.width - 1, y: box.height - 5, width: 2, height: 5, rx: 1, fill: '#e05252' }));
+	});
+	return graph.el;
 }
 
 return baseclass.extend({
 	SVG, tgPageIcon, tgCallsView,
 	tgAgo, tgClock, tgEventClock,
 	tgApiStats, tgStatFor, tgHistoryParts,
-	tgBreakdown, tgRing, tgBars,
+	tgBreakdown, tgRing, tgAvailability,
 	tgLine
 });

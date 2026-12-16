@@ -26,6 +26,7 @@ bundle htdocs/luci-static/resources/nightfall-monitor-telegram-panel.js 644 \
     telegram/controls.js.part \
     telegram/outputs.js.part \
     telegram/access-runtime.js.part \
+    telegram/dashboard.js.part \
     telegram/health-view.js.part \
     telegram/config-health-data.js.part \
     telegram/details.js.part \
@@ -71,6 +72,7 @@ bundle htdocs/luci-static/resources/nightfall-monitor-styles.js 644 \
     monitor-styles/telegram-controls.js.part \
     monitor-styles/telegram-routing.js.part \
     monitor-styles/telegram-access.js.part \
+    monitor-styles/telegram-dashboard.js.part \
     monitor-styles/exports.js.part
 
 bundle root/usr/libexec/nightfall-telegram-route 755 \

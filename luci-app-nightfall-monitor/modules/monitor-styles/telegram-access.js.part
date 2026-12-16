@@ -30,5 +30,3 @@
 .nfm-tg-page .nfm-tg-access-input .nfm-cfg{margin:0}
 .nfm-tg-page .nfm-tg-access-input input{width:100%;min-height:34px}
 @media(max-width:600px){.nfm-tg-page .nfm-tg-access-status-grid{gap:6px}.nfm-tg-page .nfm-tg-access-status{padding:9px;min-height:60px}.nfm-tg-page .nfm-tg-opts-compact .nfm-tg-opt{min-height:42px}}
-
-`;

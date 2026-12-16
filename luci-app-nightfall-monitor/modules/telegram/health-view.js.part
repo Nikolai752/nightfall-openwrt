@@ -1,5 +1,46 @@
-		function tgTile(label, value, cls) { return E('div', { class: 'nfm-tg-tile' + (cls ? ' ' + cls : '') }, [ E('small', {}, label), E('b', {}, value) ]); }
+		function tgLegend(cls, label, cls2, label2) {
+			const item = (tone, text) => E('span', { class: 'nfm-leg' }, [ E('i', { class: 'nfm-dot ' + tone }), text ]);
+			return E('div', { class: 'nfm-legend nfm-tg-chart-key' }, [ item(cls, label), item(cls2, label2) ]);
+		}
+		function tgApiLegend(stats) {
+			return tgLegend('c-cpu', _('Telegram API') + ' · ' + _('Макс.') + ' ' + (stats.max == null ? '—' : stats.max + _(' мс')),
+				'nfm-tg-failed', _('Нет ответа') + ' · ' + stats.fail);
+		}
+		function tgTile(label, value, cls) { return E('div', { class: 'nfm-tg-tile' + (cls ? ' ' + cls : '') }, [ E('small', {}, label), E('b', {}, String(value)) ]); }
 
+		function tgTable(headers, rows) {
+			const cells = (tag, values) => E('tr', {}, values.map(value => E(tag, tag === 'th' ? { scope: 'col' } : {}, String(value))));
+			return E('table', { class: 'nfm-tg-table' }, [
+				E('thead', {}, cells('th', headers)), E('tbody', {}, rows.map(row => cells('td', row)))
+			]);
+		}
+		function tgApiDetails(stats, last, online) {
+			const ms = value => value == null ? '—' : value + _(' мс');
+			tgApiSummary.replaceChildren(
+				tgTile(_('Сейчас'), online === false ? _('Нет ответа') : ms(last)),
+				tgTile(_('Средняя'), ms(stats.avg)), tgTile(_('Макс.'), ms(stats.max)));
+		}
+		function tgPollDetails(buckets, end, ok, fail) {
+			const rows = buckets.map(([good, bad], i) => {
+				const start = end - 86400 + i * 1800, count = good + bad;
+				return [ tgClock(start) + '–' + tgClock(start + 1800), good, bad, count ? Math.round(1000 * good / count) / 10 + '%' : '—' ];
+			});
+			tgPollBody.replaceChildren(
+				E('div', { class: 'nfm-tg-summary' }, [ tgTile(_('Всего'), ok + fail), tgTile(_('Успешно'), ok), tgTile(_('Ошибки'), fail) ]),
+				rows.length ? tgTable([ _('Интервал'), _('Успешно'), _('Ошибки'), '%' ], rows.reverse()) : E('div', {}, _('Нет данных')));
+		}
+		function tgLossDetails(stats, samples, range) {
+			const failed = samples.filter(row => Number(row[1]) !== 1);
+			tgLossBody.replaceChildren(
+				E('div', { class: 'nfm-tg-summary' }, [
+					tgTile(_('Потери') + ' · ' + range, stats.loss == null ? '—' : stats.loss + '%'),
+					tgTile(_('Проверки'), stats.total), tgTile(_('Нет ответа'), stats.fail)
+				]),
+				E('div', { class: 'nfm-tg-note' }, _('Доля проверок Telegram API без ответа. Старые записи могут быть объединены за пять минут.')),
+				failed.length ? tgTable([ _('Последние сбои'), _('Метод') ], failed.slice(-20).reverse().map(row => [
+					new Date(row[0] * 1000).toLocaleDateString('ru-RU') + ' · ' + tgEventClock(row[0]), 'getMe'
+				])) : E('div', { class: 'nfm-tg-chart-empty' }, stats.total && !stats.fail ? _('Все проверки успешны') : _('Нет данных')));
+		}
 		function tgAvailabilityDuration(seconds) {
 			seconds = Math.max(0, Math.floor(Number(seconds) || 0));
 			if (seconds < 1) return _('<1 с');
@@ -72,22 +113,29 @@
 			}
 			renderTgHeroBot();
 			if (!log || !log.bot) {
+				tgAvailabilityMetric.update('—', _('Нет данных'), null);
+				tgStarted.textContent = '';
+				tgAvailabilityMetric.mark.replaceChildren(tgPageIcon('bot'));
+				tgHealthHistoryBody.textContent = _('Нет данных');
+				tgApiCalls.textContent = _('Нет данных');
+				tgApiMetric.update(live && live.api && live.ms != null ? live.ms + _(' мс') : '—', _('Сейчас'), null);
+				tgLossMetric.update('—', _('Нет данных'), null);
+				tgApiExtra.replaceChildren();
+				tgApiSummary.replaceChildren();
+				for (const panel of [tgPollBody, tgLossBody, tgTimingBody]) panel.textContent = _('Нет данных');
 				const enabled = cfgInputs.TG && cfgInputs.TG.checked;
 				const now = S.tgHealthNow;
 				tgHealthBotBody.replaceChildren(E('div', { class: 'nfm-tg-chart-empty' }, enabled ? _('Ожидаю первый ответ бота…') : _('Бот и уведомления отключены.')));
 				if (now) {
-					const reachable = now.api === true, latency = now.ms != null && Number(now.ms) >= 0 ? Number(now.ms) : null;
+					const reachable = now.api === true;
 					const span = (S.tgRange || '24h') === '1h' ? 3600 : (S.tgRange || '24h') === '7d' ? 604800 : 86400;
 					const points = (S.tgHealthSamples || []).filter(row => Number(row[0]) > Math.floor(Date.now() / 1000) - span), stats = tgApiStats(points);
+					tgTimingBody.replaceChildren(tgBreakdown(now.parts, null, true));
+					tgApiDetails(stats, now.ms, reachable);
+					tgLossDetails(stats, points, (tgRangeOptions.find(row => row[0] === S.tgRange) || tgRangeOptions[1])[1]);
 					tgHealthApiBody.replaceChildren(...[
-						E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
-							tgTile(_('Сейчас'), reachable ? (latency != null ? latency + _(' мс') : _('Ответ есть')) : _('Нет ответа'), reachable ? 'is-ok' : 'is-bad'),
-							tgTile(_('Средняя'), stats.avg == null ? '—' : stats.avg + _(' мс')),
-							tgTile(_('Макс.'), stats.max == null ? '—' : stats.max + _(' мс')),
-							tgTile(_('Потери'), stats.loss == null ? '—' : stats.loss + '%', stats.loss > 0 ? 'is-bad' : '')
-						]),
+						tgApiLegend(stats),
 						tgLine(points, { range: S.tgRange || '24h' }),
-						tgBreakdown(now && now.parts, null, true, S.tgRange || '24h'),
 						tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось получить историю API: ') + trCfgErr(tgHealthError)) : null,
 						!reachable ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error ? trCfgErr(now.error) : _('нет ответа'))) : null
 					].filter(Boolean));
@@ -127,21 +175,17 @@
 			const bk = log.bot.buckets || [];
 			let ok = 0, fail = 0; bk.forEach(b => { ok += b[0]; fail += b[1]; });
 			const pct = ok + fail ? Math.round(ok * 1000 / (ok + fail)) / 10 : null;
+			tgPollDetails(bk, log.now, ok, fail);
+			tgAvailabilityMetric.update(String(ok + fail), _('Ошибки за 24 ч') + ' · ' + fail, pct == null ? null : pct / 100);
+			tgAvailabilityMetric.mark.replaceChildren(tgRing(pct));
+			tgStarted.textContent = log.bot.start ? _('Бот запущен') + ' · ' + tgAgo(log.now - log.bot.start) + _(' назад') : '';
 			const err = log.bot.err || {};
 			tgHealthBotBody.replaceChildren(
-				E('div', { class: 'nfm-tg-health-top' }, [
-					E('div', { class: 'nfm-tg-ring-wrap' }, tgRing(pct)),
-					E('div', { class: 'nfm-tg-tiles' }, [
-						tgTile(_('Опросы за 24 ч'), ok + fail),
-						tgTile(_('Ошибки за 24 ч'), fail, fail ? 'is-bad' : 'is-ok'),
-						tgTile(_('Бот запущен'), log.bot.start ? tgAgo(log.now - log.bot.start) + _(' назад') : '—')
-					])
-				]),
-				tgBars(bk, log.now),
-				E('div', { class: 'nfm-tg-axis' }, [ E('span', {}, _('24 ч назад')), E('span', {}, _('12 ч')), E('span', {}, _('сейчас')) ]),
-				E('div', { class: 'nfm-tg-legend' }, [ E('i', { class: 'g' }), _('без ошибок'), E('i', { class: 'y' }), _('есть сбои'), E('i', { class: 'r' }), _('много сбоев'), E('i', { class: 'n' }), _('нет данных') ]),
-				err.ts && err.text ? E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) : E('div', { class: 'nfm-tg-note' }, _('Ошибок связи с момента запуска бота не было.')),
-				tgHealthHistoryBody);
+				tgLegend('c-up', _('Успешно') + ' · ' + (pct == null ? '—' : pct + '%'), 'c-temp', _('Ошибки') + ' · ' + fail),
+				tgAvailability(bk, log.now),
+				tgStarted,
+				...(err.ts && err.text ? [ E('div', { class: 'nfm-tg-note' }, _('Последняя ошибка в ') + tgClock(err.ts) + ': ' + err.text) ] : []),
+				tgHistoryLink);
 			tgHealthHistoryBody.replaceChildren(tgAvailabilityHistory(log.bot.events, fail));
 			/* API */
 			const samples = log.api || [], now = S.tgHealthNow, out = log.outage || [ 0, 0 ], probeOn = !(S.cfg && S.cfg.values && S.cfg.values.TG_PROBE === '0');
@@ -152,19 +196,24 @@
 			chartSamples.sort((a, b) => Number(a[0]) - Number(b[0]));
 			let ss = tgStatFor(log);
 			if (!ss.total && chartSamples.length) ss = tgApiStats(chartSamples);
-			const apiOk = now ? now.api : (ss.total ? samples[samples.length - 1][1] === 1 : null);
+			const apiOk = now ? now.api : (chartSamples.length ? chartSamples[chartSamples.length - 1][1] === 1 : null);
+			const latency = now && now.ms != null ? now.ms : ss.last;
+			const period = tgRangeOptions.find(row => row[0] === S.tgRange) || tgRangeOptions[1];
+			tgApiMetric.update(apiOk === false ? _('нет ответа') : apiOk && latency != null ? latency + _(' мс') : '—',
+				_('Средняя') + ' · ' + (ss.avg == null ? '—' : ss.avg + _(' мс')), null);
+			tgLossMetric.update(ss.loss == null ? '—' : ss.loss + '%', period[1] + ' · ' + _('проверки') + ' ' + (ss.total || 0), ss.loss == null ? null : ss.loss / 100);
 			tgHealthApiBody.replaceChildren(...[
-				E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-4' }, [
-					tgTile(_('Сейчас'), apiOk == null ? '—' : apiOk ? (now && now.ms != null ? now.ms + _(' мс') : ss.last != null ? ss.last + _(' мс') : _('ответ есть')) : _('нет ответа'), apiOk === false ? 'is-bad' : apiOk ? 'is-ok' : ''),
-					tgTile(_('Средняя'), ss.avg == null ? '—' : ss.avg + _(' мс')),
-					tgTile(_('Макс.'), ss.max == null ? '—' : ss.max + _(' мс')),
-					tgTile(_('Потери'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '')
-				]),
-				tgLine(chartSamples, { range: S.tgRange || '24h' }),
-				tgBreakdown(tgHistoryParts(log) || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !tgHistoryParts(log) && !!(now && now.parts), S.tgRange || '24h'),
+				tgApiLegend(ss),
+				tgLine(chartSamples, { range: S.tgRange, end: log.now }),
 				out[0] ? E('div', { class: 'nfm-tg-state is-bad' }, out[1] ? _('Связь с Telegram API пропадала с ') + tgClock(out[0]) + _(': сообщение о простое ещё не доставлено, повторю при следующей удачной проверке.') : _('Связь с Telegram API потеряна с ') + tgClock(out[0]) + _(' (') + tgAgo(log.now - out[0]) + _('). После восстановления придёт сообщение о простое.')) : null,
 				now && now.api === false ? E('div', { class: 'nfm-tg-state is-bad' }, _('Telegram API недоступен: ') + (now.error ? trCfgErr(now.error) : _('нет ответа'))) : null,
 				tgHealthError ? E('div', { class: 'nfm-tg-state is-bad' }, _('Не удалось полностью обновить мониторинг Telegram API: ') + trCfgErr(tgHealthError)) : null,
+			].filter(Boolean));
+			tgApiDetails(ss, latency, apiOk);
+			tgLossDetails(ss, chartSamples, period[1]);
+			const parts = tgHistoryParts(log);
+			tgTimingBody.replaceChildren(tgBreakdown(parts || (now && now.parts), (now && Array.isArray(now.parts) ? now.parts : (samples.length && Number(samples[samples.length - 1][1]) === 1 ? samples[samples.length - 1].slice(3, 7).map(Number) : null)), !parts && !!(now && now.parts), period[1]));
+			tgApiExtra.replaceChildren(...[
 				E('div', { class: 'nfm-tg-note' }, (now && now.bot ? '@' + now.bot + ' · ' : '') + _('Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется. ') + (probeOn ? _('Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут.') : _('Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке.')))].filter(Boolean));
 			const probe = log.probe || {}, apiLast = Number(log.api_last || 0);
 			const lastText = apiLast ? _('Последняя проверка API: ') + tgAgo(log.now - apiLast) + _(' назад') : _('Проверки API ещё не было');

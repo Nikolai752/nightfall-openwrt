@@ -83,8 +83,9 @@ function chart(opts) {
 	const grid = SVG('g', { class: 'nfm-grid' });
 	for (let i = 1; i < 5; i++)
 		grid.appendChild(SVG('line', { x1: 0, x2: W, y1: H * i / 5, y2: H * i / 5, 'vector-effect': 'non-scaling-stroke' }));
-	for (let i = 1; i < 5; i++)
-		grid.appendChild(SVG('line', { x1: W * i / 5, x2: W * i / 5, y1: 0, y2: H, 'vector-effect': 'non-scaling-stroke' }));
+	const divisions = opts.divisions || 5;
+	for (let i = 1; i < divisions; i++)
+		grid.appendChild(SVG('line', { x1: W * i / divisions, x2: W * i / divisions, y1: 0, y2: H, 'vector-effect': 'non-scaling-stroke' }));
 	const layers = SVG('g');
 	const parts = opts.series.map((s, i) => {
 		const gid = `${id}-${i}`;
@@ -144,7 +145,7 @@ function chart(opts) {
 		const d = new Date(times[best] * 1000);
 		const label = win <= 7200 ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 			: d.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-		const rows = [ E('div', { class: 'nfm-tip-t' }, label) ];
+		const rows = [ E('div', { class: 'nfm-tip-t' }, opts.tipTime ? opts.tipTime(times[best]) : label) ];
 		opts.series.forEach((s, i) => {
 			const vals = data[s.key] || [];
 			if (s.hideWhenEmpty && (!vals.length || vals[vals.length - 1] == null)) {
@@ -154,7 +155,7 @@ function chart(opts) {
 			const v = vals[best];
 			const m = (s.axis === 'right' ? max.right : max.left) || 1;
 			rows.push(E('div', { class: 'nfm-tip-r' }, [ E('i', { class: 'nfm-dot ' + s.cls }), (s.label || s.key) + ': ',
-				E('b', {}, v == null ? '—' : (s.fmt ? s.fmt(v) : nf1.format(v))) ]));
+				E('b', {}, v == null ? (s.missing || '—') : (s.fmt ? s.fmt(v) : nf1.format(v))) ]));
 			if (v == null) pts[i].setAttribute('hidden', '');
 			else {
 				pts[i].removeAttribute('hidden');
@@ -203,6 +204,15 @@ function chart(opts) {
 					cur0.push([ x, y ]);
 				}
 				const pl = nfPlot(segs, H);
+				if (s.markSingles) {
+					parts[i].line.setAttribute('stroke-linecap', 'round');
+					for (const segment of segs) {
+						if (segment.length === 1) {
+							const [x, y] = segment[0];
+							pl.line += 'M' + x + ' ' + y + 'h0.5';
+						}
+					}
+				}
 				parts[i].line.setAttribute('d', pl.line);
 				parts[i].area.setAttribute('d', s.fill !== 0 ? pl.area : '');
 			});

@@ -9,7 +9,7 @@ return baseclass.extend({
 		renderDisks }) {
 		const {
 			tgPageIcon, tgEventClock, tgAgo, tgApiStats, tgLine, tgBreakdown,
-			tgCallsView, tgRing, tgBars, tgClock, tgStatFor, tgHistoryParts
+			tgCallsView, tgRing, tgAvailability, tgClock, tgStatFor, tgHistoryParts
 		} = Telegram;
 
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */
@@ -185,10 +185,6 @@ return baseclass.extend({
 		}, label)));
 		const tgHealthSchedule = E('div', { class: 'nfm-tg-note nfm-tg-schedule', role: 'status', 'aria-live': 'polite' }, _('Нет данных о расписании фоновых проверок.'));
 		const tgHealthNowButton = E('button', { type: 'button', class: 'nfm-act', click: () => loadTgHealth(true) }, _('Проверить сейчас'));
-		const tgHealthGrid = E('div', { class: 'nfm-tg-health-grid' }, [
-			card(_('Доступность бота'), tgHealthBotBody),
-			card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody, E('div', { class: 'nfm-tg-health-actions' }, [ tgHealthNowButton ]), tgHealthSchedule ]))
-		]);
 		const tgHealthHistoryBody = E('div', { class: 'nfm-tg-health-history-body' }, E('div', { class: 'nfm-tg-chart-empty' }, _('Ожидаю историю доступности бота…')));
 		const tgDetail = E('div', { class: 'nfm-tg-detail' });
 		const tgOutputList = E('div', { class: 'nfm-tg-output-list', role: 'group', 'aria-label': _('Выход VPN для Telegram') });

@@ -1,0 +1,121 @@
+		// Native dialogs keep the original controls mounted across polling and tab changes.
+		const tgDialogs = {};
+		const tgStarted = E('div', { class: 'nfm-note-s' });
+		const tgPollBody = E('div', { class: 'nfm-tg-polls' });
+		const tgLossBody = E('div', { class: 'nfm-tg-loss' });
+		const tgTimingBody = E('div', { class: 'nfm-tg-timing' });
+		function tgSection(title, body, extra) {
+			return E('section', { class: 'nfm-tg-section' + (extra ? ' ' + extra : '') }, [
+				E('h3', { class: 'nfm-tg-subtitle' }, title), body
+			]);
+		}
+		const tgApiSummary = E('div', { class: 'nfm-tg-summary' });
+		const tgApiExtra = E('div', { class: 'nfm-tg-extra' });
+		const tgSave = E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: async () => {
+			tgSave.disabled = true;
+			tgSettingsMsg.textContent = '';
+			try {
+				const result = await saveTelegramConfig();
+				tgSettingsMsg.textContent = result ? _('Настройки Telegram сохранены.') : tgMsg.textContent || _('Не удалось сохранить настройки Telegram.');
+			} catch (err) {
+				tgSettingsMsg.textContent = _('Не удалось сохранить настройки Telegram.');
+			} finally { tgSave.disabled = false; }
+		} }, _('Сохранить настройки'));
+		tgSettingsMsg.setAttribute('role', 'status');
+		const tgSaveHome = E('div', { class: 'nfm-tg-save-home' }, [ tgSave, tgSettingsMsg ]);
+		function tgDialog(key, title, icon, cards, editable) {
+			const close = E('button', { type: 'button', class: 'nfm-tg-close', 'aria-label': _('Закрыть'), click: () => dialog.close() }, '×');
+			const body = E('div', { class: 'nfm-tg-scroll', tabindex: '0' }, cards);
+			const footer = E('div', { class: 'nfm-tg-foot' }, editable ? [
+				E('small', {}, _('Сохраняет токен, Chat ID и параметры уведомлений. Маршрут VPN применяется отдельно.'))
+			] : []);
+			const dialog = E('dialog', { class: 'nfm-tg-dialog', 'data-panel': key, 'aria-label': title }, [
+				E('div', { class: 'nfm-tg-head' }, [ tgPageIcon(icon), E('b', {}, title), close ]),
+				body, ...(editable ? [ footer ] : [])
+			]);
+			let from, outside = false;
+			const backdrop = ev => {
+				const r = dialog.getBoundingClientRect();
+				return ev.target === dialog && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom);
+			};
+			dialog.addEventListener('pointerdown', ev => { outside = backdrop(ev); });
+			dialog.addEventListener('click', ev => { if (outside && backdrop(ev)) dialog.close(); outside = false; });
+			dialog.addEventListener('close', () => {
+				if (dialog.open) return;
+				if (editable && tgSave.parentNode === footer) tgSaveHome.append(tgSave, tgSettingsMsg);
+				if (from && from.isConnected && !tgTab.querySelector('dialog[open]')) from.focus({ preventScroll: true });
+			});
+			tgDialogs[key] = { dialog, open(button) {
+				if (dialog.open) return;
+				from = button;
+				if (editable) {
+					tgSettingsMsg.textContent = '';
+					footer.append(tgSave, tgSettingsMsg);
+				}
+				dialog.showModal();
+				body.scrollTop = 0;
+				close.focus({ preventScroll: true });
+			} };
+		}
+		function tgTrigger(key, cls, children) {
+			return E('button', { type: 'button', class: cls, 'data-open': key, 'aria-haspopup': 'dialog',
+				click: ev => tgDialogs[key].open(ev.currentTarget) }, children);
+		}
+		function tgLink(key, title, icon) {
+			return tgTrigger(key, 'nfm-tg-link', [ tgPageIcon(icon), E('span', {}, title), E('i', { 'aria-hidden': 'true' }, '›') ]);
+		}
+		function tgMetric(key, title, icon, tone) {
+			const value = E('b', {}, '—'), meta = E('small', {}, _('Загрузка…'));
+			const mark = E('span', { class: 'nfm-tg-orbit' }, tgPageIcon(icon));
+			const el = tgTrigger(key, 'nfm-tg-metric ' + tone, [
+				mark, E('span', { class: 'nfm-tg-metric-copy' }, [ E('small', {}, title), value, meta ])
+			]);
+			return { el, mark, update(text, hint, fraction) {
+				value.textContent = text;
+				meta.textContent = hint;
+				mark.classList.toggle('has-ratio', Number.isFinite(fraction));
+				mark.style.setProperty('--ratio', Math.min(1, Math.max(0, fraction || 0)) * 360 + 'deg');
+			} };
+		}
+		const tgAvailabilityMetric = tgMetric('polls', _('Опросы за 24 ч'), 'bot', 'polls');
+		const tgApiMetric = tgMetric('api', _('Telegram API'), 'send', 'latency');
+		const tgLossMetric = tgMetric('loss', _('Потери'), 'proxy', 'loss');
+		const tgVpnMetric = tgMetric('integration', _('Доступны для проверки'), 'route', 'outputs');
+		const tgHistoryLink = tgLink('history', _('История доступности'), 'menu');
+		tgDialog('polls', _('Опросы за 24 ч'), 'bot', [ tgPollBody ]);
+		tgDialog('loss', _('Потери'), 'proxy', [ tgLossBody ]);
+		tgDialog('timing', _('Разбивка задержки'), 'proxy', [ tgTimingBody ]);
+		tgDialog('history', _('История доступности'), 'menu', [ tgHealthHistoryBody ]);
+		tgDialog('api', _('Связь с Telegram API'), 'send', [ tgApiSummary, tgApiCard, tgApiExtra, tgHealthSchedule ]);
+		tgDialog('integration', _('Обнаруженная интеграция'), 'route', [ tgIntegrationCard ]);
+		tgDialog('route', _('Маршрут Telegram'), 'route', [ tgRouteCard ], true);
+		tgDialog('status', _('Статус маршрута'), 'shield', [ tgRouteStatusCard ]);
+		tgDialog('connection', _('Данные подключения'), 'send', [ tgConnectionCard ], true);
+		tgDialog('notify', _('Уведомления'), 'bell', [ tgNotifyCard ], true);
+		tgDialog('bot', _('Управление ботом'), 'bot', [ tgBotCard, tgAccessCard ], true);
+		tgDialog('system', _('Системные компоненты Telegram'), 'settings', [ tgProvisionCard ]);
+		const tgTab = E('div', { hidden: true, class: 'nfm-tg-page' }, [
+			E('style', {}, [ Styles.telegram ]),
+			E('div', { class: 'nfm-tg-strip' }, [
+				E('div', { class: 'nfm-tg-identity' }, [ tgPageIcon('send'), E('b', {}, _('Telegram-бот')) ]),
+				tgHeroBot, tgHeroRoute, E('div', { class: 'nfm-tg-enable' }, tgMasterField), tgSaveHome
+			]),
+			E('div', { class: 'nfm-tg-metrics' }, [ tgAvailabilityMetric.el, tgApiMetric.el, tgLossMetric.el, tgVpnMetric.el ]),
+			E('div', { class: 'nfm-tg-health-grid' }, [
+				card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody,
+					E('div', { class: 'nfm-tg-actions' }, [ tgLink('timing', _('Разбивка задержки'), 'proxy'), tgHealthNowButton ]) ])),
+				card([ _('Доступность бота'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('24 часа')) ], tgHealthBotBody)
+			]),
+			E('div', { class: 'nfm-tg-shortcuts' }, [
+				card(_('Настройки бота'), E('div', {}, [
+					tgLink('connection', _('Данные подключения'), 'send'), tgLink('notify', _('Уведомления'), 'bell'),
+					tgLink('bot', _('Управление ботом'), 'bot')
+				])),
+				card(_('Диагностика'), E('div', {}, [
+					tgLink('route', _('Маршрут Telegram'), 'route'), tgLink('status', _('Статус маршрута'), 'shield'),
+					tgLink('system', _('Системные компоненты Telegram'), 'settings')
+				]))
+			]),
+			...Object.values(tgDialogs).map(item => item.dialog)
+		]);
+		tgTab.addEventListener('input', () => { tgSettingsMsg.textContent = ''; });

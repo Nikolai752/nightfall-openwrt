@@ -1,3 +1,28 @@
+## v1.30.27 · Telegram в мониторе ресурсов
+
+- На вкладке TG Bot видны состояние бота, активный маршрут и четыре карточки показателей. Настройки и диагностика открываются в отдельных окнах с собственной прокруткой.
+- Графики связи с Telegram API и доступности бота используют оформление «Обзора» и по умолчанию показывают сутки. Для API также доступны час и семь дней. Подсказки показывают время и значения, пропуски в истории опросов остаются пустыми.
+- В «Опросах» доступны 48 получасовых интервалов. «История доступности» показывает время сбоя, восстановление и длительность. Столбцы выровнены для коротких и длинных событий.
+- Разделены данные о вызовах API, проверках без ответа и этапах задержки. Статус маршрута можно посмотреть отдельно от выбора VPN-выхода.
+
+### English
+
+## v1.30.27 · Telegram in Resource Monitor
+
+- The TG Bot tab shows bot status, the active route and four metric cards. Settings and diagnostics open in separate scrollable dialogs.
+- API latency and bot availability charts use the Overview style and default to 24 hours. API history also supports one hour and seven days. Tooltips show times and values, and missing polling data leaves gaps.
+- Polls lists 48 half-hour intervals. Availability history shows outages, recovery times and durations in aligned columns.
+- API calls, unanswered checks and latency stages have separate views. Route status opens independently of VPN exit selection.
+
+### 中文
+
+## v1.30.27 · 资源监控中的 Telegram
+
+- TG Bot 标签页显示机器人状态、当前路由和四张指标卡片。设置和诊断分别在可滚动的弹窗中打开。
+- API 延迟和机器人可用性图表沿用概览页的样式，默认显示最近 24 小时。API 还可切换到 1 小时或 7 天。提示框显示时间和数值，缺失的轮询数据保留为空白。
+- 轮询统计按半小时分为 48 个时段。可用性历史按列对齐故障、恢复时间和持续时长。
+- API 调用、未响应的检查和延迟分解分别显示。可以单独查看路由状态，无需打开 VPN 出口选择窗口。
+
 ## v1.30.26 · Ресурсы Nightfall и распознавание приложений через Steer
 
 - Добавлена категория «Удалённый доступ» для «Ассистента», AnyDesk, RustDesk, TeamViewer, Splashtop и Chrome Remote Desktop. Появились точные правила по IP, протоколу и порту. При однозначном позднем DNS-ответе сборщик может уточнить предыдущий замер.
