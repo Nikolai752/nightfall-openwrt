@@ -7,9 +7,8 @@ probe_steer_output() {
 	[ "$READY" = true ] || { ERR="Выход Steer не готов: интерфейс, таблица или маршрут не прошли базовую проверку"; return 1; }
 	mark_num=$((MARK | ZAPRET_SKIP_MARK))
 	PROBE_MARK=$(printf '0x%08x' "$mark_num")
-	lookup=$("$IP" -4 route get 149.154.167.220 mark "$PROBE_MARK" uid "$UID_TG" 2>&1)
-	printf '%s\n' "$lookup" | grep -Fq "dev $DEV" || {
-		ERR="Проверка ядра не подтвердила выход $OUT_NAME: метка $PROBE_MARK не ведёт через $DEV"
+	steer_lookup "$PROBE_MARK" "$UID_TG" "$DEV" || {
+		ERR="Проверка ядра не подтвердила выход $OUT_NAME: метка $PROBE_MARK не ведёт через $DEV ($(steer_lookup_detail "$PROBE_MARK" "$UID_TG"))"
 		return 1
 	}
 	PROBE_DEVICE=$DEV; PROBE_TABLE=$TABLE; PROBE_SOURCE=steer

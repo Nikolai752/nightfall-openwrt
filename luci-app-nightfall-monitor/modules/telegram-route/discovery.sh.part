@@ -39,7 +39,7 @@ read_steer_output() {
 	printf '%s' "$MARK" | grep -qE '^0x[0-9A-Fa-f]{1,8}$' || READY=false
 	updev "$DEV" || READY=false
 	route=$("$IP" -4 route show table "$TABLE" default 2>/dev/null | head -n 1)
-	[ -n "$route" ] && printf '%s\n' "$route" | grep -Fq "dev $DEV" || READY=false
+	[ -n "$route" ] && printf '%s\n' "$route" | route_uses_device "$DEV" || READY=false
 }
 discover_steer() {
 	load_status || return 0
