@@ -80,11 +80,19 @@ async function geometry(page) {
               await page.setContent(fixture(modal, multiple, style, dark));
               await page.addScriptTag({ content: js + '\ninitMobileDropdowns();' });
               const closed = await page.locator('#widget').boundingBox();
+              if (width < 899) {
+                assert.equal(await page.locator('#widget > ul > li:visible').count(), 1, 'closed anchor must only show displayed choice');
+              }
               await open(page);
               if (width < 899) {
                 await page.waitForFunction(() => document.querySelector('ul.dropdown').hasAttribute('data-nf-mobile-menu'));
                 // Allow LuCI-style height transition to settle.
                 await page.waitForTimeout(180);
+              }
+              if (width < 899) {
+                assert.equal(await page.locator('#widget > ul.preview > li:visible').count(), 1, 'open anchor must not expose every cloned option');
+                assert.equal(await page.locator('#widget > ul.dropdown > li:visible').count(), 20, 'all actual options must remain available');
+                assert.equal(await page.locator('#widget > ul.preview > li[display]').evaluate(e => getComputedStyle(e).display), multiple ? 'flex' : 'block');
               }
               const g = await geometry(page), msg = JSON.stringify({ width, modal, multiple, style, g });
               if (width < 899) {
@@ -114,6 +122,7 @@ async function geometry(page) {
               });
               await page.waitForFunction(() => !document.querySelector('#widget > ul').hasAttribute('data-nf-mobile-menu'));
               const after = await page.locator('#widget').boundingBox();
+              if (width < 899) assert.equal(await page.locator('#widget > ul > li:visible').count(), 1, 'closed anchor after cleanup');
               assert(Math.abs(closed.width - after.width) <= 1, msg);
             } finally { await page.close(); }
           }

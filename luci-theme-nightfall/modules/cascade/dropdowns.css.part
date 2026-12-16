@@ -1,6 +1,25 @@
 /* #200: rich LuCI menus on narrow viewports. No desktop or closed-widget
  * geometry changes. The theme keeps LuCI's original option nodes and events. */
 @media (max-width: 899px) {
+	/* LuCI clones the entire option list into ul.preview on open. Only
+	 * items carrying its display attribute belong in the anchor. */
+	html .cbi-dropdown:not(.btn):not(.cbi-button) > ul:not(.dropdown) > li:not([display]) {
+		display: none !important;
+	}
+	html .cbi-dropdown:not(.btn):not(.cbi-button) > ul:not(.dropdown) {
+		min-width: 0;
+	}
+	html .cbi-dropdown:not(.btn):not(.cbi-button):not([multiple]) > ul:not(.dropdown) > li[display] {
+		display: block !important;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	html .cbi-dropdown[open]:not(.btn):not(.cbi-button) > ul.preview > li[display] {
+		background: transparent;
+	}
+
 	html .cbi-value:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]),
 	html .cbi-value-field:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]),
 	html .table .td:has(.cbi-dropdown[open] > ul[data-nf-mobile-menu]) {
