@@ -8,7 +8,7 @@
 
 <p align="center"><strong>现代 LuCI 主题与家庭路由器监控中心</strong></p>
 
-Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
+Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。
 
 <p align="center">
   <a href="https://github.com/Nikolai752/nightfall-openwrt/releases/latest"><img alt="下载 Nightfall" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20Nightfall-2563eb?style=for-the-badge&logo=github&logoColor=white"></a>
@@ -41,7 +41,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 | **📱 移动端** | 自适应页面、快捷操作及设置。 |
 | **🛠 诊断** | 网络检测、事件日志和互联网访问控制。 |
 
-支持 Lite 模式及外部存储历史记录。英语界面翻译尚未完成。
+目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。 支持 Lite 模式及外部存储历史记录。英语界面翻译尚未完成。
 
 [设备兼容性与实机测试反馈](docs/compatibility/README.md) · [媒体资源和截图](docs/media/README.md) · [参与贡献](CONTRIBUTING.md)
 
