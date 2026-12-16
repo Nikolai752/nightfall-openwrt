@@ -117,6 +117,12 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 - 路由器可使用多线程测试互联网速度，支持 Cloudflare、Yandex Mirror、Hetzner、OVH 或自定义地址，可手动或按计划运行。
 - 即使页面关闭，也可收到过热、内存不足、闪存空间不足、负载过高、互联网中断和新设备接入等提醒。
 
+### Nightfall 占用多少 CPU 和内存？
+
+打开**资源监控 → 概览 → Nightfall 资源**，查看最近五分钟的曲线以及 Collector、DNS Observer、Telegram Bot 和 Notify 的资源占用。CPU 百分比以所有核心的总算力为基准。多个进程的 RSS 可能重复计算共享内存，短时任务也可能在两次采样之间结束。
+
+在完整模式下启用应用统计后，Nightfall 会自动检查 **Steer 2.7.0 及以上版本**的本地 DNS 映射。多个服务可以共用一个 VPN 通道。[查看导入状态及指标说明](docs/steer-dns-map.zh-CN.md)。
+
 ### 按应用统计流量
 - 查看 YouTube、Telegram、Netflix、Google、Yandex 等服务今天、最近 7 天、最近 30 天或累计的流量，也可按设备查看。
 - 可对比不同时间段，并将流量、应用、图表和日志导出为 CSV。
@@ -140,6 +146,8 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 概览页面的“应用流量”卡片显示 YouTube、Telegram、Netflix 等服务的流量，可按今天、7 天、30 天、累计或设备查看。“其他”项目下方还会列出流量较大的未识别域名。
 
 点击卡片中的按钮即可启用。Nightfall 会打开 dnsmasq DNS 日志（保存在 RAM 中的 `/tmp/nightfall-dns.log`，最大 1 MB）和 conntrack 计数器，并将连接地址与 DNS 请求中的域名匹配。关闭功能后会恢复 dnsmasq 之前的设置。内置规则位于 `/usr/share/nightfall/apps.list`；自定义规则可写入 `/etc/nightfall-apps.list`，格式为 `名称|空格分隔的域名|IP 前缀`，自定义规则优先检查。
+
+可在 `/etc/nightfall-apps.list` 中添加第四个字段，例如 `Remote|||192.0.2.5/tcp/8443 2001:db8::5/udp/8443`。
 
 **应用识别。** 在完整模式（`APPS=1`、`LITE=0`）下，AArch64 设备上的 DNS Observer 还可观察局域网中的普通 DNS 响应。Nightfall 可将同一设备通过 IPv6 发出的 DNS 查询与 IPv4 下载关联起来。在中继器后，可根据 DHCPv6 或 DAD 和 MLDv2 报文识别新的临时 IPv6 地址。仅凭中继器共享的 MAC 地址无法确认设备。
 

@@ -5788,3 +5788,138 @@ msgstr "路由检查结束但未返回结果"
 
 msgid "Идёт проверка всех VPN-выходов"
 msgstr "正在检查所有 VPN 出口"
+
+msgid "Мониторинг Nightfall"
+msgstr "Nightfall 自身监控"
+
+msgid "Доля всех ядер"
+msgstr "占全部 CPU 核心的比例"
+
+msgid "Процессы Nightfall"
+msgstr "Nightfall 进程"
+
+msgid "Хранилище истории"
+msgstr "历史存储"
+
+msgid "Компоненты Nightfall"
+msgstr "Nightfall 组件"
+
+msgid "Компонент"
+msgstr "组件"
+
+msgid "RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер."
+msgstr "RSS 为估算值：共享内存可能重复计入，短生命周期进程的 CPU 使用率可能未被采样。"
+
+msgid "Работает"
+msgstr "运行中"
+
+msgid "Ожидание"
+msgstr "空闲"
+
+msgid "Не запущен"
+msgstr "未运行"
+
+msgid "Нет свежих данных мониторинга Nightfall"
+msgstr "没有最新的 Nightfall 监控数据"
+
+msgid "Последний замер: "
+msgstr "上次采样："
+
+msgid "Последний этап учёта"
+msgstr "上次流量统计阶段"
+
+msgid "Записей DNS Observer"
+msgstr "DNS Observer 记录数"
+
+msgid "Номинальный интервал Collector: "
+msgstr "Collector 标称采样间隔："
+
+msgid "Настроенный накопитель"
+msgstr "已配置的文件系统"
+
+msgid "Интервал Collector: "
+msgstr "Collector 采样间隔："
+
+msgid "Постоянная история активна"
+msgstr "持久历史记录已启用"
+
+msgid "Только временная история"
+msgstr "仅临时历史记录"
+
+msgid "Постоянная история недоступна"
+msgstr "持久历史记录不可用"
+
+msgid "Архив истории: "
+msgstr "历史记录归档："
+
+msgid "Последнее сохранение: "
+msgstr "上次保存："
+
+msgid "Нагрузка Nightfall"
+msgstr "Nightfall 负载"
+
+msgid "Подробнее о хранилище"
+msgstr "存储详情"
+
+msgid "Собственная нагрузка"
+msgstr "自身资源占用"
+
+msgid "Интервал Collector"
+msgstr "Collector 采样间隔"
+
+msgid "Активные компоненты: "
+msgstr "活动组件："
+
+msgid "Компоненты в норме"
+msgstr "组件运行正常"
+
+msgid "Ресурсы Nightfall"
+msgstr "Nightfall 资源"
+
+msgid "Скрыть подробности"
+msgstr "收起详情"
+
+msgid "Развернуть"
+msgstr "展开"
+
+msgid "Свернуть"
+msgstr "收起"
+
+msgid "Последнее сохранение"
+msgstr "上次保存"
+
+msgid "Успешно"
+msgstr "成功"
+
+msgid "Последний замер"
+msgstr "上次采样"
+
+msgid "Нет свежих данных"
+msgstr "无最新数据"
+
+msgid "Ошибка импорта"
+msgstr "导入失败"
+
+msgid "Карта пуста"
+msgstr "映射为空"
+
+msgid "Карта загружена"
+msgstr "映射已加载"
+
+msgid "Записей DNS"
+msgstr "DNS 记录数"
+
+msgid "Уникальных IP"
+msgstr "不同 IP 数"
+
+msgid "Время импорта"
+msgstr "导入耗时"
+
+msgid "страниц"
+msgstr "页数"
+
+msgid "Пик памяти скрипта"
+msgstr "脚本峰值内存"
+
+msgid "Удалённый доступ"
+msgstr "远程访问"

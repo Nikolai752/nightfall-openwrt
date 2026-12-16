@@ -1,0 +1,104 @@
+.nfm-self-monitor { margin: 0 0 12px; min-width: 0; }
+.nfm-self-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; cursor: pointer; list-style: none; padding: 0 0 6px; color: var(--nfm-text); }
+.nfm-self-summary::-webkit-details-marker { display: none; }
+.nfm-self-summary::marker { content: ''; }
+.nfm-self-heading { display: inline-flex; gap: 6px; align-items: center; flex: 0 0 auto; white-space: nowrap; font-size: 14px; line-height: 1.3; font-weight: 600; margin-right: auto; }
+.nfm-self-heading > svg { display: block; width: 16px; height: 16px; min-width: 16px; max-width: 16px; flex: 0 0 16px; color: var(--nfm-accent); }
+.nfm-self-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 9px; border: 1px solid var(--nfm-border); border-radius: 7px; background: var(--nfm-card); color: var(--nfm-text); font-size: 12px; font-weight: 500; line-height: 1.3; }
+.nfm-self-summary:hover .nfm-self-toggle { background: var(--nfm-card2); border-color: color-mix(in srgb, var(--nfm-accent) 45%, var(--nfm-border)); }
+.nfm-self-chevron { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); flex: none; }
+.nfm-self-label-open { display: none; }
+.nfm-self-details[open] > summary .nfm-self-label-open { display: inline; }
+.nfm-self-details[open] > summary .nfm-self-label-closed { display: none; }
+.nfm-self-details[open] > summary .nfm-self-chevron { transform: rotate(225deg); }
+.nfm-self-summary:focus-visible { outline: 2px solid var(--nfm-accent); outline-offset: 3px; border-radius: 7px; }
+.nfm-self-grid { margin-top: 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.nfm-self-stat { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.nfm-self-stat .nfm-v { font-size: 17px; }
+.nfm-self-content { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch; }
+.nfm-self-content > *, .nfm-self-grid > * { min-width: 0; }
+.nfm-self-content .nfm-card { padding: 12px 16px; }
+.nfm-self-content .nfm-card-title { margin-bottom: 8px; }
+.nfm-self-chart-card { display: flex; flex-direction: column; }
+.nfm-self-chart-card .nfm-chart { flex: 1 0 auto; grid-template-rows: minmax(var(--h), 1fr) auto; }
+.nfm-self-state { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11px; color: var(--nfm-dim); line-height: 1.35; }
+.nfm-self-state::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.nfm-self-state.ok { color: var(--c-up); }
+.nfm-self-state.warn { color: #d49a32; }
+.nfm-self-state.bad { color: #e5484d; }
+.nfm-self-table { width: 100%; }
+.nfm-self-table th, .nfm-self-table td { padding: 4px 6px; }
+.nfm-self-table td:first-child { overflow-wrap: anywhere; }
+.nfm-self-component { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.nfm-self-table td.r { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nfm-self-footer { padding: 10px 14px; }
+.nfm-self-steer:not([hidden]) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--nfm-border); }
+.nfm-steer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-bottom: 8px; }
+.nfm-steer-head .nfm-s { margin-inline-start: auto; overflow-wrap: anywhere; }
+.nfm-self-steer .nfm-self-diagnostics > div { display: grid; align-content: space-between; gap: 4px; padding: 8px; border-radius: 9px; background: var(--nfm-card2); overflow-wrap: anywhere; }
+.nfm-self-footer:hover { transform: none; }
+.nfm-self-diagnostics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.nfm-self-diag-tile { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--nfm-border); border-radius: 8px; background: var(--nfm-card2); }
+.nfm-self-diag-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; color: var(--c, var(--nfm-accent)); background: color-mix(in srgb, currentColor 12%, transparent); }
+.nfm-self-diag-icon svg { width: 20px; height: 20px; }
+.nfm-self-diag-copy { display: grid; gap: 3px; min-width: 0; }
+.nfm-self-diagnostics small { color: var(--nfm-dim); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.nfm-self-diag-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; }
+.nfm-self-diagnostics b { font-size: 17px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.nfm-self-diag-value .nfm-self-state { white-space: normal; }
+.nfm-self-footer-meta { border-top: 1px solid var(--nfm-border); margin-top: 10px; padding-top: 10px; display: grid; gap: 8px; }
+.nfm-self-storage-body { min-width: 0; }
+.nfm-self-disk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nfm-self-disk { display: grid; gap: 7px; padding: 11px 12px; border: 1px solid var(--nfm-border); border-radius: 8px; background: var(--nfm-card2); min-width: 0; }
+.nfm-self-disk-head { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; font-size: 12px; }
+.nfm-self-disk-head b { overflow-wrap: anywhere; }
+.nfm-self-disk-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nfm-self-disk .nfm-bar { height: 5px; background: var(--nfm-border); }
+.nfm-self-storage-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.nfm-self-time-tile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 11px; border: 1px solid var(--nfm-border); border-radius: 8px; background: var(--nfm-card2); }
+.nfm-self-time-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; color: var(--c, var(--nfm-accent)); background: color-mix(in srgb, currentColor 12%, transparent); }
+.nfm-self-time-icon svg { width: 17px; height: 17px; }
+.nfm-self-time-copy { display: grid; gap: 2px; min-width: 0; }
+.nfm-self-time-copy small { color: var(--nfm-dim); font-size: 11px; line-height: 1.3; }
+.nfm-self-time-copy time { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nfm-self-sample .nfm-self-diag-icon { color: var(--c-temp); }
+.nfm-self-sample.is-stale .nfm-self-diag-icon { color: var(--nfm-dim); }
+.nfm-self-sample time { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .nfm-self-diagnostics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .nfm-self-content { grid-template-columns: minmax(0, 1fr); }
+  .nfm-self-chart-card .nfm-chart { flex: none; grid-template-rows: var(--h) auto; }
+}
+@media (max-width: 720px) {
+  .nfm-self-diagnostics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .nfm-self-diag-tile { padding: 7px 10px; }
+  .nfm-self-diag-icon { width: 30px; height: 30px; }
+  .nfm-self-diag-icon svg { width: 17px; height: 17px; }
+  .nfm-self-diag-copy { flex: 1; gap: 3px; }
+  .nfm-self-diag-value { justify-content: flex-start; }
+  .nfm-self-sample time { font-size: 12px; }
+  .nfm-self-diagnostics b { font-size: 14px; }
+}
+@media (max-width: 600px) {
+  .nfm-self-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .nfm-self-content { gap: 8px; }
+  .nfm-self-monitor .nfm-card { padding: 10px; }
+  .nfm-self-grid .nfm-metric { gap: 6px; }
+  .nfm-self-grid .nfm-ring { width: 48px; height: 48px; }
+  .nfm-self-grid .nfm-ring-label { font-size: 11px; }
+  .nfm-self-grid .nfm-v { font-size: 13px; overflow-wrap: anywhere; }
+  .nfm-self-grid .nfm-k, .nfm-self-grid .nfm-s { font-size: 10px; }
+  .nfm-self-monitor .nfm-xl { font-size: 9px; }
+  .nfm-self-diagnostics { gap: 6px; }
+  .nfm-self-diagnostics b { font-size: 14px; }
+  .nfm-self-heading { font-size: 13px; }
+  .nfm-self-heading > svg { width: 15px; height: 15px; min-width: 15px; max-width: 15px; flex-basis: 15px; }
+  .nfm-self-summary > .nfm-self-state { order: 3; flex-basis: 100%; }
+  .nfm-self-disk-grid { grid-template-columns: minmax(0, 1fr); }
+  .nfm-self-storage-meta { gap: 6px; }
+  .nfm-self-time-tile { padding: 7px; gap: 6px; }
+  .nfm-self-time-icon { width: 26px; height: 26px; }
+  .nfm-self-time-copy time { font-size: 12px; }
+}
+@media (max-width: 340px) { .nfm-self-grid, .nfm-self-storage-meta, .nfm-self-diagnostics { grid-template-columns: minmax(0, 1fr); } }
+

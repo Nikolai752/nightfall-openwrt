@@ -12,11 +12,13 @@ const STORE_KEY = 'nightfall-monitor-v1';
 
 return baseclass.extend({
 	build({ fs, ui, CFG, INTERVAL, RANGES, SECBIN,
-		MISSING, callInitList, callServiceList }) {
+		MISSING, callInitList, callServiceList, SelfMonitor }) {
+		const selfMonitor = SelfMonitor.createSampler({ maxGap: FULL_EVERY * INTERVAL * 3 });
 		const S = {
 			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: Object.create(null),
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
 			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
+			selfMonitor: selfMonitor.state,
 			at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
 		};
 
@@ -138,6 +140,7 @@ return baseclass.extend({
 				} catch (e) {}
 			}
 
+			selfMonitor.ingest(d, now);
 			if (d.procs) {
 				const rate = {};
 				if (S.prevProcs && S.prevProcs.up < d.up) {

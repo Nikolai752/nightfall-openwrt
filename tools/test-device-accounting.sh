@@ -196,6 +196,7 @@ grep -qx '192.168.1.110|YouTube|Direct|65900|2100' "$DIR/apps.day" || fail "rese
 APPS=0
 do_devices
 [ ! -e "$DIR/ct.apps.state" ] || fail "disabled APPS retained labels"
+[ ! -e "$DIR/apps.other" ] && [ ! -e "$DIR/apps.sources" ] || fail "disabled APPS retained diagnostics"
 APPS=1
 printf '%s\n' "203.0.113.10|Netflix|$now|static.netflix.com" > "$DIR/dns.map"
 mkct 200 1900 3000 40000 900000
@@ -266,6 +267,68 @@ sample_udp gap
 sample_udp 7000 4000 id=2
 grep -qx '192.168.1.120 2816388278 10300' "$DIR/dev.day" || fail "expired baseline reused"
 ok "partial conntrack gaps, large counters, label retention, reset, ID reuse and expiry"
+
+# A Steer subset survives a missing dump. A late Observer answer only changes new bytes.
+: > "$DIR/dns.map"
+echo "203.0.113.20|OpenAI|$((now+60))|chatgpt.com" > "$DIR/steer-dns.apps.map"
+sample_udp 1000 100 id=3
+sample_udp gap
+sample_udp 2000 200 id=3
+echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.120" > "$DIR/dns-observer.apps.map"
+sample_udp 3000 300 id=3
+grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer TTL or subset incorrect"
+grep -Fxq '192.168.1.120|GitHub|Direct|1000|100' "$DIR/apps.day" || fail "late Observer delta incorrect"
+grep -Fxq '192.168.1.120|1100|2816371578|2200|0|0|27000|0' "$DIR/apps.sources" || fail "origins across gaps: $(cat "$DIR/apps.sources")"
+grep -Fxq '192.168.1.120|203.0.113.20|udp|443|Direct|nodns|27000' "$DIR/apps.other" || fail "unknown detail"
+ok "Steer subset, gap and late Observer correction"
+echo "203.0.113.20|GitHub|$((now+60))|github.com" > "$DIR/steer-dns.apps.map"
+echo "203.0.113.20|GitHub|$((now+60))|api.github.com" >> "$DIR/steer-dns.apps.map"
+sample_udp 4000 400 id=3
+echo "203.0.113.20|OpenAI|$((now+60))|chatgpt.com" > "$DIR/steer-dns.apps.map"
+echo "203.0.113.20|GitHub|$((now+60))|github.com|192.168.1.121" > "$DIR/dns-observer.apps.map"
+echo 'ipv4 2 tcp 6 300 src=192.168.1.121 dst=203.0.113.20 sport=44001 dport=443 bytes=12 bytes=50 mark=0' >> "$CT"
+do_devices
+grep -Fxq '192.168.1.121|62|0|0|0|0|0|62' "$DIR/apps.sources" || fail "conflict or double counting"
+grep -Fxq '192.168.1.120|GitHub|Direct|2000|200|0|1100' "$DIR/apps.day" || fail "Observer overlap double counted"
+grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer history lost"
+
+: > "$DIR/steer-dns.apps.map"
+: > "$DIR/dns-observer.apps.map"
+printf '203.0.113.20|YouTube|%s|youtube.com\n203.0.113.20|Google|%s|google.com\n' "$now" "$now" > "$DIR/dns.map"
+sample_udp 1500 100 id=4
+echo "203.0.113.20|Wildberries|$((now+60))|basket.geobasket.ru|192.168.1.120" > "$DIR/dns-observer.apps.map"
+sample_udp 2000 200 id=4
+grep -Fxq '192.168.1.120|Прочее · Общий IP (CDN)|Direct|1500|100' "$DIR/apps.day" || fail "ambiguous bytes rewritten"
+grep -Fxq '192.168.1.120|Wildberries|Direct|500|100' "$DIR/apps.day" || fail "client-specific upgrade lost"
+ok "Late per-client answer resolves a shared IP for new bytes only"
+
+# New client, delayed DNS with a stable tuple. Exercise emptying the only detail row.
+: > "$DIR/dns.map"; : > "$DIR/dns-observer.apps.map"; : > "$DIR/apps.other"
+late_sample() {
+  now=$((now + 15)); dtm=15
+  echo "ipv4 2 tcp 6 300 src=192.168.1.122 dst=203.0.113.99 sport=44100 dport=443 bytes=$1 bytes=$2 mark=0 id=$3" > "$CT"
+  do_devices || fail "late sample"
+}
+late_sample 100 900 101
+grep -Fxq '192.168.1.122|203.0.113.99|tcp|443|Direct|nodns|1000' "$DIR/apps.other" || fail "late baseline"
+echo "203.0.113.99|AnyDesk|$((now+60))|net.anydesk.com" > "$DIR/steer-dns.apps.map"
+late_sample 150 950 101
+late_sample 150 950 101
+grep -Fxq '192.168.1.122|AnyDesk|Direct|950|150|1100|100' "$DIR/apps.day" || fail "late move or Steer snapshot: $(grep 192.168.1.122 "$DIR/apps.day")"
+grep -Fxq '192.168.1.122|0|0|1100|0|0|0|0' "$DIR/apps.sources" || fail "late sources"
+grep -Fxq '192.168.1.122|203.0.113.99|Direct|950|150' "$DIR/apps.ip.day" || fail "late IP double count"
+[ ! -s "$DIR/apps.other" ] || fail "late ghost"
+: > "$DIR/steer-dns.apps.map"
+late_sample 10 70 102
+echo "203.0.113.99|TeamViewer|$now|teamviewer.com" > "$DIR/dns.map"
+late_sample 20 100 103
+grep -Fxq '192.168.1.122|Прочее · Нет DNS-имени|Direct|70|10' "$DIR/apps.day" || fail "late crossed conntrack ID"
+: > "$DIR/dns.map"
+late_sample 2 98 104
+echo "203.0.113.99|RustDesk|$((now+60))|rustdesk.com|192.168.1.122" > "$DIR/dns-observer.apps.map"
+late_sample 2 98 104
+grep -Fxq '192.168.1.122|RustDesk|Direct|98|2' "$DIR/apps.day" || fail "Observer correction with idle counters"
+ok "Late DNS transfers only once, preserving route, byte totals and original snapshot"
 
 sh -n "$COLLECTOR"
 

@@ -64,6 +64,7 @@ bundle htdocs/luci-static/resources/nightfall-monitor-styles.js 644 \
     monitor-styles/navigation.js.part \
     monitor-styles/settings.js.part \
     monitor-styles/devices-actions.js.part \
+    monitor-styles/self-monitor.js.part \
     monitor-styles/alerts-logs-diagnostics.js.part \
     monitor-styles/telegram-layout.js.part \
     monitor-styles/telegram-health.js.part \

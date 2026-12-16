@@ -2,6 +2,12 @@
 
 [Русский](traffic-accounting.md) · [English](traffic-accounting.en.md) · [简体中文](traffic-accounting.zh-CN.md)
 
+## Reading the identification percentage
+
+The bar shows the share of downloaded and uploaded bytes outside Other for the selected device and period. It includes apps beyond the visible leaders and identified apps with an unknown route. It works without Steer and is hidden when there is no traffic.
+
+A unique DNS Observer answer for the same device can identify subsequent bytes on a previously ambiguous connection. Existing history is unchanged. The catalog adds Wildberries media domains including geobasket.ru and the specific Apple host apple-relay.fastly-edge.com. Other Fastly hosts are evaluated separately.
+
 ## 1. Enable accounting
 
 Open **Overview → Traffic by application** and enable accounting in full mode. Open a new site or video and wait two sampling cycles. If the card is empty, check these values over SSH.

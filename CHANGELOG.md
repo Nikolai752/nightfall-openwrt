@@ -1,3 +1,58 @@
+## v1.30.26 · Ресурсы Nightfall и распознавание приложений через Steer
+
+- Добавлена категория «Удалённый доступ» для «Ассистента», AnyDesk, RustDesk, TeamViewer, Splashtop и Chrome Remote Desktop. Появились точные правила по IP, протоколу и порту. При однозначном позднем DNS-ответе сборщик может уточнить предыдущий замер.
+
+- В карточке «Трафик по приложениям» списки «Не распознано» и «Диагностика распознавания» открываются в отдельных окнах с поиском и прокруткой.
+- Исправлена обработка параллельных CNAME в нумерованном журнале dnsmasq. Добавлены проверка локальных DNS-портов, Plati.Market и узел DigiSeller.
+- В «Трафике по приложениям» за сегодня можно посмотреть вклад каждого источника, объём расхождений и крупнейшие назначения «Прочего». Домен vkuserlive.net закреплён за VK Видео.
+
+- [Распознавание] Индикатор показывает долю трафика, для которого удалось определить приложение. В расчёт входят все приложения за выбранный период. Уточнены правила для Wildberries, Apple и IPv6. Поздний ответ DNS Observer может вывести новые байты активного соединения из «Прочего».
+
+- [Монитор ресурсов] На вкладке «Обзор» появился сворачиваемый блок «Ресурсы Nightfall». Он показывает нагрузку на процессор и память за последние пять минут, состояние компонентов, время последнего учёта и сохранения истории.
+- [Трафик по приложениям] Nightfall может распознавать сервисы внутри общего канала по DNS-карте Steer 2.7.0 и новее. Карточка показывает объём и долю такого трафика для выбранного устройства и периода. Эти байты уже входят в общий итог.
+- [Точность учёта] Если позднее приходит DNS-ответ конкретного устройства, сборщик уточняет приложение для новых байтов соединения. При конфликте приложений на одном IP адрес остаётся в «Прочем». Без Steer прежние способы распознавания продолжают работать.
+- [Steer] В карточке приложений отдельно показаны совпадения IP с действующей картой и трафик, для которого Steer помог определить приложение. Однозначная запись Steer может уточнить одиночное «Прочее» от dnsmasq. Данные устройства и конфликты на общих IP сохраняют приоритет.
+- [Диагностика] В «Ресурсах Nightfall» видны состояние импорта Steer, число записей и уникальных IP, время загрузки карты и пик памяти скрипта.
+- [Благодарность] Спасибо команде **Steer** и лично **@xyzmean** за то, что откликнулись на запрос Nightfall и реализовали [команду `steer dns-map` в Steer 2.7.0](https://github.com/splify2/steer/issues/45#issuecomment-7749112540). Благодаря вам Nightfall может различать сервисы без отдельного канала маршрутизации для каждого приложения.
+
+### English
+
+## v1.30.26 · Nightfall resources and app identification with Steer
+
+- Added Remote access for Ассистент, AnyDesk, RustDesk, TeamViewer, Splashtop and Chrome Remote Desktop, exact IP/protocol/port rules and correction of the previous sample on unambiguous late DNS answers.
+
+- Open unrecognized traffic and attribution diagnostics in separate searchable dialogs from the app traffic card.
+- Fixed overlapping CNAME replies in numbered dnsmasq logs. Added a local DNS port check, Plati.Market and a DigiSeller host.
+- Today’s app diagnostics show attribution by source, overlapping disagreements and top Other destinations. VK Video now owns vkuserlive.net.
+
+- [Identification] A progress bar shows the share of traffic identified across all apps in the selected period. Updated Wildberries, Apple and IPv6 matching. A late DNS Observer answer can identify subsequent bytes on a connection previously shown under Other.
+
+- [Resource Monitor] The new collapsible Nightfall resources panel on Overview shows five minutes of CPU and memory usage, component status, the last accounting run and the last history save.
+- [Application traffic] Nightfall can use the DNS map in Steer 2.7.0 and later to identify services that share a routing channel. The card shows the bytes and percentage identified through Steer for the selected device and period. These bytes are already included in the total.
+- [Accounting] A later device-specific DNS answer can correct the app for subsequent bytes on a connection. Conflicting app labels on a shared IP remain under Other. Existing methods continue to work without Steer.
+- [Steer] The app card separates live IP map matches from traffic identified through Steer. A single unclassified dnsmasq label can be refined when Steer agrees on one app. Device-specific evidence and shared IP conflicts retain priority.
+- [Diagnostics] Nightfall resources shows the import status, record and unique IP counts, import time and peak memory used by the import script.
+- [Acknowledgements] Thank you to the **Steer** developers, especially **@xyzmean**, for responding to Nightfall’s request and [implementing `steer dns-map` in Steer 2.7.0](https://github.com/splify2/steer/issues/45#issuecomment-7749112540). This lets Nightfall distinguish services without a separate routing channel for each app.
+
+### 中文
+
+## v1.30.26 · Nightfall 资源监控与 Steer 应用识别
+
+- 新增远程访问分类，支持 Ассистент、AnyDesk、RustDesk、TeamViewer、Splashtop 和 Chrome Remote Desktop。支持精确 IP、协议和端口规则，可根据明确的延迟 DNS 响应修正上一次采样。
+
+- 应用流量卡片中的未识别流量和识别诊断分别在可搜索的独立窗口中打开。
+- 修复了带编号的 dnsmasq 日志中的并发 CNAME 解析，新增本地 DNS 端口检查、Plati.Market 和 DigiSeller 主机。
+- 今天的应用诊断显示各来源的流量、来源冲突和“其他”的主要目标。vkuserlive.net 归入 VK 视频。
+
+- [应用识别] 进度条显示所选时段内所有已识别应用的流量占比。改进了 Wildberries、Apple 和 IPv6 的匹配规则。DNS Observer 的延迟响应可以识别之前归入“其他”的连接的后续流量。
+
+- [资源监控] “概览”新增可折叠的 Nightfall 资源面板，显示最近五分钟的 CPU 和内存使用情况、各组件状态、上次流量统计及历史记录保存时间。
+- [应用流量] Nightfall 可通过 Steer 2.7.0 及以上版本的 DNS 映射识别共用路由通道的服务。卡片显示所选设备和时段内通过 Steer 识别的流量及占比。这部分流量已计入总量。
+- [流量统计] 收到特定设备的 DNS 响应后，采集器可以修正该连接后续流量的应用归属。同一 IP 对应多个冲突的应用时，流量仍归入“其他”。未安装 Steer 时，原有识别方式仍可使用。
+- [Steer] 应用卡片分别显示与有效映射匹配的 IP 流量和通过 Steer 额外识别的流量。若 dnsmasq 仅有一条未分类的域名记录，Steer 可以补充明确的应用归属。设备级信息和共享 IP 冲突仍优先处理。
+- [诊断] Nightfall 资源面板显示导入状态、记录数、不同 IP 数、导入耗时及导入脚本的峰值内存。
+- [致谢] 感谢 **Steer** 开发团队，特别是 **@xyzmean**，响应 Nightfall 的需求，在 [Steer 2.7.0 中实现了 `steer dns-map` 命令](https://github.com/splify2/steer/issues/45#issuecomment-7749112540)。有了这项功能，Nightfall 无需为每个应用单独设置路由通道即可区分不同服务。
+
 ## v1.30.25 · Управление доступом и обновление графиков
 
 - [Доступ в интернет] Если роутер не смог применить правило, Nightfall сообщает об ошибке. Сохранённое правило остаётся для повторной попытки. Журнал и уведомления обновляются после успешного применения.

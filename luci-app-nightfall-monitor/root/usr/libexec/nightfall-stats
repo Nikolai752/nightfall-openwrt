@@ -135,18 +135,118 @@ printf ',"ct":[%s,%s]' "${cc:-0}" "${cm:-0}"
 
 if [ -n "$full" ]; then
 	printf ',"procs":['
-	{ echo "@@STAT"; cat /proc/[0-9]*/stat 2>/dev/null; echo "@@STATUS"; cat /proc/[0-9]*/status 2>/dev/null; } | awk '
+	# Work inside the proc root so the test fixture uses the same parser.
+	(
+	cd "${NF_SELF_PROC:-/proc}" 2>/dev/null || cd /proc || exit 1
+	{ echo "@@STAT"; cat [0-9]*/stat 2>/dev/null; echo "@@STATUS"; cat [0-9]*/status 2>/dev/null; } | awk '
 		/^@@STAT$/ { mode = 1; next }
 		/^@@STATUS$/ { mode = 2; next }
-		mode == 1 { pid = $1; sub(/^.*\) /, ""); tk[pid] = $12 + $13 }
+		mode == 1 {
+			pid = $1; sub(/^.*\) /, "");
+			if (pid !~ /^[0-9]+$/ || NF < 20) next
+			tk[pid] = $12 + $13; pp[pid] = $2; started[pid] = $20; state[pid] = $1
+		}
 		mode == 2 && /^Name:/ { cn = $2; gsub(/[^A-Za-z0-9_.+:@-]/, "_", cn) }
 		mode == 2 && /^Pid:/ { cp = $2; nm[cp] = cn }
 		mode == 2 && /^VmRSS:/ { rs[cp] = $2 }
+		function role(arg) {
+			if (arg == "/usr/libexec/nightfall-collector") return "collector"
+			if (arg == "/usr/sbin/nightfall-dns-observer") return "observer"
+			if (arg == "/usr/libexec/nightfall-bot") return "bot"
+			if (arg == "/usr/libexec/nightfall-notify") return "notify"
+			return ""
+		}
+		function root_role(p, cmd, a, b, c, r) {
+			# The kernel comm is truncated at 15 bytes; inspect exact argv paths,
+			# never substring-match arbitrary arguments or expose the command line.
+			if (nm[p] !~ /^(nightfall|ash$|sh$|busybox$|bash$|dash$)/) return ""
+			cmd = "tr \"\\000\" \"\\n\" 2>/dev/null < " p "/cmdline"
+			a = b = c = ""
+			cmd | getline a; cmd | getline b; cmd | getline c; close(cmd)
+			r = role(a)
+			if (r != "") return r
+			if (a ~ /(^|\/)(ash|sh|bash|dash)$/) return role(b)
+			if (a ~ /(^|\/)busybox$/ && b ~ /^(ash|sh)$/) return role(c)
+			return ""
+		}
 		END {
 			for (p in nm) if (rs[p] > 0 || tk[p] > 0)
-				printf "%s[%d,\"%s\",%d,%d]", (n++ ? "," : ""), p, nm[p], rs[p] + 0, tk[p] + 0
+				printf "%s[%d,\"%s\",%d,%.0f]", (n++ ? "," : ""), p, nm[p], rs[p] + 0, tk[p] + 0
+			printf "],\"self\":["
+			for (p in tk) if (state[p] != "Z" && state[p] != "X") roots[p] = root_role(p)
+			n = 0
+			for (p in tk) {
+				if (state[p] == "Z" || state[p] == "X" || !(p in nm)) continue
+				q = p; r = ""
+				# Nearest explicit component wins; a notify child of Collector
+				# belongs to notify, not both. Reject reused/newer parent PIDs.
+				for (depth = 0; depth < 64 && q > 1 && q in tk; depth++) {
+					if (roots[q] != "") { r = roots[q]; break }
+					parent = pp[q]
+					if (!(parent in started) || started[parent] + 0 > started[q] + 0 || parent == q) break
+					q = parent
+				}
+				if (r != "")
+					printf "%s[%d,\"%s\",%d,%.0f,%.0f]", (n++ ? "," : ""), p, r, rs[p] + 0, tk[p] + 0, started[p] + 0
+			}
 		}'
+	)
 	printf ']'
+
+	# Optional metadata is read-only and contains no credentials.
+	self_cfg() { sed -n "s/^$1=\"\\{0,1\\}\\([^ #\\\"]*\\).*/\\1/p" "$FAN_CONF" 2>/dev/null | head -n 1; }
+	self_dir=${NF_SELF_DIR:-/tmp/nightfall}
+	self_lite=0; [ "$(self_cfg LITE)" != 1 ] || self_lite=1
+	self_observer=0
+	if [ "$(self_cfg APPS)" = 1 ] && [ "$self_lite" = 0 ]; then
+		self_observer=2
+		case "$(uname -m 2>/dev/null)" in aarch64|arm64) [ ! -x /usr/sbin/nightfall-dns-observer ] || self_observer=1 ;; esac
+	fi
+	self_bot=0
+	if [ "$(self_cfg TG)" = 1 ] && [ "$(self_cfg TG_BOT)" != 0 ] && [ -n "$(self_cfg TG_TOKEN)" ] && [ -n "$(self_cfg TG_CHAT)" ]; then self_bot=1; fi
+	printf ',"selfMeta":{"lite":%s,"observer":%s,"bot":%s' "$self_lite" "$self_observer" "$self_bot"
+	# Only read aggregate counters from the last import. Never query Steer on a UI refresh.
+	if [ "$self_observer" != 0 ] && [ -r "$self_dir/steer-dns.status" ]; then
+		awk -v now="$(date +%s)" 'NR == 1 {
+			for (i=1; i<=NF; i++) {
+				if (split($i,p,"=") == 2 && p[2] ~ /^[0-9]+$/) v[p[1]]=p[2]+0
+				if (p[1]=="state") state=p[2]
+			}
+			if (state !~ /^(ready|empty|failed)$/ || !v["checked"]) exit
+			printf ",\"steer\":{\"state\":\"%s\",\"checked\":%.0f,\"age\":%.0f",state,v["checked"],now-v["checked"]
+			printf ",\"pages\":%.0f,\"ms\":%.0f,\"peakKiB\":%.0f",v["pages"],v["elapsed_ms"],v["helper_peak_kib"]
+			if (state!="failed" && ("entries" in v) && ("unique_ips" in v))
+				printf ",\"entries\":%.0f,\"uniqueIps\":%.0f",v["entries"],v["unique_ips"]
+			printf "}"
+		}' "$self_dir/steer-dns.status"
+	fi
+	printf ',"dnsRecords":'
+	if [ -r "$self_dir/dns-observer.map" ]; then
+		awk 'END { printf "%d", NR }' < "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'
+	else printf 'null'; fi
+	printf ',"timing":'
+	if [ -r "$self_dir/collector.timing" ]; then awk '{
+		for (i=1; i<=NF; i++) { split($i,a,"="); if (a[2] ~ /^[0-9]+$/) v[a[1]]=a[2]+0 }
+	}
+	END {
+		if (v["start"] > 0 && v["dns_start"] >= v["start"] && v["dev_done"] >= v["dns_start"])
+			printf "[%.0f,%.0f,%.0f]",v["start"],v["dev_done"]-v["dns_start"],v["rc"]
+		else printf "null"
+	}' < "$self_dir/collector.timing" 2>/dev/null || printf 'null'; else printf 'null'; fi
+	# Reuse Collector metadata rather than scanning history with du on every poll.
+	self_persist=$(self_cfg PERSIST_DIR)
+	self_info() { sed -n "s/^$1=//p" "$self_dir/info" 2>/dev/null | head -n 1; }
+	self_number() { case "$1" in ''|*[!0-9]*) printf 'null' ;; *) printf '%s' "$1" | awk '{ printf "%.0f", $1+0 }' ;; esac; }
+	printf ',"step":%s' "$(self_number "$(self_info step)")"
+	self_persist_state=0
+	if [ -n "$self_persist" ]; then
+		self_persist_state=2
+		if [ "$(self_info persist)" = 1 ] && [ "$(self_info persist_dir)" = "$self_persist" ] && [ -d "$self_persist" ]; then self_persist_state=1; fi
+	fi
+	printf ',"persistState":%s,"persistKb":%s,"persistLast":%s,"persist":' "$self_persist_state" "$(self_number "$(self_info persist_kb)")" "$(self_number "$(self_info persist_last)")"
+	case "$self_persist" in /*) if [ "$self_persist_state" = 1 ]; then df_pair "$self_persist"; else printf 'null'; fi ;; *) printf 'null' ;; esac
+	printf '}'
+
 
 	if [ -r "$CT" ]; then
 		head -n 30000 "$CT" 2>/dev/null | awk '

@@ -156,14 +156,56 @@ apps)
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
 	printf '{"now":%s,"enabled":%s,"lite":%s,"observer_supported":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${lite:-0}" "$observer_supported" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
 	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
-	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.day"
+	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") : "") }' "$DIR/apps.day"
 	printf '],"hist":['
-	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.hist"
+	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) ($8 ~ /^[0-9]+$/ ? sprintf(",%.0f",$8) : "") : "") }' "$DIR/apps.hist"
 	printf '],"ipday":['
 	[ -r "$DIR/apps.ip.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.ip.day"
 	printf '],"iphist":['
 	[ -r "$DIR/apps.ip.hist" ] && tail -n 30000 "$DIR/apps.ip.hist" | awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.ip.hist"
-	printf ']}\n' ;;
+	printf ']'
+	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ "$(cat "$DIR/day.date" 2>/dev/null)" = "$(date +%Y%m%d)" ]; then
+		printf ',"sources":['
+		[ -r "$DIR/apps.sources" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'
+			NR<=128 && NF==8 && $1 ~ /^[a-fA-F0-9:.]+$/ && !mine($1) {
+				for(i=2;i<=8;i++) if ($i !~ /^[0-9]+$/) next
+				printf "%s[\"%s\"", (n++ ? "," : ""), $1
+				for(i=2;i<=8;i++) printf ",%.0f", $i
+				printf "]"
+			}' "$DIR/apps.sources"
+		printf '],"otherFlows":['
+		[ -r "$DIR/apps.other" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'
+			NR<=512 && NF==7 && $1 ~ /^[a-fA-F0-9:.]+$/ && !mine($1) && $2 ~ /^[a-fA-F0-9:.]+$/ &&
+			$3 ~ /^[a-zA-Z0-9_-]+$/ && $4 ~ /^(-|[0-9]+)$/ && $5 ~ /^(Direct|VPN|Unknown)$/ &&
+			$6 ~ /^(nodns|cdn|multi|domain)$/ && $7 ~ /^[0-9]+$/ {
+				printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",%.0f]", (n++ ? "," : ""), $1,$2,$3,$4,$5,$6,$7
+			}' "$DIR/apps.other"
+		printf ']'
+	fi
+	# Read-only IPv4 loopback socket check. A bound port does not prove DNS health.
+	udp_table=${NF_UDP_TABLE:-/proc/net/udp}
+	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$udp_table" ]; then
+		servers=$(uci -q get 'dhcp.@dnsmasq[0].server' 2>/dev/null) || servers=
+		case "$servers" in *127.0.0.1'#'*)
+			printf ',"localDns":['
+			awk -v servers="$servers" '
+				BEGIN {
+					n=split(servers,s," ")
+					for(i=1;i<=n;i++) if(s[i] ~ /^127\.0\.0\.1#[0-9]+$/) {
+						split(s[i],a,"#"); p=a[2]+0
+						if(p>0 && p<=65535) ports[sprintf("%04X",p)]=p
+					}
+				}
+				$2 ~ /^(0100007F|7F000001|00000000):/ && $4=="07" { bound[substr($2,10)]=1 }
+				END { for(hex in ports) printf "%s[%d,%s]", (count++ ? "," : ""), ports[hex], (hex in bound ? "true" : "false") }
+			' "$udp_table" 2>/dev/null
+			printf ']'
+		;; esac
+	fi
+	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ -r "$DIR/steer-dns.status" ]; then
+		if grep -Eq '^state=(ready|empty) ' "$DIR/steer-dns.status"; then printf ',"steerActive":true'; fi
+	fi
+	printf '}\n' ;;
 journal)
 	printf '{"now":%s,"rows":' "$now"; journal_json
 	up=0; read -r up _ < /proc/uptime; up=${up%.*}

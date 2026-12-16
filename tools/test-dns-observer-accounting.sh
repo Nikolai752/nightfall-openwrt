@@ -24,7 +24,7 @@ extract_function() {
 	' "$COLLECTOR" >> "$TMP/functions.awk"
 }
 : > "$TMP/functions.awk"
-for fn in pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
+for fn in ld pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
 cat >> "$TMP/functions.awk" <<'AWK'
 function check(ip, client, want, got) {
   got = appof(ip, client)
@@ -57,7 +57,61 @@ BEGIN {
   # Global dnsmasq data remains a fallback when no client-scoped association exists.
   mapadd("203.0.113.52", "YouTube", "")
   mapadd("203.0.113.52", "Google", "")
+  # Steer is global and never overrides existing Observer/dnsmasq attribution.
+  mapadd("203.0.113.72", "YouTube", "192.168.1.191")
+  mapadd("203.0.113.72", "Telegram", "", "steer")
+  mapadd("203.0.113.52", "Telegram", "", "steer")
+  mapadd("203.0.113.70", "YouTube", "", "steer")
+  mapadd("203.0.113.71", "YouTube", "", "steer")
+  mapadd("203.0.113.71", "Прочее · example.org", "", "steer")
+  mapadd("2001:db8::70", "Telegram", "", "steer")
   mapfinish()
+  check("203.0.113.72", "192.168.1.191", "YouTube")
+  check("203.0.113.72", "192.168.1.110", "Telegram")
+  check("203.0.113.70", "192.168.1.110", "YouTube")
+  check("203.0.113.71", "192.168.1.110", "Прочее · Общий IP (CDN)")
+  check("2001:db8:0:0:0:0:0:70", "192.168.1.110", "Telegram")
+  mapadd("203.0.113.73", "OpenAI", "", "steer")
+  mapadd("203.0.113.73", "OpenAI", "", "steer")
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "OpenAI", 1)
+  delete sam["203.0.113.73"]
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "OpenAI", 0)
+  mapadd("203.0.113.73", "Telegram", "192.168.1.110")
+  mapfinish()
+  check_flow("early-steer", "203.0.113.73", "192.168.1.110", "Telegram", 0)
+  if ("early-steer" in provisional) failed++
+  npf=1; pf[1]="203.0.113.70"; pfa[1]="Prefix"
+  check("203.0.113.70", "192.168.1.110", "Prefix")
+  npf=0
+  mapadd("203.0.113.80", "Прочее · example.org", "")
+  mapadd("203.0.113.81", "Прочее · example.org", "")
+  mapadd("203.0.113.81", "Прочее · example.net", "")
+  mapadd("203.0.113.81", "OpenAI", "", "steer")
+  mapadd("203.0.113.80", "Прочее · client.org", "192.168.1.191")
+  mapfinish()
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "Прочее · example.org", 1)
+  mapadd("203.0.113.80", "OpenAI", "", "steer")
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "OpenAI", 0)
+  check("203.0.113.80", "192.168.1.191", "Прочее · client.org")
+  check("203.0.113.81", "192.168.1.110", "Прочее · Несколько доменов")
+  mapadd("203.0.113.80", "Telegram", "", "steer")
+  check("203.0.113.80", "192.168.1.110", "Прочее · example.org")
+  check_flow("weak", "203.0.113.80", "192.168.1.110", "Прочее · example.org", 0)
+  if ("weak" in provisional) failed++
+  # A late, unambiguous answer for this endpoint can resolve a global CDN conflict.
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "Прочее · Общий IP (CDN)", 1)
+  mapadd("203.0.113.52", "Google", "192.168.1.191")
+  mapfinish()
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "Прочее · Общий IP (CDN)", 0)
+  mapadd("203.0.113.52", "YouTube", "192.168.1.110")
+  mapfinish()
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "YouTube", 0)
+  ld(prefixfile)
+  mapadd("2001:db8:1::12", "Прочее · example.org", "")
+  mapfinish()
+  check("2001:0db8:0001:0000:0000:0000:0000:0012", "192.168.1.110", "TestApp")
+  check("2001:db8:1::13", "192.168.1.110", "TestApp")
+  check("2001:db8:10::13", "192.168.1.110", "Прочее · Нет DNS-имени")
 
   check("74.125.100.241", "192.168.1.191", "YouTube")
   check("74.125.100.241", "192.168.1.180", "Google")
@@ -86,9 +140,22 @@ BEGIN {
   mapadd("203.0.113.90", "YouTube", "192.168.1.191")
   mapfinish()
   check_flow("idle-reuse", "203.0.113.90", "192.168.1.191", "YouTube", 0)
+  ld(catalog)
+  if (appof("46.243.182.113", "192.168.1.214", "tcp", "80") != "Ассистент" || chosen != "ip") failed++
+  if (appof("193.232.113.242", "192.168.1.214", "tcp", "54417") != "Ассистент") failed++
+  if (appof("46.243.182.113", "192.168.1.214", "udp", "80") != "Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.113", "192.168.1.214", "tcp", "8080") != "Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.11", "192.168.1.214", "tcp", "80") != "Прочее · Нет DNS-имени") failed++
+  if (appof("2001:0db8:20:0:0:0:0:1", "192.168.1.214", "udp", "123") != "Local") failed++
+  if (appof("203.0.113.241", "192.168.1.214", "udp", "0") != "Прочее · Нет DNS-имени") failed++
+  mapadd("46.243.182.113","Example","192.168.1.214")
+  mapfinish()
+  if (appof("46.243.182.113","192.168.1.214","tcp","80") != "Example" || !disagree) failed++
   if (failed) exit 1
 }
 AWK
-awk -f "$TMP/functions.awk"
+echo 'TestApp||2001:db8:1:' > "$TMP/prefix"
+echo 'Local|||2001:db8:20::1/udp/123 203.0.113.241/udp/0' >> "$TMP/prefix"
+awk -v catalog="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" -v prefixfile="$TMP/prefix" -f "$TMP/functions.awk"
 echo "DNS Observer endpoint-scoped accounting tests: all passed."
 
