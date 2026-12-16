@@ -67,7 +67,7 @@ return baseclass.extend({
 						E('button', { class: 'nfm-mini', disabled: prot && x.en, title: prot && x.en ? _('Ключевая служба: автозапуск менять нельзя') : '', click: () => svcAction(x.n, x.en ? 'disable' : 'enable', (x.en ? _('Отключить автозапуск ') : _('Включить автозапуск ')) + x.n) }, x.en ? _('Автозапуск: вкл') : _('Автозапуск: выкл')) ]) ]);
 			};
 			svcBox.replaceChildren(...(proc.length ? proc.map(row) : [ E('div', { class: 'nfm-empty' }, q ? _('Ничего не найдено') : _('Работающих служб не найдено')) ]));
-			svcMore.replaceChildren(other.length ? E('details', { class: 'nfm-card' }, [ E('summary', { style: 'cursor:pointer;font-weight:600;font-size:14px' }, _('Скрипты без отдельного процесса (%s)').format(other.length)),
+			svcMore.replaceChildren(other.length ? E('details', { class: 'nfm-card nfm-svc-scripts' }, [ E('summary', { class: 'nfm-svc-summary' }, [ E('span', { class: 'nfm-svc-chevron', 'aria-hidden': 'true' }), E('span', { class: 'nfm-svc-summary-title' }, _('Скрипты без отдельного процесса (%s)').format(other.length)) ]),
 				E('div', { style: 'margin-top:8px' }, other.map(row)) ]) : '');
 		}
 

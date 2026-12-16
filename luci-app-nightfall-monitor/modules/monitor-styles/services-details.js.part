@@ -19,6 +19,18 @@ const XCSS = `
 .nfm-jr.outage .ic { color: #e5484d; } .nfm-jr.boot .ic { color: #3b82f6; }
 .nfm-svc { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--nfm-border) 60%, transparent); }
 .nfm-svc:last-child { border-bottom: 0; }
+/* Native details semantics with Nightfall's accent-colored disclosure icon. */
+.nfm .nfm-svc-summary { display: flex; align-items: center; gap: 9px; list-style: none; cursor: pointer; font-weight: 600; font-size: 14px; min-height: 24px; }
+.nfm .nfm-svc-summary::-webkit-details-marker { display: none; }
+.nfm .nfm-svc-summary::marker { content: ''; }
+.nfm .nfm-svc-summary-title { min-width: 0; overflow-wrap: anywhere; }
+.nfm .nfm-svc-chevron { display: grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 6px; color: var(--nfm-accent, var(--nf-accent)); background: color-mix(in srgb, currentColor 8%, transparent); }
+.nfm .nfm-svc-chevron::before { content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateX(-1px) rotate(-45deg); transition: transform .16s ease; }
+.nfm .nfm-svc-scripts[open] > .nfm-svc-summary .nfm-svc-chevron::before { transform: translateY(-1px) rotate(45deg); }
+.nfm .nfm-svc-summary:hover .nfm-svc-chevron { background: color-mix(in srgb, currentColor 16%, transparent); }
+.nfm .nfm-svc-summary:focus-visible { outline: 2px solid var(--nfm-accent, var(--nf-accent)); outline-offset: 3px; border-radius: 5px; }
+@media (prefers-reduced-motion: reduce) { .nfm .nfm-svc-chevron::before { transition: none; } }
+html[data-nf-motion="off"] .nfm .nfm-svc-chevron::before { transition: none; }
 .nfm-svc .st { width: 10px; height: 10px; border-radius: 50%; background: #9aa0a6; }
 .nfm-svc.run .st { background: #13a10e; } .nfm-svc.bad .st { background: #e5484d; box-shadow: 0 0 0 3px color-mix(in srgb, #e5484d 25%, transparent); }
 .nfm-svc .nm { font-weight: 600; font-size: 13.5px; } .nfm-svc .ds { color: var(--nfm-dim); font-size: 12px; }
