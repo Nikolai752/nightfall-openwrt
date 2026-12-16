@@ -21,7 +21,7 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ## Installation and updates
 
 ### What is the current Nightfall version, and what has been tested?
-The current stable release is **Nightfall v1.30.12**. For tag v1.30.12, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
+See the [latest stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) for the current version. For tag v1.30.12, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
 
 ### How do I install or update the theme?
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
@@ -87,6 +87,12 @@ The browser may still be using an old CSS file. Hard-refresh the page (**Ctrl+F5
 ---
 
 ## Telegram
+
+### How do loss, polls and availability history differ?
+
+Loss is the share of Telegram API checks that received no response. Choose one hour, 24 hours or seven days. The latency breakdown shows DNS, connection, TLS and Telegram response times.
+
+Polls groups bot results into 30-minute intervals over 24 hours. A dash in the percentage column means no measurements. Availability history lists outages, their duration and recovery times. To inspect the active exit, open Diagnostics → Route status. To switch exits, open Telegram route and apply the selected exit.
 
 ### "Not sent: no permission to run … or /usr/libexec/nightfall-notify was not found" ([#17](https://github.com/Nikolai752/nightfall-openwrt/issues/17), [#85](https://github.com/Nikolai752/nightfall-openwrt/issues/85))
 This is a permissions error. Try the following:

@@ -106,7 +106,7 @@ const EXEC = async (cmd, args) => {
 				const failed = i % 97 === 0;
 				return [ NOW - 86399 + Math.round(i * 86399 / 582), failed ? 0 : 1, failed ? -1 : 150 + (i * 13) % 400, 10, 0, 20, 120 ];
 			});
-			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, events: [ { kind: 'outage', ts: NOW - 120, start: NOW - 240, duration: 120 }, { kind: 'recovered', ts: NOW - 240, start: NOW - 360, duration: 120 } ], last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
+			return JSON.stringify({ ok: true, now: NOW, bot: { buckets, events: [ { kind: 'outage', ts: NOW - 120, start: NOW - 240, duration: 120 }, { kind: 'recovered', ts: NOW - 240, start: NOW - 365, duration: 125 }, { kind: 'recovered', ts: NOW - 500, start: NOW - 505, duration: 5 } ], last: [ NOW - 12, 1 ], start: NOW - 7200, err: { ts: NOW - 4000, text: 'fixture: timeout' } },
 				stat: { n: 59, fail: 1, avg: 48, max: 77, parts: [ 10, 9, 20, 9 ] },
 				probe: { enabled: true, interval: 300, last: NOW - 12, next: NOW + 288 }, api_last: NOW - 12, range: args[1] || '24h', api, outage: [ 0, 0 ],
 				calls: [ [ 'bot', 'getUpdates', 2800, 12 ], [ 'bot', 'sendMessage', 41, 0 ], [ 'bot', 'answerCallbackQuery', 37, 1 ], [ 'notify', 'sendMessage', 9, 0 ], [ 'health', 'getMe', 48, 2 ] ] });
@@ -562,6 +562,13 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					bad(vn + ': повторяющиеся или отсутствующие окна TG Bot ' + destinations.join(', '));
 				for (const section of ['polls','history','api','loss','timing','integration','status','system']) {
 					await openTg(section);
+					if (section === 'history') {
+						const statuses = p.locator('.nfm-tg-dialog[open] .nfm-tg-event-status');
+						await statuses.first().waitFor({ state: 'visible' });
+						const offsets = await statuses.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().left));
+						if (offsets.length < 3 || Math.max(...offsets) - Math.min(...offsets) > 1)
+							bad(vn + ': смещение статусов в истории доступности ' + offsets.join(', '));
+					}
 					await closeTg();
 				}
 				await p.waitForFunction(() => document.querySelector('.nfm-tg-availability[data-range="24h"] .nfm-line'), null, { timeout: 8000 }).catch(() => {});

@@ -159,6 +159,8 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 **风扇传感器。** 驱动支持时，“状态 → 概览”显示 PWM 和转速，资源监视器显示最近五分钟的 PWM 曲线。可在设置中选择数据源。[风扇设置与告警](docs/fan-monitoring.zh-CN.md)。
 
+**TG Bot。** 在资源监控中打开 TG Bot，查看过去一天的 API 延迟和机器人可用性。点击指标卡片可查看详情。通过连接信息和通知窗口修改设置。
+
 **通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。
 
 ### Telegram 通知与机器人设置

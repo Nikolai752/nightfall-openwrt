@@ -83,8 +83,6 @@ html:has(.nfm-tg-dialog[open]),body:has(.nfm-tg-dialog[open]){overflow:hidden}
 .nfm-tg-table :is(td,th){border:0;border-bottom:1px solid var(--nfm-border);padding:9px 6px;text-align:right;white-space:normal;background:none}
 .nfm-tg-table :is(td,th):first-child{text-align:left}
 .nfm-tg-table th{color:var(--nfm-dim);position:sticky;top:0;background:var(--nf-flyout,var(--nfm-card))}
-.nfm-tg-scroll .nfm-tg-event-row{grid-template-columns:minmax(125px,1fr) minmax(140px,1fr) auto}
-.nfm-tg-scroll .nfm-tg-event-row small{grid-column:1/-1;font-size:11px}
 .nfm-tg-page .nfm-tg-head{border-bottom:1px solid var(--nfm-border)}
 .nfm-tg-page .nfm-tg-scroll{padding-block:16px}
 .nfm-tg-scroll .nfm-tg-parts{margin-top:0}
@@ -92,8 +90,6 @@ html:has(.nfm-tg-dialog[open]),body:has(.nfm-tg-dialog[open]){overflow:hidden}
 .nfm-tg-scroll .nfm-tg-parts-list span{white-space:normal}
 .nfm-tg-page .nfm-tg-foot .nfm-tg-state{margin:0;max-height:18vh;overflow:auto}
 @media(max-width:540px){
-.nfm-tg-scroll .nfm-tg-event-row{grid-template-columns:minmax(0,1fr) auto}
-.nfm-tg-scroll .nfm-tg-event-row time{grid-column:1/-1}
 .nfm-tg-scroll .nfm-tg-call{grid-template-columns:minmax(0,1fr) auto;gap:4px}
 .nfm-tg-scroll .nfm-tg-call-bar{grid-row:2;grid-column:1/-1;height:5px}
 .nfm-tg-page table.nfm-tg-table{font-size:11px}
