@@ -612,6 +612,31 @@ body.nf-blank #modal_overlay > .modal.login { --nf-mw: 380px; width: 100%; max-w
 	}
 }
 
+/* Modern LuCI TableSection uses table > tbody > tr instead of div rows.
+ * Only stretch a tbody containing a single placeholder, never data rows. */
+@media (max-width: 899px) {
+    html body #view .table > tbody:has(> .tr.placeholder:only-child) {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box;
+    }
+
+    html body #view .table > tbody > .tr.placeholder:only-child {
+        display: flex !important;
+        width: 100% !important;
+        margin: 0 !important;
+        box-sizing: border-box;
+    }
+
+    html body #view .table > tbody > .tr.placeholder:only-child > .td {
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        text-align: center !important;
+    }
+}
+
 /* v1.17.1 (#98): на некоторых телефонах (Realme GT7) слова в кнопках рвались по буквам из-за word-break: break-all у button.
    Переносим только по пробелам, а слово разбиваем, лишь когда оно совсем не помещается. */
 button, input[type="button"], input[type="reset"], input[type="submit"], .cbi-button, .nf-linkbtn { word-break: normal; overflow-wrap: break-word; }

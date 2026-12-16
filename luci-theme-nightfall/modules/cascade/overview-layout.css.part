@@ -712,3 +712,58 @@ html:has(.nf-apps-overlay), body:has(.nf-apps-overlay) { overflow:hidden; }
 	.nf-apps-dialog .nf-dlg-h h4 { font-size:calc(16px * var(--nf-fsz,1)); }
 	.nf-apps-open .nf-apps-other-heading { flex-direction:column; }
 }
+
+/* Overview: stable label / track / value columns for traffic and storage.
+ * Keep the other info dialogs on their existing layout. */
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 56%);
+	align-items: center;
+	gap: 6px 12px;
+}
+html .nf-dlg-day .nf-info-row:has(> .nf-info-bar) {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 40%) minmax(0, 12ch);
+}
+html .nf-dlg-storage .nf-info-row:has(> .nf-info-bar) {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 27%) minmax(0, 34%);
+}
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > span:first-child,
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > .nf-info-bar,
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > b { min-width: 0; }
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > .nf-info-bar { width: 100%; }
+html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > b {
+	margin-left: 0;
+	text-align: right;
+	white-space: normal;
+	text-wrap: wrap;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+	/* Narrow windows: keep label and value above a full-width track. */
+	html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row:has(> .nf-info-bar) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+	}
+	html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row:has(> .nf-info-bar) > b {
+		grid-column: 2; grid-row: 1;
+	}
+	html :is(.nf-dlg-day, .nf-dlg-storage) .nf-info-row > .nf-info-bar {
+		grid-column: 1 / -1; grid-row: 2;
+	}
+}
+
+/* The block journal is a text link, not a filled button. Keep it transparent
+ * in both states and preserve a visible keyboard focus indicator. */
+html button.nf-blk-log-toggle,
+html button.nf-blk-log-toggle:hover,
+html button.nf-blk-log-toggle:active,
+html button.nf-blk-log-toggle:focus {
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	color: var(--nf-accent);
+}
+html button.nf-blk-log-toggle:hover { text-decoration: underline; }
+html button.nf-blk-log-toggle:focus-visible {
+	outline: 2px solid var(--nf-accent);
+	outline-offset: 2px;
+}

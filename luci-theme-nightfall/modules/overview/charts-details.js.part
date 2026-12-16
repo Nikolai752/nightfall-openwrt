@@ -302,7 +302,7 @@ function openInfo(key, from) {
 	const bg = E('div', { class: 'nf-dlg-bg' });
 	const onKey = ev => { if (ev.key === 'Escape') close(); };
 	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
-	bg.appendChild(E('div', { class: 'nf-dlg nf-dlg-info', role: 'dialog', 'aria-modal': 'true', 'aria-label': T[0] }, [
+	bg.appendChild(E('div', { class: 'nf-dlg nf-dlg-info' + (key === 'day' ? ' nf-dlg-day' : key === 'stor' ? ' nf-dlg-storage' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': T[0] }, [
 		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': T[1] }), T[0] ]), E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),
 		body ]));
 	bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(); });

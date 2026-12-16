@@ -169,7 +169,7 @@ window.SVG = SVG;
 const ok = v => Promise.resolve(v);
 window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
-const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
+const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'luci' && spec.method === 'getInitList' ? { uhttpd: { enabled: true }, sysfixtime: { enabled: true }, example_script: { enabled: false } } : spec.object === 'service' && spec.method === 'list' ? { uhttpd: { instances: { main: { running: true } } } } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
 const fsM = {
 	exec: (c, a) => {
@@ -360,13 +360,51 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		} else if (navLayout.scrollWidth > navLayout.clientWidth + 1 || navLayout.rightOverflow > 1) {
 			bad(vn + ': верхняя панель на десктопе не должна переполнять контейнер: ' + JSON.stringify(navLayout));
 		}
-		for (const k of [ 'overview', 'procs', 'wifi', 'devs', 'apps', 'diag', 'sec', 'log', 'net', 'hist', 'tg', 'settings' ]) {
+		for (const k of [ 'overview', 'procs', 'wifi', 'devs', 'apps', 'svcs', 'diag', 'sec', 'log', 'net', 'hist', 'tg', 'settings' ]) {
 			await p.click(`.nfm-tab.nfm-ti[data-ic="${k}"]`); await p.evaluate(() => window.__runMonitorTick()); await p.waitForTimeout(k === 'sec' || k === 'log' ? 3000 : 1500);
 			const vis = await p.evaluate(() => Array.from(document.querySelectorAll('.nfm > div[hidden], .nfm > div:not([hidden])')).filter(x => !x.hasAttribute('hidden') && x.className === '').map(x => x.textContent.slice(0, 4000)).join('\n'));
 			if (names[k] && !vis.includes(names[k])) bad(vn + ': вкладка ' + k + ' не показала «' + names[k] + '»');
 			if (k === 'sec') {
 				for (const w of [ 'неудачных входов', '203.0.113.5', 'dropbear', 'uhttpd', 'Камера', 'Web: TCP 8080', 'v1.0.0' ]) if (!vis.includes(w)) bad(vn + ': в «Безопасности» нет «' + w + '»');
 				await p.screenshot({ path: path.join(OUT, 'monitor-sec-' + vn + '.png'), fullPage: true });
+			}
+			if (k === 'svcs') {
+				const details = p.locator('.nfm-svc-scripts');
+				const summary = details.locator('.nfm-disclosure-summary');
+				const icon = summary.locator('.nfm-disclosure-chevron');
+				await summary.waitFor({ state: 'visible' });
+				const before = await icon.evaluate(el => ({ transform: getComputedStyle(el, '::before').transform, marker: getComputedStyle(el.parentElement).listStyleType, width: el.getBoundingClientRect().width }));
+				if (before.marker !== 'none' || before.width < 14 || await details.evaluate(el => el.open))
+					bad(vn + ': некорректный закрытый значок списка скриптов');
+				await summary.click();
+				await p.waitForTimeout(200);
+				const after = await icon.evaluate(el => getComputedStyle(el, '::before').transform);
+				if (!(await details.evaluate(el => el.open)) || before.transform === after || !(await details.locator('.nfm-svc').first().isVisible()))
+					bad(vn + ': значок или список скриптов не раскрылся');
+				// Actual refresh() rebuilds the service rows every poll. The summary
+				// must survive, preserving native open state and keyboard focus.
+				await summary.focus();
+				await summary.evaluate(el => { el.dataset.nfTestIdentity = 'original'; });
+				for (let i = 0; i < 3; i++) {
+					await p.evaluate(() => window.__runMonitorTick());
+					if (!(await details.evaluate(el => el.open)) || !(await details.locator('.nfm-svc').first().isVisible()) ||
+						await summary.getAttribute('data-nf-test-identity') !== 'original' ||
+						!(await summary.evaluate(el => document.activeElement === el)))
+						bad(vn + ': список скриптов свернулся или потерял фокус при обновлении');
+				}
+				await p.screenshot({ path: path.join(OUT, 'monitor-services-' + vn + '.png') });
+				await summary.focus();
+				await p.keyboard.press('Enter');
+				if (await details.evaluate(el => el.open)) bad(vn + ': список скриптов не свернулся с клавиатуры');
+				await p.evaluate(() => window.__runMonitorTick());
+				if (await details.evaluate(el => el.open)) bad(vn + ': закрытый список скриптов сам раскрылся при обновлении');
+				await summary.click();
+				const search = p.locator('input.nfm-in[type="search"]:visible');
+				await search.fill('nf-no-such-service-fixture');
+				if (await details.count()) bad(vn + ': пустой результат поиска оставил список скриптов');
+				await search.fill('');
+				if (!(await details.evaluate(el => el.open))) bad(vn + ': список скриптов потерял состояние после очистки поиска');
+				await summary.click();
 			}
 			if (k === 'log') {
 				for (const w of [ 'Обрыв связи', 'Камера: доступ закрыт', 'Камера: доступ открыт' ]) if (!vis.includes(w)) bad(vn + ': в «Журнале» нет «' + w + '»');
@@ -525,6 +563,21 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
 			}
 			if (k === 'settings') {
+				const help = p.locator('.nfm-cfg-help');
+				const helpSummary = help.locator('.nfm-disclosure-summary');
+				const helpIcon = helpSummary.locator('.nfm-disclosure-chevron');
+				await helpSummary.waitFor({ state: 'visible' });
+				const before = await helpIcon.evaluate(el => ({ transform: getComputedStyle(el, '::before').transform, marker: getComputedStyle(el.parentElement).listStyleType, width: el.getBoundingClientRect().width }));
+				if (before.marker !== 'none' || before.width < 14 || await help.evaluate(el => el.open))
+					bad(vn + ': некорректный закрытый значок справки');
+				await helpSummary.click();
+				await p.waitForTimeout(200);
+				const after = await helpIcon.evaluate(el => getComputedStyle(el, '::before').transform);
+				if (!(await help.evaluate(el => el.open)) || before.transform === after || !(await help.locator(':scope > div').isVisible()))
+					bad(vn + ': значок или справка не раскрылись');
+				await helpSummary.focus();
+				await p.keyboard.press('Enter');
+				if (await help.evaluate(el => el.open)) bad(vn + ': справка не свернулась с клавиатуры');
 				const st = await p.locator('.nfm-settings').textContent();
 				if (!st.includes('Настройки предупреждений') || !st.includes('Хранение истории'))
 					bad(vn + ': во вкладке «Настройки» отсутствуют общие параметры мониторинга');
