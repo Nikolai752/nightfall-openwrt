@@ -1,5 +1,7 @@
 ## v1.30.26 · Ресурсы Nightfall и распознавание приложений через Steer
 
+- Добавлена категория «Удалённый доступ» для «Ассистента», AnyDesk, RustDesk, TeamViewer, Splashtop и Chrome Remote Desktop. Появились точные правила по IP, протоколу и порту. При однозначном позднем DNS-ответе сборщик может уточнить предыдущий замер.
+
 - В карточке «Трафик по приложениям» списки «Не распознано» и «Диагностика распознавания» открываются в отдельных окнах с поиском и прокруткой.
 - Исправлена обработка параллельных CNAME в нумерованном журнале dnsmasq. Добавлены проверка локальных DNS-портов, Plati.Market и узел DigiSeller.
 - В «Трафике по приложениям» за сегодня можно посмотреть вклад каждого источника, объём расхождений и крупнейшие назначения «Прочего». Домен vkuserlive.net закреплён за VK Видео.
@@ -17,6 +19,8 @@
 
 ## v1.30.26 · Nightfall resources and app identification with Steer
 
+- Added Remote access for Ассистент, AnyDesk, RustDesk, TeamViewer, Splashtop and Chrome Remote Desktop, exact IP/protocol/port rules and correction of the previous sample on unambiguous late DNS answers.
+
 - Open unrecognized traffic and attribution diagnostics in separate searchable dialogs from the app traffic card.
 - Fixed overlapping CNAME replies in numbered dnsmasq logs. Added a local DNS port check, Plati.Market and a DigiSeller host.
 - Today’s app diagnostics show attribution by source, overlapping disagreements and top Other destinations. VK Video now owns vkuserlive.net.
@@ -33,6 +37,8 @@
 ### 中文
 
 ## v1.30.26 · Nightfall 资源监控与 Steer 应用识别
+
+- 新增远程访问分类，支持 Ассистент、AnyDesk、RustDesk、TeamViewer、Splashtop 和 Chrome Remote Desktop。支持精确 IP、协议和端口规则，可根据明确的延迟 DNS 响应修正上一次采样。
 
 - 应用流量卡片中的未识别流量和识别诊断分别在可搜索的独立窗口中打开。
 - 修复了带编号的 dnsmasq 日志中的并发 CNAME 解析，新增本地 DNS 端口检查、Plati.Market 和 DigiSeller 主机。

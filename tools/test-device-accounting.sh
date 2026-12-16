@@ -302,6 +302,34 @@ grep -Fxq '192.168.1.120|Прочее · Общий IP (CDN)|Direct|1500|100' "$
 grep -Fxq '192.168.1.120|Wildberries|Direct|500|100' "$DIR/apps.day" || fail "client-specific upgrade lost"
 ok "Late per-client answer resolves a shared IP for new bytes only"
 
+# New client, delayed DNS with a stable tuple. Exercise emptying the only detail row.
+: > "$DIR/dns.map"; : > "$DIR/dns-observer.apps.map"; : > "$DIR/apps.other"
+late_sample() {
+  now=$((now + 15)); dtm=15
+  echo "ipv4 2 tcp 6 300 src=192.168.1.122 dst=203.0.113.99 sport=44100 dport=443 bytes=$1 bytes=$2 mark=0 id=$3" > "$CT"
+  do_devices || fail "late sample"
+}
+late_sample 100 900 101
+grep -Fxq '192.168.1.122|203.0.113.99|tcp|443|Direct|nodns|1000' "$DIR/apps.other" || fail "late baseline"
+echo "203.0.113.99|AnyDesk|$((now+60))|net.anydesk.com" > "$DIR/steer-dns.apps.map"
+late_sample 150 950 101
+late_sample 150 950 101
+grep -Fxq '192.168.1.122|AnyDesk|Direct|950|150|1100|100' "$DIR/apps.day" || fail "late move or Steer snapshot: $(grep 192.168.1.122 "$DIR/apps.day")"
+grep -Fxq '192.168.1.122|0|0|1100|0|0|0|0' "$DIR/apps.sources" || fail "late sources"
+grep -Fxq '192.168.1.122|203.0.113.99|Direct|950|150' "$DIR/apps.ip.day" || fail "late IP double count"
+[ ! -s "$DIR/apps.other" ] || fail "late ghost"
+: > "$DIR/steer-dns.apps.map"
+late_sample 10 70 102
+echo "203.0.113.99|TeamViewer|$now|teamviewer.com" > "$DIR/dns.map"
+late_sample 20 100 103
+grep -Fxq '192.168.1.122|Прочее · Нет DNS-имени|Direct|70|10' "$DIR/apps.day" || fail "late crossed conntrack ID"
+: > "$DIR/dns.map"
+late_sample 2 98 104
+echo "203.0.113.99|RustDesk|$((now+60))|rustdesk.com|192.168.1.122" > "$DIR/dns-observer.apps.map"
+late_sample 2 98 104
+grep -Fxq '192.168.1.122|RustDesk|Direct|98|2' "$DIR/apps.day" || fail "Observer correction with idle counters"
+ok "Late DNS transfers only once, preserving route, byte totals and original snapshot"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

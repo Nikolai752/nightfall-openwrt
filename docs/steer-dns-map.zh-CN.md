@@ -44,3 +44,11 @@ client|observer|dnsmasq|steer|ip_rules|legacy|other|disagreement_bytes
 /tmp/nightfall/apps.other
 client|destination|protocol|port|route|nodns/cdn/multi/domain|bytes
 ~~~
+
+## 远程访问和延迟 DNS 响应
+
+可在 `/etc/nightfall-apps.list` 中添加第四个字段，例如 `Remote|||192.0.2.5/tcp/8443 2001:db8::5/udp/8443`。
+
+第四个字段使用空格分隔 IPv4 或 IPv6 目标、tcp 或 udp 和端口 1–65535。兼容旧的三字段规则。相同的精确规则优先使用用户配置，精确匹配优先于前缀。设备响应和已知 dnsmasq 标签仍有优先权。地址归属可能变化，规则仅影响统计。
+
+如果上一次采样没有 DNS 名称，45 秒内的下一次采样可以根据 Observer、dnsmasq 或 Steer 的明确结果调整同一天、同一路由和同一活动连接的流量。连接中断、计数器重置、标识变化或冲突时不调整。总流量和历史日期不变。

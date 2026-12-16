@@ -140,10 +140,22 @@ BEGIN {
   mapadd("203.0.113.90", "YouTube", "192.168.1.191")
   mapfinish()
   check_flow("idle-reuse", "203.0.113.90", "192.168.1.191", "YouTube", 0)
+  ld(catalog)
+  if (appof("46.243.182.113", "192.168.1.214", "tcp", "80") != "Ассистент" || chosen != "ip") failed++
+  if (appof("193.232.113.242", "192.168.1.214", "tcp", "54417") != "Ассистент") failed++
+  if (appof("46.243.182.113", "192.168.1.214", "udp", "80") != "Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.113", "192.168.1.214", "tcp", "8080") != "Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.11", "192.168.1.214", "tcp", "80") != "Прочее · Нет DNS-имени") failed++
+  if (appof("2001:0db8:20:0:0:0:0:1", "192.168.1.214", "udp", "123") != "Local") failed++
+  if (appof("203.0.113.241", "192.168.1.214", "udp", "0") != "Прочее · Нет DNS-имени") failed++
+  mapadd("46.243.182.113","Example","192.168.1.214")
+  mapfinish()
+  if (appof("46.243.182.113","192.168.1.214","tcp","80") != "Example" || !disagree) failed++
   if (failed) exit 1
 }
 AWK
 echo 'TestApp||2001:db8:1:' > "$TMP/prefix"
-awk -v prefixfile="$TMP/prefix" -f "$TMP/functions.awk"
+echo 'Local|||2001:db8:20::1/udp/123 203.0.113.241/udp/0' >> "$TMP/prefix"
+awk -v catalog="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" -v prefixfile="$TMP/prefix" -f "$TMP/functions.awk"
 echo "DNS Observer endpoint-scoped accounting tests: all passed."
 

@@ -185,7 +185,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	umask 077
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -224,6 +224,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 				if (n < 2 || a[1] == "") continue
 				flowapp[a[1]] = a[2]
 				origin[a[1]] = a[3]
+				if (n == 4 && a[4] != "") late[a[1]] = a[4]
 				if (a[3] == "steer") provisional[a[1]] = 1
 			}
 			close(flowstatef)
@@ -267,10 +268,21 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			close(ipf)
 		}
 	}
-	function ld(f,   l, a, n, p, i, m, j, h, parts, prefix) {
+	function ld(f,   l, a, n, p, i, m, j, h, parts, prefix, endpoint, tuple, addr, token) {
 		while ((getline l < f) > 0) {
 			if (l ~ /^#/ || l == "") continue
 			n = split(l, a, "|"); if (n < 3) continue
+			# Optional fourth field: exact destination/protocol/port. User rules load first.
+			if (n >= 4 && a[1] != "") {
+				m = split(a[4], endpoint, " ")
+				for (i = 1; i <= m; i++) {
+					if (split(tolower(endpoint[i]), tuple, "/") != 3 || tuple[1] !~ /^[a-f0-9:.]+$/ ||
+					    tuple[2] !~ /^(tcp|udp)$/ || tuple[3] !~ /^[0-9]+$/ || tuple[3]+0 < 1 || tuple[3]+0 > 65535) continue
+					addr = normip(tuple[1])
+					token = addr SUBSEP tuple[2] SUBSEP (tuple[3]+0)
+					if (addr != "" && !(token in exact)) exact[token] = a[1]
+				}
+			}
 			m = split(a[3], p, " ")
 			for (i = 1; i <= m; i++) {
 				prefix = tolower(p[i])
@@ -375,9 +387,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (key in cam_known) cam[key] = (key in cam_conflict ? "Прочее · Общий IP (CDN)" : cam_known[key])
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
-	function appof(ip, client, key, i, raw, prefix, candidate) {
+	function appof(ip, client, proto, port, key, i, raw, prefix, candidate, token) {
 		chosen = ""
 		disagree = 0
+		late_ok = 0
 		from_steer = 0
 		client_known = 0
 		steer_match = 0
@@ -389,7 +402,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		steer_match = (ip in sam)
 		key = devicekey(client) SUBSEP ip
 		raw = tolower(raw)
-		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(raw, pf[i]) == 1) { prefix = pfa[i]; break }
+		token = ip SUBSEP proto SUBSEP port
+		if (token in exact) prefix = exact[token]
+		else for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(raw, pf[i]) == 1) { prefix = pfa[i]; break }
 		# Compare only unambiguous named answers applicable to this endpoint.
 		if ((key in cam_known) && !(key in cam_conflict)) candidate = cam_known[key]
 		if ((ip in am_known) && !(ip in am_conflict)) {
@@ -401,6 +416,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			candidate = sam[ip]
 		}
 		if (candidate != "" && prefix != "" && prefix != candidate) disagree = 1
+		late_ok = (!disagree && candidate != "" && !(key in cam_conflict) && !(ip in am_conflict) &&
+		           !(ip in sam_conflict) && !(key in cam_fallback) && !(ip in am_fallback) &&
+		           (!(ip in sam) || sam[ip] !~ /^Прочее( ·|$)/))
 		if (key in cam) {
 			chosen = "observer"
 			client_known = ((key in cam_known) && !(key in cam_conflict))
@@ -446,7 +464,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		cur_id[key] = cid; so[key] = ob; sr[key] = rb; sa[key] = src; sd[key] = dst; sp3[key] = $3; sdp[key] = dp; sroute[key] = (apps == 1 ? routeof(mark, index(src, ":") ? 6 : 4) : "Unknown")
 	}
 	function appforflow(flow, ip, client, fresh, current) {
-		current = appof(ip, client)
+		current = appof(ip, client, sp3[flow], sdp[flow])
 		# Keep the DNS-derived label for this conntrack flow after its DNS TTL expires.
 		# A flow first seen without DNS can still be upgraded when a later answer appears.
 		# A global Steer guess must not lock out late client-specific evidence.
@@ -477,7 +495,30 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		}
 		stat[src,col] += bytes
 	}
-	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app) {
+	# Only the previous positive no-DNS sample of this live tuple is eligible.
+	# Move bytes between app buckets, never through device/IP/rate counters a second time.
+	function resolve_late(key, src, dst, route, app,   a, down, up, bytes, old, target, detail, col) {
+		if (!late_ok || app ~ /^Прочее( ·|$)/ || !(key in late) || (key in gap)) return
+		if (split(late[key], a, ",") != 4 || a[1] != sampleday || sampleday <= 20240101 ||
+		    a[2] != route || ts < seen[key] || ts-seen[key] > 45 || a[3] !~ /^[0-9]+$/ || a[4] !~ /^[0-9]+$/) return
+		col = (origin[key]=="observer" ? 2 : origin[key]=="dnsmasq" ? 3 : origin[key]=="steer" ? 4 : 0)
+		if (!col) return
+		down = a[3]+0; up = a[4]+0; bytes = down+up
+		old = src "|Прочее · Нет DNS-имени|" route
+		target = src "|" app "|" route
+		detail = src "|" tolower(dst) "|" sp3[key] "|" sdp[key] "|" route "|nodns"
+		# Evicted counters, a reset or a different day cannot fund a correction.
+		if (!(old in adl) || !(detail in unknown) || adl[old]<down || aul[old]<up ||
+		    unknown[detail]<bytes || stat[src,7]<bytes || bytes<=0) return
+		adl[old] -= down; aul[old] -= up
+		adl[target] += down; aul[target] += up
+		if (col==4) steerbytes[target] += bytes
+		stat[src,7] -= bytes; stat[src,col] += bytes
+		unknown[detail] -= bytes
+		if (!unknown[detail]) { delete unknown[detail]; cleared_detail = 1 }
+		if (!adl[old] && !aul[old]) { delete adl[old]; delete aul[old] }
+	}
+	function account(key,   ob, rb, src, dst, do_, dr_, sk, dk, ak, route, fresh, app, memo) {
 		ob = so[key]; rb = sr[key]; src = sa[key]; dst = sd[key]; route = sroute[key]
 		printf "%s %.0f %.0f %s %.0f %s\n", key, ob, rb, route, ts, cur_id[key] > newf
 		if ((key in po) && prev_id[key] ~ /^id=/ && cur_id[key] != "-" && prev_id[key] != cur_id[key]) delete po[key]
@@ -485,13 +526,19 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		fresh = (!(key in po) || (ob < po[key] || rb < pr[key])) ? 1 : 0
 		if (!fresh) route = route_delta(pc[key], route)
 		app = ""
-		if (apps == 1) {
-			app = appforflow(key, tolower(dst), src, fresh)
-			printf "%s\t%s%s\n", key, app, (origin[key] != "" ? "\t" origin[key] : "") > flownewf
-		}
-		if (first) return
 		if (key in po) { do_ = ob - po[key]; dr_ = rb - pr[key]; if (do_ < 0) do_ = ob; if (dr_ < 0) dr_ = rb }
 		else { do_ = ob; dr_ = rb }
+		if (apps == 1) {
+			app = appforflow(key, tolower(dst), src, fresh)
+			if (!first && do_+dr_ <= cap && sp3[key] ~ /^(tcp|udp)$/ && sdp[key] != "") {
+				if (!fresh && (key in late)) resolve_late(key, src, dst, route, app)
+				if (app == "Прочее · Нет DNS-имени" && do_+dr_ > 0)
+					memo = sprintf("\t\t%s,%s,%.0f,%.0f", sampleday, route, dr_, do_)
+			}
+			if (memo == "" && origin[key] != "") memo = "\t" origin[key]
+			printf "%s\t%s%s\n", key, app, memo > flownewf
+		}
+		if (first) return
 		# за один цикл по одному соединению не может пройти больше ~2 Гбит/с: всё, что выше, это сбой счётчика
 		if (do_ + dr_ > cap) return
 		cu[src] += do_; cd[src] += dr_
@@ -534,6 +581,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 				}
 				printf "%.0f %s\n", total, line > (srcfile ".tmp")
 			}
+			if (cleared_detail) printf "%s", "" > (otherfile ".tmp")
 			for (k in unknown) printf "%.0f %s|%.0f\n", unknown[k], k, unknown[k] > (otherfile ".tmp")
 		}
 		if (apps == 1 && !first) for (k in adl) {

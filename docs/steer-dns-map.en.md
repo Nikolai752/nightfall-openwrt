@@ -46,3 +46,11 @@ client|observer|dnsmasq|steer|ip_rules|legacy|other|disagreement_bytes
 /tmp/nightfall/apps.other
 client|destination|protocol|port|route|nodns/cdn/multi/domain|bytes
 ~~~
+
+## Remote access and late DNS answers
+
+For exact TCP and UDP destinations, add an optional fourth field to `/etc/nightfall-apps.list`, for example `Remote|||192.0.2.5/tcp/8443 2001:db8::5/udp/8443`.
+
+Use space-separated IPv4 or IPv6 destinations with tcp or udp and ports 1–65535. Three-field rules still work. User entries win identical exact matches. Exact rules precede prefixes and respect per-device answers and known dnsmasq labels. Address ownership may change. These rules affect reporting only.
+
+The next sample within 45 seconds can transfer the previous no-DNS bytes from Other when Observer, dnsmasq or Steer provides an unambiguous answer for the same live flow, route and day. Gaps, counter resets, ID changes or ambiguity prevent transfer. Totals and previous days stay unchanged.

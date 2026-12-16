@@ -147,6 +147,8 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 点击卡片中的按钮即可启用。Nightfall 会打开 dnsmasq DNS 日志（保存在 RAM 中的 `/tmp/nightfall-dns.log`，最大 1 MB）和 conntrack 计数器，并将连接地址与 DNS 请求中的域名匹配。关闭功能后会恢复 dnsmasq 之前的设置。内置规则位于 `/usr/share/nightfall/apps.list`；自定义规则可写入 `/etc/nightfall-apps.list`，格式为 `名称|空格分隔的域名|IP 前缀`，自定义规则优先检查。
 
+可在 `/etc/nightfall-apps.list` 中添加第四个字段，例如 `Remote|||192.0.2.5/tcp/8443 2001:db8::5/udp/8443`。
+
 **应用识别。** 在完整模式（`APPS=1`、`LITE=0`）下，AArch64 设备上的 DNS Observer 还可观察局域网中的普通 DNS 响应。Nightfall 可将同一设备通过 IPv6 发出的 DNS 查询与 IPv4 下载关联起来。在中继器后，可根据 DHCPv6 或 DAD 和 MLDv2 报文识别新的临时 IPv6 地址。仅凭中继器共享的 MAC 地址无法确认设备。
 
 **查看卡片。** 顶部显示 Collector、DNS Observer 和当天 VPN / Direct 的统计状态。应用与路由分别识别。路由器上使用 VPN 时，如果仍能看到 DNS 和目标地址，就可以识别应用。客户端 VPN 可能同时隐藏两者。被动监听无法读取 DoH、DoT 或 DoQ 中的域名。流量分载可能导致计数偏低。
