@@ -143,6 +143,15 @@ window.__mod = mod; mod.__init__();
 		if (!/Всё в порядке|Есть замечания|Требует внимания/.test(t0)) bad(vn + ': нет строки-вывода');
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
 		// Real overview dialogs, not a duplicate HTML mock. Mixed-length and zero totals.
+		// The real theme sets data-nf-hide from its tile preferences. This
+		// fixture stubs Nightfall, so the stylesheet hides day/stor by default.
+		// Enable both for this scenario without changing production defaults.
+		const originalTileHide = await p.evaluate(() => {
+			const root = document.documentElement;
+			const original = root.getAttribute('data-nf-hide');
+			root.setAttribute('data-nf-hide', (original || '').split(/\s+/).filter(k => k && k !== 'day' && k !== 'stor').join(' '));
+			return original;
+		});
 		for (const [tile, dialogClass, count] of [['day', 'nf-dlg-day', 14], ['stor', 'nf-dlg-storage', 3]]) {
 			await p.locator('.nf-tile[data-tile="' + tile + '"]').click();
 			const dialog = p.locator('.' + dialogClass);
@@ -170,6 +179,10 @@ window.__mod = mod; mod.__init__();
 			await dialog.locator('.nf-dlg-x').click();
 			await dialog.waitFor({ state: 'detached' });
 		}
+		await p.evaluate(original => {
+			if (original === null) document.documentElement.removeAttribute('data-nf-hide');
+			else document.documentElement.setAttribute('data-nf-hide', original);
+		}, originalTileHide);
 		// Exercise the shared access card and both journal link states.
 		// Mount an independent instance to avoid the overview folding preference.
 		await p.evaluate(() => {
