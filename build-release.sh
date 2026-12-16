@@ -129,4 +129,11 @@ mkdir -p "$OUT"
 tar --owner=0 --group=0 --numeric-owner -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" . 2>/dev/null \
 	|| tar -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" .
 ( cd "$OUT" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256 )
+# Report actual payload bytes, not compressed archive size or router filesystem usage.
+PAYLOAD_BYTES=$(find "$STAGE" -type f -exec wc -c {} \\; | awk '{sum += $1} END {printf "%.0f\\n", sum}')
+ARCHIVE_BYTES=$(wc -c < "$OUT/nightfall-root.tar.gz" | tr -d '[:space:]')
+printf 'Nightfall size: compressed archive = %s bytes; regular file payload = %s bytes\\n' "$ARCHIVE_BYTES" "$PAYLOAD_BYTES"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	printf '### Nightfall archive size\\n\\n- Compressed archive: %s bytes\\n- Uncompressed regular file payload: %s bytes\\n\\nRouter filesystem usage and RAM are not measured by this build.\\n' "$ARCHIVE_BYTES" "$PAYLOAD_BYTES" >> "$GITHUB_STEP_SUMMARY"
+fi
 echo "Готово: $OUT/nightfall-root.tar.gz (+ .sha256); LMO каталогов: $I18N_COUNT"

@@ -23,6 +23,18 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ### What is the current Nightfall version, and what has been tested?
 See the [latest stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) for the current version. For tag v1.30.12, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
 
+### What if the installer runs out of space?
+
+Do not remove system packages or files at random. Provide the router model, OpenWrt version, complete error message and command output:
+
+~~~sh
+df -h
+free -m
+du -k -d 1 /overlay/upper 2>/dev/null | sort -n
+~~~
+
+Check available space in `/overlay` and `/tmp`, not total flash capacity. Removing packages built into squashfs usually does not free overlay space. On other storage layouts, check the relevant `/` filesystem. Do not manually delete files from `/overlay/upper`. After diagnosis, unused separately installed packages can be removed using the package manager, or the overlay moved to external storage (extroot, if supported). Lite reduces runtime load and RAM usage, not the installer archive size. USB `PERSIST_DIR` moves history, not installation files.
+
 ### How do I install or update the theme?
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
 

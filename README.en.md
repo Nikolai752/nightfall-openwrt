@@ -303,9 +303,9 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 ## Requirements and compatibility
 
 - **Target platform — OpenWrt 25.12 with LuCI.** Compatibility with 23.05 and 24.10 is unconfirmed because LuCI templates and menus may differ. Versions 21.02 and earlier are unsupported.
-- **CPU architecture does not matter:** there are no compiled programs, only CSS, JS, templates and shell scripts.
-- **Storage:** the installed theme takes about 1.4 MB. That can be a lot on routers with 4–8 MB of flash; 16 MB and more is fine. If space is tight, you can delete the iPhone splash images (`/www/luci-static/nightfall/splash`).
-- **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
+- **Architecture:** the core theme and monitor use CSS, JS, templates and shell scripts. The release archive also contains an optional static AArch64 DNS Observer; it does not run on other architectures.
+- **Storage:** the compressed archive size is not the installed footprint. Check free space in `/overlay` (or `/` on other storage layouts) and `/tmp` with `df -h`. A preliminary planning target for a new installation is 10 MiB of free persistent storage; this is neither a measured minimum nor a guarantee. Updates also require temporary archive and backup space. Total flash capacity alone is not sufficient.
+- **RAM:** history is kept in `/tmp`. At least 128 MiB of RAM is a preliminary recommendation, especially for full mode; on devices with 64 MiB or less, start with Lite (`LITE=1`). Actual usage depends on clients, traffic, history and additional services. Exact hardware minima have not yet been verified. See [storage troubleshooting](FAQ.en.md#what-if-the-installer-runs-out-of-space).
 - **Temperature** is read from `/sys/class/thermal` and `/sys/class/hwmon`. If a model has no such sensors, temperature will not be shown; everything else works.
 - **Per-device traffic accounting** requires `nf_conntrack` (see "Configuration").
 
