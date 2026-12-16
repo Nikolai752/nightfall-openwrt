@@ -55,13 +55,6 @@
 .nfm-tg-tile.is-ok b,.nfm-tg-tile.is-active b{color:var(--tg-green)}
 .nfm-tg-tile.is-bad b{color:#e05252}\n.nfm-tg-tile.is-degraded b{color:#d9a64c}
 .nfm-tg-tile.is-off b,.nfm-tg-tile.is-pending b{color:var(--nfm-dim)}
-.nfm-tg-bars{display:block;width:100%;height:46px;color:var(--nfm-text)}
-.nfm-tg-axis{display:flex;justify-content:space-between;margin-top:3px;font-size:9px;color:var(--nfm-dim)}
-.nfm-tg-legend{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin-top:8px;font-size:10px;color:var(--nfm-dim)}
-.nfm-tg-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-left:6px}
-.nfm-tg-legend i:first-child{margin-left:0}
-.nfm-tg-legend .g{background:var(--tg-green)}.nfm-tg-legend .y{background:#d9a64c}.nfm-tg-legend .r{background:#e05252}.nfm-tg-legend .n{background:var(--nfm-dim);opacity:.35}
-.nfm-tg-line{display:block;width:100%;height:auto;color:var(--nfm-text)}
 .nfm-tg-chart-empty{padding:18px 12px;border:1px dashed var(--nfm-border);border-radius:11px;text-align:center;font-size:11px;color:var(--nfm-dim)}
 .nfm-tg-history{display:grid;gap:8px}
 .nfm-tg-health-history-body{min-width:0}

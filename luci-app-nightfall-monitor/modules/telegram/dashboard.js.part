@@ -88,7 +88,7 @@
 			E('div', { class: 'nfm-tg-health-grid' }, [
 				card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody,
 					E('div', { class: 'nfm-tg-actions' }, [ tgLink('api', _('Разбивка задержки'), 'proxy'), tgHealthNowButton ]) ])),
-				card(_('Доступность бота'), tgHealthBotBody)
+				card([ _('Доступность бота'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('24 часа')) ], tgHealthBotBody)
 			]),
 			E('div', { class: 'nfm-tg-shortcuts' }, [
 				card(_('Настройки бота'), E('div', {}, [

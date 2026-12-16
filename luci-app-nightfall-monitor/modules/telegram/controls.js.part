@@ -9,7 +9,7 @@ return baseclass.extend({
 		renderDisks }) {
 		const {
 			tgPageIcon, tgEventClock, tgAgo, tgApiStats, tgLine, tgBreakdown,
-			tgCallsView, tgRing, tgBars, tgClock, tgStatFor, tgHistoryParts
+			tgCallsView, tgRing, tgAvailability, tgClock, tgStatFor, tgHistoryParts
 		} = Telegram;
 
 		/* Telegram: сначала сохраняем введённое, потом просим роутер определить chat id или отправить проверочное сообщение */

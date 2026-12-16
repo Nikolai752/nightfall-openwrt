@@ -561,11 +561,19 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					await openTg(section);
 					await closeTg();
 				}
-				await p.waitForFunction(() => document.querySelectorAll('.nfm-tg-bars rect').length === 48, null, { timeout: 8000 }).catch(() => {});
+				await p.waitForFunction(() => document.querySelector('.nfm-tg-availability[data-range="24h"] .nfm-line'), null, { timeout: 8000 }).catch(() => {});
+				for (const selector of ['.nfm-tg-health-api .nfm-tg-line', '.nfm-tg-availability']) {
+					const graph = p.locator(selector);
+					if (await graph.getAttribute('data-range') !== '24h' || !(await graph.locator('.nfm-xl').textContent()).includes('−24'))
+						bad(vn + ': ожидалась суточная шкала ' + selector);
+					await graph.locator('.nfm-plotw').dispatchEvent('pointermove', { clientX: 120 });
+					if (!await graph.locator('.nfm-tip').isVisible()) bad(vn + ': нет подсказки ' + selector);
+					await graph.locator('.nfm-plotw').dispatchEvent('pointerleave');
+				}
 				const mon = await p.evaluate(() => {
 					const q = s => document.querySelector(s), txt = (q('.nfm-tg-page') || {}).textContent || '';
 					return {
-						bars: document.querySelectorAll('.nfm-tg-bars rect').length,
+						buckets: Number(q('.nfm-tg-availability')?.dataset.sampleCount),
 						ring: !!q('.nfm-tg-ring text') && q('.nfm-tg-ring text').textContent,
 						line: !!q('.nfm-tg-health-api .nfm-tg-line path'),
 						failMarks: document.querySelectorAll('.nfm-tg-health-api .nfm-tg-line rect').length,
@@ -584,7 +592,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 							.filter(id => !!document.getElementById(id)).join(',')
 					};
 				});
-				if (mon.bars !== 48) bad(vn + ': график доступности бота должен иметь 48 столбиков, получено ' + mon.bars);
+				if (mon.buckets !== 48) bad(vn + ': график доступности бота должен иметь 48 интервалов, получено ' + mon.buckets);
 				if (!mon.ring || !/%/.test(mon.ring)) bad(vn + ': нет кольца доступности бота');
 				if (!mon.line || mon.failMarks < 1) bad(vn + ': график задержки API не построен или не отмечает сбой: ' + JSON.stringify(mon));
 				if (mon.sampleCount !== 583 || mon.successCount < 500 || mon.range !== '24h')

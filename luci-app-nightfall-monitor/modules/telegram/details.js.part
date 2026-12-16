@@ -20,7 +20,7 @@
 				kids.push(E('div', { class: 'nfm-tg-detail-chart' }, [
 					E('div', { class: 'nfm-tg-detail-chart-title' }, [ E('b', {}, _('Пинг и стабильность сети')), E('small', {}, _('запросы к api.telegram.org через этот выход')) ]),
 					E('div', { class: 'nfm-tg-tiles nfm-tg-tiles-2' }, [ tgTile(_('Средняя задержка'), ss.avg == null ? '—' : ss.avg + _(' мс')), tgTile(_('Потери пакетов'), ss.loss == null ? '—' : ss.loss + '%', ss.loss > 0 ? 'is-bad' : '') ]),
-					tgLine(log && log.api || [], { h: 110 })
+					tgLine(log && log.api || [], { h: 110, range: S.tgRange, end: log && log.now })
 				]));
 			} else kids.push(E('div', { class: 'nfm-tg-note' }, _('График задержки строится только по активному выходу: проверка через неприменённый выход не отправляет трафик Telegram. Проверьте и примените выход, чтобы начать наблюдение.')));
 			tgDetail.replaceChildren(...kids);
