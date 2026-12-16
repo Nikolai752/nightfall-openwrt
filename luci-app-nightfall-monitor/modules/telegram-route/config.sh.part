@@ -10,7 +10,9 @@ IP=$NF_IP
 # Archive installs can lack the package declared in the LuCI Makefile, or
 # have the BusyBox applet earlier on PATH. Respect explicit test overrides.
 if [ -z "$IP" ]; then
-	if command -v ip-full >/dev/null 2>&1; then IP=ip-full; else IP=ip; fi
+	if [ -x "${NF_IP_FULL_PATH:-/usr/libexec/ip-full}" ]; then
+		IP=${NF_IP_FULL_PATH:-/usr/libexec/ip-full}
+	elif command -v ip-full >/dev/null 2>&1; then IP=ip-full; else IP=ip; fi
 fi
 NFT=$NF_NFT; [ -n "$NFT" ] || NFT=nft
 STEER=$NF_STEER; [ -n "$STEER" ] || STEER=steer
@@ -54,6 +56,7 @@ steer_lookup_detail() {
 	base_rc=$?
 	base_result=$(printf '%s' "$base_result" | tr '\r\n' '  ' | cut -c1-220)
 	printf 'ip=%s; rc=%s; table=%s; lookup=%s; base=%s rc=%s lookup=%s' "$IP" "$LOOKUP_RC" "$TABLE" "$detail" "$base_mark" "$base_rc" "$base_result"
+	case "$detail" in *"need at least destination address"*|*"uid"*"garbage"*) printf '; требуется ip-full (Монитор → TG Bot → Исправить компоненты)' ;; esac
 }
 block_route() {
 	prepare_user || { err "$ERR"; return 1; }
