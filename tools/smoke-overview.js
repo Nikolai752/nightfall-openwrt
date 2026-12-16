@@ -167,6 +167,7 @@ window.__mod = mod; mod.__init__();
 		const unsupported = p.locator('.nf-apps .nf-app-health-item').filter({ hasText: 'DNS 观察器' });
 		const unsupportedText = await unsupported.innerText().catch(() => '');
 		const steerText = await p.locator('.nf-steer-summary').first().innerText().catch(() => '');
+		if (await p.locator('.nf-app-coverage progress').first().getAttribute('value') !== '100') bad(vn + ': app coverage');
 		if (!/50[.,]0%[\s\S]*\s0[.,]0%/.test(steerText)) bad(vn + ': Steer summary: ' + steerText);
 		const unsupportedClass = await unsupported.getAttribute('class').catch(() => '');
 		if (!unsupportedText.includes('недоступен на этой архитектуре') || !unsupportedClass.includes(' off')) bad(vn + ': Observer on non-AArch64 must be informational, not red: ' + unsupportedText + ' / ' + unsupportedClass);

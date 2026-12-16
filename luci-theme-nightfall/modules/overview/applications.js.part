@@ -31,10 +31,11 @@ function ymd(d) { return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.
    «Прочее · домен» сворачивается в «Прочее», а домены уходят в подробности (other). */
 function sumApps(data, days, ip) {
 	const tot = {}, other = {}, routes = { VPN: 0, Direct: 0, Unknown: 0 };
-	let steerBytes = 0, matchBytes = 0;
+	let steerBytes = 0, matchBytes = 0, recognized = 0;
 	const add = (a, route, d, u, attributed, matched) => {
 		route = [ 'VPN', 'Direct', 'Unknown' ].includes(route) ? route : 'Unknown';
 		const m = /^Прочее(?: · (.+))?$/.exec(a);
+		if (!m && a) recognized += d + u;
 		if (!m && Number.isFinite(attributed) && attributed > 0 && attributed <= d + u) steerBytes += attributed;
 		if (Number.isFinite(matched) && matched > 0 && matched <= d + u) matchBytes += matched;
 		if (m) {
@@ -56,7 +57,8 @@ function sumApps(data, days, ip) {
 		const from = ymd(base);
 		for (const r of data.hist || []) if (+r[0] >= from && (!ip || r[1] === ip)) add(r[2], r.length >= 6 ? r[3] : 'Unknown', r.length >= 6 ? r[4] : r[3], r.length >= 6 ? r[5] : r[4], r[6], r[7]);
 	}
-	return { tot, other, routes, steerBytes, matchBytes };
+	const total = routes.VPN + routes.Direct + routes.Unknown;
+	return { tot, other, routes, steerBytes, matchBytes, recognized, coverage: total > 0 ? recognized / total * 100 : null };
 }
 
 function appsCard() {
@@ -150,7 +152,7 @@ function appsCard() {
 		const seg = E('div', { class: 'nf-apps-seg', role: 'group', 'aria-label': tr('Период') }, PERIODS.map(x =>
 			E('button', { type: 'button', 'aria-pressed': String(x[0] === period), click: () => { period = x[0]; render(); } }, tr(x[1]))));
 
-		const { tot, other, routes, steerBytes, matchBytes } = sumApps(data, p[2], dev);
+		const { tot, other, routes, steerBytes, matchBytes, recognized, coverage } = sumApps(data, p[2], dev);
 		const byApp = {};
 		for (const k of Object.keys(tot)) {
 			const v = tot[k], a = v[2], route = v[3], d = v[0], u = v[1], t = d + u;
@@ -165,6 +167,17 @@ function appsCard() {
 		if (sum > 0) {
 			const routeCards = [ [ 'VPN', routes.VPN, 'vpn' ], [ tr('Напрямую'), routes.Direct, 'direct' ], [ tr('Не определено'), routes.Unknown, 'unknown' ] ];
 			content.push(E('div', { class: 'nf-apps-summary' }, routeCards.map(x => E('div', { class: 'nf-apps-summary-item ' + x[2] }, [ E('span', {}, x[0]), E('b', {}, fmtBytes(x[1])), E('small', {}, nf1.format(x[1] / sum * 100) + '%') ]))));
+		}
+		if (coverage != null) {
+			const label = tr('Распознано по приложениям');
+			const percent = coverage > 99.95 && coverage < 100 ? '>' + nf1.format(99.9) :
+				coverage > 0 && coverage < 0.1 ? '<' + nf1.format(0.1) : nf1.format(coverage);
+			content.push(E('div', { class: 'nf-app-coverage' }, [
+				E('div', { class: 'nf-steer-share' }, [
+					E('span', {}, label), E('b', {}, fmtBytes(recognized) + ' · ' + percent + '%')
+				]),
+				E('progress', { max: '100', value: String(coverage), 'aria-label': label })
+			]));
 		}
 		if (sum > 0 && (data.steerActive || steerBytes > 0 || matchBytes > 0)) {
 			const share = (label, bytes) => {

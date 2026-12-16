@@ -1,5 +1,7 @@
 ## v1.30.26 · Ресурсы Nightfall и распознавание приложений через Steer
 
+- [Распознавание] Индикатор показывает долю трафика, для которого удалось определить приложение. В расчёт входят все приложения за выбранный период. Уточнены правила для Wildberries, Apple и IPv6. Поздний ответ DNS Observer может вывести новые байты активного соединения из «Прочего».
+
 - [Монитор ресурсов] На вкладке «Обзор» появился сворачиваемый блок «Ресурсы Nightfall». Он показывает нагрузку на процессор и память за последние пять минут, состояние компонентов, время последнего учёта и сохранения истории.
 - [Трафик по приложениям] Nightfall может распознавать сервисы внутри общего канала по DNS-карте Steer 2.7.0 и новее. Карточка показывает объём и долю такого трафика для выбранного устройства и периода. Эти байты уже входят в общий итог.
 - [Точность учёта] Если позднее приходит DNS-ответ конкретного устройства, сборщик уточняет приложение для новых байтов соединения. При конфликте приложений на одном IP адрес остаётся в «Прочем». Без Steer прежние способы распознавания продолжают работать.
@@ -11,6 +13,8 @@
 
 ## v1.30.26 · Nightfall resources and app identification with Steer
 
+- [Identification] A progress bar shows the share of traffic identified across all apps in the selected period. Updated Wildberries, Apple and IPv6 matching. A late DNS Observer answer can identify subsequent bytes on a connection previously shown under Other.
+
 - [Resource Monitor] The new collapsible Nightfall resources panel on Overview shows five minutes of CPU and memory usage, component status, the last accounting run and the last history save.
 - [Application traffic] Nightfall can use the DNS map in Steer 2.7.0 and later to identify services that share a routing channel. The card shows the bytes and percentage identified through Steer for the selected device and period. These bytes are already included in the total.
 - [Accounting] A later device-specific DNS answer can correct the app for subsequent bytes on a connection. Conflicting app labels on a shared IP remain under Other. Existing methods continue to work without Steer.
@@ -21,6 +25,8 @@
 ### 中文
 
 ## v1.30.26 · Nightfall 资源监控与 Steer 应用识别
+
+- [应用识别] 进度条显示所选时段内所有已识别应用的流量占比。改进了 Wildberries、Apple 和 IPv6 的匹配规则。DNS Observer 的延迟响应可以识别之前归入“其他”的连接的后续流量。
 
 - [资源监控] “概览”新增可折叠的 Nightfall 资源面板，显示最近五分钟的 CPU 和内存使用情况、各组件状态、上次流量统计及历史记录保存时间。
 - [应用流量] Nightfall 可通过 Steer 2.7.0 及以上版本的 DNS 映射识别共用路由通道的服务。卡片显示所选设备和时段内通过 Steer 识别的流量及占比。这部分流量已计入总量。

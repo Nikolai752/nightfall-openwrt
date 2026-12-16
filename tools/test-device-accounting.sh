@@ -284,6 +284,16 @@ sample_udp 4000 400 id=3
 grep -Fxq '192.168.1.120|GitHub|Direct|2000|200|0|1100' "$DIR/apps.day" || fail "Observer overlap double counted"
 grep -Fxq '192.168.1.120|OpenAI|Direct|2000|200|2200|1100' "$DIR/apps.day" || fail "Steer history lost"
 
+: > "$DIR/steer-dns.apps.map"
+: > "$DIR/dns-observer.apps.map"
+printf '203.0.113.20|YouTube|%s|youtube.com\n203.0.113.20|Google|%s|google.com\n' "$now" "$now" > "$DIR/dns.map"
+sample_udp 1500 100 id=4
+echo "203.0.113.20|Wildberries|$((now+60))|basket.geobasket.ru|192.168.1.120" > "$DIR/dns-observer.apps.map"
+sample_udp 2000 200 id=4
+grep -Fxq '192.168.1.120|Прочее · Общий IP (CDN)|Direct|1500|100' "$DIR/apps.day" || fail "ambiguous bytes rewritten"
+grep -Fxq '192.168.1.120|Wildberries|Direct|500|100' "$DIR/apps.day" || fail "client-specific upgrade lost"
+ok "Late per-client answer resolves a shared IP for new bytes only"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

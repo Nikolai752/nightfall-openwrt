@@ -24,7 +24,7 @@ extract_function() {
 	' "$COLLECTOR" >> "$TMP/functions.awk"
 }
 : > "$TMP/functions.awk"
-for fn in pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
+for fn in ld pad4 hexdec normip devicekey mapadd mapfinish appof appforflow; do extract_function "$fn"; done
 cat >> "$TMP/functions.awk" <<'AWK'
 function check(ip, client, want, got) {
   got = appof(ip, client)
@@ -98,6 +98,20 @@ BEGIN {
   check("203.0.113.80", "192.168.1.110", "Прочее · example.org")
   check_flow("weak", "203.0.113.80", "192.168.1.110", "Прочее · example.org", 0)
   if ("weak" in provisional) failed++
+  # A late, unambiguous answer for this endpoint can resolve a global CDN conflict.
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "Прочее · Общий IP (CDN)", 1)
+  mapadd("203.0.113.52", "Google", "192.168.1.191")
+  mapfinish()
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "Прочее · Общий IP (CDN)", 0)
+  mapadd("203.0.113.52", "YouTube", "192.168.1.110")
+  mapfinish()
+  check_flow("late-client", "203.0.113.52", "192.168.1.110", "YouTube", 0)
+  ld(prefixfile)
+  mapadd("2001:db8:1::12", "Прочее · example.org", "")
+  mapfinish()
+  check("2001:0db8:0001:0000:0000:0000:0000:0012", "192.168.1.110", "TestApp")
+  check("2001:db8:1::13", "192.168.1.110", "TestApp")
+  check("2001:db8:10::13", "192.168.1.110", "Прочее · Нет DNS-имени")
 
   check("74.125.100.241", "192.168.1.191", "YouTube")
   check("74.125.100.241", "192.168.1.180", "Google")
@@ -129,6 +143,7 @@ BEGIN {
   if (failed) exit 1
 }
 AWK
-awk -f "$TMP/functions.awk"
+echo 'TestApp||2001:db8:1:' > "$TMP/prefix"
+awk -v prefixfile="$TMP/prefix" -f "$TMP/functions.awk"
 echo "DNS Observer endpoint-scoped accounting tests: all passed."
 

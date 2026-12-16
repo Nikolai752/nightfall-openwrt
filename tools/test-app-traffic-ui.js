@@ -67,12 +67,17 @@ const data = {
   ]
 };
 let result = sumApps(data, 1, '');
+check(result.recognized === 1450 && result.coverage === 1450 / 2720 * 100, 'recognized traffic excludes both Other formats');
+check(sumApps({}, 1, '').coverage === null, 'no traffic has no percentage');
+check(sumApps({ day: [['a','Прочее','VPN',1,1]] }, 1, '').coverage === 0, 'all unknown');
+check(sumApps({ day: [['a','OpenAI','Unknown',2,1,3,3]] }, 1, '').coverage === 100, 'unknown route still identifies app and overlapping Steer is not added');
 check(result.routes.VPN === 1240, 'today VPN total');
 check(result.routes.Direct === 1160, 'today Direct total');
 check(result.routes.Unknown === 320, 'today Unknown total');
 check(result.other['okcdn.ru\u001fDirect'][0] === 900, 'domain key uses unit separator');
 check(result.other['\u001fUnknown'][0] === 300, 'domainless Unknown bucket');
 result = sumApps(data, 7, '192.0.2.10');
+check(result.recognized === 940 && result.coverage === 940 / 2315 * 100, 'coverage respects device and history');
 check(result.routes.VPN === 730, 'device filter + history VPN');
 check(result.routes.Direct === 1265, 'device filter + history Direct');
 check(result.routes.Unknown === 320, 'device filter + Unknown');

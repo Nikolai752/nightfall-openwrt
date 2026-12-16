@@ -150,4 +150,15 @@ grep -Fqx "203.0.113.90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
 grep -Fqx "2001:db8::90|YouTube|$((NOW+30))|www.youtube.com" "$TMP/steer.apps"
 [ "$(grep -c '^203\.0\.113\.90|' "$TMP/steer.apps")" -eq 2 ]
 if grep -Eq '^203\.0\.113\.(91|99)\|' "$TMP/steer.apps"; then exit 1; fi
+printf '%s\n' "203.0.113.1|spb-videonme-cdn-06.geobasket.ru|$((NOW+60))" \
+  "203.0.113.2|basket-01.wb-basket.ru|$((NOW+60))" \
+  "203.0.113.3|apple-relay.fastly-edge.com|$((NOW+60))" \
+  "203.0.113.4|other.fastly-edge.com|$((NOW+60))" \
+  "203.0.113.5|notgeobasket.ru|$((NOW+60))" > "$TMP/catalog.raw"
+sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/catalog.map" "$NOW" steer < "$TMP/catalog.raw"
+grep -Fq '203.0.113.1|Wildberries|' "$TMP/catalog.map"
+grep -Fq '203.0.113.2|Wildberries|' "$TMP/catalog.map"
+grep -Fq '203.0.113.3|Apple|' "$TMP/catalog.map"
+grep -Fq '203.0.113.4|Прочее · fastly-edge.com|' "$TMP/catalog.map"
+grep -Fq '203.0.113.5|Прочее · notgeobasket.ru|' "$TMP/catalog.map"
 echo "DNS application map tests: all passed."

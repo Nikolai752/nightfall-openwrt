@@ -251,11 +251,26 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			close(ipf)
 		}
 	}
-	function ld(f,   l, a, n, p, i) {
+	function ld(f,   l, a, n, p, i, m, j, h, parts, prefix) {
 		while ((getline l < f) > 0) {
 			if (l ~ /^#/ || l == "") continue
 			n = split(l, a, "|"); if (n < 3) continue
-			m = split(a[3], p, " "); for (i = 1; i <= m; i++) { npf++; pf[npf] = tolower(p[i]); pfa[npf] = a[1] }
+			m = split(a[3], p, " ")
+			for (i = 1; i <= m; i++) {
+				prefix = tolower(p[i])
+				# Conntrack can print padded IPv6 hextets. Normalize complete groups once.
+				if (prefix ~ /^[0-9a-f:]+:$/ && prefix !~ /::/ && prefix !~ /^:/) {
+					parts = split(substr(prefix, 1, length(prefix)-1), h, ":")
+					prefix = ""
+					for (j=1; j<=parts; j++) {
+						if (length(h[j]) > 4) break
+						prefix = prefix pad4(h[j]) ":"
+					}
+					if (j <= parts || parts > 7) continue
+				}
+				if (prefix == "") continue
+				npf++; pf[npf] = prefix; pfa[npf] = a[1]
+			}
 		}
 		close(f)
 	}
@@ -346,6 +361,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	}
 	function appof(ip, client, key, i, raw) {
 		from_steer = 0
+		client_known = 0
 		steer_match = 0
 		weak_global = ""
 		raw = ip
@@ -354,15 +370,18 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# Independent of classification. Count each delta once even for shared IPs.
 		steer_match = (ip in sam)
 		key = devicekey(client) SUBSEP ip
-		if (key in cam) return cam[key]
+		if (key in cam) {
+			client_known = ((key in cam_known) && !(key in cam_conflict))
+			return cam[key]
+		}
 		if (ip in am) {
 			# Only a single unclassified dnsmasq domain can be refined.
 			if ((ip in am_known) || (ip in am_fallback_conflict) || !(ip in am_fallback)) return am[ip]
 			if (ip in sam_conflict) return am[ip]
 			weak_global = am[ip]
-			if (!steer_match || sam[ip] ~ /^Прочее( ·|$)/) return am[ip]
 		}
 		for (i = 1; i <= npf; i++) if (index(ip, pf[i]) == 1 || index(tolower(raw), pf[i]) == 1) return pfa[i]
+		if (weak_global != "" && (!steer_match || sam[ip] ~ /^Прочее( ·|$)/)) return weak_global
 		if (ip in sam) {
 			from_steer = 1
 			return (ip in sam_conflict ? "Прочее · Общий IP (CDN)" : sam[ip])
@@ -399,7 +418,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
 		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени" ||
-		    (from_steer && weak_global != "" && flowapp[flow] == weak_global) ||
+		    (client_known && flowapp[flow] ~ /^Прочее( ·|$)/) ||
+		    (weak_global != "" && flowapp[flow] == weak_global && current !~ /^Прочее( ·|$)/) ||
 		    ((flow in provisional) && !from_steer && current != weak_global && current != "Прочее · Нет DNS-имени") ||
 		    ((flow in provisional) && from_steer && (current == "Прочее · Общий IP (CDN)" ||
 		        (flowapp[flow] ~ /^Прочее( ·|$)/ && current !~ /^Прочее( ·|$)/)))) {

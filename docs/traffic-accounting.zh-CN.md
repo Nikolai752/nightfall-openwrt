@@ -2,6 +2,12 @@
 
 [Русский](traffic-accounting.md) · [English](traffic-accounting.en.md) · [简体中文](traffic-accounting.zh-CN.md)
 
+## 如何理解识别占比
+
+进度条显示所选设备和时段内除“其他”外的上传与下载流量占比，包括未进入排行榜的应用和路由未知但应用已识别的流量。未安装 Steer 也可使用。没有流量时隐藏进度条。
+
+如果 DNS Observer 后续收到同一设备的明确结果，可识别之前存在歧义的连接的后续流量。历史记录保持不变。应用目录增加了包括 geobasket.ru 在内的 Wildberries 媒体域名和 Apple 专用主机 apple-relay.fastly-edge.com。其他 Fastly 主机仍单独判断。
+
 ## 1. 启用统计
 
 在完整模式下打开**概览 → 应用流量**并开启统计。打开新网站或视频，等待两个采集周期。若卡片仍为空，请通过 SSH 检查以下信息。
