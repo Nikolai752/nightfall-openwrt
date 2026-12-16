@@ -108,4 +108,22 @@ check(source.includes("detailsButton(tr('Не распознано')") && source
 check(source.includes("class: 'nf-dlg-bg nf-apps-overlay'") && source.includes("'aria-haspopup': 'dialog'"), 'Overview dialog surface and trigger');
 check(!source.includes('showFlows ? flows') && !source.includes('showOther ? top'), 'no inline expansion or truncation');
 check(source.includes('idle(el) || busy || EDITING || detailsOpen'), 'polling leaves an open dialog and its trigger intact');
+// LuCI can render a null child as literal text. Exercise both optional fields.
+const buttonSource = source.slice(source.indexOf('function detailsButton('), source.indexOf('const health =', source.indexOf('function detailsButton(')));
+for (const amount of ['', '1 GB']) {
+  const elements = [];
+  function E(tag, attrs, children = []) {
+    check(![].concat(children).some(child => child == null), 'no null children in ' + attrs.class);
+    const node = { tag, attrs, focus() {}, addEventListener() {}, appendChild() {}, querySelectorAll: () => [] };
+    elements.push(node);
+    return node;
+  }
+  const button = vm.runInNewContext('let detailsOpen = false;\n' + buttonSource + '\n;detailsButton', {
+    E, tr: text => text, window: { requestAnimationFrame() {} },
+    document: { querySelector: () => null, body: { appendChild() {} } }
+  });
+  button('Test', 'DNS', amount, 'net', 'Today', () => []).attrs.click();
+  check(elements.filter(el => ['strong', 'b'].includes(el.tag)).length === (amount ? 3 : 1), 'optional amount in button and dialog');
+  check(!elements.some(el => el.attrs.class === 'nf-apps-find'), 'no empty search row');
+}
 console.log('Application traffic UI tests: all passed.');
