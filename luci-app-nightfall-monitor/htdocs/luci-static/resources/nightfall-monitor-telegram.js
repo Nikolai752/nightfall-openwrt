@@ -75,7 +75,7 @@ function tgStatFor(log) {
 	return ss;
 }
 /* из чего складывается задержка: DNS, соединение, TLS-рукопожатие, ожидание ответа Telegram (среднее по проверкам за сутки) */
-const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--tg-cyan)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
+const TG_PARTS = [ [ 'DNS', 'var(--tg-blue)' ], [ _('Соединение'), 'var(--c-mem)' ], [ 'TLS', '#d9a64c' ], [ _('Ответ Telegram'), 'var(--tg-green)' ] ];
 function tgHistoryParts(log) {
 	const stat = log && log.stat && Array.isArray(log.stat.parts) ? log.stat.parts.map(Number) : null;
 	if (stat && stat.length === 4 && stat.every(v => Number.isFinite(v) && v >= 0)) return stat;
@@ -99,7 +99,7 @@ function tgBreakdown(parts, last, currentOnly, rangeLabel) {
 		E('div', { class: 'nfm-tg-parts-bar', role: 'img', 'aria-label': _('Разбор задержки по этапам') }, values.map((v, i) => available[i] ? E('i', { style: 'flex:' + Math.max(v, 0.5) + ';background:' + TG_PARTS[i][1], title: TG_PARTS[i][0] + ': ' + v + _(' мс') }) : null).filter(Boolean)),
 		E('div', { class: 'nfm-tg-parts-list' }, shown),
 		currentOnly ? E('div', { class: 'nfm-tg-note' }, available.every(Boolean) ? _('Показаны фактические этапы последнего запроса к Telegram API.') : _('Для части этапов curl не вернул отдельное время; доступные измерения показаны выше.')) :
-			E('div', { class: 'nfm-tg-note' }, (available.every(Boolean) ? _('Дольше всего: ') + TG_PARTS[big][0].toLowerCase() + (sum ? ' (' + Math.round(values[big] * 100 / sum) + '%). ' : '. ') : _('Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения. ')) +
+			E('div', { class: 'nfm-tg-note' }, (available.every(Boolean) ? _('Дольше всего: ') + TG_PARTS[big][0] + (sum ? ' (' + Math.round(values[big] * 100 / sum) + '%). ' : '. ') : _('Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения. ')) +
 				(netShare >= .5 ? _('Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN. ') : '') +
 				(lastOk ? _('Последняя проверка: DNS ') + last[0] + _(', соединение ') + last[1] + _(', TLS ') + last[2] + _(', ответ ') + last[3] + _(' мс.') : ''))
 	]);

@@ -99,7 +99,7 @@
 				])
 			]);
 		}
-		const tgRouteCard = card(_('Маршрут Telegram'), E('div', {}, [
+		const tgRouteCard = tgSection(_('Маршрут Telegram'), E('div', {}, [
 			E('div', { class: 'nfm-tg-mode-list' }, [
 				tgModeChoice('system', _('Система'), _('Стандартный маршрут OpenWrt')),
 				tgModeChoice('proxy', _('Прокси'), _('SOCKS5 / SOCKS5H / HTTP(S)')),
@@ -117,7 +117,7 @@
 		]));
 
 		const tgMasterField = cfgField('TG');
-		const tgConnectionCard = card(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
+		const tgConnectionCard = tgSection(_('Данные подключения'), E('div', { class: 'nfm-tg-connection-body' }, [ cfgField('TG_TOKEN'), cfgField('TG_CHAT'), tgTools, tgApiState ]));
 		const tgIntegrationStatus = E('span', { class: 'nfm-tg-integration-status is-pending' }, _('Проверяется'));
 		const tgIntegrationRingCount = E('b', {}, '—');
 		const tgIntegrationRingLabel = E('small', {}, _('НАЙДЕНО'));
@@ -150,19 +150,19 @@
 			E('span', { class: 'nfm-tg-route-flow-arrow', 'aria-hidden': 'true' }, '→'),
 			E('div', { class: 'nfm-tg-route-flow-step' }, [ tgRouteFlowMeta[2], tgRouteFlowValues[2] ])
 		]);
-		const tgIntegrationCard = card(_('Обнаруженная интеграция'), E('div', { class: 'nfm-tg-integration-body' }, [
+		const tgIntegrationCard = tgSection(_('Обнаруженная интеграция'), E('div', { class: 'nfm-tg-integration-body' }, [
 			E('div', { class: 'nfm-tg-integration-manager' }, [
 				E('div', {}, [ E('small', {}, _('VPN-МЕНЕДЖЕР')), tgSteerValue ]), tgIntegrationStatus
 			]),
 			tgIntegrationMeters,
 			E('div', { class: 'nfm-tg-note' }, _('Обнаружение проверяет конфигурацию и policy routing; доступность Telegram подтверждается отдельным API-запросом.'))
 		]));
-		const tgApiCard = card(_('Адреса Telegram'), E('div', { class: 'nfm-tg-api-address' }, [
+		const tgApiCard = tgSection(_('Адреса Telegram'), E('div', { class: 'nfm-tg-api-address' }, [
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Основной endpoint')), E('b', {}, 'api.telegram.org') ]),
 			E('div', { class: 'nfm-tg-info-row' }, [ E('span', {}, _('Транспорт')), E('b', {}, 'HTTPS · 443') ]),
 			tgApiCalls
 		]));
-		const tgRouteStatusCard = card(_('Статус маршрута'), E('div', { class: 'nfm-tg-route-status-body' }, [
+		const tgRouteStatusCard = tgSection(_('Статус маршрута'), E('div', { class: 'nfm-tg-route-status-body' }, [
 			tgRouteStatus,
 			tgRouteFlow,
 			E('div', { class: 'nfm-tg-note' }, _('Ядро проверяет отдельные правила для процесса Telegram; остальной трафик роутера остаётся без изменений.'))
@@ -240,7 +240,7 @@
 				tgProvisionSummary.textContent = _('Ошибка подготовки: ') + ((err && err.message) || String(err));
 			});
 		};
-		const tgProvisionCard = card(_('Системные компоненты Telegram'), E('div', {}, [
+		const tgProvisionCard = tgSection(_('Системные компоненты Telegram'), E('div', {}, [
 			E('div', { class: 'nfm-tg-note' }, _('Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются.')),
 			tgProvisionSummary,
 			E('div', { class: 'nfm-tg-save-row' }, [
@@ -257,7 +257,7 @@
 				E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
 		};
 		const TG_COMMANDS = [ [ '/menu', _('меню с кнопками') ], [ '/status', _('состояние роутера') ], [ '/clients', _('кто в сети') ], [ '/traffic', _('трафик устройств') ], [ '/apps', _('трафик по приложениям') ], [ '/block', _('блокировка устройств') ], [ '/guest', _('гостевой Wi-Fi') ], [ '/report', _('отчёт за сутки') ], [ '/reboot', _('перезагрузка') ], [ '/clear', _('очистить чат') ] ];
-		const tgBotCard = card(_('Управление ботом'), E('div', { class: 'nfm-tg-opts nfm-tg-opts-compact' }, [
+		const tgBotCard = tgSection(_('Управление ботом'), E('div', { class: 'nfm-tg-opts nfm-tg-opts-compact' }, [
 			tgOpt('TG_BOT', 'menu', _('Бот с кнопками'), _('Меню команд и действий')),
 			tgOpt('TG_CLEAN', 'clean', _('Чистый чат'), _('Удаление старых ответов бота')),
 			tgOpt('TG_WIDGETS', 'widget', _('Живые виджеты'), _('Интерактивный статус в личном чате')),

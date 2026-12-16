@@ -557,7 +557,10 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				};
 				if (await p.locator('.nfm-tg-metric').count() !== 4 || await p.locator('.nfm-tg-dialog[open]').count())
 					bad(vn + ': TG Bot compact dashboard missing');
-				for (const section of ['history','api','integration','system']) {
+				const destinations = await p.locator('.nfm-tg-page [data-open]').evaluateAll(nodes => nodes.map(n => n.dataset.open));
+				if (destinations.length !== 12 || new Set(destinations).size !== destinations.length)
+					bad(vn + ': повторяющиеся или отсутствующие окна TG Bot ' + destinations.join(', '));
+				for (const section of ['polls','history','api','loss','timing','integration','status','system']) {
 					await openTg(section);
 					await closeTg();
 				}

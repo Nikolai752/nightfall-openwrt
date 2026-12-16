@@ -65,9 +65,43 @@ html:has(.nfm-tg-dialog[open]),body:has(.nfm-tg-dialog[open]){overflow:hidden}
 .nfm-tg-head,.nfm-tg-foot{flex:none;padding:12px 18px;font-size:17px}
 .nfm-tg-page .nfm-tg-close{margin-left:auto;width:36px;height:36px;justify-content:center;flex:none;color:var(--nfm-dim);font-size:24px;border-radius:50%}
 .nfm-tg-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 18px 18px;overflow-wrap:anywhere}
-.nfm-tg-page .nfm-tg-scroll>.nfm-card{margin:0;padding:0;border:none;background:none;box-shadow:none}
-.nfm-tg-scroll>.nfm-card:first-child>.nfm-card-title,.nfm-tg-scroll .nfm-tg-history-head>b{display:none}
-.nfm-tg-page .nfm-tg-scroll>.nfm-card+.nfm-card,.nfm-tg-page .nfm-tg-extra+.nfm-card{margin-top:16px;padding-top:16px;border-top:1px solid var(--nfm-border)}
+.nfm-tg-head>b,.nfm-tg-section,.nfm-tg-section>div,.nfm-tg-metric-copy>*{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.nfm-tg-section:first-child>.nfm-tg-subtitle,.nfm-tg-scroll .nfm-tg-history-head>b,.nfm-tg-timing .nfm-tg-detail-chart-title>b{display:none}
+.nfm-tg-page .nfm-tg-subtitle{margin:0 0 12px;padding:0;font-size:15px;font-weight:600;line-height:1.4;color:var(--nfm-text);border:none}
+.nfm-tg-section+.nfm-tg-section{border-top:1px solid var(--nfm-border);margin-top:18px;padding-top:16px}
+.nfm-tg-scroll>*+*,.nfm-tg-loss>.nfm-tg-chart-empty{margin-top:12px}
+.nfm-tg-scroll .nfm-tg-extra:empty,.nfm-tg-summary:empty,.nfm-tg-dialog[data-panel=api] .nfm-tg-subtitle{display:none}
+.nfm-tg-dialog[data-panel=system] .nfm-tg-section>div{display:grid;gap:12px}
+.nfm-tg-dialog[data-panel=system] .nfm-tg-section>div>*{margin:0;min-width:0}
+.nfm-tg-scroll .nfm-tg-save-row,.nfm-tg-scroll .nfm-tg-connect-actions{gap:8px;flex-wrap:wrap}
+.nfm-tg-scroll .nfm-act{white-space:normal;max-width:100%;height:auto;overflow-wrap:anywhere}
+.nfm-tg-scroll .nfm-tg-call{grid-template-columns:minmax(0,34%) minmax(0,1fr) auto;min-height:18px}
+.nfm-tg-scroll .nfm-tg-call-name{white-space:normal;overflow-wrap:anywhere}
+.nfm-tg-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.nfm-tg-page .nfm-tg-summary .nfm-tg-tile{padding:10px;border-radius:10px;background:color-mix(in srgb,var(--nfm-dim) 9%,transparent);display:flex;flex-direction:column;justify-content:space-between}
+.nfm-tg-page table.nfm-tg-table{width:100%;border-collapse:collapse;box-shadow:none;background:none;margin:12px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
+.nfm-tg-table :is(td,th){border:0;border-bottom:1px solid var(--nfm-border);padding:9px 6px;text-align:right;white-space:normal;background:none}
+.nfm-tg-table :is(td,th):first-child{text-align:left}
+.nfm-tg-table th{color:var(--nfm-dim);position:sticky;top:0;background:var(--nf-flyout,var(--nfm-card))}
+.nfm-tg-scroll .nfm-tg-event-row{grid-template-columns:minmax(125px,1fr) minmax(140px,1fr) auto}
+.nfm-tg-scroll .nfm-tg-event-row small{grid-column:1/-1;font-size:11px}
+.nfm-tg-page .nfm-tg-head{border-bottom:1px solid var(--nfm-border)}
+.nfm-tg-page .nfm-tg-scroll{padding-block:16px}
+.nfm-tg-scroll .nfm-tg-parts{margin-top:0}
+.nfm-tg-scroll .nfm-tg-parts-list{row-gap:8px}
+.nfm-tg-scroll .nfm-tg-parts-list span{white-space:normal}
+.nfm-tg-page .nfm-tg-foot .nfm-tg-state{margin:0;max-height:18vh;overflow:auto}
+@media(max-width:540px){
+.nfm-tg-scroll .nfm-tg-event-row{grid-template-columns:minmax(0,1fr) auto}
+.nfm-tg-scroll .nfm-tg-event-row time{grid-column:1/-1}
+.nfm-tg-scroll .nfm-tg-call{grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.nfm-tg-scroll .nfm-tg-call-bar{grid-row:2;grid-column:1/-1;height:5px}
+.nfm-tg-page table.nfm-tg-table{font-size:11px}
+.nfm-tg-table :is(td,th){padding:8px 3px}
+.nfm-tg-page .nfm-tg-summary .nfm-tg-tile{padding:7px}
+.nfm-tg-page .nfm-tg-metric-copy{width:100%}
+.nfm-tg-page .nfm-tg-health-grid .nfm-card-title .nfm-tg-range{flex-basis:100%;margin:0}
+}
 .nfm-tg-scroll .nfm-tg-event-list{max-height:none;overflow:visible}
 .nfm-tg-foot{border-top:1px solid var(--nfm-border);flex-wrap:wrap;font-size:13px}
 .nfm-tg-foot small{flex:1;min-width:120px;color:var(--nfm-dim)}

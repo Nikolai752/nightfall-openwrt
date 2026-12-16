@@ -1,6 +1,15 @@
 		// Native dialogs keep the original controls mounted across polling and tab changes.
 		const tgDialogs = {};
 		const tgStarted = E('div', { class: 'nfm-note-s' });
+		const tgPollBody = E('div', { class: 'nfm-tg-polls' });
+		const tgLossBody = E('div', { class: 'nfm-tg-loss' });
+		const tgTimingBody = E('div', { class: 'nfm-tg-timing' });
+		function tgSection(title, body, extra) {
+			return E('section', { class: 'nfm-tg-section' + (extra ? ' ' + extra : '') }, [
+				E('h3', { class: 'nfm-tg-subtitle' }, title), body
+			]);
+		}
+		const tgApiSummary = E('div', { class: 'nfm-tg-summary' });
 		const tgApiExtra = E('div', { class: 'nfm-tg-extra' });
 		const tgSave = E('button', { type: 'button', class: 'nfm-act nfm-act-primary', click: async () => {
 			tgSave.disabled = true;
@@ -39,7 +48,10 @@
 			tgDialogs[key] = { dialog, open(button) {
 				if (dialog.open) return;
 				from = button;
-				if (editable) footer.append(tgSave, tgSettingsMsg);
+				if (editable) {
+					tgSettingsMsg.textContent = '';
+					footer.append(tgSave, tgSettingsMsg);
+				}
 				dialog.showModal();
 				body.scrollTop = 0;
 				close.focus({ preventScroll: true });
@@ -65,15 +77,19 @@
 				mark.style.setProperty('--ratio', Math.min(1, Math.max(0, fraction || 0)) * 360 + 'deg');
 			} };
 		}
-		const tgAvailabilityMetric = tgMetric('history', _('Опросы за 24 ч'), 'bot', 'polls');
+		const tgAvailabilityMetric = tgMetric('polls', _('Опросы за 24 ч'), 'bot', 'polls');
 		const tgApiMetric = tgMetric('api', _('Telegram API'), 'send', 'latency');
-		const tgLossMetric = tgMetric('api', _('Потери'), 'proxy', 'loss');
+		const tgLossMetric = tgMetric('loss', _('Потери'), 'proxy', 'loss');
 		const tgVpnMetric = tgMetric('integration', _('Доступны для проверки'), 'route', 'outputs');
 		const tgHistoryLink = tgLink('history', _('История доступности'), 'menu');
+		tgDialog('polls', _('Опросы за 24 ч'), 'bot', [ tgPollBody ]);
+		tgDialog('loss', _('Потери'), 'proxy', [ tgLossBody ]);
+		tgDialog('timing', _('Разбивка задержки'), 'proxy', [ tgTimingBody ]);
 		tgDialog('history', _('История доступности'), 'menu', [ tgHealthHistoryBody ]);
-		tgDialog('api', _('Связь с Telegram API'), 'send', [ tgApiExtra, tgApiCard, tgHealthSchedule ]);
+		tgDialog('api', _('Связь с Telegram API'), 'send', [ tgApiSummary, tgApiCard, tgApiExtra, tgHealthSchedule ]);
 		tgDialog('integration', _('Обнаруженная интеграция'), 'route', [ tgIntegrationCard ]);
-		tgDialog('route', _('Маршрут Telegram'), 'route', [ tgRouteCard, tgRouteStatusCard ], true);
+		tgDialog('route', _('Маршрут Telegram'), 'route', [ tgRouteCard ], true);
+		tgDialog('status', _('Статус маршрута'), 'shield', [ tgRouteStatusCard ]);
 		tgDialog('connection', _('Данные подключения'), 'send', [ tgConnectionCard ], true);
 		tgDialog('notify', _('Уведомления'), 'bell', [ tgNotifyCard ], true);
 		tgDialog('bot', _('Управление ботом'), 'bot', [ tgBotCard, tgAccessCard ], true);
@@ -87,7 +103,7 @@
 			E('div', { class: 'nfm-tg-metrics' }, [ tgAvailabilityMetric.el, tgApiMetric.el, tgLossMetric.el, tgVpnMetric.el ]),
 			E('div', { class: 'nfm-tg-health-grid' }, [
 				card([ _('Связь с Telegram API'), tgHealthRange ], E('div', {}, [ tgHealthApiBody,
-					E('div', { class: 'nfm-tg-actions' }, [ tgLink('api', _('Разбивка задержки'), 'proxy'), tgHealthNowButton ]) ])),
+					E('div', { class: 'nfm-tg-actions' }, [ tgLink('timing', _('Разбивка задержки'), 'proxy'), tgHealthNowButton ]) ])),
 				card([ _('Доступность бота'), E('span', { class: 'nfm-spacer' }), E('span', { class: 'nfm-note-s' }, _('24 часа')) ], tgHealthBotBody)
 			]),
 			E('div', { class: 'nfm-tg-shortcuts' }, [
@@ -96,7 +112,7 @@
 					tgLink('bot', _('Управление ботом'), 'bot')
 				])),
 				card(_('Диагностика'), E('div', {}, [
-					tgLink('route', _('Маршрут Telegram'), 'route'), tgLink('integration', _('Обнаруженная интеграция'), 'shield'),
+					tgLink('route', _('Маршрут Telegram'), 'route'), tgLink('status', _('Статус маршрута'), 'shield'),
 					tgLink('system', _('Системные компоненты Telegram'), 'settings')
 				]))
 			]),

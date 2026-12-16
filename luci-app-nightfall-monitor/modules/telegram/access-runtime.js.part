@@ -21,15 +21,15 @@
 			tgAccessState.textContent = text;
 		}
 		['input', 'change'].forEach(ev => { cfgInputs.TG_USERS.addEventListener(ev, renderTgAccess); cfgInputs.TG_CHAT.addEventListener(ev, renderTgAccess); });
-		const tgAccessCard = card(_('Доступ и расширенные настройки'), E('div', { class: 'nfm-tg-access nfm-tg-access-compact' }, [
+		const tgAccessCard = tgSection(_('Доступ и расширенные настройки'), E('div', { class: 'nfm-tg-access nfm-tg-access-compact' }, [
 			E('div', { class: 'nfm-tg-access-mode' }, [ tgAccessModeTitle, tgAccessModeHint ]),
 			E('div', { class: 'nfm-tg-access-status-grid' }, [ tgAccessPersonalCard, tgAccessGroupCard ]),
 			tgAccessState,
-			E('div', { class: 'nfm-tg-access-input' }, [ E('div', { class: 'nfm-tg-access-input-label' }, _('ID участников группы — только если требуется доступ в группе')), tgUsersField ])
+			E('div', { class: 'nfm-tg-access-input' }, tgUsersField)
 		]), 'nfm-tg-manage-card');
 
 		/* Уведомления: та же карточка и те же строки, что у «Управление ботом» */
-		const tgNotifyCard = card(_('Уведомления'), E('div', { class: 'nfm-tg-opts' }, [
+		const tgNotifyCard = tgSection(_('Уведомления'), E('div', { class: 'nfm-tg-opts' }, [
 			tgOpt('TG_ALERTS', 'bell', _('Предупреждения и перезагрузки'), _('Сообщения о проблемах роутера и о его перезагрузке.')),
 			tgOpt('TG_UPDATES', 'send', _('Новые версии темы'), _('Сообщать в Telegram, когда вышла новая версия Nightfall.')),
 			tgOpt('TG_SEC', 'shield', _('Неудачные входы'), _('Сообщать о всплеске неудачных попыток входа в роутер.')),
