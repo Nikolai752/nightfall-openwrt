@@ -569,24 +569,34 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					const root = document.documentElement;
 					return ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'].map(k => [k,root.getAttribute(k)]);
 				});
-				for (const tone of ['light','dark']) {
-					const outlines = await p.evaluate(tone => {
-						const root = document.documentElement;
-						root.setAttribute('data-nf-style','glass'); root.setAttribute('data-nf-glass','on');
-						root.setAttribute('data-nf-gtone',tone);
-						if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
-						const card = document.querySelector('.nfm-cfg-settings-card');
-						const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
-						const ctx = canvas.getContext('2d');
-						const hasBorder = el => {
-							const css = getComputedStyle(el);
-							ctx.clearRect(0,0,1,1); ctx.fillStyle = css.borderTopColor; ctx.fillRect(0,0,1,1);
-							return css.borderTopStyle === 'solid' && parseFloat(css.borderTopWidth) >= 1 && ctx.getImageData(0,0,1,1).data[3] >= 60;
-						};
-						return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child)')]
-							.map(hasBorder);
-					},tone);
-					if (outlines.length < 4 || outlines.some(ok => !ok)) bad(vn + ': ' + tone + ': invisible settings control outline');
+				for (const style of ['glass','mac']) {
+					for (const tone of ['light','dark']) {
+						await p.evaluate(({style,tone}) => {
+							const root = document.documentElement;
+							root.setAttribute('data-nf-style',style); root.setAttribute('data-nf-glass','on');
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+							if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+						},{style,tone});
+						// Read settled borders, not the initial frame of a CSS color transition.
+						await p.waitForTimeout(300);
+						const outlines = await p.evaluate(() => {
+							const card = document.querySelector('.nfm-cfg-settings-card');
+							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child)')]
+								.filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+								.map(el => {
+									const css = getComputedStyle(el);
+									ctx.clearRect(0,0,1,1); ctx.fillStyle = css.borderTopColor; ctx.fillRect(0,0,1,1);
+									const alpha = ctx.getImageData(0,0,1,1).data[3], width = parseFloat(css.borderTopWidth);
+									return { name: el.getAttribute('aria-label') || el.textContent.trim(), color: css.borderTopColor,
+										style: css.borderTopStyle, width, alpha, ok: css.borderTopStyle === 'solid' && width >= 1 && alpha >= 60 };
+								});
+						});
+						if (outlines.length < 4 || outlines.some(x => !x.ok))
+							bad(vn + ': ' + style + '/' + tone + ': invisible settings control outline: ' + JSON.stringify(outlines.filter(x => !x.ok)) + ' count=' + outlines.length);
+					}
 				}
 				await p.evaluate(attrs => {
 					for (const [k,v] of attrs) { if (v === null) document.documentElement.removeAttribute(k); else document.documentElement.setAttribute(k,v); }
@@ -988,8 +998,9 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					const active = document.body.classList.contains('modal-overlay-active');
 					const results = [];
 					try {
-						root.setAttribute('data-nf-style','glass'); root.setAttribute('data-nf-glass','on'); root.setAttribute('data-nf-motion','off');
-						for (const tone of ['light','dark']) {
+						root.setAttribute('data-nf-glass','on'); root.setAttribute('data-nf-motion','off');
+						for (const style of ['glass','mac']) for (const tone of ['light','dark']) {
+							root.setAttribute('data-nf-style',style);
 							root.setAttribute('data-nf-gtone',tone);
 							if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
 							for (const cls of ['nfm-dr','nfm-dc','nfm-wd']) {
@@ -999,7 +1010,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 								const modal = overlay.firstElementChild, body = modal.querySelector('.'+cls), footer = modal.querySelector('.button-row');
 								const box = modal.getBoundingClientRect(), content = body.getBoundingClientRect(), foot = footer.getBoundingClientRect();
 								body.scrollTop = 300;
-								results.push({ tone, cls, ok: getComputedStyle(modal).overflowY === 'hidden' && getComputedStyle(body).overflowY === 'auto' &&
+								results.push({ style, tone, cls, ok: getComputedStyle(modal).overflowY === 'hidden' && getComputedStyle(body).overflowY === 'auto' &&
 									body.scrollTop > 0 && content.right < box.right - 5 && content.left > box.left + 5 &&
 									foot.bottom <= box.bottom + 1 && box.bottom <= innerHeight + 1 && box.top >= -1 });
 								overlay.remove();
