@@ -15,7 +15,8 @@ fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
-let appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ], [ '192.168.1.10', 'Прочее · Нет DNS-имени', 'Direct', 300, 400 ]], hist: [], localDns: [[5054, false]] };
+const initialAppsFixture = () => ({ enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ], [ '192.168.1.10', 'Прочее · Нет DNS-имени', 'Direct', 300, 400 ]], hist: [], localDns: [[5054, false]] });
+let appFixture = initialAppsFixture();
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
@@ -90,6 +91,7 @@ window.__mod = mod; mod.__init__();
 (async () => {
 	const b = await chromium.launch();
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
+		appFixture = initialAppsFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile' });
 		const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -144,6 +146,13 @@ window.__mod = mod; mod.__init__();
 		if (!t0.includes('⚙ Вид')) bad(vn + ': нет меню «Вид»');
 		// App details have their own scrolling list: the fixed header must not
 		// inherit a second backdrop blur from the sticky graph dialog header.
+		// The production applications card starts folded. Open it through its
+		// public header and restore it so the default-fold assertions stay valid.
+		const appsCard = p.locator('#view .nf-apps.nf-fold');
+		const appsHeader = appsCard.locator(':scope > .cbi-title');
+		const appsWasOpen = await appsHeader.getAttribute('aria-expanded') === 'true';
+		if (!appsWasOpen) await appsHeader.click();
+		await p.waitForFunction(() => document.querySelector('#view .nf-apps.nf-fold')?.classList.contains('nf-open'));
 		const glassAttrs = await p.evaluate(() => {
 			const root = document.documentElement;
 			const keys = ['data-nf-style', 'data-nf-gtone', 'data-nf-theme'];
@@ -157,7 +166,7 @@ window.__mod = mod; mod.__init__();
 				root.setAttribute('data-nf-theme', tone);
 			}, tone);
 			for (const title of ['Не распознано', 'Диагностика распознавания']) {
-				const trigger = p.locator('button.nf-apps-open').filter({ hasText: title });
+				const trigger = appsCard.locator('button.nf-apps-open').filter({ hasText: title });
 				if (await trigger.count() !== 1) { bad(vn + ': missing app dialog trigger: ' + title); continue; }
 				await trigger.click();
 				const dialog = p.locator('.nf-apps-dialog');
@@ -181,6 +190,10 @@ window.__mod = mod; mod.__init__();
 				else document.documentElement.setAttribute(key, value);
 			}
 		}, glassAttrs);
+		if (!appsWasOpen) {
+			await appsHeader.click();
+			await p.waitForFunction(() => !document.querySelector('#view .nf-apps.nf-fold')?.classList.contains('nf-open'));
+		}
 		// Real overview dialogs, not a duplicate HTML mock. Mixed-length and zero totals.
 		// The real theme sets data-nf-hide from its tile preferences. This
 		// fixture stubs Nightfall, so the stylesheet hides day/stor by default.
