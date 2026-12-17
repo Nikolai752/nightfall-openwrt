@@ -46,6 +46,7 @@ bundle htdocs/luci-static/nightfall/nightfall.js 644 \
     theme/colors.js.part \
     theme/login.js.part \
     theme/mobile.js.part \
+    theme/dropdowns.js.part \
     theme/hints-navigation.js.part \
     theme/backgrounds-animation.js.part \
     theme/appearance-weather.js.part \
@@ -66,4 +67,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/apps-controls.css.part \
     cascade/seasons-dashboard.css.part \
     cascade/overview-layout.css.part \
-    cascade/interaction-fixes.css.part
+    cascade/interaction-fixes.css.part \
+    cascade/dropdowns.css.part

@@ -136,7 +136,7 @@ html[data-nf-style="glass"] .cbi-page-actions .cbi-button-negative { background:
 	/* крупные зоны нажатия (44 px) */
 	html .cbi-button, html button.btn, html .btn, html input[type="button"], html input[type="submit"], html input[type="reset"] { min-height: 44px; padding-top: 0; padding-bottom: 0; touch-action: manipulation; }
 	html select, html input[type="text"], html input[type="password"], html input[type="number"], html input[type="search"], html input[type="email"], html input[type="url"], html .cbi-dropdown { min-height: 44px; }
-	html .cbi-dropdown > ul > li, html .cbi-dropdown[open] > ul.dropdown > li { min-height: 44px; display: flex; align-items: center; }
+	html .cbi-dropdown > ul > li[display], html .cbi-dropdown[open] > ul.dropdown > li { min-height: 44px; align-items: center; }
 	html .tabs > li > a, html .cbi-tabmenu > li > a { min-height: 44px; display: inline-flex; align-items: center; }
 	html .cbi-checkbox, html .cbi-radio { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 	html .cbi-checkbox input, html .cbi-radio input { width: 22px; height: 22px; }

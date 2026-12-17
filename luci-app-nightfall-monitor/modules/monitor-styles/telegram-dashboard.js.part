@@ -60,6 +60,14 @@ html:has(.nfm-tg-dialog[open]),body:has(.nfm-tg-dialog[open]){overflow:hidden}
 .nfm-tg-dialog:not([open]){display:none}
 .nfm-tg-page dialog.nfm-tg-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;width:min(720px,calc(100vw - 28px));max-width:none;max-height:88vh;max-height:88dvh;border-radius:var(--nfm-r);border:1px solid var(--nfm-border);background:var(--nf-flyout,var(--nfm-card));color:var(--nfm-text);box-shadow:0 24px 80px #0004;overflow:hidden}
 .nfm-tg-page dialog.nfm-tg-dialog[open]{display:flex;flex-direction:column}
+/* Native TG dialogs use the same glass surface as the Overview dialogs.
+ * The header and footer share this surface instead of blurring it again. */
+html[data-nf-style="glass"]:not([data-nf-glass="off"]) .nfm-tg-page dialog.nfm-tg-dialog{
+	background:color-mix(in srgb,var(--nf-flyout,var(--nfm-card)) 80%,transparent);
+	-webkit-backdrop-filter:blur(34px) saturate(190%);backdrop-filter:blur(34px) saturate(190%);
+	border-color:var(--nf-glass-bd,var(--nfm-border));border-radius:24px;
+	box-shadow:0 30px 80px rgba(20,30,90,.35),inset 0 1px 0 var(--nf-glass-in,transparent);
+}
 .nfm-tg-page dialog[data-panel=route]{width:min(920px,calc(100vw - 28px))}
 .nfm-tg-dialog::backdrop{background:rgba(8,12,26,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .nfm-tg-head,.nfm-tg-foot{flex:none;padding:12px 18px;font-size:17px}
@@ -82,7 +90,10 @@ html:has(.nfm-tg-dialog[open]),body:has(.nfm-tg-dialog[open]){overflow:hidden}
 .nfm-tg-page table.nfm-tg-table{width:100%;border-collapse:collapse;box-shadow:none;background:none;margin:12px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
 .nfm-tg-table :is(td,th){border:0;border-bottom:1px solid var(--nfm-border);padding:9px 6px;text-align:right;white-space:normal;background:none}
 .nfm-tg-table :is(td,th):first-child{text-align:left}
-.nfm-tg-table th{color:var(--nfm-dim);position:sticky;top:0;background:var(--nf-flyout,var(--nfm-card))}
+/* Table headings scroll with the rows in every appearance preset.
+ * Glass effects and the macOS/Fluent style are independent preferences. */
+.nfm-tg-page .nfm-tg-dialog .nfm-tg-table :is(thead,thead tr,th){background:transparent}
+.nfm-tg-page .nfm-tg-dialog .nfm-tg-table th{color:var(--nfm-dim);position:static;top:auto}
 .nfm-tg-page .nfm-tg-head{border-bottom:1px solid var(--nfm-border)}
 .nfm-tg-page .nfm-tg-scroll{padding-block:16px}
 .nfm-tg-scroll .nfm-tg-parts{margin-top:0}

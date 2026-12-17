@@ -1,3 +1,34 @@
+## v1.30.28 · Мобильный интерфейс и диагностика сети
+
+- [Мобильный интерфейс] Выпадающие списки LuCI помещаются в доступную область экрана, раскрываются вверх или вниз и прокручиваются независимо от окна. Длинные адреса и названия переносятся, фон списка непрозрачный, в поле остаётся выбранное значение. Штатные списки браузера не изменены.
+- [Таблицы] Значок и надпись пустого состояния центрируются на всю ширину мобильной таблицы, в том числе в современной разметке LuCI с tbody.
+- [Обзор] В окнах «Трафик за сутки» и «Хранилище» выровнены полосы и значения. На узких экранах полосы располагаются под подписями. Переключатель журнала блокировок больше не получает лишний фон при наведении.
+- [Монитор ресурсов] Разделы «Скрипты без отдельного процесса» и «Справка по настройкам» получили единый акцентный шеврон. Список скриптов сохраняет состояние раскрытия при автоматическом обновлении и фильтрации.
+- [Диагностика] WAN-шлюз определяется по фактическому маршруту ядра. При отсутствии ответа на ICMP проверяется состояние соседа на канальном уровне. Если интернет работает, отсутствие ответа шлюза отображается как предупреждение, а не ошибка; предупреждения учитываются в истории проверок.
+- [Благодарность] Спасибо **@yurik56** за сообщение о проблеме мобильных списков и помощь в её диагностике ([#200](https://github.com/Nikolai752/nightfall-openwrt/issues/200)).
+
+### English
+
+## v1.30.28 · Mobile interface and network diagnostics
+
+- [Mobile UI] LuCI dropdowns fit the available viewport, open above or below the field and scroll independently of the dialog. Long addresses and names wrap, menus have an opaque background, and the field displays the selected value. Native browser selects are unchanged.
+- [Tables] Empty-state icons and text are centered across the full width of mobile tables, including modern LuCI markup with tbody.
+- [Overview] Daily traffic and storage detail dialogs have aligned bars and values. On narrow screens the bars sit below the labels. The block log toggle no longer gains an unwanted hover background.
+- [Resource Monitor] Scripts without a separate process and settings help use matching accent chevrons. The scripts list retains its expanded or collapsed state during automatic refresh and filtering.
+- [Diagnostics] The WAN gateway is determined from the actual kernel route. If ICMP receives no response, the link-layer neighbor state is checked. An unresponsive gateway is reported as a warning rather than an error when the internet works; warnings are reflected in check history.
+- [Acknowledgements] Thank you to **@yurik56** for reporting and helping diagnose the mobile dropdown issue ([#200](https://github.com/Nikolai752/nightfall-openwrt/issues/200)).
+
+### 中文
+
+## v1.30.28 · 移动端界面与网络诊断
+
+- [移动端] LuCI 下拉列表适应可用屏幕空间，可向上或向下展开，并在弹窗内独立滚动。较长的地址和名称可换行，列表背景不透明，选择框显示已选值。浏览器原生选择框保持不变。
+- [表格] 移动端空表格的图标和文字在整个表格宽度内居中，包括带有 tbody 的新版 LuCI 表格。
+- [概览] 对齐每日流量和存储详情弹窗中的进度条及数值。窄屏下进度条位于标签下方。修复封锁日志切换按钮悬停时多余的背景。
+- [资源监控] 无独立进程的脚本列表与设置帮助采用统一的强调色箭头。脚本列表在自动刷新和筛选时保留展开或折叠状态。
+- [诊断] 根据内核实际路由确定 WAN 网关。ICMP 无响应时检查链路层邻居状态。如果互联网连接正常，网关无响应显示为警告而非错误，检查历史也会记录警告。
+- [致谢] 感谢 **@yurik56** 报告移动端下拉列表问题并协助诊断（[#200](https://github.com/Nikolai752/nightfall-openwrt/issues/200)）。
+
 ## v1.30.27 · Telegram в мониторе ресурсов
 
 - На вкладке TG Bot видны состояние бота, активный маршрут и четыре карточки показателей. Настройки и диагностика открываются в отдельных окнах с собственной прокруткой.

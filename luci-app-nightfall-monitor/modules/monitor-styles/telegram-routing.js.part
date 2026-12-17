@@ -16,9 +16,11 @@
 .nfm-tg-integration-status.is-bad{color:var(--c-down);background:color-mix(in srgb,var(--c-down) 14%,transparent)}
 .nfm-tg-integration-visual{display:grid;grid-template-columns:minmax(74px,100px) minmax(0,1fr);align-items:center;gap:9px;min-width:0;min-height:0;flex:1;padding:10px;border-radius:var(--nfm-r);background:color-mix(in srgb,var(--nfm-card2) 72%,transparent)}
 .nfm-tg-integration-ring-wrap{display:grid;place-items:center;min-width:0}
-.nfm-tg-integration-ring{display:grid;place-items:center;width:min(100%,94px);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--nfm-accent) 0 100%,color-mix(in srgb,var(--nfm-border) 28%,transparent) 100%);color:var(--nfm-text);position:relative}
-.nfm-tg-integration-ring:not(.has-outputs){background:color-mix(in srgb,var(--nfm-border) 45%,transparent)}
-.nfm-tg-integration-ring:before{content:'';position:absolute;inset:8px;border-radius:50%;background:var(--nfm-card2)}
+/* A translucent card color cannot cut a hole out of a filled gradient.
+ * Draw the ring itself, so its center stays transparent in every theme. */
+.nfm-tg-integration-ring{display:grid;place-items:center;width:min(100%,94px);aspect-ratio:1;border-radius:50%;background:transparent;color:var(--nfm-text);position:relative}
+.nfm-tg-integration-ring:before{content:'';position:absolute;inset:0;box-sizing:border-box;border:8px solid color-mix(in srgb,var(--nfm-text) 18%,transparent);border-radius:50%;background:transparent;pointer-events:none}
+.nfm-tg-integration-ring.has-outputs:before{border-color:var(--nfm-accent)}
 .nfm-tg-integration-ring-center{position:relative;z-index:1;display:grid;justify-items:center;gap:0;text-align:center}
 .nfm-tg-integration-ring-center b{font-size:27px;line-height:1.05;font-weight:800}
 .nfm-tg-integration-ring-center small{font-size:8px;line-height:1.2;font-weight:750;letter-spacing:.04em;color:var(--nfm-dim)}

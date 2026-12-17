@@ -132,7 +132,7 @@ function blockCard() {
 			found.length > rows.length ? E('button', { type: 'button', class: 'nf-link nf-blk-more', click: () => { more = true; render(); } }, tr('Показать ещё ') + (found.length - rows.length)) : '',
 			logOn ? E('div', { class: 'nf-blk-log' }, (logRows && logRows.length ? logRows.map(r => E('div', {}, [ E('span', {}, new Date(r[0] * 1000).toLocaleString(NFLOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), E('b', {}, r[2] || r[1]), E('span', { class: r[3] === 'on' ? 'bad' : 'ok' }, r[3] === 'on' ? tr('отключён') : tr('возвращён')), E('i', {}, r[4]) ])) : [ E('div', { class: 'nf-empty' }, tr('Записей пока нет.')) ])) : '',
 			E('div', { class: 'nf-apps-f' }, [ E('span', {}, tr('Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте.')),
-				E('button', { type: 'button', class: 'nf-link', click: () => { logOn = !logOn; if (logOn) run([ 'log' ]).then(r => { logRows = r && r.ok ? r.log : []; render(); }); else render(); } }, logOn ? tr('Скрыть журнал') : tr('Журнал блокировок')) ]));
+				E('button', { type: 'button', class: 'nf-link nf-blk-log-toggle', 'aria-expanded': String(logOn), click: () => { logOn = !logOn; if (logOn) run([ 'log' ]).then(r => { logRows = r && r.ok ? r.log : []; render(); }); else render(); } }, logOn ? tr('Скрыть журнал') : tr('Журнал блокировок')) ]));
 	}
 
 	function load(force) {

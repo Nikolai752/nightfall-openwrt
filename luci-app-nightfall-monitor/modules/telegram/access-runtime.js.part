@@ -118,7 +118,7 @@
 			const info = S.tgInfo && S.tgInfo.ok ? S.tgInfo : {};
 			if (!S.tgInfo || !S.tgInfo.ok) {
 				tgSteerValue.textContent = S.tgInfo && S.tgInfo.error ? _('Ошибка обнаружения') : _('Не проверено');
-				tgRouteState.textContent = S.tgInfo && S.tgInfo.error ? _('Не удалось обнаружить выходы: ') + S.tgInfo.error : _('Обнаружение VPN-выходов ещё не завершено.');
+				tgRouteState.textContent = S.tgInfo && S.tgInfo.error ? _('Не удалось обнаружить выходы: ') + trCfgErr(S.tgInfo.error) : _('Обнаружение VPN-выходов ещё не завершено.');
 			} else {
 				tgSteerValue.textContent = info.steer && info.steer.found
 					? _('Steer ') + (info.steer.version || _('обнаружен'))
