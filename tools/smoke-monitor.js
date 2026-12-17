@@ -624,6 +624,65 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					}
 					await closeTg();
 				}
+				// Verify every real TG dialog in both glass tones. Unfocused form
+				// fields must have a distinguishable border, not just a focus ring.
+				const savedThemeAttrs = await p.evaluate(() => {
+					const root = document.documentElement;
+					return ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'].map(k => [k, root.getAttribute(k)]);
+				});
+				for (const tone of ['light','dark']) {
+					await p.evaluate(tone => {
+						const root = document.documentElement;
+						root.setAttribute('data-nf-style','glass');
+						root.setAttribute('data-nf-glass','on');
+						root.setAttribute('data-nf-gtone',tone);
+						if (tone === 'dark') root.setAttribute('data-darkmode','true');
+						else root.removeAttribute('data-darkmode');
+					}, tone);
+					for (const section of ['polls','loss','timing','history','api','integration','route','status','connection','notify','bot','system']) {
+						await openTg(section);
+						const modal = p.locator('.nfm-tg-dialog[open]');
+						const geometry = await modal.evaluate(el => {
+							const r = el.getBoundingClientRect(), head = el.querySelector('.nfm-tg-head').getBoundingClientRect();
+							const close = el.querySelector('.nfm-tg-close').getBoundingClientRect();
+							return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 &&
+								close.left >= head.left && close.right <= head.right + 1;
+						});
+						if (!geometry) bad(vn + ': ' + tone + ': TG dialog or close button out of viewport: ' + section);
+						const fields = await modal.evaluate(el => {
+							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							const pixel = (base, top) => {
+								ctx.clearRect(0,0,1,1);
+								ctx.fillStyle = base; ctx.fillRect(0,0,1,1);
+								if (top) { ctx.fillStyle = top; ctx.fillRect(0,0,1,1); }
+								return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+							};
+							const surface = getComputedStyle(el).backgroundColor;
+							const base = pixel(surface);
+							return [...el.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in')]
+								.filter(field => field.getClientRects().length && getComputedStyle(field).visibility === 'visible')
+								.map(field => {
+									const css = getComputedStyle(field);
+									const border = pixel(surface, css.borderTopColor);
+									const diff = Math.max(...border.map((v,i) => Math.abs(v-base[i])));
+									const normal = css.borderTopStyle !== 'none' && parseFloat(css.borderTopWidth) >= 1 && diff >= 25;
+									field.focus({ preventScroll: true });
+									const focus = getComputedStyle(field).borderTopColor;
+									el.querySelector('.nfm-tg-close').focus({ preventScroll: true });
+									return { label: field.getAttribute('aria-label'), normal, focus: field.disabled || focus !== css.borderTopColor };
+								});
+						});
+						if (section === 'connection' && fields.length !== 2) bad(vn + ': expected token and chat fields in connection dialog');
+						if (fields.some(field => !field.normal || !field.focus))
+							bad(vn + ': ' + tone + ': invisible TG field border in ' + section + ': ' + JSON.stringify(fields));
+						await closeTg();
+					}
+				}
+				await p.evaluate(attrs => {
+					const root = document.documentElement;
+					for (const [k,v] of attrs) { if (v === null) root.removeAttribute(k); else root.setAttribute(k,v); }
+				}, savedThemeAttrs);
 				await p.waitForFunction(() => document.querySelector('.nfm-tg-availability[data-range="24h"] .nfm-line'), null, { timeout: 8000 }).catch(() => {});
 				for (const selector of ['.nfm-tg-health-api .nfm-tg-line', '.nfm-tg-availability']) {
 					const graph = p.locator(selector);
