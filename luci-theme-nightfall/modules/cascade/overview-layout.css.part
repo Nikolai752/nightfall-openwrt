@@ -774,30 +774,30 @@ html button.nf-blk-log-toggle:focus-visible {
 }
 
 /* Glass monitor: form controls need a visible outline before focus. */
-html[data-nf-style="glass"] .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in),
-html[data-nf-style="glass"] .nfm .nfm-cfg-settings-card .nfm-cfg-actions .nfm-act:not(:first-child) {
-	background-color:color-mix(in srgb,var(--nf-text) 5%,transparent);
-	border:1px solid color-mix(in srgb,var(--nf-text) 28%,transparent);
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in),
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card .nfm-cfg-actions .nfm-act:not(:first-child) {
+	background-color:color-mix(in srgb,var(--nfm-text,var(--nf-text)) 5%,transparent);
+	border:1px solid color-mix(in srgb,var(--nfm-text,var(--nf-text)) 32%,transparent);
 }
-html[data-nf-style="glass"] .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in):focus {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in):focus {
 	border-color:var(--nf-accent) !important;
 	box-shadow:var(--nf-hl-ring) !important;
 }
 
 /* LuCI monitor report dialogs: scroll the content, not the rounded glass shell.
  * Leave ordinary LuCI forms and their dropdown positioning untouched. */
-html[data-nf-style="glass"] #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) {
 	display:flex; flex-direction:column; box-sizing:border-box;
 	margin:auto; min-width:0; max-height:100%; overflow:hidden;
 }
-html[data-nf-style="glass"] #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) > h4 {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) > h4 {
 	flex:none;
 }
-html[data-nf-style="glass"] #modal_overlay > .modal > :is(.nfm-dr,.nfm-dc,.nfm-wd) {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) #modal_overlay > .modal > :is(.nfm-dr,.nfm-dc,.nfm-wd) {
 	flex:0 1 auto; min-height:0; min-width:0; overflow:auto;
 	overscroll-behavior:contain; padding:0 5px 4px 0;
 }
-html[data-nf-style="glass"] #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) > .button-row {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) #modal_overlay > .modal:has(> :is(.nfm-dr,.nfm-dc,.nfm-wd)) > .button-row {
 	flex:none; position:static; width:auto; align-self:stretch;
 	max-width:none; margin:12px 0 0; padding:12px 0;
 	-webkit-backdrop-filter:none; backdrop-filter:none;
