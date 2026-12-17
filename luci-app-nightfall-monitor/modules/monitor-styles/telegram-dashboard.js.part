@@ -90,11 +90,10 @@ html[data-nf-style="glass"]:not([data-nf-glass="off"]) .nfm-tg-page dialog.nfm-t
 .nfm-tg-page table.nfm-tg-table{width:100%;border-collapse:collapse;box-shadow:none;background:none;margin:12px 0 0;font-size:12px;font-variant-numeric:tabular-nums}
 .nfm-tg-table :is(td,th){border:0;border-bottom:1px solid var(--nfm-border);padding:9px 6px;text-align:right;white-space:normal;background:none}
 .nfm-tg-table :is(td,th):first-child{text-align:left}
-.nfm-tg-table th{color:var(--nfm-dim);position:sticky;top:0;background:var(--nf-flyout,var(--nfm-card))}
-/* In glass dialogs the table heading belongs to the scrolling content.
- * An opaque sticky heading cuts across the glass and covers table rows. */
-html[data-nf-style="glass"] .nfm-tg-dialog .nfm-tg-table :is(thead,thead tr,th){background:transparent}
-html[data-nf-style="glass"] .nfm-tg-dialog .nfm-tg-table th{position:static;top:auto}
+/* Table headings scroll with the rows in every appearance preset.
+ * Glass effects and the macOS/Fluent style are independent preferences. */
+.nfm-tg-page .nfm-tg-dialog .nfm-tg-table :is(thead,thead tr,th){background:transparent}
+.nfm-tg-page .nfm-tg-dialog .nfm-tg-table th{color:var(--nfm-dim);position:static;top:auto}
 .nfm-tg-page .nfm-tg-head{border-bottom:1px solid var(--nfm-border)}
 .nfm-tg-page .nfm-tg-scroll{padding-block:16px}
 .nfm-tg-scroll .nfm-tg-parts{margin-top:0}
