@@ -686,6 +686,32 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						});
 						if (surface.alpha <= 0 || surface.alpha >= 255 || surface.blur === 'none')
 							bad(vn + ': ' + tone + ': TG dialog missing translucent glass surface: ' + section);
+						// Table headings should scroll with the rows, not float over them.
+						if (section === 'polls' || section === 'loss') {
+							const tableHeader = await modal.evaluate(el => {
+								const scroll = el.querySelector('.nfm-tg-scroll');
+								const table = el.querySelector('.nfm-tg-table');
+								if (!table) return null;
+								const heading = table.querySelector('thead th');
+								if (!heading) return null;
+								const nodes = [...table.querySelectorAll('thead,thead tr,thead th')];
+								const transparent = nodes.every(node => {
+									const css = getComputedStyle(node);
+									return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none';
+								});
+								const normal = [...table.querySelectorAll('thead th')].every(node => getComputedStyle(node).position === 'static');
+								scroll.scrollTop = 0;
+								const before = heading.getBoundingClientRect().top;
+								scroll.scrollTop = 120;
+								const moved = scroll.scrollTop;
+								const delta = before - heading.getBoundingClientRect().top;
+								scroll.scrollTop = 0;
+								return { transparent, normal, moved, delta };
+							});
+							if ((section === 'polls' && (!tableHeader || tableHeader.moved < 20)) ||
+								(tableHeader && (!tableHeader.transparent || !tableHeader.normal || Math.abs(tableHeader.delta - tableHeader.moved) > 2)))
+								bad(vn + ': ' + tone + ': TG table header overlaps scrolling rows in ' + section + ': ' + JSON.stringify(tableHeader));
+						}
 						if (section === 'integration') {
 							const ring = modal.locator('.nfm-tg-integration-ring');
 							const shape = await ring.evaluate(el => {
