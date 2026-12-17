@@ -175,7 +175,7 @@
 			tgProvisionRows
 		]);
 		const tgProvisionNames = {
-			curl: 'curl', su: 'su', chown: 'chown',
+			curl: 'curl', su: 'su', chown: 'chown', ip_full: 'ip-full',
 			user: _('Пользователь nightfall-tg'), uid: 'UID'
 		};
 		const tgProvisionText = value => ({
@@ -192,7 +192,7 @@
 		};
 		const renderTgProvision = (before, after, repairError) => {
 			tgProvisionRows.replaceChildren();
-			const keys = [ 'curl', 'su', 'chown', 'user', 'uid' ];
+			const keys = [ 'curl', 'su', 'chown', 'user', 'uid', 'ip_full' ];
 			keys.forEach(key => {
 				const oldValue = before && before[key] ? before[key] : after[key];
 				const newValue = after[key] || 'unknown';
@@ -211,7 +211,7 @@
 			const enabled = after.enabled === '1';
 			const mode = after.mode || 'unknown';
 			const allGood = (mode === 'system' || mode === 'proxy' || mode === 'vpn') && after.curl === 'found' && (mode !== 'vpn' ||
-				(after.su === 'found' && after.chown === 'found' && after.user === 'found'));
+				(after.su === 'found' && after.chown === 'found' && after.user === 'found' && after.ip_full === 'found'));
 			tgProvisionSummary.className = 'nfm-tg-state' + (repairError || !allGood && enabled ? ' is-bad' : allGood && enabled ? ' is-good' : '');
 			tgProvisionSummary.textContent = repairError ? _('Ошибка подготовки: ') + repairError :
 				!enabled ? _('Telegram-уведомления отключены. Изменения не выполнялись.') :

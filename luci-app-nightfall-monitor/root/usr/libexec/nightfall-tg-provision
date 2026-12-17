@@ -30,6 +30,17 @@ command_status() {
 	if command -v "$1" >/dev/null 2>&1; then printf 'found'; else printf 'missing'; fi
 }
 
+ip_full_status() {
+	if [ -x "${NF_IP_FULL_PATH:-/usr/libexec/ip-full}" ] || command -v ip-full >/dev/null 2>&1; then printf found; else printf missing; fi
+}
+
+ensure_ip_full() {
+	[ "$(ip_full_status)" = found ] && return 0
+	log "Для проверки VPN-маршрута Telegram требуется ip-full"
+	install_package ip-full || return 1
+	[ "$(ip_full_status)" = found ] || { fail "ip-full установлен, но полный бинарник не найден"; return 1; }
+}
+
 user_status() {
 	if ! id "$USER_NAME" >/dev/null 2>&1; then printf 'missing'; return; fi
 	uid=$(id -u "$USER_NAME" 2>/dev/null)
@@ -43,11 +54,12 @@ report() {
 	printf 'enabled|%s\n' "${enabled:-0}"
 	printf 'mode|%s\n' "$mode"
 	if [ "$enabled" != 1 ]; then
-		printf 'curl|not_required\nsu|not_required\nchown|not_required\nuser|not_required\nuid|not_required\n'
+		printf 'curl|not_required\nsu|not_required\nchown|not_required\nuser|not_required\nuid|not_required\nip_full|not_required\n'
 		return 0
 	fi
 	printf 'curl|%s\n' "$(command_status curl)"
 	if [ "$mode" = vpn ]; then
+		printf 'ip_full|%s\n' "$(ip_full_status)"
 		printf 'su|%s\n' "$(command_status su)"
 		printf 'chown|%s\n' "$(command_status chown)"
 		printf 'user|%s\n' "$(user_status)"
@@ -57,7 +69,7 @@ report() {
 			printf 'uid|unknown\n'
 		fi
 	else
-		printf 'su|not_required\nchown|not_required\nuser|not_required\nuid|not_required\n'
+		printf 'su|not_required\nchown|not_required\nuser|not_required\nuid|not_required\nip_full|not_required\n'
 	fi
 }
 
@@ -114,6 +126,7 @@ ensure() {
 			ensure_command curl curl || return 1
 			ensure_command su shadow-su || return 1
 			ensure_command chown coreutils-chown || return 1
+			ensure_ip_full || return 1
 			ensure_user || return 1 ;;
 		*) fail "неизвестный режим маршрутизации Telegram: $mode"; return 1 ;;
 	esac
@@ -131,6 +144,7 @@ case "${1:-ensure}" in
 				command -v curl >/dev/null 2>&1 &&
 				command -v su >/dev/null 2>&1 &&
 				command -v chown >/dev/null 2>&1 &&
+				[ "$(ip_full_status)" = found ] &&
 				[ "$(user_status)" = found ] ;;
 			*) false ;;
 		esac ;;

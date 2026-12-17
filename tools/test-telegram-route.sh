@@ -126,7 +126,15 @@ case "$args" in
 		;;
 	*"-4 route get 149.154.167.220"*)
 		case "$args" in
-			*0x40500000*) echo '149.154.167.220 dev wg2 table steer_zm_vpn2 src 10.10.0.2 mark 0x40500000' ;;
+			*0x40500000*)
+				case "${NF_TG_TEST_LOOKUP:-}" in
+					prefix) echo '149.154.167.220 dev wg20 table steer_other';;
+					error) echo '149.154.167.220 dev wg2 table steer_zm_vpn2'; exit 2;;
+					unsupported) echo 'Error: either "to" is duplicate, or "uid" is a garbage.' >&2; exit 1;;
+					busybox) echo 'ip: need at least destination address' >&2; exit 1;;
+					*) echo '149.154.167.220 dev wg2 table steer_zm_vpn2 src 10.10.0.2 mark 0x40500000';;
+				esac ;;
+			*0x00500000*) echo '149.154.167.220 dev wg2 table steer_zm_vpn2 mark 0x00500000' ;;
 			*0x40700000*) echo '149.154.167.220 dev tun-vless table steer_vlessvpn src 10.7.0.2 mark 0x40700000' ;;
 			*0x40800000*) echo '149.154.167.220 dev xsteer0 table steer_xsvpn src 10.8.0.2 mark 0x40800000' ;;
 			*0x40900000*) echo '149.154.167.220 dev awg0 table steer_awgvpn src 10.9.0.3 mark 0x40900000' ;;
@@ -257,6 +265,27 @@ if "$H" probe steer:wrongroute > "$T/probe-wrong-result"; then bad "mismatched S
 grep -Fq 'не подтвердила выход' "$T/probe-wrong-result" ||
 	bad "failed Steer preflight did not explain the device mismatch"
 ok "Steer outputs are individually preflighted against their own marks and devices"
+
+# A different device with a common prefix or a failed command with plausible
+# stdout must never be accepted. A plain mark succeeding is diagnostic only.
+for mode in prefix error unsupported busybox; do
+	if NF_TG_TEST_LOOKUP="$mode" "$H" probe steer:zm_vpn2 > "$T/probe-detail"; then bad "accepted unsafe route lookup: $mode"; fi
+	grep -Fq 'base=0x00500000 rc=0' "$T/probe-detail" || bad "missing base mark diagnostic: $mode"
+	grep -Fq 'rc=' "$T/probe-detail" || bad "missing kernel return code: $mode"
+	if [ "$mode" = busybox ]; then grep -Fq 'требуется ip-full' "$T/probe-detail" || bad "missing BusyBox repair hint"; fi
+done
+# Without a test override, prefer full iproute2 even if another ip is on PATH.
+cp "$T/bin/ip" "$T/bin/ip-full"
+out=$(NF_IP= "$H" probe steer:zm_vpn2) || bad "ip-full selection failed: $out"
+printf '%s' "$out" | grep -Fq '"verified":true' || bad "ip-full selection did not verify route"
+rm -f "$T/bin/ip-full"
+# The OpenWrt alternatives symlink may still resolve to BusyBox; use the full binary directly.
+cp "$T/bin/ip" "$T/full-ip"
+out=$(NF_IP= NF_IP_FULL_PATH="$T/full-ip" "$H" probe steer:zm_vpn2) || bad "absolute ip-full selection failed: $out"
+printf '%s\n' "$out" | grep -Fq '"verified":true' || bad "absolute ip-full did not verify route"
+rm -f "$T/full-ip"
+ok "Steer lookup rejects prefix and failed commands, retains combined mark and prefers ip-full"
+
 
 # Device-backed protocol outputs share the same live device/mark/table contract.
 for spec in "vlessvpn|tun-vless|0x40700000|307" "xsvpn|xsteer0|0x40800000|308" "awgvpn|awg0|0x40900000|309" "trojanvpn|tun-trojan|0x40a00000|310" "hy2vpn|tun-hy2|0x40b00000|311"; do

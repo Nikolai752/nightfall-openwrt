@@ -5,7 +5,15 @@
 # Never modify Steer-owned rules, routes or nft tables.
 set -f
 CONF=$NF_CONF; [ -n "$CONF" ] || CONF=/etc/nightfall-monitor.conf
-IP=$NF_IP; [ -n "$IP" ] || IP=ip
+IP=$NF_IP
+# The full iproute2 implementation understands both mark and uid in route get.
+# Archive installs can lack the package declared in the LuCI Makefile, or
+# have the BusyBox applet earlier on PATH. Respect explicit test overrides.
+if [ -z "$IP" ]; then
+	if [ -x "${NF_IP_FULL_PATH:-/usr/libexec/ip-full}" ]; then
+		IP=${NF_IP_FULL_PATH:-/usr/libexec/ip-full}
+	elif command -v ip-full >/dev/null 2>&1; then IP=ip-full; else IP=ip; fi
+fi
 NFT=$NF_NFT; [ -n "$NFT" ] || NFT=nft
 STEER=$NF_STEER; [ -n "$STEER" ] || STEER=steer
 USER_NAME=$NF_TG_USER; [ -n "$USER_NAME" ] || USER_NAME=nightfall-tg
@@ -25,6 +33,31 @@ cfg() { [ -r "$CONF" ] && sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" "$CONF" | 
 esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'; }
 err() { printf '{"ok":false,"error":"%s"}\n' "$(esc "$1")"; }
 num() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; }
+
+# Exact device token, not a prefix (wg1 must not match wg10).
+route_uses_device() {
+	awk -v dev="$1" '{ for (i=1;i<NF;i++) if ($i=="dev" && $(i+1)==dev) found=1 } END { exit !found }'
+}
+
+# Require a successful UID-aware, marked lookup. Never accept an unmarked
+# lookup or silently drop the zapret skip bit to get a passing result.
+steer_lookup() {
+	LOOKUP=$("$IP" -4 route get 149.154.167.220 mark "$1" uid "$2" 2>&1)
+	LOOKUP_RC=$?
+	[ "$LOOKUP_RC" = 0 ] && printf '%s\n' "$LOOKUP" | route_uses_device "$3"
+}
+
+steer_lookup_detail() {
+	# No configuration, tokens, subscription URLs or private keys in output.
+	# Show only a bounded kernel/ip error or route lookup for this fixed IP.
+	detail=$(printf '%s' "$LOOKUP" | tr '\r\n' '  ' | cut -c1-220)
+	base_mark=$(printf '0x%08x' "$(( $1 & STEER_MARK_MASK ))")
+	base_result=$("$IP" -4 route get 149.154.167.220 mark "$base_mark" uid "$2" 2>&1)
+	base_rc=$?
+	base_result=$(printf '%s' "$base_result" | tr '\r\n' '  ' | cut -c1-220)
+	printf 'ip=%s; rc=%s; table=%s; lookup=%s; base=%s rc=%s lookup=%s' "$IP" "$LOOKUP_RC" "$TABLE" "$detail" "$base_mark" "$base_rc" "$base_result"
+	case "$detail" in *"need at least destination address"*|*"uid"*"garbage"*) printf '; требуется ip-full (Монитор → TG Bot → Исправить компоненты)' ;; esac
+}
 block_route() {
 	prepare_user || { err "$ERR"; return 1; }
 	UID_TG=$(id -u "$USER_NAME" 2>/dev/null)

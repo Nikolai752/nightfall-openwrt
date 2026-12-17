@@ -45,14 +45,15 @@ apply_route() {
 				printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s","device":"%s"}\n' "$(esc "$S_OUTPUT")" "$(esc "$S_DEVICE")"
 				return 0
 			fi
-			lookup=$("$IP" -4 route get 149.154.167.220 mark "$S_MARK" uid "$S_UID" 2>/dev/null)
+			steer_lookup "$S_MARK" "$S_UID" "$S_DEVICE"
+			steer_lookup_rc=$?
 		else
 			lookup=$("$IP" -4 route get 149.154.167.220 uid "$S_UID" 2>/dev/null)
 		fi
 		if [ "$MODE" = steer ]; then
 			# A Steer numeric table may be rendered by iproute2 using its
 			# symbolic rt_tables name; the marked lookup is validated by device.
-			if ! printf '%s\n' "$lookup" | grep -Fq "dev $S_DEVICE"; then
+			if [ "$steer_lookup_rc" != 0 ]; then
 				printf '{"ok":true,"active":false,"blocked":true,"mode":"vpn","output":"%s","device":"%s"}\n' "$(esc "$S_OUTPUT")" "$(esc "$S_DEVICE")"
 				return 0
 			fi
