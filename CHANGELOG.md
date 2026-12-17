@@ -1,3 +1,58 @@
+## v1.30.29 · Стеклянный интерфейс и совместимость Telegram со Steer
+
+- [Обзор] Исправлены заголовки окон «Не распознано» и «Диагностика распознавания»: устранено повторное размытие стеклянной поверхности и появление лишней подложки.
+- [TG Bot] Улучшено оформление диалогов в стиле «Стекло». Поля ввода и выпадающие списки получили более заметные границы и индикаторы фокуса.
+- [TG Bot] Исправлено кольцо обнаруженных интеграций: центр остаётся прозрачным, без сплошной заливки акцентным цветом.
+- [TG Bot] Заголовки таблиц «Опросы за 24 ч» и «Потери» больше не имеют непрозрачной подложки и прокручиваются вместе со строками во всех стилях.
+- [Настройки] Улучшена видимость полей, выпадающих списков и второстепенных кнопок в стиле «Стекло» и macOS с включённым стеклом.
+- [История] В ежедневном отчёте, карточке устройства и истории Wi-Fi прокручивается внутреннее содержимое; полоса прокрутки остаётся внутри скруглённых границ окна, заголовок и кнопки не прокручиваются.
+- [Telegram / Steer] Улучшена совместимость VPN-маршрутизации: при наличии полноценного iproute2 Nightfall использует `ip-full` напрямую вместо зависимости от порядка команд в PATH. Работа проверена на Steer 2.5.0 и 2.7.0.
+- [Telegram / Диагностика] Проверка маршрута учитывает код завершения команды и точное имя интерфейса. При ошибке отображаются данные поиска маршрута; защита от выхода через WAN при недоступности выбранного VPN сохранена.
+- [Telegram / Системные компоненты] В VPN-режиме добавлены обнаружение, проверка и установка недостающего `ip-full` через штатное исправление компонентов; существующий пользователь и настройки маршрута сохраняются.
+- [Локализация] Дополнен китайский перевод детализации трафика по IP, включая IPv6 и элементы пассивного DNS Observer.
+- [Локализация] Исправлен перевод динамических ошибок Telegram при отправке тестового сообщения и резервной копии, определении Chat ID, обнаружении выходов и проверке маршрутов.
+- [Тестирование] Расширены автоматические проверки интерфейса, маршрутизации, системных компонентов и локализации. Повышена стабильность браузерных тестов, включая мобильные размеры iPhone 15 Pro Max и iPhone 16 Pro Max.
+- [Благодарность] Спасибо **@ntbowen** за дополнение китайского перевода и исправление локализации динамических ошибок Telegram ([#300](https://github.com/Nikolai752/nightfall-openwrt/pull/300), [#317](https://github.com/Nikolai752/nightfall-openwrt/pull/317)).
+- [Благодарность] Спасибо **@tatadmins** за помощь в диагностике маршрутизации Telegram и проверку исправления на Steer 2.5.0 ([#280](https://github.com/Nikolai752/nightfall-openwrt/issues/280)).
+
+### English
+
+## v1.30.29 · Glass interface and Telegram compatibility with Steer
+
+- [Overview] Fixed the unrecognized traffic and classification diagnostics dialog headers, removing redundant backdrop blur and unwanted background overlays.
+- [TG Bot] Improved Glass dialog styling with more visible input fields, dropdown borders and focus indicators.
+- [TG Bot] Fixed the integration ring: its center remains transparent instead of being filled with the accent color.
+- [TG Bot] Removed opaque table header backgrounds in the 24-hour polling and packet loss dialogs. Headers now scroll with the rows in all appearance styles.
+- [Settings] Improved input, dropdown and secondary button outlines in Glass and macOS with glass effects enabled.
+- [History] Daily reports, device details and Wi-Fi history dialogs now scroll internally, keeping scrollbars inside the rounded boundaries and headers and buttons stationary.
+- [Telegram / Steer] Improved VPN routing compatibility: Nightfall explicitly uses `ip-full` when available rather than relying on PATH order. Verified with Steer 2.5.0 and 2.7.0.
+- [Telegram / Diagnostics] Kernel route verification checks command exit status and exact interface names. Routing errors include lookup details, while protection against unintended WAN fallback is preserved.
+- [Telegram / System Components] VPN mode now detects, verifies and installs missing `ip-full` through the component repair action, preserving the existing user and route settings.
+- [Localization] Added missing Simplified Chinese translations for IP traffic details, IPv6 and passive DNS Observer elements.
+- [Localization] Fixed dynamic Telegram error translations for test messages, backups, Chat ID detection, exit discovery and route checks.
+- [Testing] Expanded automated UI, routing, system component and localization coverage. Improved browser test reliability, including iPhone 15 Pro Max and iPhone 16 Pro Max viewport sizes.
+- [Acknowledgements] Thank you to **@ntbowen** for the Chinese translations and dynamic Telegram error localization fixes ([#300](https://github.com/Nikolai752/nightfall-openwrt/pull/300), [#317](https://github.com/Nikolai752/nightfall-openwrt/pull/317)).
+- [Acknowledgements] Thank you to **@tatadmins** for helping diagnose and verify the Telegram routing fix on Steer 2.5.0 ([#280](https://github.com/Nikolai752/nightfall-openwrt/issues/280)).
+
+### 中文
+
+## v1.30.29 · 玻璃风格界面与 Telegram 的 Steer 兼容性
+
+- [概览] 修复未识别流量和识别诊断弹窗的标题区域，消除重复背景模糊和多余的背景覆盖层。
+- [TG Bot] 改进玻璃风格弹窗，增强输入框、下拉列表边框及焦点指示效果。
+- [TG Bot] 修复集成状态环形指示器，圆环中心保持透明，不再被强调色填充。
+- [TG Bot] 移除 24 小时轮询和丢包详情弹窗中的不透明表头背景，所有外观风格的表头均随内容滚动。
+- [设置] 增强玻璃风格及启用玻璃效果的 macOS 风格中输入框、下拉列表和次要按钮的边框可见性。
+- [历史记录] 每日报告、设备详情及 Wi-Fi 历史弹窗改为内部滚动，滚动条保持在圆角边界内，标题和按钮固定显示。
+- [Telegram / Steer] 改进 VPN 路由兼容性：存在完整的 `ip-full` 时直接使用，不再依赖 PATH 中命令的排列顺序。已在 Steer 2.5.0 和 2.7.0 上验证。
+- [Telegram / 诊断] 内核路由验证检查命令退出状态及准确的接口名称，错误信息包含路由查询详情，并保留防止意外回退至 WAN 的保护机制。
+- [Telegram / 系统组件] VPN 模式新增 `ip-full` 检测、验证及缺失时的组件修复安装功能，保留已有用户和路由设置。
+- [本地化] 补充 IP 流量详情、IPv6 和被动 DNS Observer 相关的简体中文翻译。
+- [本地化] 修复 Telegram 测试消息、备份、Chat ID 检测、出口发现及路由检查中的动态错误消息翻译。
+- [测试] 扩展界面、路由、系统组件和本地化自动化测试，提高浏览器测试稳定性，包括 iPhone 15 Pro Max 和 iPhone 16 Pro Max 屏幕尺寸。
+- [致谢] 感谢 **@ntbowen** 补充中文翻译并修复 Telegram 动态错误的本地化问题（[#300](https://github.com/Nikolai752/nightfall-openwrt/pull/300)、[#317](https://github.com/Nikolai752/nightfall-openwrt/pull/317)）。
+- [致谢] 感谢 **@tatadmins** 协助诊断 Telegram 路由问题并在 Steer 2.5.0 上验证修复（[#280](https://github.com/Nikolai752/nightfall-openwrt/issues/280)）。
+
 ## v1.30.28 · Мобильный интерфейс и диагностика сети
 
 - [Мобильный интерфейс] Выпадающие списки LuCI помещаются в доступную область экрана, раскрываются вверх или вниз и прокручиваются независимо от окна. Длинные адреса и названия переносятся, фон списка непрозрачный, в поле остаётся выбранное значение. Штатные списки браузера не изменены.

@@ -116,6 +116,8 @@ The file must exist and be executable (**-rwxr-xr-x**), and the second command m
 
 First open **Resource Monitor → TG Bot → System components for Telegram** and click **Check**. If components are missing, click **Fix components**. Nightfall will install missing packages and create the `nightfall-tg` user if it does not already exist.
 
+VPN mode requires full `ip-full` for route lookups with a mark and UID. On OpenWrt it may be installed at `/usr/libexec/ip-full` without being on PATH; this is normal.
+
 If automatic repair is unavailable or fails, you can install the components manually over SSH. The instructions below are for **Telegram VPN mode**. They do not change VPN, Steer, routing, or firewall rules.
 
 Select the package manager and update its package indexes:
@@ -145,6 +147,7 @@ Install only packages for commands that are missing:
 
 ~~~sh
 command -v curl >/dev/null 2>&1 || install_pkg curl || exit 1
+[ -x /usr/libexec/ip-full ] || command -v ip-full >/dev/null 2>&1 || install_pkg ip-full || exit 1
 command -v su >/dev/null 2>&1 || install_pkg shadow-su || exit 1
 command -v chown >/dev/null 2>&1 || install_pkg coreutils-chown || exit 1
 
@@ -179,6 +182,7 @@ esac
 for cmd in curl su chown; do
     command -v "$cmd" || exit 1
 done
+[ -x /usr/libexec/ip-full ] || command -v ip-full >/dev/null 2>&1 || exit 1
 
 su -s /bin/sh -c 'id' nightfall-tg || exit 1
 /etc/init.d/nightfall-collector restart
@@ -202,7 +206,7 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 If package installation fails, check OpenWrt repository availability and that the packages match your OpenWrt version and architecture. Do not download random binaries from third-party sites.
 
 ### How do I configure the bot?
-Open **Resource Monitor → History → Settings → Telegram notifications**:
+Open **Resource Monitor → TG Bot → Connection details and Notifications**:
 
 1. In Telegram, create a bot with @BotFather (**/newbot**) and paste its token into the settings.
 2. Open your bot in Telegram and press **Start**.
@@ -215,7 +219,7 @@ To display the bot's buttons, send **/menu** to it. The bot responds only to its
 First open your bot in Telegram and press **Start** (or send it any message), then click **Detect chat ID** again. If requests to **api.telegram.org** cannot get through, configure a proxy or VPN interface as described above.
 
 ### The live "Status" message is replaced with plain text
-Send **/widget** to the bot. It reports whether **Live widgets in bot** is enabled, whether the chat is private (widgets are not available in group chats), whether the template is present, and what Telegram returned after the last failed request. Common causes include a Telegram client update or temporary API failure (the widget should return automatically), a reset setting (enable it again under **Monitor → History → Settings**), or an unreachable **api.telegram.org** (configure a proxy or VPN interface). If **/widget** returns **INPUT_MEDIA_WIDGET_NOT_ALLOWED**, Telegram itself rejected the request: widgets are being rolled out gradually and are not available to every account yet. The bot is not broken; the status is sent as text, and the widget will return when Telegram allows it. For any other result, attach the **/widget** response to an Issue.
+Send **/widget** to the bot. It reports whether **Live widgets in bot** is enabled, whether the chat is private (widgets are not available in group chats), whether the template is present, and what Telegram returned after the last failed request. Common causes include a Telegram client update or temporary API failure (the widget should return automatically), a reset setting (enable it again under **Monitor → TG Bot**), or an unreachable **api.telegram.org** (configure a proxy or VPN interface). If **/widget** returns **INPUT_MEDIA_WIDGET_NOT_ALLOWED**, Telegram itself rejected the request: widgets are being rolled out gradually and are not available to every account yet. The bot is not broken; the status is sent as text, and the widget will return when Telegram allows it. For any other result, attach the **/widget** response to an Issue.
 
 ### The backup does not contain the Telegram token or proxy
 This is intentional: **TG_TOKEN** and **TG_PROXY** are not written to the archive. During restoration, the current values are preserved from the router configuration if they are set. When moving a backup to a new router, enter the token and proxy manually. Do not extract the archive manually over **/etc** or **/**: use the validation and safe restoration procedure in Telegram, or run **/usr/libexec/nightfall-backup list** and **/usr/libexec/nightfall-backup restore**. See the [backup and restore guide (in Russian)](docs/backup-restore.en.md) for details.

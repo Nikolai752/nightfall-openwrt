@@ -22,6 +22,23 @@ Ordinary Telegram requests are blocked during the checks to avoid using the wron
 | Route present, API unavailable | The route exists but the API check did not succeed. |
 | Successful `getMe` | The router reached the Bot API via that exit during the check. |
 
+## System components and Steer errors
+
+Starting with v1.30.29, Nightfall explicitly selects `/usr/libexec/ip-full` or `ip-full` from PATH when available. This avoids relying on the reduced BusyBox `ip`, which may not support `mark` and `uid` lookups. Verified with Steer 2.5.0 and 2.7.0. Verification requires a successful command exit and an exact device match; the lookup with the original mark without the Zapret bit is diagnostic only and never authorizes a route.
+
+If an exit probe fails or reports `need at least destination address`, open **Resource Monitor → TG Bot → System components for Telegram → Check → Fix components**. Nightfall installs missing `ip-full` without changing Steer or VPN settings. An existing installation is not reinstalled.
+
+SSH diagnostics (do not print the bot token):
+
+```sh
+/usr/libexec/nightfall-tg-provision report
+/usr/libexec/nightfall-telegram-route status
+/usr/libexec/nightfall-telegram-route probe steer:zm_vpn2
+/usr/libexec/nightfall-notify test
+```
+
+In VPN mode, expect `ip_full|found`. For the selected exit, run `probe` with its actual identifier instead of `steer:zm_vpn2`. A successful probe (`verified:true`) confirms the kernel route; `nightfall-notify test` checks sending over the configured route. Confirm receipt in the chat separately. When reporting an error, attach the output to an Issue without tokens or other secrets.
+
 ## Verification scope
 
 A successful API request does not verify the phone app, incoming updates, commands or delivery to a chat. Test delivery separately with a deliberate notification. Before release, check the matrix on real hardware, verify that the original exit returns and check blocking with a disconnected test tunnel in a maintenance window. CI uses simulated routes and cannot establish availability of live VPN servers.

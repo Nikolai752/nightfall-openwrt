@@ -175,13 +175,13 @@ For exact TCP and UDP destinations, add an optional fourth field to `/etc/nightf
 
 **TG Bot.** Open TG Bot in Resource Monitor to see API latency and bot availability over the past day. Select a metric for details. Open Connection details or Notifications to edit settings.
 
-**Telegram over VPN.** Check Telegram API access through the intended exit, including Steer. A successful API request cannot confirm delivery to a chat. [Exit checks](docs/TELEGRAM-VPN-COMPATIBILITY.en.md).
+**Telegram over VPN.** Check Telegram API access through the intended exit, including Steer. A successful API request cannot confirm delivery to a chat. [Exit checks](docs/TELEGRAM-VPN-COMPATIBILITY.en.md). VPN mode requires full `ip-full`; if missing, open TG Bot → System components for Telegram and select Fix components. Compatibility has been verified with Steer 2.5.0 and 2.7.0.
 
 ### Telegram notifications and bot
 
 The monitor can message you in Telegram when the internet goes down or comes back, on overheating, low memory, a reboot, and when an unknown device appears on the network (it also lands in the event feed without Telegram). At most 30 messages per hour.
 
-**Setup:** Resource monitor → History → Settings → "Telegram notifications".
+**Setup:** Resource Monitor → TG Bot → Connection details and Notifications.
 1. Create a bot with @BotFather (`/newbot`) and paste the token.
 2. Open your bot and press Start.
 3. Press "Detect chat id", then "Send test".
