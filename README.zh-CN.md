@@ -161,12 +161,12 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 **TG Bot。** 在资源监控中打开 TG Bot，查看过去一天的 API 延迟和机器人可用性。点击指标卡片可查看详情。通过连接信息和通知窗口修改设置。
 
-**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。
+**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。 VPN 模式需要完整的 `ip-full`；如缺少，请打开 TG Bot → Telegram 系统组件并选择修复组件。已在 Steer 2.5.0 和 2.7.0 上验证兼容性。
 
 ### Telegram 通知与机器人设置
 监视器可通过 Telegram 通知互联网断开或恢复、过热、内存不足、路由器重启，以及未知设备接入。每小时最多发送 30 条通知。
 
-**设置步骤：**
+**设置步骤：** 打开资源监视器 → TG Bot → 连接信息与通知。
 1. 在 Telegram 中通过 @BotFather 创建机器人（`/newbot`），并复制 Token。
 2. 打开自己的机器人并点击 Start。
 3. 在设置中点击“检测 chat id”，然后点击“发送测试”。

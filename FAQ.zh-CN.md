@@ -116,6 +116,8 @@ cat /etc/openwrt_release | head -3
 
 请先打开**资源监视器 → TG Bot → Telegram 系统组件**，点击**检查**。如果发现缺少组件，请点击**修复组件**。Nightfall 会安装缺少的软件包；如果系统中还没有 `nightfall-tg` 用户，也会创建该用户。
 
+VPN 模式需要完整的 `ip-full` 来执行带标记和 UID 的路由查询。OpenWrt 中它可能位于 `/usr/libexec/ip-full` 而不在 PATH 中，这是正常情况。
+
 如果自动修复不可用或执行失败，可以通过 SSH 手动安装组件。以下步骤适用于 **Telegram VPN 模式**，不会更改 VPN、Steer、路由或防火墙规则。
 
 选择软件包管理器并更新索引：
@@ -145,6 +147,7 @@ install_pkg() {
 
 ~~~sh
 command -v curl >/dev/null 2>&1 || install_pkg curl || exit 1
+[ -x /usr/libexec/ip-full ] || command -v ip-full >/dev/null 2>&1 || install_pkg ip-full || exit 1
 command -v su >/dev/null 2>&1 || install_pkg shadow-su || exit 1
 command -v chown >/dev/null 2>&1 || install_pkg coreutils-chown || exit 1
 
@@ -179,6 +182,7 @@ esac
 for cmd in curl su chown; do
     command -v "$cmd" || exit 1
 done
+[ -x /usr/libexec/ip-full ] || command -v ip-full >/dev/null 2>&1 || exit 1
 
 su -s /bin/sh -c 'id' nightfall-tg || exit 1
 /etc/init.d/nightfall-collector restart
@@ -202,7 +206,7 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 如果软件包安装失败，请检查 OpenWrt 软件源是否可用，以及软件包是否适用于当前 OpenWrt 版本和设备架构。不要从第三方网站下载来源不明的二进制文件。
 
 ### 如何配置机器人？
-打开**资源监视器 → 历史记录 → 设置 → Telegram 通知**：
+打开**资源监视器 → TG Bot → 连接信息与通知**：
 
 1. 在 Telegram 中通过 @BotFather 创建机器人（发送 **/newbot**），然后将机器人 Token 粘贴到设置中。
 2. 在 Telegram 中打开自己的机器人并点击 **Start**。
@@ -215,7 +219,7 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 先在 Telegram 中打开自己的机器人并点击 **Start**（或向它发送任意消息），然后再次点击**检测 chat id**。如果无法访问 **api.telegram.org**，请按上文说明配置代理或 VPN 接口。
 
 ### 机器人不再发送动态“状态”，而是发送普通文本
-向机器人发送 **/widget**。它会显示**机器人动态小组件**是否启用、当前是否为私人聊天（群组聊天不支持小组件）、模板文件是否存在，以及 Telegram 在上一次请求失败时返回的内容。常见原因包括：Telegram 客户端更新或 API 临时故障（小组件通常会自动恢复）；设置被重置（请在**监视器 → 历史记录 → 设置**中重新启用）；无法访问 **api.telegram.org**（请配置代理或 VPN 接口）。如果 **/widget** 返回 **INPUT_MEDIA_WIDGET_NOT_ALLOWED**，表示 Telegram 自身拒绝了请求：动态小组件正在逐步开放，目前并非所有账号都能使用。机器人本身没有故障，状态信息会以文本形式发送；等 Telegram 允许后，小组件会恢复。其他情况下，请将 **/widget** 的回复附在 Issue 中。
+向机器人发送 **/widget**。它会显示**机器人动态小组件**是否启用、当前是否为私人聊天（群组聊天不支持小组件）、模板文件是否存在，以及 Telegram 在上一次请求失败时返回的内容。常见原因包括：Telegram 客户端更新或 API 临时故障（小组件通常会自动恢复）；设置被重置（请在**监视器 → TG Bot**中重新启用）；无法访问 **api.telegram.org**（请配置代理或 VPN 接口）。如果 **/widget** 返回 **INPUT_MEDIA_WIDGET_NOT_ALLOWED**，表示 Telegram 自身拒绝了请求：动态小组件正在逐步开放，目前并非所有账号都能使用。机器人本身没有故障，状态信息会以文本形式发送；等 Telegram 允许后，小组件会恢复。其他情况下，请将 **/widget** 的回复附在 Issue 中。
 
 ### 备份文件中没有 Telegram Token 或代理设置
 这是有意设计的：**TG_TOKEN** 和 **TG_PROXY** 不会写入备份归档。恢复时，如果路由器当前配置中已设置这两个值，就会保留当前值。将备份迁移到新路由器时，需要手动填写 Token 和代理。不要将归档直接解压覆盖到 **/etc** 或根目录 **/**。请通过 Telegram 中的检查与安全恢复流程，或使用 **/usr/libexec/nightfall-backup list** 和 **/usr/libexec/nightfall-backup restore** 命令。详细信息请参阅[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
