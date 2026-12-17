@@ -652,6 +652,32 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					}
 					await closeTg();
 				}
+				// Table headings must scroll with the rows in every style.
+				const checkTgTableHeader = async (modal, section, appearance) => {
+					const tableHeader = await modal.evaluate(el => {
+						const scroll = el.querySelector('.nfm-tg-scroll');
+						const table = el.querySelector('.nfm-tg-table');
+						if (!table) return null;
+						const heading = table.querySelector('thead th');
+						if (!heading) return null;
+						const nodes = [...table.querySelectorAll('thead,thead tr,thead th')];
+						const transparent = nodes.every(node => {
+							const css = getComputedStyle(node);
+							return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none';
+						});
+						const normal = [...table.querySelectorAll('thead th')].every(node => getComputedStyle(node).position === 'static');
+						scroll.scrollTop = 0;
+						const before = heading.getBoundingClientRect().top;
+						scroll.scrollTop = 120;
+						const moved = scroll.scrollTop;
+						const delta = before - heading.getBoundingClientRect().top;
+						scroll.scrollTop = 0;
+						return { transparent, normal, moved, delta };
+					});
+					if ((section === 'polls' && (!tableHeader || tableHeader.moved < 20)) ||
+						(tableHeader && (!tableHeader.transparent || !tableHeader.normal || Math.abs(tableHeader.delta - tableHeader.moved) > 2)))
+						bad(vn + ': ' + appearance + ': TG table header overlaps scrolling rows in ' + section + ': ' + JSON.stringify(tableHeader));
+				};
 				// Verify every real TG dialog in both glass tones. Unfocused form
 				// fields must have a distinguishable border, not just a focus ring.
 				const savedThemeAttrs = await p.evaluate(() => {
@@ -686,32 +712,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						});
 						if (surface.alpha <= 0 || surface.alpha >= 255 || surface.blur === 'none')
 							bad(vn + ': ' + tone + ': TG dialog missing translucent glass surface: ' + section);
-						// Table headings should scroll with the rows, not float over them.
-						if (section === 'polls' || section === 'loss') {
-							const tableHeader = await modal.evaluate(el => {
-								const scroll = el.querySelector('.nfm-tg-scroll');
-								const table = el.querySelector('.nfm-tg-table');
-								if (!table) return null;
-								const heading = table.querySelector('thead th');
-								if (!heading) return null;
-								const nodes = [...table.querySelectorAll('thead,thead tr,thead th')];
-								const transparent = nodes.every(node => {
-									const css = getComputedStyle(node);
-									return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none';
-								});
-								const normal = [...table.querySelectorAll('thead th')].every(node => getComputedStyle(node).position === 'static');
-								scroll.scrollTop = 0;
-								const before = heading.getBoundingClientRect().top;
-								scroll.scrollTop = 120;
-								const moved = scroll.scrollTop;
-								const delta = before - heading.getBoundingClientRect().top;
-								scroll.scrollTop = 0;
-								return { transparent, normal, moved, delta };
-							});
-							if ((section === 'polls' && (!tableHeader || tableHeader.moved < 20)) ||
-								(tableHeader && (!tableHeader.transparent || !tableHeader.normal || Math.abs(tableHeader.delta - tableHeader.moved) > 2)))
-								bad(vn + ': ' + tone + ': TG table header overlaps scrolling rows in ' + section + ': ' + JSON.stringify(tableHeader));
-						}
+						if (section === 'polls' || section === 'loss') await checkTgTableHeader(modal, section, 'glass/' + tone);
 						if (section === 'integration') {
 							const ring = modal.locator('.nfm-tg-integration-ring');
 							const shape = await ring.evaluate(el => {
@@ -759,6 +760,25 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						if (fields.some(field => !field.normal || !field.focus))
 							bad(vn + ': ' + tone + ': invisible TG field border in ' + section + ': ' + JSON.stringify(fields));
 						await closeTg();
+					}
+				}
+				// Glass effects are independent of the selected appearance style.
+				// Reproduce macOS + glass enabled, and cover the default Fluent style.
+				for (const style of ['mac','']) {
+					for (const tone of ['light','dark']) {
+						await p.evaluate(({style,tone}) => {
+							const root = document.documentElement;
+							root.setAttribute('data-nf-style',style);
+							root.setAttribute('data-nf-glass','on');
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true');
+							else root.removeAttribute('data-darkmode');
+						}, {style,tone});
+						for (const section of ['polls','loss']) {
+							await openTg(section);
+							await checkTgTableHeader(p.locator('.nfm-tg-dialog[open]'),section,(style || 'fluent') + '/' + tone);
+							await closeTg();
+						}
 					}
 				}
 				await p.evaluate(attrs => {
