@@ -649,6 +649,26 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 								close.left >= head.left && close.right <= head.right + 1;
 						});
 						if (!geometry) bad(vn + ': ' + tone + ': TG dialog or close button out of viewport: ' + section);
+						const surface = await modal.evaluate(el => {
+							const css = getComputedStyle(el), canvas = document.createElement('canvas');
+							canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							ctx.fillStyle = css.backgroundColor; ctx.fillRect(0,0,1,1);
+							return { alpha: ctx.getImageData(0,0,1,1).data[3], blur: css.backdropFilter };
+						});
+						if (surface.alpha <= 0 || surface.alpha >= 255 || surface.blur === 'none')
+							bad(vn + ': ' + tone + ': TG dialog missing translucent glass surface: ' + section);
+						if (section === 'integration') {
+							const ring = modal.locator('.nfm-tg-integration-ring');
+							const shape = await ring.evaluate(el => {
+								const css = getComputedStyle(el), outline = getComputedStyle(el,'::before');
+								return { hollow: css.backgroundImage === 'none' && css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+									outline.backgroundColor === 'rgba(0, 0, 0, 0)', width: parseFloat(outline.borderTopWidth),
+									style: outline.borderTopStyle, size: el.getBoundingClientRect().width };
+							});
+							if (!shape.hollow || shape.width < 5 || shape.style !== 'solid' || shape.size < 60)
+								bad(vn + ': ' + tone + ': integration indicator is not a hollow ring: ' + JSON.stringify(shape));
+						}
 						const fields = await modal.evaluate(el => {
 							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
 							const ctx = canvas.getContext('2d');
