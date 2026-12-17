@@ -563,6 +563,44 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
 			}
 			if (k === 'settings') {
+				// Glass settings fields and secondary actions must retain their outline
+				// before focus; exercise the real settings card in both tones.
+				const savedSettingsTheme = await p.evaluate(() => {
+					const root = document.documentElement;
+					return ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'].map(k => [k,root.getAttribute(k)]);
+				});
+				for (const style of ['glass','mac']) {
+					for (const tone of ['light','dark']) {
+						await p.evaluate(({style,tone}) => {
+							const root = document.documentElement;
+							root.setAttribute('data-nf-style',style); root.setAttribute('data-nf-glass','on');
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+							if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+						},{style,tone});
+						// Read settled borders, not the initial frame of a CSS color transition.
+						await p.waitForTimeout(300);
+						const outlines = await p.evaluate(() => {
+							const card = document.querySelector('.nfm-cfg-settings-card');
+							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child)')]
+								.filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+								.map(el => {
+									const css = getComputedStyle(el);
+									ctx.clearRect(0,0,1,1); ctx.fillStyle = css.borderTopColor; ctx.fillRect(0,0,1,1);
+									const alpha = ctx.getImageData(0,0,1,1).data[3], width = parseFloat(css.borderTopWidth);
+									return { name: el.getAttribute('aria-label') || el.textContent.trim(), color: css.borderTopColor,
+										style: css.borderTopStyle, width, alpha, ok: css.borderTopStyle === 'solid' && width >= 1 && alpha >= 60 };
+								});
+						});
+						if (outlines.length < 4 || outlines.some(x => !x.ok))
+							bad(vn + ': ' + style + '/' + tone + ': invisible settings control outline: ' + JSON.stringify(outlines.filter(x => !x.ok)) + ' count=' + outlines.length);
+					}
+				}
+				await p.evaluate(attrs => {
+					for (const [k,v] of attrs) { if (v === null) document.documentElement.removeAttribute(k); else document.documentElement.setAttribute(k,v); }
+				},savedSettingsTheme);
 				const help = p.locator('.nfm-cfg-help');
 				const helpSummary = help.locator('.nfm-disclosure-summary');
 				const helpIcon = helpSummary.locator('.nfm-disclosure-chevron');
@@ -624,6 +662,139 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 					}
 					await closeTg();
 				}
+				// Table headings must scroll with the rows in every style.
+				const checkTgTableHeader = async (modal, section, appearance) => {
+					const tableHeader = await modal.evaluate(el => {
+						const scroll = el.querySelector('.nfm-tg-scroll');
+						const table = el.querySelector('.nfm-tg-table');
+						if (!table) return null;
+						const heading = table.querySelector('thead th');
+						if (!heading) return null;
+						const nodes = [...table.querySelectorAll('thead,thead tr,thead th')];
+						const transparent = nodes.every(node => {
+							const css = getComputedStyle(node);
+							return css.backgroundColor === 'rgba(0, 0, 0, 0)' && css.backgroundImage === 'none';
+						});
+						const normal = [...table.querySelectorAll('thead th')].every(node => getComputedStyle(node).position === 'static');
+						scroll.scrollTop = 0;
+						const before = heading.getBoundingClientRect().top;
+						scroll.scrollTop = 120;
+						const moved = scroll.scrollTop;
+						const delta = before - heading.getBoundingClientRect().top;
+						scroll.scrollTop = 0;
+						return { transparent, normal, moved, delta };
+					});
+					if ((section === 'polls' && (!tableHeader || tableHeader.moved < 20)) ||
+						(tableHeader && (!tableHeader.transparent || !tableHeader.normal || Math.abs(tableHeader.delta - tableHeader.moved) > 2)))
+						bad(vn + ': ' + appearance + ': TG table header overlaps scrolling rows in ' + section + ': ' + JSON.stringify(tableHeader));
+				};
+				// Verify every real TG dialog in both glass tones. Unfocused form
+				// fields must have a distinguishable border, not just a focus ring.
+				const savedThemeAttrs = await p.evaluate(() => {
+					const root = document.documentElement;
+					return ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'].map(k => [k, root.getAttribute(k)]);
+				});
+				for (const tone of ['light','dark']) {
+					await p.evaluate(tone => {
+						const root = document.documentElement;
+						root.setAttribute('data-nf-style','glass');
+						root.setAttribute('data-nf-glass','on');
+						root.setAttribute('data-nf-gtone',tone);
+						if (tone === 'dark') root.setAttribute('data-darkmode','true');
+						else root.removeAttribute('data-darkmode');
+					}, tone);
+					for (const section of ['polls','loss','timing','history','api','integration','route','status','connection','notify','bot','system']) {
+						await openTg(section);
+						const modal = p.locator('.nfm-tg-dialog[open]');
+						const geometry = await modal.evaluate(el => {
+							const r = el.getBoundingClientRect(), head = el.querySelector('.nfm-tg-head').getBoundingClientRect();
+							const close = el.querySelector('.nfm-tg-close').getBoundingClientRect();
+							return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 &&
+								close.left >= head.left && close.right <= head.right + 1;
+						});
+						if (!geometry) bad(vn + ': ' + tone + ': TG dialog or close button out of viewport: ' + section);
+						const surface = await modal.evaluate(el => {
+							const css = getComputedStyle(el), canvas = document.createElement('canvas');
+							canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							ctx.fillStyle = css.backgroundColor; ctx.fillRect(0,0,1,1);
+							return { alpha: ctx.getImageData(0,0,1,1).data[3], blur: css.backdropFilter };
+						});
+						if (surface.alpha <= 0 || surface.alpha >= 255 || surface.blur === 'none')
+							bad(vn + ': ' + tone + ': TG dialog missing translucent glass surface: ' + section);
+						if (section === 'polls' || section === 'loss') await checkTgTableHeader(modal, section, 'glass/' + tone);
+						if (section === 'integration') {
+							const ring = modal.locator('.nfm-tg-integration-ring');
+							const shape = await ring.evaluate(el => {
+								const css = getComputedStyle(el), outline = getComputedStyle(el,'::before');
+								return { hollow: css.backgroundImage === 'none' && css.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+									outline.backgroundColor === 'rgba(0, 0, 0, 0)', width: parseFloat(outline.borderTopWidth),
+									style: outline.borderTopStyle, size: el.getBoundingClientRect().width };
+							});
+							if (!shape.hollow || shape.width < 5 || shape.style !== 'solid' || shape.size < 60)
+								bad(vn + ': ' + tone + ': integration indicator is not a hollow ring: ' + JSON.stringify(shape));
+						}
+						const fields = await modal.evaluate(el => {
+							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+							const ctx = canvas.getContext('2d');
+							const pixel = (base, top) => {
+								ctx.clearRect(0,0,1,1);
+								ctx.fillStyle = base; ctx.fillRect(0,0,1,1);
+								if (top) { ctx.fillStyle = top; ctx.fillRect(0,0,1,1); }
+								return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+							};
+							const surface = getComputedStyle(el).backgroundColor;
+							const base = pixel(surface);
+							return [...el.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in')]
+								.filter(field => field.getClientRects().length && getComputedStyle(field).visibility === 'visible')
+								.map(field => {
+									const css = getComputedStyle(field);
+									const border = pixel(surface, css.borderTopColor);
+									const diff = Math.max(...border.map((v,i) => Math.abs(v-base[i])));
+									const normal = css.borderTopStyle !== 'none' && parseFloat(css.borderTopWidth) >= 1 && diff >= 25;
+									const transition = field.style.getPropertyValue('transition');
+									const priority = field.style.getPropertyPriority('transition');
+									field.style.setProperty('transition','none','important');
+									const normalBorder = getComputedStyle(field).borderTopColor;
+									field.focus({ preventScroll: true });
+									const focused = getComputedStyle(field);
+									const focus = field.disabled || (document.activeElement === field &&
+										(focused.borderTopColor !== normalBorder || focused.boxShadow !== 'none'));
+									el.querySelector('.nfm-tg-close').focus({ preventScroll: true });
+									if (transition) field.style.setProperty('transition',transition,priority);
+									else field.style.removeProperty('transition');
+									return { label: field.getAttribute('aria-label'), normal, focus };
+								});
+						});
+						if (section === 'connection' && fields.length !== 2) bad(vn + ': expected token and chat fields in connection dialog');
+						if (fields.some(field => !field.normal || !field.focus))
+							bad(vn + ': ' + tone + ': invisible TG field border in ' + section + ': ' + JSON.stringify(fields));
+						await closeTg();
+					}
+				}
+				// Glass effects are independent of the selected appearance style.
+				// Reproduce macOS + glass enabled, and cover the default Fluent style.
+				for (const style of ['mac','']) {
+					for (const tone of ['light','dark']) {
+						await p.evaluate(({style,tone}) => {
+							const root = document.documentElement;
+							root.setAttribute('data-nf-style',style);
+							root.setAttribute('data-nf-glass','on');
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true');
+							else root.removeAttribute('data-darkmode');
+						}, {style,tone});
+						for (const section of ['polls','loss']) {
+							await openTg(section);
+							await checkTgTableHeader(p.locator('.nfm-tg-dialog[open]'),section,(style || 'fluent') + '/' + tone);
+							await closeTg();
+						}
+					}
+				}
+				await p.evaluate(attrs => {
+					const root = document.documentElement;
+					for (const [k,v] of attrs) { if (v === null) root.removeAttribute(k); else root.setAttribute(k,v); }
+				}, savedThemeAttrs);
 				await p.waitForFunction(() => document.querySelector('.nfm-tg-availability[data-range="24h"] .nfm-line'), null, { timeout: 8000 }).catch(() => {});
 				for (const selector of ['.nfm-tg-health-api .nfm-tg-line', '.nfm-tg-availability']) {
 					const graph = p.locator(selector);
@@ -818,6 +989,41 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				await p.screenshot({ path: path.join(OUT, 'monitor-tg-' + vn + '.png'), fullPage: true });
 			}
 			if (k === 'hist') {
+				// LuCI-compatible modal shell with deliberately oversized report content.
+				// The production report, device and Wi-Fi body classes share this CSS.
+				const reportGeometry = await p.evaluate(() => {
+					const root = document.documentElement;
+					const keys = ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode','data-nf-motion'];
+					const saved = keys.map(k => [k,root.getAttribute(k)]);
+					const active = document.body.classList.contains('modal-overlay-active');
+					const results = [];
+					try {
+						root.setAttribute('data-nf-glass','on'); root.setAttribute('data-nf-motion','off');
+						for (const style of ['glass','mac']) for (const tone of ['light','dark']) {
+							root.setAttribute('data-nf-style',style);
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+							for (const cls of ['nfm-dr','nfm-dc','nfm-wd']) {
+								const overlay = document.createElement('div'); overlay.id = 'modal_overlay';
+								overlay.innerHTML = '<div class="modal"><h4>Report</h4><div class="nfm '+cls+'"><div style="height:1800px">Long report</div></div><div class="button-row"><button class="btn">Close</button></div></div>';
+								document.body.appendChild(overlay); document.body.classList.add('modal-overlay-active');
+								const modal = overlay.firstElementChild, body = modal.querySelector('.'+cls), footer = modal.querySelector('.button-row');
+								const box = modal.getBoundingClientRect(), content = body.getBoundingClientRect(), foot = footer.getBoundingClientRect();
+								body.scrollTop = 300;
+								results.push({ style, tone, cls, ok: getComputedStyle(modal).overflowY === 'hidden' && getComputedStyle(body).overflowY === 'auto' &&
+									body.scrollTop > 0 && content.right < box.right - 5 && content.left > box.left + 5 &&
+									foot.bottom <= box.bottom + 1 && box.bottom <= innerHeight + 1 && box.top >= -1 });
+								overlay.remove();
+							}
+						}
+					} finally {
+						document.getElementById('modal_overlay')?.remove();
+						document.body.classList.toggle('modal-overlay-active',active);
+						for (const [k,v] of saved) { if (v === null) root.removeAttribute(k); else root.setAttribute(k,v); }
+					}
+					return results;
+				});
+				if (reportGeometry.some(x => !x.ok)) bad(vn + ': glass report scroll escapes rounded modal: ' + JSON.stringify(reportGeometry));
 				const cfgInHistory = await p.evaluate(() => !!document.querySelector('.nfm-history .nfm-cfg-settings-card'));
 				if (cfgInHistory) bad(vn + ': настройки всё ещё находятся в конце вкладки «История»');
 				const ht = await p.evaluate(() => document.body.textContent);
