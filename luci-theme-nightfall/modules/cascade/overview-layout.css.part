@@ -694,7 +694,12 @@ html:has(.nf-apps-overlay), body:has(.nf-apps-overlay) { overflow:hidden; }
 	max-height:min(82vh,850px); max-height:min(86dvh,850px); overflow:hidden;
 }
 .nf-apps-dialog.nf-apps-long { height:min(78vh,730px); height:min(78dvh,730px); }
-.nf-apps-dialog .nf-dlg-h { position:static; flex:none; margin:0 0 8px; padding:0; background:none; }
+/* Only the list scrolls here; the header must share the dialog's glass surface,
+ * not apply the sticky chart header's second backdrop filter. */
+.nf-apps-dialog .nf-dlg-h {
+	position:static; flex:none; margin:0 0 8px; padding:0; background:none;
+	-webkit-backdrop-filter:none; backdrop-filter:none;
+}
 .nf-apps-dialog .nf-dlg-h h4 { flex:1; min-width:0; overflow-wrap:anywhere; }
 .nf-apps-context, .nf-apps-find { display:flex; flex:none; align-items:center; gap:10px; margin-bottom:10px; color:var(--nf-text-dim); font-size:calc(12px * var(--nf-fsz,1)); }
 .nf-apps-context span { flex:1; overflow-wrap:anywhere; }
