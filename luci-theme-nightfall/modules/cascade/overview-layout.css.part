@@ -778,6 +778,8 @@ html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm 
 html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card .nfm-cfg-actions .nfm-act:not(:first-child) {
 	background-color:color-mix(in srgb,var(--nfm-text,var(--nf-text)) 5%,transparent);
 	border:1px solid color-mix(in srgb,var(--nfm-text,var(--nf-text)) 32%,transparent);
+	/* macOS's generic input:not(...) selector has higher specificity. */
+	border-color:color-mix(in srgb,var(--nfm-text,var(--nf-text)) 32%,transparent) !important;
 }
 html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in):focus {
 	border-color:var(--nf-accent) !important;
