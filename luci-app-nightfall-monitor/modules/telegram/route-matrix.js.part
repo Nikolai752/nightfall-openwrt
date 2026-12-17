@@ -8,7 +8,7 @@
 				return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-status' ]).then(res => {
 					let status = null;
 					try { status = JSON.parse(res.stdout || '{}'); } catch (e) {}
-					if (!status || !status.ok) throw new Error((status && status.error) || _('Не удалось прочитать состояние проверки'));
+					if (!status || !status.ok) throw new Error((status && status.error) ? trCfgErr(status.error) : _('Не удалось прочитать состояние проверки'));
 					S.tgMatrix = status;
 					if (status.state === 'running') {
 						tgMatrixStatus.textContent = _('Проверяю выходы: ') + status.done + '/' + status.total + _(' · запросы Telegram идут по очереди');
@@ -25,7 +25,7 @@
 					const passed = (status.results || []).filter(row => row.health && row.health.api === true).length;
 					tgMatrixStatus.textContent = status.state === 'done'
 						? _('Telegram API доступен через ') + passed + '/' + status.total + _(' выходов. Исходный маршрут восстановлен.')
-						: (status.error || _('Проверка завершилась с ошибкой.'));
+						: (status.error ? trCfgErr(status.error) : _('Проверка завершилась с ошибкой.'));
 					renderTelegram();
 					return status;
 				});
@@ -33,7 +33,7 @@
 			return fs.exec('/usr/libexec/nightfall-telegram-route', [ 'matrix-start' ]).then(res => {
 				let start = null;
 				try { start = JSON.parse(res.stdout || '{}'); } catch (e) {}
-				if (!start || !start.ok) throw new Error((start && start.error) || _('Не удалось запустить проверку'));
+				if (!start || !start.ok) throw new Error((start && start.error) ? trCfgErr(start.error) : _('Не удалось запустить проверку'));
 				return pollMatrix();
 			}).catch(err => {
 				tgMatrixBusy = false;
