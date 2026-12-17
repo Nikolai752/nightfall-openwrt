@@ -57,6 +57,9 @@ jobs:
       - name: Мониторинг Telegram (задержка, простой, фоновая проверка)
         run: sh tools/test-tg-health.sh
 
+      - name: Локализация ошибок Telegram (trCfgErr)
+        run: sh tools/test-tg-errors.sh
+
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
 

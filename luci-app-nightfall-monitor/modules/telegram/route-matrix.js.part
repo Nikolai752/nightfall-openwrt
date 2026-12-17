@@ -37,7 +37,7 @@
 				return pollMatrix();
 			}).catch(err => {
 				tgMatrixBusy = false;
-				tgMatrixStatus.textContent = _('Проверка не запущена: ') + ((err && err.message) || String(err));
+				tgMatrixStatus.textContent = _('Проверка не запущена: ') + trCfgErr((err && err.message) || String(err));
 				renderTelegram();
 				return null;
 			});
@@ -92,7 +92,7 @@
 						return loadTelegram(true).then(() => null);
 					});
 				}).catch(err => restoreSavedRoute().then(() => {
-					tgRouteState.textContent = _('Не удалось запустить маршрутизацию: ') + (err.message || err) + ' · ' + _('Настройки предыдущего маршрута восстановлены.');
+					tgRouteState.textContent = _('Не удалось запустить маршрутизацию: ') + trCfgErr(err.message || String(err)) + ' · ' + _('Настройки предыдущего маршрута восстановлены.');
 					tgRouteStatus.textContent = tgRouteState.textContent;
 					return loadTelegram(true).then(() => null);
 				}));
