@@ -26,7 +26,7 @@ Nightfall 从 `steer status` 读取出口 ID、设备、路由表、标记及就
 
 从 v1.30.29 开始，Nightfall 在可用时直接选择 `/usr/libexec/ip-full` 或 PATH 中的 `ip-full`，避免依赖可能不支持 `mark` 和 `uid` 参数的 BusyBox 精简版 `ip`。已在 Steer 2.5.0 和 2.7.0 上验证。验证要求命令成功退出且设备名称完全匹配；不带 Zapret 位的原始标记查询仅用于诊断，不会授权路由。
 
-如果出口探测失败或出现 `need at least destination address`，请打开**资源监视器 → TG Bot → Telegram 系统组件 → 检查 → 修复组件**。Nightfall 会安装缺少的 `ip-full`，不更改 Steer 或 VPN 设置。已安装的组件不会重复安装。
+如果出口探测失败或出现 `need at least destination address`，请打开**资源监控 → TG Bot → Telegram 系统组件 → 检查 → 修复组件**。Nightfall 会安装缺少的 `ip-full`，不更改 Steer 或 VPN 设置。已安装的组件不会重复安装。
 
 通过 SSH 诊断（不输出机器人 Token）：
 

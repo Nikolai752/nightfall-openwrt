@@ -26,16 +26,16 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监视器**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
+Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 
-> **语言说明：** Nightfall 主题和资源监视器提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
+> **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
 ## 快速了解 Nightfall
 
 | 功能 | Nightfall 提供的能力 |
 | --- | --- |
 | **🎨 界面设计** | 浅色与深色模式、动态背景、LuCI 个性化。 |
-| **📊 资源监视器** | CPU、内存、温度、历史记录及网络状态。 |
+| **📊 资源监控** | CPU、内存、温度、历史记录及网络状态。 |
 | **🌐 应用流量** | 按设备统计、VPN / Direct、DNS Observer。流量识别存在一定限制。 |
 | **🤖 Telegram** | 通知、报告、路由器状态与设备管理。 |
 | **📱 移动端** | 自适应页面、快捷操作及设置。 |
@@ -49,7 +49,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 ## 截图
 
-> **演示截图说明：** 顶部三张大图和底部左侧手机截图来自演示页面，设备、流量和数字均为虚构数据，仅用于展示主题外观。“资源监视器”“概览”以及底部右侧两张手机截图来自真实路由器。
+> **演示截图说明：** 顶部三张大图和底部左侧手机截图来自演示页面，设备、流量和数字均为虚构数据，仅用于展示主题外观。“资源监控”“概览”以及底部右侧两张手机截图来自真实路由器。
 
 ### 主题与个性化
 
@@ -59,9 +59,9 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 ![Nord 预设主题和个性化菜单（演示截图）](docs/demo/desktop-nord.png)
 
-### 资源监视器与概览
+### 资源监控与概览
 
-![资源监视器](docs/monitor.png)
+![资源监控](docs/monitor.png)
 
 ![概览](docs/overview.png)
 
@@ -69,7 +69,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 <p align="center">
   <img src="docs/demo/mobile-dark.png" width="30%" alt="手机、深色主题、霓虹背景（演示截图）">
-  <img src="docs/mobile.png" width="30%" alt="移动端：资源监视器">
+  <img src="docs/mobile.png" width="30%" alt="移动端：资源监控">
   <img src="docs/mobile1.png" width="30%" alt="移动端：概览">
 </p>
 
@@ -97,7 +97,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 - 卡片包括路由器状态、Wi-Fi 客户端及信号、事件流、流量排名、**应用流量**和快捷操作。卡片可拖动、固定或隐藏；宽屏下采用两列布局。
 - **一键布局：**“标准”“家庭”“简洁”和“管理员”等预设，可快速切换主要状态卡片的排列。
 
-### 资源监视器（Status → Resource Monitor）
+### 资源监控（Status → Resource Monitor）
 选项卡：概览、网络、Wi-Fi、设备、程序、服务、诊断、安全、日志、历史记录。
 
 - **Wi-Fi：** 客户端、连接质量、按小时统计的信号、无线信道占用情况和信道建议。
@@ -140,7 +140,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 当前采集数据存放在 RAM（`/tmp`）。若要在重启后保留历史记录，请将 `PERSIST_DIR` 设置为 USB/SD 存储路径。Nightfall 会保存详细数据、最长 90 天的长期历史、每小时 Wi-Fi 信号和按小时流量。备份会自动放在同一外置存储分区中的独立 `nightfall-backups` 目录。如果存储设备未挂载，历史记录写入会暂停，不会退回到底层 `/overlay`；备份则临时写入 `/tmp`。
 
 ### 低性能路由器的 Lite 模式
-在“资源监视器 → 设置”中调整 `LITE`。默认 `LITE=0` 为完整模式：采集器每 15 秒轮询一次，并启用应用流量统计和 Wi-Fi 历史。设置 `LITE=1` 后，采集间隔变为 60 秒，并关闭应用流量统计和 Wi-Fi 历史，从而降低 CPU 和 RAM 占用。监视器标题栏和“路由器状态”卡片会显示实际运行模式，而不只是配置文件中保存的值。
+在“资源监控 → 设置”中调整 `LITE`。默认 `LITE=0` 为完整模式：采集器每 15 秒轮询一次，并启用应用流量统计和 Wi-Fi 历史。设置 `LITE=1` 后，采集间隔变为 60 秒，并关闭应用流量统计和 Wi-Fi 历史，从而降低 CPU 和 RAM 占用。监视器标题栏和“路由器状态”卡片会显示实际运行模式，而不只是配置文件中保存的值。
 
 ### 应用流量统计的工作方式
 概览页面的“应用流量”卡片显示 YouTube、Telegram、Netflix 等服务的流量，可按今天、7 天、30 天、累计或设备查看。“其他”项目下方还会列出流量较大的未识别域名。
@@ -157,19 +157,19 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 ### 其他监控功能
 
-**风扇传感器。** 驱动支持时，“状态 → 概览”显示 PWM 和转速，资源监视器显示最近五分钟的 PWM 曲线。可在设置中选择数据源。[风扇设置与告警](docs/fan-monitoring.zh-CN.md)。
+**风扇传感器。** 驱动支持时，“状态 → 概览”显示 PWM 和转速，资源监控显示最近五分钟的 PWM 曲线。可在设置中选择数据源。[风扇设置与告警](docs/fan-monitoring.zh-CN.md)。
 
-**TG Bot。** 在资源监控中打开 TG Bot，查看过去一天的 API 延迟和机器人可用性。点击指标卡片可查看详情。通过连接信息和通知窗口修改设置。
+**TG Bot。** 在资源监控中打开 TG Bot，查看过去一天的 API 延迟和机器人可用性。点击指标卡片可查看详情。通过连接数据和通知窗口修改设置。
 
-**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。 VPN 模式需要完整的 `ip-full`；如缺少，请打开 TG Bot → Telegram 系统组件并选择修复组件。已在 Steer 2.5.0 和 2.7.0 上验证兼容性。
+**通过 VPN 访问 Telegram。** 可检查指定出口（包括 Steer）是否能访问 Telegram API。API 请求成功不能保证消息送达聊天。[出口检查](docs/TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)。VPN 模式需要完整的 `ip-full`；如缺少，请打开 TG Bot → Telegram 系统组件并选择修复组件。已在 Steer 2.5.0 和 2.7.0 上验证兼容性。
 
 ### Telegram 通知与机器人设置
 监视器可通过 Telegram 通知互联网断开或恢复、过热、内存不足、路由器重启，以及未知设备接入。每小时最多发送 30 条通知。
 
-**设置步骤：** 打开资源监视器 → TG Bot → 连接信息与通知。
+**设置步骤：** 打开资源监控 → TG Bot → 连接数据与通知。
 1. 在 Telegram 中通过 @BotFather 创建机器人（`/newbot`），并复制 Token。
 2. 打开自己的机器人并点击 Start。
-3. 在设置中点击“检测 chat id”，然后点击“发送测试”。
+3. 点击“获取 Chat ID”，然后点击“发送测试”。
 4. 开启“发送通知”并保存。
 
 **按钮机器人：** 在私人聊天中，机器人响应配置的所有者（`TG_CHAT`）；管理操作仅管理员可用。发送 `/menu` 打开菜单：状态、客户端、流量、应用、测速、封锁、访客 Wi-Fi、唤醒设备（Wake-on-LAN）、备份、服务、重启、清理聊天和更新。封锁菜单还提供设备分组和封锁日志。重启服务和路由器需要单独确认。常用命令：`/menu`、`/help`、`/status`、`/clients`、`/traffic`、`/apps`、`/speed`、`/block`、`/wake`、`/guest`、`/svc`、`/restart`、`/report`、`/update`、`/widget`。设置 `TG_BOT=0` 可关闭机器人。
@@ -258,7 +258,7 @@ GitHub Actions 测试构建没有数字签名，不是正式发布，不可安�
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/uninstall.sh | sh
 ```
 
-脚本会切换回默认主题，并移除 Nightfall 主题、资源监视器、机器人、历史采集器、菜单项、rpcd 权限、LuCI 设置和缓存。默认保留 `/etc/nightfall-*` 中的设置，以便以后重新安装时恢复。参数（放在 `sh -s --` 后）：
+脚本会切换回默认主题，并移除 Nightfall 主题、资源监控、机器人、历史采集器、菜单项、rpcd 权限、LuCI 设置和缓存。默认保留 `/etc/nightfall-*` 中的设置，以便以后重新安装时恢复。参数（放在 `sh -s --` 后）：
 
 - `--wipe`：删除所有内容，包括设置、设备列表、日志和机器人 Token。
 - `--theme-only`：仅切换回默认主题，不删除文件。
@@ -273,7 +273,7 @@ uci commit luci
 ## 配置
 
 - **主题外观：** 点击左下角的“个性化”按钮。颜色和尺寸变量位于 `cascade.css` 文件开头（`--nf-accent`、`--nf-bg`、`--nf-radius`）。
-- **告警、互联网检查地址和历史目录：** 资源监视器 → 历史记录 → 告警设置，或编辑 `/etc/nightfall-monitor.conf`。
+- **告警、互联网检查地址和历史目录：** 资源监控 → 历史记录 → 告警设置，或编辑 `/etc/nightfall-monitor.conf`。
 - **采集器服务：** `/etc/init.d/nightfall-collector start|stop|restart|enable|disable`。停止该服务后，历史记录、流量统计和 Telegram 机器人都无法正常工作（机器人由同一服务启动）。
 - **设备流量统计：** 需要 `net.netfilter.nf_conntrack_acct=1`。可执行 `echo "net.netfilter.nf_conntrack_acct=1" >> /etc/sysctl.conf && sysctl -p`。启用 Flow Offloading 后，部分流量可能无法统计，数值可能偏低。
 - **唤醒设备：** 需要安装 `etherwake`。如果不显示温度，请提供命令 `ls /sys/class/thermal/*/type /sys/class/hwmon/*/name` 的输出。
@@ -296,7 +296,7 @@ uci commit luci
 ## 仓库结构
 
 - `luci-theme-nightfall/`：主题 CSS、JavaScript 和模板。
-- `luci-app-nightfall-monitor/`：资源监视器、历史采集器、应用流量统计、Telegram 机器人、更新程序、菜单和访问权限。
+- `luci-app-nightfall-monitor/`：资源监控、历史采集器、应用流量统计、Telegram 机器人、更新程序、菜单和访问权限。
 - `CHANGELOG.md`：版本更新记录（更新后显示）。
 - `install-update.sh`（安装和更新）、`install.sh`（包装脚本）、`uninstall.sh`：安装、更新和卸载。
 - `build-release.sh`：生成 `dist/nightfall-root.tar.gz`。

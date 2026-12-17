@@ -33,7 +33,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和样式**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
 
 ### 如何启用简体中文界面？
-Nightfall v1.30.1 将主题和资源监视器的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。
+Nightfall v1.30.1 将主题和资源监控的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。
 
 ### 安装程序安装了旧版本（例如 1.0.9）
 在 v1.16.3 之前，**install-update.sh** 有一个问题：如果 **/tmp** 中留有上次手动安装时的旧 **nightfall-root.tar.gz**，脚本可能会使用旧文件，而不是重新下载归档。当前版本通过 **... | sh** 运行时会忽略 **/tmp** 中的旧文件，并在安装前后检查版本。如果你使用的是旧版安装程序，请先删除旧归档，然后重新执行安装命令：
@@ -59,7 +59,7 @@ sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz
 ### 安装时提示“无法下载归档文件”
 检查路由器是否能访问互联网（**ping -c1 github.com**）以及是否支持 HTTPS：执行 **apk add curl ca-bundle**，然后重试。如果路由器无法联网，请在电脑上下载 **nightfall-root.tar.gz**，再手动安装（参见 [README 中的安装说明](README.zh-CN.md#安装)）。
 
-### 安装后没有“资源监视器”菜单项
+### 安装后没有“资源监控”菜单项
 退出 LuCI 并重新登录：权限和菜单项只会在登录时读取。如果仍然没有该菜单项，请在路由器上执行：
 
 ~~~sh
@@ -114,7 +114,7 @@ cat /etc/openwrt_release | head -3
 
 ### Telegram 机器人无法启动：缺少系统组件
 
-请先打开**资源监视器 → TG Bot → Telegram 系统组件**，点击**检查**。如果发现缺少组件，请点击**修复组件**。Nightfall 会安装缺少的软件包；如果系统中还没有 `nightfall-tg` 用户，也会创建该用户。
+请先打开**资源监控 → TG Bot → Telegram 系统组件**，点击**检查**。如果发现缺少组件，请点击**修复组件**。Nightfall 会安装缺少的软件包；如果系统中还没有 `nightfall-tg` 用户，也会创建该用户。
 
 VPN 模式需要完整的 `ip-full` 来执行带标记和 UID 的路由查询。OpenWrt 中它可能位于 `/usr/libexec/ip-full` 而不在 PATH 中，这是正常情况。
 
@@ -206,17 +206,17 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 如果软件包安装失败，请检查 OpenWrt 软件源是否可用，以及软件包是否适用于当前 OpenWrt 版本和设备架构。不要从第三方网站下载来源不明的二进制文件。
 
 ### 如何配置机器人？
-打开**资源监视器 → TG Bot → 连接信息与通知**：
+打开**资源监控 → TG Bot → 连接数据与通知**：
 
 1. 在 Telegram 中通过 @BotFather 创建机器人（发送 **/newbot**），然后将机器人 Token 粘贴到设置中。
 2. 在 Telegram 中打开自己的机器人并点击 **Start**。
-3. 点击**检测 chat id**，然后点击**发送测试**。
+3. 点击**获取 Chat ID**，然后点击**发送测试**。
 4. 开启**发送通知**并保存设置。
 
 要显示机器人按钮，请向机器人发送 **/menu**。机器人只响应所有者，即配置的 chat id。
 
-### 点击“检测 chat id”后没有找到任何内容
-先在 Telegram 中打开自己的机器人并点击 **Start**（或向它发送任意消息），然后再次点击**检测 chat id**。如果无法访问 **api.telegram.org**，请按上文说明配置代理或 VPN 接口。
+### 点击“获取 Chat ID”后没有找到任何内容
+先在 Telegram 中打开自己的机器人并点击 **Start**（或向它发送任意消息），然后再次点击**获取 Chat ID**。如果无法访问 **api.telegram.org**，请按上文说明配置代理或 VPN 接口。
 
 ### 机器人不再发送动态“状态”，而是发送普通文本
 向机器人发送 **/widget**。它会显示**机器人动态小组件**是否启用、当前是否为私人聊天（群组聊天不支持小组件）、模板文件是否存在，以及 Telegram 在上一次请求失败时返回的内容。常见原因包括：Telegram 客户端更新或 API 临时故障（小组件通常会自动恢复）；设置被重置（请在**监视器 → TG Bot**中重新启用）；无法访问 **api.telegram.org**（请配置代理或 VPN 接口）。如果 **/widget** 返回 **INPUT_MEDIA_WIDGET_NOT_ALLOWED**，表示 Telegram 自身拒绝了请求：动态小组件正在逐步开放，目前并非所有账号都能使用。机器人本身没有故障，状态信息会以文本形式发送；等 Telegram 允许后，小组件会恢复。其他情况下，请将 **/widget** 的回复附在 Issue 中。
