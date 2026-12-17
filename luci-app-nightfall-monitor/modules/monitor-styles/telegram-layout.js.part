@@ -40,6 +40,19 @@ const telegram = `.nfm-tg-page{--tg-cyan:#19bfff;--tg-blue:#087cf0;--tg-green:#2
 .nfm-tg-page .nfm-cfg{margin-bottom:9px}
 .nfm-tg-page .nfm-cfg label,.nfm-tg-page .nfm-lbl{font-size:11px;font-weight:600}
 .nfm-tg-page input:not([type=checkbox]):not([type=radio]),.nfm-tg-page select{min-height:37px;border-radius:10px}
+/* Native dialogs have their own surface. Keep fields visible before focus,
+ * even when glass inputs and the flyout have almost the same color. */
+html .nfm-tg-page .nfm-tg-dialog :is(input.nfm-in,select.nfm-in,textarea.nfm-in){
+	box-sizing:border-box;min-width:0;
+	background-color:color-mix(in srgb,var(--nfm-text) 5%,var(--nf-flyout,var(--nfm-card)));
+	color:var(--nfm-text);
+	border:1px solid color-mix(in srgb,var(--nfm-text) 28%,var(--nf-flyout,var(--nfm-card)));
+}
+html .nfm-tg-page .nfm-tg-dialog :is(input.nfm-in,select.nfm-in,textarea.nfm-in):focus{
+	border-color:var(--nfm-accent) !important;
+	box-shadow:0 0 0 2px color-mix(in srgb,var(--nfm-accent) 24%,transparent) !important;
+	outline:0;
+}
 .nfm-tg-help{padding:10px 12px;border:1px solid var(--nfm-border);border-radius:11px;background:color-mix(in srgb,var(--nfm-card2) 68%,transparent);font-size:11px}
 .nfm-tg-help summary{cursor:pointer;font-weight:700;color:var(--nfm-text)}
 .nfm-tg-help>div{padding-top:8px;color:var(--nfm-dim);line-height:1.5}
