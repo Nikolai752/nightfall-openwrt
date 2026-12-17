@@ -563,6 +563,34 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
 			}
 			if (k === 'settings') {
+				// Glass settings fields and secondary actions must retain their outline
+				// before focus; exercise the real settings card in both tones.
+				const savedSettingsTheme = await p.evaluate(() => {
+					const root = document.documentElement;
+					return ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'].map(k => [k,root.getAttribute(k)]);
+				});
+				for (const tone of ['light','dark']) {
+					const outlines = await p.evaluate(tone => {
+						const root = document.documentElement;
+						root.setAttribute('data-nf-style','glass'); root.setAttribute('data-nf-glass','on');
+						root.setAttribute('data-nf-gtone',tone);
+						if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+						const card = document.querySelector('.nfm-cfg-settings-card');
+						const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+						const ctx = canvas.getContext('2d');
+						const hasBorder = el => {
+							const css = getComputedStyle(el);
+							ctx.clearRect(0,0,1,1); ctx.fillStyle = css.borderTopColor; ctx.fillRect(0,0,1,1);
+							return css.borderTopStyle === 'solid' && parseFloat(css.borderTopWidth) >= 1 && ctx.getImageData(0,0,1,1).data[3] >= 60;
+						};
+						return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child)')]
+							.map(hasBorder);
+					},tone);
+					if (outlines.length < 4 || outlines.some(ok => !ok)) bad(vn + ': ' + tone + ': invisible settings control outline');
+				}
+				await p.evaluate(attrs => {
+					for (const [k,v] of attrs) { if (v === null) document.documentElement.removeAttribute(k); else document.documentElement.setAttribute(k,v); }
+				},savedSettingsTheme);
 				const help = p.locator('.nfm-cfg-help');
 				const helpSummary = help.locator('.nfm-disclosure-summary');
 				const helpIcon = helpSummary.locator('.nfm-disclosure-chevron');
@@ -905,6 +933,40 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				await p.screenshot({ path: path.join(OUT, 'monitor-tg-' + vn + '.png'), fullPage: true });
 			}
 			if (k === 'hist') {
+				// LuCI-compatible modal shell with deliberately oversized report content.
+				// The production report, device and Wi-Fi body classes share this CSS.
+				const reportGeometry = await p.evaluate(() => {
+					const root = document.documentElement;
+					const keys = ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode','data-nf-motion'];
+					const saved = keys.map(k => [k,root.getAttribute(k)]);
+					const active = document.body.classList.contains('modal-overlay-active');
+					const results = [];
+					try {
+						root.setAttribute('data-nf-style','glass'); root.setAttribute('data-nf-glass','on'); root.setAttribute('data-nf-motion','off');
+						for (const tone of ['light','dark']) {
+							root.setAttribute('data-nf-gtone',tone);
+							if (tone === 'dark') root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+							for (const cls of ['nfm-dr','nfm-dc','nfm-wd']) {
+								const overlay = document.createElement('div'); overlay.id = 'modal_overlay';
+								overlay.innerHTML = '<div class="modal"><h4>Report</h4><div class="nfm '+cls+'"><div style="height:1800px">Long report</div></div><div class="button-row"><button class="btn">Close</button></div></div>';
+								document.body.appendChild(overlay); document.body.classList.add('modal-overlay-active');
+								const modal = overlay.firstElementChild, body = modal.querySelector('.'+cls), footer = modal.querySelector('.button-row');
+								const box = modal.getBoundingClientRect(), content = body.getBoundingClientRect(), foot = footer.getBoundingClientRect();
+								body.scrollTop = 300;
+								results.push({ tone, cls, ok: getComputedStyle(modal).overflowY === 'hidden' && getComputedStyle(body).overflowY === 'auto' &&
+									body.scrollTop > 0 && content.right < box.right - 5 && content.left > box.left + 5 &&
+									foot.bottom <= box.bottom + 1 && box.bottom <= innerHeight + 1 && box.top >= -1 });
+								overlay.remove();
+							}
+						}
+					} finally {
+						document.getElementById('modal_overlay')?.remove();
+						document.body.classList.toggle('modal-overlay-active',active);
+						for (const [k,v] of saved) { if (v === null) root.removeAttribute(k); else root.setAttribute(k,v); }
+					}
+					return results;
+				});
+				if (reportGeometry.some(x => !x.ok)) bad(vn + ': glass report scroll escapes rounded modal: ' + JSON.stringify(reportGeometry));
 				const cfgInHistory = await p.evaluate(() => !!document.querySelector('.nfm-history .nfm-cfg-settings-card'));
 				if (cfgInHistory) bad(vn + ': настройки всё ещё находятся в конце вкладки «История»');
 				const ht = await p.evaluate(() => document.body.textContent);
