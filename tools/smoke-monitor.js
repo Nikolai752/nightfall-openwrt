@@ -667,10 +667,18 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 									const border = pixel(surface, css.borderTopColor);
 									const diff = Math.max(...border.map((v,i) => Math.abs(v-base[i])));
 									const normal = css.borderTopStyle !== 'none' && parseFloat(css.borderTopWidth) >= 1 && diff >= 25;
+									const transition = field.style.getPropertyValue('transition');
+									const priority = field.style.getPropertyPriority('transition');
+									field.style.setProperty('transition','none','important');
+									const normalBorder = getComputedStyle(field).borderTopColor;
 									field.focus({ preventScroll: true });
-									const focus = getComputedStyle(field).borderTopColor;
+									const focused = getComputedStyle(field);
+									const focus = field.disabled || (document.activeElement === field &&
+										(focused.borderTopColor !== normalBorder || focused.boxShadow !== 'none'));
 									el.querySelector('.nfm-tg-close').focus({ preventScroll: true });
-									return { label: field.getAttribute('aria-label'), normal, focus: field.disabled || focus !== css.borderTopColor };
+									if (transition) field.style.setProperty('transition',transition,priority);
+									else field.style.removeProperty('transition');
+									return { label: field.getAttribute('aria-label'), normal, focus };
 								});
 						});
 						if (section === 'connection' && fields.length !== 2) bad(vn + ': expected token and chat fields in connection dialog');
