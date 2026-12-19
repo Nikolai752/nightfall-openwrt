@@ -232,6 +232,34 @@ for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000
 		bad "$1: кнопки пропали или клавиатура невалидна без paste"
 	fi
 done
+# Каждый переход при отказе правки отправляет один актуальный экран, очищает заменённый,
+# а клавиатура подмены соответствует разделу. В том числе отмена Wi-Fi без перезапуска.
+conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
+upd 111 111 "/menu"; runbot
+for spec in 'gs gs:on:wifinet1:60' 'menu status' 'svc rs:wifi' 'rs:wifi rs:y:wifi' 'svc rs:dns' 'status status' 'clients menu' 'traffic apps' 'apps traffic' 'speed sp:run' 'block block' 'wk menu' 'report menu' 'help menu' 'update menu'; do
+	set -- $spec
+	old_panel=$(cat "$T/bot.panel")
+	upd cb 111 111 "$1"; sed -i "s/\"message_id\":5/\"message_id\":$old_panel/" "$T/updates"
+	touch "$T/edit.fail"; NF_TEST_BLOCKBIN="$T/empty-block" runbot; rm -f "$T/edit.fail"
+	screen=$(grep '^METHOD sendMessage' "$T/calls")
+	n=$(grep -c '^METHOD sendMessage' "$T/calls")
+	if [ "$n" = 1 ] && [ "$(cat "$T/bot.panel")" != "$old_panel" ] &&
+		grep -Fq "message_ids=[$old_panel]" "$T/calls" &&
+		printf '%s\n' "$screen" | grep -Fq "callback_data\":\"$2\""; then
+		ok "$1: одна актуальная панель и подходящая клавиатура"
+	else
+		bad "$1: лишняя панель, нет очистки или неверная клавиатура"
+	fi
+	[ ! -e "$T/wifi.done" ] || bad "$1: Wi-Fi перезапущен из меню без подтверждения"
+done
+# Если фоновый замер завершится после исчезновения панели, новый ответ не создаётся.
+upd cb 111 111 "sp:run"; touch "$T/edit.fail"; runbot; sleep 2; rm -f "$T/edit.fail"
+if [ "$(grep -c '^METHOD sendMessage' "$T/calls")" = 1 ] &&
+	grep -q 'METHOD editMessageText.*Замеров скорости пока нет' "$T/calls"; then
+	ok "замер: удалённая панель не появляется заново при ошибке правки"
+else
+	bad "замер: добавил новое сообщение при ошибке фоновой правки"
+fi
 # «Очистить чат»
 conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "cl"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
 grep '^DEL' "$T/calls" | grep -q '41' && grep -q 'Чат очищен' "$T/calls" && ok "«Очистить чат»: удалены все сообщения бота" || bad "«Очистить чат»: $(cat "$T/calls" | cut -c1-80)"

@@ -35,7 +35,7 @@ USERS=$(cfg TG_USERS)
 FROM=""; ADM=0
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
 
-# кнопки под сообщением (inline-клавиатура); ответ без явного второго параметра получает главное меню
+# кнопки под сообщением (inline-клавиатура); ответ без явного второго параметра получает только кнопку «Меню»
 KB_MAIN='{"inline_keyboard":[[{"text":"📊 Статус","callback_data":"status"},{"text":"🖥 Клиенты","callback_data":"clients"}],[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"⚡ Скорость","callback_data":"speed"},{"text":"🚫 Блокировка","callback_data":"block"}],[{"text":"📶 Гостевой Wi-Fi","callback_data":"gs"},{"text":"💡 Пробуждение","callback_data":"wk"}],[{"text":"💾 Копия настроек","callback_data":"bk"},{"text":"🔁 Службы","callback_data":"svc"}],[{"text":"🔄 Перезагрузка","callback_data":"rb"},{"text":"🧹 Очистить чат","callback_data":"cl"}],[{"text":"📋 Отчёт","callback_data":"report"},{"text":"📦 Обновления","callback_data":"up"}]]}'
 KB_STATS='{"inline_keyboard":[[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"🖥 Клиенты","callback_data":"clients"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
 KB_UPD='{"inline_keyboard":[[{"text":"⬇️ Установить","callback_data":"up:go"}],[{"text":"🕓 Позже","callback_data":"menu"},{"text":"⏭ Пропустить","callback_data":"up:skip"}]]}'
@@ -52,7 +52,8 @@ SHOWN=""  # id последнего успешно показанного отв
 MSGS="$DIR/bot.msgs"   # id сообщений бота и команд: по ним работает очистка чата
 reply() {
 	if [ -n "$MID" ]; then
-		r=$("$NOTIFY" edit "$MID" "$1" "${2-$KB_MAIN}" 2>/dev/null) || return
+		edit_method=edit; [ "${EDIT_ONLY:-0}" != 1 ] || edit_method=edit-only
+		r=$("$NOTIFY" "$edit_method" "$MID" "$1" "${2-$KB_BACK}" 2>/dev/null) || return
 		# Успешная правка не возвращает id. При подмене новым сообщением notify возвращает его id.
 		LASTID=$(reply_id "$r")
 		if [ -n "$LASTID" ]; then
@@ -62,7 +63,7 @@ reply() {
 			SHOWN=$MID
 		fi
 	else
-		r=$("$NOTIFY" reply "$1" "${2-$KB_MAIN}" 2>/dev/null) || return
+		r=$("$NOTIFY" reply "$1" "${2-$KB_BACK}" 2>/dev/null) || return
 		LASTID=$(reply_id "$r")
 		[ -z "$LASTID" ] || record_panel "$LASTID"
 	fi

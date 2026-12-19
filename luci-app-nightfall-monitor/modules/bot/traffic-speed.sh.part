@@ -173,12 +173,15 @@ cmd_speedrun() {
 	"$SPEEDBIN" start >/dev/null 2>&1
 	reply "⏳ Замеряю скорость…
 Роутер качает тестовый файл, это займёт секунд 15." ""
-	[ -n "$MID" ] || MID=$LASTID
+	[ -n "$SHOWN" ] || return
+	MID=$SHOWN
 	( i=0
+	  EDIT_ONLY=1
 	  while [ "$i" -lt 45 ]; do
 		sleep 1; i=$((i + 1))
 		p=$(cat "$DIR/speed.lock" 2>/dev/null); [ -n "$p" ] && [ -d "$PROC/$p" ] || break
 	  done
+	  # A removed progress message must not reappear as a new panel.
 	  cmd_speed ) >/dev/null 2>&1 &
 }
 

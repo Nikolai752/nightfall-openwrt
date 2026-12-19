@@ -77,7 +77,7 @@ cmd_clear() {
 	old="$(cat "$MSGS" "$DIR/bot.panel" 2>/dev/null) $MID $UMID"
 	MID=""; reply "🧹 Чат очищен
 
-🏠 $HOST · Главное меню"
+🏠 $HOST · Главное меню" "$KB_MAIN"
 	clean_old_panels $old
 }
 
@@ -85,4 +85,4 @@ cmd_menu() { reply "🏠 $HOST · Главное меню
 📅 $(day_title)
 $(overview_total)
 
-📊 Статистика и управление роутером"; }
+📊 Статистика и управление роутером" "$KB_MAIN"; }

@@ -1,5 +1,6 @@
 cmd_backup() {
 	reply "💾 Готовлю резервную копию настроек…" ""
+	[ -z "$SHOWN" ] || MID=$SHOWN
 	r=$("$NOTIFY" backup 2>/dev/null)
 	case "$r" in *'"ok":true'*) reply "✅ Резервная копия отправлена отдельным сообщением.
 
@@ -45,7 +46,7 @@ cb_backup_apply() { # cb_backup_apply ID: one-time, time-limited confirmation
 		rm -f "$state"
 		reply "✅ Настройки Nightfall восстановлены.
 
-Сетевые настройки OpenWrt не менялись. TG_TOKEN и TG_PROXY сохранены из текущей конфигурации. Перезапускаю сборщик и Telegram-бота…" "$KB_MAIN"
+Сетевые настройки OpenWrt не менялись. TG_TOKEN и TG_PROXY сохранены из текущей конфигурации. Перезапускаю сборщик и Telegram-бота…" "$KB_BACK"
 		( sleep 2; "$INITD/nightfall-collector" restart ) >/dev/null 2>&1 &
 	else
 		reply "❌ Восстановление не выполнено. Текущие настройки не должны быть заменены; проверьте сообщение об ошибке:

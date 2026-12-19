@@ -23,7 +23,7 @@ cmd_update_go() {  # кнопка «Установить»: запускает �
 	r=$("$UPDBIN" start 2>/dev/null)
 	reply "⏳ Устанавливаю обновление…
 Это займёт около минуты, бот перезапустится сам." "$KB_BACK"
-	m=${MID:-$LASTID}; [ -n "$m" ] && echo "$m" > "$DIR/bot.updmsg"
+	m=$SHOWN; [ -n "$m" ] && echo "$m" > "$DIR/bot.updmsg"
 	(
 		n=0
 		while [ "$n" -lt 60 ]; do
@@ -67,6 +67,6 @@ upd_done() {
 	m=$(cat "$DIR/bot.updmsg" 2>/dev/null); [ -n "$m" ] || return 0
 	rm -f "$DIR/bot.updmsg"
 	j=$(upd_json); i=$(upd_field "$j" installed)
-	"$NOTIFY" edit "$m" "✅ Nightfall обновлён до версии ${i:-?}." "$KB_MAIN" >/dev/null 2>&1
+	"$NOTIFY" edit "$m" "✅ Nightfall обновлён до версии ${i:-?}." "$KB_BACK" >/dev/null 2>&1
 }
 
