@@ -280,7 +280,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 					    tuple[2] !~ /^(tcp|udp)$/ || tuple[3] !~ /^[0-9]+$/ || tuple[3]+0 < 1 || tuple[3]+0 > 65535) continue
 					addr = normip(tuple[1])
 					token = addr SUBSEP tuple[2] SUBSEP (tuple[3]+0)
-					if (addr != "" && !(token in exact)) exact[token] = a[1]
+					if (addr != "" && !(token in exact)) {
+						exact[token] = a[1]
+						if (a[1]=="Ассистент" && tuple[2]=="tcp" && tuple[3] ~ /^544([12][0-9]|30)$/) astRelay[addr]=1
+					}
 				}
 			}
 			m = split(a[3], p, " ")
@@ -419,6 +422,12 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		late_ok = (!disagree && candidate != "" && !(key in cam_conflict) && !(ip in am_conflict) &&
 		           !(ip in sam_conflict) && !(key in cam_fallback) && !(ip in am_fallback) &&
 		           (!(ip in sam) || sam[ip] !~ /^Прочее( ·|$)/))
+		# A single uncatalogued hostname is weaker than a verified service tuple.
+		# Keep client-specific named and conflicting answers authoritative.
+		if (prefix=="Ассистент" && (token in exact) && (key in cam_fallback) &&
+		    !(key in cam_known) && !(key in cam_fallback_conflict) && candidate=="") {
+			chosen="ip"; return prefix
+		}
 		if (key in cam) {
 			chosen = "observer"
 			client_known = ((key in cam_known) && !(key in cam_conflict))
@@ -437,6 +446,13 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			chosen = "steer"
 			from_steer = 1
 			return (ip in sam_conflict ? "Прочее · Общий IP (CDN)" : sam[ip])
+		}
+		# Low-priority, per-sample relay inference. A port alone is insufficient.
+		if (proto=="tcp" && port ~ /^544([12][0-9]|30)$/ &&
+		    ((ip in astRelay) || (ip ~ /^193[.]232[.]113[.][0-9]+$/ && port ~ /^5441[0-9]$/) ||
+		     ((client SUBSEP token) in astGuess))) {
+			chosen = "relay"
+			return "Ассистент"
 		}
 		# No recent DNS answer was observed for this destination. This does not prove
 		# DoH/DoT: it can also be direct-IP traffic, external DNS, cache/TTL expiry or missing logs.
@@ -457,7 +473,25 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (nb < 2 || src == "" || dst == "") next
 		if (!islan(src) || isrouter(src)) next                 # источник должен принадлежать реальной LAN/VLAN-подсети
 		if (islan(dst) || isrouter(dst)) next                  # LAN↔LAN и обращения к роутеру не считаем интернетом
+		# Both endpoints of a relayed session can be on this LAN. Resolve in END
+		# so the order of the two PCs in conntrack cannot affect attribution.
 		key = $1 "|" $3 "|" src ">" dst ":" sp ">" dp
+		if (apps==1 && $3=="tcp" && $6=="ESTABLISHED") {
+			if (dp ~ /^544([12][0-9]|30)$/) {
+				server=normip(dst)
+				ep=server SUBSEP "tcp" SUBSEP dp
+				control=appof(server,src,"tcp",dp)
+				if (server!="" && (control=="Ассистент" || control=="Прочее · Нет DNS-имени")) {
+					astPair[src SUBSEP ep]=ep
+					astControl[src]=1
+					if (control=="Ассистент") astKnown[src]=1
+					if (control=="Ассистент" && chosen!="relay") astActive[src]=1
+				}
+			} else if (dp==44444 || dp==80) {
+				# Hold flow keys, not a rule for every HTTP request to this IP.
+				astData[key]=1
+			}
+		}
 		# одинаковые «адрес:порт» бывают у нескольких записей (старая в TIME_WAIT и новая): складываем их счётчики,
 		# иначе одна запись «уменьшалась» и каждый цикл засчитывалась заново целиком (завышение в сотни раз)
 		if (key in so) { cur_id[key] = "-"; so[key] += ob; sr[key] += rb; if (apps == 1 && sroute[key] != routeof(mark, index(src, ":") ? 6 : 4)) sroute[key] = "Unknown"; next }
@@ -465,11 +499,17 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	}
 	function appforflow(flow, ip, client, fresh, current) {
 		current = appof(ip, client, sp3[flow], sdp[flow])
+		if (current=="Прочее · Нет DNS-имени" && (flow in astDataMatch)) {
+			current="Ассистент"; chosen="relay"
+		}
 		# Keep the DNS-derived label for this conntrack flow after its DNS TTL expires.
 		# A flow first seen without DNS can still be upgraded when a later answer appears.
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
-		if (fresh || !(flow in flowapp) || flowapp[flow] == "Прочее · Нет DNS-имени" ||
+		if (fresh || !(flow in flowapp) ||
+		    (chosen=="ip" && current=="Ассистент" && flowapp[flow] ~ /^Прочее( ·|$)/) ||
+		    (origin[flow]=="relay" && chosen!="" && chosen!="relay") ||
+		    (flowapp[flow] == "Прочее · tvip-media.net" && current == "TVIP · Телевидение") || flowapp[flow] == "Прочее · Нет DNS-имени" ||
 		    (client_known && flowapp[flow] ~ /^Прочее( ·|$)/) ||
 		    (weak_global != "" && flowapp[flow] == weak_global && current !~ /^Прочее( ·|$)/) ||
 		    ((flow in provisional) && !from_steer && current != weak_global && current != "Прочее · Нет DNS-имени") ||
@@ -491,7 +531,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			id = src "|" tolower(dst) "|" sp3[key] "|" (sdp[key] == "" ? "-" : sdp[key]) "|" route "|" reason
 			unknown[id] += bytes
 		} else {
-			col = (origin[key] == "observer" ? 2 : origin[key] == "dnsmasq" ? 3 : origin[key] == "steer" ? 4 : origin[key] == "ip" ? 5 : 6)
+			col = (origin[key] == "observer" ? 2 : origin[key] == "dnsmasq" ? 3 : origin[key] == "steer" ? 4 : (origin[key] == "ip" || origin[key] == "relay") ? 5 : 6)
 		}
 		stat[src,col] += bytes
 	}
@@ -559,11 +599,46 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	}
 	END {
 		cap = (dt > 0 ? dt : 10) * 250000000
+		# Seed only from independently identified connections. Do not propagate
+		# guesses to other destinations, persist IP rules or merge the PCs.
+		for (pkey in astPair) {
+			split(pkey, pair, SUBSEP)
+			if (pair[1] in astActive) astEndpoint[astPair[pkey]]=1
+		}
+		for (pkey in astPair) if (astPair[pkey] in astEndpoint) astGuess[pkey]=1
+		# A controller and a host may use different ports on the same relay.
+		# Require distinct clients with live control channels. Reject ambiguous
+		# matches and named services. No learned IP survives the snapshot.
+		for (k in astData) {
+			if (!(sa[k] in astControl)) continue
+			server=normip(sd[k])
+			if (server=="") continue
+			label=appof(server,sa[k],"tcp",sdp[k])
+			if (label!="Прочее · Нет DNS-имени" && label!="Ассистент") continue
+			if (sdp[k]==44444) {
+				if (server in controller) controller[server]=""
+				else controller[server]=k
+			} else {
+				if (server in hostFlow) hostFlow[server]=""
+				else hostFlow[server]=k
+			}
+		}
+		for (server in controller) {
+			leftFlow=controller[server]; rightFlow=hostFlow[server]
+			if (!leftFlow || !rightFlow || sa[leftFlow]==sa[rightFlow]) continue
+			# If both control IPs also rotated, require mirrored payloads.
+			if (!(sa[leftFlow] in astKnown) && !(sa[rightFlow] in astKnown)) {
+				down=sr[leftFlow]; up=so[rightFlow]
+				if (down<65536 || up<65536 || down<0.8*up || up<0.8*down ||
+				    so[leftFlow]>=down || sr[rightFlow]>=up) continue
+			}
+			astDataMatch[leftFlow]=1; astDataMatch[rightFlow]=1
+		}
 		for (k in so) account(k)
 		# A completely empty table is an explicit retirement of all flows.
 		if (NR > 0) for (k in po) {
 			if ((k in so) || seen[k] > ts || ts-seen[k] > 120) continue
-			printf "%.0f %s %.0f %.0f %s %.0f %s\t%s%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : ""), (apps == 1 && origin[k] != "" ? "\t" origin[k] : "") > pending
+			printf "%020.0f %s %.0f %.0f %s %.0f %s\t%s%s\n", po[k]+pr[k], k, po[k], pr[k], pc[k], seen[k], (prev_id[k] ? prev_id[k] : "-"), (apps == 1 ? flowapp[k] : ""), (apps == 1 && origin[k] != "" ? "\t" origin[k] : "") > pending
 		}
 		print ts > ratef
 		for (ip in cd) {
@@ -571,7 +646,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			printf "%s %.0f %.0f\n", ip, cd[ip] / dt, cu[ip] / dt > ratef
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 		}
-		for (ip in dd) printf "%.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
+		for (ip in dd) printf "%020.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
 		if (apps == 1 && !first) {
 			for (k in clients) {
 				line = k; total = 0
@@ -579,18 +654,21 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 					line = line sprintf("|%.0f", stat[k,j]+0)
 					if (j < 8) total += stat[k,j]
 				}
-				printf "%.0f %s\n", total, line > (srcfile ".tmp")
+				printf "%020.0f %s\n", total, line > (srcfile ".tmp")
 			}
 			if (cleared_detail) printf "%s", "" > (otherfile ".tmp")
-			for (k in unknown) printf "%.0f %s|%.0f\n", unknown[k], k, unknown[k] > (otherfile ".tmp")
+			for (k in unknown) printf "%020.0f %s|%.0f\n", unknown[k], k, unknown[k] > (otherfile ".tmp")
 		}
 		if (apps == 1 && !first) for (k in adl) {
 			extra = ""
 			if ((k in matchbytes) || (k in steerbytes))
 				extra = sprintf("|%.0f|%.0f", steerbytes[k]+0, matchbytes[k]+0)
-			printf "%.0f %s|%.0f|%.0f%s\n", adl[k]+aul[k], k, adl[k], aul[k], extra > appn
+			# Reserve detail for remote access, TV and the no-DNS pool used by resolve_late.
+			split(k, appkey, "|")
+			pin = (appkey[2]=="Ассистент" || appkey[2]=="TVIP · Телевидение" || appkey[2]=="Прочее · Нет DNS-имени")
+			printf "%d%020.0f %s|%.0f|%.0f%s\n", pin, adl[k]+aul[k], k, adl[k], aul[k], extra > appn
 		}
-		if (apps == 1) { for (k in aipd) printf "%.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }
+		if (apps == 1) { for (k in aipd) printf "%020.0f %s|%.0f|%.0f\n", aipd[k]+aipu[k], k, aipd[k], aipu[k] > ipn }
 		if (dt > 0) {
 			for (k in sv_d) printf "%s %.0f %.0f\n", k, sv_d[k] / dt, sv_u[k] / dt > svcf
 			for (k in ds_d) printf "%s %.0f %.0f\n", k, ds_d[k] / dt, ds_u[k] / dt > dstf
@@ -640,4 +718,3 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		rm -f "$DIR/$ledger.tmp"
 	done
 }
-

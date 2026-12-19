@@ -69,9 +69,10 @@
 	function clients() {
 		const hid = document.documentElement.getAttribute('data-nf-hide') || '';
 		if (hid.indexOf(' cli ') >= 0 && hid.indexOf(' sig ') >= 0) return Promise.resolve();
-		return L.resolveDefault(callIwDevs(), []).then(devs => Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), [])))).then(lists => {
+		return L.resolveDefault(callIwDevs(), []).then(devs => Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), [])))).then(async lists => {
 			const all = [].concat(...lists.map(l => Array.isArray(l) ? l : []));
-			S.cli = all.length;
+			const ctx = await overviewWifiContext();
+			S.cli = ctx.rows(all).length;
 			const sg = all.map(c => +c.signal).filter(v => isFinite(v) && v < 0 && v > -120);
 			S.sig = sg.length ? { avg: sg.reduce((a, b) => a + b, 0) / sg.length, worst: Math.min(...sg), n: sg.length } : null;
 		}).catch(() => {});
@@ -126,4 +127,3 @@
 		}
 	};
 }
-

@@ -137,4 +137,17 @@ html[data-nf-style="glass"]:not([data-nf-glass="off"]) .nfm-tg-page dialog.nfm-t
 .nfm-tg-scroll{padding:0 12px 12px}
 .nfm-tg-foot small{display:none}
 }
+
+.nfm-tg-page .nfm-tg-link { border-radius: 9px; padding-inline: 8px; transition: background-color .15s; }
+.nfm-tg-page .nfm-tg-link:hover, .nfm-tg-page .nfm-tg-link:focus-visible { background: color-mix(in srgb,var(--tg-blue) 8%,transparent); }
+.nfm-tg-page .nfm-tg-metric { border-radius: 14px; font-variant-numeric: tabular-nums; }
+.nfm-tg-page .nfm-tg-head { background: color-mix(in srgb,var(--nfm-accent) 6%,var(--nfm-card)); border-bottom: 1px solid var(--nfm-border); }
+.nfm-tg-page .nfm-tg-scroll { overscroll-behavior: contain; scroll-padding-block: 14px; }
+.nfm-tg-page .nfm-tg-foot { border-top: 1px solid var(--nfm-border); }
+.nfm-tg-page :is(.nfm-act,.nfm-tg-close,.nfm-tg-link):focus-visible { outline: 2px solid var(--nfm-accent); outline-offset: -2px; }
+@media(max-width:640px) {
+  .nfm-tg-page .nfm-tg-link { min-height: 46px; }
+  .nfm-tg-page .nfm-tg-head,.nfm-tg-page .nfm-tg-foot { padding: 10px 12px; }
+  .nfm-tg-page .nfm-tg-scroll { padding-top: 10px; }
+}
 `;

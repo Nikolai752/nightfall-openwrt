@@ -330,15 +330,16 @@ function openInfo(key, from) {
 		});
 	}
 	else if (key === 'cli') {
-		Promise.all([ L.resolveDefault(callIwDevs(), []), L.resolveDefault(callHints(), {}), L.require('nightfall-devid').catch(() => null) ]).then(([ devs, hints, DEVID ]) =>
+		Promise.all([ L.resolveDefault(callIwDevs(), []), L.resolveDefault(callHints(), {}), L.require('nightfall-devid').catch(() => null), overviewWifiContext() ]).then(([ devs, hints, DEVID, ctx ]) =>
 			Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), []).then(l => (Array.isArray(l) ? l : []).map(c => Object.assign({ dev: dv }, c))))).then(lists => {
-				const cl = [].concat(...lists).sort((a, b) => (a.signal || -200) - (b.signal || -200));
+				const cl = ctx.rows([].concat(...lists)).sort((a, b) => (a.signal || -200) - (b.signal || -200));
 				if (!cl.length) { fill(E('div', { class: 'nf-empty' }, tr('Сейчас по Wi‑Fi никто не подключён.'))); return; }
 				const q = v => v >= -60 ? tr('отлично') : v >= -67 ? tr('хорошо') : v >= -75 ? tr('слабовато') : tr('плохо');
 				fill(cl.map(c => {
 					const mac = String(c.mac || '').toUpperCase(), h = hints[mac] || {}, id = DEVID && mac ? DEVID.identify(mac, h.name || '') : null;
-					const name = h.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || mac;
-					const rate = c.rx && c.rx.rate ? ' · ↓ ' + nf0.format(c.rx.rate / 1000) + tr(' Мбит/с') : '';
+					if (c.proxy) return row(c.displayName + ' · ' + c.ip, tr('За ретранслятором') + ' · ' + c.proxyState, null);
+					const name = c.displayName || (!c.proxyStation && h.name) || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || mac;
+					const rate = c.tx && c.tx.rate ? ' · ↓ ' + nf0.format(c.tx.rate / 1000) + tr(' Мбит/с') : '';
 					return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (c.signal != null ? c.signal + tr(' дБм · ') + q(c.signal) : '–') + rate, c.signal != null ? Math.max(0, Math.min(100, (c.signal + 95) * 100 / 50)) : null);
 				}), E('div', { class: 'nf-dnote' }, tr('Сверху самые слабые. Цвет полосы: чем длиннее, тем лучше сигнал. График по часам: Монитор → История → «Сигнал Wi‑Fi по часам».')));
 			}));
@@ -369,4 +370,3 @@ function openInfo(key, from) {
 		}).catch(() => fill(E('div', { class: 'nf-empty' }, tr('Нет данных.'))));
 	}
 }
-
