@@ -13,11 +13,14 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 		}' | sort -t'|' -k1,1n | head -n 14 | cut -d'|' -f2- | paste -sd, -)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
-}Устройств не видно."; return; fi
+}📡 Устройств не видно."; return; fi
 	reply "${1:+$1
 
-}🚫 Нажмите на устройство, чтобы отключить или вернуть ему интернет.
-🟢 в сети   🔴 отключено   ⏰ расписание   📉 лимит (расписание и лимиты задаются в теме на странице «Обзор»)" "{\"inline_keyboard\":[$rows,[{\"text\":\"👥 Группы\",\"callback_data\":\"gr\"},{\"text\":\"📜 Журнал\",\"callback_data\":\"bl\"}],[{\"text\":\"« Меню\",\"callback_data\":\"menu\"}]]}"
+}🛡 Доступ в интернет
+
+Нажмите на устройство, чтобы отключить или вернуть ему интернет.
+🟢 В сети   🔴 Заблокировано   ⚪ Не в сети
+⏰ Расписание и 📉 лимиты задаются в «Обзоре»." "{\"inline_keyboard\":[$rows,[{\"text\":\"👥 Группы\",\"callback_data\":\"gr\"},{\"text\":\"📜 Журнал\",\"callback_data\":\"bl\"}],[{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
 # группы устройств (создаются в теме: Состояние → Устройства): одна кнопка отключает или возвращает интернет всей группе
@@ -31,11 +34,13 @@ cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
 		}' | head -n 12 | paste -sd, -)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
-}Групп пока нет. Создайте их в теме: Состояние → Устройства (например «Дети»), и тут появятся кнопки." '{"inline_keyboard":[[{"text":"« Блокировка","callback_data":"block"},{"text":"« Меню","callback_data":"menu"}]]}'; return; fi
+}👥 Групп пока нет. Создайте их в теме: Состояние → Устройства (например «Дети»), и тут появятся кнопки." '{"inline_keyboard":[[{"text":"‹ Блокировка","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
 	reply "${1:+$1
 
-}👥 Нажмите на группу, чтобы отключить или вернуть интернет всем её устройствам.
-🟢 работает   🔴 отключена   ⏰ расписание   📉 лимит" "{\"inline_keyboard\":[$rows,[{\"text\":\"« Блокировка\",\"callback_data\":\"block\"},{\"text\":\"« Меню\",\"callback_data\":\"menu\"}]]}"
+}👥 Группы устройств
+
+Нажмите на группу, чтобы отключить или вернуть интернет всем её устройствам.
+🟢 работает   🔴 отключена   ⏰ расписание   📉 лимит" "{\"inline_keyboard\":[$rows,[{\"text\":\"‹ Блокировка\",\"callback_data\":\"block\"},{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
 cb_gtoggle() {  # cb_gtoggle НОМЕР_ГРУППЫ
@@ -47,30 +52,30 @@ cb_gtoggle() {  # cb_gtoggle НОМЕР_ГРУППЫ
 	*'"manual":true'*) r=$(NF_BY=бот "$BLOCK" gunblock "$nm" 2>/dev/null); msg="✅ Группа «$nm»: интернет возвращён" ;;
 	*) r=$(NF_BY=бот "$BLOCK" gblock "$nm" 2>/dev/null); msg="🔴 Группа «$nm»: интернет отключён" ;;
 	esac
-	case "$r" in *'"ok":true'*) cmd_groups "$msg" ;; *) cmd_groups "Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
+	case "$r" in *'"ok":true'*) cmd_groups "$msg" ;; *) cmd_groups "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
 
 cb_toggle() {  # cb_toggle MAC без двоеточий
 	mac=$(printf '%s' "$1" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1:\2:\3:\4:\5:\6/')
-	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { cmd_block "Неверный адрес устройства."; return; }
+	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { cmd_block "⚠️ Неверный адрес устройства."; return; }
 	obj=$("$BLOCK" list 2>/dev/null | sed 's/},{"mac"/}\n{"mac"/g' | grep "\"mac\":\"$mac\"" | head -n 1)
 	nm=$(printf '%s' "$obj" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p'); [ -n "$nm" ] || nm=$(printf '%s' "$obj" | sed -n 's/.*"ip":"\([^"]*\)".*/\1/p'); [ -n "$nm" ] || nm=$mac
 	case "$obj" in
 	*'"active":true'*) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); msg="✅ $nm: интернет возвращён" ;;
 	*) r=$(NF_BY=бот "$BLOCK" block "$mac" "$nm" 2>/dev/null); msg="🔴 $nm: интернет отключён" ;;
 	esac
-	case "$r" in *'"ok":true'*) cmd_block "$msg" ;; *) cmd_block "Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
+	case "$r" in *'"ok":true'*) cmd_block "$msg" ;; *) cmd_block "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
 
 # кнопки под сообщением о новом устройстве
 cb_newdev() {  # cb_newdev ok|bk|ub MAC_без_двоеточий
 	mac=$(printf '%s' "$2" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1:\2:\3:\4:\5:\6/')
-	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { reply "Неверный адрес устройства."; return; }
+	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { reply "⚠️ Неверный адрес устройства."; return; }
 	kbu="{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть интернет\",\"callback_data\":\"ub:$2\"}]]}"
 	case "$1" in
 	ok) reply "👍 Устройство $mac отмечено как своё." "" ;;
-	bk) r=$(NF_BY=бот "$BLOCK" block "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "🔴 Устройству $mac отключён интернет." "$kbu" ;; *) reply "Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" "" ;; esac ;;
-	ub) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "✅ Устройству $mac интернет возвращён." "" ;; *) reply "Не получилось вернуть интернет." "" ;; esac ;;
+	bk) r=$(NF_BY=бот "$BLOCK" block "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "🔴 Устройству $mac отключён интернет." "$kbu" ;; *) reply "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" "" ;; esac ;;
+	ub) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "✅ Устройству $mac интернет возвращён." "" ;; *) reply "⚠️ Не получилось вернуть интернет." "" ;; esac ;;
 	esac
 }
 
@@ -81,23 +86,25 @@ cmd_wake() {  # cmd_wake [СООБЩЕНИЕ]
 		/"mac":"/ {
 			if ($0 ~ /"online":true/) next
 			m = g("mac"); nm = g("name"); ip = g("ip"); if (nm == "") nm = ip; if (nm == "") nm = m
-			gsub(/:/, "", m); printf "[{\"text\":\"⏻ %s\",\"callback_data\":\"wk:%s\"}]\n", nm, m
+			gsub(/:/, "", m); printf "[{\"text\":\"💡 %s\",\"callback_data\":\"wk:%s\"}]\n", nm, m
 		}' | head -n 12 | paste -sd, -)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
-}Сейчас все известные устройства в сети, включать нечего." '{"inline_keyboard":[[{"text":"« Меню","callback_data":"menu"}]]}'; return; fi
+}✅ Сейчас все известные устройства в сети, включать нечего." '{"inline_keyboard":[[{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
 	reply "${1:+$1
 
-}⏻ Нажмите на устройство, чтобы включить его по сети (Wake-on-LAN). Функция должна быть включена в самом устройстве: в BIOS и в настройках сетевой карты." "{\"inline_keyboard\":[$rows,[{\"text\":\"« Меню\",\"callback_data\":\"menu\"}]]}"
+}💡 Пробуждение · Wake-on-LAN
+
+Выберите устройство. Для включения по сети активируйте Wake-on-LAN в BIOS и настройках сетевой карты." "{\"inline_keyboard\":[$rows,[{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
 cb_wake() {  # cb_wake MAC без двоеточий
 	mac=$(printf '%s' "$1" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1:\2:\3:\4:\5:\6/')
-	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { cmd_wake "Неверный адрес устройства."; return; }
+	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { cmd_wake "⚠️ Неверный адрес устройства."; return; }
 	r=$("$WOL" send "$mac" 2>/dev/null)
 	case "$r" in
 	*'"ok":true'*) cmd_wake "✅ Сигнал на включение отправлен ($mac). Компьютеру нужно 10–30 секунд." ;;
-	*) cmd_wake "Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;;
+	*) cmd_wake "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;;
 	esac
 }
 
@@ -106,7 +113,8 @@ cmd_blocklog() {
 		[ "$ev" = on ] && ev="🔴 отключён" || ev="🟢 возвращён"
 		printf '• %s %s: %s (%s)\n' "$(date -d "@$ts" '+%d.%m %H:%M' 2>/dev/null)" "$nm" "$ev" "$why"
 	done)
-	reply "📜 Журнал блокировок:
-${out:-Записей пока нет.}" '{"inline_keyboard":[[{"text":"« Блокировка","callback_data":"block"},{"text":"« Меню","callback_data":"menu"}]]}'
+	reply "📜 Журнал блокировок
+
+${out:-Записей пока нет.}" '{"inline_keyboard":[[{"text":"‹ Блокировка","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'
 }
 

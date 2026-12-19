@@ -227,7 +227,7 @@ do_devices || fail "full ledger processing"
 grep -Fxq '192.168.1.110|203.0.113.10|Direct|635000000|0' "$DIR/apps.ip.day" || fail "large download lost"
 cp "$DIR/apps.ip.day" "$TMP/ranked"
 cp "$DIR/ct.state" "$TMP/previous"
-sort() { if [ "$1" = -nr ]; then return 2; fi; command sort "$@"; }
+sort() { if [ "$1" = -r ]; then return 2; fi; command sort "$@"; }
 if do_devices; then fail "sort failure ignored"; fi
 unset -f sort
 cmp "$TMP/ranked" "$DIR/apps.ip.day" && cmp "$TMP/previous" "$DIR/ct.state" || fail "sort error replaced counters"
@@ -329,6 +329,106 @@ echo "203.0.113.99|RustDesk|$((now+60))|rustdesk.com|192.168.1.122" > "$DIR/dns-
 late_sample 2 98 104
 grep -Fxq '192.168.1.122|RustDesk|Direct|98|2' "$DIR/apps.day" || fail "Observer correction with idle counters"
 ok "Late DNS transfers only once, preserving route, byte totals and original snapshot"
+
+# Repeated compaction must conserve both directions and Steer subsets per client, route and class.
+compact="$TMP/compact"
+mkdir -p "$compact"
+awk 'BEGIN {
+  split("Direct VPN Unknown",r," ")
+  for(i=1;i<=1100;i++) printf "192.168.1.%d|%s%d|%s|%d|%d|%d|%d\n",10+i%19,(i%2?"App":"Прочее · dom"),i,r[i%3+1],i*8,i,i%2,i
+  print "192.168.1.214|Ассистент|Direct|1|0"
+  print "192.168.1.214|TVIP · Телевидение|VPN|1|1"
+  print "192.168.1.214|Microsoft|Direct|6945000000|0"
+  print "192.168.1.214|YouTube|Direct|2852000000|0"
+}' > "$compact/input"
+sums_by_group() {
+  awk -F"|" '{k=$1 "|" $3 "|" ($2 ~ /^Прочее( ·|$)/ ? "other" : "known")
+    d[k]+=$4;u[k]+=$5;s[k]+=$6;m[k]+=$7
+    if(seen[$1,$2,$3]++) dup=1
+  } END{ for(k in d) printf "%s|%.0f|%.0f|%.0f|%.0f\n",k,d[k],u[k],s[k],m[k]; if(dup) print "duplicate" }' "$1" | LC_ALL=C sort
+}
+sums_by_group "$compact/input" > "$compact/baseline"
+for pass in 1 2 3; do
+  awk -F"|" '{printf "%d%020.0f %s\n",($2=="Ассистент" || $2=="TVIP · Телевидение"),$4+$5,$0}' "$compact/input" > "$compact/apps.day.tmp"
+  prepare_ledger "$compact/apps.day" 600 || fail "compact $pass"
+  mv "$compact/apps.day.new" "$compact/input"
+  [ "$(wc -l < "$compact/input")" -eq 600 ] || fail "row count"
+  grep -Fq '|Ассистент|' "$compact/input" && grep -Fq '|TVIP · Телевидение|' "$compact/input" || fail "lost pinned rows"
+  sed -n '3p' "$compact/input" | grep -q 'Microsoft' || fail "large totals"
+  sums_by_group "$compact/input" > "$compact/actual"
+  cmp "$compact/baseline" "$compact/actual" || fail "compact totals pass $pass"
+done
+ok "1104 records, three compactions, all client/route/recognition totals and Steer counters preserved"
+
+# A changing relay shared by two PCs, with only one control connection. No dependence on row order.
+DIR="$TMP/paired"
+mkdir -p "$DIR"
+RULES=luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list
+DEVICE_MAP="$DIR/device.ipmac.map"
+echo 192.168.1.1 > "$DIR/router.ips"
+for pass in 1 2; do
+  now=$((NOW+15*pass)); dtm=15
+  awk -v n="$pass" '
+  function row(src,dest,port,amount) {
+    printf "ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.%s dst=%s sport=42424 dport=%s packets=1 bytes=%d src=%s dst=192.168.1.%s sport=%s dport=42424 packets=1 bytes=%d mark=0\n",src,dest,port,n*amount,dest,src,port,n*amount*2
+  }
+  BEGIN {
+    row(105,"203.0.113.91",54425,10)
+    row(214,"203.0.113.91",54425,20)
+    row(110,"203.0.113.91",54426,30)
+    row(214,"212.119.211.35",54417,40)
+    row(105,"203.0.113.93",54425,50)
+  }' > "$CT"
+  do_devices || fail "paired pass $pass"
+done
+grep -Fxq '192.168.1.105|Ассистент|Direct|20|10' "$DIR/apps.day" || fail "controller"
+grep -Fxq '192.168.1.214|Ассистент|Direct|120|60' "$DIR/apps.day" || fail "host"
+grep -Fxq '192.168.1.110|Прочее · Нет DNS-имени|Direct|60|30' "$DIR/apps.day" || fail "unrelated port"
+grep -Fxq '192.168.1.105|Прочее · Нет DNS-имени|Direct|100|50' "$DIR/apps.day" || fail "relay chaining"
+ok "Remote access is scoped to the live relay, without merging devices or propagating guesses"
+
+# Reproduce two asymmetric data channels plus rotating control endpoints.
+DIR="$TMP/paired3"
+mkdir -p "$DIR"
+RULES=luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list
+DEVICE_MAP="$DIR/device.ipmac.map"
+echo 192.168.1.1 > "$DIR/router.ips"
+echo "203.0.113.42|GitHub|$NOW|github.com" > "$DIR/dns.map"
+for pass in 1 2; do
+  now=$((NOW+15*pass)); dtm=15
+  awk -v n="$pass" '
+  function row(src,dest,port,tx,rx) {
+    printf "ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.%s dst=%s sport=42424 dport=%s packets=1 bytes=%d src=%s dst=192.168.1.%s sport=%s dport=42424 packets=1 bytes=%d mark=0\n",src,dest,port,n*tx,dest,src,port,n*rx
+  }
+  BEGIN {
+    row(214,"46.243.182.126",80,10000000,53192)
+    row(105,"46.243.182.126",44444,144921,10000000)
+    row(105,"203.0.113.40",44444,10,1000)
+    row(214,"203.0.113.40",80,1000,10)
+    row(110,"203.0.113.40",80,12,42)
+    row(214,"203.0.113.41",80,2345,3456)
+    row(105,"203.0.113.42",44444,10,1000)
+    row(214,"203.0.113.42",80,1000,10)
+    row(105,"82.202.247.238",54412,15,20)
+    row(214,"185.193.90.41",54423,25,30)
+    row(211,"203.0.113.50",44444,600,800000)
+    row(212,"203.0.113.50",80,780000,900)
+    row(211,"203.0.113.51",44444,600,800000)
+    row(212,"203.0.113.51",80,1000,900)
+    row(211,"203.0.113.52",54411,40,50)
+    row(212,"203.0.113.53",54419,20,10)
+  }' > "$CT"
+  do_devices || fail "split ports pass $pass"
+done
+grep -Fxq '192.168.1.105|Ассистент|Direct|10001020|144946' "$DIR/apps.day" || fail "controller split ports"
+grep -Fxq '192.168.1.214|Ассистент|Direct|53232|10001025' "$DIR/apps.day" || fail "host split ports"
+grep -Fxq '192.168.1.211|Ассистент|Direct|800000|600' "$DIR/apps.day" || fail "controller all addresses rotated"
+grep -Fxq '192.168.1.212|Ассистент|Direct|900|780000' "$DIR/apps.day" || fail "host all addresses rotated"
+grep -Fxq '192.168.1.110|Прочее · Нет DNS-имени|Direct|42|12' "$DIR/apps.day" || fail "unrelated HTTP client"
+grep -Fxq '192.168.1.214|Прочее · Нет DNS-имени|Direct|3456|2345' "$DIR/apps.day" || fail "unpaired HTTP request"
+grep -Fxq '192.168.1.214|GitHub|Direct|10|1000' "$DIR/apps.day" || fail "named HTTP service"
+awk 'FILENAME==ARGV[1]{s[$1]+=$2+$3;next}{split($0,a,"|");s[a[1]]-=a[4]+a[5]} END{for(i in s)if(s[i])exit 1}' "$DIR/dev.day" "$DIR/apps.day" || fail "device/app totals"
+ok "Split-port relay and changing IPs, DNS priority, unrelated HTTP and per-device totals"
 
 sh -n "$COLLECTOR"
 

@@ -74,6 +74,7 @@ Wink|wink.ru|
 Смотрим|smotrim.ru|
 4PDA|4pda.to|
 TVIP|tvip.media|
+TVIP · Телевидение|tvip-media.net||185.250.3.2/tcp/80 185.250.3.3/tcp/80
 Сбер|sber.ru sberbank.ru|
 Альфа-Банк|alfabank.ru|
 ВТБ|vtb.ru|
@@ -91,7 +92,7 @@ Battle.net|battle.net blizzard.com|
 GitHub|github.com githubusercontent.com githubassets.com github.io|
 Wildberries|wildberries.ru wb.ru wbstatic.net wbbasket.ru geobasket.ru wb-basket.ru wbcontent.net wbstatic.ru paywb.com|
 Wibes|wibes.ru wibes.com|
-Ассистент|xn--80akicokc0aablc.xn--p1ai||46.243.182.113/tcp/80 193.232.113.242/tcp/54417
+Ассистент|xn--80akicokc0aablc.xn--p1ai||46.243.182.113/tcp/80 193.232.113.242/tcp/54417 193.232.113.242/tcp/54411 193.232.113.220/tcp/54415 212.119.211.35/tcp/54417 37.48.253.193/tcp/54411 185.193.90.41/tcp/54423 82.202.247.238/tcp/54412 46.243.182.126/tcp/80 46.243.182.126/tcp/44444
 AnyDesk|anydesk.com|
 RustDesk|rustdesk.com|
 TeamViewer|teamviewer.com|

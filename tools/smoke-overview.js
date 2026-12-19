@@ -291,11 +291,31 @@ window.__mod = mod; mod.__init__();
 		await p.click('.nf-viewmenu > summary'); await p.click('.nf-editbtn');
 		await p.waitForTimeout(300);
 		if (await shown() !== 0) bad(vn + ': после «Готово» значки остались');
-		const folds = await p.evaluate(() => Array.from(document.querySelectorAll('.nf-fold')).map(e => ({ t: (e.querySelector('h3') || {}).textContent, open: e.classList.contains('nf-open'), bodyHidden: Array.from(e.children).filter(c => !c.classList.contains('cbi-title') && !c.classList.contains('nf-rs')).every(c => getComputedStyle(c).display === 'none') })));
-		if (folds.length < 3) bad(vn + ': свёрнутых карточек ' + folds.length + ', ждали 3');
-		for (const f of folds) if (f.open || !f.bodyHidden) bad(vn + ': карточка «' + f.t + '» не свёрнута по умолчанию');
-		if (folds.length) { await p.click('.nf-fold > .cbi-title >> nth=0'); await p.waitForTimeout(200);
-			if (!(await p.evaluate(() => document.querySelector('.nf-fold').classList.contains('nf-open')))) bad(vn + ': свёрнутая карточка не раскрылась по нажатию'); }
+		// Wi-Fi opens by default so clients are visible; the other cards stay folded.
+		const folds = await p.evaluate(() => Array.from(document.querySelectorAll('.nf-fold')).map(e => ({
+			t: (e.querySelector('h3') || {}).textContent,
+			wifi: e.classList.contains('nf-wifi'),
+			open: e.classList.contains('nf-open'),
+			bodyHidden: Array.from(e.children).filter(c => !c.classList.contains('cbi-title') && !c.classList.contains('nf-rs')).every(c => getComputedStyle(c).display === 'none')
+		})));
+		if (folds.filter(f => f.wifi).length !== 1 || folds.length < 3)
+			bad(vn + ': ожидали карточку Wi-Fi и не менее двух других сворачиваемых карточек');
+		for (const f of folds) {
+			if (f.open !== f.wifi || f.bodyHidden === f.wifi)
+				bad(vn + ': неверное состояние карточки «' + f.t + '» по умолчанию');
+		}
+		const foldWifi = p.locator('#view .nf-wifi.nf-fold');
+		const foldWifiHeader = foldWifi.locator(':scope > .cbi-title');
+		const foldWifiBody = foldWifi.locator(':scope > .nf-wifi-b');
+		await foldWifiHeader.click();
+		if (await foldWifiHeader.getAttribute('aria-expanded') !== 'false' || await foldWifiBody.isVisible())
+			bad(vn + ': карточка Wi-Fi не свернулась по нажатию');
+		const otherFold = p.locator('#view .nf-fold:not(.nf-wifi)').first();
+		const otherHead = otherFold.locator(':scope > .cbi-title');
+		await otherHead.click();
+		if (await otherHead.getAttribute('aria-expanded') !== 'true')
+			bad(vn + ': свёрнутая карточка не раскрылась по нажатию');
+		await otherHead.click();
 		await p.screenshot({ path: path.join(OUT, 'overview-' + vn + '.png'), fullPage: true });
 		// A historic VPN row must not make today's indicator green when today's
 		// only accounting is Unknown (or absent).
@@ -304,6 +324,12 @@ window.__mod = mod; mod.__init__();
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
 		await p.waitForTimeout(3000);
+		if (await foldWifiHeader.getAttribute('aria-expanded') !== 'false' || await foldWifiBody.isVisible())
+			bad(vn + ': карточка Wi-Fi не запомнила закрытое состояние после перезагрузки');
+		await foldWifiHeader.focus();
+		await foldWifiHeader.press('Enter');
+		if (await foldWifiHeader.getAttribute('aria-expanded') !== 'true' || !(await foldWifiBody.isVisible()))
+			bad(vn + ': карточка Wi-Fi не раскрылась с клавиатуры');
 		const unsupported = p.locator('.nf-apps .nf-app-health-item').filter({ hasText: 'DNS 观察器' });
 		const unsupportedText = await unsupported.innerText().catch(() => '');
 		const steerText = await p.locator('.nf-steer-summary').first().innerText().catch(() => '');

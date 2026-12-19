@@ -71,6 +71,8 @@ BEGIN {
   check("yt-video-upload.l.google.com", "YouTube")
   check("video.rutube.ru", "RuTube")
   check("cdn.rtbcdn.ru", "")
+  check("tv.tvip-media.net", "TVIP · Телевидение")
+  check("tv.tvip-media.net.example", "")
   check("xn--80akicokc0aablc.xn--p1ai", "Ассистент")
   check("relay.net.anydesk.com", "AnyDesk")
   check("rs.rustdesk.com", "RustDesk")

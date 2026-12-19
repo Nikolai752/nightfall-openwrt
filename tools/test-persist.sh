@@ -22,7 +22,7 @@ echo '20261116|192.168.1.2|video|Direct|700|800' > "$T/usb/nightfall/apps.hist"
 # Extract the production persistence functions; tests exercise the real collector logic.
 awk '
   /^PFILES=/ { print; next }
-  /^(persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
+  /^(compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
   inside { print }
   inside && /^}/ { inside=0 }
 ' "$COLLECTOR" > "$T/functions.sh"

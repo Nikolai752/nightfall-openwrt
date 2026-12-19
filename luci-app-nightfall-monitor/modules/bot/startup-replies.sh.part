@@ -11,6 +11,7 @@ TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
 NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
 TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 [ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
+HISTORY=${NF_HISTORY:-$(dirname "$0")/nightfall-history}
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
@@ -35,13 +36,15 @@ FROM=""; ADM=0
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
 
 # кнопки под сообщением (inline-клавиатура); ответ без явного второго параметра получает главное меню
-KB_MAIN='{"inline_keyboard":[[{"text":"📊 Статус","callback_data":"status"},{"text":"🖥 Клиенты","callback_data":"clients"}],[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"⚡ Скорость","callback_data":"speed"},{"text":"🚫 Блокировка","callback_data":"block"}],[{"text":"📶 Гостевой Wi-Fi","callback_data":"gs"},{"text":"⏻ Включить устройство","callback_data":"wk"}],[{"text":"💾 Резервная копия","callback_data":"bk"},{"text":"🔁 Службы","callback_data":"svc"}],[{"text":"🔄 Перезагрузка","callback_data":"rb"},{"text":"🧹 Очистить чат","callback_data":"cl"}],[{"text":"⬆️ Обновления","callback_data":"up"}]]}'
-KB_UPD='{"inline_keyboard":[[{"text":"⬇️ Установить","callback_data":"up:go"}],[{"text":"Позже","callback_data":"menu"},{"text":"Пропустить версию","callback_data":"up:skip"}]]}'
-KB_SPEED='{"inline_keyboard":[[{"text":"▶️ Замерить сейчас","callback_data":"sp:run"}],[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_BACK='{"inline_keyboard":[[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_SVC='{"inline_keyboard":[[{"text":"📡 Wi-Fi","callback_data":"rs:wifi"},{"text":"🌐 DHCP и DNS","callback_data":"rs:dns"}],[{"text":"🛡 Брандмауэр","callback_data":"rs:fw"},{"text":"🔌 Сеть","callback_data":"rs:net"}],[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_REBOOT='{"inline_keyboard":[[{"text":"✅ Да, перезагрузить","callback_data":"rb:yes"},{"text":"Отмена","callback_data":"menu"}]]}'
-KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить настройки","callback_data":"bk:apply:ID"}],[{"text":"Отмена","callback_data":"bk:cancel:ID"}]]}'
+KB_MAIN='{"inline_keyboard":[[{"text":"📊 Статус","callback_data":"status"},{"text":"🖥 Клиенты","callback_data":"clients"}],[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"⚡ Скорость","callback_data":"speed"},{"text":"🚫 Блокировка","callback_data":"block"}],[{"text":"📶 Гостевой Wi-Fi","callback_data":"gs"},{"text":"💡 Пробуждение","callback_data":"wk"}],[{"text":"💾 Копия настроек","callback_data":"bk"},{"text":"🔁 Службы","callback_data":"svc"}],[{"text":"🔄 Перезагрузка","callback_data":"rb"},{"text":"🧹 Очистить чат","callback_data":"cl"}],[{"text":"📋 Отчёт","callback_data":"report"},{"text":"📦 Обновления","callback_data":"up"}]]}'
+KB_STATS='{"inline_keyboard":[[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"🖥 Клиенты","callback_data":"clients"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_UPD='{"inline_keyboard":[[{"text":"⬇️ Установить","callback_data":"up:go"}],[{"text":"🕓 Позже","callback_data":"menu"},{"text":"⏭ Пропустить","callback_data":"up:skip"}]]}'
+KB_SPEED='{"inline_keyboard":[[{"text":"▶️ Замерить сейчас","callback_data":"sp:run"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_STATUS='{"inline_keyboard":[[{"text":"🔄 Обновить","callback_data":"status"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_BACK='{"inline_keyboard":[[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_SVC='{"inline_keyboard":[[{"text":"📡 Wi-Fi","callback_data":"rs:wifi"},{"text":"🌐 DHCP и DNS","callback_data":"rs:dns"}],[{"text":"🛡 Брандмауэр","callback_data":"rs:fw"},{"text":"🔌 Сеть","callback_data":"rs:net"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_REBOOT='{"inline_keyboard":[[{"text":"✅ Да, перезагрузить","callback_data":"rb:yes"},{"text":"↩️ Отмена","callback_data":"menu"}]]}'
+KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить настройки","callback_data":"bk:apply:ID"}],[{"text":"↩️ Отмена","callback_data":"bk:cancel:ID"}]]}'
 MID=""   # id сообщения с нажатой кнопкой: если он есть, ответ правит это сообщение, а не шлёт новое
 UMID=""  # id сообщения-команды, которую написал человек (его удаляем, чтобы в чате оставался только ответ)
 LASTID="" # id последнего отправленного ботом сообщения
@@ -67,14 +70,19 @@ purge() {
 }
 
 # ---- форматирование ----
-BYTES='function fb(b,   x) { x = "Б"; if (b >= 1024) { b /= 1024; x = "КБ" } if (b >= 1024) { b /= 1024; x = "МБ" } if (b >= 1024) { b /= 1024; x = "ГБ" } return (x == "Б" ? sprintf("%d %s", b, x) : sprintf("%.1f %s", b, x)) }'
+BYTES='function fill(f, color,  i,n,s) { n=int(f*10+0.5); s=""; for(i=0;i<10;i++) s=s (i<n?color:"⬜"); return s }
+function fb(b,   x) { x = "Б"; if (b >= 1024) { b /= 1024; x = "КБ" } if (b >= 1024) { b /= 1024; x = "МБ" } if (b >= 1024) { b /= 1024; x = "ГБ" } if (b >= 1024) { b /= 1024; x = "ТБ" } x = (x == "Б" || x == "КБ" ? sprintf("%.0f %s", b, x) : sprintf("%.2f %s", b, x)); sub(/[.]/,",",x); return x }'
 dur() { awk -v s="$1" 'BEGIN { d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60); if (d) printf "%d д %d ч", d, h; else if (h) printf "%d ч %d мин", h, m; else printf "%d мин", m }'; }
 
 names() {   # печатает «ip имя» из аренд DHCP (для подписей)
 	[ -r "$LEASES" ] && awk '{ print $3, ($4 == "*" ? "" : $4) }' "$LEASES"
 }
 
-# полоска из 10 делений и цветная точка по процентам (зелёная до 70, жёлтая до 90, дальше красная)
-bar() { awk -v p="$1" 'BEGIN { n = int(p / 10 + 0.5); if (n > 10) n = 10; if (n < 0) n = 0; s = ""; for (i = 0; i < 10; i++) s = s (i < n ? "▰" : "▱"); printf "%s", s }'; }
+# Ten equal-width emoji cells. Values and labels remain readable without colour.
+bar() { awk -v p="$1" 'BEGIN {
+	if (p !~ /^[0-9]+([.][0-9]+)?$/) {printf "нет данных"; exit}
+	n=int(p/10+0.5); tone=(p+0>=90 ? "🟥" : p+0>=70 ? "🟨" : "🟩")
+	for (i=0;i<10;i++) printf "%s", (i<n ? tone : "⬜")
+	printf "  %.0f%%",p
+}'; }
 dot() { awk -v p="$1" -v a="${2:-70}" -v b="${3:-90}" 'BEGIN { printf "%s", (p + 0 < a ? "🟢" : (p + 0 < b ? "🟡" : "🔴")) }'; }
-

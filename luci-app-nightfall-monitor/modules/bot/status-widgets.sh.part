@@ -1,12 +1,12 @@
 status_build() {   # собирает текст «Статуса» в $STXT (простой текст: так же выглядит подпись виджета и ответ на старых клиентах)
 	up=$(awk '{ print int($1) }' "$PROC/uptime" 2>/dev/null)
 	ld=$(awk '{ print $1 " " $2 " " $3 }' "$PROC/loadavg" 2>/dev/null)
-	mp=$(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { if (t) printf "%d", 100 * (t - a) / t; else printf 0 }' "$PROC/meminfo" 2>/dev/null)
+	mp=$(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { if (t && a!="" && a<=t) printf "%d", 100 * (t - a) / t; else exit }' "$PROC/meminfo" 2>/dev/null)
 	mtot=$(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' "$PROC/meminfo" 2>/dev/null)
 	last=$(tail -n 1 "$DIR/hist.fine" 2>/dev/null)
 	set -- $last
 	temp=${4:-}; netms=${8:-}
-	cpu=${2:-0}; case "$cpu" in ''|*[!0-9.]*) cpu=0 ;; esac
+	cpu=${2:-}; case "$cpu" in ''|*[!0-9.]*) cpu="" ;; esac
 	ni="🔴"; net="НЕТ СВЯЗИ"
 	if [ -n "$netms" ]; then   # пинг в истории дробный (12.3), поэтому сравниваем через awk
 		net=$(awk -v n="$netms" 'BEGIN { if (n + 0 >= 0 && n ~ /^[0-9.]+$/) printf "есть, %.0f мс", n; else print "НЕТ СВЯЗИ" }')
@@ -17,20 +17,29 @@ status_build() {   # собирает текст «Статуса» в $STXT (п
 	if [ "$tp" = "-1" ]; then ti="⚪"; t="н/д"; else ti=$(dot "$tp" 70 85); t="$tp °C"; fi
 	fp=/; [ -d /overlay ] && fp=/overlay
 	rinfo=$($DF -kP "$fp" 2>/dev/null | awk 'function sz(k) { if (k >= 1048576) return sprintf("%.1f ГБ", k / 1048576); return sprintf("%.1f МБ", k / 1024) }
-		NR == 2 && $2 > 0 { printf "%d|%s из %s", 100 * $3 / $2, sz($3), sz($2) }')
+		NR == 2 { for(i=5;i<=NF;i++) if($i ~ /^[0-9]+%$/ && $(i-3)+0>0 && $(i-2) ~ /^[0-9]+$/) {
+			printf "%d|%s из %s", 100 * $(i-2) / $(i-3), sz($(i-2)), sz($(i-3)); break
+		} }')
 	rp=${rinfo%%|*}; rtxt=${rinfo#*|}
-	case "$rp" in ''|*[!0-9]*) rp=0; rtxt="нет данных" ;; esac
-	rate=$(awk -v rx="${5:-0}" -v tx="${6:-0}" 'BEGIN { printf "↓ %.1f · ↑ %.1f Мбит/с", rx * 8 / 1e6, tx * 8 / 1e6 }')
-	STXT="📊 $HOST · работает $(dur "${up:-0}")
+	case "$rp" in ''|*[!0-9]*) rp=""; rtxt="" ;; esac
+	rate="скорость недоступна"
+	case "${5:-},${6:-}" in *[!0-9.,]*|,*|*,) ;; *) rate=$(awk -v rx="${5:-0}" -v tx="${6:-0}" 'BEGIN { printf "↓ %.1f · ↑ %.1f Мбит/с", rx * 8 / 1e6, tx * 8 / 1e6 }') ;; esac
+	STXT="📊 $HOST · $(date +%H:%M)
+🕒 Без перезагрузки $(dur "${up:-0}")
 
 $ni Интернет: $net
-⚡ Сейчас: $rate
+⚡ $rate
+$(overview_total)
 
-$(dot "$cpu") Процессор  $(bar "$cpu")  ${cpu}%
-$(dot "$mp") Память  $(bar "$mp")  ${mp}% · ${mtot:-?} МБ
-$(dot "$rp") ПЗУ  $(bar "$rp")  ${rp}% · $rtxt
+🧠 Процессор
+$(bar "$cpu")
+💾 Память${mtot:+ · $mtot МБ}
+$(bar "$mp")
+🗄 Хранилище${rtxt:+ · $rtxt}
+$(bar "$rp")
+
 $ti Температура: $t
-⚙️ Нагрузка: $ld"
+⚙️ Нагрузка · ${ld:-н/д}"
 }
 
 # те же данные числами, для виджета: {"h":имя,"c":процессор %,"m":память %,"r":ПЗУ %,"t":°C или -1,"p":пинг мс или -1,"d":↓ Мбит/с,"u":↑ Мбит/с,"w":секунд работы}
@@ -40,7 +49,9 @@ status_json() {
 	fp=/; [ -d /overlay ] && fp=/overlay
 	{ cat "$PROC/meminfo" 2>/dev/null; echo "@@"; $DF -kP "$fp" 2>/dev/null | sed 's/^/D /'; } | awk -v h="$hn" -v cpu="${2:-0}" -v t="${4:-}" -v p="${8:-}" -v rx="${5:-0}" -v tx="${6:-0}" -v w="$(awk '{ print int($1) }' "$PROC/uptime" 2>/dev/null)" '
 		/^MemTotal:/ { mt = $2 } /^MemAvailable:/ { ma = $2 }
-		/^D / && !/Filesystem/ && $3 > 0 { rt = $3; ru = $4 }
+		/^D / { for(i=6;i<=NF;i++) if($i ~ /^[0-9]+%$/ && $(i-3)+0>0 && $(i-2) ~ /^[0-9]+$/) {
+				rt = $(i-3)+0; ru = $(i-2)+0; break
+			} }
 		END {
 			if (cpu !~ /^[0-9.]+$/) cpu = 0
 			m = mt ? 100 * (mt - ma) / mt : 0; r = rt ? 100 * ru / rt : 0
@@ -66,7 +77,7 @@ send_widget() {
 cmd_status() {
 	status_build
 	if widgets_on && send_widget "$WDIR/status.html" "$STXT" "$(status_json)" "$KB_BACK"; then return; fi
-	reply "$STXT"
+	reply "$STXT" "$KB_STATUS"
 }
 
 cmd_widget() {   # /widget: почему виджет приходит или не приходит
@@ -84,10 +95,11 @@ cmd_widget() {   # /widget: почему виджет приходит или н
 	*) h="Если ошибок нет, а виджета нет, обновите Telegram: интерактивные сообщения (Bot API 10.4) есть не во всех версиях." ;;
 	esac
 	reply "🧩 Живые виджеты
-Настройка: $w
-Чат: $c
-Шаблон: $f
-Отправка: $e
+
+🎛 Настройка: $w
+💬 Чат: $c
+📄 Шаблон: $f
+📡 Отправка: $e
+
 $h"
 }
-

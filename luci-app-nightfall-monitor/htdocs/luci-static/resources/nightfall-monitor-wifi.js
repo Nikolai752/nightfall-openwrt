@@ -263,7 +263,8 @@ return baseclass.extend({
 		function wifiDialog(mac, label, c) {
 			const body = E('div', { class: 'nfm nfm-wd' }, E('div', { class: 'nfm-empty' }, _('Загружаю историю сигнала…')));
 			ui.showModal(label, [ body, E('div', { class: 'button-row' }, [ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ]) ]);
-			callHistory([ 'wifi', mac.toLowerCase() ]).then(r => {
+			if (c.proxy) body.before(E('div', { class: 'nfm-hint' }, c.ip + ' · ' + mac + ' · ' + _('Сигнал ретранслятора') + ' ' + c.upstream));
+			callHistory([ 'wifi', (c.upstream || mac).toLowerCase() ]).then(r => {
 				if (!r) { body.replaceChildren(E('div', { class: 'nfm-hint' }, MISSING)); return; }
 				const rows = (r.rows || []).filter(x => +x[0] > 0).sort((a, b) => a[0] - b[0]);
 				if (rows.length < 2) {
@@ -307,8 +308,8 @@ return baseclass.extend({
 					const deviceName = c.displayName || (!c.proxyStation ? h.name : '') || (!c.proxyStation ? (h.ipaddrs || [])[0] : '') || (!c.proxyStation ? c.ip : '') || mac;
 					const lvl = c.proxy ? 0 : c.signal >= -55 ? 4 : c.signal >= -65 ? 3 : c.signal >= -75 ? 2 : 1;
 					const link = x => x && x.rate ? nf0.format(x.rate / 1000) + '\u00a0' + _('Мбит/с') : '–';
-					return E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), click: () => { if (!c.proxy) wifiDialog(mac, deviceName, c); } }, [
-						E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ deviceName, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, mac) : '' ])),
+					return E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), role: 'button', tabindex: '0', click: () => wifiDialog(mac, deviceName, c), keydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); wifiDialog(mac, deviceName, c); } } }, [
+						E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ deviceName, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, c.proxy ? c.ip + ' · ' + mac : mac) : '' ])),
 						E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
 						E('td', { 'data-l': _('Сигнал') }, E('span', { class: 'nfm-client-value nfm-client-signal-value' }, c.proxy ? '—' : [ E('span', { class: 'nfm-sig' + (lvl <= 2 ? ' weak' : '') }, [ 1, 2, 3, 4 ].map(n => E('i', { class: n <= lvl ? 'on' : '' }))), c.signal + _(' дБм') ])),
 						E('td', { class: 'r', 'data-l': _('↓ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.tx))), E('td', { class: 'r', 'data-l': _('↑ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.rx))),

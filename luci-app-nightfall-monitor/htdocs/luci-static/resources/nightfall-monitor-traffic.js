@@ -41,7 +41,7 @@ const APP_TRAFFIC_CATEGORIES = {
 	'YouTube': 'Видео и развлечения', 'Netflix': 'Видео и развлечения', 'Twitch': 'Видео и развлечения',
 	'Spotify': 'Видео и развлечения', 'RuTube': 'Видео и развлечения', 'VK Видео': 'Видео и развлечения',
 	'IVI': 'Видео и развлечения', 'Okko': 'Видео и развлечения', 'KION': 'Видео и развлечения',
-	'PREMIER': 'Видео и развлечения', 'Start': 'Видео и развлечения', 'Wink': 'Видео и развлечения', 'Смотрим': 'Видео и развлечения', 'TVIP': 'Видео и развлечения',
+	'PREMIER': 'Видео и развлечения', 'Start': 'Видео и развлечения', 'Wink': 'Видео и развлечения', 'Смотрим': 'Видео и развлечения', 'TVIP · Телевидение': 'Видео и развлечения', 'TVIP': 'Видео и развлечения',
 	'Zoom': 'Мессенджеры и звонки', 'Telegram': 'Мессенджеры и звонки', 'WhatsApp': 'Мессенджеры и звонки',
 	'Discord': 'Мессенджеры и звонки', 'MAX': 'Мессенджеры и звонки', 'Skype': 'Мессенджеры и звонки',
 	'ВКонтакте': 'Социальные сети', 'Одноклассники': 'Социальные сети', 'Дзен': 'Социальные сети', 'Reddit': 'Социальные сети',
@@ -294,9 +294,10 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const neighbourByIp = new Map();
 	for (const row of neighbours || []) {
 		const ip = normalizeMonitorIp(row && row[0]), mac = String(row && row[1] || '').toUpperCase();
+		if (/^(FAILED|INCOMPLETE)$/i.test(row && row[2])) continue;
 		if (ip && mac) neighbourByIp.set(ip, { mac, state: String(row[2] || '').toUpperCase() });
 	}
-	const byUpstream = {}, infrastructureNames = {}, bridgeMacs = new Set();
+	const byUpstream = {}, management = {}, infrastructureNames = {}, bridgeMacs = new Set();
 	const hintName = mac => {
 		const h = hints[mac] || hints[String(mac || '').toLowerCase()] || {};
 		const name = String(h.name || '').trim();
@@ -305,19 +306,21 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const endpointName = mac => dhcpNameByMac[mac] || hintName(mac);
 	for (const ip of Object.keys(identities)) {
 		const upstream = neighbourByIp.get(ip), endpoint = identities[ip];
-		if (!upstream || !directMacs.has(upstream.mac) || upstream.mac === endpoint) continue;
+		if (!upstream || !directMacs.has(upstream.mac) || upstream.mac === endpoint || directMacs.has(endpoint)) continue;
 		bridgeMacs.add(upstream.mac);
 		const name = dhcp.ipName[ip] || endpointName(endpoint);
 		if (monitorIsInfrastructureName(name)) {
+			management[upstream.mac] = { ip, managementMac: endpoint };
 			infrastructureNames[upstream.mac] = name.replace(/\.lan$/i, '');
 			continue;
 		}
 		const rows = byUpstream[upstream.mac] || (byUpstream[upstream.mac] = {});
+		if (rows[endpoint] && rows[endpoint].ip.indexOf(':') < 0) continue;
 		rows[endpoint] = { mac: endpoint, ip, upstream: upstream.mac, state: upstream.state };
 	}
 	const enriched = direct.map(row => {
 		const mac = String(row.mac || '').toUpperCase(), bridge = bridgeMacs.has(mac);
-		return Object.assign({}, row, {
+		return Object.assign({}, row, management[mac], {
 			proxyStation: bridge,
 			displayName: infrastructureNames[mac] || (bridge ? '' : endpointName(mac))
 		});

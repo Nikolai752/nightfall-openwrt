@@ -141,6 +141,37 @@ BEGIN {
   mapfinish()
   check_flow("idle-reuse", "203.0.113.90", "192.168.1.191", "YouTube", 0)
   ld(catalog)
+  if (appof("185.193.90.41","192.168.1.214","tcp","54423")!="Ассистент" || chosen!="ip") failed++
+  if (appof("82.202.247.238","192.168.1.105","tcp","54412")!="Ассистент" || chosen!="ip") failed++
+  if (appof("46.243.182.126","192.168.1.214","tcp","80")!="Ассистент" || chosen!="ip") failed++
+  if (appof("46.243.182.126","192.168.1.105","tcp","44444")!="Ассистент" || chosen!="ip") failed++
+  if (appof("46.243.182.126","192.168.1.105","udp","44444")!="Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.127","192.168.1.214","tcp","80")!="Прочее · Нет DNS-имени") failed++
+  if (appof("46.243.182.126","192.168.1.214","tcp","443")!="Прочее · Нет DNS-имени") failed++
+  mapadd("46.243.182.126","Прочее · example.org","192.168.1.214")
+  mapfinish()
+  flowapp["old-http"]="Прочее · example.org";sp3["old-http"]="tcp";sdp["old-http"]="80"
+  check_flow("old-http","46.243.182.126","192.168.1.214","Ассистент",0)
+  mapadd("46.243.182.126","GitHub","192.168.1.214")
+  mapfinish()
+  if (appof("46.243.182.126","192.168.1.214","tcp","80")!="GitHub") failed++
+  if (appof("212.119.211.35","192.168.1.214","tcp","54417")!="Ассистент" || chosen!="ip") failed++
+  if (appof("37.48.253.193","192.168.1.105","tcp","54411")!="Ассистент" || chosen!="ip") failed++
+  if (appof("37.48.253.193","192.168.1.105","tcp","54419")!="Ассистент" || chosen!="relay") failed++
+  if (appof("37.48.253.193","192.168.1.105","udp","54419")!="Прочее · Нет DNS-имени") failed++
+  if (appof("37.48.253.193","192.168.1.105","tcp","443")!="Прочее · Нет DNS-имени") failed++
+  sp3["relay"]="tcp"; sdp["relay"]="54419"
+  check_flow("relay","37.48.253.193","192.168.1.105","Ассистент",1)
+  mapadd("37.48.253.193","GitHub","192.168.1.105")
+  mapfinish()
+  check_flow("relay","37.48.253.193","192.168.1.105","GitHub",0)
+  if (appof("193.232.113.220", "192.168.1.214", "tcp", "54415") != "Ассистент") failed++
+  if (appof("193.232.113.221", "192.168.1.214", "tcp", "54413") != "Ассистент") failed++
+  if (appof("193.232.113.221", "192.168.1.214", "udp", "54413") != "Прочее · Нет DNS-имени") failed++
+  if (appof("203.0.113.221", "192.168.1.214", "tcp", "54413") != "Прочее · Нет DNS-имени") failed++
+  mapadd("193.232.113.221", "GitHub", "192.168.1.214")
+  mapfinish()
+  if (appof("193.232.113.221", "192.168.1.214", "tcp", "54413") != "GitHub") failed++
   if (appof("46.243.182.113", "192.168.1.214", "tcp", "80") != "Ассистент" || chosen != "ip") failed++
   if (appof("193.232.113.242", "192.168.1.214", "tcp", "54417") != "Ассистент") failed++
   if (appof("46.243.182.113", "192.168.1.214", "udp", "80") != "Прочее · Нет DNS-имени") failed++
@@ -158,4 +189,3 @@ echo 'TestApp||2001:db8:1:' > "$TMP/prefix"
 echo 'Local|||2001:db8:20::1/udp/123 203.0.113.241/udp/0' >> "$TMP/prefix"
 awk -v catalog="$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" -v prefixfile="$TMP/prefix" -f "$TMP/functions.awk"
 echo "DNS Observer endpoint-scoped accounting tests: all passed."
-

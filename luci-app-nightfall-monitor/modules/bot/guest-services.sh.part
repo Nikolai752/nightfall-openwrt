@@ -25,9 +25,10 @@ $l
 EOF
 	reply "${1:+$1
 
-}📶 Гостевой Wi-Fi
+}📶 Гостевой Wi-Fi · $n
+
 $txt
-Включённая сеть выключится сама по таймеру." "{\"inline_keyboard\":[${rows}[{\"text\":\"⬅️ Меню\",\"callback_data\":\"menu\"}]]}"
+⏱ Выберите срок работы гостевой сети." "{\"inline_keyboard\":[${rows}[{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 cb_guest() {  # cb_guest on|off ID [МИНУТЫ]
 	case "$1" in
@@ -44,12 +45,16 @@ cb_guest() {  # cb_guest on|off ID [МИНУТЫ]
 
 # ---- перезапуск служб (с подтверждением, одноразовым и на минуту) ----
 svc_name() { case "$1" in wifi) echo "Wi-Fi" ;; dns) echo "DHCP и DNS" ;; fw) echo "брандмауэр" ;; net) echo "сеть" ;; esac; }
-cmd_services() { reply "🔁 Перезапуск служб. Что перезапустить?" "$KB_SVC"; }
+cmd_services() { reply "🛠 Службы роутера
+
+Выберите службу для перезапуска. Бот попросит подтверждение." "$KB_SVC"; }
 cb_restart_ask() {  # cb_restart_ask wifi|dns|fw|net
 	nm=$(svc_name "$1"); [ -n "$nm" ] || { cmd_services; return; }
 	echo "$1 $(date +%s)" > "$DIR/restart.ask"
 	extra=""; case "$1" in net) extra=" Связь с роутером пропадёт примерно на 30 секунд." ;; wifi) extra=" Wi-Fi устройства отключатся на несколько секунд." ;; esac
-	reply "🔁 Перезапустить: $nm?$extra Подтвердите в течение минуты." "{\"inline_keyboard\":[[{\"text\":\"✅ Да, перезапустить\",\"callback_data\":\"rs:y:$1\"},{\"text\":\"Отмена\",\"callback_data\":\"svc\"}]]}"
+	reply "🔁 Перезапустить: $nm?$extra
+
+⏳ Подтвердите в течение минуты." "{\"inline_keyboard\":[[{\"text\":\"✅ Да, перезапустить\",\"callback_data\":\"rs:y:$1\"},{\"text\":\"↩️ Отмена\",\"callback_data\":\"svc\"}]]}"
 }
 cb_restart_do() {  # cb_restart_do wifi|dns|fw|net
 	set -- "$1" $(cat "$DIR/restart.ask" 2>/dev/null); rm -f "$DIR/restart.ask"   # подтверждение одноразовое
@@ -69,9 +74,14 @@ cb_restart_do() {  # cb_restart_do wifi|dns|fw|net
 # ---- очистка чата ----
 cmd_clear() {
 	old="$(cat "$MSGS" 2>/dev/null) $MID $UMID"; : > "$MSGS"
-	MID=""; reply "🧹 Чат очищен. Меню $HOST:"
+	MID=""; reply "🧹 Чат очищен
+
+🏠 $HOST · Главное меню"
 	purge $old
 }
 
-cmd_menu() { reply "Меню $HOST. Выберите действие:"; }
+cmd_menu() { reply "🏠 $HOST · Главное меню
+📅 $(day_title)
+$(overview_total)
 
+📊 Статистика и управление роутером"; }

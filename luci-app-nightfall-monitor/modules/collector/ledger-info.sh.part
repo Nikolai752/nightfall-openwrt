@@ -1,9 +1,39 @@
-# Input lines have a temporary byte-count prefix. A simple numeric sort
-# works without BusyBox field-specific ordering options.
+# All temporary ranking keys are zero-padded decimals. No numeric parsing by sort.
+# Keep the largest details, then compact the tail per device/route/recognition.
+# Re-fold existing buckets on every pass so each key occurs at most once.
+compact_apps() {
+	awk -v limit="$2" '
+	function fold(row,   f,n,k,label) {
+		n=split(row,f,"|")
+		label=(f[2] ~ /^Прочее( ·|$)/ ? "Прочее · Другие домены" : "Остальные приложения")
+		k=f[1] "|" label "|" f[3]
+		if (!(k in down)) groups++
+		down[k]+=f[4]; up[k]+=f[5]
+		if (n>=6) { steer[k]+=f[6]; matchip[k]+=f[7] }
+	}
+	{
+		sub(/^[0-9]+ /,"")
+		if ($0 ~ /[|](Прочее · Другие домены|Остальные приложения)[|]/ || kept+groups>=limit) fold($0)
+		else rows[++kept]=$0
+		while (kept>0 && kept+groups>limit) { fold(rows[kept]); delete rows[kept]; kept-- }
+	}
+	END {
+		for (i=1;i<=kept;i++) print rows[i]
+		for (k in down) {
+			extra=((k in steer) ? sprintf("|%.0f|%.0f",steer[k],matchip[k]) : "")
+			printf "%s|%.0f|%.0f%s\n",k,down[k],up[k],extra
+		}
+	}' "$1"
+}
+
 prepare_ledger() {
-	LC_ALL=C sort -nr "$1.tmp" > "$1.sorted" &&
-	head -n "$2" "$1.sorted" > "$1.top" &&
-	cut -d' ' -f2- "$1.top" > "$1.new" || {
+	LC_ALL=C sort -r "$1.tmp" > "$1.sorted" && {
+		case "$1" in
+			*/apps.day) compact_apps "$1.sorted" "$2" > "$1.new" ;;
+			*) head -n "$2" "$1.sorted" > "$1.top" &&
+			   cut -d' ' -f2- "$1.top" > "$1.new" ;;
+		esac
+	} || {
 		rm -f "$1.sorted" "$1.top" "$1.new"
 		return 1
 	}

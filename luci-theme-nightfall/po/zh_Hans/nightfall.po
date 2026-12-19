@@ -3554,3 +3554,117 @@ msgstr "UDP 端口未绑定"
 
 msgid "Поиск по списку…"
 msgstr "搜索列表…"
+
+msgid " дБм · минимум "
+msgstr " dBm · 最低 "
+
+msgid "24 ч назад"
+msgstr "24 小时前"
+
+msgid "Без активности"
+msgstr "空闲时间"
+
+msgid "Видели недавно"
+msgstr "最近在线"
+
+msgid "Все приложения"
+msgstr "全部应用"
+
+msgid "Доступен"
+msgstr "可访问"
+
+msgid "За 24 ч · "
+msgstr "过去 24 小时 · "
+
+msgid "За ретранслятором"
+msgstr "中继器下的设备"
+
+msgid "Загружаю историю…"
+msgstr "正在加载历史记录…"
+
+msgid "Клиенты Wi-Fi"
+msgstr "Wi-Fi 客户端"
+
+msgid "Линк ↑"
+msgstr "上行链路"
+
+msgid "Линк ↓"
+msgstr "下行链路"
+
+msgid "Нет замеров за час"
+msgstr "过去一小时没有采样"
+
+msgid "Нет почасовых данных"
+msgstr "暂无每小时数据"
+
+msgid "Пакетов ↓ / ↑"
+msgstr "数据包 ↓ / ↑"
+
+msgid "Показано в карточке "
+msgstr "卡片中已显示 "
+
+msgid "Показать клиентов"
+msgstr "显示客户端"
+
+msgid "Роутер видит сигнал до ретранслятора. Сигнал самого клиента доступен на ретрансляторе."
+msgstr "路由器只显示与中继器之间的信号。客户端信号请在中继器上查看。"
+
+msgid "Сегодня ↑"
+msgstr "今日 ↑"
+
+msgid "Сегодня ↓"
+msgstr "今日 ↓"
+
+msgid "Сигнал Wi-Fi"
+msgstr "Wi-Fi 信号"
+
+msgid "Сигнал ретранслятора"
+msgstr "中继器信号"
+
+msgid "Скрыть клиентов"
+msgstr "隐藏客户端"
+
+msgid "Средний "
+msgstr "平均 "
+
+msgid "Трафик по часам"
+msgstr "每小时流量"
+
+msgid "Час назад"
+msgstr "一小时前"
+
+msgid "Через"
+msgstr "经由"
+
+msgid "Через мост"
+msgstr "通过网桥"
+
+msgid "через "
+msgstr "经由 "
+
+msgid " МГц"
+msgstr " MHz"
+
+msgid " Мбит/с"
+msgstr " Mbit/s"
+
+msgid " дБ"
+msgstr " dB"
+
+msgid " дБм"
+msgstr " dBm"
+
+msgid " дБм · "
+msgstr " dBm · "
+
+msgid " мин"
+msgstr " 分钟"
+
+msgid " мс"
+msgstr " 毫秒"
+
+msgid " ч "
+msgstr " 小时 "
+
+msgid "Клиенты"
+msgstr "客户端"
