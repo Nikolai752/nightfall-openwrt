@@ -95,7 +95,8 @@ async function readWifiStations() {
 
 function wifiCard() {
 	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
-	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body);
+	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body), heading = el.querySelector('.cbi-title');
+	const controls = new WeakMap();
 	let context, active = false, loading = false;
 	// Check again after RPC: a keyboard user may have focused a control in the meantime.
 	const paused = () => EDITING || active || (body.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
@@ -106,6 +107,20 @@ function wifiCard() {
 	const label = s => String(loadNames()[nameKey(s.mac)] || host(s) || s.mac || '');
 	const upstream = (s, list) => list.find(x => nameKey(x.mac) === s.upstream);
 	const state = s => [ 'REACHABLE', 'DELAY', 'PROBE' ].includes(s.proxyState) ? tr('Доступен') : tr('Видели недавно');
+
+	function replaceRows(...nodes) {
+		const previous = controls.get(document.activeElement);
+		body.replaceChildren(...nodes);
+		// A touch-restored focus may not be :focus-visible. Keep refreshing the
+		// list, but return focus to the same control instead of losing it.
+		if (!previous || document.activeElement !== document.body) return;
+		const candidates = Array.from(body.querySelectorAll('button')).filter(button => {
+			const key = controls.get(button);
+			return key?.mac === previous.mac && key.type === previous.type && !button.closest('[hidden]');
+		});
+		const match = candidates.find(button => controls.get(button).link === previous.link);
+		(match || (candidates.length === 1 ? candidates[0] : heading)).focus({ preventScroll: true });
+	}
 
 	function show(s, list, trigger, row) {
 		if (active || document.querySelector('.nf-dlg-bg')) return;
@@ -156,7 +171,10 @@ function wifiCard() {
 		function close() {
 			if (stopHistory) stopHistory();
 			if (EDITING && title.querySelector('input')) title.querySelector('input').blur();
-			bg.remove(); active = false; trigger.focus({ preventScroll: true });
+			bg.remove();
+			trigger.focus({ preventScroll: true });
+			if (document.activeElement === document.body) heading.focus({ preventScroll: true });
+			active = false;
 		}
 		bg.addEventListener('keydown', ev => {
 			if (ev.key === 'Escape' && ev.target.tagName !== 'INPUT') close();
@@ -177,14 +195,14 @@ function wifiCard() {
 		if (paused()) return;
 		context = ctx;
 		const list = ctx.rows(wifi.stations);
-		if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, wifi.partial ? wifiPartialLabel() : tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
+		if (!list.length) { replaceRows(E('div', { class: 'nf-empty' }, wifi.partial ? wifiPartialLabel() : tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
 		const groups = new Map(), ordered = [];
 		for (const s of list.filter(x => !x.proxy).sort((a,b) => b.signal - a.signal)) {
 			const mac = nameKey(s.mac), children = list.filter(x => x.proxy && x.upstream === mac);
 			ordered.push(s, ...children);
 			if (children.length) groups.set(mac, { count: children.length, rows: [] });
 		}
-		body.replaceChildren(...ordered.map(s => {
+		replaceRows(...ordered.map(s => {
 			const mac = nameKey(s.mac), shown = label(s), relay = upstream(s, list);
 			const lv = signalLevel(s.signal), n = !s.signal ? 0 : s.signal >= -60 ? 4 : s.signal >= -67 ? 3 : s.signal >= -75 ? 2 : 1;
 			const sub = s.proxy ? (shown === s.ip ? '' : s.ip + ' · ') + tr('через ') + (relay ? label(relay) : s.upstream) :
@@ -197,6 +215,9 @@ function wifiCard() {
 				name, E('span', { class: 'nf-wifi-client-count', title: tr('Клиенты') + ': ' + group.count }, String(group.count)),
 				E('span', { class: 'nf-wifi-name-chevron', 'aria-hidden': 'true' })
 			]) : null;
+			const key = { mac, link: s.proxy ? s.upstream : s.dev };
+			controls.set(detail, { ...key, type: 'detail' });
+			if (toggle) controls.set(toggle, { ...key, type: 'toggle' });
 			const row = E('div', { class: 'nf-sta' }, [
 				detail, toggle || name,
 				s.proxy ? E('span', { class: 'nf-sig nf-relay-state' }, state(s)) : E('div', { class: 'nf-sig', 'data-l': lv[0] }, [
@@ -233,12 +254,12 @@ function wifiCard() {
 			const [ wifi, ctx ] = await Promise.all([ overviewWifiStations().catch(() => null), overviewWifiContext() ]);
 			if (paused()) return;
 			if (!wifi) {
-				body.replaceChildren(E('div', { class: 'nf-empty' }, tr('Не удалось получить данные Wi‑Fi')));
+				replaceRows(E('div', { class: 'nf-empty' }, tr('Не удалось получить данные Wi‑Fi')));
 			} else if (!wifi.interfaces) {
-				body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ]));
+				replaceRows(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ]));
 			} else render(wifi, ctx);
 		} catch (e) {
-			if (!paused()) body.replaceChildren(E('div', { class: 'nf-empty' }, tr('Не удалось отобразить список клиентов Wi‑Fi')));
+			if (!paused()) replaceRows(E('div', { class: 'nf-empty' }, tr('Не удалось отобразить список клиентов Wi‑Fi')));
 		} finally {
 			loading = false;
 		}

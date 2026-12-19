@@ -70,7 +70,7 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 						await new Promise(resolve => { fixture.release = resolve; });
 					if (dev === 'gone0' || mode === 'denied' || dev === ap1 && ['mixed', 'mixed-empty', 'mixed-device-denied'].includes(mode)) status = 6;
 					else if (mode === 'invalid' || dev === ap1 && mode === 'mixed-invalid') payload = {};
-					else payload = { results: dev !== ap0 || ['empty', 'mixed-empty'].includes(mode) ? [] : [{ mac: relay, signal: -64 }] };
+					else payload = { results: dev !== ap0 || ['empty', 'mixed-empty'].includes(mode) ? [] : [{ mac: relay, signal: fixture.signal ?? -64 }] };
 				} else if (spec.method === 'info') payload = { mode: 'Master', ssid: 'Lab', frequency: 5180 };
 				else payload = {};
 				const frame = { jsonrpc: '2.0', result: status ? [status] : [0, payload] };

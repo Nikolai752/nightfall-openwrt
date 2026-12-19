@@ -86,10 +86,14 @@ function sortCards(view, saved) {
 	const sorted = cards.map((c, i) => ({ c, r: rank(titleOf(c), i, saved, pins) }))
 		.sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.r[2] - b.r[2] || a.r[3] - b.r[3]).map(x => x.c);
 	if (sorted.every((c, i) => c === cards[i])) return;   /* already in order: do not touch the DOM (restarts animations) */
+	const focus = document.activeElement;
+	const retainFocus = cards.some(c => c.contains(focus));
 	const marker = document.createComment('nf');
 	view.insertBefore(marker, cards[0]);
 	sorted.forEach(c => view.insertBefore(c, marker));
 	marker.remove();
+	// Inserting a card that already exists can drop a descendant's focus.
+	if (retainFocus && focus.isConnected && document.activeElement === document.body) focus.focus({ preventScroll: true });
 }
 
 /* FLIP: remember where the elements were, run the change, then glide them from the old place to the new one */

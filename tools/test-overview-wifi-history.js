@@ -96,6 +96,33 @@ async function checkHistory(page, card, mobile) {
 	assert(await opener.evaluate(el => document.activeElement === el), 'restore opener focus');
 	assert.deepEqual(await backgroundAt(), await page.evaluate(() => window.__wifiScrollBeforeOpen), 'opening, scrolling and closing must not jump the page');
 	if (mobile) await page.setViewportSize(size);
+
+	// A stock card may arrive late and cause the Overview to re-sort its live cards.
+	await opener.evaluate(el => {
+		const stock = document.createElement('div');
+		stock.className = 'cbi-section'; stock.id = 'late-network-card';
+		stock.innerHTML = '<div class="cbi-title"><h3>Internet</h3></div>';
+		el.closest('#view').appendChild(stock);
+	});
+	await page.waitForFunction(() => {
+		const a = document.getElementById('late-network-card'), b = document.querySelector('#view .nf-wifi');
+		return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+	});
+	assert(await opener.evaluate(el => document.activeElement === el), 'restore opener focus through late Overview card ordering');
+	await page.locator('#late-network-card').evaluate(el => el.remove());
+
+	if (mobile) {
+		// A pointer-restored focus need not match :focus-visible. An actual refresh keeps
+		// updating that row and must carry focus to the replacement, not pause indefinitely.
+		const keyboardFocus = await opener.evaluate(el => el.matches(':focus-visible'));
+		if (page.context().browser().browserType().name() === 'chromium') assert.equal(keyboardFocus, false);
+		await page.evaluate(async () => {
+			const f = window.__overviewFixture;
+			f.signal = -73; await f.poll(); delete f.signal;
+		});
+		if (!keyboardFocus) assert.match(await card.locator('.nf-sig').first().textContent(), /-73/);
+		assert(await opener.evaluate(el => document.activeElement === el), 'restore opener focus through a Wi-Fi refresh');
+	}
 	const before = await count(); assert.deepEqual(before, [1, 1]);
 	await child.click(); await plot.waitFor(); await bars.waitFor();
 	assert.equal(await modal.locator('.nf-wchart').count(), 2);
