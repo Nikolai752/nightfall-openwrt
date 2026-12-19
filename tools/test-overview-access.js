@@ -87,10 +87,16 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	// The production grid clears inline width when it repacks. Set test dimensions
 	// via a custom property so the normal grid/poll code can keep running.
 	await p.addStyleTag({content:'html #view .cbi-section.nf-access-overview { width:var(--test-access-width) !important; max-width:none !important; box-sizing:border-box !important; transition:none !important; animation:none !important; }'});
+	// CI's wider Cyrillic glyphs must not add a third line to mobile rows.
+	await p.addStyleTag({content:'html #view .nf-access-overview[data-test-access-wide-font] .nf-access-summary { font-family:"DejaVu Sans",sans-serif !important; }'});
+	const sizes = mobile ? [[285,false],[285,true],[345,false],[390,false]] : [[370,false],[488,false],[620,false]];
 	for(const [skin,dark] of [['fluent',false],['fluent',true],['mac',false],['mac',true],['glass',false],['glass',true]]) {
 		await p.evaluate(([style,dark])=>{const h=document.documentElement; h.setAttribute('data-nf-style',style);h.setAttribute('data-darkmode',dark);h.setAttribute('data-nf-theme',dark?'dark':'light');h.setAttribute('data-nf-gtone',dark?'dark':'light');},[skin,dark]);
-		for (const width of (mobile?[285,345,390]:[370,488,620])) {
-			await card.evaluate((e,w)=>e.style.setProperty('--test-access-width',w+'px'),width);
+		for (const [width, wideFont] of sizes) {
+			await card.evaluate((e,[w,font])=>{
+				e.style.setProperty('--test-access-width',w+'px');
+				e.toggleAttribute('data-test-access-wide-font',font);
+			},[width,wideFont]);
 			assert(Math.abs(await card.evaluate(e=>e.getBoundingClientRect().width)-width)<1,'card never settled at '+width);
 			const wide=width>=488;
 			assert.equal(await columns.isVisible(),wide);
@@ -98,12 +104,12 @@ module.exports = async function checkAccess(p, boot, mobile) {
 				const b=e.getBoundingClientRect(),c=e.closest('.nf-block'),n=e.querySelector('.nf-blk-n').getBoundingClientRect();
 				const s=e.querySelector('.nf-access-state').getBoundingClientRect(),a=e.querySelector('.nf-access-policy').getBoundingClientRect();
 				const tag=e.querySelector('.nf-access-tag'), arrow=e.querySelector('.nf-access-chevron').getBoundingClientRect();
-				return { h:Math.round(b.height), overflow:c.scrollWidth-c.clientWidth, name:n.right, net:s.left, netRight:s.right,
+				return { ruleText:tag.textContent, h:Math.round(b.height), overflow:c.scrollWidth-c.clientWidth, name:n.right, net:s.left, netRight:s.right,
 					rule:a.left, ruleRight:a.right, below:a.top-s.bottom, arrow:arrow.left, tagOverflow:tag.scrollWidth-tag.clientWidth };
 			}));
 			for (const g of layouts) {
-				assert(g.h>=44 && g.h<=53 && g.overflow<=2 && g.tagOverflow<=1 && g.netRight<g.arrow && g.name<g.rule,'compact geometry '+[width,skin,dark,JSON.stringify(g)]);
-				assert(wide ? g.ruleRight < g.net : Math.abs(g.rule-g.net)<1 && g.below>=0,'rule and connection positions '+[width,skin,dark,JSON.stringify(g)]);
+				assert(g.h>=44 && g.h<=53 && g.overflow<=2 && g.tagOverflow<=1 && g.netRight<g.arrow && g.name<g.rule,'compact geometry '+[width,skin,dark,wideFont?'wide font':'default font',JSON.stringify(g)]);
+				assert(wide ? g.ruleRight < g.net : Math.abs(g.rule-g.net)<1 && g.below>=0,'rule and connection positions '+[width,skin,dark,wideFont?'wide font':'default font',JSON.stringify(g)]);
 			}
 			if (wide) {
 				const x=await columns.locator('span').evaluateAll(cs=>cs.map(e=>e.getBoundingClientRect().left));

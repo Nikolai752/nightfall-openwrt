@@ -793,7 +793,8 @@ html #view .nf-access-overview .nf-blk-chk { font-variant-numeric:tabular-nums; 
 html #view .nf-access-overview .nf-access-device { border-top:1px solid var(--nf-stroke); }
 html #view .nf-access-overview .nf-access-columns { display:none; }
 html #view .nf-access-overview .nf-access-summary {
-	display:grid; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr) 12px;
+	/* Keep mobile badges on one line across system fonts while reserving space for the name. */
+	display:grid; grid-template-columns:minmax(0,1.04fr) minmax(min(55%,9em),1fr) 12px;
 	grid-template-areas:"device connection chevron" "device policy chevron";
 	align-items:center; align-content:center; gap:1px 6px;
 	width:100%; min-width:0; min-height:44px; margin:0; padding:5px 4px; color:var(--nf-text); background:transparent;
