@@ -347,7 +347,7 @@ html #wifi_assoclist_table > .tr:not(:first-child) > :last-child :is(.cbi-button
 /* Alpha.8: dedicated mobile layout for the monitor's Wi-Fi clients table.
  * Each field gets a full-width label/value row; long bridge/AP badges never
  * collapse into narrow chips and signal remains aligned with its value. */
-@media screen and (max-width: 640px) {
+@media screen and (max-width: 899px) {
   html .nfm .nfm-clients-table { display:block !important; width:100% !important; table-layout:auto !important; }
   html .nfm .nfm-clients-table thead { display:none !important; }
   html .nfm .nfm-clients-table tbody { display:block !important; width:100% !important; }

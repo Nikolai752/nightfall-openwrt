@@ -1,3 +1,25 @@
+## v1.30.30 · Быстрые действия и Wi-Fi на планшетах
+
+- В «Мониторе ресурсов» кнопка «⚡ Действия» рядом с «Паузой» доступна на всех вкладках. На телефоне панель открывается снизу. «Обновить данные» выполняет один опрос даже на паузе. «Проверить интернет» открывает диагностику шлюза, интернета и DNS. (#83)
+- Перезапуск Wi-Fi и сети доступен на соответствующих вкладках, пробуждение по Wake-on-LAN — в «Устройствах», копирование и скачивание отчёта — в «Диагностике», перезагрузка роутера — в «Настройках». Перезапуск и перезагрузка требуют подтверждения.
+- На планшетах с шириной окна 641–899 пикселей скорость и время подключения клиентов Wi-Fi больше не переносятся по одному символу. (#238)
+
+### English
+
+## v1.30.30 · Quick actions and tablet Wi-Fi layout
+
+- The ⚡ Actions button next to Pause is available on every Resource Monitor tab. On phones the panel opens at the bottom. Refresh data runs one poll even while paused. Check internet opens diagnostics for the gateway, internet connection and DNS. (#83)
+- Restart Wi-Fi or networking on the corresponding tab, wake a device under Devices, copy or download a report under Diagnostics, or reboot the router under Settings. Restarts and reboots require confirmation.
+- Wi-Fi client link speeds and connection times no longer wrap one character at a time at viewport widths of 641–899 pixels. (#238)
+
+### 中文
+
+## v1.30.30 · 快捷操作与平板电脑 Wi-Fi 布局
+
+- 资源监控各标签页的“暂停”旁均有“⚡ 操作”按钮。手机上面板从底部打开。“刷新数据”可在暂停期间单次采样。“检查互联网连接”会打开诊断页面，检查网关、互联网和 DNS。 (#83)
+- 在 Wi-Fi 和网络标签页可分别重启无线网络和网络服务，在设备页可通过局域网唤醒设备，在诊断页可复制或下载报告，在设置页可重启路由器。重启前需要确认。
+- 在视口宽度为 641–899 像素的平板电脑上，Wi-Fi 客户端的连接速率和在线时长不再逐字换行。 (#238)
+
 ## v1.30.29 · Стеклянный интерфейс и совместимость Telegram со Steer
 
 - [Обзор] Исправлены заголовки окон «Не распознано» и «Диагностика распознавания»: устранено повторное размытие стеклянной поверхности и появление лишней подложки.

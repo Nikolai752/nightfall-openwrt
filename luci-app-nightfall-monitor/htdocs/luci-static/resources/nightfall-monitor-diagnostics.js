@@ -190,6 +190,6 @@ return baseclass.extend({
 		return tx.split('\n').map(trDiag).join('\n');
 	}
 
-		return { diagTab, renderSpeed };
+		return { diagTab, runDiag, renderSpeed };
 	}
 });

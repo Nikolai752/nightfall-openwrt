@@ -171,6 +171,10 @@ For exact TCP and UDP destinations, add an optional fourth field to `/etc/nightf
 
 ### Additional monitoring features
 
+The ⚡ Actions button next to Pause is available on every Resource Monitor tab. On phones the panel opens at the bottom. Refresh data runs one poll even while paused. Check internet opens diagnostics for the gateway, internet connection and DNS.
+
+Restart Wi-Fi or networking on the corresponding tab, wake a device under Devices, copy or download a report under Diagnostics, or reboot the router under Settings. Restarts and reboots require confirmation.
+
 **Fan sensors.** Status → Overview shows PWM and RPM when the driver exports them. The monitor graphs five minutes of PWM history. Select the sensor source in settings. [Fan settings and alerts](docs/fan-monitoring.en.md).
 
 **TG Bot.** Open TG Bot in Resource Monitor to see API latency and bot availability over the past day. Select a metric for details. Open Connection details or Notifications to edit settings.

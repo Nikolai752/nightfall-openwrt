@@ -1,12 +1,13 @@
 
-/* Live Wi-Fi clients: one readable label/value row per field on phones.
+/* Live Wi-Fi clients: one readable label/value row per field on phones and tablets.
  * Keep this separate from the device-traffic history table. */
 .nfm .nfm-clients-table { width:100%; table-layout:fixed; }
 .nfm .nfm-clients-table th, .nfm .nfm-clients-table td { min-width:0; overflow-wrap:anywhere; }
-@media (max-width:640px) {
+@media (max-width:899px) {
+  .nfm .nfm-clients-table, .nfm .nfm-clients-table tbody { display:block; width:100%; }
   .nfm .nfm-clients-table thead { display:none; }
   .nfm .nfm-clients-table tbody tr { display:grid !important; grid-template-columns:minmax(0,1fr);
-    gap:3px; width:100%; min-width:0; padding:11px 5px; border-bottom:1px solid var(--nfm-border); }
+    gap:3px; width:100%; min-width:0; box-sizing:border-box; padding:11px 5px; border-bottom:1px solid var(--nfm-border); }
   .nfm .nfm-clients-table tbody td, .nfm .nfm-clients-table tbody td:first-child {
     display:grid !important; grid-template-columns:minmax(78px,92px) minmax(0,1fr); align-items:start;
     gap:8px; width:100%; min-width:0; max-width:100%; padding:4px 0; text-align:left;
@@ -19,7 +20,7 @@
     color:var(--nfm-dim); font-size:11px; line-height:1.35; font-weight:600; text-align:left; }
   .nfm .nfm-clients-table .nfm-chip { display:inline-block; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 }
-@media (min-width:641px) {
+@media (min-width:900px) {
   .nfm .nfm-clients-table { width:100%; table-layout:fixed; }
   .nfm .nfm-clients-table th:nth-child(1), .nfm .nfm-clients-table td:nth-child(1) { width:28%; }
   .nfm .nfm-clients-table th:nth-child(2), .nfm .nfm-clients-table td:nth-child(2) { width:22%; }

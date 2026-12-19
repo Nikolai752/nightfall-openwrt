@@ -16,9 +16,30 @@
 .nfm-vd { width: 12px; height: 12px; border-radius: 50%; background: var(--nfm-vd); box-shadow: 0 0 10px var(--nfm-vd); flex: none; }
 .nfm-vd-t { display: flex; flex-direction: column; min-width: 0; } .nfm-vd-t b { font-size: 16px; } .nfm-vd-t small { color: var(--nfm-dim, #8d97a6); font-size: 12px; }
 .nfm-linkish { margin-left: auto; background: none; border: 0; color: var(--nfm-dim, #8d97a6); cursor: pointer; font: inherit; font-size: 12px; }
-.nfm-more { position: relative; } .nfm-more > summary { list-style: none; } .nfm-more > summary::-webkit-details-marker { display: none; }
-.nfm-more-list { position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); min-width: 240px; padding: 6px; display: flex; flex-direction: column; gap: 4px; border-radius: 10px; background: var(--nfm-card, #1b1f27); border: 1px solid var(--nfm-border, #ffffff22); box-shadow: 0 10px 30px #0006; }
-.nfm-more-list .nfm-act { width: 100%; justify-content: flex-start; }
+/* Modal actions stay outside the scrolling layout, including on glass themes. */
+.nfm-shortcuts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:12px; }
+.nfm-shortcuts .nfm-act { max-width:100%; white-space:normal; }
+.nfm .nfm-quick-trigger { display:inline-flex; align-items:center; gap:5px; }
+.nfm .nfm-quick-trigger svg { color:var(--nfm-accent); }
+.nfm dialog.nfm-quick {
+  position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(380px,94vw);
+  max-height:90vh; max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  padding:12px; border:1px solid var(--nfm-border); border-radius:16px;
+  color:var(--nfm-text); background:var(--nf-bg, Canvas); box-shadow:0 16px 56px #0004;
+}
+.nfm .nfm-quick:not([open]) { display:none; }
+.nfm .nfm-quick::backdrop { background:#09152c66; backdrop-filter:blur(4px); }
+.nfm .nfm-quick-head { display:flex; align-items:center; justify-content:space-between; padding:0 4px 8px 12px; }
+.nfm .nfm-quick-head button { font-size:20px; }
+.nfm .nfm-quick hr { border:0; border-top:1px solid var(--nfm-border); margin:6px; }
+.nfm .nfm-quick .nfm-act { width:100%; min-height:44px; display:flex; gap:12px; border:0; background:transparent;
+  box-sizing:border-box; text-align:left; white-space:normal; font-size:14px; }
+.nfm .nfm-quick .nfm-act:hover, .nfm .nfm-quick .nfm-act:focus-visible { background:var(--nfm-card2); }
+.nfm .nfm-quick .nfm-act:not(.danger) svg { color:var(--nfm-accent); }
+@media (max-width:640px) {
+  .nfm dialog.nfm-quick { margin:auto 0 0; width:100%; max-width:100%; border-radius:18px 18px 0 0;
+    padding-bottom:calc(12px + env(safe-area-inset-bottom,0px)); }
+}
 .nfm-netline { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; }
 .nfm-netline > div { display: flex; flex-direction: column; } .nfm-netline small { color: var(--nfm-dim, #8d97a6); font-size: 12px; } .nfm-netline b { font-size: 20px; font-weight: 600; } .nfm-u { font-size: 13px; font-weight: 400; color: var(--nfm-dim, #8d97a6); }
 .nfm-netgo { margin-left: auto; }

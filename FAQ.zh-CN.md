@@ -236,6 +236,10 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 
 ## 主题外观与设置
 
+### 概览底部的按钮移到哪里了？
+
+打开顶部的“⚡ 操作”，点击 × 或按 Esc 可关闭面板。更新后如果仍看到旧按钮，请按 Ctrl+F5 强制刷新。“下载报告”将与复制诊断相同的文本保存为 `nightfall-diagnostics.txt`。分享前请检查文件内容。
+
 ### 主题设置无法同步到另一个浏览器 ([#34](https://github.com/Nikolai752/nightfall-openwrt/issues/34))
 设置保存在路由器上，其他浏览器登录后会从路由器读取设置。此前，设置文件权限错误可能导致同步失败（Web 服务器返回 **Forbidden**）。该问题已在 v1.2.12 修复。请按以下步骤操作：
 

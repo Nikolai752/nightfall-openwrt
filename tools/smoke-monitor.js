@@ -478,7 +478,15 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				const ot = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
-				if (await p.evaluate(() => { const d = document.querySelector('.nfm-more'); return d && d.open; })) bad(vn + ': меню «⋯» открыто по умолчанию');
+				const trigger = p.locator('.nfm-top .nfm-quick-trigger'), panel = p.locator('dialog.nfm-quick');
+				if (await panel.isVisible()) bad(vn + ': панель открыта по умолчанию');
+				await trigger.click();
+				if (!await panel.isVisible() || await panel.locator('.nfm-act').count() !== 8 ||
+					await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().bottom > innerHeight + 1))
+					bad(vn + ': неверная геометрия или состав быстрых действий');
+				await p.keyboard.press('Escape');
+				await panel.waitFor({ state: 'hidden' });
+				if (await p.locator('.nfm-shortcuts .nfm-act').count() !== 6) bad(vn + ': нет кнопок на профильных вкладках');
 				const self = p.locator('.nfm-self-monitor');
 				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
 				else {
@@ -539,6 +547,28 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			}
 			if (k === 'wifi') {
 				await p.waitForTimeout(1500);
+				if (vn === 'desktop') {
+					await p.setViewportSize({ width: 768, height: 1024 });
+					const readable = await p.evaluate(() => {
+						const body = document.querySelector('.nfm-clients-table tbody');
+						if (!body) return false;
+						// The mock network has no stations. Exercise the real table with a sample row.
+						const row = body.insertRow();
+						try {
+							for (const label of ['', 'Сеть', 'Сигнал', '↓ линк', '↑ линк', 'В сети'])
+								row.insertCell().dataset.l = label;
+							const value = document.createElement('span');
+							value.className = 'nfm-client-value';
+							value.textContent = '1201 Мбит/с';
+							row.cells[4].append(value);
+							const range = document.createRange();
+							range.selectNodeContents(value);
+							return value.offsetWidth > 0 && range.getClientRects().length === 1;
+						} finally { row.remove(); }
+					});
+					await p.setViewportSize(vp);
+					if (!readable) bad('Wi-Fi: скорость на планшете не помещается в одну строку');
+				}
 				const wt = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Диапазоны: 2,4 и 5 ГГц', 'Рекомендации', 'Подключения и отключения', 'подключился', 'отключился' ]) if (!wt.includes(w)) bad(vn + ': в «Wi‑Fi» нет «' + w + '»');
 			}

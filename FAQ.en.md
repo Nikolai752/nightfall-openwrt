@@ -236,6 +236,10 @@ The archive does not contain OpenWrt network settings. Only Nightfall settings a
 
 ## Theme appearance and settings
 
+### Where did the buttons below Overview go?
+
+Open ⚡ Actions in the header. Close the panel with × or Esc. If the old controls remain after updating, reload without cache (Ctrl+F5). Download report saves the same text as Copy diagnostics to `nightfall-diagnostics.txt`. Review it before sharing.
+
 ### Theme settings are not synchronized to another browser ([#34](https://github.com/Nikolai752/nightfall-openwrt/issues/34))
 Settings are stored on the router and loaded in other browsers after sign-in. Previously, incorrect permissions on the settings file could prevent this (the web server returned **Forbidden**). Fixed in v1.2.12. What to do:
 

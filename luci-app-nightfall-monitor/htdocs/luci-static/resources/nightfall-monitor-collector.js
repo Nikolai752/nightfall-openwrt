@@ -210,9 +210,9 @@ return baseclass.extend({
 				return Promise.all(jobs);
 			}
 
-			function tick() {
-				if (S.paused) return Promise.resolve();
-				const wantFull = S.tick++ % FULL_EVERY === 0 || (S.tab !== 'overview' && !S.full);
+			function tick(force) {
+				if (S.paused && !force) return Promise.resolve();
+				const wantFull = force === true || S.tick++ % FULL_EVERY === 0 || (S.tab !== 'overview' && !S.full);
 				const extras = fetchExtras();
 				return Promise.all([ fs.exec(STATS, wantFull ? [ 'full' ] : []), wantFull ? fetchWifi() : Promise.resolve(undefined), extras ]).then(([ res, wifi ]) => {
 					if (wifi !== undefined) S.wifi = wifi;
