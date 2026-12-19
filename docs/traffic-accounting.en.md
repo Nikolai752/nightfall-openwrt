@@ -14,6 +14,8 @@ By default LuCI and Telegram regroup exact “Other · domain” matches on read
 
 Nightfall backups include `/etc/nightfall-apps.list`. The editor only changes rows marked `nf-ui`. Disabled rows use the `#nf-off:` prefix. Manual rules remain in place. TVIP already includes `tvip-media.net` without matching all traffic on port 80.
 
+When upgrading OpenWrt while retaining settings, Nightfall includes its rules and the saved original dnsmasq settings in the keep list. Check the list with `sysupgrade -l` before flashing. If restoring DNS settings fails, disabling accounting reports a failure and retains the snapshot for another attempt. For DNS logs without query identifiers, Nightfall does not carry an application label across CNAME replies because those replies may belong to a different query.
+
 ## Reading the identification percentage
 
 The bar shows the share of downloaded and uploaded bytes outside Other for the selected device and period. It includes apps beyond the visible leaders and identified apps with an unknown route. It works without Steer and is hidden when there is no traffic.

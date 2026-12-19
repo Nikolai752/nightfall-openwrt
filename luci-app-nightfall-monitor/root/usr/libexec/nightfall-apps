@@ -12,11 +12,62 @@ PREV=${NF_PREV:-/etc/nightfall-apps.prev}
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DNSLOG=${NF_DNSLOG:-/tmp/nightfall-dns.log}
 SYSCTL=${NF_SYSCTL:-/etc/sysctl.d/99-nightfall-acct.conf}
+ACCT=${NF_CONNTRACK_ACCT:-/proc/sys/net/netfilter/nf_conntrack_acct}
+DNS_INIT=${NF_DNS_INIT:-/etc/init.d/dnsmasq}
 CFG=${NF_CONFIG_TOOL:-/usr/libexec/nightfall-config}
 
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
-restart_dns() { [ -n "$NF_NORESTART" ] || { /etc/init.d/dnsmasq restart >/dev/null 2>&1 & }; }
+restart_dns() { [ -n "$NF_NORESTART" ] || "$DNS_INIT" restart >/dev/null 2>&1; }
 conf_apps() { sed -n 's/^APPS=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1; }
+
+# nightfall-config reports validation and write failures in JSON, including on exit 0.
+set_apps() {
+	result=$("$CFG" set "APPS=$1" 2>/dev/null) &&
+		[ "$result" = '{"ok":true}' ] && [ "$(conf_apps)" = "$1" ]
+}
+
+# Use private UCI deltas with -t. The -P form silently disables commit.
+dns_begin() {
+	umask 077
+	mkdir -p "$DIR" || fail io
+	stage="$DIR/apps-dns.lock"
+	mkdir "$stage" 2>/dev/null || fail busy
+	tmp=""
+	trap 'if [ -n "$tmp" ]; then rm -f "$tmp"; fi; rm -f "$stage/dhcp"; rmdir "$stage"' EXIT
+	trap 'exit 1' HUP INT TERM
+	section='dhcp.@dnsmasq[0]'
+	pending=$("$UCI" -q changes dhcp) || fail "не удалось прочитать настройки dhcp"
+	[ -z "$pending" ] || fail "сначала примените или отмените изменения dhcp"
+	"$UCI" -q get "$section" >/dev/null || fail "в настройках нет dnsmasq"
+	lq=$("$UCI" -q get "$section.logqueries")
+	lf=$("$UCI" -q get "$section.logfacility")
+	[ ! -L "$PREV" ] || fail io
+	if [ -e "$PREV" ]; then
+		[ -f "$PREV" ] && awk 'NR==1 && /^logqueries=/ {q=1} NR==2 && /^logfacility=/ {f=1}
+			END {exit !(NR==2 && q && f)}' "$PREV" || fail "повреждена копия настроек dnsmasq"
+		pl=$(sed -n 's/^logqueries=//p' "$PREV") || fail io
+		pf=$(sed -n 's/^logfacility=//p' "$PREV") || fail io
+	fi
+}
+dns_option() {
+	[ "$2" != "$3" ] || return 0
+	if [ -n "$3" ]; then
+		"$UCI" -t "$stage" set "$section.$1=$3"
+	else
+		"$UCI" -t "$stage" delete "$section.$1"
+	fi
+}
+dns_apply() {
+	dns_option logqueries "$lq" "$1" && dns_option logfacility "$lf" "$2" || return 1
+	if [ "$lq" != "$1" ] || [ "$lf" != "$2" ]; then
+		# A simultaneous LuCI save may have appeared since dns_begin.
+		pending=$("$UCI" -q changes dhcp) && [ -z "$pending" ] || return 1
+		"$UCI" -t "$stage" commit dhcp || return 1
+	fi
+	"$UCI" -q get "$section" >/dev/null &&
+		[ "$("$UCI" -q get "$section.logqueries")" = "$1" ] &&
+		[ "$("$UCI" -q get "$section.logfacility")" = "$2" ]
+}
 
 # UI-managed rows keep the original first four fields. The extra columns
 # are ignored by legacy collectors. Hand-written rows are never editable.
@@ -140,6 +191,7 @@ save_rule() {
 }
 
 case "$1" in
+dns-restore-version) printf '1\n' ;;
 rules) list_rules ;;
 rule) save_rule "$2" "$3" "$4" ;;
 status)
@@ -147,34 +199,47 @@ status)
 	lq=$($UCI -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null); lf=$($UCI -q get dhcp.@dnsmasq[0].logfacility 2>/dev/null)
 	dl=0; [ -r "$DNSLOG" ] && dl=$(wc -c < "$DNSLOG" | tr -d ' ')
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
-	acct=$(cat /proc/sys/net/netfilter/nf_conntrack_acct 2>/dev/null)
+	acct=$(cat "$ACCT" 2>/dev/null)
 	lite=$(sed -n 's/^LITE=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
 	printf '{"ok":true,"lite":%s,"enabled":%s,"logqueries":"%s","logfacility":"%s","dnslog":%s,"dnsmap":%s,"acct":"%s"}\n' "${lite:-0}" "$en" "$lq" "$lf" "${dl:-0}" "${dm:-0}" "${acct:-}" ;;
 enable)
-	command -v "$UCI" >/dev/null 2>&1 || fail "не найден uci"
+	dns_begin
 	if [ ! -f "$PREV" ]; then
-		{ echo "logqueries=$($UCI -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null)"; echo "logfacility=$($UCI -q get dhcp.@dnsmasq[0].logfacility 2>/dev/null)"; } > "$PREV" || fail "не удалось сохранить прежние настройки"
+		tmp=$(mktemp "$PREV.XXXXXX") || fail io
+		printf 'logqueries=%s\nlogfacility=%s\n' "$lq" "$lf" > "$tmp" &&
+			mv "$tmp" "$PREV" || fail "не удалось сохранить прежние настройки"
+		tmp=""
+	elif { [ "$lq" != 1 ] && [ "$lq" != "$pl" ]; } || { [ "$lf" != "$DNSLOG" ] && [ "$lf" != "$pf" ]; }; then
+		fail "настройки dnsmasq изменены вручную"
 	fi
-	$UCI -q get dhcp.@dnsmasq[0] >/dev/null 2>&1 || fail "в настройках нет dnsmasq"
-	$UCI set dhcp.@dnsmasq[0].logqueries=1 && $UCI set dhcp.@dnsmasq[0].logfacility="$DNSLOG" && $UCI commit dhcp || fail "не удалось изменить настройки dnsmasq"
+	dns_apply 1 "$DNSLOG" || fail "не удалось изменить настройки dnsmasq"
+	if ! restart_dns || ! set_apps 1; then
+		# Undo this attempt, retaining the original snapshot for a retry.
+		old_q=$lq; old_f=$lf; lq=1; lf=$DNSLOG
+		dns_apply "$old_q" "$old_f" && restart_dns || fail "не удалось вернуть настройки dnsmasq"
+		fail "не удалось включить сбор"
+	fi
 	mkdir -p "$(dirname "$SYSCTL")" 2>/dev/null && echo "net.netfilter.nf_conntrack_acct=1" > "$SYSCTL"
-	[ -w /proc/sys/net/netfilter/nf_conntrack_acct ] && echo 1 > /proc/sys/net/netfilter/nf_conntrack_acct
-	"$CFG" set APPS=1 >/dev/null 2>&1 || fail "не удалось включить сбор"
-	restart_dns
+	[ -w "$ACCT" ] && echo 1 > "$ACCT"
 	printf '{"ok":true}\n' ;;
 disable)
-	if [ -f "$PREV" ]; then
-		pl=$(sed -n 's/^logqueries=//p' "$PREV" | head -n 1); pf=$(sed -n 's/^logfacility=//p' "$PREV" | head -n 1)
-		if [ -n "$pl" ]; then $UCI set dhcp.@dnsmasq[0].logqueries="$pl"; else $UCI -q delete dhcp.@dnsmasq[0].logqueries; fi
-		if [ -n "$pf" ]; then $UCI set dhcp.@dnsmasq[0].logfacility="$pf"; else $UCI -q delete dhcp.@dnsmasq[0].logfacility; fi
-		$UCI commit dhcp
-		rm -f "$PREV"
-	else
-		$UCI -q delete dhcp.@dnsmasq[0].logqueries; $UCI -q delete dhcp.@dnsmasq[0].logfacility; $UCI commit dhcp
+	if [ -e "$PREV" ] || [ -L "$PREV" ]; then
+		dns_begin
+		# If someone took ownership of DNS logging, preserve the pair. A
+		# previously restored pair is also valid when retrying disable.
+		if { [ "$lq" = 1 ] || [ "$lq" = "$pl" ]; } &&
+		   { [ "$lf" = "$DNSLOG" ] || [ "$lf" = "$pf" ]; }; then
+			dns_apply "$pl" "$pf" && restart_dns || fail "не удалось вернуть настройки dnsmasq"
+		else
+			pf=$lf
+		fi
 	fi
-	"$CFG" set APPS=0 >/dev/null 2>&1
-	restart_dns
-	rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DNSLOG" "$DIR/dns.map" "$DIR/dns.off"
+	set_apps 0 || fail "не удалось выключить сбор"
+	if [ -n "$stage" ]; then
+		rm -f "$PREV" || fail io
+		[ "$pf" = "$DNSLOG" ] || rm -f "$DNSLOG"
+	fi
+	rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/dns.map" "$DIR/dns.off"
 	printf '{"ok":true}\n' ;;
 clear)
 	rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/apps.day" "$DIR/apps.hist" "$DIR/apps.ip.day" "$DIR/apps.ip.hist" "$DIR/dns.map"

@@ -15,8 +15,11 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 NOW=1795032000
 printf '192.0.2.1|YouTube|%s|r1---sn.googlevideo.com\n192.0.2.1|Netflix|%s|static.netflix.com\n192.0.2.2|WrongApp|%s|www.youtube.com\n192.0.2.3|Одноклассники|%s|cdn.okcdn.ru\n192.0.2.4|RuTube|%s|cdn.rtbcdn.ru\n192.0.2.5|LegacyApp|%s\n' "$((NOW-30000))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" > "$TMP/map"
 cat > "$TMP/dns.log" <<'LOG'
+dnsmasq[1]: query[A] api.telegram.org from 127.0.0.1
 Nov 18 19:10:58 dnsmasq[1]: query[A] www.youtube.com from 127.0.0.1
 Nov 18 19:10:58 dnsmasq[1]: reply www.youtube.com is <CNAME>
+dnsmasq[1]: reply api.telegram.org is 203.0.113.80
+dnsmasq[1]: cached edge.unknown.example is 203.0.113.81
 Nov 18 19:10:58 dnsmasq[1]: reply r1---sn.googlevideo.com is 203.0.113.10
 Nov 18 19:10:59 dnsmasq[1]: query[A] api.unknown.example.com from 127.0.0.1
 Nov 18 19:10:59 dnsmasq[1]: reply api.unknown.example.com is 203.0.113.11
@@ -96,7 +99,10 @@ has "192.0.2.4|Прочее · rtbcdn.ru|$((NOW-60))|cdn.rtbcdn.ru"
 lacks "192.0.2.1|YouTube|"
 has "192.0.2.1|Netflix|$((NOW-60))|static.netflix.com"
 lacks "192.0.2.5|"
-has "203.0.113.10|YouTube|$NOW|www.youtube.com"
+has "203.0.113.10|YouTube|$NOW|r1---sn.googlevideo.com"
+has "203.0.113.80|Telegram|$NOW|api.telegram.org"
+has "203.0.113.81|Прочее · unknown.example|$NOW|edge.unknown.example"
+lacks "203.0.113.80|YouTube|"
 has "203.0.113.11|Прочее · example.com|$NOW|api.unknown.example.com"
 has "203.0.113.12|Netflix|$NOW|static.netflix.com"
 has "203.0.113.12|YouTube|$NOW|video.youtube.com"

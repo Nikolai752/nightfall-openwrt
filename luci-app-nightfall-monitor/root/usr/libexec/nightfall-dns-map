@@ -115,18 +115,18 @@ BEGIN {
     id=$(k-2) SUBSEP $(k-1)
     slot=($(k-2)+0)%1024
     if($k ~ /^query\[/) { delete owner[slot]; delete root[slot]; next }
-  } else if($k ~ /^query\[/) { cur=tolower($(k+1)); chain=0; next }
+  } else if($k ~ /^query\[/) next
   name=$(k+1); v=$(k+3)
   if($(k+2)!="is") next
   if(v=="<CNAME>") {
     if(tagged) {
       if(owner[slot]!=id) { owner[slot]=id; root[slot]=name }
-    } else if(tolower(name)==cur) chain=1
+    }
     next
   }
   if(v !~ /^[0-9a-fA-F.:]+$/) next
-  if(tagged) host=(owner[slot]==id ? root[slot] : name)
-  else host=(chain && cur!="" ? cur : name)
+  # Without a query ID even adjacent replies may belong to another request.
+  host=(tagged && owner[slot]==id ? root[slot] : name)
   host=tolower(host); sub(/\.$/,"",host)
   app=cls(host)
   if(app=="") { fallback=sld(host); if(fallback!="" && fallback ~ /\./) app="Прочее · " fallback }

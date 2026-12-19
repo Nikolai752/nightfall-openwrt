@@ -40,6 +40,23 @@ EOT
 done
 has() { command -v "$1" >/dev/null 2>&1; }
 
+# Restore DNS before touching LuCI or deleting anything. Never let a
+# legacy helper remove the snapshot after a failed UCI commit.
+restore_dns_before_uninstall() {
+	[ -e "$1" ] || [ -L "$1" ] || return 0
+	if [ "$("$2" dns-restore-version 2>/dev/null)" != 1 ]; then
+		echo "ОШИБКА: сначала обновите Nightfall до версии с безопасным восстановлением DNS. Резервная копия сохранена." >&2
+		return 1
+	fi
+	dns_result=$("$2" disable 2>/dev/null) &&
+		[ "$dns_result" = '{"ok":true}' ] && return 0
+	echo "ОШИБКА: не удалось восстановить настройки dnsmasq. Файлы Nightfall и резервная копия сохранены." >&2
+	return 1
+}
+if [ "$THEME_ONLY" = 0 ] && [ -z "$ROOT" ]; then
+	restore_dns_before_uninstall /etc/nightfall-apps.prev /usr/libexec/nightfall-apps || exit 1
+fi
+
 # 1. вернуть стандартную тему, если сейчас выбрана Nightfall
 if has uci && [ -z "$ROOT" ]; then
 	cur=$(uci -q get luci.main.mediaurlbase)
@@ -62,7 +79,6 @@ fi
 if [ "$THEME_ONLY" = 0 ]; then
 	# 2. вернуть системные изменения (dnsmasq/sysctl учёта по приложениям, правила блокировки)
 	if [ -z "$ROOT" ]; then
-		[ -x /usr/libexec/nightfall-apps ] && /usr/libexec/nightfall-apps disable >/dev/null 2>&1
 		has nft && nft delete table inet nightfall 2>/dev/null
 		# 3. остановить сборщик и бота (в том числе процессы вне procd)
 		if [ -x /etc/init.d/nightfall-collector ]; then
@@ -89,7 +105,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	       "$ROOT/etc/uci-defaults/30_luci-theme-nightfall" "$ROOT/etc/uci-defaults/40_nightfall-collector" \
 	       "$ROOT/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" "$ROOT/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" \
 	       "$ROOT/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" \
-	       "$ROOT/etc/sysctl.d/99-nightfall-acct.conf" "$ROOT/etc/nightfall-apps.prev" "$ROOT"/lib/upgrade/keep.d/nightfall-* \
+	       "$ROOT/etc/sysctl.d/99-nightfall-acct.conf" "$ROOT"/lib/upgrade/keep.d/nightfall-* \
 	       "$ROOT/tmp/nightfall" "$ROOT"/tmp/nightfall-* 2>/dev/null
 	if [ "$WIPE" = 1 ]; then
 		rm -f "$ROOT"/etc/nightfall-* 2>/dev/null
