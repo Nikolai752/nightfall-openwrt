@@ -2,8 +2,8 @@
  * /admin/status also dispatch there). Keep LuCI's cells, order, values, controls
  * and event listeners intact. Native lease rows are replaced on every poll. */
 function initPhoneLeases(view) {
-	// Match the theme's mobile stylesheet device cap and page layout breakpoint.
-	const query = window.matchMedia('screen and (max-device-width: 854px) and (max-width: 899px)');
+	// Match the viewport breakpoint of the table's CSS and the narrow Overview.
+	const query = window.matchMedia('screen and (max-width: 899px)');
 	const selector = 'table#status_leases, table#status_leases6';
 	const clean = value => value.replace(/\s+/g, ' ').trim();
 	const roles = new Map(), labelNode = document.createElement('template');
