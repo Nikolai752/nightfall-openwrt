@@ -62,6 +62,14 @@ runbot() {
 	PATH="$T/no-paste:$PATH" NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
 		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" NF_BLOCKBIN="${NF_TEST_BLOCKBIN:-$L/nightfall-block}" sh "$L/nightfall-bot" >/dev/null 2>&1
 }
+# Untracked panels are removed asynchronously. Wait for the mock API event.
+wait_for_delete() {
+	for wait_step in 1 2 3 4 5 6 7 8 9 10; do
+		grep -q '^DEL ' "$T/calls" && return 0
+		sleep 1
+	done
+	return 1
+}
 # заглушки: замер скорости, гостевая сеть, wifi и init-скрипты
 printf '#!/bin/sh\ntouch "$T/speed.started"\n' > "$T/speedbin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$T/guest.calls"\ncase "$1" in cands) printf "wifinet1|Guest|0|\\nwifinet2|Kids WiFi|1|1900000000\\n" ;; *) echo "{\\"ok\\":true}" ;; esac\n' > "$T/guestbin"
@@ -355,7 +363,7 @@ cd=$(grep 'METHOD sendWidget' "$T/calls" | LC_ALL=C sed 's/.*\[chat_data\] \({[^
 printf '%s' "$cd" | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.read()); assert d["h"]=="testrouter" and d["c"]==12 and d["m"]==60 and d["t"]==61.5 and d["p"]==12 and d["d"]==10.0 and d["u"]==1.0 and "r" in d and "w" in d' 2>/dev/null && ok "виджет: данные верные и это корректный JSON" || bad "виджет: данные: $cd"
 [ ${#cd} -lt 1024 ] && ok "виджет: данные меньше 1024 байт" || bad "виджет: данные слишком большие"
 [ "$(cat "$T/bot.widgets" 2>/dev/null)" = 101 ] && ok "виджет: сообщение запомнено" || bad "виджет: не запомнено: $(cat "$T/bot.widgets" 2>/dev/null)"
-conf 111 "" "" 1 1; rm -f "$T/mid"; upd cb 111 111 "status"; runbot; sleep 1
+conf 111 "" "" 1 1; rm -f "$T/mid"; upd cb 111 111 "status"; runbot; wait_for_delete
 grep -q 'METHOD sendWidget' "$T/calls" && grep '^DEL' "$T/calls" | grep -q 'message_ids=\[5\]' && ok "виджет: из меню присылается новый, сообщение с кнопкой убрано" || bad "виджет: из меню: $(cut -c1-90 "$T/calls")"
 touch "$T/widget.fail"; conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/status"; runbot
 grep -q 'METHOD sendMessage' "$T/calls" && grep 'METHOD sendMessage' "$T/calls" | LC_ALL=C grep -Fq '📊 testrouter' && ok "виджет: ошибка Telegram, пришёл обычный текст" || bad "виджет: нет запасного текста"
@@ -499,7 +507,7 @@ conf 222 111; rm -f "$T/upd.started"; upd cb 222 333 "up:go"; runbot
 conf 111 ""; rm -f "$T/bot.updskip" "$T/bot.updseen" "$T/bot.updchk"; upd cb 111 111 "up:skip"; runbot
 [ "$(cat "$T/bot.updskip" 2>/dev/null)" = "1.19.0" ] && ok "обновления: «Пропустить версию» запоминается" || bad "обновления: пропуск не записан"
 # правка не удалась: новая панель запоминается, старая удаляется (раньше оставались две панели с кнопками)
-conf 111 ""; rm -f "$T/mid"; : > "$T/bot.msgs"; : > "$T/bot.panel"; touch "$T/edit.fail"; upd cb 111 111 "status"; runbot; sleep 1; rm -f "$T/edit.fail"
+conf 111 ""; rm -f "$T/mid"; : > "$T/bot.msgs"; : > "$T/bot.panel"; touch "$T/edit.fail"; upd cb 111 111 "status"; runbot; wait_for_delete; rm -f "$T/edit.fail"
 grep '^DEL' "$T/calls" | grep -q '5' && ok "дубли: если правка не удалась, старая панель удаляется" || bad "дубли: старая панель осталась"
 grep -qx '101' "$T/bot.msgs" && ok "дубли: новая панель запомнена" || bad "дубли: новая панель не запомнена"
 # текстовая команда: прежняя панель удаляется, даже если её нет в списке

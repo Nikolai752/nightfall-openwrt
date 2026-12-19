@@ -98,7 +98,7 @@ function appsCard() {
 		function list() {
 			const nodes = [ action(tr('＋ Создать правило'), () => edit(null), 'primary') ];
 			for (const r of snapshot.rules) nodes.push(E('div', { class: 'nf-rule-item' }, [
-				E('b', {}, [ appGlyph(r[1], r[4]), r[1] ]), E('small', {}, r[6] ? tr('Включено') : tr('Выключено')),
+				E('b', {}, [ appGlyph(r[1], r[4]), tr(r[1]) ]), E('small', {}, r[6] ? tr('Включено') : tr('Выключено')),
 				E('span', {}, words(r[2] + ' ' + r[3]).join(' · ')),
 				action(tr('Изменить'), () => edit(r)), action(tr('＋ Добавить адрес'), () => edit(r, true))
 			]));
@@ -115,8 +115,8 @@ function appsCard() {
 			const preview = E('span', { class: 'nf-rule-preview' }, appGlyph(name, glyph));
 			icon.addEventListener('change', () => preview.replaceChildren(appGlyph('', icon.value)));
 			const choose = E('select', {}, [ option('', tr('Новое приложение')),
-				...snapshot.rules.map(r => option('u' + r[0], tr('Мои правила') + ' · ' + r[1])),
-				...snapshot.catalog.filter(a => !snapshot.rules.some(r => r[1] === a)).map(a => option('c' + a, a)) ]);
+				...snapshot.rules.map(r => option('u' + r[0], tr('Мои правила') + ' · ' + tr(r[1]))),
+				...snapshot.catalog.filter(a => !snapshot.rules.some(r => r[1] === a)).map(a => option('c' + a, tr(a))) ]);
 			choose.value = id ? 'u' + id : '';
 			choose.addEventListener('change', () => {
 				const val = choose.value;
@@ -464,7 +464,7 @@ function appsCard() {
 				fmtBytes(sum), 'net', context, () => [
 					E('div', { class: 'nf-apps-other-list' }, rows.map(r => E('div', { class: 'nf-apps-other-row' }, [
 						E('div', { class: 'nf-apps-other-label' }, [
-							E('span', { class: 'nf-apps-other-domain' }, r.a),
+							E('span', { class: 'nf-apps-other-domain' }, tr(r.a)),
 							E('small', {}, '↓ ' + fmtBytes(r.d) + ' · ↑ ' + fmtBytes(r.u)),
 							...[ 'VPN', 'Direct', 'Unknown' ].filter(k => r.routes[k] > 0).map(k =>
 								E('small', { class: 'nf-apps-other-route nf-apps-route-' + k.toLowerCase() }, (k === 'VPN' ? k : k === 'Direct' ? tr('Напрямую') : tr('Не определено')) + ' · ' + fmtBytes(r.routes[k])))

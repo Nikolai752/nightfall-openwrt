@@ -3788,3 +3788,42 @@ msgstr "应用域名和 IP 地址"
 
 msgid "Для всех устройств и маршрутов"
 msgstr "适用于所有设备和路由"
+
+msgid "Подробнее"
+msgstr "查看详情"
+
+msgid "Магнит"
+msgstr "Magnit 超市"
+
+msgid "Смотрим"
+msgstr "Smotrim 视频"
+
+msgid "TVIP · Телевидение"
+msgstr "TVIP · 电视"
+
+msgid "Сбер"
+msgstr "Sber 银行"
+
+msgid "Альфа-Банк"
+msgstr "Alfa 银行"
+
+msgid "ВТБ"
+msgstr "VTB 银行"
+
+msgid "2ГИС"
+msgstr "2GIS 地图"
+
+msgid "Пикабу"
+msgstr "Pikabu 社区"
+
+msgid "Хабр"
+msgstr "Habr 科技社区"
+
+msgid "СДЭК"
+msgstr "CDEK 快递"
+
+msgid "Авто.ру"
+msgstr "Auto.ru 汽车"
+
+msgid "Ассистент"
+msgstr "Ассистент 远程协助"

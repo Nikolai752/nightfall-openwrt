@@ -98,7 +98,7 @@ function appTrafficCategory(name) {
 
 function appTrafficDisplayName(name) {
 	const m = /^Прочее(?: · (.+))?$/.exec(name || '');
-	if (!m) return name || _('Неизвестное приложение');
+	if (!m) return name ? _(name) : _('Неизвестное приложение');
 	const domain = m[1] || '';
 	return ({ 'Нет DNS-имени': _('IP без DNS-имени'), 'Общий IP (CDN)': _('Общий IP / CDN'), 'Несколько доменов': _('Несколько доменов') })[domain] || domain || _('IP без DNS-имени');
 }
