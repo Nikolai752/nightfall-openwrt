@@ -61,14 +61,14 @@ cb_backup_cancel() {
 	reply "↩️ Восстановление отменено. Текущие настройки не изменены." "$KB_BACK"
 }
 
-cmd_reboot() { date +%s > "$DIR/reboot.ask"; reply "🔄 Перезагрузить $HOST?
+cmd_reboot() { rm -f "$DIR/reboot.ask"; reply "🔄 Перезагрузить $HOST?
 
 ⚠️ Интернет пропадёт примерно на 1–2 минуты.
-⏳ Подтвердите в течение минуты." "$KB_REBOOT"; }
+⏳ Подтвердите в течение минуты." "{\"inline_keyboard\":[[{\"text\":\"✅ Да, перезагрузить\",\"callback_data\":\"rb:yes:$id\"},{\"text\":\"↩️ Отмена\",\"callback_data\":\"rb:no:$id\"}]]}"
+	remember_ask reboot reboot
+}
 do_reboot() {
-	ask=$(cat "$DIR/reboot.ask" 2>/dev/null); rm -f "$DIR/reboot.ask"   # подтверждение одноразовое и живёт минуту
-	case "$ask" in ''|*[!0-9]*) reply "⌛ Подтверждение устарело. Запросите перезагрузку заново."; return ;; esac
-	[ $(( $(date +%s) - ask )) -le 60 ] || { reply "⌛ Подтверждение устарело. Запросите перезагрузку заново."; return; }
+	consume_ask reboot "$1" reboot || { reply "⌛ Подтверждение устарело. Запросите перезагрузку заново."; return; }
 	reply "🔄 Перезагружаю. Вернусь через пару минут." ""; ( sleep 2; $REBOOT ) >/dev/null 2>&1 &
 }
 

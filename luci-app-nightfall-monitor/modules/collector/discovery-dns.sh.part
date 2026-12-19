@@ -91,9 +91,10 @@ do_dns() {
 		fi
 		off=$(cat "$DIR/dns.off" 2>/dev/null); case "$off" in ''|*[!0-9]*) off=0 ;; esac
 		[ "$size" -ge "$off" ] || off=0
-		if [ "$size" -gt "$off" ]; then
+		if [ "$size" -gt "$off" ] || [ -e "$DIR/app-rules.changed" ]; then
 			tail -c +$((off + 1)) "$DNSLOG" 2>/dev/null | sh "${NF_DNSMAP:-/usr/libexec/nightfall-dns-map}" "$RULES" "$RULES_USER" "$DIR/dns.map" "$now" || return 0
 		fi
+		[ ! -e "$DIR/app-rules.changed" ] || rm -f "$DIR/app-rules.changed"
 		[ "$rebuild" = 0 ] || echo 2 > "$DIR/dns.map.v"
 		# журнал не должен расти бесконечно
 		if [ "$size" -gt 1048576 ]; then : > "$DNSLOG"; size=0; fi

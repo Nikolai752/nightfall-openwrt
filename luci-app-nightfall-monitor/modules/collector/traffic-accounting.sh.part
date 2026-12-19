@@ -272,6 +272,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		while ((getline l < f) > 0) {
 			if (l ~ /^#/ || l == "") continue
 			n = split(l, a, "|"); if (n < 3) continue
+			if (f==urules && a[5]=="nf-ui") managed[a[1]]=1
 			# Optional fourth field: exact destination/protocol/port. User rules load first.
 			if (n >= 4 && a[1] != "") {
 				m = split(a[4], endpoint, " ")
@@ -507,6 +508,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
 		if (fresh || !(flow in flowapp) ||
+		    ((current in managed) && flowapp[flow] ~ /^Прочее · [a-z0-9.-]+$/ && !disagree) ||
 		    (chosen=="ip" && current=="Ассистент" && flowapp[flow] ~ /^Прочее( ·|$)/) ||
 		    (origin[flow]=="relay" && chosen!="" && chosen!="relay") ||
 		    (flowapp[flow] == "Прочее · tvip-media.net" && current == "TVIP · Телевидение") || flowapp[flow] == "Прочее · Нет DNS-имени" ||

@@ -83,7 +83,7 @@ grep -q 'METHOD sendMessage' "$T/calls" && ok "группа: просмотр д
 conf -100500 111; upd -100500 222 "/reboot"; runbot
 grep -q 'Управление доступно только администраторам' "$T/calls" && ok "группа: посторонний не может запросить перезагрузку" || bad "группа: посторонний прошёл"
 [ -e "$T/rebooted" ] && bad "группа: посторонний перезагрузил роутер"
-conf -100500 111; upd cb -100500 222 "rb:yes"; date +%s > "$T/reboot.ask"; runbot
+conf -100500 111; upd cb -100500 222 "rb:yes:10"; echo "reboot 10 111 111 5 $(date +%s)" > "$T/reboot.ask"; runbot
 [ -e "$T/rebooted" ] && bad "группа: посторонний подтвердил перезагрузку" || ok "группа: посторонний не подтверждает перезагрузку"
 conf -100500 111; upd -100500 111 "/reboot"; runbot
 grep -q 'Подтвердите в течение минуты' "$T/calls" && ok "группа: администратор запрашивает перезагрузку" || bad "группа: администратор не прошёл"
@@ -92,12 +92,12 @@ conf -100500 ""; upd -100500 111 "/reboot"; runbot
 grep -q 'Управление доступно только администраторам' "$T/calls" && ok "группа без TG_USERS: управление закрыто" || bad "группа без TG_USERS: управление открыто"
 
 # 3. подтверждение перезагрузки: свежее срабатывает один раз, старое нет
-conf 111 ""; upd cb 111 111 "rb:yes"; date +%s > "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; echo "reboot 10 111 111 5 $(date +%s)" > "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && ok "перезагрузка: свежее подтверждение работает" || bad "перезагрузка: свежее подтверждение не сработало"
 [ -e "$T/reboot.ask" ] && bad "перезагрузка: подтверждение не одноразовое" || ok "перезагрузка: подтверждение одноразовое"
-conf 111 ""; upd cb 111 111 "rb:yes"; echo $(( $(date +%s) - 120 )) > "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; echo "reboot 10 111 111 5 $(( $(date +%s) - 120 ))" > "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && bad "перезагрузка: сработало устаревшее подтверждение" || ok "перезагрузка: устаревшее подтверждение отклонено"
-conf 111 ""; upd cb 111 111 "rb:yes"; rm -f "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; rm -f "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && bad "перезагрузка: сработало без запроса" || ok "перезагрузка: без запроса не срабатывает"
 
 # 4. прокси с паролем не должен попадать в аргументы curl
@@ -236,7 +236,7 @@ done
 # а клавиатура подмены соответствует разделу. В том числе отмена Wi-Fi без перезапуска.
 conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
 upd 111 111 "/menu"; runbot
-for spec in 'gs gs:on:wifinet1:60' 'menu status' 'svc rs:wifi' 'rs:wifi rs:y:wifi' 'svc rs:dns' 'status status' 'clients menu' 'traffic apps' 'apps traffic' 'speed sp:run' 'block block' 'wk menu' 'report menu' 'help menu' 'update menu'; do
+for spec in 'gs gs:on:wifinet1:60' 'menu status' 'svc rs:wifi' 'rs:wifi rs:y:wifi:10' 'rs:no:10 rs:dns' 'status status' 'clients menu' 'traffic apps' 'apps traffic' 'speed sp:run' 'block block' 'wk menu' 'report menu' 'help menu' 'update menu'; do
 	set -- $spec
 	old_panel=$(cat "$T/bot.panel")
 	upd cb 111 111 "$1"; sed -i "s/\"message_id\":5/\"message_id\":$old_panel/" "$T/updates"
@@ -288,20 +288,46 @@ grep -q '^on' "$T/guest.calls" 2>/dev/null && bad "гостевой Wi-Fi: пр�
 conf -100500 111; upd cb -100500 222 "gs:on:wifinet1:60"; runbot
 [ -s "$T/guest.calls" ] && bad "гостевой Wi-Fi: посторонний в группе включил сеть" || ok "гостевой Wi-Fi: посторонний не управляет"
 
+mv "$T/guestbin" "$T/guestbin.save"
+cat > "$T/guestbin" <<'SH'
+#!/bin/sh
+for i in 1 2 3 4 5 6; do echo "wifi$i|Visitors $i|0|"; done
+echo 'wifi7|Timed|1|1900000000'
+SH
+chmod +x "$T/guestbin"
+conf 111 ""; upd 111 111 "/guest"; runbot
+grep -Fq 'Гостевой Wi-Fi · 5 / 7' "$T/calls" && grep -q 'gs:off:wifi7' "$T/calls" || bad "гостевой Wi-Fi: счётчик или таймер"
+mv "$T/guestbin.save" "$T/guestbin"
+# Stale buttons must fail even when Telegram retains the original panel.
+for spec in "rs:wifi rs:no:10 rs:y:wifi:10 restart" "rb rb:no:10 rb:yes:10 reboot"; do
+	set -- $spec
+	conf 111 ""; echo 5 > "$T/bot.panel"; echo 5 > "$T/bot.msgs"
+	upd cb 111 111 "$1"; runbot
+	grep -Fq "$2" "$T/calls" && grep -Fq "$3" "$T/calls" && [ -s "$T/$4.ask" ] || bad "$4: нет кнопок подтверждения"
+	touch "$T/edit.fail" "$T/delete.fail"
+	upd cb 111 111 "$2"; runbot
+	rm -f "$T/edit.fail" "$T/delete.fail"
+	[ ! -e "$T/$4.ask" ] || bad "$4: Отмена оставила подтверждение"
+	upd cb 111 111 "$3"; runbot
+	grep -q 'Подтверждение устарело' "$T/calls" || bad "$4: старая кнопка принята"
+done
+conf 111 ""; echo "wifi 11 111 111 5 $(date +%s)" > "$T/restart.ask"
+upd cb 111 111 "rs:y:wifi:10"; runbot
+[ -s "$T/restart.ask" ] && grep -q 'Подтверждение устарело' "$T/calls" || bad "кнопка другого запроса"
 # 9. перезапуск служб
 conf 111 ""; upd cb 111 111 "rs:wifi"; runbot
 grep -q 'Подтвердите в течение минуты' "$T/calls" && grep -q 'Перезапустить: Wi-Fi' "$T/calls" && ok "службы: просьба подтверждения" || bad "службы: нет подтверждения"
 [ -e "$T/wifi.done" ] && bad "службы: перезапуск без подтверждения"
-conf 111 ""; echo "wifi $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi"; runbot; sleep 3
+conf 111 ""; echo "wifi 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && ok "службы: Wi-Fi перезапущен после подтверждения" || bad "службы: Wi-Fi не перезапущен"
 [ -e "$T/restart.ask" ] && bad "службы: подтверждение не одноразовое" || ok "службы: подтверждение одноразовое"
-conf 111 ""; echo "dns $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi"; runbot; sleep 3
+conf 111 ""; echo "dns 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && bad "службы: подтверждение чужой службы сработало" || ok "службы: подтверждение привязано к службе"
-conf 111 ""; echo "dns $(( $(date +%s) - 120 ))" > "$T/restart.ask"; upd cb 111 111 "rs:y:dns"; runbot; sleep 3
+conf 111 ""; echo "dns 10 111 111 5 $(( $(date +%s) - 120 ))" > "$T/restart.ask"; upd cb 111 111 "rs:y:dns:10"; runbot; sleep 3
 [ -e "$T/dns.done" ] && bad "службы: устаревшее подтверждение сработало" || ok "службы: устаревшее подтверждение отклонено"
-conf 111 ""; rm -f "$T/restart.ask"; upd cb 111 111 "rs:y:dns"; runbot; sleep 3
+conf 111 ""; rm -f "$T/restart.ask"; upd cb 111 111 "rs:y:dns:10"; runbot; sleep 3
 [ -e "$T/dns.done" ] && bad "службы: сработало без запроса" || ok "службы: без запроса не срабатывает"
-conf -100500 111; echo "wifi $(date +%s)" > "$T/restart.ask"; upd cb -100500 222 "rs:y:wifi"; runbot; sleep 3
+conf -100500 111; echo "wifi 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb -100500 222 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && bad "службы: посторонний в группе перезапустил Wi-Fi" || ok "службы: посторонний не перезапускает"
 
 # 11. виджет «Статус» (Bot API 10.4)
@@ -404,6 +430,8 @@ printf '%s\n' "$c" | grep -qx 'wifinet1|Guest Net|0|' && ok "cands: кавычк
 printf '%s\n' "$c" | grep -qx 'wifinet2|Гости|1|1900000000' && ok "cands: включённая сеть с временем выключения" || bad "cands: включённая сеть"
 printf '%s\n' "$c" | grep -q 'Home\|Uplink' && bad "cands: попали обычная сеть или клиент" || ok "cands: обычная сеть и клиент не попали"
 
+echo 'wifinet0|1900000000' >> "$T/guest.list"
+NF_UCI="$T/uci" NF_GUESTF="$T/guest.list" sh "$L/nightfall-guest" cands | grep -q '^wifinet0|Home|1|1900000000' || bad "сеть по таймеру исчезла"
 # 12. сохранение всей формы настроек, когда в файле пользователя нет части параметров (ошибка «PERSIST_ANY: допустимо 0 или 1»)
 cp "$L/../share/nightfall/nightfall-monitor.conf.default" "$T/def"
 grep -v '^PERSIST_ANY=' "$T/def" > "$T/def.old"       # файл по умолчанию из версий, где этого параметра не было

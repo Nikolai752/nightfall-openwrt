@@ -1,3 +1,28 @@
+## v1.30.31 · Свои правила приложений, клиенты Wi-Fi и Telegram
+
+- В «Обзоре» откройте «Трафик по приложениям» → «Не распознано» и назначьте домен новому или существующему приложению. В «Моих правилах» можно объединять домены и точные назначения IP, выбирать значок, отключать правило и удалять адреса по одному. Для сохранённых доменов доступна обратимая группировка истории.
+- В «Wi-Fi сейчас» имя ретранслятора раскрывает список клиентов, а кружок открывает карточку устройства с графиками. На телефоне сигнал и кнопка отключения выровнены. Улучшена читаемость в стеклянной теме.
+- Добавлено распознавание TVIP и уточнён учёт сеансов «Ассистента» при смене серверов. При свёртке таблицы приложений и восстановлении истории сохраняются итоги. Исправлена сортировка больших объёмов на OpenWrt.
+- Обновлены статус, виджет и отчёты Telegram. При отказе в правке бот сохраняет прежнюю панель до успешной замены. Кнопки работают без утилиты paste. Отмена аннулирует подтверждение перезапуска, а сети по таймеру остаются в списке гостевого Wi-Fi.
+
+### English
+
+## v1.30.31 · Custom application rules, Wi-Fi clients and Telegram
+
+- Assign an unrecognized domain to an existing or new app from Overview → Traffic by application. My rules groups domains and exact IP endpoints under one icon. Disable a rule, remove individual addresses or optionally regroup matching historical domains.
+- Select a repeater name to expand its clients or an avatar to open device charts. Mobile signal and disconnect controls align, with improved contrast on light glass.
+- Added TVIP recognition and refined Assistant session detection across relay changes. Traffic totals survive table compaction and history restoration. Large counters sort correctly on OpenWrt.
+- Refreshed Telegram status, widget and reports. The bot keeps the old panel until its replacement succeeds and works without paste. Cancel invalidates restart confirmations. Timed guest networks stay accessible.
+
+### 中文
+
+## v1.30.31 · 自定义应用规则、Wi-Fi 客户端与 Telegram
+
+- 在概览的应用流量卡片中，可将未识别的域名归入新应用或已有应用。“我的规则”支持为多个域名和精确 IP 目标设置统一图标、停用规则、单独删除地址，以及按完全匹配的域名重新归类历史记录。
+- 点击中继器名称即可展开客户端，点击头像可查看设备图表。移动端信号和断开按钮已对齐，并提高了浅色玻璃主题的对比度。
+- 新增 TVIP 识别，改进了 Ассистент 切换中继服务器时的识别。应用表压缩和历史恢复时保留流量总计，修复了 OpenWrt 大数值排序。
+- 更新了 Telegram 状态、组件和报告。新面板发送成功后才清理旧面板，无需 paste 工具。取消操作会使重启确认失效，定时访客网络在启用后仍可管理。
+
 ## v1.30.30 · Быстрые действия и Wi-Fi на планшетах
 
 - В «Мониторе ресурсов» кнопка «⚡ Действия» рядом с «Паузой» доступна на всех вкладках. На телефоне панель открывается снизу. «Обновить данные» выполняет один опрос даже на паузе. «Проверить интернет» открывает диагностику шлюза, интернета и DNS. (#83)

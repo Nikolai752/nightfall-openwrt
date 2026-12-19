@@ -2,6 +2,18 @@
 
 [Русский](traffic-accounting.md) · [English](traffic-accounting.en.md) · [简体中文](traffic-accounting.zh-CN.md)
 
+## My rules
+
+1. Go to Overview → Traffic by application → Unrecognized. Select ＋ Rule beside a domain. Choose a catalog app, your existing rule or a new name and icon.
+2. For traffic without DNS, open Today → Recognition diagnostics. Select a TCP or UDP destination without a DNS name. Verify the service first. Multiple apps may share CDN endpoints and confirmed DNS names can take precedence.
+3. Add more addresses under My rules. Remove one with × and save, disable the rule temporarily or confirm deletion of the entire rule. Rules apply to all devices and routes.
+
+For example, one TV application can contain `video.example.org`, `stream.example.net` and `192.0.2.5/tcp/8443`. Domains include subdomains. IPv4 and IPv6 destinations require a protocol and port. The editor accepts 1–64 addresses per rule and a payload up to 4096 bytes. Exact duplicates are rejected. Reopen the list if another tab changed it.
+
+By default LuCI and Telegram regroup exact “Other · domain” matches on read. Turn off the history option to reverse this view. Raw counters and already classified traffic remain intact. Historical IP-only and ambiguous CDN entries stay under Other. Active connections can retain their old name until reconnection.
+
+Nightfall backups include `/etc/nightfall-apps.list`. The editor only changes rows marked `nf-ui`. Disabled rows use the `#nf-off:` prefix. Manual rules remain in place. TVIP already includes `tvip-media.net` without matching all traffic on port 80.
+
 ## Reading the identification percentage
 
 The bar shows the share of downloaded and uploaded bytes outside Other for the selected device and period. It includes apps beyond the visible leaders and identified apps with an unknown route. It works without Steer and is hidden when there is no traffic.

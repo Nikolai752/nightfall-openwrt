@@ -18,8 +18,9 @@ const APP_SHAPES = {
 const APP_GLYPH = { 'TVIP · Телевидение': 'play', 'Ассистент': 'desktop', 'AnyDesk': 'desktop', 'RustDesk': 'desktop', 'TeamViewer': 'desktop', 'Splashtop': 'desktop', 'Chrome Remote Desktop': 'desktop',
 	'YouTube': 'play', 'Netflix': 'play', 'Twitch': 'play', 'Telegram': 'chat', 'WhatsApp': 'chat', 'Discord': 'chat', 'ВКонтакте': 'people', 'Facebook': 'people', 'X (Twitter)': 'chat',
 	'Instagram': 'camera', 'TikTok': 'music', 'Spotify': 'music', 'Zoom': 'video', 'Steam': 'game', 'Яндекс': 'search', 'Google': 'search', 'Cloudflare': 'cloud', 'Amazon': 'cloud', 'Apple': 'apps', 'Microsoft': 'apps', 'RuTube': 'play', 'VK Видео': 'play', 'Одноклассники': 'people', 'MAX': 'chat', 'Дзен': 'play', 'RuStore': 'apps', 'Wildberries': 'apps', 'Wibes': 'play', 'Ozon': 'apps', 'Avito': 'search', 'Госуслуги': 'apps', 'Т-Банк': 'apps', 'Kaspersky': 'apps', 'Lesta': 'game', 'GitHub': 'apps', 'Dropbox': 'cloud', 'OneDrive': 'cloud', 'PlayStation': 'game', 'Xbox': 'game', 'Epic Games': 'game' };
-function appGlyph(name) {
-	const el = SVG('svg', { viewBox: '0 0 24 24', width: 18, height: 18, class: 'nf-ic', 'aria-hidden': 'true' }, (APP_SHAPES[APP_GLYPH[name] || 'globe']).map(sh => SVG(sh[0], sh[1])));
+function appGlyph(name, custom) {
+	const glyph = Object.prototype.hasOwnProperty.call(APP_SHAPES, custom) ? custom : Object.prototype.hasOwnProperty.call(APP_GLYPH, name) ? APP_GLYPH[name] : 'globe';
+	const el = SVG('svg', { viewBox: '0 0 24 24', width: 18, height: 18, class: 'nf-ic', 'aria-hidden': 'true' }, APP_SHAPES[glyph].map(sh => SVG(sh[0], sh[1])));
 	return el;
 }
 const APP_COLORS = { 'TVIP · Телевидение': '#0ca8a3', 'Ассистент': '#37b7eb', 'AnyDesk': '#ef443b', 'RustDesk': '#41a5ed', 'TeamViewer': '#518af5', 'Splashtop': '#28bf85', 'Chrome Remote Desktop': '#659aea',
@@ -76,6 +77,125 @@ function sumApps(data, days, ip) {
 function appsCard() {
 	// Keep the snapshot and the trigger stable during the 15-second overview poll.
 	let detailsOpen = false;
+	// Keep the editor inside the existing modal. Fetch the full catalog only on demand.
+	const action = (label, click, style = '') => E('button', { type: 'button', class: 'nf-rule-btn ' + style, click }, label);
+	function rulePanel(seed, close) {
+		const panel = E('div', { class: 'nf-rules' }, tr('Загрузка…'));
+		const note = text => E('p', { class: 'nf-apps-other-note' }, text);
+		const field = (label, control) => E('label', { class: 'nf-rule-field' }, [ E('span', {}, label), control ]);
+		const option = (value, text) => E('option', { value }, text);
+		const input = (value, placeholder) => E('input', { type: 'text', value, placeholder, autocomplete: 'off', spellcheck: 'false' });
+		const words = value => value.split(/\s+/).filter(Boolean);
+		const error = E('div', { role: 'alert', class: 'nf-rule-error' });
+		const icons = { globe: tr('Сайт'), play: tr('Плеер'), desktop: tr('Компьютер'), game: tr('Игры'), music: tr('Музыка'),
+			cloud: tr('Облако'), apps: tr('Приложения'), video: tr('Видео'), chat: tr('Чат'), people: tr('Люди'), camera: tr('Камера'), search: tr('Поиск') };
+		let snapshot, saving = false;
+		const redraw = nodes => {
+			panel.replaceChildren(...nodes);
+			const parent = panel.closest('.nf-apps-scroll');
+			if (parent) { parent.scrollTop = 0; parent.focus({ preventScroll: true }); }
+		};
+		function list() {
+			const nodes = [ action(tr('＋ Создать правило'), () => edit(null), 'primary') ];
+			for (const r of snapshot.rules) nodes.push(E('div', { class: 'nf-rule-item' }, [
+				E('b', {}, [ appGlyph(r[1], r[4]), r[1] ]), E('small', {}, r[6] ? tr('Включено') : tr('Выключено')),
+				E('span', {}, words(r[2] + ' ' + r[3]).join(' · ')),
+				action(tr('Изменить'), () => edit(r)), action(tr('＋ Добавить адрес'), () => edit(r, true))
+			]));
+			nodes.push(note(tr('Здесь показаны правила, созданные в интерфейсе. Записи, добавленные вручную в файл, сохраняются отдельно.')));
+			redraw(nodes);
+		}
+		function edit(rule, add = false) {
+			const [ id, name, domains, tuples, glyph, history, enabled ] = rule || [ 0, '', '', '', 'globe', 1, 1 ];
+			const addresses = E('div', { class: 'nf-rule-addresses' });
+			const title = input(name, tr('Название приложения'));
+			title.maxLength = 48;
+			const icon = E('select', {}, Object.keys(icons).map(k => option(k, icons[k])));
+			icon.value = glyph;
+			const preview = E('span', { class: 'nf-rule-preview' }, appGlyph(name, glyph));
+			icon.addEventListener('change', () => preview.replaceChildren(appGlyph('', icon.value)));
+			const choose = E('select', {}, [ option('', tr('Новое приложение')),
+				...snapshot.rules.map(r => option('u' + r[0], tr('Мои правила') + ' · ' + r[1])),
+				...snapshot.catalog.filter(a => !snapshot.rules.some(r => r[1] === a)).map(a => option('c' + a, a)) ]);
+			choose.value = id ? 'u' + id : '';
+			choose.addEventListener('change', () => {
+				const val = choose.value;
+				if (val.startsWith('u')) return edit(snapshot.rules.find(r => 'u' + r[0] === val));
+				if (id) return edit(null, val);
+				title.value = val.slice(1);
+				icon.value = APP_GLYPH[title.value] || 'globe';
+				preview.replaceChildren(appGlyph('', icon.value));
+			});
+			if (typeof add === 'string' && add) { choose.value = add; choose.dispatchEvent(new Event('change')); }
+			const past = E('input', { type: 'checkbox' }), active = E('input', { type: 'checkbox' });
+			past.checked = !!history; active.checked = !!enabled;
+			function address(value) {
+				const [ host, proto, port ] = value.split('/');
+				const type = E('select', { 'aria-label': tr('Тип адреса') }, [ option('', tr('Домен')), option('tcp', 'TCP'), option('udp', 'UDP') ]);
+				type.value = proto || '';
+				const target = input(host, 'example.org'), number = input(port || '', tr('Порт'));
+				target.setAttribute('aria-label', tr('Домен или IP'));
+				number.setAttribute('aria-label', tr('Порт')); number.inputMode = 'numeric';
+				const sync = () => { row.classList.toggle('endpoint', !!type.value); number.hidden = !type.value; target.placeholder = type.value ? '192.0.2.1' : 'example.org'; };
+				type.addEventListener('change', sync);
+				const remove = action('×', () => {
+					if (!target.value || window.confirm(tr('Убрать адрес из правила?'))) row.remove();
+				}, 'danger');
+				remove.setAttribute('aria-label', tr('Удалить адрес'));
+				const row = E('div', { class: 'nf-rule-address' }, [ type, target, number, remove ]);
+				sync(); addresses.appendChild(row);
+				return target;
+			}
+			const initial = words(domains + ' ' + tuples);
+			if (seed && !initial.includes(seed)) initial.push(seed);
+			initial.forEach(address);
+			if (!initial.length || add === true) address('');
+			error.textContent = '';
+			async function save(del) {
+				if (saving || (del && !window.confirm(tr('Удалить правило со всеми адресами?')))) return;
+				const d = [], ips = [], invalid = tr('Проверьте название, домены, IP и порты. Добавьте от 1 до 64 адресов.');
+				if (!del) {
+					if (!title.value.trim() || /[|<>"\\]/.test(title.value)) { error.textContent = invalid; return; }
+					for (const row of addresses.children) {
+						const [ type, target, number ] = row.children;
+						const host = target.value.trim().toLowerCase().replace(/\.$/, '');
+						if (!host || /[\s|/]/.test(host) || (type.value && !/^\d+$/.test(number.value))) {
+							error.textContent = invalid; target.focus(); return;
+						}
+						if (type.value) ips.push(host + '/' + type.value + '/' + number.value);
+						else d.push(host);
+					}
+				}
+				const payload = [ title.value.trim(), d.join(' '), ips.join(' '), icon.value, +past.checked, +active.checked ].join('|');
+				saving = true;
+				try {
+					const res = await fs.exec_direct(APPSBIN, [ 'rule', snapshot.revision, String(id), del ? 'delete' : payload ], 'json');
+					if (res && res.ok) { close(true); return; }
+					error.textContent = res?.error === 'conflict' ? tr('Название или адрес уже есть в правилах. Выберите существующее правило или уберите повтор.') :
+						res?.error === 'stale' ? tr('Список изменился. Откройте правила заново.') :
+						res?.error === 'invalid' ? invalid : tr('Не удалось сохранить правило.');
+				} catch (_) { error.textContent = tr('Не удалось сохранить правило.'); }
+				finally { saving = false; }
+			}
+			redraw([
+				...(!id || seed ? [ field(tr('Добавить к приложению'), choose) ] : []),
+				E('div', { class: 'nf-rule-fields' }, [ field(tr('Название приложения'), title), field(tr('Значок'), E('div', { class: 'nf-rule-icon' }, [ preview, icon ])) ]),
+				addresses, action(tr('＋ Добавить адрес'), () => address('').focus()),
+				note(tr('Домен включает поддомены. Для IP укажите протокол и порт. На общем IP или CDN могут работать разные приложения.')),
+				E('label', {}, [ active, tr('Правило включено') ]),
+				E('label', {}, [ past, tr('Показывать в истории точные совпадения домена из «Прочего»') ]),
+				error, E('div', { class: 'nf-rule-actions' }, [ action(tr('Сохранить'), () => save(false), 'primary'),
+					action(tr('Мои правила'), list), ...(id ? [ action(tr('Удалить правило'), () => save(true), 'danger') ] : []) ])
+			]);
+		}
+		fs.exec_direct(APPSBIN, [ 'rules' ], 'json').then(r => {
+			if (!r?.ok) throw new Error();
+			snapshot = r;
+			if (seed) edit(null); else list();
+		}).catch(() => { panel.textContent = tr('Не удалось загрузить правила.'); });
+		return panel;
+	}
+
 	function detailsButton(title, hint, amount, icon, context, build) {
 		const trigger = E('button', { type: 'button', class: 'nf-apps-other-panel nf-apps-other-head nf-apps-open',
 			'aria-haspopup': 'dialog', click: open }, [
@@ -87,7 +207,21 @@ function appsCard() {
 			if (detailsOpen || document.querySelector('.nf-dlg-bg')) return;
 			const bg = E('div', { class: 'nf-dlg-bg nf-apps-overlay' });
 			const closeBtn = E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×');
-			const scroll = E('div', { class: 'nf-apps-scroll', tabindex: '0', role: 'region', 'aria-label': title }, build());
+			const scroll = E('div', { class: 'nf-apps-scroll', tabindex: '0', role: 'region', 'aria-label': title }, build(close));
+			scroll.addEventListener('click', ev => {
+				const btn = ev.target.closest('[data-rule-seed]');
+				if (!btn) return;
+				const back = action(tr('‹ Назад'), () => {
+					scroll.replaceChildren(...contents);
+					if (find) find.hidden = false;
+					btn.focus();
+				});
+				const contents = Array.from(scroll.childNodes), find = dlg.querySelector('.nf-apps-find');
+				if (find) find.hidden = true;
+				scroll.replaceChildren(back, rulePanel(btn.dataset.ruleSeed, close));
+				scroll.scrollTop = 0;
+				back.focus();
+			});
 			const rows = Array.from(scroll.querySelectorAll('.nf-apps-other-row, .nf-diag-flow'));
 			const count = E('span', { 'aria-live': 'polite' }, String(rows.length));
 			const search = E('input', { type: 'search', placeholder: tr('Поиск по списку…'), 'aria-label': tr('Поиск по списку…') });
@@ -109,21 +243,24 @@ function appsCard() {
 				...(rows.length ? [ E('div', { class: 'nf-apps-find' }, [ search, count ]) ] : []), scroll
 			]);
 			let closing = false;
-			function close() {
-				if (closing) return;
+			function close(refresh) {
+				if (closing) { if (refresh === true) window.setTimeout(load, 250); return; }
 				closing = true;
 				bg.classList.remove('on');
 				window.setTimeout(() => {
 					bg.remove();
 					detailsOpen = false;
 					if (trigger.isConnected) trigger.focus({ preventScroll: true });
+					if (refresh === true) load();
 				}, 200);
 			}
 			bg.addEventListener('keydown', ev => {
 				if (ev.key === 'Escape') { ev.preventDefault(); close(); }
 				if (ev.key !== 'Tab') return;
-				if (ev.shiftKey && ev.target === closeBtn) { ev.preventDefault(); scroll.focus(); }
-				else if (!ev.shiftKey && ev.target === scroll) { ev.preventDefault(); closeBtn.focus(); }
+				const tabs = Array.from(dlg.querySelectorAll('button, input, select, [tabindex="0"]')).filter(n => n.getClientRects().length && !n.disabled);
+				const last = tabs[tabs.length - 1];
+				if (ev.shiftKey && ev.target === closeBtn) { ev.preventDefault(); last.focus(); }
+				else if (!ev.shiftKey && ev.target === last) { ev.preventDefault(); closeBtn.focus(); }
 			});
 			bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
 			bg.appendChild(dlg);
@@ -225,7 +362,7 @@ function appsCard() {
 			E('button', { type: 'button', 'aria-pressed': String(x[0] === period), click: () => { period = x[0]; render(); } }, tr(x[1]))));
 
 		const { tot, other, routes, steerBytes, matchBytes, recognized, coverage } = sumApps(data, p[2], dev);
-		const byApp = {};
+		const byApp = Object.create(null), customIcons = new Map(data.icons || []);
 		for (const k of Object.keys(tot)) {
 			const v = tot[k], a = v[2], route = v[3], d = v[0], u = v[1], t = d + u;
 			const r = byApp[a] || (byApp[a] = { a, d: 0, u: 0, t: 0, routes: {} });
@@ -237,6 +374,8 @@ function appsCard() {
 		const list = rows.filter(r => r.a !== 'Прочее').slice(0, 8).concat(rows.filter(r => r.a === 'Прочее').slice(0, 1));
 		const context = tr(p[1]) + ' · ' + (dev ? (label(dev) === dev ? dev : label(dev) + ' · ' + dev) : tr('Все устройства'));
 		const content = [];
+		const canEdit = Array.isArray(data.icons);
+		const ruleButton = seed => E('button', { type: 'button', class: 'nf-rule-btn', 'data-rule-seed': seed }, tr('＋ Правило'));
 		if (sum > 0) {
 			const routeCards = [ [ 'VPN', routes.VPN, 'vpn' ], [ tr('Напрямую'), routes.Direct, 'direct' ], [ tr('Не определено'), routes.Unknown, 'unknown' ] ];
 			content.push(E('div', { class: 'nf-apps-summary' }, routeCards.map(x => E('div', { class: 'nf-apps-summary-item ' + x[2] }, [ E('span', {}, x[0]), E('b', {}, fmtBytes(x[1])), E('small', {}, nf1.format(x[1] / sum * 100) + '%') ]))));
@@ -276,9 +415,9 @@ function appsCard() {
 						class: 'nf-apps-route nf-apps-route-' + route.toLowerCase(),
 						title: (route === 'VPN' ? 'VPN' : route === 'Direct' ? tr('Напрямую') : tr('Неизвестно')) + ': ' + fmtBytes(r.routes[route])
 					}, (route === 'VPN' ? 'VPN' : route === 'Direct' ? tr('Прямо') : tr('Неизв.')) + ' · ' + fmtBytes(r.routes[route])));
-				content.push(E('div', { class: 'nf-apps-r', style: '--c:' + (APP_COLORS[r.a] || 'var(--nf-text-dim)') }, [
+				content.push(E('div', { class: 'nf-apps-r', style: '--c:' + (Object.prototype.hasOwnProperty.call(APP_COLORS, r.a) ? APP_COLORS[r.a] : 'var(--nf-text-dim)') }, [
 					E('div', { class: 'nf-apps-n' }, [
-						E('div', { class: 'nf-apps-title' }, [ r.a === 'Прочее' ? E('i') : appGlyph(r.a), E('b', {}, tr(r.a)) ]),
+						E('div', { class: 'nf-apps-title' }, [ r.a === 'Прочее' ? E('i') : appGlyph(r.a, customIcons.get(r.a)), E('b', {}, tr(r.a)) ]),
 						E('div', { class: 'nf-apps-routes' }, routeBadges)
 					]),
 					E('div', { class: 'nf-top-bar nf-apps-track' }, [ 'VPN', 'Direct', 'Unknown' ].filter(route => r.routes[route] > 0).map(route =>
@@ -308,6 +447,7 @@ function appsCard() {
 							E('div', { class: 'nf-apps-other-list' }, top.map(x => E('div', { class: 'nf-apps-other-row' }, [
 								E('div', { class: 'nf-apps-other-label' }, [
 									E('span', { class: 'nf-apps-other-domain', title: x.reason || x.domain }, x.domain),
+									...(canEdit && !x.reason && x.domain.includes('.') ? [ ruleButton(x.domain) ] : []),
 									E('small', { class: 'nf-apps-other-route nf-apps-route-' + x.route.toLowerCase() }, x.route === 'VPN' ? 'VPN' : x.route === 'Direct' ? tr('Напрямую') : tr('Неизв.'))
 								]),
 								E('b', { class: 'nf-apps-other-size' }, fmtBytes(x.t)),
@@ -357,12 +497,15 @@ function appsCard() {
 					const path = route === 'Direct' ? tr('Напрямую') : route === 'VPN' ? route : tr('Неизв.');
 					panel.push(E('div', { class: 'nf-diag-flow' }, [
 						E('div', { class: 'nf-steer-share' }, [ E('span', {}, endpoint + ' · ' + proto.toUpperCase()), E('b', {}, fmtBytes(bytes)) ]),
-						E('small', {}, client + ' · ' + path + ' · ' + reasons[reason])
+						E('small', {}, client + ' · ' + path + ' · ' + reasons[reason]),
+						...(canEdit && reason === 'nodns' && ['tcp', 'udp'].includes(proto) && +port > 0 ? [ ruleButton(dst + '/' + proto + '/' + port) ] : [])
 					]));
 				}
 				return panel;
 			}));
 		}
+		if (canEdit) content.push(detailsButton(tr('Мои правила'), tr('Домены и IP-адреса приложений'), '', 'system',
+			tr('Для всех устройств и маршрутов'), close => [ rulePanel('', close) ]));
 		body.replaceChildren(E('div', { class: 'nf-apps-bar' }, [ seg, sel ]), ...content,
 			E('div', { class: 'nf-apps-f' }, [
 				E('span', {}, tr('Маршрут определяется по доступным правилам маршрутизации. «Не определено» означает, что данных недостаточно; DoH/DoT и сторонний DNS могут ограничивать распознавание приложений.')),

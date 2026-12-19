@@ -43,7 +43,21 @@ KB_SPEED='{"inline_keyboard":[[{"text":"▶️ Замерить сейчас","c
 KB_STATUS='{"inline_keyboard":[[{"text":"🔄 Обновить","callback_data":"status"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
 KB_BACK='{"inline_keyboard":[[{"text":"🏠 Меню","callback_data":"menu"}]]}'
 KB_SVC='{"inline_keyboard":[[{"text":"📡 Wi-Fi","callback_data":"rs:wifi"},{"text":"🌐 DHCP и DNS","callback_data":"rs:dns"}],[{"text":"🛡 Брандмауэр","callback_data":"rs:fw"},{"text":"🔌 Сеть","callback_data":"rs:net"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
-KB_REBOOT='{"inline_keyboard":[[{"text":"✅ Да, перезагрузить","callback_data":"rb:yes"},{"text":"↩️ Отмена","callback_data":"menu"}]]}'
+# Telegram update IDs distinguish successive questions even on the same panel.
+remember_ask() {
+	[ -n "$SHOWN" ] && [ -n "$id" ] || return 1
+	printf '%s %s %s %s %s %s\n' "$1" "$id" "$CHAT" "$FROM" "$SHOWN" "$(date +%s)" > "$DIR/$2.ask"
+}
+consume_ask() {
+	[ -n "$cb" ] && [ -n "$mid" ] && [ -n "$2" ] || return 1
+	read -r action request room sender panel stamp < "$DIR/$1.ask" || return 1
+	[ "$request" = "$2" ] && [ "$room" = "$CHAT" ] && [ "$sender" = "$FROM" ] && [ "$panel" = "$mid" ] || return 1
+	[ "$3" = cancel ] || [ "$action" = "$3" ] || return 1
+	rm "$DIR/$1.ask" || return 1
+	case "$stamp" in ''|*[!0-9]*) return 1 ;; esac
+	age=$(( $(date +%s) - stamp ))
+	[ "$age" -ge 0 ] && [ "$age" -le 60 ]
+}
 KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить настройки","callback_data":"bk:apply:ID"}],[{"text":"↩️ Отмена","callback_data":"bk:cancel:ID"}]]}'
 MID=""   # id сообщения с нажатой кнопкой: если он есть, ответ правит это сообщение, а не шлёт новое
 UMID=""  # id сообщения-команды, которую написал человек (его удаляем, чтобы в чате оставался только ответ)

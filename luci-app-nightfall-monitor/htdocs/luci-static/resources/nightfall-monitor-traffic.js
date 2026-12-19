@@ -93,7 +93,7 @@ function appTrafficCategory(name) {
 		if (/^(?:windows\.com|windows\.net|live\.net|msn\.com)$/i.test(domain)) return 'Системные службы';
 		return 'Не определено';
 	}
-	return APP_TRAFFIC_CATEGORIES[name] || 'Другие приложения';
+	return (Object.prototype.hasOwnProperty.call(APP_TRAFFIC_CATEGORIES, name) && APP_TRAFFIC_CATEGORIES[name]) || 'Другие приложения';
 }
 
 function appTrafficDisplayName(name) {
@@ -104,7 +104,7 @@ function appTrafficDisplayName(name) {
 }
 
 function sumMonitorAppTraffic(data, days, ip) {
-	const apps = {}, categories = {}, routes = { VPN: 0, Direct: 0, Unknown: 0 }, devices = {};
+	const apps = Object.create(null), categories = Object.create(null), routes = { VPN: 0, Direct: 0, Unknown: 0 }, devices = {};
 	const selectedIps = new Set();
 	if (ip && typeof ip.forEach === 'function') ip.forEach(x => selectedIps.add(normalizeMonitorIp(x)));
 	else if (ip) selectedIps.add(normalizeMonitorIp(ip));
@@ -118,7 +118,7 @@ function sumMonitorAppTraffic(data, days, ip) {
 		if (selectedIps.size && !selectedIps.has(normalizeMonitorIp(addr))) return;
 		const a = apps[name] || (apps[name] = { name, category: appTrafficCategory(name), down: 0, up: 0, total: 0, routes: {} });
 		a.down += d; a.up += u; a.total += total; a.routes[route] = (a.routes[route] || 0) + total;
-		const c = categories[a.category] || (categories[a.category] = { name: a.category, total: 0, apps: {} });
+		const c = categories[a.category] || (categories[a.category] = { name: a.category, total: 0, apps: Object.create(null) });
 		c.total += total; c.apps[name] = a;
 		routes[route] += total;
 		devices[addr] = (devices[addr] || 0) + total;

@@ -636,3 +636,50 @@ html .nf-wifi-b .nf-wifi-name-toggle > .nf-wifi-client-count {
   color: var(--nf-wifi-badge-fg); background: var(--nf-wifi-badge-bg);
   font-size: 11px; font-weight: 650; line-height: 1;
 }
+
+/* The base dark palette still supplies a pale red on forced light glass. */
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] #view #wifi_assoclist_table .cbi-button-remove {
+  color: #861124 !important;
+  background: #fff1f2 !important;
+  border-color: #dbacb2 !important;
+}
+
+/* Application rules share the traffic dialog, including its scroll boundary. */
+.nf-apps-dialog .nf-apps-find[hidden] { display: none; }
+.nf-apps-dialog .nf-rules, .nf-rule-addresses, .nf-rule-field {
+  display: grid; gap: 9px; min-width: 0; grid-template-columns: minmax(0,1fr);
+}
+.nf-apps-dialog .nf-rules { margin-top: 10px; font-size: 13px; }
+.nf-apps-dialog .nf-rule-field { gap: 4px; color: var(--nf-text-dim); }
+.nf-rules label:not(.nf-rule-field), .nf-rule-actions, .nf-rule-icon, .nf-rule-item b {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.nf-rule-actions { flex-wrap: wrap; }
+.nf-rule-item, .nf-rule-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.nf-rule-item { background: var(--nf-hover); border-radius: 12px; padding: 12px; overflow-wrap: anywhere; }
+.nf-rule-item span { grid-column: 1 / -1; color: var(--nf-text-dim); }
+.nf-rule-fields { grid-template-columns: minmax(0,3fr) minmax(0,2fr); }
+.nf-rule-preview { display: flex; color: var(--nf-accent); }
+.nf-rule-address { display: flex; align-items: center; gap: 5px; }
+.nf-apps-dialog .nf-rules :is(select,input[type=text]) {
+  min-width: 0 !important; width: 100%; padding: 7px; margin: 0; box-sizing: border-box;
+  background: var(--nf-hover); color: var(--nf-text); border: 1px solid var(--nf-stroke); border-radius: 9px; font: inherit;
+}
+.nf-apps-dialog .nf-rule-address select { flex: 0 0 82px; }
+.nf-apps-dialog .nf-rule-address input[inputmode] { flex: 0 0 60px; }
+.nf-apps-dialog button.nf-rule-btn {
+  color: var(--nf-accent); background: color-mix(in srgb,var(--nf-accent) 10%,transparent);
+  padding: 6px 9px; margin: 0; border: 0; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.nf-apps-dialog .nf-rules button.nf-rule-btn { min-height: 36px; min-width: 34px; }
+.nf-apps-dialog button.nf-rule-btn.primary { color: white; background: #1857cc; }
+.nf-apps-dialog button.nf-rule-btn.danger { background: #fff1f2; color: #861124; }
+.nf-apps-dialog .nf-rule-error:not(:empty) { background: #fff1f2; color: #861124; border-radius: 9px; padding: 8px; }
+.nf-apps-dialog .nf-rule-error:empty { display: none; }
+@media (max-width: 480px) {
+  .nf-apps-dialog .nf-rule-fields { grid-template-columns: minmax(0,1fr); }
+  .nf-apps-dialog .nf-rule-address { flex-wrap: wrap; padding: 8px; border: 1px solid var(--nf-stroke); border-radius: 12px; }
+  .nf-apps-dialog .nf-rule-address.endpoint input:first-of-type { order: -1; flex: 1 0 100%; }
+  .nf-apps-dialog .nf-rule-address:not(.endpoint) input:first-of-type { flex: 1 1 0; }
+  .nf-apps-dialog .nf-rule-address button { margin-left: auto; }
+}

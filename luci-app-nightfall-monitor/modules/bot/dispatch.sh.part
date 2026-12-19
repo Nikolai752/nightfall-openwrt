@@ -1,6 +1,6 @@
 run() {  # run КОМАНДА (из текста «/status» или из кнопки «status»)
 	case "$1" in
-	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:yes|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
+	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:*|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
 		[ "$ADM" = 1 ] || { reply "🔒 Управление доступно только администраторам. Ваш id: ${FROM:-неизвестен}. Владелец может добавить его в настройку TG_USERS (Монитор → История → Настройки)." ""; return; } ;;
 	esac
 	case "$1" in
@@ -20,7 +20,8 @@ run() {  # run КОМАНДА (из текста «/status» или из кно�
 		gs|guest) cmd_guest ;;
 		gs:*) a=${1#gs:}; k=${a%%:*}; a=${a#*:}; cb_guest "$k" "${a%%:*}" "$(case "$a" in *:*) echo "${a#*:}" ;; esac)" ;;
 		svc|restart) cmd_services ;;
-		rs:y:*) cb_restart_do "${1#rs:y:}" ;;
+		rs:no:*) consume_ask restart "${1#rs:no:}" cancel; cmd_services ;;
+		rs:y:*) a=${1#rs:y:}; cb_restart_do "${a%%:*}" "${a#*:}" ;;
 		rs:*) cb_restart_ask "${1#rs:}" ;;
 		cl|clear) cmd_clear ;;
 		block) cmd_block ;;
@@ -36,7 +37,8 @@ run() {  # run КОМАНДА (из текста «/status» или из кно�
 		bk:cancel:*) cb_backup_cancel "${1#bk:cancel:}" ;;
 		ok:*|bk:*|ub:*) cb_newdev "${1%%:*}" "${1#*:}" ;;
 		rb|reboot) cmd_reboot ;;
-		rb:yes) do_reboot ;;
+		rb:no:*) consume_ask reboot "${1#rb:no:}" cancel; cmd_menu ;;
+		rb:yes|rb:yes:*) do_reboot "${1#rb:yes:}" ;;
 		report) cmd_report ;;
 		tb:*) cb_toggle "${1#tb:}" ;;
 		*) reply "🧭 Не знаю такой команды. Откройте /menu." ;;

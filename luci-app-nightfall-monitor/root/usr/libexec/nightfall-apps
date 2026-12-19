@@ -18,7 +18,130 @@ fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
 restart_dns() { [ -n "$NF_NORESTART" ] || { /etc/init.d/dnsmasq restart >/dev/null 2>&1 & }; }
 conf_apps() { sed -n 's/^APPS=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1; }
 
+# UI-managed rows keep the original first four fields. The extra columns
+# are ignored by legacy collectors. Hand-written rows are never editable.
+RULES=${NF_RULES:-/usr/share/nightfall/apps.list}
+USER_RULES=${NF_RULES_USER:-/etc/nightfall-apps.list}
+revision() {
+	if [ -f "$USER_RULES" ]; then
+		digest=$(sha256sum < "$USER_RULES") || return 1
+		printf '%s' "${digest%% *}"
+	else printf none; fi
+}
+list_rules() {
+	rev=$(revision) || fail io
+	awk -F"|" -v file="$USER_RULES" -v rev="$rev" '
+	function safe(x) { return x!="" && x !~ /[[:cntrl:]"\\<>]/ }
+	BEGIN {
+		printf "{\"ok\":true,\"revision\":\"%s\",\"rules\":[",rev
+		while ((getline line < file)>0) {
+			id++; off=sub(/^#nf-off:/,"",line)
+			if(line~/^#/ || split(line,r,"|")!=7 || r[5]!="nf-ui" || !safe(r[1]) || !safe(r[2] r[4]) || !safe(r[6])) continue
+			printf "%s[%d,\"%s\",\"%s\",\"%s\",\"%s\",%d,%d]",sep,id,r[1],r[2],r[4],r[6],(r[7]=="1"),!off
+			sep=","
+		}
+		close(file); printf "],\"catalog\":["; sep=""
+	}
+	!/^#/ && NF>=2 && safe($1) && !seen[$1]++ { printf "%s\"%s\"",sep,$1; sep="," }
+	END {print "]}"}' "$RULES"
+}
+save_rule() {
+	# revision, physical line (0 = add), name|domains|tuples|icon|history|enabled
+	# Pass data via ENVIRON. awk -v interprets backslash escapes.
+	case "$2" in ''|*[!0-9]*) fail invalid ;; esac
+	[ -r "$RULES" ] && [ ! -L "$USER_RULES" ] || fail io
+	umask 077
+	mkdir -p "$DIR" || fail io
+	mkdir "$DIR/app-rules.lock" 2>/dev/null || fail busy
+	tmp=""
+	trap 'if [ -n "$tmp" ]; then rm -f "$tmp"; fi; rmdir "$DIR/app-rules.lock"' EXIT
+	trap 'exit 1' HUP INT TERM
+	[ "$(revision)" = "$1" ] && [ -n "$1" ] || fail stale
+	tmp=$(mktemp "$USER_RULES.XXXXXX") || fail io
+	source_file="$USER_RULES"
+	[ -f "$source_file" ] || source_file=/dev/null
+	NF_EDIT="$3" LC_ALL=C awk -v file="$source_file" -v catalog="$RULES" -v id="$2" '
+	function domain(x, a,k,i) {
+		k=split(x,a,".")
+		if (k<2 || length(x)>253 || a[k] !~ /[a-z]/) return 0
+		for(i=1;i<=k;i++) if (!length(a[i]) || length(a[i])>63 || a[i] ~ /[^a-z0-9-]|^-|-$/) return 0
+		return 1
+	}
+	function endpoint(x, t,h,a,k,i,n,addr,groups,missing,j) {
+		if(split(x,t,"/")!=3 || t[2]!~/^(tcp|udp)$/ || t[3]!~/^[1-9][0-9]*$/ || t[3]+0>65535) return ""
+		if (!index(t[1],":")) {
+			if(split(t[1],a,".")!=4) return ""
+			for(i=1;i<=4;i++) if(a[i]!~/^[0-9]+$/ || a[i]~/^0[0-9]/ || a[i]+0>255) return ""
+			return x
+		}
+		k=split(t[1],h,"::")
+		if(k>2 || index(t[1],":::")) return ""
+		for(i=1;i<=k;i++) {
+			n=(h[i]=="" ? 0 : split(h[i],a,":")); groups+=n
+			for(j=1;j<=n;j++) {
+				if(a[j]!~/^[0-9a-f]+$/ || length(a[j])>4) return ""
+				addr=addr substr("0000" a[j],length(a[j])+1)
+			}
+			if(i==1 && k==2) addr=addr "@"
+		}
+		if(k==1 ? groups!=8 : groups>=8) return ""
+		for(i=groups;i<8;i++) missing=missing "0000"
+		sub(/@/,missing,addr)
+		return addr "/" t[2] "/" t[3]
+	}
+	function check(line,ui, a,n,d,i) {
+		if (ui) sub(/^#nf-off:/,"",line)
+		if (line ~ /^#/ || split(line,a,"|")<2) return
+		if (ui && a[5]=="nf-ui" && a[1]==r[1]) exit 3
+		n=split(a[2],d," "); for(i=1;i<=n;i++) if(tolower(d[i]) in used) exit 3
+		n=split(a[4],d," "); for(i=1;i<=n;i++) if(endpoint(tolower(d[i])) in used) exit 3
+	}
+	BEGIN {
+		raw=ENVIRON["NF_EDIT"]; del=(raw=="delete")
+		if(id !~ /^(0|[1-9][0-9]*)$/ || (del && id==0)) exit 2
+		if(!del) {
+			if(length(raw)>4096 || raw~/[[:cntrl:]"\\<>]/ || split(raw,r,"|")!=6 ||
+			   !length(r[1]) || length(r[1])>96 || r[1]~/^ | $|^#|^Прочее|^[-=+@]/ ||
+			   r[4]!~/^(desktop|play|chat|camera|people|music|video|game|search|cloud|apps|globe)$/ ||
+			   r[5]!~/^[01]$/ || r[6]!~/^[01]$/) exit 2
+			for(k=2;k<=3;k++) {
+				r[k]=tolower(r[k]); n=split(r[k],v," "); count+=n
+				for(i=1;i<=n;i++) {
+					key=(k==2 ? (domain(v[i]) ? v[i] : "") : endpoint(v[i]))
+					if(key=="") exit 2
+					if(key in used) exit 3
+					used[key]=1
+				}
+			}
+			if(!count || count>64) exit 2
+			row=(r[6]=="1" ? "" : "#nf-off:") r[1] "|" r[2] "||" r[3] "|nf-ui|" r[4] "|" r[5]
+			while((res=(getline line < catalog))>0) check(line,0)
+			if(res<0) exit 2
+			close(catalog)
+		}
+		while((res=(getline line < file))>0) {
+			num++
+			if(num==id) {
+				if(split(line,a,"|")!=7 || a[5]!="nf-ui" || (line~/^#/ && line!~/^#nf-off:/)) exit 2
+				if(!del) print row
+			} else {
+				if(!del) check(line,1)
+				print line
+			}
+		}
+		if(res<0 || id>num) exit 2
+		if(id==0) print row
+	}' > "$tmp" || { code=$?; [ "$code" = 3 ] && fail conflict; fail invalid; }
+	[ "$(revision)" = "$1" ] || fail stale
+	mv "$tmp" "$USER_RULES" || fail io
+	tmp=""
+	: > "$DIR/app-rules.changed"
+	printf '{"ok":true}\n'
+}
+
 case "$1" in
+rules) list_rules ;;
+rule) save_rule "$2" "$3" "$4" ;;
 status)
 	en=$(conf_apps); [ "$en" = 1 ] || en=0
 	lq=$($UCI -q get dhcp.@dnsmasq[0].logqueries 2>/dev/null); lf=$($UCI -q get dhcp.@dnsmasq[0].logfacility 2>/dev/null)
@@ -57,6 +180,6 @@ clear)
 	rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/apps.day" "$DIR/apps.hist" "$DIR/apps.ip.day" "$DIR/apps.ip.hist" "$DIR/dns.map"
 	printf '{"ok":true}\n' ;;
 *)
-	echo "usage: nightfall-apps status|enable|disable|clear" >&2
+	echo "usage: nightfall-apps status|enable|disable|clear|rules|rule" >&2
 	exit 1 ;;
 esac
