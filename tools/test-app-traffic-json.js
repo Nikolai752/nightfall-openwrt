@@ -38,8 +38,8 @@ const udp = path.join(dir,'udp');
 fs.writeFileSync(udp,'1: 0100007F:13BD 00000000:0000 07\n2: 0101A8C0:13BE 00000000:0000 07\n');
 fs.writeFileSync(path.join(bin,'uci'), "#!/bin/sh\necho '127.0.0.1#5054 /example.org/ 127.0.0.1#5053 127.0.0.1#5053 127.0.0.1#99999'\n", {mode:0o755});
 const runHistoryApps = arch => JSON.parse(execFileSync('sh', [history, 'apps'], {
-  encoding: 'utf8',
-  env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, NF_UDP_TABLE: udp, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
+  encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+  env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, NF_RULES_USER: '/dev/null', NF_UDP_TABLE: udp, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
 }));
 
 try {
@@ -80,6 +80,31 @@ try {
   assert.strictEqual(result.hist[1][5], 5769244553, 'historical TX above 2 GiB must remain exact');
   assert.strictEqual(result.day[0][0], '192.168.1.110', 'daily row schema/IP must remain unchanged');
   assert.strictEqual(result.hist[0][3], 'VPN', 'historical route must remain unchanged');
+  assert.deepStrictEqual(result.iphist, [], 'a missing IP archive is an empty array');
+  const ipHist = path.join(dir, 'apps.ip.hist');
+  fs.writeFileSync(ipHist, '');
+  assert.deepStrictEqual(runHistoryApps('aarch64').iphist, [], 'an empty archive is also valid');
+
+  // Record an extra tail even if the command's status is hidden by a pipeline.
+  fs.writeFileSync(path.join(bin, 'tail'), `#!/bin/sh
+for arg do
+  if [ "$arg" = "$NF_DIR/apps.ip.hist" ]; then
+    : > "$NF_DIR/iphist.tail"
+    exit 1
+  fi
+done
+PATH="\${PATH#*:}" exec tail "$@"
+`, { mode: 0o755 });
+  const count = 30003;
+  const row = i => ['20261209', '192.0.2.2', '203.0.113.7', i % 2 ? 'VPN' : 'Direct', 4300000000 + i, i];
+  const lines = Array.from({ length: count }, (_, i) => row(i).join('|'));
+  lines.splice(1, 0, 'incomplete', '20261209|192.168.1.1|203.0.113.7|Direct|99|99');
+  fs.writeFileSync(ipHist, lines.join('\n') + '\n');
+  const archive = runHistoryApps('aarch64').iphist;
+  assert.strictEqual(archive.length, count, 'keep the entire archive and exclude invalid and router rows');
+  for (let i = 0; i < count; i++) assert.deepStrictEqual(archive[i], row(i), 'IP history row ' + i);
+  assert(!fs.existsSync(path.join(dir, 'iphist.tail')), 'do not start tail on an archive already read by awk');
+  console.log('OK: apps JSON preserves the full ordered IP archive without a redundant tail.');
   console.log('OK: apps JSON preserves large counters, Lite state and Observer architecture capability.');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
