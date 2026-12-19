@@ -145,10 +145,15 @@ return view.extend({
 			fmtTs, refresh
 		});
 		const selfPanel = SelfMonitor.build({ state: S.selfMonitor, card, legendDot, Charts, Format, fmtTs });
-		const { overview, renderMetrics, renderNetworkSummary, renderAlerts, renderHot } = OverviewPanel.build({
+		const { trigger, panel, shortcuts, overview, renderMetrics, renderNetworkSummary, renderAlerts, renderHot } = OverviewPanel.build({
 			S, T, t, card, legendDot, Charts,
 			SVG, Format, Traffic, fs, ui, hints,
-			names, routerIps, lanDev, callReboot, copyDiag: () => copyDiag(), groupedProcs: () => groupedProcs(),
+			names, routerIps, lanDev, callReboot, copyDiag: save => copyDiag(save),
+			updateNow: () => {
+				trigger.disabled = true;
+				runTick(true).finally(() => { trigger.disabled = false; });
+			},
+			checkInternet: () => { tabBtns.diag.click(); runDiag('check'); }, groupedProcs: () => groupedProcs(),
 			pickFan, refresh, fmtTs, selfPanel
 		});
 
@@ -198,7 +203,7 @@ return view.extend({
 			S, card, Traffic, Format, hints, names,
 			routerIps
 		});
-		const { diagTab, renderSpeed } = Diagnostics.build({
+		const { diagTab, runDiag, renderSpeed } = Diagnostics.build({
 			S, T, card, fs, ui, chart,
 			Format, MISSING, callCfg, cfgInputs, trCfgErr, fmtTs,
 			xLabels
@@ -246,10 +251,15 @@ return view.extend({
 		{ const hv = (window.location.hash || '').replace('#', ''); if (TAB_KEYS.includes(hv)) S.tab = hv; }
 		topDeviceHeader = E('div', { class: 'nfm-top-device', hidden: S.tab === 'tg' }, [ E('h2', {}, _('Монитор ресурсов')),
 			E('div', { class: 'nfm-sub' }, [ (board.model || board.hostname || 'OpenWrt') + _(' · работает '), t('uptime') ]) ]);
+		shortcuts(wifiTab, 'wifi');
+		shortcuts(net, 'net');
+		shortcuts(devsTab, 'wake');
+		shortcuts(diagTab, 'copy', 'save');
+		shortcuts(settingsTab, 'reboot');
 		const root = E('div', { class: 'nfm' }, [
 			E('style', {}, Styles.dashboard),
 			E('div', { class: 'nfm-top' }, [ topDeviceHeader,
-				E('span', { class: 'nfm-spacer' }), modeBadge, pill, pauseBtn, tabs ]),
+				E('span', { class: 'nfm-spacer' }), modeBadge, pill, pauseBtn, trigger, tabs ]), panel,
 			overview, net, wifiTab, devsTab, appsTab, procs, svcs, diagTab, secTab, logTab, hist, tgTab, settingsTab
 		]);
 

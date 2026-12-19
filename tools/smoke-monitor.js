@@ -478,13 +478,15 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				const ot = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Сейчас больше всех', 'Сеть сейчас', 'Перезагрузить роутер', 'Подробнее во вкладке «Сеть»' ]) if (!ot.includes(w)) bad(vn + ': в «Обзоре» нет «' + w + '»');
 				if (!/Всё в порядке|Есть замечания|Требует внимания/.test(ot)) bad(vn + ': нет строки-вывода в «Обзоре»');
-				const more = p.locator('.nfm-actions .nfm-more'), extra = p.locator('.nfm-more-list');
-				if (await extra.isVisible()) bad(vn + ': меню «⋯» открыто по умолчанию');
-				await more.click();
-				if (!await extra.isVisible() || await extra.evaluate(el => el.getBoundingClientRect().bottom > el.parentElement.getBoundingClientRect().bottom + 1))
-					bad(vn + ': дополнительные действия выходят за пределы панели');
-				await more.press('Escape');
-				if (await extra.isVisible()) bad(vn + ': Escape не сворачивает действия');
+				const trigger = p.locator('.nfm-top .nfm-quick-trigger'), panel = p.locator('dialog.nfm-quick');
+				if (await panel.isVisible()) bad(vn + ': панель открыта по умолчанию');
+				await trigger.click();
+				if (!await panel.isVisible() || await panel.locator('.nfm-act').count() !== 8 ||
+					await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().bottom > innerHeight + 1))
+					bad(vn + ': неверная геометрия или состав быстрых действий');
+				await p.keyboard.press('Escape');
+				await panel.waitFor({ state: 'hidden' });
+				if (await p.locator('.nfm-shortcuts .nfm-act').count() !== 6) bad(vn + ': нет кнопок на профильных вкладках');
 				const self = p.locator('.nfm-self-monitor');
 				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
 				else {

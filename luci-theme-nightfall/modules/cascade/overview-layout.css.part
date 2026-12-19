@@ -31,7 +31,6 @@ html[data-nf-edit] .cbi-section[data-nf-card] { outline: 1px dashed color-mix(in
 
 /* Nightfall UI polish — monitor, overview cards and dialogs */
 html .nfm .nfm-actions { align-items: center; }
-html .nfm .nfm-more-list .nfm-act { white-space: normal; text-align: left; line-height: 1.35; }
 html .nfm .nfm-alert { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 html .nfm .nfm-alert-copy { min-width: 0; flex: 1 1 auto; }
 html .nfm .nfm-alert-copy b { display: block; overflow-wrap: anywhere; }
@@ -217,26 +216,6 @@ body.nf-blank .modal.login > .spinning {
 @media (max-width: 560px) {
 	.nf-quick-b { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Keep the three-dot actions menu immediately beside the network buttons. */
-.nfm-actions {
-	display: flex !important;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: flex-start !important;
-	gap: 8px;
-}
-.nfm-actions > .nfm-more {
-	width: 38px;
-	height: 36px;
-	min-width: 38px;
-	justify-content: center;
-	padding: 0;
-	border-radius: 10px;
-	font-size: 19px;
-	line-height: 1;
-}
-
 
 /* v1.26.5: compact overview cards — keep specificity above legacy overview rules. */
 html .nf-wifi-b {

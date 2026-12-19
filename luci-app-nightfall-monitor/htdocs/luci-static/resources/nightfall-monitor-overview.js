@@ -6,7 +6,7 @@ const HOT_WARN = 80, HOT_CRIT = 90, HOT_SECONDS = 60;
 return baseclass.extend({
 	build({ S, T, t, card, legendDot, Charts,
 		SVG, Format, Traffic, fs, ui, hints,
-		names, routerIps, lanDev, callReboot, copyDiag, groupedProcs,
+		names, routerIps, lanDev, callReboot, copyDiag, updateNow, checkInternet, groupedProcs,
 		pickFan, refresh, fmtTs, selfPanel }) {
 		const { ring, chart, sparkline } = Charts;
 
@@ -28,34 +28,37 @@ return baseclass.extend({
 		const act = (cls, path, label, fn) => {
 			const icon = SVG('svg', { viewBox: '0 0 24 24' });
 			icon.innerHTML = path;
-			return E('button', { class: 'nfm-act ' + cls, click: fn }, [ icon, label ]);
+			return E('button', { type: 'button', class: 'nfm-act ' + cls, click: () => { if (panel.open) panel.close(); fn(); } }, [ icon, label ]);
 		};
 
-		const actBtns = [
-			act('', '<path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/>', _('Перезапустить Wi-Fi'), () => confirmRun(
+		const commands = {
+			wifi: () => act('', '<path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/>', _('Перезапустить Wi-Fi'), () => confirmRun(
 				_('Перезапустить Wi-Fi?'), _('Беспроводные клиенты ненадолго отключатся.'), () => fs.exec('/sbin/wifi', [ 'reload' ]), _('Wi-Fi перезапускается…'))),
-			act('', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>', _('Перезапустить сеть'), () => confirmRun(
+			net: () => act('', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>', _('Перезапустить сеть'), () => confirmRun(
 				_('Перезапустить сеть?'), _('Все соединения, включая эту страницу, на время прервутся.'), () => fs.exec('/etc/init.d/network', [ 'restart' ]), _('Сеть перезапускается…'))),
-			act('', '<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', _('Разбудить устройство'), () => wakeDialog()),
-			act('', '<path d="M9 4h6v3H9z"/><path d="M7 5.5H5.5v14h13v-14H17"/><path d="M9 12h6M9 15.5h4"/>', _('Скопировать диагностику'), () => copyDiag()),
-			act('danger', '<path d="M12 3v9"/><path d="M7 7a7.5 7.5 0 1 0 10 0"/>', _('Перезагрузить роутер'), () => confirmRun(
-				_('Перезагрузить роутер?'), _('Роутер будет недоступен около минуты.'), () => callReboot(), _('Роутер перезагружается… страница обновится сама.'), true))
-		];
-		const extra = E('div', { class: 'nfm-more-list', hidden: true }, actBtns.slice(2));
-		const more = E('button', { type: 'button', class: 'nfm-act nfm-more', 'aria-expanded': 'false',
-			'aria-label': _('Ещё: разбудить устройство, скопировать диагностику, перезагрузить роутер') }, '⋯');
-		const actions = E('div', { class: 'nfm-actions', style: 'margin-top:12px' }, [ actBtns[0], actBtns[1], more, extra ]);
-		function expand(open) {
-			extra.hidden = !open;
-			more.setAttribute('aria-expanded', String(open));
+			wake: () => act('', '<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', _('Разбудить устройство'), () => wakeDialog()),
+			copy: () => act('', '<path d="M9 4h6v3H9z"/><path d="M7 5.5H5.5v14h13v-14H17"/><path d="M9 12h6M9 15.5h4"/>', _('Скопировать диагностику'), () => copyDiag()),
+			reboot: () => act('danger', '<path d="M12 3v9"/><path d="M7 7a7.5 7.5 0 1 0 10 0"/>', _('Перезагрузить роутер'), () => confirmRun(
+				_('Перезагрузить роутер?'), _('Роутер будет недоступен около минуты.'), () => callReboot(), _('Роутер перезагружается… страница обновится сама.'), true)),
+			update: () => act('', '<path d="M4 12a8 8 0 1 1 2 5M4 5v7h7"/>', _('Обновить данные'), updateNow),
+			check: () => act('', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18M12 3q8 9 0 18"/>', _('Проверить интернет'), checkInternet),
+			save: () => act('', '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>', _('Скачать отчёт'), () => copyDiag(true))
+		};
+		const title = _('Быстрые действия');
+		const panel = E('dialog', { class: 'nfm-quick', 'aria-label': title }, [
+			E('div', { class: 'nfm-quick-head' }, [ E('strong', {}, title),
+				E('button', { type: 'button', class: 'nfm-btn', 'aria-label': _('Закрыть'), click: () => panel.close() }, '×') ]),
+			commands.update(), commands.check(), commands.wake(),
+			E('hr'), commands.copy(), commands.save(),
+			E('hr'), commands.wifi(), commands.net(), commands.reboot()
+		]);
+		const bolt = SVG('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': 'true' });
+		bolt.innerHTML = '<path fill="currentColor" d="M14 1 3 14h7l-1 9L21 9h-8z"/>';
+		const trigger = E('button', { type: 'button', class: 'nfm-btn nfm-quick-trigger', 'aria-haspopup': 'dialog',
+			click: () => panel.showModal() }, [ bolt, _('Действия') ]);
+		function shortcuts(tab, ...keys) {
+			tab.prepend(E('div', { class: 'nfm-shortcuts' }, keys.map(k => commands[k]())));
 		}
-		more.addEventListener('click', () => expand(extra.hidden));
-		actions.addEventListener('keydown', ev => {
-			if (ev.key === 'Escape' && !extra.hidden) {
-				expand(false);
-				more.focus();
-			}
-		});
 
 		/* ---- строка-вывод «Обзора»: одно слово вместо россыпи предупреждений ---- */
 		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish', hidden: '' }, _('Подробности ▾'));
@@ -116,8 +119,7 @@ return baseclass.extend({
 				card(_('Сейчас больше всех'), top3Box)
 			]),
 			selfPanel.el,
-			card(_('Сеть сейчас'), netLine),
-			actions
+			card(_('Сеть сейчас'), netLine)
 		]);
 
 		/* ---------- quick actions ---------- */
@@ -308,6 +310,6 @@ return baseclass.extend({
 			}
 		}
 
-		return { overview, renderMetrics, renderNetworkSummary, renderAlerts, renderHot };
+		return { trigger, panel, shortcuts, overview, renderMetrics, renderNetworkSummary, renderAlerts, renderHot };
 	}
 });

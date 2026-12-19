@@ -399,9 +399,18 @@ return baseclass.extend({
 			return out.join('\n');
 		}
 
-		function copyDiag() {
+		function copyDiag(save) {
 			Promise.all([ callHistory([ 'series', 'fine' ]), callCfg([ 'get' ]) ]).then(([ hd, cfg ]) => {
 				const text = buildDiag(hd || {}, cfg);
+				if (save) {
+					const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+					const link = E('a', { href: url, download: 'nightfall-diagnostics.txt' });
+					document.body.appendChild(link);
+					link.click();
+					link.remove();
+					setTimeout(() => URL.revokeObjectURL(url), 30000);
+					return;
+				}
 				const ta = E('textarea', { class: 'nfm-diag', readonly: '' }, text);
 				const fallback = () => {
 					ui.showModal(_('Диагностика'), [
@@ -420,7 +429,7 @@ return baseclass.extend({
 				};
 				if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, legacy);
 				else legacy();
-			});
+			}).catch(err => ui.addNotification(null, E('p', {}, _('Не удалось выполнить: ') + (err.message || err)), 'danger'));
 		}
 
 		/* ---------- хранение истории и износ флеш-памяти ---------- */
