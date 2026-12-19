@@ -37,6 +37,16 @@ SH
 chmod +x "$T/curl"
 export T
 
+# Simulate a stock OpenWrt installation without a paste applet. The suite uses
+# the desktop's coreutils elsewhere; fail if the bot tries to invoke paste.
+mkdir -p "$T/no-paste"
+cat > "$T/no-paste/paste" <<'SH'
+#!/bin/sh
+: > "$T/paste.called"
+exit 127
+SH
+chmod +x "$T/no-paste/paste"
+
 conf() {  # conf CHAT USERS [PROXY] [TG_CLEAN] [TG_WIDGETS]
 	printf 'TG=1\nTG_TOKEN=123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nTG_CHAT=%s\nTG_USERS=%s\nTG_PROXY=%s\nTG_CLEAN=%s\nTG_WIDGETS=%s\n' "$1" "$2" "$3" "${4:-1}" "${5:-0}" > "$T/conf"
 }
@@ -49,7 +59,7 @@ upd() {  # upd ЧАТ ОТПРАВИТЕЛЬ ТЕКСТ | upd cb ЧАТ ОТПР
 }
 runbot() {
 	: > "$T/calls"; rm -f "$T/rebooted" "$T/wifi.done" "$T/speed.started" "$T/guest.calls"
-	NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
+	PATH="$T/no-paste:$PATH" NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
 		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" NF_BLOCKBIN="${NF_TEST_BLOCKBIN:-$L/nightfall-block}" sh "$L/nightfall-bot" >/dev/null 2>&1
 }
 # заглушки: замер скорости, гостевая сеть, wifi и init-скрипты
@@ -203,6 +213,25 @@ if printf '%s\n' "$client_reply" | grep -q 'Таблица ARP недоступ�
 else
 	bad "Клиенты без ARP: повторилось главное меню"
 fi
+# Stock OpenWrt can join several keyboard rows without optional coreutils.
+cat > "$T/list-block" <<'SH'
+#!/bin/sh
+case "$1" in
+list) echo '{"ok":true,"devices":[{"mac":"00:00:00:00:00:01","name":"One","online":true},{"mac":"00:00:00:00:00:02","name":"Two","online":true},{"mac":"00:00:00:00:00:03","name":"Three","online":false},{"mac":"00:00:00:00:00:04","name":"Four","online":false}]}' ;;
+groups) echo '{"ok":true,"groups":[{"name":"First","manual":true},{"name":"Second","manual":false}]}' ;;
+esac
+SH
+chmod +x "$T/list-block"
+for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000000003 wk:000000000004'; do
+	set -- $spec
+	upd cb 111 111 "$1"; NF_TEST_BLOCKBIN="$T/list-block" runbot
+	keyboard=$(sed -n 's/^.*\[reply_markup=\({.*}\)\] STDIN .*$/\1/p' "$T/calls" | tail -n 1)
+	if printf '%s\n' "$keyboard" | python3 -I -c 'import json,sys; k=json.load(sys.stdin)["inline_keyboard"]; ids={b.get("callback_data") for row in k for b in row}; assert set(sys.argv[1:]) <= ids' "$2" "$3" 2>/dev/null; then
+		ok "$1: несколько кнопок без paste"
+	else
+		bad "$1: кнопки пропали или клавиатура невалидна без paste"
+	fi
+done
 # «Очистить чат»
 conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "cl"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
 grep '^DEL' "$T/calls" | grep -q '41' && grep -q 'Чат очищен' "$T/calls" && ok "«Очистить чат»: удалены все сообщения бота" || bad "«Очистить чат»: $(cat "$T/calls" | cut -c1-80)"
@@ -473,4 +502,5 @@ printf '%s\n' "$T/nightfall-backup-test.tar.gz" > "$T/backup.12345678901234"; ec
 conf -100500 111; echo "$T/nightfall-backup-test.tar.gz" > "$T/backup.12345678901234"; date +%s > "$T/restore.ask.12345678901234"; rm -f "$T/restored"; upd cb -100500 222 "bk:apply:12345678901234"; runbot
 [ ! -e "$T/restored" ] && ok "резервная копия: неадминистратор не может подтвердить восстановление" || bad "резервная копия: неадминистратор восстановил настройки"
 
+[ ! -e "$T/paste.called" ] || bad "бот вызвал необязательный paste"
 [ $fail = 0 ] && echo "ВСЁ В ПОРЯДКЕ" || { echo "ЕСТЬ ОШИБКИ"; exit 1; }

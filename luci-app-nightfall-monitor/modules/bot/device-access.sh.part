@@ -10,7 +10,7 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 			if (!on && !bl && !sc && !qt) next
 			rk = (bl ? 0 : (on ? 1 : 2)); gsub(/:/, "", m)
 			printf "%d|[{\"text\":\"%s%s%s\",\"callback_data\":\"tb:%s\"}]\n", rk, (bl ? "🔴 " : (on ? "🟢 " : "⚪ ")), nm, (sc ? " ⏰" sl : "") (qt ? " 📉" : ""), m
-		}' | sort -t'|' -k1,1n | head -n 14 | cut -d'|' -f2- | paste -sd, -)
+		}' | sort -t'|' -k1,1n | head -n 14 | cut -d'|' -f2- | join_csv)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
 }📡 Устройств не видно." '{"inline_keyboard":[[{"text":"🔄 Обновить","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
@@ -31,7 +31,7 @@ cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
 				/"name":"/ {
 			nm = g("name"); man = ($0 ~ /"manual":true/); sc = (g("from") != ""); qt = ($0 !~ /"quota":0,/); sl = slab(g("days"), g("rules"))
 			printf "[{\"text\":\"%s%s%s\",\"callback_data\":\"gt:%d\"}]\n", (man ? "🔴 " : "🟢 "), nm, (sc ? " ⏰" sl : "") (qt ? " 📉" : ""), n++
-		}' | head -n 12 | paste -sd, -)
+		}' | head -n 12 | join_csv)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
 }👥 Групп пока нет. Создайте их в теме: Состояние → Устройства (например «Дети»), и тут появятся кнопки." '{"inline_keyboard":[[{"text":"‹ Блокировка","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
@@ -87,7 +87,7 @@ cmd_wake() {  # cmd_wake [СООБЩЕНИЕ]
 			if ($0 ~ /"online":true/) next
 			m = g("mac"); nm = g("name"); ip = g("ip"); if (nm == "") nm = ip; if (nm == "") nm = m
 			gsub(/:/, "", m); printf "[{\"text\":\"💡 %s\",\"callback_data\":\"wk:%s\"}]\n", nm, m
-		}' | head -n 12 | paste -sd, -)
+		}' | head -n 12 | join_csv)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
 }✅ Сейчас все известные устройства в сети, включать нечего." '{"inline_keyboard":[[{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi

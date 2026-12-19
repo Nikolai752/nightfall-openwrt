@@ -70,7 +70,9 @@ reply() {
 reply_id() { printf '%s' "$1" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1; }
 track() { echo "$1" >> "$MSGS"; tail -n 100 "$MSGS" > "$MSGS.t" 2>/dev/null && mv "$MSGS.t" "$MSGS"; }
 record_panel() { SHOWN=$1; track "$1"; echo "$1" > "$DIR/bot.panel"; }
-purge_ids() { printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -; }
+# Stock OpenWrt does not enable BusyBox paste. Join rows with awk instead.
+join_csv() { awk 'NF { printf "%s%s", sep, $0; sep="," } END { if (sep != "") print "" }'; }
+purge_ids() { printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | join_csv; }
 # Ручная очистка и подмена сообщений вне «Чистого чата» остаются неблокирующими.
 purge() {
 	ids=$(purge_ids "$@")
@@ -81,7 +83,7 @@ purge() {
 # При отказе Telegram оставляем список для повторной попытки на следующем ответе.
 clean_old_panels() {
 	[ -n "$SHOWN" ] || return 0
-	ids=$(printf '%s\n' "$@" | grep -vxF "$SHOWN" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -)
+	ids=$(printf '%s\n' "$@" | grep -vxF "$SHOWN" | grep -E '^[0-9]+$' | sort -un | head -n 100 | join_csv)
 	if [ -n "$ids" ]; then
 		clean_result=$(NF_TMO=4 "$NOTIFY" raw deleteMessages -d "chat_id=$CHAT" -d "message_ids=[$ids]" 2>/dev/null)
 		case "$clean_result" in *'"ok":true'*) ;; *) return 0 ;; esac
