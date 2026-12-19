@@ -663,7 +663,9 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] #view #wi
 .nf-rule-address { display: flex; align-items: center; gap: 5px; }
 .nf-apps-dialog .nf-rules :is(select,input[type=text]) {
   min-width: 0 !important; width: 100%; padding: 7px; margin: 0; box-sizing: border-box;
-  background: var(--nf-hover); color: var(--nf-text); border: 1px solid var(--nf-stroke); border-radius: 9px; font: inherit;
+  /* The dialog owns its palette even when the page glass tone is inverted. */
+  background: var(--nf-hover) !important; color: var(--nf-text) !important;
+  border: 1px solid var(--nf-stroke); border-radius: 9px; font: inherit;
 }
 .nf-apps-dialog .nf-rule-address select { flex: 0 0 82px; }
 .nf-apps-dialog .nf-rule-address input[inputmode] { flex: 0 0 60px; }

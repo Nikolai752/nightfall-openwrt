@@ -127,6 +127,7 @@ function appsCard() {
 				preview.replaceChildren(appGlyph('', icon.value));
 			});
 			if (typeof add === 'string' && add) { choose.value = add; choose.dispatchEvent(new Event('change')); }
+			title.addEventListener('input', () => { if (!id) choose.value = ''; });
 			const past = E('input', { type: 'checkbox' }), active = E('input', { type: 'checkbox' });
 			past.checked = !!history; active.checked = !!enabled;
 			function address(value) {

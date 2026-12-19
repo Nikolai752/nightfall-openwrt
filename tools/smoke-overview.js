@@ -15,7 +15,7 @@ fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 fs.writeFileSync(path.join(FAN_HW, 'pwm1_max'), '255\n');
 fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
-const initialAppsFixture = () => ({ enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ], [ '192.168.1.10', 'Прочее · Нет DNS-имени', 'Direct', 300, 400 ]], hist: [], localDns: [[5054, false]] });
+const initialAppsFixture = () => ({ enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ], [ '192.168.1.10', 'Прочее · media.test', 'Direct', 300, 400 ]], hist: [], icons: [], localDns: [[5054, false]] });
 let appFixture = initialAppsFixture();
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
@@ -59,6 +59,8 @@ const EXEC = (cmd, args) => {
 		});
 		return JSON.stringify({ rows });
 	}
+	if (n === 'nightfall-apps' && args[0] === 'rules')
+		return JSON.stringify({ ok: true, revision: 'sample', rules: [[ 3, 'Video', 'stream.test', '192.0.2.1/tcp/80', 'play', 1, 1 ]], catalog: [ 'YouTube' ] });
 	if (n === 'nightfall-history' && args[0] === 'apps') return JSON.stringify(appFixture);
 	if (n === 'nightfall-history' && args[0] === 'alerts') return '{"now":' + Math.floor(Date.now() / 1000) + ',"active":[],"rows":[]}';
 	return '{}';
@@ -180,6 +182,19 @@ window.__mod = mod; mod.__init__();
 				if (surface.headerBlur !== 'none' || (surface.headerWebkitBlur && surface.headerWebkitBlur !== 'none') ||
 					surface.background !== 'rgba(0, 0, 0, 0)' || surface.position !== 'static' || surface.dialogBlur === 'none')
 					bad(vn + ': ' + tone + ': incorrect glass header for ' + title + ': ' + JSON.stringify(surface));
+				if (title === 'Не распознано') {
+					await dialog.locator('[data-rule-seed="media.test"]').click();
+					await dialog.locator('.nf-rules > label select').first().selectOption('u3');
+					const targets = dialog.locator('.nf-rule-address input:first-of-type');
+					const hosts = await targets.evaluateAll(inputs => inputs.map(el => el.value));
+					if (hosts.join(',') !== 'stream.test,192.0.2.1,media.test')
+						bad(vn + ': добавление домена потеряло прежние адреса ' + JSON.stringify(hosts));
+					if (await dialog.locator('.nf-apps-scroll').evaluate(el => el.scrollWidth > el.clientWidth + 2))
+						bad(vn + ': форма правила шире диалога');
+					p.once('dialog', d => d.accept());
+					await dialog.locator('.nf-rule-address .danger').last().click();
+					if (await targets.count() !== 2) bad(vn + ': удаление одного адреса');
+				}
 				await dialog.locator('.nf-dlg-x').click();
 				await dialog.waitFor({ state: 'detached' });
 			}

@@ -253,7 +253,14 @@ for spec in 'gs gs:on:wifinet1:60' 'menu status' 'svc rs:wifi' 'rs:wifi rs:y:wif
 	[ ! -e "$T/wifi.done" ] || bad "$1: Wi-Fi перезапущен из меню без подтверждения"
 done
 # Если фоновый замер завершится после исчезновения панели, новый ответ не создаётся.
-upd cb 111 111 "sp:run"; touch "$T/edit.fail"; runbot; sleep 2; rm -f "$T/edit.fail"
+upd cb 111 111 "sp:run"; touch "$T/edit.fail"; runbot
+# Wait for the background result, including on slow hosts running under emulation.
+for wait_step in 1 2 3 4 5 6 7 8 9 10; do
+	grep -q 'METHOD editMessageText.*Замеров скорости пока нет' "$T/calls" && break
+	sleep 1
+done
+sleep 1
+rm -f "$T/edit.fail"
 if [ "$(grep -c '^METHOD sendMessage' "$T/calls")" = 1 ] &&
 	grep -q 'METHOD editMessageText.*Замеров скорости пока нет' "$T/calls"; then
 	ok "замер: удалённая панель не появляется заново при ошибке правки"
@@ -343,15 +350,15 @@ conf 111 "" "" 1 1; rm -f "$T/mid" "$T/bot.widgets"; : > "$T/bot.msgs"; upd 111 
 [ ! -e "$T/bot.widget.err" ] && ok "виджет: после удачной отправки ошибка стёрта" || bad "виджет: старая ошибка осталась"
 grep -q 'METHOD sendWidget' "$T/calls" && ok "виджет: отправлен" || bad "виджет: не отправлен: $(cut -c1-80 "$T/calls")"
 grep 'METHOD sendWidget' "$T/calls" | grep -q 'allow_queries=true' && ok "виджет: разрешены запросы из виджета" || bad "виджет: нет allow_queries"
-grep 'METHOD sendWidget' "$T/calls" | grep -q '\[caption\] 📊 testrouter' && ok "виджет: подпись с текстом статуса для старых клиентов" || bad "виджет: нет подписи"
-cd=$(grep 'METHOD sendWidget' "$T/calls" | sed 's/.*\[chat_data\] \({[^}]*}\).*/\1/')
+grep 'METHOD sendWidget' "$T/calls" | LC_ALL=C grep -Fq '[caption] 📊 testrouter' && ok "виджет: подпись с текстом статуса для старых клиентов" || bad "виджет: нет подписи"
+cd=$(grep 'METHOD sendWidget' "$T/calls" | LC_ALL=C sed 's/.*\[chat_data\] \({[^}]*}\).*/\1/')
 printf '%s' "$cd" | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.read()); assert d["h"]=="testrouter" and d["c"]==12 and d["m"]==60 and d["t"]==61.5 and d["p"]==12 and d["d"]==10.0 and d["u"]==1.0 and "r" in d and "w" in d' 2>/dev/null && ok "виджет: данные верные и это корректный JSON" || bad "виджет: данные: $cd"
 [ ${#cd} -lt 1024 ] && ok "виджет: данные меньше 1024 байт" || bad "виджет: данные слишком большие"
 [ "$(cat "$T/bot.widgets" 2>/dev/null)" = 101 ] && ok "виджет: сообщение запомнено" || bad "виджет: не запомнено: $(cat "$T/bot.widgets" 2>/dev/null)"
 conf 111 "" "" 1 1; rm -f "$T/mid"; upd cb 111 111 "status"; runbot; sleep 1
 grep -q 'METHOD sendWidget' "$T/calls" && grep '^DEL' "$T/calls" | grep -q 'message_ids=\[5\]' && ok "виджет: из меню присылается новый, сообщение с кнопкой убрано" || bad "виджет: из меню: $(cut -c1-90 "$T/calls")"
 touch "$T/widget.fail"; conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/status"; runbot
-grep -q 'METHOD sendMessage' "$T/calls" && grep 'METHOD sendMessage' "$T/calls" | grep -q '📊 testrouter' && ok "виджет: ошибка Telegram, пришёл обычный текст" || bad "виджет: нет запасного текста"
+grep -q 'METHOD sendMessage' "$T/calls" && grep 'METHOD sendMessage' "$T/calls" | LC_ALL=C grep -Fq '📊 testrouter' && ok "виджет: ошибка Telegram, пришёл обычный текст" || bad "виджет: нет запасного текста"
 rm -f "$T/widget.fail"
 [ -s "$T/bot.widget.err" ] && ok "виджет: причина отказа записана в bot.widget.err" || bad "виджет: причина отказа не записана"
 conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/widget"; runbot
