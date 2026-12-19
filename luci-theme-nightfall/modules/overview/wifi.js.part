@@ -23,7 +23,9 @@ function wifiCard() {
 	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
 	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body);
 	const BAND = { '2g': tr('2,4 ГГц'), '5g': tr('5 ГГц'), '6g': tr('6 ГГц'), '60g': tr('60 ГГц') };
-	let context, active = false;
+	let context, active = false, loading = false;
+	// Check again after RPC: a keyboard user may have focused a control in the meantime.
+	const paused = () => EDITING || active || (body.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
 	const collapsed = new Set();
 	const dur = s => (s >= 3600 ? Math.floor(s / 3600) + tr(' ч ') : '') + Math.floor(s % 3600 / 60) + tr(' мин');
 	const rate = x => x && x.rate ? nf0.format(x.rate / 1000) + tr(' Мбит/с') : '—';
@@ -127,7 +129,7 @@ function wifiCard() {
 	}
 
 	function render(stations, ctx) {
-		if (EDITING || active) return;
+		if (paused()) return;
 		context = ctx;
 		const list = ctx.rows(stations);
 		if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
@@ -178,29 +180,42 @@ function wifiCard() {
 		}));
 	}
 
-	function load() {
-		if (active || idle(el)) return;
-		Promise.all([ callWireless().then(v => v || {}, () => null), overviewWifiContext() ]).then(r => {
-			if (r[0] === null) { body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет доступа к данным Wi‑Fi')), E('span', {}, tr('После обновления темы выйдите из LuCI и войдите заново, затем выполните: /etc/init.d/rpcd restart')) ])); return; }
+	async function load() {
+		if (loading || paused() || idle(el)) return;
+		loading = true;
+		try {
+			const [ radios, ctx ] = await Promise.all([ callWireless(), overviewWifiContext() ]);
+			if (!radios || typeof radios !== 'object' || Array.isArray(radios)) throw new Error('wireless status');
 			const ifs = [];
-			for (const radio in r[0] || {}) {
-				const rc = r[0][radio] || {};
+			for (const rc of Object.values(radios)) {
 				for (const i of rc.interfaces || []) {
 					const cfg = i.config || {};
 					if (i.ifname && (cfg.mode || 'ap') === 'ap')
 						ifs.push({ dev: i.ifname, ssid: cfg.ssid || '', band: BAND[(rc.config || {}).band] || '' });
 				}
 			}
-			const next = ifs.length ? Promise.resolve(ifs) : L.resolveDefault(callIwDevs(), []).then(d => (d || []).map(dev => ({ dev, ssid: '', band: '' })));
-			return next.then(list => {
-			if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ])); return; }
-			return Promise.all(list.map(i => Promise.all([ L.resolveDefault(callAssoc(i.dev), []), (i.ssid && i.band) ? null : L.resolveDefault(callIwInfo(i.dev), null) ]).then(r => {
-					const inf = r[1] || {}, f = +inf.frequency || 0;
-					const band = i.band || (f ? (f < 3000 ? BAND['2g'] : f < 5925 ? BAND['5g'] : BAND['6g']) : '');
-					return (r[0] || []).map(s => Object.assign({}, s, { ssid: i.ssid || inf.ssid || '', band }));
-				}))).then(l => render([].concat(...l), r[1]));
-			});
-		}).catch(() => {});
+			const list = ifs.length ? ifs : (await callIwDevs()).map(dev => ({ dev }));
+			if (paused()) return;
+			if (!list.length) {
+				body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ]));
+				return;
+			}
+			const rows = await Promise.all(list.map(async i => {
+				const [ stations, info ] = await Promise.all([ callAssoc(i.dev),
+					(i.ssid && i.band) ? null : L.resolveDefault(callIwInfo(i.dev), null) ]);
+				const f = +info?.frequency || 0;
+				const band = i.band || (f ? (f < 3000 ? BAND['2g'] : f < 5925 ? BAND['5g'] : BAND['6g']) : '');
+				return stations.map(s => Object.assign({}, s, { ssid: i.ssid || info?.ssid || '', band }));
+			}));
+			render([].concat(...rows), ctx);
+		} catch (e) {
+			if (!paused()) body.replaceChildren(E('div', { class: 'nf-empty' }, [
+				E('b', {}, tr('Нет доступа к данным Wi‑Fi')),
+				E('span', {}, tr('После обновления темы выйдите из LuCI и войдите заново, затем выполните: /etc/init.d/rpcd restart'))
+			]));
+		} finally {
+			loading = false;
+		}
 	}
 
 	return { el, contains: n => el.contains(n), start: cardStarter(load, 8000) };

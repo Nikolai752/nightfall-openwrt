@@ -46,6 +46,24 @@ try {
   assert.strictEqual(byIp['192.168.1.191'][4], 'de:4d:0a:58:83:c1',
     'archived MAC must remain unchanged');
 
+  // The frontend needs a civil date from the same clock that labels the WAN counters.
+  // Just after spring-forward or just before midnight at fall-back, "now - 24h" is not yesterday.
+  fs.writeFileSync(path.join(dir, 'date'), '#!/bin/sh\nif [ "$1" = "+%s" ]; then echo "$TEST_NOW"; else exec /bin/date "$@"; fi\n', { mode: 0o755 });
+  for (const [TZ, instant, today, yesterday] of [
+    ['Europe/Berlin', '2026-03-29T22:30:00Z', '20260330', '20260329'],
+    ['Europe/Berlin', '2026-10-25T22:30:00Z', '20261025', '20261024'],
+    ['Pacific/Kiritimati', '2024-02-29T12:15:00Z', '20240301', '20240229']
+  ]) {
+    const env = { ...process.env, TZ, NF_DIR: dir, NF_IP: '/bin/false', TEST_NOW: String(Date.parse(instant) / 1000),
+      PATH: dir + ':' + process.env.PATH };
+    fs.writeFileSync(path.join(dir, 'traffic.daily'), yesterday + ' 10 20\n' + today + ' 30 40\n');
+    fs.writeFileSync(path.join(dir, 'day.date'), today + '\n');
+    fs.writeFileSync(path.join(dir, 'dev.yday'), '192.0.2.2 500000000 100000000\n');
+    const wan = JSON.parse(execFileSync('sh', [history, 'traffic'], { env, encoding: 'utf8' }));
+    assert.strictEqual(wan.today, today);
+    assert.deepStrictEqual(wan.rows, [[yesterday, 500000000, 100000000, 1], [today, 30, 40, 0]]);
+  }
+  console.log('OK: WAN traffic uses the router calendar, including both DST boundaries and leap day.');
   console.log('OK: devdaily JSON preserves RX/TX counters above 2 GiB and archived MACs.');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

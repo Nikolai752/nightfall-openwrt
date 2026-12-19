@@ -32,12 +32,29 @@ const WIN = 600;            /* seconds shown in mini graphs */
 const EVERY = 3000;         /* ms between samples */
 const ALERTS_EVERY = 5;     /* ping / alerts every N samples */
 
+// A mixed-version installation may still return the old format without a router day.
+function trafficDayKey(history) {
+	const key = String(history?.today || '');
+	if (/^\d{8}$/.test(key)) return key;
+	const d = history?.now > 0 ? new Date(history.now * 1000) : new Date();
+	return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+
 const callIfaces = rpc.declare({ object: 'network.interface', method: 'dump' });
 const callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints', expect: { '': {} } });
-const callWireless = rpc.declare({ object: 'network.wireless', method: 'status', expect: { '': {} } });
-const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
+const callWireless = rpc.declare({ object: 'network.wireless', method: 'status', reject: true });
+// LuCI's expect: { results: [] } also turns malformed replies into a valid empty list.
+function wifiList(method, field, params) {
+	const read = rpc.declare({ object: 'iwinfo', method, params, reject: true });
+	return async (...args) => {
+		const reply = await read(...args);
+		if (!Array.isArray(reply?.[field])) throw new Error(method);
+		return reply[field];
+	};
+}
+const callIwDevs = wifiList('devices', 'devices');
 const callIwInfo = rpc.declare({ object: 'iwinfo', method: 'info', params: [ 'device' ] });
-const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device' ], expect: { results: [] } });
+const callAssoc = wifiList('assoclist', 'results', [ 'device' ]);
 const callUci = rpc.declare({ object: 'uci', method: 'get', params: [ 'config' ], expect: { values: {} } });
 const callReboot = rpc.declare({ object: 'system', method: 'reboot' });
 const callBoard = rpc.declare({ object: 'system', method: 'board' });
@@ -330,8 +347,8 @@ function openInfo(key, from) {
 		});
 	}
 	else if (key === 'cli') {
-		Promise.all([ L.resolveDefault(callIwDevs(), []), L.resolveDefault(callHints(), {}), L.require('nightfall-devid').catch(() => null), overviewWifiContext() ]).then(([ devs, hints, DEVID, ctx ]) =>
-			Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), []).then(l => (Array.isArray(l) ? l : []).map(c => Object.assign({ dev: dv }, c))))).then(lists => {
+		Promise.all([ callIwDevs(), L.resolveDefault(callHints(), {}), L.require('nightfall-devid').catch(() => null), overviewWifiContext() ]).then(([ devs, hints, DEVID, ctx ]) =>
+			Promise.all(devs.map(dv => callAssoc(dv).then(l => l.map(c => Object.assign({ dev: dv }, c))))).then(lists => {
 				const cl = ctx.rows([].concat(...lists)).sort((a, b) => (a.signal || -200) - (b.signal || -200));
 				if (!cl.length) { fill(E('div', { class: 'nf-empty' }, tr('Сейчас по Wi‑Fi никто не подключён.'))); return; }
 				const q = v => v >= -60 ? tr('отлично') : v >= -67 ? tr('хорошо') : v >= -75 ? tr('слабовато') : tr('плохо');
@@ -342,20 +359,22 @@ function openInfo(key, from) {
 					const rate = c.tx && c.tx.rate ? ' · ↓ ' + nf0.format(c.tx.rate / 1000) + tr(' Мбит/с') : '';
 					return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (c.signal != null ? c.signal + tr(' дБм · ') + q(c.signal) : '–') + rate, c.signal != null ? Math.max(0, Math.min(100, (c.signal + 95) * 100 / 50)) : null);
 				}), E('div', { class: 'nf-dnote' }, tr('Сверху самые слабые. Цвет полосы: чем длиннее, тем лучше сигнал. График по часам: Монитор → История → «Сигнал Wi‑Fi по часам».')));
-			}));
+			})).catch(() => fill(E('div', { class: 'nf-empty' }, tr('Нет доступа к данным Wi‑Fi'))));
 	}
 	else if (key === 'day') {
 		J([ 'traffic' ]).then(t => {
 			const rows = ((t && t.rows) || []).slice().sort((a, b) => a[0].localeCompare(b[0]));
 			if (!rows.length) { fill(E('div', { class: 'nf-empty' }, tr('Счётчики пока не накопились.'))); return; }
-			const d0 = new Date(), key0 = d => d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate());
+			const key = trafficDayKey(t);
+			const start = Date.UTC(+key.slice(0, 4), +key.slice(4, 6) - 1, +key.slice(6));
+			const key0 = d => d.getUTCFullYear() + two(d.getUTCMonth() + 1) + two(d.getUTCDate());
 			const by = {}; rows.forEach(r => { by[r[0]] = r; });
-			const days = []; for (let i = 0; i < 14; i++) { const d = new Date(d0.getTime() - i * 86400000), r = by[key0(d)]; days.push([ d, r ? r[1] : 0, r ? r[2] : 0 ]); }
+			const days = []; for (let i = 0; i < 14; i++) { const d = new Date(start - i * 86400000), r = by[key0(d)]; days.push([ d, r ? r[1] : 0, r ? r[2] : 0 ]); }
 			const sum = (n, k) => days.slice(0, n).reduce((a, x) => a + x[k], 0), mx = Math.max(1, ...days.map(x => x[1] + x[2]));
 			fill(row(tr('Сегодня'), '↓ ' + fmtBytes(days[0][1]) + ' · ↑ ' + fmtBytes(days[0][2])), row(tr('Вчера'), '↓ ' + fmtBytes(days[1][1]) + ' · ↑ ' + fmtBytes(days[1][2])),
 				row(tr('За 7 дней'), '↓ ' + fmtBytes(sum(7, 1)) + ' · ↑ ' + fmtBytes(sum(7, 2))), row(tr('За 14 дней'), '↓ ' + fmtBytes(sum(14, 1)) + ' · ↑ ' + fmtBytes(sum(14, 2))),
 				head(tr('По дням (скачано + отдано)')),
-				days.map(x => row(x[0].toLocaleDateString(NFLOC, { weekday: 'short', day: 'numeric', month: 'short' }), fmtBytes(x[1] + x[2]), 100 * (x[1] + x[2]) / mx)),
+				days.map(x => row(x[0].toLocaleDateString(NFLOC, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }), fmtBytes(x[1] + x[2]), 100 * (x[1] + x[2]) / mx)),
 				E('div', { class: 'nf-dnote' }, tr('Итоги по счётчикам порта WAN, а если они занижены (аппаратное ускорение), по данным устройств. Разбивка по устройствам и месяцам: Монитор → История → «Трафик по месяцам».')));
 		});
 	}

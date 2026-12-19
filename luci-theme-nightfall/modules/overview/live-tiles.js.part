@@ -2,7 +2,7 @@
 
 function liveStrip() {
 	const S = {
-		t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, day: null,
+		t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, wifiError: false, day: null,
 		last: null, wan: null, online: null, gw: null, net: null, loss: null
 	};
 	const R = {};   /* DOM refs */
@@ -370,7 +370,7 @@ function liveStrip() {
 		R.upV.textContent = ud > 0 ? ud + tr(' д ') + uh + tr(' ч') : uh > 0 ? uh + tr(' ч ') + um + tr(' мин') : um + tr(' мин');
 		R.upS.textContent = tr('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
 		setNum(R.cliV, S.cli != null ? String(S.cli) : '–');
-		R.cliS.textContent = S.cli == null ? tr('считаю…') : tr('подключено по Wi‑Fi');
+		R.cliS.textContent = S.wifiError ? tr('Нет доступа к данным Wi‑Fi') : S.cli == null ? tr('считаю…') : tr('подключено по Wi‑Fi');
 
 		/* потери, сигнал Wi‑Fi, трафик за сутки, хранилище */
 		setNum(R.lossV, S.loss != null ? nf1.format(S.loss) + '%' : '–');
@@ -382,7 +382,7 @@ function liveStrip() {
 			R.sigS.textContent = tr('худший ') + nf0.format(S.sig.worst) + tr(' дБм · клиентов ') + S.sig.n;
 			setLvl(R.sigV, S.sig.avg >= -67 ? 0 : 100 - Math.max(0, S.sig.avg + 100) * 1.2, 40, 70);
 		}
-		else { R.sigV.textContent = '–'; R.sigS.textContent = S.cli === 0 ? tr('нет клиентов Wi‑Fi') : tr('считаю…'); setLvl(R.sigV, null, 40, 70); }
+		else { R.sigV.textContent = '–'; R.sigS.textContent = S.wifiError ? tr('Нет доступа к данным Wi‑Fi') : S.cli === 0 ? tr('нет клиентов Wi‑Fi') : tr('считаю…'); setLvl(R.sigV, null, 40, 70); }
 		if (S.day) { setNum(R.dayV, '↓ ' + fmtBytes(S.day[0])); R.dayS.textContent = '↑ ' + fmtBytes(S.day[1]); }
 		else { R.dayV.textContent = '–'; R.dayS.textContent = tr('счётчики не накоплены'); }
 		if (d.flash && d.flash[0] > 0) {

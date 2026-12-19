@@ -1,6 +1,7 @@
 // Браузерный тест страницы «Статус → Обзор» (v1.26.0): запускает настоящий nightfall-overview.js с имитацией LuCI и проверяет
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
+const checkOverviewData = require('./test-overview-interactions');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
@@ -78,7 +79,7 @@ window.E = E;
 const translations = { 'DNS Observer': 'DNS 观察器', 'Collector': '流量采集器', 'VPN / Direct': 'VPN / 直连' };
 window._ = s => translations[s] || s;
 const ok = v => Promise.resolve(v);
-window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: () => ok({}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
+window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: name => ok(window.__overviewFixture ? window.__overviewFixture.module(name) : {}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
 window.Nightfall = { set() {}, layout() {}, prefs: () => ({}) };
 const baseclass = { extend: o => o };
 const fs = {
@@ -86,7 +87,7 @@ const fs = {
 	exec_direct: (c, a, type) => window.__exec(c, a || []).then(s => type === 'json' ? JSON.parse(s) : s),
 	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
 };
-const rpc = { declare: spec => (...a) => ok(spec.object === 'service' && spec.method === 'list' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.method === 'dump' ? { interface: [] } : {}) };
+const rpc = { declare: spec => (...a) => window.__overviewFixture && ['network.wireless', 'iwinfo'].includes(spec.object) ? window.__overviewFixture.rpc(spec, ...a) : ok(spec.object === 'service' && spec.method === 'list' ? { 'nightfall-collector': { instances: { instance1: { running: true, command: ['/usr/libexec/nightfall-collector'] }, 'dns-observer': { running: true, command: ['/usr/sbin/nightfall-dns-observer'] } } } } : spec.method === 'dump' ? { interface: [] } : {}) };
 const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'require[^\\n]*\\n/gm, '')))(baseclass, fs, rpc, {});
 window.__mod = mod; mod.__init__();
 `;
@@ -95,7 +96,7 @@ window.__mod = mod; mod.__init__();
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
 		appFixture = initialAppsFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
-		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile' });
+		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile', timezoneId: 'America/Los_Angeles' });
 		const errs = []; p.on('pageerror', e => errs.push(e.message));
 		await p.exposeFunction('__exec', (c, a) => EXEC(c, a));
 		await p.route('**/*', r => {
@@ -360,6 +361,7 @@ window.__mod = mod; mod.__init__();
 		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
+		if (vn === 'desktop') await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT);
 		await p.close();
 	}
 	await b.close();

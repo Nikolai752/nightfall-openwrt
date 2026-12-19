@@ -329,13 +329,16 @@ airscan)
 	rm -f "$DIR/airscan.tmp"
 	printf ']}\n' ;;
 traffic)
-	printf '{"now":%s,"persist":%s,"rows":[' "$now" "$([ -n "$(sed -n 's/^PERSIST_DIR=\(.\)/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)" ] && echo 1 || echo 0)"
+	# Keep both day labels on the same router-local clock snapshot. Take yesterday
+	# around noon, not "now minus 24 h" which can cross two midnights at DST changes.
+	stamp=$(date -d "@$now" '+%Y%m%d:%H'); today=${stamp%:*}; hour=${stamp#*:}
+	printf '{"now":%s,"today":"%s","persist":%s,"rows":[' "$now" "$today" "$([ -n "$(sed -n 's/^PERSIST_DIR=\(.\)/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)" ] && echo 1 || echo 0)"
 	# Итог за сутки берётся по счётчикам порта WAN. При аппаратном ускорении пакетов (MediaTek, Qualcomm и др.) порт не видит
 	# часть трафика, и итог оказывается в десятки раз меньше реального. Поэтому, если сумма по устройствам (без самого роутера,
 	# чей трафик повторяет трафик устройств через VPN или прокси) заметно больше, берём её. Источник суммы по устройствам:
 	# архив суток, затем итоги вчерашнего и сегодняшнего дня, затем почасовые итоги. Четвёртое число строки: 1 — итог по устройствам.
 	if [ -r "$DIR/traffic.daily" ]; then
-		dday=$(cat "$DIR/day.date" 2>/dev/null); today=$(date +%Y%m%d); yest=$(date -d "@$((now - 86400))" +%Y%m%d 2>/dev/null)
+		dday=$(cat "$DIR/day.date" 2>/dev/null); yest=$(date -d "@$((now - (${hour#0} + 12) * 3600))" +%Y%m%d 2>/dev/null)
 		[ "$dday" = "$today" ] || yest=""
 		{ [ -r "$DIR/dev.daily" ] && sed 's/^/A /' "$DIR/dev.daily"
 		  [ -r "$DIR/dev.yday" ] && sed 's/^/Y /' "$DIR/dev.yday"
