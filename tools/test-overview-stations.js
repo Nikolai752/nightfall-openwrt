@@ -93,6 +93,16 @@ module.exports = async function checkStations(browser) {
 				assert(await table.evaluate(el=>el.scrollWidth-el.clientWidth<=2));
 				await p.locator('#sample').evaluate(el=>el.style.width='');
 			}
+			if (width===768 && requested===overview) {
+				// Tablet CSS also gives the stock table's header cells mobile field labels.
+				// An extra, unwrapped Cyrillic rate label used to leak 5+ px and duplicate PHY.
+				await p.locator('#stations').evaluate(el=>el.style.width='625px');
+				const head = await table.locator('.nf-ac-head > :nth-child(5)').evaluate(el=>({
+					label:getComputedStyle(el,'::before').content, overflow:el.closest('table').scrollWidth-el.closest('table').clientWidth
+				}));
+				assert(head.label==='none' && head.overflow<=2, 'tablet header must not inherit mobile field labels: '+JSON.stringify(head));
+				await p.locator('#stations').evaluate(el=>el.style.width='');
+			}
 			const combo=table.locator('.nf-ac-row').nth(2);
 			await combo.locator('.nf-ac-toggle').click(); assert(await combo.locator('.cbi-dropdown').isVisible(),'preserve original LuCI ComboButton too');
 			await combo.locator('.nf-ac-toggle').click(); assert(!(await combo.locator('.cbi-dropdown').isVisible()));

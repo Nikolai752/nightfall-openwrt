@@ -230,7 +230,7 @@ function levelFree(view) {
 function stabilizeTables(view) {
 	view.querySelectorAll('.table').forEach(tb => {
 		// CSS grid owns the compact station list; a cached expanded height would leave a hole after closing.
-		if (tb.classList.contains('nf-assoc-compact') || !tb.querySelector('.td[data-title], td')) return;
+		if (tb.classList.contains('nf-assoc-compact') || tb.classList.contains('nf-phone-leases') || !tb.querySelector('.td[data-title], td')) return;
 		const st = tb.id ? (STAB_MEM[tb.id] = STAB_MEM[tb.id] || {}) : (tb.__nfSt = tb.__nfSt || {});
 		if (st.gen !== STAB_GEN) { st.gen = STAB_GEN; st.col = []; st.row = []; st.h = 0; }
 		if (tb.__nfGen !== STAB_GEN) { tb.__nfGen = STAB_GEN; tb.querySelectorAll('.tr, tr').forEach(r => { r.style.minHeight = ''; r.querySelectorAll('.td, .th, td, th').forEach(c => { c.style.minWidth = ''; }); }); tb.style.minHeight = ''; }

@@ -11,6 +11,7 @@ return baseclass.extend({
 
 		let strip = null, extras = [], ready = false, timer = null;
 		const relayout = gridLayout(view);
+		const phoneLeases = initPhoneLeases(view);
 
 		const run = () => {
 			timer = null;
@@ -23,7 +24,7 @@ return baseclass.extend({
 				view.insertBefore(strip.el, cardsOf(view)[0]);
 				const nd = newDevBanner(); strip.el.insertBefore(nd.el, strip.el.firstChild); nd.start();
 				strip.start();
-				extras = [ healthCard(), wifiCard(), eventsCard(), quickCard(), topCard(), tempCard(), appsCard(), blockCard() ];
+				extras = [ healthCard(), wifiCard(), eventsCard(), quickCard(), topCard(), tempCard(), appsCard(), blockCard(true) ];
 				extras.forEach(x => { view.appendChild(x.el); x.start(); });
 				sortCards(view, loadOrder());
 			}
@@ -49,7 +50,7 @@ return baseclass.extend({
 		};
 		new MutationObserver(muts => {
 			const own = muts.every(m => (strip && strip.el.contains(m.target)) || extras.some(x => x.contains(m.target)) || (m.target === view && DRAG));
-			if (!own) { enhanceBadges(view); markNoWrap(view); decorateHosts(view); levelFree(view); stabilizeTables(view); }
+			if (!own) { enhanceBadges(view); markNoWrap(view); phoneLeases(muts); decorateHosts(view); levelFree(view); stabilizeTables(view); }
 			schedule(muts);
 		}).observe(view, { childList: true, subtree: true, characterData: true });
 		/* значки сигнала и Wi-Fi в таблицах догружаются уже после вставки строк: учитываем их размер сразу, не ждать следующего опроса */

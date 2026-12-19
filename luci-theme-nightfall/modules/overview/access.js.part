@@ -4,10 +4,11 @@ const BLOCKBIN = '/usr/libexec/nightfall-block';
 const GUESTBIN = '/usr/libexec/nightfall-guest';
 const WOLBIN = '/usr/libexec/nightfall-wol';
 
-function blockCard() {
+function blockCard(overview = false) {
 	const body = E('div', { class: 'nf-blk-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
 	const head = E('div', { class: 'nf-blk-h', hidden: true });
-	const el = xcard('nf-block', tr('Доступ в интернет'), E('div', {}, [ head, body ]));
+	const el = xcard(overview ? 'nf-block nf-access-overview' : 'nf-block', tr('Доступ в интернет'), E('div', {}, [ head, body ]));
+	let expanded = null, helpOpen = false;
 	let devs = null, busy = false, open = null, note = '', logOn = false, logRows = null;
 	let tab = 'all', qs = '', more = false, checking = false, checkedAt = 0, DEVID = null;
 	try { tab = localStorage.getItem('nightfall-blk-tab') || 'all'; } catch (e) { /* ignore */ }
@@ -16,7 +17,9 @@ function blockCard() {
 	const tabsEl = E('div', { class: 'nf-blk-tabs', role: 'group', 'aria-label': tr('Показать устройства') });
 	const chkBtn = E('button', { type: 'button', class: 'nf-linkbtn', title: tr('Роутер заново проверит, кто сейчас подключён: Wi-Fi по подключению к точке доступа, кабельные по ответу на запрос ARP'), click: () => { if (checking) return; checking = true; renderHead(); load(true); } }, tr('Проверить сейчас'));
 	const chkNote = E('span', { class: 'nf-blk-chk' });
-	head.append(tabsEl, E('div', { class: 'nf-blk-tools' }, [ search, chkBtn, chkNote ]));
+	head.append(tabsEl, E('div', { class: 'nf-blk-tools' }, overview ? [ search, E('div', { class: 'nf-access-check' }, [ chkBtn, chkNote ]) ] : [ search, chkBtn, chkNote ]));
+	const mark = (btn, key) => { if (overview) btn.dataset.nfAccessKey = key; return btn; };
+	mark(chkBtn, 'refresh');
 	const nmOf = d => {
 		const id = DEVID && d.mac ? DEVID.identify(d.mac, d.name) : null;
 		return { id, nm: d.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || d.ip || d.mac };
@@ -28,10 +31,10 @@ function blockCard() {
 		const defs = [ [ 'all', tr('Все'), all.length ], [ 'on', tr('В сети'), all.filter(d => d.online).length ], [ 'off', tr('Не в сети'), all.filter(d => !d.online).length ], [ 'rule', tr('С правилами'), all.filter(hasRule).length ] ]
 			.concat(groups.map(g => [ 'g:' + g, g, all.filter(d => d.group === g).length ]));
 		const shown = defs.filter(x => x[0] === 'all' || x[0] === tab || x[2] > 0);
-		tabsEl.replaceChildren(...shown.map(x => E('button', { type: 'button', class: 'nf-linkbtn' + (tab === x[0] ? ' on' : ''), 'aria-pressed': String(tab === x[0]),
+		tabsEl.replaceChildren(...shown.map(x => mark(E('button', { type: 'button', class: 'nf-linkbtn' + (tab === x[0] ? ' on' : ''), 'aria-pressed': String(tab === x[0]),
 			click: () => { tab = x[0]; more = false; try { localStorage.setItem('nightfall-blk-tab', tab); } catch (e) { /* ignore */ } render(); } }, [
 			E('span', { class: 'nf-blk-tab-label' }, x[1]), E('i', { class: 'nf-blk-tab-count' }, String(x[2]))
-		])));
+		]), 'tab:' + x[0])));
 		search.hidden = all.length < 8 && !qs;
 		chkBtn.disabled = checking; chkBtn.classList.toggle('spin', checking); chkBtn.textContent = checking ? tr('Проверяю…') : tr('Проверить сейчас');
 		chkNote.textContent = checkedAt ? tr('проверено в ') + new Date(checkedAt).toLocaleTimeString(NFLOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
@@ -98,6 +101,7 @@ function blockCard() {
 
 	function render() {
 		if (EDITING || busy) return;
+		const oldFocus = overview && el.contains(document.activeElement) && document.activeElement.dataset.nfAccessKey;
 		if (!devs) {
 			body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Нет данных')), E('span', {}, tr('Не удалось получить список устройств. Если вы только что обновили тему, выйдите и войдите в LuCI снова.')) ]));
 			return;
@@ -107,32 +111,68 @@ function blockCard() {
 			&& (!qs || [ d.name, d.ip, d.mac, d.group, nmOf(d).nm ].some(v => v && String(v).toLowerCase().indexOf(qs) >= 0));
 		const found = devs.filter(pass).sort((a, b) => ((b.active ? 1 : 0) - (a.active ? 1 : 0)) || ((b.from || b.quota ? 1 : 0) - (a.from || a.quota ? 1 : 0)) || (b.online - a.online) || nmOf(a).nm.localeCompare(nmOf(b).nm));
 		const rows = more ? found : found.slice(0, 30);
+		if (overview && expanded && !rows.some(d => d.mac === expanded)) { expanded = null; open = null; }
 		const list = rows.map(d => {
 			const { id, nm } = nmOf(d);
 			const q = d.quota ? ' · 📉 ' + fmtBytes(d.used) + tr(' из ') + fmtBytes(d.quota * 1048576) : '';
-			const st = d.active ? E('span', { class: 'nf-blk-st bad' }, (d.reason === 'quota' ? tr('лимит исчерпан') : d.reason === 'sched' ? tr('по расписанию') : tr('отключено')) + q)
+			const status = () => d.active ? E('span', { class: 'nf-blk-st bad' }, (d.reason === 'quota' ? tr('лимит исчерпан') : d.reason === 'sched' ? tr('по расписанию') : tr('отключено')) + q)
 				: E('span', { class: 'nf-blk-st ' + (d.online && !d.from && !d.quota ? 'ok' : '') }, (d.from ? '⏰ ' + winsLine(d) + (d.snoozed ? tr(' (пропуск до завтра)') : '') + ' · ' : '') + (d.online ? (d.wifi ? tr('в сети · Wi-Fi') : (d.connection ? tr('в сети · ') + d.connection : tr('в сети'))) : tr('не в сети')) + q);
-			const line = E('div', { class: 'nf-blk-r' + (d.active ? ' off' : '') }, [
-				E('div', { class: 'nf-blk-n' }, [ E('b', { title: id && id.hint ? id.hint : '' }, [ id ? (() => { const ic = E('i', { class: 'nf-dv-i' + (id.priv ? ' priv' : '') }); ic.innerHTML = DEVID.icon(id.kind); return ic; })() : '', E('span', { class: 'nf-dv-t' }, nm) ]),
-					E('span', {}, [ d.ip !== nm ? d.ip : '', d.mac, !d.name && id && id.vendor ? id.vendor : '', id && id.priv ? tr('частный MAC') : '' ].filter(Boolean).join(' · ')) ]),
-				st,
-				E('div', { class: 'nf-blk-a' }, [
+			const identity = E(overview ? 'span' : 'div', { class: 'nf-blk-n' }, [ E('b', { title: id && id.hint ? id.hint : '' }, [ id ? (() => { const ic = E('i', { class: 'nf-dv-i' + (id.priv ? ' priv' : '') }); ic.innerHTML = DEVID.icon(id.kind); return ic; })() : '', E('span', { class: 'nf-dv-t' }, overview ? [ nm ] : nm) ]),
+					E('span', {}, overview ? [] : [ d.ip !== nm ? d.ip : '', d.mac, !d.name && id && id.vendor ? id.vendor : '', id && id.priv ? tr('частный MAC') : '' ].filter(Boolean).join(' · ')) ]);
+			const makeActions = () => E('div', { class: 'nf-blk-a' }, [
 					E('button', { type: 'button', class: 'cbi-button ' + (d.active ? 'cbi-button-action' : 'cbi-button-remove'),
 						click: () => act([ d.active ? 'unblock' : 'block', d.mac, nm ], d.active ? nm + tr(': интернет возвращён.') : nm + tr(': интернет отключён.')) }, d.active ? tr('Вернуть') : tr('Отключить')),
 					!d.online ? E('button', { type: 'button', class: 'cbi-button nf-wol', title: tr('Включить по сети (Wake-on-LAN): в компьютере или NAS должна быть включена эта функция'), 'aria-label': tr('Включить ') + nm,
-						click: ev => { const b = ev.currentTarget; b.disabled = true; fs.exec(WOLBIN, [ 'send', d.mac ]).then(r => { let j = null; try { j = JSON.parse(r.stdout); } catch (e) { /* пусто */ } note = j && j.ok ? nm + tr(': сигнал на включение отправлен. Компьютеру нужно 10–30 секунд.') : ((j && j.error && tr(j.error)) || tr('Нет ответа от роутера. Обновите тему и войдите в LuCI снова.')); render(); }).catch(() => { note = tr('Не получилось отправить сигнал.'); render(); }); } }, '⚡') : '',
-					E('button', { type: 'button', class: 'cbi-button', 'aria-expanded': String(open === d.mac), click: () => { open = open === d.mac ? null : d.mac; render(); } }, '⏰')
-				])
+						click: ev => { const b = ev.currentTarget; b.disabled = true; fs.exec(WOLBIN, [ 'send', d.mac ]).then(r => { let j = null; try { j = JSON.parse(r.stdout); } catch (e) { /* пусто */ } note = j && j.ok ? nm + tr(': сигнал на включение отправлен. Компьютеру нужно 10–30 секунд.') : ((j && j.error && tr(j.error)) || tr('Нет ответа от роутера. Обновите тему и войдите в LuCI снова.')); render(); }).catch(() => { note = tr('Не получилось отправить сигнал.'); render(); }); } }, overview ? tr('Включить по сети') : '⚡') : '',
+					E('button', { type: 'button', class: 'cbi-button', 'aria-expanded': String(open === d.mac), click: () => { open = open === d.mac ? null : d.mac; render(); } }, overview ? tr('Расписание и лимит') : '⏰')
 			]);
+			if (overview) {
+				const selected = expanded === d.mac;
+				// Single summary button. Device identity and presence are never themselves actions on the router.
+				const addr = d.ip && d.ip !== nm ? d.ip : !d.ip && d.mac !== nm ? d.mac : '';
+				if (addr) identity.lastElementChild.append(document.createTextNode(addr));
+				const brief = d.active ? (d.reason === 'quota' ? tr('лимит исчерпан') : d.reason === 'sched' ? tr('по расписанию') : tr('отключено')) :
+					(d.online ? tr('В сети') : tr('Не в сети'));
+				const presence = E('span', { class: 'nf-access-state' + (d.active ? ' bad' : d.online ? ' ok' : '') }, [
+					E('span', { class: 'nf-access-level' }, [ brief ]),
+					E('small', {}, [ [ d.active && (d.online ? tr('В сети') : tr('Не в сети')), d.online && (d.wifi ? 'Wi-Fi' : d.connection), !d.active && (d.from || d.quota) ? tr('С правилами') : '' ].filter(Boolean).join(' · ') ])
+				]);
+				const rowKey = 'row:' + d.mac;
+				const summary = mark(E('button', { type: 'button', class: 'nf-access-summary', 'aria-expanded': String(selected),
+					click: () => { expanded = selected ? null : d.mac; if (open !== expanded) open = null; render(); } }, [
+					identity, presence, E('i', { class: 'nf-access-chevron', 'aria-hidden': 'true' })
+				]), rowKey);
+				const group = E('div', { class: 'nf-access-device' }, summary);
+				if (!selected) return group;
+				const facts = E('dl', { class: 'nf-access-facts' });
+				function fact(k, v) { if (v) facts.appendChild(E('div', {}, [ E('dt', {}, [ k ]), E('dd', {}, [ String(v) ]) ])); }
+				if (nm !== d.ip && nm !== d.mac) fact(tr('Устройство'), nm); fact('IP', d.ip); fact(tr('MAC-адрес'), [ d.mac, id && id.priv ? tr('частный MAC') : '' ].filter(Boolean).join(' · '));
+				if (id && id.vendor) fact(tr('Производитель'), id.vendor);
+				if (d.from || d.quota || d.active) facts.appendChild(E('div', {}, [ E('dt', {}, [ tr('Доступ в интернет') ]), E('dd', {}, [ status() ]) ]));
+				const actions = makeActions();
+				for (const b of actions.querySelectorAll('button')) mark(b, (b.hasAttribute('aria-expanded') ? 'schedule:' : b.classList.contains('nf-wol') ? 'wol:' : 'block:') + d.mac);
+				group.appendChild(E('div', { class: 'nf-access-details' }, [ facts, actions ]));
+				if (open === d.mac) group.append(sched(d), quotaRow(d));
+				return group;
+			}
+			const line = E('div', { class: 'nf-blk-r' + (d.active ? ' off' : '') }, [ identity, status(), makeActions() ]);
 			return open === d.mac ? E('div', { class: 'nf-blk-g' }, [ line, sched(d), quotaRow(d) ]) : line;
 		});
+		const helpText = tr('Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте.');
 		body.replaceChildren(
 			note ? E('div', { class: 'nf-blk-note' }, note) : '',
 			...(list.length ? list : [ E('div', { class: 'nf-empty' }, devs.length ? tr('В этой вкладке никого нет.') : tr('Устройств не видно.')) ]),
 			found.length > rows.length ? E('button', { type: 'button', class: 'nf-link nf-blk-more', click: () => { more = true; render(); } }, tr('Показать ещё ') + (found.length - rows.length)) : '',
 			logOn ? E('div', { class: 'nf-blk-log' }, (logRows && logRows.length ? logRows.map(r => E('div', {}, [ E('span', {}, new Date(r[0] * 1000).toLocaleString(NFLOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), E('b', {}, r[2] || r[1]), E('span', { class: r[3] === 'on' ? 'bad' : 'ok' }, r[3] === 'on' ? tr('отключён') : tr('возвращён')), E('i', {}, r[4]) ])) : [ E('div', { class: 'nf-empty' }, tr('Записей пока нет.')) ])) : '',
-			E('div', { class: 'nf-apps-f' }, [ E('span', {}, tr('Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте.')),
-				E('button', { type: 'button', class: 'nf-link nf-blk-log-toggle', 'aria-expanded': String(logOn), click: () => { logOn = !logOn; if (logOn) run([ 'log' ]).then(r => { logRows = r && r.ok ? r.log : []; render(); }); else render(); } }, logOn ? tr('Скрыть журнал') : tr('Журнал блокировок')) ]));
+			E('div', { class: 'nf-apps-f' }, [ overview ? E('details', { class: 'nf-access-help', open: helpOpen ? '' : null,
+					toggle: ev => { if (ev.currentTarget.isConnected) helpOpen = ev.currentTarget.open; } }, [
+					mark(E('summary', {}, [ tr('Как это работает') ]), 'help'), E('p', {}, helpText)
+				]) : E('span', {}, helpText),
+				mark(E('button', { type: 'button', class: 'nf-link nf-blk-log-toggle', 'aria-expanded': String(logOn), click: () => { logOn = !logOn; if (logOn) run([ 'log' ]).then(r => { logRows = r && r.ok ? r.log : []; render(); }); else render(); } }, logOn ? tr('Скрыть журнал') : tr('Журнал блокировок')), 'log') ]));
+		if (oldFocus && document.activeElement === document.body) {
+			const replacement = Array.from(el.querySelectorAll('[data-nf-access-key]')).find(b => b.dataset.nfAccessKey === oldFocus);
+			if (replacement) replacement.focus({ preventScroll: true });
+		}
 	}
 
 	function load(force) {

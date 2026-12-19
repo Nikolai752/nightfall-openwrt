@@ -32,6 +32,7 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 (async () => {
 	const b = await chromium.launch();
 	await require('./test-overview-stations')(b);
+	await require('./test-overview-leases')(b);
 	// LuCI changes.displayStatus() reuses the same modal and resets its classes every second.
 	const applyPage = await b.newPage({ viewport: { width: 390, height: 844 } });
 	await applyPage.setContent('<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>' + CSS + '</style></head><body class="modal-overlay-active"><div id="modal_overlay"><div class="modal alert-message notice spinning" id="apply-status"><h4></h4><p>Applying configuration changes… 30s</p></div></div></body></html>');

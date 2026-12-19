@@ -25,7 +25,10 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row:not(.nf-ac-open) > 
 html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row:not(.nf-ac-open.nf-ac-can-act) > :nth-child(6) { display:none !important; }
 html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > :is(:nth-child(2),:nth-child(6)) { grid-column:1 / -1 !important; }
 html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > :nth-child(6) { justify-self:end; padding:0 0 6px !important; }
-html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > .td::before { content:none !important; display:none !important; }
+/* The shared mobile table adds per-cell labels to both th and td. The compact
+   list has its own single header and does not have room for the duplicated labels. */
+html #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > :is(.td,.th,td,th)::before { content:none !important; display:none !important; }
+html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-head > * { white-space:normal !important; overflow-wrap:anywhere !important; }
 html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle {
   display:flex; align-items:center; gap:9px; width:100%; min-width:0; min-height:36px; margin:0; padding:3px 0;
   border:0; background:transparent; color:var(--nf-text); border-radius:4px; font:inherit; text-align:start; cursor:pointer;
@@ -41,7 +44,8 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle:focus-visible { 
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-quality[data-level="ok"] { --nf-rssi-color:#288a52; }
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-quality[data-level="warn"] { --nf-rssi-color:#be7919; }
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-quality[data-level="bad"] { --nf-rssi-color:#d7514a; }
-#wifi_assoclist_table.nf-assoc-compact .nf-ac-rates > span { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; }
+#wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-reading,.nf-ac-rates > span) { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-rates > span { display:flex; gap:0 6px; align-items:baseline; flex-wrap:wrap; }
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-dir { font-weight:600; }
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:8px 14px; margin:6px 0 8px; padding:9px 10px; border-inline-start:2px solid var(--nf-accent); }
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-facts :is(dt,dd) { margin:0; padding:0; line-height:1.35; overflow-wrap:anywhere; }

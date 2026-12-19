@@ -1,6 +1,7 @@
 // Браузерный тест страницы «Статус → Обзор» (v1.26.0): запускает настоящий nightfall-overview.js с имитацией LuCI и проверяет
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
+const checkOverviewAccess = require('./test-overview-access');
 const checkOverviewData = require('./test-overview-interactions');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
@@ -92,7 +93,7 @@ const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'requi
 window.__mod = mod; mod.__init__();
 `;
 (async () => {
-	const b = await chromium.launch();
+	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch();
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
 		appFixture = initialAppsFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
@@ -108,6 +109,7 @@ window.__mod = mod; mod.__init__();
 			if (u.pathname === '/c.css') return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(CSS) });
 			return r.fulfill({ status: 404, body: '' });
 		});
+		if (process.env.NF_ACCESS_ONLY) { await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile'); await p.close(); continue; }
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
 		await p.waitForTimeout(3500);
@@ -361,6 +363,7 @@ window.__mod = mod; mod.__init__();
 		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
+		await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
 		await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
 		await p.close();
 	}

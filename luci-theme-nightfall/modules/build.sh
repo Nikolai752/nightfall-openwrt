@@ -29,6 +29,7 @@ bundle htdocs/luci-static/resources/nightfall-overview.js 644 \
     overview/sampling.js.part \
     overview/order-drag.js.part \
     overview/card-layout.js.part \
+    overview/leases.js.part \
     overview/discovery.js.part \
     overview/clients.js.part \
     overview/applications.js.part \
@@ -70,4 +71,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/overview-layout.css.part \
     cascade/interaction-fixes.css.part \
     cascade/overview-stations.css.part \
+    cascade/overview-leases.css.part \
     cascade/dropdowns.css.part

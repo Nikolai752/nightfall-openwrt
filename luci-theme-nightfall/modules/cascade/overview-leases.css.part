@@ -1,0 +1,42 @@
+/* Status Overview: render the real DHCP lease cells as compact phone rows.
+   The JS marker is canonical-route gated (unlike body[data-page], which can
+   be the homepage alias). Desktop tables and network configuration keep LuCI's layout. */
+@media screen and (max-device-width: 600px) and (max-width: 899px) {
+  #view table.nf-phone-leases { display:block !important; height:auto !important; min-height:0 !important; }
+  #view table.nf-phone-leases > :is(thead,tbody) { display:block; }
+  #view table.nf-phone-leases .tr:has(> [data-nf-lease-field]) {
+    display:grid !important; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+    gap:2px 8px; align-items:center; box-sizing:border-box; width:100%;
+    min-height:0 !important; margin:0 !important; padding:8px 1px !important;
+    background:transparent !important; border:0 !important; border-bottom:1px solid var(--nf-stroke) !important; border-radius:0 !important;
+  }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field] {
+    display:block !important; grid-column:1 / -1; min-width:0 !important; min-height:0 !important; max-width:100%;
+    width:auto !important; height:auto !important; margin:0 !important; padding:0 !important;
+    border:0 !important; box-shadow:none !important; background:transparent !important; align-self:center;
+    text-align:start !important; white-space:normal !important; overflow-wrap:anywhere; overflow:visible; line-height:1.28;
+  }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field]::before {
+    content:attr(data-title); display:inline; margin-inline-end:.4em; color:var(--nf-text-dim); font-size:.9em; font-weight:normal;
+  }
+  #view table.nf-phone-leases .tr > :is([data-nf-lease-field="host"],[data-nf-lease-field="address"],[data-nf-lease-field="action"])::before,
+  #view table.nf-phone-leases .tr > .nf-lease-missing { display:none !important; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="host"] { grid-column:1; grid-row:1; font-weight:650; color:var(--nf-text); }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="expires"] { grid-column:2; grid-row:1 / span 2; align-self:start; justify-self:end; text-align:end !important; font-variant-numeric:tabular-nums; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="expires"]::before { display:block; margin:0; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="address"] { grid-column:1; grid-row:2; font-variant-numeric:tabular-nums; }
+  #view table.nf-phone-leases .tr:has(> [data-nf-lease-field="host"].nf-lease-missing) > [data-nf-lease-field="address"] { grid-row:1 / span 2; font-weight:650; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="mac"] { grid-column:1; grid-row:3; color:var(--nf-text-dim); font-size:.94em; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="action"] { grid-column:2; grid-row:3; justify-self:end; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="action"] .cbi-button { max-width:100%; min-height:44px; height:auto; margin:0; padding:4px 8px; white-space:normal; }
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="duid"],
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="iaid"],
+  #view table.nf-phone-leases .tr > [data-nf-lease-field="iface"] { color:var(--nf-text-dim); font-size:.94em; }
+  /* IPv6 can carry a list of multiple long addresses. Let it use the whole row. */
+  #view table.leases6.nf-phone-leases .tr > [data-nf-lease-field="expires"] { grid-row:1; }
+  #view table.leases6.nf-phone-leases .tr > [data-nf-lease-field="address"] { grid-column:1 / -1; grid-row:2; }
+  #view table.leases6.nf-phone-leases .tr:has(> [data-nf-lease-field="host"].nf-lease-missing) > [data-nf-lease-field="address"] { grid-row:1; }
+  #view table.leases6.nf-phone-leases .tr:has(> [data-nf-lease-field="host"].nf-lease-missing) > [data-nf-lease-field="expires"] { grid-column:1 / -1; grid-row:2; justify-self:start; text-align:start !important; }
+  #view table.leases6.nf-phone-leases .tr:has(> [data-nf-lease-field="host"].nf-lease-missing) > [data-nf-lease-field="expires"]::before { display:inline; margin-inline-end:.4em; }
+  #view table.leases6.nf-phone-leases .tr > [data-nf-lease-field="action"] { grid-column:1 / -1; grid-row:auto; order:1; }
+}

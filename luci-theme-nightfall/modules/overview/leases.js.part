@@ -1,0 +1,60 @@
+/* Only the canonical Status Overview initializer calls this (the root URL and
+ * /admin/status also dispatch there). Keep LuCI's cells, order, values, controls
+ * and event listeners intact. Native lease rows are replaced on every poll. */
+function initPhoneLeases(view) {
+	// Match the phone table layout in mobile.css; a narrow window on a PC is not a phone.
+	const query = window.matchMedia('screen and (max-device-width: 600px) and (max-width: 899px)');
+	const selector = 'table#status_leases.leases, table#status_leases6.leases6';
+	const roles = new Map([
+		['Interface', 'iface'], ['Hostname', 'host'], ['IPv4 address', 'address'], ['IPv6 addresses', 'address'],
+		['MAC address', 'mac'], ['DUID', 'duid'], ['IAID', 'iaid'], ['Remaining time', 'expires'], ['Static Lease', 'action']
+	].map(([label, role]) => [tr(label), role]));
+	function mark(mutations) {
+		if (!query.matches) return;
+		// Stats, ports and clocks change frequently. Revisit only lease tables
+		// inserted/replaced, or those whose own rows changed (including in-place text).
+		let affected;
+		if (mutations) {
+			affected = new Set();
+			for (const change of mutations) {
+				const node = change.target, owner = (node.nodeType === 1 ? node : node.parentElement)?.closest(selector);
+				if (owner) { affected.add(owner); continue; }
+				for (const added of change.addedNodes) if (added.nodeType === 1) {
+					if (added.matches(selector)) affected.add(added);
+					else if (added.childElementCount) added.querySelectorAll(selector).forEach(table => affected.add(table));
+				}
+			}
+		}
+		(affected || view.querySelectorAll(selector)).forEach(table => {
+			const headings = Array.from(table.querySelectorAll('.table-titles > .th'));
+			const columns = headings.map(th => th.classList.contains('cbi-section-actions') ? 'action' : roles.get(th.textContent.trim()));
+			// Don't reinterpret a vendor/older layout whose columns we don't recognise.
+			if (!columns.includes('host') || !columns.includes('address') || !columns.includes('expires') || columns.includes(undefined)) return;
+			const rows = table.querySelectorAll('.tr:not(.table-titles):not(.placeholder)');
+			table.classList.toggle('nf-phone-leases', rows.length > 0);
+			for (const row of rows) {
+				const cells = row.children;
+				if (cells.length !== columns.length) continue;
+				for (let i = 0; i < columns.length; i++) {
+					const cell = cells[i], role = columns[i];
+					if (cell.dataset.nfLeaseField !== role) cell.dataset.nfLeaseField = role;
+					const raw = cell.textContent.trim();
+					// Only hide absent fields (including an absent action in a writable view).
+					// An expired/unlimited lease or disabled "Reserve IP" is real information.
+					cell.classList.toggle('nf-lease-missing', (!raw || raw === '-') && !cell.firstElementChild);
+				}
+			}
+		});
+	}
+	query.addEventListener('change', () => {
+		if (query.matches) mark();
+		else view.querySelectorAll(selector).forEach(t => {
+			t.classList.remove('nf-phone-leases');
+			t.querySelectorAll('[data-nf-lease-field]').forEach(c => {
+				delete c.dataset.nfLeaseField; c.classList.remove('nf-lease-missing');
+			});
+		});
+	});
+	mark();
+	return mark;
+}
