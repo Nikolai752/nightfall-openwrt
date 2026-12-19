@@ -2,13 +2,30 @@
  * /admin/status also dispatch there). Keep LuCI's cells, order, values, controls
  * and event listeners intact. Native lease rows are replaced on every poll. */
 function initPhoneLeases(view) {
-	// Match the phone table layout in mobile.css; a narrow window on a PC is not a phone.
-	const query = window.matchMedia('screen and (max-device-width: 600px) and (max-width: 899px)');
-	const selector = 'table#status_leases.leases, table#status_leases6.leases6';
-	const roles = new Map([
+	// Match the theme's mobile stylesheet device cap and page layout breakpoint.
+	const query = window.matchMedia('screen and (max-device-width: 854px) and (max-width: 899px)');
+	const selector = 'table#status_leases, table#status_leases6';
+	const clean = value => value.replace(/\s+/g, ' ').trim();
+	const roles = new Map(), labelNode = document.createElement('template');
+	for (const [label, role] of [
 		['Interface', 'iface'], ['Hostname', 'host'], ['IPv4 address', 'address'], ['IPv6 addresses', 'address'],
 		['MAC address', 'mac'], ['DUID', 'duid'], ['IAID', 'iaid'], ['Remaining time', 'expires'], ['Static Lease', 'action']
-	].map(([label, role]) => [tr(label), role]));
+	]) {
+		// LuCI interprets translation markup in headers (e.g. the Russian
+		// DUID/IAID abbreviations). Decode to text without inserting any nodes.
+		labelNode.innerHTML = tr(label);
+		const localized = clean(labelNode.content.textContent);
+		roles.set(label, role);
+		if (localized) roles.set(localized, role);
+	}
+	function clear(table) {
+		if (!table.classList.contains('nf-phone-leases')) return;
+		table.classList.remove('nf-phone-leases');
+		table.querySelectorAll('[data-nf-lease-field]').forEach(cell => {
+			delete cell.dataset.nfLeaseField;
+			cell.classList.remove('nf-lease-missing');
+		});
+	}
 	function mark(mutations) {
 		if (!query.matches) return;
 		// Stats, ports and clocks change frequently. Revisit only lease tables
@@ -26,15 +43,22 @@ function initPhoneLeases(view) {
 			}
 		}
 		(affected || view.querySelectorAll(selector)).forEach(table => {
-			const headings = Array.from(table.querySelectorAll('.table-titles > .th'));
-			const columns = headings.map(th => th.classList.contains('cbi-section-actions') ? 'action' : roles.get(th.textContent.trim()));
-			// Don't reinterpret a vendor/older layout whose columns we don't recognise.
-			if (!columns.includes('host') || !columns.includes('address') || !columns.includes('expires') || columns.includes(undefined)) return;
-			const rows = table.querySelectorAll('.tr:not(.table-titles):not(.placeholder)');
-			table.classList.toggle('nf-phone-leases', rows.length > 0);
-			for (const row of rows) {
-				const cells = row.children;
-				if (cells.length !== columns.length) continue;
+			const rows = Array.from(table.rows);
+			const header = rows.find(row => row.classList.contains('table-titles'));
+			const columns = Array.from(header?.cells || [], th => th.classList.contains('cbi-section-actions') ? 'action' : roles.get(clean(th.textContent)));
+			const data = rows.filter(row => row !== header && !row.classList.contains('placeholder'));
+			const unique = new Set(columns);
+			// Leave unknown or ambiguous vendor tables and empty placeholders alone.
+			if (!data.length || unique.size !== columns.length || unique.has(undefined) ||
+			    !['host', 'address', 'expires'].every(role => unique.has(role)) ||
+			    (table.id === 'status_leases' && !unique.has('mac')) ||
+			    data.some(row => row.cells.length !== columns.length)) {
+				clear(table);
+				return;
+			}
+			table.classList.add('nf-phone-leases');
+			for (const row of data) {
+				const cells = row.cells;
 				for (let i = 0; i < columns.length; i++) {
 					const cell = cells[i], role = columns[i];
 					if (cell.dataset.nfLeaseField !== role) cell.dataset.nfLeaseField = role;
@@ -48,12 +72,7 @@ function initPhoneLeases(view) {
 	}
 	query.addEventListener('change', () => {
 		if (query.matches) mark();
-		else view.querySelectorAll(selector).forEach(t => {
-			t.classList.remove('nf-phone-leases');
-			t.querySelectorAll('[data-nf-lease-field]').forEach(c => {
-				delete c.dataset.nfLeaseField; c.classList.remove('nf-lease-missing');
-			});
-		});
+		else view.querySelectorAll(selector).forEach(clear);
 	});
 	mark();
 	return mark;

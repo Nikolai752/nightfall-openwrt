@@ -3869,3 +3869,36 @@ msgstr "网络唤醒"
 
 msgid "Производитель"
 msgstr "制造商"
+
+msgid "Группа"
+msgstr "分组"
+
+msgid "Подключение"
+msgstr "连接"
+
+msgid "Расписание"
+msgstr "计划"
+
+msgid "Доступ"
+msgstr "互联网访问"
+
+msgid "Без правил"
+msgstr "无规则"
+
+msgid "Нет блокировки"
+msgstr "未阻止"
+
+msgid "Лимит"
+msgstr "限额"
+
+msgid "Отключено"
+msgstr "已阻止"
+
+msgid "Лимит исчерпан"
+msgstr "已达限额"
+
+msgid "Пауза до завтра"
+msgstr "暂停至明天"
+
+msgid "Ручное правило"
+msgstr "手动规则"

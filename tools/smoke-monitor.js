@@ -35,6 +35,23 @@ let TG_HEALTH_LOG_GATE = null;
 const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
+// Run the actual check script without depending on this runner's route, ICMP or DNS.
+const DIAG_BIN = path.join(T, 'diagnostic-bin');
+fs.mkdirSync(DIAG_BIN);
+const diagFixtures = {
+	ip: `case "$*" in
+'-4 route get 1.1.1.1') echo '1.1.1.1 via 192.0.2.1 dev wan src 192.0.2.2' ;;
+*) exit 2 ;;
+esac`,
+	ping: `case "$*" in
+'-c 3 -W 2 -I wan 192.0.2.1'|'-c 3 -W 2 1.1.1.1'|'-c 3 -W 2 8.8.8.8')
+	echo 'round-trip min/avg/max = 8.0/9.0/10.0 ms' ;;
+*) exit 2 ;;
+esac`,
+	nslookup: `case "$1" in ya.ru|google.com) exit 0 ;; *) exit 2 ;; esac`
+};
+for (const [command, contents] of Object.entries(diagFixtures))
+	fs.writeFileSync(path.join(DIAG_BIN, command), '#!/bin/sh\n' + contents + '\n', { mode: 0o700 });
 const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log'), NIGHTFALL_SYS: FAN_SYS, NF_CONF: FAN_CONF });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
@@ -121,6 +138,7 @@ const EXEC = async (cmd, args) => {
 		return '{"ok":true}';
 	}
 	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
+	if (n === 'nightfall-diag' && args[0] === 'check') return run(n, args, { PATH: DIAG_BIN + path.delimiter + ENV.PATH });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
 	if (n === 'nightfall-history' && args[0] === 'wifi' && args[1]) {
@@ -584,9 +602,11 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!dn.includes('Адрес WAN и CGNAT') || !dn.includes('CGNAT')) bad(vn + ': нет карточки CGNAT во вкладке «Сеть»');
 			}
 			if (k === 'diag') {
-				await p.click('text=Проверить всё: шлюз, интернет, DNS'); await p.waitForTimeout(6000);
+				await p.click('text=Проверить всё: шлюз, интернет, DNS');
+				await p.waitForFunction(() => document.querySelector('.nfm-diag-out')?.textContent.includes('DNS: google.com'), null, { timeout: 10000 });
 				const o = await p.evaluate(() => document.querySelector('.nfm-diag-out').textContent);
-				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
+				if (!['Шлюз 192.0.2.1: 9 мс', 'Интернет: 1.1.1.1 — 9 мс', 'DNS: google.com разрешается'].every(x => o.includes(x)))
+					bad(vn + ': неожиданный вывод проверки сетевой диагностики: ' + o);
 			}
 			if (k === 'settings') {
 				// Glass settings fields and secondary actions must retain their outline

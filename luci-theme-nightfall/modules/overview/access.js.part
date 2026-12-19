@@ -5,6 +5,7 @@ const GUESTBIN = '/usr/libexec/nightfall-guest';
 const WOLBIN = '/usr/libexec/nightfall-wol';
 
 function blockCard(overview = false) {
+	const limitNumber = overview && new Intl.NumberFormat(NFLOC, { maximumFractionDigits: 2 });
 	const body = E('div', { class: 'nf-blk-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
 	const head = E('div', { class: 'nf-blk-h', hidden: true });
 	const el = xcard(overview ? 'nf-block nf-access-overview' : 'nf-block', tr('Доступ в интернет'), E('div', {}, [ head, body ]));
@@ -64,6 +65,35 @@ function blockCard(overview = false) {
 		return w;
 	};
 	const winsLine = o => winsOf(o).map(w => w.from + '–' + w.to + (w.days ? ' ' + daysText(w.days) : '')).join(', ');
+
+	// Rules and local network presence come from different fields. Neither is an internet probe.
+	function overviewPolicy(d) {
+		const windows = winsOf(d), first = windows[0];
+		const windowText = first ? first.from + '–' + first.to + (windows.length > 1 ? ' · +' + (windows.length - 1) : '') : '';
+		const gb = d.quota >= 1024;
+		const limit = d.quota > 0 ? limitNumber.format(gb ? d.quota / 1024 : d.quota) + ' ' + tr(gb ? 'ГБ' : 'МБ') : '';
+		const usage = limit && Number.isFinite(d.used) ? fmtBytes(d.used) + ' / ' + limit : limit;
+		const group = d.group ? tr('Группа') + ': ' + d.group : '';
+		let label, sub = '', tone = '';
+		if (d.active) {
+			tone = 'blocked';
+			label = d.reason === 'quota' ? tr('Лимит исчерпан') : tr('Отключено');
+			sub = d.reason === 'quota' ? usage : d.reason === 'sched' ? tr('По расписанию') : d.reason === 'gmanual' ? group : '';
+		} else if (d.manual) {
+			label = tr('Ручное правило'); tone = 'configured';
+		} else if (d.snoozed && (first || limit || group)) {
+			label = tr('Пауза до завтра');
+		} else if (limit) {
+			label = tr('Лимит') + ' ' + limit;
+			sub = first ? tr('По расписанию') : usage; tone = 'configured';
+		} else if (first) {
+			label = tr('Расписание'); sub = windowText; tone = 'configured';
+		} else {
+			// A member can have an inactive group schedule that isn't in the device list response.
+			label = group ? tr('Нет блокировки') : tr('Без правил'); sub = group;
+		}
+		return { label, sub, tone, usage, schedule: first ? winsLine(d) : '', group };
+	}
 
 	function sched(d) {
 		const from = E('input', { type: 'time', value: '23:00', 'aria-label': tr('Отключать с') });
@@ -131,16 +161,21 @@ function blockCard(overview = false) {
 				// Single summary button. Device identity and presence are never themselves actions on the router.
 				const addr = d.ip && d.ip !== nm ? d.ip : !d.ip && d.mac !== nm ? d.mac : '';
 				if (addr) identity.lastElementChild.append(document.createTextNode(addr));
-				const brief = d.active ? (d.reason === 'quota' ? tr('лимит исчерпан') : d.reason === 'sched' ? tr('по расписанию') : tr('отключено')) :
-					(d.online ? tr('В сети') : tr('Не в сети'));
-				const presence = E('span', { class: 'nf-access-state' + (d.active ? ' bad' : d.online ? ' ok' : '') }, [
-					E('span', { class: 'nf-access-level' }, [ brief ]),
-					E('small', {}, [ [ d.active && (d.online ? tr('В сети') : tr('Не в сети')), d.online && (d.wifi ? 'Wi-Fi' : d.connection), !d.active && (d.from || d.quota) ? tr('С правилами') : '' ].filter(Boolean).join(' · ') ])
+				const rule = overviewPolicy(d);
+				const policy = E('span', { class: 'nf-access-policy' + (rule.tone ? ' ' + rule.tone : '') }, [
+					E('span', { class: 'nf-access-tag' }, [ rule.label ]),
+					rule.sub ? E('small', { class: 'nf-access-rule-sub' }, [ rule.sub ]) : ''
+				]);
+				const online = d.online ? tr('В сети') : tr('Не в сети');
+				const link = d.online ? (d.wifi ? 'Wi-Fi' : d.connection || '') : '';
+				const presence = E('span', { class: 'nf-access-state' + (d.online ? ' ok' : '') }, [
+					E('span', { class: 'nf-access-level' }, [ online ]),
+					link ? E('small', { class: 'nf-access-link' }, [ link ]) : ''
 				]);
 				const rowKey = 'row:' + d.mac;
 				const summary = mark(E('button', { type: 'button', class: 'nf-access-summary', 'aria-expanded': String(selected),
 					click: () => { expanded = selected ? null : d.mac; if (open !== expanded) open = null; render(); } }, [
-					identity, presence, E('i', { class: 'nf-access-chevron', 'aria-hidden': 'true' })
+					identity, policy, presence, E('i', { class: 'nf-access-chevron', 'aria-hidden': 'true' })
 				]), rowKey);
 				const group = E('div', { class: 'nf-access-device' }, summary);
 				if (!selected) return group;
@@ -148,7 +183,11 @@ function blockCard(overview = false) {
 				function fact(k, v) { if (v) facts.appendChild(E('div', {}, [ E('dt', {}, [ k ]), E('dd', {}, [ String(v) ]) ])); }
 				if (nm !== d.ip && nm !== d.mac) fact(tr('Устройство'), nm); fact('IP', d.ip); fact(tr('MAC-адрес'), [ d.mac, id && id.priv ? tr('частный MAC') : '' ].filter(Boolean).join(' · '));
 				if (id && id.vendor) fact(tr('Производитель'), id.vendor);
-				if (d.from || d.quota || d.active) facts.appendChild(E('div', {}, [ E('dt', {}, [ tr('Доступ в интернет') ]), E('dd', {}, [ status() ]) ]));
+				fact(tr('Подключение'), [ online, link ].filter(Boolean).join(' · '));
+				fact(tr('Доступ в интернет'), [ rule.label, d.active && d.reason === 'sched' ? rule.sub : '' ].filter(Boolean).join(' · '));
+				fact(tr('Расписание'), rule.schedule);
+				fact(tr('Лимит трафика в сутки'), rule.usage);
+				if (rule.group) fact(tr('Группа'), d.group);
 				const actions = makeActions();
 				for (const b of actions.querySelectorAll('button')) mark(b, (b.hasAttribute('aria-expanded') ? 'schedule:' : b.classList.contains('nf-wol') ? 'wol:' : 'block:') + d.mac);
 				group.appendChild(E('div', { class: 'nf-access-details' }, [ facts, actions ]));
@@ -158,9 +197,12 @@ function blockCard(overview = false) {
 			const line = E('div', { class: 'nf-blk-r' + (d.active ? ' off' : '') }, [ identity, status(), makeActions() ]);
 			return open === d.mac ? E('div', { class: 'nf-blk-g' }, [ line, sched(d), quotaRow(d) ]) : line;
 		});
+		const columns = overview && list.length ? E('div', { class: 'nf-access-columns', 'aria-hidden': 'true' },
+			[ tr('Устройство'), tr('Доступ'), tr('Подключение') ].map(title => E('span', {}, [ title ]))) : '';
 		const helpText = tr('Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте.');
 		body.replaceChildren(
 			note ? E('div', { class: 'nf-blk-note' }, note) : '',
+			...(columns ? [ columns ] : []),
 			...(list.length ? list : [ E('div', { class: 'nf-empty' }, devs.length ? tr('В этой вкладке никого нет.') : tr('Устройств не видно.')) ]),
 			found.length > rows.length ? E('button', { type: 'button', class: 'nf-link nf-blk-more', click: () => { more = true; render(); } }, tr('Показать ещё ') + (found.length - rows.length)) : '',
 			logOn ? E('div', { class: 'nf-blk-log' }, (logRows && logRows.length ? logRows.map(r => E('div', {}, [ E('span', {}, new Date(r[0] * 1000).toLocaleString(NFLOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), E('b', {}, r[2] || r[1]), E('span', { class: r[3] === 'on' ? 'bad' : 'ok' }, r[3] === 'on' ? tr('отключён') : tr('возвращён')), E('i', {}, r[4]) ])) : [ E('div', { class: 'nf-empty' }, tr('Записей пока нет.')) ])) : '',

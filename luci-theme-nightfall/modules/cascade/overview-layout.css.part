@@ -791,25 +791,46 @@ html #view .nf-access-overview .nf-blk-q { box-sizing:border-box; min-width:0; m
 html #view .nf-access-overview .nf-access-check { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px 8px; }
 html #view .nf-access-overview .nf-blk-chk { font-variant-numeric:tabular-nums; font-size:.78em; }
 html #view .nf-access-overview .nf-access-device { border-top:1px solid var(--nf-stroke); }
+html #view .nf-access-overview .nf-access-columns { display:none; }
 html #view .nf-access-overview .nf-access-summary {
-	display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) 14px; align-items:center; column-gap:10px;
+	display:grid; grid-template-columns:minmax(0,1.04fr) minmax(0,1fr) 12px;
+	grid-template-areas:"device connection chevron" "device policy chevron";
+	align-items:center; align-content:center; gap:1px 6px;
 	width:100%; min-width:0; min-height:44px; margin:0; padding:5px 4px; color:var(--nf-text); background:transparent;
 	border:0; border-radius:4px; box-shadow:none; font:inherit; line-height:1.3; text-align:start; cursor:pointer;
 }
 html #view .nf-access-overview .nf-access-summary:focus-visible, html #view .nf-access-overview .nf-access-help summary:focus-visible {
 	outline:2px solid var(--nf-accent); outline-offset:-2px;
 }
-html #view .nf-access-overview .nf-access-summary .nf-blk-n { gap:1px; }
+html #view .nf-access-overview .nf-access-summary .nf-blk-n { grid-area:device; gap:1px; }
 html #view .nf-access-overview .nf-access-summary .nf-blk-n b, html #view .nf-access-overview .nf-access-summary .nf-dv-t { color:var(--nf-text); }
 html #view .nf-access-overview .nf-access-summary .nf-blk-n > span:not(:empty) { font-variant-numeric:tabular-nums; }
-html #view .nf-access-overview .nf-access-summary .nf-blk-n > span:empty, html #view .nf-access-overview .nf-access-state small:empty { display:none; }
-html #view .nf-access-overview .nf-access-state { display:grid; gap:1px; min-width:0; color:var(--nf-text); }
-html #view .nf-access-overview .nf-access-level { display:flex; align-items:center; gap:5px; overflow-wrap:anywhere; }
+html #view .nf-access-overview .nf-access-summary .nf-blk-n > span:empty { display:none; }
+html #view .nf-access-overview .nf-access-policy { grid-area:policy; display:grid; justify-items:start; gap:1px; min-width:0; }
+html #view .nf-access-overview .nf-access-tag {
+	max-width:100%; box-sizing:border-box; overflow-wrap:anywhere;
+	border-radius:5px; padding:1px 5px; color:var(--nf-text-dim); font-size:.84em;
+}
+html #view .nf-access-overview .nf-access-policy.configured .nf-access-tag {
+	color:var(--nf-text); background:color-mix(in srgb,var(--nf-accent) 15%,transparent);
+}
+html #view .nf-access-overview .nf-access-policy.blocked .nf-access-tag {
+	color:var(--nf-text); background:color-mix(in srgb,var(--nf-bad,#d85151) 18%,transparent); font-weight:600;
+}
+html #view .nf-access-overview .nf-access-rule-sub { display:none; margin-inline-start:5px; }
+html #view .nf-access-overview .nf-access-state {
+	grid-area:connection; display:flex; align-items:baseline; gap:5px; min-width:0; color:var(--nf-text); white-space:nowrap;
+}
+html #view .nf-access-overview .nf-access-level { display:flex; flex:none; align-items:center; gap:5px; }
 html #view .nf-access-overview .nf-access-level::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:var(--nf-text-dim); }
 html #view .nf-access-overview .nf-access-state.ok .nf-access-level::before { background:var(--nf-ok,#39895b); }
-html #view .nf-access-overview .nf-access-state.bad .nf-access-level::before { background:var(--nf-bad,#d85151); }
-html #view .nf-access-overview .nf-access-state small { margin-inline-start:11px; color:var(--nf-text-dim); font-size:.83em; overflow-wrap:anywhere; }
-html #view .nf-access-overview .nf-access-chevron { display:block; justify-self:center; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+html #view .nf-access-overview .nf-access-link, html #view .nf-access-overview .nf-access-rule-sub {
+	min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--nf-text-dim); font-size:.83em;
+}
+html #view .nf-access-overview .nf-access-chevron {
+	grid-area:chevron; display:block; justify-self:center; width:7px; height:7px; border:solid currentColor;
+	border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
+}
 html #view .nf-access-overview .nf-access-summary[aria-expanded="true"] .nf-access-chevron { transform:rotate(45deg); }
 html #view .nf-access-overview .nf-access-details { min-width:0; padding:3px 8px 8px 12px; margin:1px 0 8px; border-inline-start:2px solid var(--nf-accent); }
 html #view .nf-access-overview .nf-access-facts { margin:2px 0 8px; display:grid; gap:5px 14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
@@ -825,5 +846,18 @@ html #view .nf-access-overview .nf-access-help p { margin:5px 0; line-height:1.4
 	html #view .nf-access-overview .nf-blk-tools { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; }
 	html #view .nf-access-overview .nf-blk-q { width:100%; }
 	html #view .nf-access-overview .nf-blk-q[hidden] { display:none; }
-	html #view .nf-access-overview .nf-access-summary { grid-template-columns:minmax(0,1.45fr) minmax(0,.84fr) 12px; gap:6px; }
+}
+
+@container nfblk (min-width:420px) {
+	html #view .nf-access-overview :is(.nf-access-columns,.nf-access-summary) {
+		display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1.15fr) minmax(0,1fr) 14px; column-gap:12px;
+	}
+	html #view .nf-access-overview .nf-access-columns {
+		margin-bottom:2px; padding:5px 4px; font-size:.83em; font-weight:600; color:var(--nf-text-dim);
+	}
+	html #view .nf-access-overview .nf-access-summary { grid-template-areas:"device policy connection chevron"; }
+	html #view .nf-access-overview .nf-access-columns > span:nth-child(2) { padding-inline-start:5px; }
+	html #view .nf-access-overview .nf-access-columns > span:nth-child(3), html #view .nf-access-overview .nf-access-link { padding-inline-start:11px; }
+	html #view .nf-access-overview .nf-access-state { display:grid; gap:1px; }
+	html #view .nf-access-overview .nf-access-rule-sub { display:block; max-width:calc(100% - 5px); }
 }
