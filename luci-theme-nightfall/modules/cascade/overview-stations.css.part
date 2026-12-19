@@ -1,0 +1,56 @@
+/* The stock association table has the same ID on Network → Wireless. Never style
+   that page or unsupported stock markup: both the route and decorator must match. */
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact {
+  display:block !important; min-width:0 !important; width:100% !important; min-height:0 !important; container:nf-stations / inline-size;
+}
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact > :is(thead,tbody) { display:block; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) {
+  display:grid !important; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr) !important;
+  grid-template-areas:"host net sig rate" !important; align-items:center !important; column-gap:12px !important; row-gap:0 !important;
+  width:100% !important; min-width:0 !important; min-height:0 !important; box-sizing:border-box; margin:0 !important; padding:4px 10px !important;
+}
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > * {
+  display:block !important; min-width:0 !important; max-width:100% !important; width:auto !important; height:auto !important; min-height:0 !important;
+  margin:0 !important; padding:0 !important; text-align:start !important; align-self:center; font-variant-numeric:tabular-nums;
+}
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-head { padding-block:6px !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > :nth-child(1) { grid-area:net !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > :nth-child(3) { grid-area:host !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > :nth-child(4) { grid-area:sig !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact :is(.nf-ac-row,.nf-ac-head) > :nth-child(5) { grid-area:rate !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-head > :is(:nth-child(2),:nth-child(6)),
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row:not(.nf-ac-open) > :nth-child(2),
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row:not(.nf-ac-open.nf-ac-can-act) > :nth-child(6) { display:none !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > :is(:nth-child(2),:nth-child(6)) { grid-column:1 / -1 !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > :nth-child(6) { justify-self:end; padding:0 0 6px !important; }
+body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row > .td::before { content:none !important; display:none !important; }
+body[data-page="admin-status-overview"] #view .nf-assoc-compact .nf-ac-toggle {
+  display:flex; align-items:center; gap:9px; width:100%; min-width:0; min-height:36px; margin:0; padding:3px 0;
+  border:0; background:transparent; color:var(--nf-text); border-radius:4px; font:inherit; text-align:start; cursor:pointer;
+}
+body[data-page="admin-status-overview"] #view .nf-ac-toggle:focus-visible { outline:2px solid var(--nf-accent); outline-offset:2px; }
+body[data-page="admin-status-overview"] .nf-ac-toggle > i { flex:0 0 7px; height:7px; box-sizing:border-box; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+body[data-page="admin-status-overview"] .nf-ac-toggle[aria-expanded="true"] > i { transform:rotate(45deg); }
+body[data-page="admin-status-overview"] :is(.nf-ac-label,.nf-ac-reading,.nf-ac-rates) { display:grid; gap:2px; min-width:0; line-height:1.25; }
+body[data-page="admin-status-overview"] :is(.nf-ac-name,.nf-ac-ip,.nf-ac-ssid) { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body[data-page="admin-status-overview"] :is(.nf-ac-ip,.nf-ac-quality,.nf-ac-dir) { color:var(--nf-text-dim); font-size:.88em; }
+body[data-page="admin-status-overview"] .nf-ac-ssid { display:inline-block; max-width:100%; box-sizing:border-box; padding:2px 7px; border:1px solid var(--nf-stroke); border-radius:7px; line-height:1.3; vertical-align:middle; }
+body[data-page="admin-status-overview"] .nf-ac-quality::before { content:""; display:inline-block; width:.5em; height:.5em; border-radius:50%; margin-inline-end:.4em; background:var(--nf-rssi-color,var(--nf-accent)); }
+body[data-page="admin-status-overview"] .nf-ac-quality[data-level="ok"] { --nf-rssi-color:#288a52; }
+body[data-page="admin-status-overview"] .nf-ac-quality[data-level="warn"] { --nf-rssi-color:#be7919; }
+body[data-page="admin-status-overview"] .nf-ac-quality[data-level="bad"] { --nf-rssi-color:#d7514a; }
+body[data-page="admin-status-overview"] .nf-ac-rates > span { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap; }
+body[data-page="admin-status-overview"] .nf-ac-dir { font-weight:600; }
+body[data-page="admin-status-overview"] .nf-ac-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:8px 14px; margin:6px 0 8px; padding:9px 10px; border-inline-start:2px solid var(--nf-accent); }
+body[data-page="admin-status-overview"] .nf-ac-facts :is(dt,dd) { margin:0; padding:0; line-height:1.35; overflow-wrap:anywhere; }
+body[data-page="admin-status-overview"] .nf-ac-facts dt { color:var(--nf-text-dim); font-size:.88em; }
+@container nf-stations (max-width: 600px) {
+  body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-head { display:none !important; }
+  body[data-page="admin-status-overview"] #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-row {
+    grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) !important; grid-template-areas:"host sig" "host rate" "net rate" !important;
+    column-gap:8px !important; row-gap:1px !important; padding:5px 4px !important; border:0 !important; border-bottom:1px solid var(--nf-stroke) !important; border-radius:0 !important;
+  }
+  body[data-page="admin-status-overview"] #view .nf-assoc-compact .nf-ac-toggle { min-height:40px; }
+  body[data-page="admin-status-overview"] #view .nf-assoc-compact .nf-ac-reading { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; }
+  body[data-page="admin-status-overview"] .nf-ac-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}

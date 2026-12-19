@@ -69,4 +69,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/seasons-dashboard.css.part \
     cascade/overview-layout.css.part \
     cascade/interaction-fixes.css.part \
+    cascade/overview-stations.css.part \
     cascade/dropdowns.css.part
