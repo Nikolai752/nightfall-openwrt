@@ -96,10 +96,12 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 **Overview**
 - "Now" strip: internet, WAN traffic, CPU, temperature, memory. Tiles expand into charts for an hour, a day or a week.
 - Cards: router health, Wi-Fi clients and signal level, event feed, top devices by traffic, **traffic by application**, quick actions. Cards can be dragged, pinned and hidden; on wide screens they use two columns.
+- **Wi-Fi now:** select a repeater name for its clients, or a device’s avatar for its history. Pick a signal sample from the past hour or a traffic bar from the past 24 hours to read the time and values; download and upload are separate. A client behind a repeater shows the router-to-repeater signal, not the client’s signal. Charts refresh only while the panel is open.
+- Expand a row in LuCI’s Associated Stations list for details. On phones, active DHCP and DHCPv6 leases show addresses and expiry without rows of empty fields. The Network → Wireless and DHCP configuration pages are unchanged.
 
 **Resource Monitor** (Status → Resource Monitor)
 - Tabs: Overview, Network, Wi‑Fi, Devices, Programs, Services, Diagnostics, Security, Log, History.
-- **Wi‑Fi:** clients, link quality, signal by hour, channel congestion and a channel recommendation.
+- **Wi‑Fi:** clients, link quality, channel congestion and a channel recommendation. On phones, select a compact client row to see its signal chart in dBm. Select a point to read the time; gaps mean no data and points older than one hour are five-minute averages. Restart Wi-Fi is still in Actions and requires confirmation.
 - **Devices:** "Internet access" (block, limits, per-day schedule, groups) and per-device traffic.
 - **Calmer Overview**: a verdict line on top, details on demand, card dragging only in "View → Edit layout".
 - **Memory by program over time** with possible-leak flags (Programs tab) and pinned entries in the Log.
@@ -112,7 +114,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - **Security:** failed and successful SSH and LuCI logins, most frequent offenders, open router ports, port forwards, new devices, versions. Read-only: it only shows what the router already logs.
 - **Log:** events, outages, reboots and blocks in one feed with search and filter.
 - CPU, temperature, memory, flash storage, per-core load, memory by process.
-- "Network" tab: interface speeds, connections, per-device traffic for today and yesterday, Wi-Fi clients with a signal-level chart when you tap a row.
+- Network tab: interface speeds, connections and per-device traffic for today and yesterday.
 - "History" tab: charts for 1 hour, 24 hours, 7, 30 and 90 days, connection quality, a log of outages and reboots, alert and notification settings.
 - "Services" tab: router service status with start, stop and restart. Services enabled at boot but not running are marked red. Key services (network, web server, SSH, firewall) cannot be stopped from here, so you do not lose access.
 - Internet speed test run by the router itself with several streams (enough for fast links): Cloudflare, Yandex Mirror, Hetzner, OVH or a custom URL, manual and scheduled.
@@ -126,13 +128,14 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 **Look.** Windows 11, Liquid Glass and macOS styles, one-tap presets (Night, Aurora, Graphite, Sakura), a **custom theme editor** (colours, corner radius, font, shadows; share a theme as a text code NF1:…), chart styles (area, line, bars, steps, 10 palettes), line icons for devices and apps. Overview cards can be dragged and **resized by their corner**. The login screen offers time-of-day, rain, sunset, animations and **your own photo** (kept on the router in `/etc/nightfall-bg.json`).
 
-**Devices and groups** (Status → Devices)
-- Network map: the router in the middle, devices around it; dashed lines for Wi-Fi, solid for wired; a line comes alive and shows the speed while data flows. Tap a device to open its card.
-- Device card: custom name, icon, group, traffic today and right now, Wi-Fi signal, internet block, schedule and daily quota.
+**Devices and groups** (standalone Status → Devices page)
+- Start with the list: search by name, IP or MAC and filter by group. Switch to Map for a schematic view instead of the list; it also includes devices with an active block. Both views open the same device panel without pushing the list down.
+- Current download/upload rates and today’s totals come first, followed by the connection, IP and MAC. Expand Name and group to edit the name, icon or group, or Access and schedule for blocking, schedules and quotas. Wi-Fi and observed LAN ports are shown only when supported by data. An unknown connection does not mean a wired client.
 - Groups ("Kids", "Guests", "Smart home"): rules apply to every device of a group at once: block, "from … to …" schedule, a daily quota for each. Groups can also be controlled from the bot.
 
 **Internet access**
 - A card on the Overview page and bot buttons: cut a device off the internet manually, on a schedule (for example a child's tablet from 23:00 to 07:00) or by a daily traffic quota. A block log is kept.
+- On Overview, each row shows the access rule separately from presence on the local network. Online is not a test of the device’s internet connection. Expand the row for details, schedules and actions.
 
 **Login screen**
 - The three summary cards (internet, current speed, speed test, uptime, firmware, temperature, load, memory, device count) are chosen in Personalize → Login screen. You can also upload your own picture instead of the logo. The summary is shown on the local network only.
@@ -140,6 +143,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 **Backup**
 - The bot's Backup button creates a verified local archive and sends it to Telegram; the local copy remains on the router. Telegram secrets and OpenWrt network settings are excluded. LuCI can create an archive; you can receive it as a file and safely restore it through the Telegram bot or over SSH.
 - Every 6 hours the bot checks for a new theme version and sends a notice with "Install", "Later" and "Skip this version" buttons (also the "Updates" menu button and `/update`). The install verifies sha256 and the signature and rolls back on error; admins only. Turn it off with `TG_UPDATES=0`.
+- The bot distinguishes a successful update from rollback, a failed rollback or an unconfirmed outcome. If Telegram does not accept the notification, it retries delivery, not installation. Cancelling a restart invalidates its previous confirmation.
 
 **Updating from the interface**
 - A "New version available" dialog, one-click install with sha256 and signature checks, rollback on error, release notes after sign-in. See "Updating".
@@ -158,10 +162,6 @@ With application accounting enabled in full mode, Nightfall automatically checks
 ### Traffic by application
 
 **Custom rules.** In Unrecognized, select ＋ Rule next to a domain. Choose an application or enter a name and icon. Use My rules to add addresses, disable or delete a rule. [Examples and limitations](docs/traffic-accounting.en.md).
-
-Select the repeater name in Wi-Fi now to view clients inferred from DHCP and neighbor data. Select the avatar to open charts. Select a signal sample or hourly traffic bar to see its time and values. The traffic chart separates download and upload, and the charts refresh only while the details are open. For a client behind a repeater, the signal chart measures the link between the router and repeater, not the client signal. Canceling a Telegram restart invalidates the previous confirmation.
-
-On phones, Resource Monitor → Wi-Fi uses compact client rows. Select a row for details and the signal chart. Restart Wi-Fi is available in the Actions menu and still asks for confirmation.
 
 The "Traffic by application" card on the Overview page shows how much YouTube, Telegram, Netflix and other services downloaded (today, 7 and 30 days, in total or per device). Under "Other" you see the heaviest unrecognised domains.
 
@@ -281,7 +281,7 @@ Use the same command as for installation. Your settings are kept. If the version
 
 ### Updating from the interface
 
-When a new version is released, the theme shows a "New version available" dialog. Press "Update": the router downloads the release, verifies its sha256 checksum and installs it; on any error the files are restored from a backup. Since v1.0.11 releases are also signed with a usign key: the router checks the signature against `/etc/nightfall-release.pub` and refuses an archive with a bad signature. The first update to a signed version (v1.0.11) goes by sha256 and brings the public key; after that the signature is always required. See [CHANGELOG.md](CHANGELOG.md) for the history. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
+When a new version is released, the theme shows a "New version available" dialog. Press "Update": the router downloads the release, verifies its sha256 checksum and installs it; if installation fails, the updater attempts to restore the previous files from backup. Since v1.0.11 releases are also signed with a usign key: the router checks the signature against `/etc/nightfall-release.pub` and refuses an archive with a bad signature. The first update to a signed version (v1.0.11) goes by sha256 and brings the public key; after that the signature is always required. See [CHANGELOG.md](CHANGELOG.md) for the history. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
 
 If direct GitHub access fails, the installer and LuCI updater automatically try public fallback mirrors. A working mirror is cached in `/tmp` for subsequent downloads. If the GitHub Releases API is unavailable, version checks fall back to the repository's `latest.json`. Mirror downloads do not weaken release security: SHA-256 and `usign` signature checks still run, and an archive with an invalid checksum or signature is rejected.
 
@@ -297,6 +297,8 @@ The script switches back to the default theme and removes everything: the theme,
 
 - `--wipe` delete everything, including settings, device lists, the journal and the bot token;
 - `--theme-only` only switch back to the default theme and leave the files.
+
+If a snapshot of the original dnsmasq settings exists, a full uninstall first checks that they can be restored. On failure it leaves the snapshot and Nightfall files in place. Do not delete the snapshot by hand; see [how to retry](docs/traffic-accounting.en.md).
 
 If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/bootstrap; uci commit luci`.
 

@@ -14,7 +14,13 @@ By default LuCI and Telegram regroup exact “Other · domain” matches on read
 
 Nightfall backups include `/etc/nightfall-apps.list`. The editor only changes rows marked `nf-ui`. Disabled rows use the `#nf-off:` prefix. Manual rules remain in place. TVIP already includes `tvip-media.net` without matching all traffic on port 80.
 
-When upgrading OpenWrt while retaining settings, Nightfall includes its rules and the saved original dnsmasq settings in the keep list. Check the list with `sysupgrade -l` before flashing. If restoring DNS settings fails, disabling accounting reports a failure and retains the snapshot for another attempt. For DNS logs without query identifiers, Nightfall does not carry an application label across CNAME replies because those replies may belong to a different query.
+## Turn accounting on or off without losing DNS settings
+
+When enabled, Nightfall saves the original dnsmasq logging options (`logqueries` and `logfacility`) in `/etc/nightfall-apps.prev`. If LuCI has pending DHCP changes, apply or discard **your own** edits before retrying. Disabling accounting without a snapshot does not reset dnsmasq. If you have since changed the logging settings to a different configuration, Nightfall leaves them alone.
+
+If restoration fails, keep the snapshot. Check the error, dnsmasq and any pending DHCP edits, then retry disabling accounting. A full uninstall stops before removing Nightfall files if this step fails. Before an OpenWrt upgrade **with settings retained**, check `sysupgrade -l`: custom rules in `/etc/nightfall-apps.list` and the snapshot in `/etc/nightfall-apps.prev` are on the keep list when present. This does not back up traffic history.
+
+Without query IDs in a dnsmasq log, adjacent replies can belong to different queries. Nightfall classifies the name on the address reply itself, not the name from a previous CNAME entry. Some traffic may remain under Other rather than be assigned to the wrong app.
 
 ## Reading the identification percentage
 
