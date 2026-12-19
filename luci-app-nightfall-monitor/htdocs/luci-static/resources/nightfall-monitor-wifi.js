@@ -204,10 +204,10 @@ return baseclass.extend({
 			E('div', { class: 'nfm-grid' }, [
 				card([ _('Wi-Fi клиенты'), E('span', { class: 'nfm-spacer' }),
 					E('span', { class: 'nfm-note-s nfm-wifi-wide' }, _('нажмите на строку — график сигнала · скорость — согласованная, не текущий трафик')),
-					E('span', { class: 'nfm-note-s nfm-wifi-tap' }, _('Нажмите на устройство')) ], [
+					E('span', { class: 'nfm-note-s nfm-wifi-tap' }, _('Нажмите на устройство')) ], E('div', {}, [
 					E('div', { class: 'nfm-wifi-wide' }, E('table', { class: 'nfm-table nfm-clients-table' }, [
 						E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', {}, _('Сеть')), E('th', {}, _('Сигнал')),
-							E('th', { class: 'r' }, _('↓ линк')), E('th', { class: 'r' }, _('↑ линк')), E('th', { class: 'r' }, _('В сети')) ])), wifiBody ])), wifiList ])
+							E('th', { class: 'r' }, _('↓ линк')), E('th', { class: 'r' }, _('↑ линк')), E('th', { class: 'r' }, _('В сети')) ])), wifiBody ])), wifiList ]))
 			]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Диапазоны: 2,4 и 5 ГГц'), wbBox) ]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Рекомендации'), wrBox) ]),

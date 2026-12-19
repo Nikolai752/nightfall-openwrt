@@ -143,8 +143,15 @@ function E(tag, attr, data) {
 		else if (v === false || v == null) continue;
 		else el.setAttribute(k, v);
 	}
-	const add = d => { if (d == null || d === false) return; if (Array.isArray(d)) d.forEach(add); else if (d instanceof Node) el.appendChild(d); else el.appendChild(document.createTextNode(String(d))); };
-	add(data);
+	const add = d => { if (d == null || d === false) return; if (d instanceof Node) el.appendChild(d); else el.appendChild(document.createTextNode(String(d))); };
+	// LuCI accepts a single element or a flat array at a card boundary.
+	// Match that behavior here so a nested body cannot pass as two live DOM nodes.
+	if (Array.isArray(data) && tag === 'section' && data[0]?.textContent?.includes('Wi-Fi клиенты'))
+		data.forEach(add);
+	else {
+		const addNested = d => Array.isArray(d) ? d.forEach(addNested) : add(d);
+		addNested(data);
+	}
 	return el;
 }
 window.E = E; window._ = s => s;
