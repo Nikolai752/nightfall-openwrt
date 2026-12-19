@@ -16,7 +16,7 @@ client_rows() {
 		} }'
 }
 cmd_clients() {
-	[ -r "$PROC/net/arp" ] || { reply "⚠️ Таблица ARP недоступна."; return; }
+	[ -r "$PROC/net/arp" ] || { reply "⚠️ Таблица ARP недоступна." "$KB_BACK"; return; }
 	out=$(client_rows)
 	n=$(printf '%s\n' "$out" | grep -c '^•')
 	reply "🖥 Клиенты LAN · $n

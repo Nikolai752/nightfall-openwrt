@@ -50,7 +50,7 @@ upd() {  # upd ЧАТ ОТПРАВИТЕЛЬ ТЕКСТ | upd cb ЧАТ ОТПР
 runbot() {
 	: > "$T/calls"; rm -f "$T/rebooted" "$T/wifi.done" "$T/speed.started" "$T/guest.calls"
 	NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
-		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" sh "$L/nightfall-bot" >/dev/null 2>&1
+		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" NF_BLOCKBIN="${NF_TEST_BLOCKBIN:-$L/nightfall-block}" sh "$L/nightfall-bot" >/dev/null 2>&1
 }
 # заглушки: замер скорости, гостевая сеть, wifi и init-скрипты
 printf '#!/bin/sh\ntouch "$T/speed.started"\n' > "$T/speedbin"
@@ -176,6 +176,33 @@ grep -q '^DEL .*message_ids=\[40,41\]' "$T/calls" && [ "$(cat "$T/bot.msgs")" = 
 # Кнопка на уведомлении (его бот не отслеживает) правит его на месте и ничего не удаляет.
 conf 111 ""; printf '41\n' > "$T/bot.msgs"; upd cb 111 111 "status"; runbot
 grep -q '^EDIT' "$T/calls" && ! grep -q '^DEL' "$T/calls" && ok "кнопка на уведомлении: правка на месте, ничего не удаляется" || bad "кнопка на уведомлении"
+# «Блокировка» без устройств: только обновление и возврат, даже если API не смог отредактировать панель.
+cat > "$T/empty-block" <<'SH'
+#!/bin/sh
+echo '{"ok":true,"devices":[]}'
+SH
+chmod +x "$T/empty-block"
+conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
+upd 111 111 "/menu"; runbot
+upd cb 111 111 "block"; sed -i 's/"message_id":5/"message_id":101/' "$T/updates"
+touch "$T/edit.fail"; NF_TEST_BLOCKBIN="$T/empty-block" runbot; rm -f "$T/edit.fail"
+block_reply=$(grep '^METHOD sendMessage' "$T/calls")
+if printf '%s\n' "$block_reply" | grep -q 'Устройств не видно.*callback_data":"block".*callback_data":"menu"' &&
+	! printf '%s\n' "$block_reply" | grep -q 'callback_data":"status"' &&
+	grep -q '^DEL .*message_ids=\[101\]' "$T/calls" && [ "$(cat "$T/bot.panel")" = 102 ]; then
+	ok "Блокировка без устройств: запасной ответ не повторяет главное меню; старый экран удалён"
+else
+	bad "Блокировка без устройств: меню или очистка при ошибке правки"
+fi
+# Недоступный список клиентов также не дублирует главное меню.
+upd 111 111 "/clients"; runbot
+client_reply=$(grep '^METHOD sendMessage' "$T/calls")
+if printf '%s\n' "$client_reply" | grep -q 'Таблица ARP недоступна.*callback_data":"menu"' &&
+	! printf '%s\n' "$client_reply" | grep -q 'callback_data":"status"'; then
+	ok "Клиенты без ARP: показывается только возврат в меню"
+else
+	bad "Клиенты без ARP: повторилось главное меню"
+fi
 # «Очистить чат»
 conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "cl"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
 grep '^DEL' "$T/calls" | grep -q '41' && grep -q 'Чат очищен' "$T/calls" && ok "«Очистить чат»: удалены все сообщения бота" || bad "«Очистить чат»: $(cat "$T/calls" | cut -c1-80)"

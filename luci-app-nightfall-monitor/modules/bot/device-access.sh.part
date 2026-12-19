@@ -13,7 +13,7 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 		}' | sort -t'|' -k1,1n | head -n 14 | cut -d'|' -f2- | paste -sd, -)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
-}📡 Устройств не видно."; return; fi
+}📡 Устройств не видно." '{"inline_keyboard":[[{"text":"🔄 Обновить","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
 	reply "${1:+$1
 
 }🛡 Доступ в интернет
@@ -70,7 +70,7 @@ cb_toggle() {  # cb_toggle MAC без двоеточий
 # кнопки под сообщением о новом устройстве
 cb_newdev() {  # cb_newdev ok|bk|ub MAC_без_двоеточий
 	mac=$(printf '%s' "$2" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)$/\1:\2:\3:\4:\5:\6/')
-	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { reply "⚠️ Неверный адрес устройства."; return; }
+	printf '%s' "$mac" | grep -qE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { reply "⚠️ Неверный адрес устройства." "$KB_BACK"; return; }
 	kbu="{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть интернет\",\"callback_data\":\"ub:$2\"}]]}"
 	case "$1" in
 	ok) reply "👍 Устройство $mac отмечено как своё." "" ;;
