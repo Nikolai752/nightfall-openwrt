@@ -159,7 +159,7 @@ With application accounting enabled in full mode, Nightfall automatically checks
 
 **Custom rules.** In Unrecognized, select ＋ Rule next to a domain. Choose an application or enter a name and icon. Use My rules to add addresses, disable or delete a rule. [Examples and limitations](docs/traffic-accounting.en.md).
 
-Select the repeater name in Wi-Fi now to view clients inferred from DHCP and neighbor data. Select the avatar to open charts. The repeater signal is not assigned to its clients. Canceling a Telegram restart invalidates the previous confirmation.
+Select the repeater name in Wi-Fi now to view clients inferred from DHCP and neighbor data. Select the avatar to open charts. Select a signal sample or hourly traffic bar to see its time and values. The traffic chart separates download and upload, and the charts refresh only while the details are open. For a client behind a repeater, the signal chart measures the link between the router and repeater, not the client signal. Canceling a Telegram restart invalidates the previous confirmation.
 
 The "Traffic by application" card on the Overview page shows how much YouTube, Telegram, Netflix and other services downloaded (today, 7 and 30 days, in total or per device). Under "Other" you see the heaviest unrecognised domains.
 

@@ -361,7 +361,7 @@ window.__mod = mod; mod.__init__();
 		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
-		if (vn === 'desktop') await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT);
+		await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
 		await p.close();
 	}
 	await b.close();

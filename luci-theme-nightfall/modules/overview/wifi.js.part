@@ -34,26 +34,6 @@ function wifiCard() {
 	const upstream = (s, list) => list.find(x => nameKey(x.mac) === s.upstream);
 	const state = s => [ 'REACHABLE', 'DELAY', 'PROBE' ].includes(s.proxyState) ? tr('Доступен') : tr('Видели недавно');
 
-	function graph(title, points, note, signal) {
-		const box = E('section', { class: 'nf-wchart' }, [ E('b', {}, title), E('small', {}, note) ]);
-		if (!points.length) return box;
-		const max = signal ? -25 : Math.max(1, ...points.map(p => p[1]));
-		const min = signal ? -100 : 0;
-		const y = v => Math.max(3, Math.min(67, 67 - 64 * (v - min) / (max - min)));
-		const lines = [ 3, 35, 67 ].map(y => SVG('path', { d: 'M0 ' + y + 'h320', stroke: 'currentColor', opacity: .13, 'stroke-dasharray': '3 3' }));
-		let prev = null;
-		for (const [ x, value, tip ] of points) {
-			const py = y(value), px = x * 316 + 2;
-			if (signal && prev && px - prev[0] <= 14) lines.push(SVG('line', { x1: prev[0], y1: prev[1], x2: px, y2: py, stroke: 'currentColor', 'stroke-width': 2 }));
-			const shape = signal ? SVG('circle', { cx: px, cy: py, r: 1.8 }) : SVG('rect', { x: px - 5, y: py, width: 10, height: 67 - py, rx: 2 });
-			const text = SVG('title'); text.textContent = tip;
-			shape.appendChild(text); lines.push(shape); prev = [ px, py ];
-		}
-		box.appendChild(SVG('svg', { viewBox: '0 0 320 70', fill: 'currentColor', role: 'img', 'aria-label': title + ' · ' + note }, lines));
-		box.appendChild(E('div', {}, [ E('span', {}, signal ? tr('Час назад') : tr('24 ч назад')), E('span', {}, tr('Сейчас')) ]));
-		return box;
-	}
-
 	function show(s, list, trigger, row) {
 		if (active || document.querySelector('.nf-dlg-bg')) return;
 		active = true;
@@ -61,8 +41,9 @@ function wifiCard() {
 		const belongs = ip => identity.ipMac[normIp(ip)] === (s.managementMac || mac);
 		const ips = Object.keys(identity.ipMac).filter(belongs);
 		const ip = s.ip || ips.find(v => !v.includes(':')) || ips[0];
-		const sum = (rows, col) => (rows || []).reduce((n, r) => n + (belongs(r[0]) ? +r[col] || 0 : 0), 0);
-		const down = sum(dv.day, 1), up = sum(dv.day, 2);
+		const day = Array.isArray(dv.day) ? dv.day.filter(r => Array.isArray(r) &&
+			typeof r[0] === 'string' && belongs(r[0]) && Number.isFinite(r[1]) && Number.isFinite(r[2])) : [];
+		const dayBytes = col => day.length ? fmtBytes(day.reduce((n, r) => n + r[col], 0)) : '—';
 		const bg = E('div', { class: 'nf-dlg-bg nf-w-overlay' });
 		const title = E('h4', {}, label(s));
 		const closeBtn = E('button', { class: 'nf-dlg-x', type: 'button', 'aria-label': tr('Закрыть'), click: close }, '×');
@@ -85,7 +66,7 @@ function wifiCard() {
 			if (s.tx && s.rx && s.tx.packets != null && s.rx.packets != null) kv(tr('Пакетов ↓ / ↑'), nf0.format(s.tx.packets) + ' / ' + nf0.format(s.rx.packets));
 			kv(tr('Режим'), s.he ? 'Wi-Fi 6' : s.vht ? 'Wi-Fi 5' : s.ht ? 'Wi-Fi 4' : '');
 		}
-		if (ips.length && dv.day) { kv(tr('Сегодня ↓'), fmtBytes(down)); kv(tr('Сегодня ↑'), fmtBytes(up)); }
+		if (ips.length && dv.day) { kv(tr('С полуночи ↓'), dayBytes(1)); kv(tr('С полуночи ↑'), dayBytes(2)); }
 		const charts = E('div', { class: 'nf-wcharts' }, tr('Загружаю историю…'));
 		const rename = E('button', { class: 'nf-qa nf-rn', type: 'button', click: () => editName(title, mac, host(s), () => {
 			const name = label(s);
@@ -97,7 +78,9 @@ function wifiCard() {
 		const dialog = E('div', { class: 'nf-dlg nf-w-detail', role: 'dialog', 'aria-modal': 'true', 'aria-label': label(s) }, [
 			E('div', { class: 'nf-dlg-h' }, [ title, closeBtn ]), stats, charts, rename
 		]);
+		let stopHistory;
 		function close() {
+			if (stopHistory) stopHistory();
 			if (EDITING && title.querySelector('input')) title.querySelector('input').blur();
 			bg.remove(); active = false; trigger.focus({ preventScroll: true });
 		}
@@ -110,22 +93,8 @@ function wifiCard() {
 		});
 		bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
 		bg.appendChild(dialog); document.body.appendChild(bg); bg.classList.add('on'); closeBtn.focus();
-		const read = args => fs.exec(HIST, args).then(r => JSON.parse(r.stdout)).catch(() => null);
-		Promise.all([ read([ 'wifi', (s.upstream || mac).toLowerCase() ]), read([ 'devhr' ]) ]).then(([ w, h ]) => {
-			if (!bg.isConnected) return;
-			const readings = (w && w.rows || []).filter(r => r[0] >= w.now - 3600 && r[0] <= w.now && r[2] < 0);
-			const values = readings.map(r => +r[2]);
-			const summary = values.length ? tr('Средний ') + Math.round(values.reduce((a,b) => a+b,0)/values.length) + tr(' дБм · минимум ') + Math.min(...values) + tr(' дБм') : tr('Нет замеров за час');
-			const hours = Array(24).fill(0);
-			let count = 0;
-			for (const [ ts, addr, d, u ] of h && h.rows || []) {
-				const i = 23 - Math.floor((h.now - ts) / 3600);
-				if (i >= 0 && i < 24 && belongs(addr)) { hours[i] += +d + +u; count++; }
-			}
-			charts.replaceChildren(graph(s.proxy ? tr('Сигнал ретранслятора') : tr('Сигнал Wi-Fi'), readings.map(r => [ (r[0] - w.now + 3600) / 3600, +r[2], r[2] + tr(' дБм') ]), summary, true),
-				graph(tr('Трафик по часам'), count ? hours.map((b,i) => [ (i + .5)/24, b, fmtBytes(b) ]) : [], count ? tr('За 24 ч · ') + fmtBytes(hours.reduce((a,b) => a+b,0)) : tr('Нет почасовых данных'), false));
-			if (s.proxy) charts.appendChild(E('small', {}, tr('Роутер видит сигнал до ретранслятора. Сигнал самого клиента доступен на ретрансляторе.')));
-		});
+		stopHistory = watchWifiHistory(charts, (s.upstream || mac).toLowerCase(), belongs,
+			s.proxy ? (relay ? label(relay) : s.upstream) : null);
 	}
 
 	function render(stations, ctx) {

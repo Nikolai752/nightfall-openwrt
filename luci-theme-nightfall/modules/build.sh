@@ -36,6 +36,7 @@ bundle htdocs/luci-static/resources/nightfall-overview.js 644 \
     overview/folding.js.part \
     overview/temperature.js.part \
     overview/health.js.part \
+    overview/wifi-history.js.part \
     overview/wifi.js.part \
     overview/events.js.part \
     overview/quick-actions.js.part \

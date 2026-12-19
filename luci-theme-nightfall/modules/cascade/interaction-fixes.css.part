@@ -499,12 +499,46 @@ html .nf-w-detail .nf-dlg-x { flex: 0 0 38px; height: 38px; background: var(--nf
 html .nf-w-detail .nf-sta-d { animation:none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
 html .nf-w-detail .nf-sta-d > div b { white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 html .nf-w-detail .nf-qa { box-sizing: border-box; justify-content: center; width: 100%; margin-top: 12px; min-height: 40px; }
-.nf-wcharts { margin-top: 14px; display: grid; gap: 8px; }
-.nf-wchart { background: color-mix(in srgb,var(--nf-accent) 6%,transparent); padding: 10px 12px; border-radius: 12px; font-size: 13px; }
-.nf-wchart small { display: block; margin: 2px 0; color: var(--nf-text-dim); }
-.nf-wchart svg { width: 100%; max-height: 92px; display: block; color: var(--nf-accent); margin: 6px auto 0; }
-.nf-wchart + .nf-wchart svg { color: #0da690; }
-.nf-wchart > div { display: flex; justify-content: space-between; font-size: 11px; color: var(--nf-text-dim); }
+/* Both plots share the same readable surface and ink colours, including forced glass tones. */
+.nf-wcharts {
+  margin-top: 14px; display: grid; gap: 8px; min-width: 0;
+  --nf-wblue: #1461b8; --nf-wteal: #00796b; --nf-wamber: #a54700;
+  --nf-wsurface: #f5f7fb; --nf-wink: #202a39; --nf-wdim: #4a576b;
+}
+html[data-darkmode="true"] .nf-wcharts,
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] .nf-wcharts {
+  --nf-wblue: #64afff; --nf-wteal: #2dd4bf; --nf-wamber: #ffb454;
+  --nf-wsurface: #272f39; --nf-wink: #f2f4f8; --nf-wdim: #bbc5d4;
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] .nf-wcharts {
+  --nf-wblue: #1461b8; --nf-wteal: #00796b; --nf-wamber: #a54700;
+  --nf-wsurface: #f5f7fb; --nf-wink: #202a39; --nf-wdim: #4a576b;
+}
+.nf-wchart { min-width: 0; background: var(--nf-wsurface); color: var(--nf-wink); padding: 10px 12px; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; --nf-waxis-size: 58px; }
+.nf-wchart [hidden] { display: none !important; }
+.nf-wchart small, .nf-wtimes, .nf-waxis { color: var(--nf-wdim); font-size: 11px; }
+.nf-wchart small { display: block; margin-top: 3px; }
+.nf-wlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 5px 0 2px; font-size: 12px; }
+.nf-wkey { display: inline-flex; gap: 5px; align-items: center; }
+.nf-wkey i { width: .8em; height: .8em; border-radius: 2px; }
+.nf-wkey .nf-wlevel { background: var(--nf-wblue); width: 1.15em; height: 3px; }
+.nf-wkey .nf-wdown { background: var(--nf-wteal); }
+.nf-wkey .nf-wup { background: var(--nf-wamber); }
+.nf-wplot { display: grid; grid-template-columns: var(--nf-waxis-size) minmax(0,1fr); align-items: stretch; margin-top: 7px; }
+.nf-waxis { display: flex; flex-direction: column; justify-content: space-between; align-items: end; padding-right: 7px; line-height: 1; font-variant-numeric: tabular-nums; }
+.nf-wcanvas { position: relative; min-width: 0; height: 82px; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.nf-wcanvas:focus-visible { outline: 2px solid var(--nf-wblue); outline-offset: 2px; border-radius: 3px; }
+.nf-wcanvas svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nf-wgrid { stroke: var(--nf-wdim); opacity: .35; stroke-dasharray: 3 3; }
+.nf-wline { fill: none; stroke: var(--nf-wblue); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.nf-wpoint, .nf-wlast { fill: var(--nf-wblue); }
+.nf-wlast { stroke: var(--nf-wsurface); stroke-width: 1; }
+.nf-wcanvas .nf-wdown { fill: var(--nf-wteal); }
+.nf-wcanvas .nf-wup { fill: var(--nf-wamber); }
+.nf-wcursor { position: absolute; pointer-events: none; top: 3px; bottom: 3px; border-left: 1px dashed var(--nf-wdim); }
+.nf-wtimes { display: flex; justify-content: space-between; padding-inline-start: var(--nf-waxis-size); font-variant-numeric: tabular-nums; }
+.nf-wreadout { font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 5px; }
+.nf-whint { color: var(--nf-text-dim); font-size: 11px; }
 html .nf-wifi-b .nf-relay { margin-inline-start: 14px !important; border-inline-start: 2px solid color-mix(in srgb,var(--nf-accent) 32%,transparent) !important; padding-inline-start: 9px !important; }
 html .nf-wifi-b .nf-relay .nf-av { background: color-mix(in srgb,var(--nf-accent) 12%,transparent); color: var(--nf-accent); }
 html .nf-wifi-b .nf-relay-state { font-size: 11px; color: var(--nf-text-dim); max-width: 74px; text-align: right; white-space: normal; }

@@ -3,9 +3,11 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-module.exports = async function checkOverviewData(page, boot) {
+const { installHistoryFixture, checkHistory } = require('./test-overview-wifi-history');
+module.exports = async function checkOverviewData(page, boot, mobile) {
 	const traffic = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js'), 'utf8');
 	await page.goto('http://t.local/page');
+	await page.evaluate(installHistoryFixture);
 	await page.evaluate(source => {
 		localStorage.clear();
 		document.documentElement.setAttribute('data-nf-hide', '');
@@ -19,7 +21,9 @@ module.exports = async function checkOverviewData(page, boot) {
 		const exec = window.__exec;
 		window.__exec = async (c, a) => {
 			if (c.endsWith('/nightfall-history') && a[0] === 'devices') return JSON.stringify({
-				neigh: [['192.0.2.2', relay, 'REACHABLE']], leases: [['192.0.2.2', child, 'Tablet']]
+				neigh: [['192.0.2.2', relay, 'REACHABLE'], ['192.0.2.1', relay, 'REACHABLE']],
+				leases: [['192.0.2.2', child, 'Tablet'], ['2001:db8::2', child, 'Tablet'], ['192.0.2.1', '02:00:00:00:00:11', 'RE3000']],
+				day: [['192.0.2.2', 9 * 1048576, 3 * 1048576]]
 			});
 			if (c.endsWith('/nightfall-history') && a[0] === 'traffic') return JSON.stringify({
 				today: '20240301', rows: [['20240229', 2097152, 1024], ['20240301', 1048576, 2048]]
@@ -64,6 +68,8 @@ module.exports = async function checkOverviewData(page, boot) {
 		root.setAttribute('data-nf-hide', root.getAttribute('data-nf-hide') === '' ? ' ' : '');
 	});
 	await toggle.waitFor({ state: 'visible' });
+	await checkHistory(page, card, mobile);
+	if (mobile) return;
 	await day.locator('.nf-tile-v').filter({ hasText: /1[.,]00\s*МБ/ }).waitFor();
 	await day.click();
 	const days = page.locator('.nf-dlg-day .nf-info-row');

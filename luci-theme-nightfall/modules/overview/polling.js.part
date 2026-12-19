@@ -20,3 +20,24 @@ function fineHistory() {
 	return finePending;
 }
 
+
+/* Lazy shared collector reads. Cache the snapshot (or error) only for its
+ * cadence, and share in-flight reads. Calling this factory starts no polling. */
+function overviewHistoryReader(args, lifetime) {
+	let value, failure, pending, at = -Infinity;
+	return () => {
+		if (pending) return pending;
+		const now = performance.now();
+		// Browser timers may fire a few milliseconds before a nominal interval.
+		if (now - at < (failure ? 15000 : lifetime - 100)) return failure ? Promise.reject(failure) : Promise.resolve(value);
+		at = now;
+		pending = fs.exec(HIST, args).then(r => {
+			if (r.code) throw Error();
+			const data = JSON.parse(r.stdout);
+			if (!data || !Array.isArray(data.rows)) throw Error();
+			failure = null; value = data; return data;
+		}).catch(err => { failure = err || Error(); throw failure; }).finally(() => { pending = null; });
+		return pending;
+	};
+}
+const overviewDeviceHours = overviewHistoryReader(['devhr'], 300000);

@@ -206,9 +206,9 @@ function topCard() {
 	function load() {
 		if (idle(el)) return;
 		const needHr = Date.now() - hrAt > 300000;
-		Promise.all([ fs.exec(HIST, [ 'devices' ]), names ? null : L.resolveDefault(callHints(), {}), needHr ? L.resolveDefault(fs.exec(HIST, [ 'devhr' ]), null) : null ]).then(r => {
+		Promise.all([ fs.exec(HIST, [ 'devices' ]), names ? null : L.resolveDefault(callHints(), {}), needHr ? L.resolveDefault(overviewDeviceHours(), null) : null ]).then(r => {
 			if (r[1]) names = r[1];
-			if (needHr) { hrAt = Date.now(); try { hrRows = JSON.parse(r[2].stdout).rows; } catch (e) { /* старый сборщик без devhr */ } }
+			if (needHr) { hrAt = Date.now(); if (r[2]) hrRows = r[2].rows; }
 			let dv = null;
 			try { dv = JSON.parse(r[0].stdout); } catch (e) { /* no collector */ }
 			render(dv);
