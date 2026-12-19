@@ -8,21 +8,94 @@ function overviewWifiContext() {
 		L.resolveDefault(callHints(), {}),
 		fs.exec(HIST, [ 'devices' ]).then(r => JSON.parse(r.stdout)).catch(() => null)
 	]).then(([ api, hints, data ]) => {
-		const dv = data || {}, names = {};
+		// Device history, names and the optional monitor package enrich associations; none is a prerequisite.
+		const dv = Object.assign({}, data, {
+			leases: Array.isArray(data?.leases) ? data.leases.filter(Array.isArray) : [],
+			neigh: Array.isArray(data?.neigh) ? data.neigh.filter(Array.isArray) : []
+		}), names = {};
 		for (const key of Object.keys(hints || {})) names[nameKey(key)] = hints[key];
-		const identity = topClientIdentity(dv, names);
+		let identity;
+		try { identity = topClientIdentity(dv, names); } catch (e) { identity = { ipMac: {} }; }
 		return { dv, names, identity, rows(stations) {
 			if (!api || !api.monitorBuildWifiDisplayRows) return stations;
-			return api.monitorBuildWifiDisplayRows(stations, names, dv.neigh || [], dv.leases || []);
+			try {
+				const rows = api.monitorBuildWifiDisplayRows(stations, names, dv.neigh, dv.leases);
+				return Array.isArray(rows) ? rows : stations;
+			}
+			catch (e) { return stations; }
 		} };
 	});
 	return wifiContext;
 }
 
+// Share simultaneous reads without retaining stale stations between refreshes.
+let wifiStationsPending;
+function overviewWifiStations() {
+	if (!wifiStationsPending)
+		wifiStationsPending = readWifiStations().finally(() => { wifiStationsPending = null; });
+	return wifiStationsPending;
+}
+function wifiPartialLabel() { return tr('Данные не со всех интерфейсов Wi‑Fi'); }
+
+async function readWifiStations() {
+	const bands = { '2g': tr('2,4 ГГц'), '5g': tr('5 ГГц'), '6g': tr('6 ГГц'), '60g': tr('60 ГГц') };
+	const aps = new Map(), excluded = new Set(), tried = new Set();
+	let invalidStations = false;
+	const disabled = v => v === true || v === 1 || v === '1';
+	const radios = await L.resolveDefault(callWireless(), null);
+	for (const rc of Object.values(radios || {})) {
+		for (const iface of Array.isArray(rc?.interfaces) ? rc.interfaces : []) {
+			const dev = iface?.ifname, cfg = iface?.config || {};
+			if (typeof dev !== 'string' || !dev) continue;
+			if (rc.up === false || iface.up === false || disabled(rc.disabled) || disabled(rc.config?.disabled) ||
+			    disabled(iface.disabled) || disabled(cfg.disabled) || (cfg.mode && cfg.mode !== 'ap')) excluded.add(dev);
+			else aps.set(dev, { dev, ssid: cfg.ssid, band: bands[rc.config?.band] });
+		}
+	}
+	async function read(list) {
+		return Promise.all(list.map(async i => {
+			tried.add(i.dev);
+			try {
+				const [ stations, info ] = await Promise.all([ L.resolveDefault(callAssoc(i.dev), null),
+					i.ssid && i.band ? null : L.resolveDefault(callIwInfo(i.dev), null) ]);
+				const f = +info?.frequency || 0;
+				const band = i.band || (f ? bands[f < 3000 ? '2g' : f < 5925 ? '5g' : '6g'] : '');
+				// iwinfo.devices can also enumerate station-mode uplinks; those are not our clients.
+				if (!aps.has(i.dev) && /^(Client|Ad-Hoc|Mesh Point|Monitor)$/i.test(info?.mode || '')) return undefined;
+				if (!stations) return null;
+				const valid = stations.filter(s => typeof s?.mac === 'string' && s.mac);
+				if (valid.length !== stations.length) {
+					if (!valid.length) return null;
+					invalidStations = true;
+				}
+				return valid.map(s =>
+					Object.assign({}, s, { dev: i.dev, ssid: i.ssid || info?.ssid || '', band }));
+			} catch (e) { return null; }
+		}));
+	}
+	const configured = Array.from(aps.values());
+	let results = await read(configured);
+	if (!configured.length || results.includes(null)) {
+		// Netifd may be unavailable or retain obsolete names during a reload. Only try new names.
+		const devs = await L.resolveDefault(callIwDevs(), null);
+		if (devs) {
+			const devices = new Set(devs);
+			const others = Array.from(devices).filter(d => typeof d === 'string' && d && !tried.has(d) && !excluded.has(d));
+			const fallback = await read(others.map(dev => ({ dev })));
+			// A failed name absent from a working runtime inventory is stale, not a missing radio.
+			if (devices.size && (results.some(Array.isArray) || fallback.some(Array.isArray)))
+				results = results.filter((r, n) => r !== null || devices.has(configured[n].dev));
+			results = results.concat(fallback);
+		} else if (!results.some(Array.isArray)) throw new Error('iwinfo.devices');
+	}
+	const lists = results.filter(Array.isArray), partial = invalidStations || results.includes(null);
+	if (!lists.length && partial) throw new Error('iwinfo.assoclist');
+	return { stations: [].concat(...lists), interfaces: lists.length, partial };
+}
+
 function wifiCard() {
 	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
 	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body);
-	const BAND = { '2g': tr('2,4 ГГц'), '5g': tr('5 ГГц'), '6g': tr('6 ГГц'), '60g': tr('60 ГГц') };
 	let context, active = false, loading = false;
 	// Check again after RPC: a keyboard user may have focused a control in the meantime.
 	const paused = () => EDITING || active || (body.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
@@ -30,7 +103,7 @@ function wifiCard() {
 	const dur = s => (s >= 3600 ? Math.floor(s / 3600) + tr(' ч ') : '') + Math.floor(s % 3600 / 60) + tr(' мин');
 	const rate = x => x && x.rate ? nf0.format(x.rate / 1000) + tr(' Мбит/с') : '—';
 	const host = s => s.displayName || (!s.proxyStation && (context.names[nameKey(s.mac)] || {}).name) || s.ip || s.mac;
-	const label = s => loadNames()[nameKey(s.mac)] || host(s);
+	const label = s => String(loadNames()[nameKey(s.mac)] || host(s) || s.mac || '');
 	const upstream = (s, list) => list.find(x => nameKey(x.mac) === s.upstream);
 	const state = s => [ 'REACHABLE', 'DELAY', 'PROBE' ].includes(s.proxyState) ? tr('Доступен') : tr('Видели недавно');
 
@@ -97,11 +170,11 @@ function wifiCard() {
 			s.proxy ? (relay ? label(relay) : s.upstream) : null);
 	}
 
-	function render(stations, ctx) {
+	function render(wifi, ctx) {
 		if (paused()) return;
 		context = ctx;
-		const list = ctx.rows(stations);
-		if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
+		const list = ctx.rows(wifi.stations);
+		if (!list.length) { body.replaceChildren(E('div', { class: 'nf-empty' }, wifi.partial ? wifiPartialLabel() : tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
 		const groups = new Map(), ordered = [];
 		for (const s of list.filter(x => !x.proxy).sort((a,b) => b.signal - a.signal)) {
 			const mac = nameKey(s.mac), children = list.filter(x => x.proxy && x.upstream === mac);
@@ -147,41 +220,22 @@ function wifiCard() {
 			}
 			return wrap;
 		}));
+		if (wifi.partial) body.appendChild(E('div', { class: 'nf-dnote' }, wifiPartialLabel()));
 	}
 
 	async function load() {
 		if (loading || paused() || idle(el)) return;
 		loading = true;
 		try {
-			const [ radios, ctx ] = await Promise.all([ callWireless(), overviewWifiContext() ]);
-			if (!radios || typeof radios !== 'object' || Array.isArray(radios)) throw new Error('wireless status');
-			const ifs = [];
-			for (const rc of Object.values(radios)) {
-				for (const i of rc.interfaces || []) {
-					const cfg = i.config || {};
-					if (i.ifname && (cfg.mode || 'ap') === 'ap')
-						ifs.push({ dev: i.ifname, ssid: cfg.ssid || '', band: BAND[(rc.config || {}).band] || '' });
-				}
-			}
-			const list = ifs.length ? ifs : (await callIwDevs()).map(dev => ({ dev }));
+			const [ wifi, ctx ] = await Promise.all([ overviewWifiStations().catch(() => null), overviewWifiContext() ]);
 			if (paused()) return;
-			if (!list.length) {
+			if (!wifi) {
+				body.replaceChildren(E('div', { class: 'nf-empty' }, tr('Не удалось получить данные Wi‑Fi')));
+			} else if (!wifi.interfaces) {
 				body.replaceChildren(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ]));
-				return;
-			}
-			const rows = await Promise.all(list.map(async i => {
-				const [ stations, info ] = await Promise.all([ callAssoc(i.dev),
-					(i.ssid && i.band) ? null : L.resolveDefault(callIwInfo(i.dev), null) ]);
-				const f = +info?.frequency || 0;
-				const band = i.band || (f ? (f < 3000 ? BAND['2g'] : f < 5925 ? BAND['5g'] : BAND['6g']) : '');
-				return stations.map(s => Object.assign({}, s, { ssid: i.ssid || info?.ssid || '', band }));
-			}));
-			render([].concat(...rows), ctx);
+			} else render(wifi, ctx);
 		} catch (e) {
-			if (!paused()) body.replaceChildren(E('div', { class: 'nf-empty' }, [
-				E('b', {}, tr('Нет доступа к данным Wi‑Fi')),
-				E('span', {}, tr('После обновления темы выйдите из LuCI и войдите заново, затем выполните: /etc/init.d/rpcd restart'))
-			]));
+			if (!paused()) body.replaceChildren(E('div', { class: 'nf-empty' }, tr('Не удалось отобразить список клиентов Wi‑Fi')));
 		} finally {
 			loading = false;
 		}

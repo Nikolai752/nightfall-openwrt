@@ -8,6 +8,15 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 	const traffic = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js'), 'utf8');
 	await page.goto('http://t.local/page');
 	await page.evaluate(installHistoryFixture);
+	// Optional compatibility run against an installed/upstream LuCI rpc.js; normal CI is offline.
+	if (process.env.NF_TEST_LUCI_RPC_JS) await page.evaluate(source => {
+		const rpc = new Function('baseclass', 'L', '_', source)({ extend: v => v }, {
+			env: {}, url: () => '', isObject: v => v != null && typeof v === 'object',
+			raise: (type, msg) => { throw Error(msg); }
+		}, v => v);
+		window.__parseLuciReply = (spec, frame) => new Promise((resolve, reject) =>
+			rpc.handleCallReply(Object.assign({}, spec, { resolve, reject, raise: spec.reject }), frame));
+	}, fs.readFileSync(process.env.NF_TEST_LUCI_RPC_JS, 'utf8'));
 	await page.evaluate(source => {
 		localStorage.clear();
 		document.documentElement.setAttribute('data-nf-hide', '');
@@ -32,33 +41,55 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 		};
 		const fixture = window.__overviewFixture = {
 			mode: 'ok', poll: () => Promise.all(timers.map(fn => fn())),
-			module: name => name === 'nightfall-monitor-traffic' ? api : { identify: () => null },
+			module: name => name === 'nightfall-monitor-traffic' ? { monitorBuildWifiDisplayRows(...args) {
+				if (fixture.mode === 'names-fail') throw Error('optional identity history unavailable');
+				return api.monitorBuildWifiDisplayRows(...args);
+			} } : { identify: () => null },
+			irrelevant: [],
 			async rpc(spec, dev) {
-				let reply;
-				if (spec.method === 'status') reply = { radio: { config: { band: '5g' }, interfaces:
-					['wlan0', 'wlan1'].map(ifname => ({ ifname, config: { mode: 'ap', ssid: 'Lab' } })) } };
-				else if (spec.method === 'devices') reply = { devices: ['wlan0', 'wlan1'] };
-				else if (spec.method === 'assoclist') {
-					if (dev === 'wlan0' && fixture.mode === 'hold')
-						await new Promise(resolve => { fixture.release = resolve; });
-					if (dev === 'wlan1' && fixture.mode === 'denied') {
-						if (spec.reject) throw Error('Permission denied'); // LuCI resolves an unhandled ubus status by default.
-						reply = 6;
-					} else if (dev === 'wlan1' && fixture.mode === 'invalid') reply = {};
-					else reply = { results: dev === 'wlan1' || fixture.mode === 'empty' ? [] : [{ mac: relay, signal: -64 }] };
-				} else reply = {};
-				if (spec.expect) { // Emulate LuCI's field selection and default on a missing field.
-					const [field, fallback] = Object.entries(spec.expect)[0];
-					return field ? reply[field] ?? fallback : reply;
+				// LuCI unwraps JSON-RPC result [ubus status, payload], then applies expect's type check.
+				let payload, status = 0;
+				const mode = fixture.mode, ap0 = 'phy0-ap0', ap1 = 'phy1-ap0';
+				if (spec.method === 'status') {
+					if (['fallback', 'no-radio', 'discovery-denied'].includes(mode)) status = 6;
+					else if (mode === 'stale' || mode === 'stale-mixed') payload = { radio0: { up: true, interfaces:
+						(mode === 'stale' ? ['gone0'] : ['gone0', ap1]).map(ifname => ({ ifname, config: { mode: 'ap' } })) } };
+					else {
+						const iface = (ifname, cfg = {}) => ({ ifname, config: Object.assign({ mode: 'ap', ssid: 'Lab' }, cfg) });
+						payload = { radio0: { up: true, config: { band: '2g' }, interfaces: [iface(ap0), iface(ap0), iface('phy0-sta0', { mode: 'sta' }), iface('disabled', { disabled: '1' })] },
+							radio1: { up: true, config: { band: '5g' }, interfaces: [iface(ap1)] },
+							radio2: { up: false, interfaces: [iface('down-guest')] } };
+					}
+				} else if (spec.method === 'devices') {
+					if (['discovery-denied', 'status-only', 'mixed-device-denied'].includes(mode)) status = 6;
+					else payload = { devices: mode === 'no-radio' ? [] : [ap1, ap0, ap0] };
 				}
-				return reply;
+				else if (spec.method === 'assoclist') {
+					if (dev !== ap0 && dev !== ap1 && dev !== 'gone0') fixture.irrelevant.push(dev);
+					if (dev === ap0 && mode === 'hold')
+						await new Promise(resolve => { fixture.release = resolve; });
+					if (dev === 'gone0' || mode === 'denied' || dev === ap1 && ['mixed', 'mixed-empty', 'mixed-device-denied'].includes(mode)) status = 6;
+					else if (mode === 'invalid' || dev === ap1 && mode === 'mixed-invalid') payload = {};
+					else payload = { results: dev !== ap0 || ['empty', 'mixed-empty'].includes(mode) ? [] : [{ mac: relay, signal: -64 }] };
+				} else if (spec.method === 'info') payload = { mode: 'Master', ssid: 'Lab', frequency: 5180 };
+				else payload = {};
+				const frame = { jsonrpc: '2.0', result: status ? [status] : [0, payload] };
+				if (window.__parseLuciReply) return window.__parseLuciReply(spec, frame);
+				if (spec.reject && frame.result[0] !== 0) throw Error('ubus ' + frame.result[0]);
+				let value = frame.result.length > 1 ? frame.result[1] : frame.result[0];
+				if (spec.expect) {
+					const [field, fallback] = Object.entries(spec.expect)[0];
+					if (field) value = value?.[field];
+					if (value == null || Object.prototype.toString.call(value) !== Object.prototype.toString.call(fallback)) value = fallback;
+				}
+				return value;
 			}
 		};
 	}, traffic);
 	await page.addScriptTag({ content: boot });
 	const card = page.locator('#view .nf-wifi'), detail = card.locator('.nf-wifi-detail-trigger').first();
 	const toggle = card.locator('.nf-wifi-name-toggle'), cli = page.locator('[data-tile="cli"]');
-	const day = page.locator('[data-tile="day"]'), msg = 'Нет доступа к данным Wi‑Fi';
+	const day = page.locator('[data-tile="day"]'), msg = 'Не удалось получить данные Wi‑Fi', partial = 'Данные не со всех интерфейсов Wi‑Fi';
 	const poll = mode => page.evaluate(async m => {
 		if (m) window.__overviewFixture.mode = m;
 		await window.__overviewFixture.poll();
@@ -104,21 +135,31 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 	assert.ok(await detail.evaluate(e => e === document.activeElement && e.isConnected));
 	await card.locator(':scope > .cbi-title').focus();
 
-	for (const mode of ['denied', 'invalid', 'empty', 'ok']) {
+	for (const [mode, title, count, infoText, tileNote] of [
+		['mixed', 'Tablet', '2', 'Tablet', partial], ['mixed-invalid', 'Tablet', '2', 'Tablet', partial],
+		['mixed-empty', partial, '–', partial, partial], ['mixed-device-denied', 'Tablet', '2', 'Tablet', partial],
+		['denied', msg, '–', msg, msg], ['invalid', msg, '–', msg, msg], ['discovery-denied', msg, '–', msg, msg],
+		['empty', 'ни одно устройство', '0', 'никто не подключён'],
+		['no-radio', 'Wi‑Fi не найден', '0', 'никто не подключён'],
+		['fallback', 'Tablet', '2', 'Tablet'], ['status-only', 'Tablet', '2', 'Tablet'],
+		['stale', 'Tablet', '2', 'Tablet'], ['stale-mixed', 'Tablet', '2', 'Tablet'],
+		['names-fail', '02:00:00:00:00:01', '1', '02:00:00:00:00:01'], ['ok', 'Tablet', '2', 'Tablet']
+	]) {
 		await poll(mode);
 		await refreshTiles();
-		const bad = mode === 'denied' || mode === 'invalid';
-		const title = bad ? msg : mode === 'empty' ? 'ни одно устройство' : 'Tablet';
 		await card.getByText(title, { exact: false }).first().waitFor({ state: 'attached' });
-		const count = cli.locator('.nf-tile-v');
-		await page.waitForFunction(v => document.querySelector('[data-tile="cli"] .nf-tile-v').textContent === v, bad ? '–' : mode === 'empty' ? '0' : '2');
-		if (bad) assert.equal(await cli.locator('.nf-tile-s').textContent(), msg);
-		assert.equal(await count.textContent(), bad ? '–' : mode === 'empty' ? '0' : '2');
+		assert.equal(await card.getByText(partial, { exact: true }).count(), Number(tileNote === partial), mode);
+		await page.waitForFunction(([v, sub]) => {
+			const tile = document.querySelector('[data-tile="cli"]');
+			return tile.querySelector('.nf-tile-v').textContent === v && (!sub || tile.querySelector('.nf-tile-s').textContent === sub);
+		}, [count, tileNote || 'подключено по Wi‑Fi']);
 		await cli.click();
 		const info = page.locator('.nf-dlg-info .nf-info');
-		await info.getByText(bad ? msg : mode === 'empty' ? 'никто не подключён' : 'Tablet', { exact: false }).first().waitFor();
+		await info.getByText(infoText, { exact: false }).first().waitFor();
+		assert.equal(await info.getByText(partial, { exact: true }).count(), Number(tileNote === partial), mode);
 		await page.locator('.nf-dlg-info .nf-dlg-x').press('Escape');
 		await info.waitFor({ state: 'detached' });
 	}
-	console.log('OK: Wi-Fi errors/empty/recovery, polling focus, router-local day and leap-day labels.');
+	assert.deepEqual(await page.evaluate(() => window.__overviewFixture.irrelevant), []);
+	console.log('OK: per-AP Wi-Fi errors, valid empties, partial data, fallback and recovery, polling focus and router-local days.');
 };
