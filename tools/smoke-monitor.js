@@ -1,6 +1,7 @@
 // Браузерный тест «Монитора ресурсов»: подставляет вместо LuCI имитацию и запускает настоящие скрипты роутера
 // (nightfall-stats, nightfall-sec, nightfall-diag) на заглушках; открывает каждую вкладку и проверяет, что она рисуется без ошибок.
 const { chromium } = require('playwright'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
+const { checkWifiClients, wifiHistoryFixture } = require('./smoke-monitor-wifi');
 const THEME_SRC = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js'), 'utf8');
 const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('\n\t];', PRESET_START) + 4;
 if (PRESET_START < 0 || PRESET_END <= PRESET_START) throw new Error('Nightfall theme presets not found');
@@ -122,6 +123,10 @@ const EXEC = async (cmd, args) => {
 	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
+	if (n === 'nightfall-history' && args[0] === 'wifi' && args[1]) {
+		const history = wifiHistoryFixture(args, NOW);
+		if (history) return JSON.stringify(history);
+	}
 	if (n === 'nightfall-history') return args[0] === 'apps' ? JSON.stringify({ enabled: 1, lite: 0, today: '20261118', day: [["192.168.1.20", "ВКонтакте", "VPN", 1048576, 51200], ["192.168.1.20", "Прочее · okcdn.ru", "Direct", 2097152, 1024], ["192.168.1.20", "Прочее · Нет DNS-имени", "Unknown", 512000, 1000], ["192.168.1.20", "Telegram", "VPN", 256000, 1000]], hist: [] }) : args[0] === 'devices' ? JSON.stringify({ now: NOW, ts: NOW - 10, rate: [], day: [["192.168.1.20", 5000000, 1000000]], yday: [], neigh: [["192.168.1.20", "aa:bb:cc:dd:ee:01"]], info: {} }) : args[0] === 'wifi' && !args[1] ? JSON.stringify({ now: NOW, rows: [], events: [[NOW - 60, "aa:bb:cc:dd:ee:01", "join", "phy0"], [NOW - 120, "aa:bb:cc:dd:ee:01", "leave", "phy0"]] }) : args[0] === 'extip' ? JSON.stringify({ now: NOW, rows: [[NOW - 86400, "203.0.113.7", 0], [NOW - 60, "100.64.3.9", 1]] }) : args[0] === 'procmem' ? JSON.stringify({ now: NOW, rows: Array.from({ length: 8 }, (_, i) => [NOW - (7 - i) * 900, [["dnsmasq", 10000 + i * 3000], ["uhttpd", 3000]]]) }) : args[0] === 'known' ? '{"now":1794786100,"rows":[["AA:BB:CC:DD:EE:01","x",1794700000]]}' : args[0] === 'mode' ? '{"mode":"full","step":15}' : args[0] === 'journal' ? JSON.stringify({ now: NOW, rows: [[ NOW - 120, 'outage', 120, 'нет интернета' ], [ NOW - 600, 'boot', 0, 'Загрузка роутера' ]] }) : '{}';
 	if (n === 'nightfall-block') return args[0] === 'log' ? JSON.stringify({ ok: true, log: [[ NOW - 20, 'aa:bb', 'Камера', 'on', 'вручную (интерфейс)' ], [ NOW - 10, 'aa:bb', 'Камера', 'off', 'по расписанию' ]] }) : '{"ok":true}';
 	return '';
@@ -196,7 +201,7 @@ const modules = Object.entries(MODULES).map(([name, source]) => name === 'Charts
 window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevId', ...Object.keys(MODULES), SRC.replace(/^'require[^\\n]*\\n/gm, '')))(viewM, rpcM, fsM, pollM, uiM, netM, { identify: () => null }, ...modules);
 `;
 (async () => {
-	const b = await chromium.launch();
+	const b = await (process.env.NF_WIFI_ONLY && process.env.NF_WIFI_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch();
 	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', apps: 'Трафик по категориям', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
 	for (const [vn, vp] of [
 		[ 'desktop', { width: 1280, height: 900 } ],
@@ -255,6 +260,12 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst MODULES = ' + JSON.stringify(MODULES) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
+		if (process.env.NF_WIFI_ONLY) {
+			await p.waitForFunction(() => window.__mod._state.last);
+			await checkWifiClients(p, vn, vp, OUT);
+			if (errs.length) bad(vn + ': ' + errs.join('; '));
+			console.log('Wi-Fi clients: ' + vn + ' OK'); await p.close(); continue;
+		}
 		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
 		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
 		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Кулер:45%(115/255)'))
@@ -546,29 +557,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
 			if (k === 'wifi') {
-				await p.waitForTimeout(1500);
-				if (vn === 'desktop') {
-					await p.setViewportSize({ width: 768, height: 1024 });
-					const readable = await p.evaluate(() => {
-						const body = document.querySelector('.nfm-clients-table tbody');
-						if (!body) return false;
-						// The mock network has no stations. Exercise the real table with a sample row.
-						const row = body.insertRow();
-						try {
-							for (const label of ['', 'Сеть', 'Сигнал', '↓ линк', '↑ линк', 'В сети'])
-								row.insertCell().dataset.l = label;
-							const value = document.createElement('span');
-							value.className = 'nfm-client-value';
-							value.textContent = '1201 Мбит/с';
-							row.cells[4].append(value);
-							const range = document.createRange();
-							range.selectNodeContents(value);
-							return value.offsetWidth > 0 && range.getClientRects().length === 1;
-						} finally { row.remove(); }
-					});
-					await p.setViewportSize(vp);
-					if (!readable) bad('Wi-Fi: скорость на планшете не помещается в одну строку');
-				}
+				await checkWifiClients(p, vn, vp, OUT);
 				const wt = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Диапазоны: 2,4 и 5 ГГц', 'Рекомендации', 'Подключения и отключения', 'подключился', 'отключился' ]) if (!wt.includes(w)) bad(vn + ': в «Wi‑Fi» нет «' + w + '»');
 			}

@@ -161,6 +161,8 @@ With application accounting enabled in full mode, Nightfall automatically checks
 
 Select the repeater name in Wi-Fi now to view clients inferred from DHCP and neighbor data. Select the avatar to open charts. Select a signal sample or hourly traffic bar to see its time and values. The traffic chart separates download and upload, and the charts refresh only while the details are open. For a client behind a repeater, the signal chart measures the link between the router and repeater, not the client signal. Canceling a Telegram restart invalidates the previous confirmation.
 
+On phones, Resource Monitor → Wi-Fi uses compact client rows. Select a row for details and the signal chart. Restart Wi-Fi is available in the Actions menu and still asks for confirmation.
+
 The "Traffic by application" card on the Overview page shows how much YouTube, Telegram, Netflix and other services downloaded (today, 7 and 30 days, in total or per device). Under "Other" you see the heaviest unrecognised domains.
 
 It is switched on with the button in the card: the theme enables the dnsmasq DNS log (`/tmp/nightfall-dns.log`, in RAM, up to 1 MB) and conntrack counters, and the router matches connection addresses to names from DNS queries. Switching it off restores the previous dnsmasq settings. Built-in rules live in `/usr/share/nightfall/apps.list`; add your own to `/etc/nightfall-apps.list` as `Name|domains separated by spaces|IP prefixes` (checked first).

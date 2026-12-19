@@ -6036,3 +6036,18 @@ msgstr "Auto.ru 汽车"
 
 msgid "Ассистент"
 msgstr "Ассистент 远程协助"
+
+msgid "Нажмите на устройство"
+msgstr "轻点设备查看详情"
+
+msgid "Линк %s Мбит/с"
+msgstr "链路 %s Mbit/s"
+
+msgid "Через %s"
+msgstr "经由 %s"
+
+msgid "Доступен"
+msgstr "可达"
+
+msgid "Не подтверждён"
+msgstr "未确认"
