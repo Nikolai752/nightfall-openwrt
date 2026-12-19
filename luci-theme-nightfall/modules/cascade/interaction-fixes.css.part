@@ -492,10 +492,34 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 
 /* Overview · client details */
 html:has(.nf-w-overlay), body:has(.nf-w-overlay) { overflow: hidden; }
-html .nf-w-overlay { z-index: 12000; padding: 12px; }
-html .nf-w-detail { width: min(520px, 100%); box-sizing: border-box; max-height: calc(100dvh - 26px); overscroll-behavior: contain; }
-html .nf-w-detail .nf-dlg-h h4 { min-width: 0; overflow-wrap: anywhere; }
-html .nf-w-detail .nf-dlg-x { flex: 0 0 38px; height: 38px; background: var(--nf-hover); }
+html:has(.nf-w-overlay.nf-w-gutter) { scrollbar-gutter: stable; }
+html .nf-w-overlay {
+  --nf-w-safe-top: env(safe-area-inset-top, 0px); --nf-w-safe-right: env(safe-area-inset-right, 0px);
+  --nf-w-safe-bottom: env(safe-area-inset-bottom, 0px); --nf-w-safe-left: env(safe-area-inset-left, 0px);
+  z-index: 12000; box-sizing: border-box; height: 100%; height: 100dvh;
+  padding: max(12px, calc(var(--nf-w-safe-top) + 6px)) max(12px, calc(var(--nf-w-safe-right) + 6px))
+           max(12px, calc(var(--nf-w-safe-bottom) + 6px)) max(12px, calc(var(--nf-w-safe-left) + 6px));
+}
+html .nf-w-detail {
+  --nf-w-panel-pad: 20px; box-sizing: border-box; width: min(520px, 100%); max-height: 100%; min-height: 0;
+  display: flex; flex-direction: column; padding: 0; overflow: hidden;
+}
+/* Only the details scroll. The title and close target stay in the safe part of the screen
+   even when asynchronous charts grow, the address bar moves or a long name is edited. */
+html .nf-w-detail .nf-dlg-h {
+  position: static; flex: none; flex-wrap: nowrap; margin: 0; padding: 8px var(--nf-w-panel-pad);
+  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 1px solid var(--nf-stroke);
+}
+html .nf-w-detail .nf-dlg-h h4 { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; display: block; text-overflow: ellipsis; }
+html .nf-w-detail .nf-dlg-h input { max-width: 100%; box-sizing: border-box; }
+html .nf-w-detail .nf-dlg-x {
+  display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px;
+  color: var(--nf-text); border: 1px solid var(--nf-stroke-strong); background: var(--nf-hover);
+}
+html .nf-w-detail-scroll {
+  min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 12px var(--nf-w-panel-pad) var(--nf-w-panel-pad);
+}
 html .nf-w-detail .nf-sta-d { animation:none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
 html .nf-w-detail .nf-sta-d > div b { white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 html .nf-w-detail .nf-qa { box-sizing: border-box; justify-content: center; width: 100%; margin-top: 12px; min-height: 40px; }
@@ -543,8 +567,7 @@ html .nf-wifi-b .nf-relay { margin-inline-start: 14px !important; border-inline-
 html .nf-wifi-b .nf-relay .nf-av { background: color-mix(in srgb,var(--nf-accent) 12%,transparent); color: var(--nf-accent); }
 html .nf-wifi-b .nf-relay-state { font-size: 11px; color: var(--nf-text-dim); max-width: 74px; text-align: right; white-space: normal; }
 @media (max-width: 899px) {
-  html .nf-w-detail { padding: 14px; }
-  html .nf-w-detail .nf-dlg-h { margin: -14px -14px 12px; top:-14px; padding: 14px 14px 10px; }
+  html .nf-w-detail { --nf-w-panel-pad: 14px; }
   html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) :is(.td,td) .ifacebadge { min-height: 0 !important; height: auto !important; }
   html .nf-wifi-b .nf-sta-w { padding-block: 0 !important; }
   html .nf-wifi-b .nf-sta-w .nf-sta { gap: 2px 8px !important; padding: 6px 0 !important; grid-template-columns: 28px minmax(0,1fr) auto !important; }

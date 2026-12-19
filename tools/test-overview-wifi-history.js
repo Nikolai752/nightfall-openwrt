@@ -53,9 +53,49 @@ async function checkHistory(page, card, mobile) {
 	const plot = signal.getByRole('slider'), bars = traffic.getByRole('slider');
 	const background = await count(); assert.deepEqual(background, [0, 1]); // Top clients already read devhr.
 	await tick(1100); assert.deepEqual(await count(), background);
-	await card.locator('.nf-wifi-detail-trigger').first().click();
+	const opener = card.locator('.nf-wifi-detail-trigger').first(), close = modal.getByRole('button', { name: 'Закрыть', exact: true });
+	const size = page.viewportSize();
+	if (mobile) {
+		// Real mobile.css is loaded in the Nightfall header on these devices, after cascade.css.
+		await page.addStyleTag({ path: require('node:path').join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/mobile.css') });
+		await page.setViewportSize({ width: size.width, height: Math.min(size.height, 650) });
+	}
+	await opener.scrollIntoViewIfNeeded();
+	const backgroundAt = () => page.evaluate(() => [scrollX,scrollY]);
+	await opener.evaluate(el => el.addEventListener('click', () => { window.__wifiScrollBeforeOpen = [scrollX, scrollY]; }, { once: true, capture: true }));
+	if (mobile) await opener.tap(); else await opener.click();
 	await signal.getByText('Сигнал Wi-Fi', { exact: true }).waitFor();
-	await plot.waitFor(); await modal.locator('.nf-dlg-x').press('Escape');
+	await plot.waitFor();
+	if (mobile) {
+		// A desktop WebKit/Chromium runner has no physical notch. Supply nonzero values at
+		// the CSS env() boundary only; exercise the real viewport/layout and hit testing.
+		await modal.evaluate(d => {
+			const bg = d.parentElement;
+			for (const [side,px] of [['top',59],['right',0],['bottom',34],['left',0]]) bg.style.setProperty('--nf-w-safe-'+side, px+'px');
+		});
+		const scroll = modal.locator('.nf-w-detail-scroll');
+		const geometry = () => modal.evaluate(d => {
+			const x = d.querySelector('.nf-dlg-x'), r = x.getBoundingClientRect(), s = d.querySelector('.nf-w-detail-scroll');
+			const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+			return { top:r.top, bottom:d.getBoundingClientRect().bottom, width:r.width, height:r.height,
+				hit:x.contains(hit), overflow:s.scrollHeight-s.clientHeight, at:s.scrollTop };
+		});
+		await page.waitForFunction(() => {
+			const d = document.querySelector('.nf-w-detail'), r = d.getBoundingClientRect(), x = d.querySelector('.nf-dlg-x').getBoundingClientRect();
+			return r.top >= 59 && x.height >= 44 && x.width >= 44 && getComputedStyle(d).transform === 'none';
+		}, null, { timeout: 5000 });
+		const before = await geometry();
+		assert(before.top >= 59 && before.bottom <= page.viewportSize().height - 34 + 1 && before.hit && before.overflow > 30, JSON.stringify(before));
+		await scroll.evaluate(s => { s.scrollTop = s.scrollHeight; });
+		const after = await geometry();
+		assert(after.at > 30 && Math.abs(before.top-after.top) < 1 && after.hit, 'fixed close target after scrolling details: '+JSON.stringify(after));
+		// Tap the measured screen position without Playwright auto-scrolling an offscreen control.
+		const pos = await close.boundingBox(); await page.touchscreen.tap(pos.x+pos.width/2, pos.y+pos.height/2);
+	} else await close.press('Escape');
+	await modal.waitFor({ state: 'detached' });
+	assert(await opener.evaluate(el => document.activeElement === el), 'restore opener focus');
+	assert.deepEqual(await backgroundAt(), await page.evaluate(() => window.__wifiScrollBeforeOpen), 'opening, scrolling and closing must not jump the page');
+	if (mobile) await page.setViewportSize(size);
 	const before = await count(); assert.deepEqual(before, [1, 1]);
 	await child.click(); await plot.waitFor(); await bars.waitFor();
 	assert.equal(await modal.locator('.nf-wchart').count(), 2);
@@ -80,10 +120,12 @@ async function checkHistory(page, card, mobile) {
 	await bars.scrollIntoViewIfNeeded();
 	const r = await bars.boundingBox(), y = Math.round(r.y + r.height / 2);
 	const x = ratio => Math.round(r.x + r.width * ratio);
-	if (mobile) {
+	if (mobile && page.context().browser().browserType().name() === 'chromium') {
 		const cdp = await page.context().newCDPSession(page);
 		const touch = (type, xpos) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xpos == null ? [] : [{ x: xpos, y, id: 0 }] });
 		await touch('touchStart', x(.02)); await touch('touchMove', x(.98)); await touch('touchEnd'); await cdp.detach();
+	} else if (mobile) {
+		await page.touchscreen.tap(x(.02), y); await page.touchscreen.tap(x(.98), y);
 	} else {
 		await page.mouse.move(x(.02), y); await page.mouse.down(); await page.mouse.move(x(.98), y, { steps: 4 }); await page.mouse.up();
 	}
@@ -109,7 +151,7 @@ async function checkHistory(page, card, mobile) {
 		root.removeAttribute('data-nf-gtone'); root.removeAttribute('data-nf-glass'); root.removeAttribute('data-nf-style');
 	});
 	if (mobile && process.env.NF_WIFI_CAPTURE) {
-		await modal.evaluate(el => { el.scrollTop = 0; }); await page.screenshot({ path: process.env.NF_WIFI_CAPTURE });
+		await modal.locator('.nf-w-detail-scroll').evaluate(el => { el.scrollTop = 0; }); await page.screenshot({ path: process.env.NF_WIFI_CAPTURE });
 	}
 	await plot.press('Home');
 	assert.match(await signal.locator('.nf-wreadout').innerText(), /11:30:00 · -74 дБм/);
@@ -143,6 +185,12 @@ async function checkHistory(page, card, mobile) {
 	const after = await count(); await visibility(true); await visibility(false); await tick(600000);
 	assert.deepEqual(await count(), after);
 	assert.equal(await modal.count(), 0); assert.ok(await child.evaluate(e => e === document.activeElement));
+	await opener.click(); await close.waitFor();
+	await close.press('Shift+Tab');
+	assert(await modal.locator('.nf-rn').evaluate(el => el === document.activeElement), 'dialog tab cycle includes the last scrollable action');
+	await page.keyboard.press('Tab'); assert(await close.evaluate(el => el === document.activeElement));
+	if (mobile) await page.touchscreen.tap(2, 2); else await page.mouse.click(2, 2);
+	await modal.waitFor({ state: 'detached' }); assert(await opener.evaluate(el => el === document.activeElement), 'backdrop dismissal');
 	console.log('OK: Interactive Wi-Fi signal and directional traffic, gaps, relay, visibility, cleanup (' + (mobile ? 'touch' : 'keyboard/mouse') + ').');
 }
 

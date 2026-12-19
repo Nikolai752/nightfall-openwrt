@@ -149,7 +149,8 @@ function wifiCard() {
 			rename.textContent = tr('Изменить имя');
 		}) }, loadNames()[mac] ? tr('Изменить имя') : tr('Дать имя'));
 		const dialog = E('div', { class: 'nf-dlg nf-w-detail', role: 'dialog', 'aria-modal': 'true', 'aria-label': label(s) }, [
-			E('div', { class: 'nf-dlg-h' }, [ title, closeBtn ]), stats, charts, rename
+			E('div', { class: 'nf-dlg-h' }, [ title, closeBtn ]),
+			E('div', { class: 'nf-w-detail-scroll' }, [ stats, charts, rename ])
 		]);
 		let stopHistory;
 		function close() {
@@ -165,7 +166,9 @@ function wifiCard() {
 			else if (!ev.shiftKey && ev.target === rename) { ev.preventDefault(); first.focus(); }
 		});
 		bg.addEventListener('click', ev => { if (ev.target === bg) close(); });
-		bg.appendChild(dialog); document.body.appendChild(bg); bg.classList.add('on'); closeBtn.focus();
+		// Keep the same page width when the document scroll lock hides a classic scrollbar.
+		if (window.innerWidth > document.documentElement.clientWidth) bg.classList.add('nf-w-gutter');
+		bg.appendChild(dialog); document.body.appendChild(bg); bg.classList.add('on'); closeBtn.focus({ preventScroll: true });
 		stopHistory = watchWifiHistory(charts, (s.upstream || mac).toLowerCase(), belongs,
 			s.proxy ? (relay ? label(relay) : s.upstream) : null);
 	}

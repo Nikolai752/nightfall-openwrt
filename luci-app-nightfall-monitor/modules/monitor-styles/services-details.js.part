@@ -38,7 +38,21 @@ html[data-nf-motion="off"] .nfm .nfm-disclosure-chevron::before { transition: no
 .nfm-mini { font: inherit; font-size: 12px; padding: 5px 11px; border-radius: 6px; cursor: pointer; color: var(--nfm-text); background: var(--nfm-card); border: 1px solid var(--nfm-border); }
 .nfm-mini:hover:not([disabled]) { background: var(--nfm-card2); } .nfm-mini[disabled] { opacity: .4; cursor: not-allowed; }
 .nfm-wd { min-width: min(520px, 86vw); }
-.nfm-wd svg { width: 100%; height: 150px; display: block; }
-.nfm-wd .ax { fill: var(--nfm-dim); font-size: 8px; }
+.nfm-wd-chart { --axis: 36px; margin: 8px 0 12px; }
+.nfm-wd-legend { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+.nfm-wd-plot { display: grid; grid-template-columns: var(--axis) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 124px; }
+.nfm-wd-axis, .nfm-wd-canvas { position: relative; min-width: 0; min-height: 0; }
+.nfm-wd-axis span { position: absolute; right: 7px; transform: translateY(-50%); }
+.nfm-wd-axis, .nfm-wd-times { color: var(--nfm-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.nfm-wd-canvas { color: var(--nfm-accent, #0a84ff); cursor: crosshair; }
+.nfm-wd-canvas:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.nfm-wd-canvas svg { width: 100%; height: 100%; display: block; }
+.nfm-wd-canvas path { fill: none; vector-effect: non-scaling-stroke; }
+.nfm-wd-rule { stroke: var(--nfm-dim); opacity: .35; stroke-dasharray: 3 4; }
+.nfm-wd-trace, .nfm-wd-points { stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+.nfm-wd-points { stroke-width: 3; }
+.nfm-wd-marker { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: currentColor; transform: translate(-50%, -50%); }
+.nfm-wd-times { display: flex; justify-content: space-between; margin-inline-start: var(--axis); }
+.nfm-wd-read { margin: 4px 0; font-variant-numeric: tabular-nums; }
 .nfm-flash { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .nfm-warn { color: #e5484d; font-weight: 600; }

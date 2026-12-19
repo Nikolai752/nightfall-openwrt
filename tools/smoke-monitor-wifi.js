@@ -5,8 +5,43 @@ const path = require('path');
 const mac = n => '02:00:00:00:00:' + n;
 function wifiHistoryFixture(args, now) {
 	if (args[0] !== 'wifi' || !args[1] || !args[1].startsWith('02:00:00:00:00:')) return null;
-	return { now, events: [], rows: args[1] === mac('30') ?
-		[ [ now - 60, args[1], -67 ], [ now, args[1], -64 ] ] : [] };
+	if (args[1] === mac('10')) {
+		const base = Math.floor((now - 8000) / 300) * 300 + 60;
+		const samples = [[base,-30,'a'], [base+300,-28,'a'], [base+900,-42,'a'],
+			[now-480,-30,'a'], [now-420,-28,'a'], [now-360,-34,'b'], [now-300,-33,'b'],
+			[now-60,-34,'b'], [now-20,null,'b'], [now,0,'b']];
+		return { now, info: { step: '15' }, events: [[now-320,args[1],'join','b']],
+			rows: samples.reverse().map(([ts,v,radio]) => [ts,args[1],v,radio]) };
+	}
+	return { now, events: [], rows: args[1] === mac('30') ? [[now - 60, args[1], -103, 'b']] : [] };
+}
+async function checkSignalChart(p, vn, out) {
+	const plot = p.locator('#mock-modal .nfm-wd-chart'), slider = plot.getByRole('slider');
+	await slider.waitFor(); assert.equal(await slider.getAttribute('aria-valuemax'),'8');
+	const metrics = await plot.evaluate(el => {
+		const trace=el.querySelector('.nfm-wd-trace'), pts=el.querySelector('.nfm-wd-points');
+		return { cmds:trace.getAttribute('d').match(/[ML]/g).join(''), pts:(pts.getAttribute('d').match(/M/g)||[]).length,
+			ys: Array.from(trace.getAttribute('d').matchAll(/[ML][\d.]+ ([\d.]+)/g),m=>Number(m[1])),
+			labels:Array.from(el.querySelectorAll('.nfm-wd-axis span'),s=>Number(s.textContent)),
+			overHeight:el.querySelector('.nfm-wd-canvas').clientHeight-el.querySelector('.nfm-wd-plot').clientHeight, overflow:el.scrollWidth-el.clientWidth, marker:parseFloat(el.querySelector('.nfm-wd-marker').style.left) };
+	});
+	assert.equal(metrics.cmds,'MLMMLMMM','coarse adjacent points connect, missing buckets, roams, joins and missing raw samples break');
+	assert.equal(metrics.pts,8,'even isolated points are drawn');
+	assert(metrics.labels[0]>-28 && metrics.labels.at(-1)<-42,'scale includes both extremes with space');
+	assert(Math.abs(metrics.ys[0]-metrics.ys[1])>=2,'-28 must not be clipped to -30');
+	assert(metrics.marker<98 && metrics.marker>90,'stale final sample is not drawn at now');
+	assert(metrics.overHeight<=1 && metrics.overflow<=1 && (await plot.locator('.nfm-wd-times span').last().innerText())!=='сейчас');
+	assert((await slider.getAttribute('aria-valuetext')).includes('Последний замер'));
+	await slider.focus(); await slider.press('Home');
+	assert((await slider.getAttribute('aria-valuetext')).includes('Среднее за 5 минут'));
+	await slider.press('ArrowRight'); assert((await slider.getAttribute('aria-valuetext')).includes('-28 дБм'));
+	await slider.press('End'); assert((await slider.getAttribute('aria-valuetext')).includes('-34 дБм'));
+	const b=await slider.boundingBox();
+	if(vn==='desktop') await p.mouse.click(b.x+5,b.y+b.height/2);
+	else { await slider.scrollIntoViewIfNeeded(); const a=await slider.boundingBox(); await p.touchscreen.tap(a.x+5,a.y+a.height/2); }
+	assert.equal(await slider.getAttribute('aria-valuenow'),'1','tap selects actual earlier point');
+	await slider.press('End');
+	if(vn==='mobile' && process.env.NF_WIFI_ONLY) await plot.screenshot({path:path.join(out,'monitor-device-wifi-signal.png')});
 }
 async function checkWifiClients(p, vn, vp, out) {
 	const list = p.locator('.nfm-wifi-list'), table = p.locator('.nfm-clients-table');
@@ -55,7 +90,7 @@ async function checkWifiClients(p, vn, vp, out) {
 			const row = table.getByRole('button', { name: /Телефон/ });
 			assert((await row.innerText()).includes('2 мин'));
 			assert.strictEqual(await p.locator('[data-nfm-wifi] .nfm-shortcuts button:visible').count(), 1);
-			await row.focus(); await row.press('Enter');
+			await row.focus(); await row.press('Enter'); await checkSignalChart(p, vn, out);
 			assert((await p.locator('#mock-modal .nfm-wifi-facts').innerText()).includes(mac('10')));
 			await p.getByRole('button', { name: 'Закрыть', exact: true }).click();
 			await p.setViewportSize({ width: 768, height: 1024 });
@@ -82,12 +117,15 @@ async function checkWifiClients(p, vn, vp, out) {
 			assert(await direct.evaluate(el => el === document.activeElement), 'refresh moved keyboard focus');
 			await direct.press('Enter');
 			const modal = p.locator('#mock-modal');
-			await modal.getByText('История сигнала копится', { exact: false }).waitFor();
+			await checkSignalChart(p, vn, out);
 			const facts = await modal.locator('.nfm-wifi-facts').innerText();
 			assert(facts.includes(mac('10')) && facts.includes('В сети: 2 мин') && facts.includes('↓390 / ↑6'), facts);
 			await modal.getByRole('button', { name: 'Закрыть' }).click();
+			await button('50').click(); await modal.getByText('История сигнала копится', { exact: false }).waitFor();
+			await modal.getByRole('button', { name: 'Закрыть' }).click();
 			await viaIp.click();
-			await modal.locator('svg path').waitFor();
+			assert.equal(await modal.getByRole('slider').getAttribute('aria-valuemax'),'1');
+			assert((await modal.getByRole('slider').getAttribute('aria-valuetext')).includes('-103 дБм'));
 			assert((await modal.innerText()).includes('Сигнал ретранслятора: ' + mac('30')), 'proxy graph must identify the upstream station');
 			await modal.getByRole('button', { name: 'Закрыть' }).click();
 			await p.locator('.nfm-quick-trigger').click();

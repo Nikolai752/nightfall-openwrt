@@ -281,6 +281,77 @@ return baseclass.extend({
 			return down || up ? _('Линк %s Мбит/с').format([ down && '↓' + down, up && '↑' + up ].filter(Boolean).join(' / ')) : '';
 		}
 
+		// nightfall-history wifi keeps raw readings for one hour, then one average per
+		// occupied 5-minute bucket. A real time gap is not a zero-valued reading.
+		function wifiSignalPlot(rows, now, step, events) {
+			const first = rows[0], last = rows[rows.length - 1], start = first[0];
+			const end = Math.max(Number.isFinite(now) ? now : last[0], last[0]), cutoff = end - 3600;
+			const values = rows.map(r => r[2]), min = Math.min(...values), max = Math.max(...values);
+			const tick = [5, 10, 20, 40].find(n => 4 * n >= max - min + 4);
+			// Four equal intervals; leave headroom on both sides, even for flat traces.
+			const high = Math.min(0, Math.ceil((max + 2) / tick) * tick);
+			const low = Math.min(high - 4 * tick, Math.floor((min - 2) / tick) * tick);
+			const ticks = Array.from({ length: 1 + (high - low) / tick }, (_, i) => high - i * tick);
+			const X = ts => end === start ? 50 : 2 + 96 * (ts - start) / (end - start);
+			const Y = v => 4 + 92 * (high - v) / (high - low);
+			const axis = E('div', { class: 'nfm-wd-axis', 'aria-hidden': 'true' }, ticks.map(v =>
+				E('span', { style: 'top:' + Y(v) + '%' }, String(v))));
+			const shapes = ticks.map(v => SVG('path', { class: 'nfm-wd-rule', d: 'M0 ' + Y(v) + 'H100' }));
+			const cuts = events.filter(e => Array.isArray(e) && (e[2] === 'join' || e[2] === 'leave'))
+				.map(e => +e[0]).filter(Number.isFinite).sort((a, b) => a - b);
+			const rawGap = (Number.isFinite(step) && step > 0 ? 4 * step : 60) * 1.5;
+			let line = '', dots = '', prev, nextCut = 0;
+			for (const r of rows) {
+				const [ts, , v, radio] = r, xy = X(ts).toFixed(3) + ' ' + Y(v).toFixed(3);
+				while (prev && nextCut < cuts.length && cuts[nextCut] <= prev[0]) nextCut++;
+				const sameRun = prev && prev[3] === radio && !(cuts[nextCut] <= ts);
+				const coarse = ts < cutoff;
+				// Join only adjacent occupied buckets or consecutive raw samples.
+				// Don't infer continuity across a missing bucket, roam, or reconnect.
+				const joined = sameRun && (coarse ? Math.floor(ts / 300) - Math.floor(prev[0] / 300) <= 1 :
+					prev[0] >= cutoff && ts - prev[0] <= rawGap);
+				line += (joined ? 'L' : 'M') + xy;
+				dots += 'M' + xy + 'h0.001';
+				prev = r;
+			}
+			shapes.push(SVG('path', { class: 'nfm-wd-trace', d: line }), SVG('path', { class: 'nfm-wd-points', d: dots }));
+			const svg = SVG('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, shapes);
+			const marker = E('i', { class: 'nfm-wd-marker', 'aria-hidden': 'true' });
+			const canvas = E('div', { class: 'nfm-wd-canvas', tabindex: '0', role: 'slider',
+				'aria-label': _('Сигнал') + ', ' + _('дБм'), 'aria-valuemin': '1', 'aria-valuemax': String(rows.length) }, [svg, marker]);
+			const timeFmt = new Intl.DateTimeFormat(NF_LOC, { hour: '2-digit', minute: '2-digit' });
+			const dateFmt = new Intl.DateTimeFormat(NF_LOC, { day: 'numeric', month: 'short' });
+			const multiDay = new Date(start * 1000).toDateString() !== new Date(end * 1000).toDateString();
+			const tm = ts => (multiDay ? dateFmt.format(ts * 1000) + ' ' : '') + timeFmt.format(ts * 1000);
+			const read = E('div', { class: 'nfm-note-s nfm-wd-read' });
+			let selected;
+			function select(i) {
+				selected = i;
+				const [ts, , v] = rows[i], when = ts < cutoff ? _('Среднее за 5 минут') : i === rows.length - 1 ? _('Последний замер') : _('Сигнал');
+				read.textContent = when + ': ' + tm(ts) + ' · ' + v + _(' дБм');
+				marker.style.left = X(ts) + '%'; marker.style.top = Y(v) + '%';
+				canvas.setAttribute('aria-valuenow', String(i + 1)); canvas.setAttribute('aria-valuetext', read.textContent);
+			}
+			canvas.addEventListener('click', ev => {
+				const b = canvas.getBoundingClientRect(); if (!b.width) return;
+				const ts = start + ((ev.clientX - b.left) / b.width * 100 - 2) / 96 * (end - start);
+				select(rows.reduce((best, r, i) => Math.abs(r[0] - ts) < Math.abs(rows[best][0] - ts) ? i : best, 0));
+			});
+			canvas.addEventListener('keydown', ev => {
+				const keys = { Home: 0, End: rows.length - 1, ArrowLeft: selected - 1, ArrowRight: selected + 1 };
+				if (Object.prototype.hasOwnProperty.call(keys, ev.key)) { ev.preventDefault(); select(Math.max(0, Math.min(rows.length - 1, keys[ev.key]))); }
+			});
+			select(rows.length - 1);
+			return E('div', { class: 'nfm-wd-chart' }, [
+				E('div', { class: 'nfm-wd-legend' }, [ _('Сигнал') + ', ' + _('дБм'),
+					end > start ? E('span', { class: 'nfm-note-s' }, _('Период') + ': ' + fmtDur(end - start)) : '' ]),
+				E('div', { class: 'nfm-wd-plot' }, [axis, canvas]),
+				E('div', { class: 'nfm-wd-times', 'aria-hidden': 'true' }, [ E('span', {}, tm(start)), E('span', {}, tm(end)) ]),
+				read,
+				E('div', { class: 'nfm-note-s' }, first[0] < cutoff ? _('Точки старше часа — средние за 5 минут. Пробелы — нет замеров.') : _('Пробелы — нет замеров.'))
+			]);
+		}
+
 		function wifiDialog(mac, label, c, via) {
 			const body = E('div', {}, E('div', { class: 'nfm-empty' }, _('Загружаю историю сигнала…')));
 			const facts = [ mac && 'MAC: ' + mac.toUpperCase(), c.ip && 'IP: ' + c.ip, !c.proxy && networkLabel(c),
@@ -291,32 +362,23 @@ return baseclass.extend({
 			]), E('div', { class: 'button-row' }, [ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ]) ]);
 			callHistory([ 'wifi', (c.upstream || mac).toLowerCase() ]).then(r => {
 				if (!r) { body.replaceChildren(E('div', { class: 'nfm-hint' }, MISSING)); return; }
-				const rows = (r.rows || []).filter(x => +x[0] > 0).sort((a, b) => a[0] - b[0]);
-				if (rows.length < 2) {
+				const rows = (Array.isArray(r.rows) ? r.rows : []).filter(x => Array.isArray(x) &&
+					Number.isFinite(x[0]) && x[0] > 0 && !(Number.isFinite(r.now) && x[0] > r.now) && Number.isFinite(x[2]) && x[2] < 0 && x[2] >= -127)
+					.sort((a, b) => a[0] - b[0]);
+				if (!rows.length) {
 					body.replaceChildren(E('div', { class: 'nfm-hint' }, _('История сигнала копится раз в минуту с момента запуска сборщика (она хранится только в памяти). Загляните сюда через несколько минут.') +
 						((r.info && r.info.wifi_hist === '0') ? _(' Сейчас запись истории Wi-Fi выключена в настройках (WIFI_HIST=0).') : '')));
 					return;
 				}
-				const t0 = rows[0][0], t1 = Math.max(r.now, rows[rows.length - 1][0]), W = 300, H = 120, lo = -95, hi = -30;
-				const X = ts => (ts - t0) / Math.max(1, t1 - t0) * W, Y = v => H - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo) * H;
-				const grid = [ -40, -50, -60, -70, -80, -90 ].map(v => SVG('line', { x1: 0, x2: W, y1: Y(v), y2: Y(v), stroke: 'currentColor', 'stroke-opacity': .15, 'stroke-dasharray': '3 4', 'vector-effect': 'non-scaling-stroke' }));
-				let d = '', prev = 0;
-				for (const x of rows) { d += (prev && x[0] - prev <= 150 ? 'L' : 'M') + X(x[0]).toFixed(1) + ' ' + Y(+x[2]).toFixed(1); prev = x[0]; }
-				const vals = rows.map(x => +x[2]), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
-				const svg = SVG('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }, grid.concat([
-					SVG('path', { d, fill: 'none', stroke: 'var(--nfm-accent, #0a84ff)', 'stroke-width': 1.8, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }) ]));
-				const tm = ts => new Date(ts * 1000).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit' });
-				const evs = (r.events || []).slice().reverse().slice(0, 12);
+				const vals = rows.map(x => x[2]), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+				const events = Array.isArray(r.events) ? r.events : [], evs = events.slice(-12).reverse();
 				const weak = vals.filter(v => v <= -75).length / vals.length * 100;
 				body.replaceChildren(
-					E('div', { class: 'nfm-note-s', style: 'margin-bottom:6px' }, _('Период') + ': ' + tm(t0) + ' — ' + tm(t1) + ' (' + fmtDur(t1 - t0) + ')'),
-					svg,
-					E('div', { class: 'nfm-note-s', style: 'display:flex;justify-content:space-between;margin:2px 0 4px' }, [ E('span', {}, tm(t0)), E('span', {}, _('сейчас')) ]),
-					E('div', { class: 'nfm-note-s', style: 'margin-bottom:10px' }, _('Линии сетки: −40, −50 … −90 дБм сверху вниз. Выше −65 — хороший сигнал, ниже −75 — слабый.')),
-					E('div', { class: 'nfm-tiles t4' }, [ [ _('сейчас'), vals[vals.length - 1] + _(' дБм') ], [ _('в среднем'), nf0.format(avg) + _(' дБм') ], [ _('лучший'), Math.max(...vals) + _(' дБм') ], [ _('худший'), Math.min(...vals) + _(' дБм') ] ]
+					wifiSignalPlot(rows, r.now, Number(r.info && r.info.step), events),
+					E('div', { class: 'nfm-tiles t4' }, [ [ _('Последняя точка'), vals[vals.length - 1] + _(' дБм') ], [ _('в среднем'), nf0.format(avg) + _(' дБм') ], [ _('лучший'), Math.max(...vals) + _(' дБм') ], [ _('худший'), Math.min(...vals) + _(' дБм') ] ]
 						.map(([ l, v ]) => E('div', { class: 'nfm-tile' }, [ l, E('b', {}, v) ]))),
 					E('div', { class: 'nfm-note-s', style: 'margin:10px 0' }, weak >= 20
-						? _('Слабый сигнал (−75 дБм и ниже) около %s%% времени: поднесите устройство ближе к роутеру или подумайте о повторителе.').format(nf0.format(weak))
+						? _('Слабый сигнал (−75 дБм и ниже) у %s%% точек графика.').format(nf0.format(weak))
 						: _('Сигнал в основном уверенный.')),
 					E('h4', { style: 'margin:10px 0 4px;font-size:12px;color:var(--nfm-dim)' }, _('Подключения и отключения')),
 					E('div', { class: 'nfm-evlist', style: 'max-height:150px' }, evs.length ? evs.map(e => E('div', { class: 'nfm-ev-i ' + (e[2] === 'join' ? 'ok' : 'warn') }, [ E('i'), E('time', {}, fmtTs(e[0])), E('span', {}, e[2] === 'join' ? _('Подключилось') : _('Отключилось')) ]))
