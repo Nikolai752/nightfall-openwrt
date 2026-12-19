@@ -41,10 +41,21 @@ return baseclass.extend({
 			act('danger', '<path d="M12 3v9"/><path d="M7 7a7.5 7.5 0 1 0 10 0"/>', _('Перезагрузить роутер'), () => confirmRun(
 				_('Перезагрузить роутер?'), _('Роутер будет недоступен около минуты.'), () => callReboot(), _('Роутер перезагружается… страница обновится сама.'), true))
 		];
-		const actions = E('div', { class: 'nfm-actions', style: 'margin-top:12px' }, [ actBtns[0], actBtns[1],
-			E('details', { class: 'nfm-more' }, [ E('summary', { class: 'nfm-act', title: _('Ещё: разбудить устройство, скопировать диагностику, перезагрузить роутер') }, '⋯'),
-				E('div', { class: 'nfm-more-list' }, actBtns.slice(2)) ]) ]);
-		document.addEventListener('click', ev => { const d = actions.querySelector('details'); if (d && d.open && !d.contains(ev.target)) d.open = false; });
+		const extra = E('div', { class: 'nfm-more-list', hidden: true }, actBtns.slice(2));
+		const more = E('button', { type: 'button', class: 'nfm-act nfm-more', 'aria-expanded': 'false',
+			'aria-label': _('Ещё: разбудить устройство, скопировать диагностику, перезагрузить роутер') }, '⋯');
+		const actions = E('div', { class: 'nfm-actions', style: 'margin-top:12px' }, [ actBtns[0], actBtns[1], more, extra ]);
+		function expand(open) {
+			extra.hidden = !open;
+			more.setAttribute('aria-expanded', String(open));
+		}
+		more.addEventListener('click', () => expand(extra.hidden));
+		actions.addEventListener('keydown', ev => {
+			if (ev.key === 'Escape' && !extra.hidden) {
+				expand(false);
+				more.focus();
+			}
+		});
 
 		/* ---- строка-вывод «Обзора»: одно слово вместо россыпи предупреждений ---- */
 		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish', hidden: '' }, _('Подробности ▾'));
