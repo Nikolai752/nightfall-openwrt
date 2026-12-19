@@ -97,6 +97,7 @@ sh tools/test-vpn-accounting.sh || err "проверка VPN accounting"
 sh tools/test-diag-gateway.sh || err "проверка диагностики шлюза"
 
 echo "== Application catalog ==\n"
+sh tools/test-app-rules.sh || err "проверка пользовательских правил приложений"
 sh tools/test-app-catalog.sh || err "проверка каталога приложений"
 if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"

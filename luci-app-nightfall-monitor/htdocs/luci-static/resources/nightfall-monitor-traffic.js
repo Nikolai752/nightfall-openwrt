@@ -41,7 +41,7 @@ const APP_TRAFFIC_CATEGORIES = {
 	'YouTube': 'Видео и развлечения', 'Netflix': 'Видео и развлечения', 'Twitch': 'Видео и развлечения',
 	'Spotify': 'Видео и развлечения', 'RuTube': 'Видео и развлечения', 'VK Видео': 'Видео и развлечения',
 	'IVI': 'Видео и развлечения', 'Okko': 'Видео и развлечения', 'KION': 'Видео и развлечения',
-	'PREMIER': 'Видео и развлечения', 'Start': 'Видео и развлечения', 'Wink': 'Видео и развлечения', 'Смотрим': 'Видео и развлечения', 'TVIP': 'Видео и развлечения',
+	'PREMIER': 'Видео и развлечения', 'Start': 'Видео и развлечения', 'Wink': 'Видео и развлечения', 'Смотрим': 'Видео и развлечения', 'TVIP · Телевидение': 'Видео и развлечения', 'TVIP': 'Видео и развлечения',
 	'Zoom': 'Мессенджеры и звонки', 'Telegram': 'Мессенджеры и звонки', 'WhatsApp': 'Мессенджеры и звонки',
 	'Discord': 'Мессенджеры и звонки', 'MAX': 'Мессенджеры и звонки', 'Skype': 'Мессенджеры и звонки',
 	'ВКонтакте': 'Социальные сети', 'Одноклассники': 'Социальные сети', 'Дзен': 'Социальные сети', 'Reddit': 'Социальные сети',
@@ -93,18 +93,18 @@ function appTrafficCategory(name) {
 		if (/^(?:windows\.com|windows\.net|live\.net|msn\.com)$/i.test(domain)) return 'Системные службы';
 		return 'Не определено';
 	}
-	return APP_TRAFFIC_CATEGORIES[name] || 'Другие приложения';
+	return (Object.prototype.hasOwnProperty.call(APP_TRAFFIC_CATEGORIES, name) && APP_TRAFFIC_CATEGORIES[name]) || 'Другие приложения';
 }
 
 function appTrafficDisplayName(name) {
 	const m = /^Прочее(?: · (.+))?$/.exec(name || '');
-	if (!m) return name || _('Неизвестное приложение');
+	if (!m) return name ? _(name) : _('Неизвестное приложение');
 	const domain = m[1] || '';
 	return ({ 'Нет DNS-имени': _('IP без DNS-имени'), 'Общий IP (CDN)': _('Общий IP / CDN'), 'Несколько доменов': _('Несколько доменов') })[domain] || domain || _('IP без DNS-имени');
 }
 
 function sumMonitorAppTraffic(data, days, ip) {
-	const apps = {}, categories = {}, routes = { VPN: 0, Direct: 0, Unknown: 0 }, devices = {};
+	const apps = Object.create(null), categories = Object.create(null), routes = { VPN: 0, Direct: 0, Unknown: 0 }, devices = {};
 	const selectedIps = new Set();
 	if (ip && typeof ip.forEach === 'function') ip.forEach(x => selectedIps.add(normalizeMonitorIp(x)));
 	else if (ip) selectedIps.add(normalizeMonitorIp(ip));
@@ -118,7 +118,7 @@ function sumMonitorAppTraffic(data, days, ip) {
 		if (selectedIps.size && !selectedIps.has(normalizeMonitorIp(addr))) return;
 		const a = apps[name] || (apps[name] = { name, category: appTrafficCategory(name), down: 0, up: 0, total: 0, routes: {} });
 		a.down += d; a.up += u; a.total += total; a.routes[route] = (a.routes[route] || 0) + total;
-		const c = categories[a.category] || (categories[a.category] = { name: a.category, total: 0, apps: {} });
+		const c = categories[a.category] || (categories[a.category] = { name: a.category, total: 0, apps: Object.create(null) });
 		c.total += total; c.apps[name] = a;
 		routes[route] += total;
 		devices[addr] = (devices[addr] || 0) + total;
@@ -294,9 +294,10 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const neighbourByIp = new Map();
 	for (const row of neighbours || []) {
 		const ip = normalizeMonitorIp(row && row[0]), mac = String(row && row[1] || '').toUpperCase();
+		if (/^(FAILED|INCOMPLETE)$/i.test(row && row[2])) continue;
 		if (ip && mac) neighbourByIp.set(ip, { mac, state: String(row[2] || '').toUpperCase() });
 	}
-	const byUpstream = {}, infrastructureNames = {}, bridgeMacs = new Set();
+	const byUpstream = {}, management = {}, infrastructureNames = {}, bridgeMacs = new Set();
 	const hintName = mac => {
 		const h = hints[mac] || hints[String(mac || '').toLowerCase()] || {};
 		const name = String(h.name || '').trim();
@@ -305,19 +306,21 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 	const endpointName = mac => dhcpNameByMac[mac] || hintName(mac);
 	for (const ip of Object.keys(identities)) {
 		const upstream = neighbourByIp.get(ip), endpoint = identities[ip];
-		if (!upstream || !directMacs.has(upstream.mac) || upstream.mac === endpoint) continue;
+		if (!upstream || !directMacs.has(upstream.mac) || upstream.mac === endpoint || directMacs.has(endpoint)) continue;
 		bridgeMacs.add(upstream.mac);
 		const name = dhcp.ipName[ip] || endpointName(endpoint);
 		if (monitorIsInfrastructureName(name)) {
+			management[upstream.mac] = { ip, managementMac: endpoint };
 			infrastructureNames[upstream.mac] = name.replace(/\.lan$/i, '');
 			continue;
 		}
 		const rows = byUpstream[upstream.mac] || (byUpstream[upstream.mac] = {});
+		if (rows[endpoint] && rows[endpoint].ip.indexOf(':') < 0) continue;
 		rows[endpoint] = { mac: endpoint, ip, upstream: upstream.mac, state: upstream.state };
 	}
 	const enriched = direct.map(row => {
 		const mac = String(row.mac || '').toUpperCase(), bridge = bridgeMacs.has(mac);
-		return Object.assign({}, row, {
+		return Object.assign({}, row, management[mac], {
 			proxyStation: bridge,
 			displayName: infrastructureNames[mac] || (bridge ? '' : endpointName(mac))
 		});

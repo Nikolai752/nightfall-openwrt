@@ -6,10 +6,13 @@ cmd_guest() {  # cmd_guest [ПРИПИСКА]
 }📶 Гостевая сеть по таймеру: подходящих сетей не найдено.
 Создайте отдельную сеть Wi-Fi (например, guest) в «Сеть → Беспроводная сеть», и здесь появятся кнопки включения." "$KB_BACK"; return
 	fi
+	# Keep timed networks accessible even when there are more than five candidates.
+	total=$(printf '%s\n' "$l" | awk -F"|" '$1!="" {n++} END {print n+0}')
+	l=$(printf '%s\n' "$l" | awk -F"|" '$4!="" {print; next} {rest[++n]=$0} END {for(i=1;i<=n;i++)print rest[i]}')
 	txt=""; rows=""; n=0
 	while IFS='|' read -r id ssid en until; do
 		[ -n "$id" ] || continue
-		n=$((n + 1)); [ "$n" -le 5 ] || break
+		[ "$n" -lt 5 ] || break; n=$((n + 1))
 		if [ "$en" = 1 ]; then
 			if [ -n "$until" ]; then st="включена до $(date -d "@$until" +%H:%M 2>/dev/null)"; else st="включена, без таймера"; fi
 			rows="$rows[{\"text\":\"⏹ Выключить $ssid\",\"callback_data\":\"gs:off:$id\"}],"
@@ -23,11 +26,13 @@ cmd_guest() {  # cmd_guest [ПРИПИСКА]
 	done <<EOF
 $l
 EOF
+	[ "$total" -le "$n" ] || n="$n / $total"
 	reply "${1:+$1
 
-}📶 Гостевой Wi-Fi
+}📶 Гостевой Wi-Fi · $n
+
 $txt
-Включённая сеть выключится сама по таймеру." "{\"inline_keyboard\":[${rows}[{\"text\":\"⬅️ Меню\",\"callback_data\":\"menu\"}]]}"
+⏱ Выберите срок работы гостевой сети." "{\"inline_keyboard\":[${rows}[{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 cb_guest() {  # cb_guest on|off ID [МИНУТЫ]
 	case "$1" in
@@ -44,17 +49,20 @@ cb_guest() {  # cb_guest on|off ID [МИНУТЫ]
 
 # ---- перезапуск служб (с подтверждением, одноразовым и на минуту) ----
 svc_name() { case "$1" in wifi) echo "Wi-Fi" ;; dns) echo "DHCP и DNS" ;; fw) echo "брандмауэр" ;; net) echo "сеть" ;; esac; }
-cmd_services() { reply "🔁 Перезапуск служб. Что перезапустить?" "$KB_SVC"; }
+cmd_services() { reply "🛠 Службы роутера
+
+Выберите службу для перезапуска. Бот попросит подтверждение." "$KB_SVC"; }
 cb_restart_ask() {  # cb_restart_ask wifi|dns|fw|net
 	nm=$(svc_name "$1"); [ -n "$nm" ] || { cmd_services; return; }
-	echo "$1 $(date +%s)" > "$DIR/restart.ask"
+	rm -f "$DIR/restart.ask"
 	extra=""; case "$1" in net) extra=" Связь с роутером пропадёт примерно на 30 секунд." ;; wifi) extra=" Wi-Fi устройства отключатся на несколько секунд." ;; esac
-	reply "🔁 Перезапустить: $nm?$extra Подтвердите в течение минуты." "{\"inline_keyboard\":[[{\"text\":\"✅ Да, перезапустить\",\"callback_data\":\"rs:y:$1\"},{\"text\":\"Отмена\",\"callback_data\":\"svc\"}]]}"
+	reply "🔁 Перезапустить: $nm?$extra
+
+⏳ Подтвердите в течение минуты." "{\"inline_keyboard\":[[{\"text\":\"✅ Да, перезапустить\",\"callback_data\":\"rs:y:$1:$id\"},{\"text\":\"↩️ Отмена\",\"callback_data\":\"rs:no:$id\"}]]}"
+	remember_ask "$1" restart
 }
 cb_restart_do() {  # cb_restart_do wifi|dns|fw|net
-	set -- "$1" $(cat "$DIR/restart.ask" 2>/dev/null); rm -f "$DIR/restart.ask"   # подтверждение одноразовое
-	case "$3" in ''|*[!0-9]*) reply "⌛ Подтверждение устарело. Запросите перезапуск заново." "$KB_SVC"; return ;; esac
-	[ "$2" = "$1" ] && [ $(( $(date +%s) - $3 )) -le 60 ] || { reply "⌛ Подтверждение устарело. Запросите перезапуск заново." "$KB_SVC"; return; }
+	consume_ask restart "$2" "$1" || { reply "⌛ Подтверждение устарело. Запросите перезапуск заново." "$KB_SVC"; return; }
 	case "$1" in
 		wifi) c="$WIFI reload" ;;
 		dns) c="$INITD/dnsmasq restart" ;;
@@ -68,10 +76,16 @@ cb_restart_do() {  # cb_restart_do wifi|dns|fw|net
 
 # ---- очистка чата ----
 cmd_clear() {
-	old="$(cat "$MSGS" 2>/dev/null) $MID $UMID"; : > "$MSGS"
-	MID=""; reply "🧹 Чат очищен. Меню $HOST:"
-	purge $old
+	MANUAL_CLEAR=1
+	old="$(cat "$MSGS" "$DIR/bot.panel" 2>/dev/null) $MID $UMID"
+	MID=""; reply "🧹 Чат очищен
+
+🏠 $HOST · Главное меню" "$KB_MAIN"
+	clean_old_panels $old
 }
 
-cmd_menu() { reply "Меню $HOST. Выберите действие:"; }
+cmd_menu() { reply "🏠 $HOST · Главное меню
+📅 $(day_title)
+$(overview_total)
 
+📊 Статистика и управление роутером" "$KB_MAIN"; }

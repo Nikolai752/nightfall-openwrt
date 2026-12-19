@@ -157,6 +157,10 @@ With application accounting enabled in full mode, Nightfall automatically checks
 
 ### Traffic by application
 
+**Custom rules.** In Unrecognized, select ＋ Rule next to a domain. Choose an application or enter a name and icon. Use My rules to add addresses, disable or delete a rule. [Examples and limitations](docs/traffic-accounting.en.md).
+
+Select the repeater name in Wi-Fi now to view clients inferred from DHCP and neighbor data. Select the avatar to open charts. The repeater signal is not assigned to its clients. Canceling a Telegram restart invalidates the previous confirmation.
+
 The "Traffic by application" card on the Overview page shows how much YouTube, Telegram, Netflix and other services downloaded (today, 7 and 30 days, in total or per device). Under "Other" you see the heaviest unrecognised domains.
 
 It is switched on with the button in the card: the theme enables the dnsmasq DNS log (`/tmp/nightfall-dns.log`, in RAM, up to 1 MB) and conntrack counters, and the router matches connection addresses to names from DNS queries. Switching it off restores the previous dnsmasq settings. Built-in rules live in `/usr/share/nightfall/apps.list`; add your own to `/etc/nightfall-apps.list` as `Name|domains separated by spaces|IP prefixes` (checked first).

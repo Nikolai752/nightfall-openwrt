@@ -7,6 +7,8 @@
 #   nightfall-history alerts               — активные предупреждения и последняя точка
 #   nightfall-history apps                 — трафик по приложениям: сегодня и за прошлые сутки
 DIR=${NF_DIR:-/tmp/nightfall}
+NF_RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
+export NF_RULES_USER
 
 info_json() {
 	printf '{'
@@ -40,7 +42,22 @@ router_ips() {   # адреса самого роутера через проб�
 
 router_nets() { sed -n 's/^router_nets=//p' "$DIR/info" 2>/dev/null | head -n 1; }
 # общие функции awk: mine(ip) — адрес принадлежит самому роутеру (его адреса, в том числе прежние внешние, или внешняя подсеть)
-AWKR='function n_(ip,   a) { split(ip, a, "."); return ((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4] }
+AWKR='function service_name(a, d) {
+	if (index(a,"Прочее · ") != 1) return a
+	d=substr(a,length("Прочее · ")+1)
+	if (d in alias) return alias[d]
+	return d=="tvip-media.net" ? "TVIP · Телевидение" : a
+}
+function user_apps(    f,line,a,k,i,domains) {
+	f=ENVIRON["NF_RULES_USER"]
+	while ((getline line < f)>0) {
+		if(line~/^#/ || split(line,a,"|")!=7 || a[5]!="nf-ui" || a[7]!="1" || a[1]~/[[:cntrl:]"\\<>]/) continue
+		k=split(a[2],domains," ")
+		for(i=1;i<=k;i++) if(domains[i]~/^[a-z0-9.-]+$/) alias[domains[i]]=a[1]
+	}
+	close(f)
+}
+function n_(ip,   a) { split(ip, a, "."); return ((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4] }
 function mine(ip,   i, x) {
 	if (index(rips, " " ip " ")) return 1
 	if (ip !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) return 0
@@ -108,6 +125,14 @@ pairs_json() {  # pairs_json FILE NCOLS_AFTER_TS: строки «ip proto port d
 
 now=$(date +%s)
 case "$1" in
+bot-day)
+	# Bot adapter. All inputs are fixed paths and use the UI router filter.
+	rips=" $(router_ips) "; rnets=$(router_nets)
+	case "$2" in
+		apps) [ ! -r "$DIR/apps.day" ] || awk -F"|" -v rips="$rips" -v nets="$rnets" "$AWKR"'BEGIN {user_apps()} NF>=5 && !mine($1) { print $1 "|" service_name($2) "|" $3 "|" $4 "|" $5 }' "$DIR/apps.day" ;;
+		devices) [ ! -r "$DIR/dev.day" ] || awk -v rips="$rips" -v nets="$rnets" "$AWKR"'NF>=3 && !mine($1) { print $1,$2,$3 }' "$DIR/dev.day" ;;
+		*) exit 2 ;;
+	esac ;;
 series)
 	case "$2" in coarse) f=hist.coarse; lim=2016 ;; long) f=hist.long; lim=4320 ;; *) f=hist.fine; lim=240 ;; esac
 	printf '{"now":%s,"range":"%s","rows":' "$now" "${2:-fine}"
@@ -156,9 +181,11 @@ apps)
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
 	printf '{"now":%s,"enabled":%s,"lite":%s,"observer_supported":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${lite:-0}" "$observer_supported" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
 	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
-	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") : "") }' "$DIR/apps.day"
+	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'BEGIN {user_apps()} NF >= 5 && !mine($1) { $2=service_name($2); gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") : "") }' "$DIR/apps.day"
 	printf '],"hist":['
-	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) ($8 ~ /^[0-9]+$/ ? sprintf(",%.0f",$8) : "") : "") }' "$DIR/apps.hist"
+	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'BEGIN {user_apps()} NF >= 6 && !mine($2) { $3=service_name($3); gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) ($8 ~ /^[0-9]+$/ ? sprintf(",%.0f",$8) : "") : "") }' "$DIR/apps.hist"
+	printf '],"icons":['
+	[ ! -r "$NF_RULES_USER" ] || awk -F"|" '!/^#/ && NF==7 && $5=="nf-ui" && $1!~/[[:cntrl:]"\\<>]/ && $6~/^[a-z]+$/ {printf "%s[\"%s\",\"%s\"]",(n++?",":""),$1,$6}' "$NF_RULES_USER"
 	printf '],"ipday":['
 	[ -r "$DIR/apps.ip.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.ip.day"
 	printf '],"iphist":['
@@ -264,7 +291,7 @@ wifi-hr)
 	printf ']}\n' ;;
 devhr)
 	printf '{"now":%s,"rows":[' "$now"
-	[ -r "$DIR/dev.hr" ] && awk -v lim=$((now - 93600)) 'NF >= 4 && $1 >= lim { printf "%s[%s,\"%s\",%d,%d]", (n++ ? "," : ""), $1, $2, $3, $4 }' "$DIR/dev.hr"
+	[ -r "$DIR/dev.hr" ] && awk -v lim=$((now - 93600)) 'NF >= 4 && $1 >= lim { printf "%s[%s,\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4 }' "$DIR/dev.hr"
 	printf ']}\n' ;;
 airscan)
 	# эфир вокруг роутера: собственные радиоинтерфейсы и соседние сети (для «Загруженности каналов»)

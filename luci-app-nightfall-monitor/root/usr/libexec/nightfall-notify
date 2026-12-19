@@ -448,13 +448,14 @@ widget)    # widget ФАЙЛ_HTML ПОДПИСЬ ДАННЫЕ [КНОПКИ_JSON
 	printf '%s\n' "$RESP"
 	case "$RESP" in *'"ok":true'*) exit 0 ;; esac
 	exit 1 ;;
-edit)      # edit ID_СООБЩЕНИЯ ТЕКСТ [КНОПКИ_JSON]: заменить текст и кнопки существующего сообщения (быстрее и без россыпи сообщений)
+edit|edit-only)  # edit ID_СООБЩЕНИЯ ТЕКСТ [КНОПКИ_JSON]: заменить текст и кнопки существующего сообщения (быстрее и без россыпи сообщений)
 	[ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 1
 	t=$(mktemp 2>/dev/null || echo "$DIR/tg.msg"); printf '%s' "$3" > "$t"
 	if [ -n "$4" ]; then RESP=$(api editMessageText --data-urlencode "chat_id=$CHAT" -d "message_id=$2" --data-urlencode "text@$t" --data-urlencode "reply_markup=$4")
 	else RESP=$(api editMessageText --data-urlencode "chat_id=$CHAT" -d "message_id=$2" --data-urlencode "text@$t" --data-urlencode 'reply_markup={"inline_keyboard":[]}'); fi
 	rm -f "$t"
 	case "$RESP" in *'"ok":true'*|*'not modified'*) exit 0 ;; esac
+	[ "$1" != edit-only ] || exit 1   # для фонового результата не отправлять новый экран
 	post "$3" "$4"; rc=$?; printf '%s\n' "$RESP"; exit $rc ;;   # старое сообщение не изменить: пришлём новое и отдадим его id боту (он удалит старое)
 backup)    # создать проверенный локальный архив (USB при доступности) и отправить его в Telegram
 	[ -n "$TOKEN" ] || fail "не указан токен бота"

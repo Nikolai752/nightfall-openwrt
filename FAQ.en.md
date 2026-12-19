@@ -284,6 +284,14 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 
 ## Traffic and charts
 
+### Can I add another domain or remove one address?
+
+Open Overview → Traffic by application → My rules. Select Add address, choose Domain, TCP or UDP, then save. Use × to remove an address and save. Delete or disable the entire rule for its last address. Selecting an existing rule in Unrecognized appends the new destination.
+
+### Why did an IP rule leave yesterday’s totals unchanged?
+
+Historical Other records lack full endpoint information. IP rules apply to new connections. Optional regrouping uses exact historical domain matches only. Disabling the rule reverses this view. Bytes originally recorded under the app name are retained.
+
 ### Monthly traffic and the "Daily summary" show different numbers
 Fixed in v1.15.1. With packet hardware acceleration (Flow Offloading), the WAN interface sees only a small part of the traffic. Therefore, if WAN traffic is significantly undercounted, the daily total is calculated from device statistics. Such days are marked in the calendar.
 

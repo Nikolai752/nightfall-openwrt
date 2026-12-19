@@ -489,3 +489,199 @@ body > #maincontent, body > footer { position: relative; z-index: 1; }
 	margin-right: 8px;
 	box-sizing: border-box !important;
 }
+
+/* Overview · client details */
+html:has(.nf-w-overlay), body:has(.nf-w-overlay) { overflow: hidden; }
+html .nf-w-overlay { z-index: 12000; padding: 12px; }
+html .nf-w-detail { width: min(520px, 100%); box-sizing: border-box; max-height: calc(100dvh - 26px); overscroll-behavior: contain; }
+html .nf-w-detail .nf-dlg-h h4 { min-width: 0; overflow-wrap: anywhere; }
+html .nf-w-detail .nf-dlg-x { flex: 0 0 38px; height: 38px; background: var(--nf-hover); }
+html .nf-w-detail .nf-sta-d { animation:none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+html .nf-w-detail .nf-sta-d > div b { white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+html .nf-w-detail .nf-qa { box-sizing: border-box; justify-content: center; width: 100%; margin-top: 12px; min-height: 40px; }
+.nf-wcharts { margin-top: 14px; display: grid; gap: 8px; }
+.nf-wchart { background: color-mix(in srgb,var(--nf-accent) 6%,transparent); padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+.nf-wchart small { display: block; margin: 2px 0; color: var(--nf-text-dim); }
+.nf-wchart svg { width: 100%; max-height: 92px; display: block; color: var(--nf-accent); margin: 6px auto 0; }
+.nf-wchart + .nf-wchart svg { color: #0da690; }
+.nf-wchart > div { display: flex; justify-content: space-between; font-size: 11px; color: var(--nf-text-dim); }
+html .nf-wifi-b .nf-relay { margin-inline-start: 14px !important; border-inline-start: 2px solid color-mix(in srgb,var(--nf-accent) 32%,transparent) !important; padding-inline-start: 9px !important; }
+html .nf-wifi-b .nf-relay .nf-av { background: color-mix(in srgb,var(--nf-accent) 12%,transparent); color: var(--nf-accent); }
+html .nf-wifi-b .nf-relay-state { font-size: 11px; color: var(--nf-text-dim); max-width: 74px; text-align: right; white-space: normal; }
+@media (max-width: 899px) {
+  html .nf-w-detail { padding: 14px; }
+  html .nf-w-detail .nf-dlg-h { margin: -14px -14px 12px; top:-14px; padding: 14px 14px 10px; }
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) :is(.td,td) .ifacebadge { min-height: 0 !important; height: auto !important; }
+  html .nf-wifi-b .nf-sta-w { padding-block: 0 !important; }
+  html .nf-wifi-b .nf-sta-w .nf-sta { gap: 2px 8px !important; padding: 6px 0 !important; grid-template-columns: 28px minmax(0,1fr) auto !important; }
+  html .nf-wifi-b .nf-sta-w .nf-sta .nf-av { width: 28px; height: 28px; }
+  html .nf-wifi-b .nf-sta-w .nf-sta > b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html .nf-wifi-b .nf-sta-w .nf-sta > small { font-size: 11px; white-space: normal; }
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) {
+    display: grid !important; grid-template-columns: minmax(0,1fr) minmax(92px,36%) !important;
+    grid-template-areas: "host sig" "ap sig" "rate action"; gap: 5px 8px !important; align-items: center;
+    padding: 10px !important; margin: 0 0 7px !important; width: 100% !important; min-height: 0 !important; box-sizing: border-box;
+  }
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) > :is(td,.td) {
+    width: auto !important; min-width: 0 !important; max-width: 100% !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+    font-size: 11px !important; line-height: 1.32 !important; white-space: normal !important; overflow-wrap: anywhere !important;
+  }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :is(td,.td)::before { display: none !important; content: none !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :first-child { grid-area: ap !important; display:block !important; overflow-wrap: anywhere !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :first-child .ifacebadge {
+    display: block !important; width: 100% !important; min-width: 0 !important; max-width:100% !important; padding: 0 !important; border: 0 !important;
+    white-space: normal !important; text-align: left !important; color: var(--nf-text-dim); background: transparent !important;
+  }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :first-child :is(img,svg,br) { display:none !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(3) { grid-area: host !important; }
+  html #view #wifi_assoclist_table .nf-host .nf-h1 { font-size: 13px; }
+  html #view #wifi_assoclist_table .nf-host .nf-h2m { display:block; font-size: 11px; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(4) { grid-area: sig !important; justify-self: stretch !important; display:flex !important; justify-content:center !important; text-align:center; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(4) .ifacebadge { padding: 4px !important; min-width: 0 !important; transform:none !important; position:static !important; margin:0 !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(5) { grid-area: rate !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(6) { grid-area: action !important; }
+  html #view #wifi_assoclist_table .tr:has(.nf-host) > :nth-child(6) :is(button,.btn,.cbi-button) {
+    min-height: 36px !important; padding: 4px !important; margin: 0 !important; width: 100% !important; min-width: 0 !important; font-size: 11px !important;
+  }
+}
+
+/* Collapse the entire card or a single bridge without changing station actions. */
+html .nf-wifi.nf-fold:not(.nf-open) > .nf-wifi-b,
+html .nf-wifi-b .nf-relay[hidden] { display: none !important; }
+html .nf-wifi.nf-fold:not(.nf-open) { height: auto !important; min-height: 0 !important; }
+html .nf-wifi-b .nf-relay-parent { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
+html .nf-wifi-b button.nf-relay-toggle {
+  border: 0; border-radius: 10px; min-width: 42px; min-height: 36px; margin: 0; padding: 4px 7px;
+  color: var(--nf-accent); background: color-mix(in srgb,var(--nf-accent) 11%,transparent);
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+html .nf-wifi-b button.nf-relay-toggle:focus-visible { outline: 2px solid var(--nf-accent); outline-offset: 2px; }
+@media (max-width: 899px) {
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) > :is(:nth-child(4),:nth-child(6)) {
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    justify-self: stretch !important; width: 100% !important; box-sizing: border-box !important;
+  }
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) > :nth-child(4) .ifacebadge,
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) > :nth-child(6) :is(button,.btn,.cbi-button) {
+    box-sizing: border-box !important; width: 100% !important; max-width: 100% !important;
+    flex: 1 1 100% !important; margin: 0 !important; text-align: center !important; border-radius: 9px !important;
+  }
+  html #view #wifi_assoclist_table.nf-hostmerged .tr:has(.nf-host) > :nth-child(4) .ifacebadge {
+    display: flex !important; flex-direction: column; align-items: center !important; justify-content: center !important;
+  }
+}
+
+/* Only the avatar and bridge name are controls; preserve the signal column. */
+html .nf-wifi-b .nf-sta-w .nf-sta { cursor: default; }
+html .nf-wifi-b .nf-sta-w .nf-sta:hover { background: transparent; }
+html .nf-wifi-b .nf-sta > .nf-sig { justify-self: end; }
+html .nf-wifi-b .nf-sta > button.nf-wifi-detail-trigger {
+  grid-column: 1; border: 0; padding: 0; margin: 0; min-height: 0; cursor: pointer;
+}
+html .nf-wifi-b .nf-sta > button.nf-wifi-name-toggle {
+  grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; margin: 0;
+  display: flex; align-items: center; gap: 6px; justify-content: flex-start;
+  border: 0; padding: 0; border-radius: 4px; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+html .nf-wifi-b .nf-wifi-name-toggle > b { min-width: 0; }
+html .nf-wifi-b .nf-wifi-client-count {
+  flex: none; font-size: .8em; color: var(--nf-text-dim); font-variant-numeric: tabular-nums;
+}
+html .nf-wifi-b .nf-wifi-name-chevron {
+  flex: 0 0 6px; width: 6px; height: 6px; box-sizing: border-box;
+  color: var(--nf-text-dim); border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+html .nf-wifi-b .nf-wifi-name-toggle[aria-expanded="true"] > .nf-wifi-name-chevron {
+  transform: translateY(1px) rotate(225deg);
+}
+html .nf-wifi-b .nf-sta > :is(.nf-wifi-detail-trigger,.nf-wifi-name-toggle):focus-visible {
+  outline: 2px solid var(--nf-accent); outline-offset: 2px;
+}
+
+/* Keep Wi-Fi details visible when LuCI's generic button styles kick in. */
+html .nf-wifi-b {
+  --nf-wifi-badge-bg: #e6edf9;
+  --nf-wifi-badge-fg: #203c67;
+}
+html[data-darkmode="true"] .nf-wifi-b,
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] .nf-wifi-b {
+  --nf-wifi-badge-bg: #30425d;
+  --nf-wifi-badge-fg: #e5eeff;
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] .nf-wifi-b {
+  --nf-wifi-badge-bg: #e6edf9;
+  --nf-wifi-badge-fg: #203c67;
+}
+html .nf-wifi-b .nf-sta > button.nf-wifi-detail-trigger {
+  appearance: none;
+  background: #2450b1 !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--nf-accent, #2864df) 29%, #172f75),
+      color-mix(in srgb, var(--nf-accent, #2864df) 26%, #482b92)) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html .nf-wifi-b .nf-relay .nf-sta > button.nf-wifi-detail-trigger {
+  background: var(--nf-wifi-badge-bg) !important;
+  color: var(--nf-wifi-badge-fg) !important;
+}
+html .nf-wifi-b .nf-sta > button.nf-wifi-name-toggle {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+html .nf-wifi-b .nf-wifi-name-toggle > .nf-wifi-client-count {
+  box-sizing: border-box; display: inline-grid; place-items: center;
+  height: 19px; min-width: 19px; padding: 0 3px; border-radius: 999px;
+  color: var(--nf-wifi-badge-fg); background: var(--nf-wifi-badge-bg);
+  font-size: 11px; font-weight: 650; line-height: 1;
+}
+
+/* The base dark palette still supplies a pale red on forced light glass. */
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] #view #wifi_assoclist_table .cbi-button-remove {
+  color: #861124 !important;
+  background: #fff1f2 !important;
+  border-color: #dbacb2 !important;
+}
+
+/* Application rules share the traffic dialog, including its scroll boundary. */
+.nf-apps-dialog .nf-apps-find[hidden] { display: none; }
+.nf-apps-dialog .nf-rules, .nf-rule-addresses, .nf-rule-field {
+  display: grid; gap: 9px; min-width: 0; grid-template-columns: minmax(0,1fr);
+}
+.nf-apps-dialog .nf-rules { margin-top: 10px; font-size: 13px; }
+.nf-apps-dialog .nf-rule-field { gap: 4px; color: var(--nf-text-dim); }
+.nf-rules label:not(.nf-rule-field), .nf-rule-actions, .nf-rule-icon, .nf-rule-item b {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.nf-rule-actions { flex-wrap: wrap; }
+.nf-rule-item, .nf-rule-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.nf-rule-item { background: var(--nf-hover); border-radius: 12px; padding: 12px; overflow-wrap: anywhere; }
+.nf-rule-item span { grid-column: 1 / -1; color: var(--nf-text-dim); }
+.nf-rule-fields { grid-template-columns: minmax(0,3fr) minmax(0,2fr); }
+.nf-rule-preview { display: flex; color: var(--nf-accent); }
+.nf-rule-address { display: flex; align-items: center; gap: 5px; }
+.nf-apps-dialog .nf-rules :is(select,input[type=text]) {
+  min-width: 0 !important; width: 100%; padding: 7px; margin: 0; box-sizing: border-box;
+  /* The dialog owns its palette even when the page glass tone is inverted. */
+  background: var(--nf-hover) !important; color: var(--nf-text) !important;
+  border: 1px solid var(--nf-stroke); border-radius: 9px; font: inherit;
+}
+.nf-apps-dialog .nf-rule-address select { flex: 0 0 82px; }
+.nf-apps-dialog .nf-rule-address input[inputmode] { flex: 0 0 60px; }
+.nf-apps-dialog button.nf-rule-btn {
+  color: var(--nf-accent); background: color-mix(in srgb,var(--nf-accent) 10%,transparent);
+  padding: 6px 9px; margin: 0; border: 0; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer;
+}
+.nf-apps-dialog .nf-rules button.nf-rule-btn { min-height: 36px; min-width: 34px; }
+.nf-apps-dialog button.nf-rule-btn.primary { color: white; background: #1857cc; }
+.nf-apps-dialog button.nf-rule-btn.danger { background: #fff1f2; color: #861124; }
+.nf-apps-dialog .nf-rule-error:not(:empty) { background: #fff1f2; color: #861124; border-radius: 9px; padding: 8px; }
+.nf-apps-dialog .nf-rule-error:empty { display: none; }
+@media (max-width: 480px) {
+  .nf-apps-dialog .nf-rule-fields { grid-template-columns: minmax(0,1fr); }
+  .nf-apps-dialog .nf-rule-address { flex-wrap: wrap; padding: 8px; border: 1px solid var(--nf-stroke); border-radius: 12px; }
+  .nf-apps-dialog .nf-rule-address.endpoint input:first-of-type { order: -1; flex: 1 0 100%; }
+  .nf-apps-dialog .nf-rule-address:not(.endpoint) input:first-of-type { flex: 1 1 0; }
+  .nf-apps-dialog .nf-rule-address button { margin-left: auto; }
+}

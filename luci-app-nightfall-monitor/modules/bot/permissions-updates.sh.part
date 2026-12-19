@@ -11,17 +11,19 @@ upd_json() { "$UPDBIN" check 2>/dev/null; }   # {"installed":"X","latest":"Y","n
 upd_field() { printf '%s' "$1" | sed -n "s/.*\"$2\":\"\{0,1\}\([^\",}]*\).*/\1/p" | head -n 1; }
 cmd_update() {  # проверка по кнопке: сообщает и о том, что обновлений нет
 	j=$(upd_json); i=$(upd_field "$j" installed); l=$(upd_field "$j" latest); n=$(upd_field "$j" new)
-	if [ -z "$l" ]; then reply "⬆️ Не удалось проверить обновления (нет связи с GitHub). Установлена версия ${i:-?}." "$KB_BACK"
-	elif [ "$n" = 1 ]; then reply "⬆️ Доступна новая версия Nightfall: $l (у вас $i).
-Подробности: https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v$l
-Установка проверяет контрольную сумму и подпись, при ошибке возвращает прежнюю версию." "$KB_UPD"
+	if [ -z "$l" ]; then reply "⚠️ Не удалось проверить обновления (нет связи с GitHub). Установлена версия ${i:-?}." "$KB_BACK"
+	elif [ "$n" = 1 ]; then reply "📦 Доступна новая версия Nightfall: $l (у вас $i).
+
+📝 https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v$l
+
+🔐 Установка проверяет контрольную сумму и подпись, при ошибке возвращает прежнюю версию." "$KB_UPD"
 	else reply "✅ Установлена последняя версия Nightfall: ${i:-?}." "$KB_BACK"; fi
 }
 cmd_update_go() {  # кнопка «Установить»: запускает обновление и следит за ним
 	r=$("$UPDBIN" start 2>/dev/null)
 	reply "⏳ Устанавливаю обновление…
 Это займёт около минуты, бот перезапустится сам." "$KB_BACK"
-	m=${MID:-$LASTID}; [ -n "$m" ] && echo "$m" > "$DIR/bot.updmsg"
+	m=$SHOWN; [ -n "$m" ] && echo "$m" > "$DIR/bot.updmsg"
 	(
 		n=0
 		while [ "$n" -lt 60 ]; do
@@ -42,7 +44,7 @@ cmd_update_go() {  # кнопка «Установить»: запускает �
 cmd_update_skip() {
 	j=$(upd_json); l=$(upd_field "$j" latest)
 	[ -z "$l" ] || echo "$l" > "$DIR/bot.updskip"
-	reply "Хорошо, версию ${l:-} пропускаю. О следующей сообщу." "$KB_BACK"
+	reply "⏭ Версию ${l:-} пропускаю. О следующей сообщу." "$KB_BACK"
 }
 # раз в 6 часов: если вышла новая версия, которую ещё не предлагали и не пропустили, присылаем уведомление с кнопкой
 upd_auto() {
@@ -56,14 +58,15 @@ upd_auto() {
 	[ "$(cat "$DIR/bot.updseen" 2>/dev/null)" = "$l" ] && return 0
 	echo "$l" > "$DIR/bot.updseen"
 	MID=""
-	reply "⬆️ Вышла новая версия Nightfall: $l (у вас $i).
-Подробности: https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v$l" "$KB_UPD"
+	reply "📦 Вышла новая версия Nightfall: $l (у вас $i).
+
+📝 https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v$l" "$KB_UPD"
 }
 # после установки бот запускается заново: сообщаем итог в то же сообщение
 upd_done() {
 	m=$(cat "$DIR/bot.updmsg" 2>/dev/null); [ -n "$m" ] || return 0
 	rm -f "$DIR/bot.updmsg"
 	j=$(upd_json); i=$(upd_field "$j" installed)
-	"$NOTIFY" edit "$m" "✅ Nightfall обновлён до версии ${i:-?}." "$KB_MAIN" >/dev/null 2>&1
+	"$NOTIFY" edit "$m" "✅ Nightfall обновлён до версии ${i:-?}." "$KB_BACK" >/dev/null 2>&1
 }
 

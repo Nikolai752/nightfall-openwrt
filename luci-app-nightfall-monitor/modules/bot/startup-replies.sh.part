@@ -11,6 +11,7 @@ TG_STORE=${NF_TG_STORE_BIN:-$(dirname "$0")/nightfall-tg-data-dir}
 NF_TG_STORE_BIN=$TG_STORE; export NF_TG_STORE_BIN
 TG_STORE_LIB=${NF_TG_STORE_LIB:-$(dirname "$0")/nightfall-tg-store-lib}
 [ ! -r "$TG_STORE_LIB" ] || . "$TG_STORE_LIB"
+HISTORY=${NF_HISTORY:-$(dirname "$0")/nightfall-history}
 PROC=${NF_PROC:-/proc}
 LEASES=${NF_LEASES:-/tmp/dhcp.leases}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
@@ -34,47 +35,92 @@ USERS=$(cfg TG_USERS)
 FROM=""; ADM=0
 HOST=$(cat "$PROC/sys/kernel/hostname" 2>/dev/null || echo router)
 
-# кнопки под сообщением (inline-клавиатура); ответ без явного второго параметра получает главное меню
-KB_MAIN='{"inline_keyboard":[[{"text":"📊 Статус","callback_data":"status"},{"text":"🖥 Клиенты","callback_data":"clients"}],[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"⚡ Скорость","callback_data":"speed"},{"text":"🚫 Блокировка","callback_data":"block"}],[{"text":"📶 Гостевой Wi-Fi","callback_data":"gs"},{"text":"⏻ Включить устройство","callback_data":"wk"}],[{"text":"💾 Резервная копия","callback_data":"bk"},{"text":"🔁 Службы","callback_data":"svc"}],[{"text":"🔄 Перезагрузка","callback_data":"rb"},{"text":"🧹 Очистить чат","callback_data":"cl"}],[{"text":"⬆️ Обновления","callback_data":"up"}]]}'
-KB_UPD='{"inline_keyboard":[[{"text":"⬇️ Установить","callback_data":"up:go"}],[{"text":"Позже","callback_data":"menu"},{"text":"Пропустить версию","callback_data":"up:skip"}]]}'
-KB_SPEED='{"inline_keyboard":[[{"text":"▶️ Замерить сейчас","callback_data":"sp:run"}],[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_BACK='{"inline_keyboard":[[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_SVC='{"inline_keyboard":[[{"text":"📡 Wi-Fi","callback_data":"rs:wifi"},{"text":"🌐 DHCP и DNS","callback_data":"rs:dns"}],[{"text":"🛡 Брандмауэр","callback_data":"rs:fw"},{"text":"🔌 Сеть","callback_data":"rs:net"}],[{"text":"⬅️ Меню","callback_data":"menu"}]]}'
-KB_REBOOT='{"inline_keyboard":[[{"text":"✅ Да, перезагрузить","callback_data":"rb:yes"},{"text":"Отмена","callback_data":"menu"}]]}'
-KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить настройки","callback_data":"bk:apply:ID"}],[{"text":"Отмена","callback_data":"bk:cancel:ID"}]]}'
+# кнопки под сообщением (inline-клавиатура); ответ без явного второго параметра получает только кнопку «Меню»
+KB_MAIN='{"inline_keyboard":[[{"text":"📊 Статус","callback_data":"status"},{"text":"🖥 Клиенты","callback_data":"clients"}],[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"⚡ Скорость","callback_data":"speed"},{"text":"🚫 Блокировка","callback_data":"block"}],[{"text":"📶 Гостевой Wi-Fi","callback_data":"gs"},{"text":"💡 Пробуждение","callback_data":"wk"}],[{"text":"💾 Копия настроек","callback_data":"bk"},{"text":"🔁 Службы","callback_data":"svc"}],[{"text":"🔄 Перезагрузка","callback_data":"rb"},{"text":"🧹 Очистить чат","callback_data":"cl"}],[{"text":"📋 Отчёт","callback_data":"report"},{"text":"📦 Обновления","callback_data":"up"}]]}'
+KB_STATS='{"inline_keyboard":[[{"text":"📈 Трафик","callback_data":"traffic"},{"text":"📱 Приложения","callback_data":"apps"}],[{"text":"🖥 Клиенты","callback_data":"clients"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_UPD='{"inline_keyboard":[[{"text":"⬇️ Установить","callback_data":"up:go"}],[{"text":"🕓 Позже","callback_data":"menu"},{"text":"⏭ Пропустить","callback_data":"up:skip"}]]}'
+KB_SPEED='{"inline_keyboard":[[{"text":"▶️ Замерить сейчас","callback_data":"sp:run"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_STATUS='{"inline_keyboard":[[{"text":"🔄 Обновить","callback_data":"status"},{"text":"📋 Отчёт","callback_data":"report"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_BACK='{"inline_keyboard":[[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+KB_SVC='{"inline_keyboard":[[{"text":"📡 Wi-Fi","callback_data":"rs:wifi"},{"text":"🌐 DHCP и DNS","callback_data":"rs:dns"}],[{"text":"🛡 Брандмауэр","callback_data":"rs:fw"},{"text":"🔌 Сеть","callback_data":"rs:net"}],[{"text":"🏠 Меню","callback_data":"menu"}]]}'
+# Telegram update IDs distinguish successive questions even on the same panel.
+remember_ask() {
+	[ -n "$SHOWN" ] && [ -n "$id" ] || return 1
+	printf '%s %s %s %s %s %s\n' "$1" "$id" "$CHAT" "$FROM" "$SHOWN" "$(date +%s)" > "$DIR/$2.ask"
+}
+consume_ask() {
+	[ -n "$cb" ] && [ -n "$mid" ] && [ -n "$2" ] || return 1
+	read -r action request room sender panel stamp < "$DIR/$1.ask" || return 1
+	[ "$request" = "$2" ] && [ "$room" = "$CHAT" ] && [ "$sender" = "$FROM" ] && [ "$panel" = "$mid" ] || return 1
+	[ "$3" = cancel ] || [ "$action" = "$3" ] || return 1
+	rm "$DIR/$1.ask" || return 1
+	case "$stamp" in ''|*[!0-9]*) return 1 ;; esac
+	age=$(( $(date +%s) - stamp ))
+	[ "$age" -ge 0 ] && [ "$age" -le 60 ]
+}
+KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить настройки","callback_data":"bk:apply:ID"}],[{"text":"↩️ Отмена","callback_data":"bk:cancel:ID"}]]}'
 MID=""   # id сообщения с нажатой кнопкой: если он есть, ответ правит это сообщение, а не шлёт новое
 UMID=""  # id сообщения-команды, которую написал человек (его удаляем, чтобы в чате оставался только ответ)
 LASTID="" # id последнего отправленного ботом сообщения
+SHOWN=""  # id последнего успешно показанного ответа (нового или отредактированного)
 MSGS="$DIR/bot.msgs"   # id сообщений бота и команд: по ним работает очистка чата
 reply() {
 	if [ -n "$MID" ]; then
-		r=$("$NOTIFY" edit "$MID" "$1" "${2-$KB_MAIN}" 2>/dev/null)
-		# правка не удалась и notify прислал новое сообщение: запоминаем его, старое удаляем (иначе в чате остаются две панели с кнопками)
-		LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-		if [ -n "$LASTID" ]; then track "$LASTID"; echo "$LASTID" > "$DIR/bot.panel"; purge "$MID"; fi
+		edit_method=edit; [ "${EDIT_ONLY:-0}" != 1 ] || edit_method=edit-only
+		r=$("$NOTIFY" "$edit_method" "$MID" "$1" "${2-$KB_BACK}" 2>/dev/null) || return
+		# Успешная правка не возвращает id. При подмене новым сообщением notify возвращает его id.
+		LASTID=$(reply_id "$r")
+		if [ -n "$LASTID" ]; then
+			record_panel "$LASTID"
+			[ "${AUTO_CLEAN:-0}" = 1 ] || purge "$MID"
+		else
+			SHOWN=$MID
+		fi
 	else
-		r=$("$NOTIFY" reply "$1" "${2-$KB_MAIN}" 2>/dev/null)
-		LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-		[ -z "$LASTID" ] || { track "$LASTID"; echo "$LASTID" > "$DIR/bot.panel"; }
+		r=$("$NOTIFY" reply "$1" "${2-$KB_BACK}" 2>/dev/null) || return
+		LASTID=$(reply_id "$r")
+		[ -z "$LASTID" ] || record_panel "$LASTID"
 	fi
 }
+reply_id() { printf '%s' "$1" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1; }
 track() { echo "$1" >> "$MSGS"; tail -n 100 "$MSGS" > "$MSGS.t" 2>/dev/null && mv "$MSGS.t" "$MSGS"; }
-# purge ID…: удалить сообщения одним запросом, в фоне (Telegram сам пропускает уже удалённые и старше 48 часов)
+record_panel() { SHOWN=$1; track "$1"; echo "$1" > "$DIR/bot.panel"; }
+# Stock OpenWrt does not enable BusyBox paste. Join rows with awk instead.
+join_csv() { awk 'NF { printf "%s%s", sep, $0; sep="," } END { if (sep != "") print "" }'; }
+purge_ids() { printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | join_csv; }
+# Ручная очистка и подмена сообщений вне «Чистого чата» остаются неблокирующими.
 purge() {
-	ids=$(printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -)
+	ids=$(purge_ids "$@")
 	[ -n "$ids" ] || return 0
 	"$NOTIFY" raw deleteMessages -d "chat_id=$CHAT" -d "message_ids=[$ids]" >/dev/null 2>&1 &
 }
+# В «Чистом чате» удаляем только известные сообщения и только после удачного ответа.
+# При отказе Telegram оставляем список для повторной попытки на следующем ответе.
+clean_old_panels() {
+	[ -n "$SHOWN" ] || return 0
+	ids=$(printf '%s\n' "$@" | grep -vxF "$SHOWN" | grep -E '^[0-9]+$' | sort -un | head -n 100 | join_csv)
+	if [ -n "$ids" ]; then
+		clean_result=$(NF_TMO=4 "$NOTIFY" raw deleteMessages -d "chat_id=$CHAT" -d "message_ids=[$ids]" 2>/dev/null)
+		case "$clean_result" in *'"ok":true'*) ;; *) return 0 ;; esac
+	fi
+	printf '%s\n' "$SHOWN" > "$MSGS"
+	printf '%s\n' "$SHOWN" > "$DIR/bot.panel"
+}
 
 # ---- форматирование ----
-BYTES='function fb(b,   x) { x = "Б"; if (b >= 1024) { b /= 1024; x = "КБ" } if (b >= 1024) { b /= 1024; x = "МБ" } if (b >= 1024) { b /= 1024; x = "ГБ" } return (x == "Б" ? sprintf("%d %s", b, x) : sprintf("%.1f %s", b, x)) }'
+BYTES='function fill(f, color,  i,n,s) { n=int(f*10+0.5); s=""; for(i=0;i<10;i++) s=s (i<n?color:"⬜"); return s }
+function fb(b,   x) { x = "Б"; if (b >= 1024) { b /= 1024; x = "КБ" } if (b >= 1024) { b /= 1024; x = "МБ" } if (b >= 1024) { b /= 1024; x = "ГБ" } if (b >= 1024) { b /= 1024; x = "ТБ" } x = (x == "Б" || x == "КБ" ? sprintf("%.0f %s", b, x) : sprintf("%.2f %s", b, x)); sub(/[.]/,",",x); return x }'
 dur() { awk -v s="$1" 'BEGIN { d = int(s / 86400); h = int(s % 86400 / 3600); m = int(s % 3600 / 60); if (d) printf "%d д %d ч", d, h; else if (h) printf "%d ч %d мин", h, m; else printf "%d мин", m }'; }
 
 names() {   # печатает «ip имя» из аренд DHCP (для подписей)
 	[ -r "$LEASES" ] && awk '{ print $3, ($4 == "*" ? "" : $4) }' "$LEASES"
 }
 
-# полоска из 10 делений и цветная точка по процентам (зелёная до 70, жёлтая до 90, дальше красная)
-bar() { awk -v p="$1" 'BEGIN { n = int(p / 10 + 0.5); if (n > 10) n = 10; if (n < 0) n = 0; s = ""; for (i = 0; i < 10; i++) s = s (i < n ? "▰" : "▱"); printf "%s", s }'; }
+# Ten equal-width emoji cells. Values and labels remain readable without colour.
+bar() { awk -v p="$1" 'BEGIN {
+	if (p !~ /^[0-9]+([.][0-9]+)?$/) {printf "нет данных"; exit}
+	n=int(p/10+0.5); tone=(p+0>=90 ? "🟥" : p+0>=70 ? "🟨" : "🟩")
+	for (i=0;i<10;i++) printf "%s", (i<n ? tone : "⬜")
+	printf "  %.0f%%",p
+}'; }
 dot() { awk -v p="$1" -v a="${2:-70}" -v b="${3:-90}" 'BEGIN { printf "%s", (p + 0 < a ? "🟢" : (p + 0 < b ? "🟡" : "🔴")) }'; }
-

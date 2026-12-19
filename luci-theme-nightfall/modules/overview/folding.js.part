@@ -1,11 +1,15 @@
-/* Карточки, свёрнутые по умолчанию (v1.26.0): в заголовке короткий итог, нажатие разворачивает; выбор запоминается в браузере */
+/* Сворачиваемые карточки: в заголовке короткий итог, нажатие разворачивает; выбор запоминается в браузере */
 const FOLD_KEY = 'nightfall-overview-fold-v1';
-const FOLD = { 'nf-apps': 'объём по приложениям за сутки', 'nf-block': 'блокировки, лимиты и расписание', 'nf-health': 'режим, аптайм, версии' };
+const FOLD = { 'nf-wifi': 'Клиенты Wi-Fi', 'nf-apps': 'объём по приложениям за сутки', 'nf-block': 'блокировки, лимиты и расписание', 'nf-health': 'режим, аптайм, версии' };
 const foldLoad = () => { try { const v = JSON.parse(window.localStorage.getItem(FOLD_KEY) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
 const foldSave = m => { try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ } };
 function foldSummary(el, key) {
 	let t = '';
-	if (key === 'nf-apps') { const n = el.querySelector('.nf-apps-sub'); t = n ? n.textContent.replace(/^\s*Крупнее всего:\s*/, '') : ''; }
+	if (key === 'nf-wifi') {
+		const rows = el.querySelectorAll('.nf-sta-w'), via = el.querySelectorAll('.nf-relay').length;
+		if (rows.length) return tr('Напрямую') + ' ' + (rows.length - via) + (via ? ' · ' + tr('Через мост') + ' ' + via : '');
+	}
+	else if (key === 'nf-apps') { const n = el.querySelector('.nf-apps-sub'); t = n ? n.textContent.replace(/^\s*Крупнее всего:\s*/, '') : ''; }
 	else if (key === 'nf-block') {
 		const tabs = el.querySelectorAll('.nf-blk-tabs button');
 		t = Array.prototype.map.call(tabs, b => {
@@ -23,11 +27,13 @@ function xcard(cls, title, body) {
 	const head = el.querySelector('.cbi-title'), sum = E('span', { class: 'nf-fold-sum' }), arrow = E('span', { class: 'nf-fold-arrow', 'aria-hidden': 'true' });
 	head.appendChild(sum); head.appendChild(arrow);
 	el.classList.add('nf-fold');
-	const paint = () => { const open = !!foldLoad()[key]; el.classList.toggle('nf-open', open); head.setAttribute('aria-expanded', String(open)); sum.textContent = open ? '' : foldSummary(el, key); arrow.textContent = open ? '▴' : '▾'; };
+	const initial = foldLoad()[key];
+	let open = initial == null ? key === 'nf-wifi' : !!initial;
+	const paint = () => { el.classList.toggle('nf-open', open); head.setAttribute('aria-expanded', String(open)); sum.textContent = open ? '' : foldSummary(el, key); arrow.textContent = open ? '▴' : '▾'; };
 	head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0');
 	const toggle = ev => {
 		if (ev.target.closest && ev.target.closest('.nf-grip, .nf-pin, .nf-size, .nf-rs')) return;
-		const m = foldLoad(); if (m[key]) delete m[key]; else m[key] = 1; foldSave(m); paint(); window.dispatchEvent(new Event('resize'));
+		const m = foldLoad(); open = !open; m[key] = open ? 1 : 0; foldSave(m); paint(); window.dispatchEvent(new Event('resize'));
 	};
 	head.addEventListener('click', toggle);
 	head.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === head) { ev.preventDefault(); toggle(ev); } });

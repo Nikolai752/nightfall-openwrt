@@ -21,6 +21,10 @@ if [ "$m" = getUpdates ]; then
 	if [ -s "$T/updates" ] && ! printf '%s' "$*" | grep -q 'offset=-1'; then cat "$T/updates"; : > "$T/updates"; else echo '{"ok":true,"result":[]}'; fi
 elif [ "$m" = editMessageText ] && [ -e "$T/edit.fail" ]; then
 	echo '{"ok":false,"error_code":400,"description":"Bad Request: message to edit not found"}'
+elif [ "$m" = sendMessage ] && [ -e "$T/send.fail" ]; then
+	echo '{"ok":false,"error_code":500,"description":"send failed"}'
+elif [ "$m" = deleteMessages ] && [ -e "$T/delete.fail" ]; then
+	echo '{"ok":false,"error_code":500,"description":"delete failed"}'
 elif [ "$m" = sendMessage ] || { [ "$m" = sendWidget ] && [ ! -e "$T/widget.fail" ]; }; then
 	n=$(( $(cat "$T/mid" 2>/dev/null || echo 100) + 1 )); echo $n > "$T/mid"; printf '{"ok":true,"result":{"message_id":%s,"chat":{"id":1}}}' "$n"
 elif [ "$m" = sendWidget ]; then
@@ -32,6 +36,16 @@ fi
 SH
 chmod +x "$T/curl"
 export T
+
+# Simulate a stock OpenWrt installation without a paste applet. The suite uses
+# the desktop's coreutils elsewhere; fail if the bot tries to invoke paste.
+mkdir -p "$T/no-paste"
+cat > "$T/no-paste/paste" <<'SH'
+#!/bin/sh
+: > "$T/paste.called"
+exit 127
+SH
+chmod +x "$T/no-paste/paste"
 
 conf() {  # conf CHAT USERS [PROXY] [TG_CLEAN] [TG_WIDGETS]
 	printf 'TG=1\nTG_TOKEN=123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nTG_CHAT=%s\nTG_USERS=%s\nTG_PROXY=%s\nTG_CLEAN=%s\nTG_WIDGETS=%s\n' "$1" "$2" "$3" "${4:-1}" "${5:-0}" > "$T/conf"
@@ -45,8 +59,16 @@ upd() {  # upd ЧАТ ОТПРАВИТЕЛЬ ТЕКСТ | upd cb ЧАТ ОТПР
 }
 runbot() {
 	: > "$T/calls"; rm -f "$T/rebooted" "$T/wifi.done" "$T/speed.started" "$T/guest.calls"
-	NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
-		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" sh "$L/nightfall-bot" >/dev/null 2>&1
+	PATH="$T/no-paste:$PATH" NF_CONF="$T/conf" NF_DIR="$T" NF_CURL="$T/curl" NF_NOSLEEP=1 NF_ONCE=1 NF_NOTIFY="$L/nightfall-notify" NF_REBOOT="touch $T/rebooted" NF_PROC="$T/proc" NF_LEASES="$T/leases" \
+		NF_WIDGETS="${NF_W:-$T/widgets}" NF_SPEEDBIN="$T/speedbin" NF_GUESTBIN="$T/guestbin" NF_WIFI="$T/wifibin" NF_INITD="$T/initd" NF_BACKUP_TOOL="$T/backupbin" NF_BLOCKBIN="${NF_TEST_BLOCKBIN:-$L/nightfall-block}" sh "$L/nightfall-bot" >/dev/null 2>&1
+}
+# Untracked panels are removed asynchronously. Wait for the mock API event.
+wait_for_delete() {
+	for wait_step in 1 2 3 4 5 6 7 8 9 10; do
+		grep -q '^DEL ' "$T/calls" && return 0
+		sleep 1
+	done
+	return 1
 }
 # заглушки: замер скорости, гостевая сеть, wifi и init-скрипты
 printf '#!/bin/sh\ntouch "$T/speed.started"\n' > "$T/speedbin"
@@ -69,7 +91,7 @@ grep -q 'METHOD sendMessage' "$T/calls" && ok "группа: просмотр д
 conf -100500 111; upd -100500 222 "/reboot"; runbot
 grep -q 'Управление доступно только администраторам' "$T/calls" && ok "группа: посторонний не может запросить перезагрузку" || bad "группа: посторонний прошёл"
 [ -e "$T/rebooted" ] && bad "группа: посторонний перезагрузил роутер"
-conf -100500 111; upd cb -100500 222 "rb:yes"; date +%s > "$T/reboot.ask"; runbot
+conf -100500 111; upd cb -100500 222 "rb:yes:10"; echo "reboot 10 111 111 5 $(date +%s)" > "$T/reboot.ask"; runbot
 [ -e "$T/rebooted" ] && bad "группа: посторонний подтвердил перезагрузку" || ok "группа: посторонний не подтверждает перезагрузку"
 conf -100500 111; upd -100500 111 "/reboot"; runbot
 grep -q 'Подтвердите в течение минуты' "$T/calls" && ok "группа: администратор запрашивает перезагрузку" || bad "группа: администратор не прошёл"
@@ -78,12 +100,12 @@ conf -100500 ""; upd -100500 111 "/reboot"; runbot
 grep -q 'Управление доступно только администраторам' "$T/calls" && ok "группа без TG_USERS: управление закрыто" || bad "группа без TG_USERS: управление открыто"
 
 # 3. подтверждение перезагрузки: свежее срабатывает один раз, старое нет
-conf 111 ""; upd cb 111 111 "rb:yes"; date +%s > "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; echo "reboot 10 111 111 5 $(date +%s)" > "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && ok "перезагрузка: свежее подтверждение работает" || bad "перезагрузка: свежее подтверждение не сработало"
 [ -e "$T/reboot.ask" ] && bad "перезагрузка: подтверждение не одноразовое" || ok "перезагрузка: подтверждение одноразовое"
-conf 111 ""; upd cb 111 111 "rb:yes"; echo $(( $(date +%s) - 120 )) > "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; echo "reboot 10 111 111 5 $(( $(date +%s) - 120 ))" > "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && bad "перезагрузка: сработало устаревшее подтверждение" || ok "перезагрузка: устаревшее подтверждение отклонено"
-conf 111 ""; upd cb 111 111 "rb:yes"; rm -f "$T/reboot.ask"; runbot; sleep 3
+conf 111 ""; upd cb 111 111 "rb:yes:10"; rm -f "$T/reboot.ask"; runbot; sleep 3
 [ -e "$T/rebooted" ] && bad "перезагрузка: сработало без запроса" || ok "перезагрузка: без запроса не срабатывает"
 
 # 4. прокси с паролем не должен попадать в аргументы curl
@@ -144,14 +166,115 @@ conf 111 "" "" 0; rm -f "$T/mid"; printf '41\n' > "$T/bot.msgs"; upd 111 111 "/s
 grep -q '^DEL' "$T/calls" && bad "TG_CLEAN=0: сообщения удалены" || ok "TG_CLEAN=0: ничего не удаляется"
 conf -100500 111; rm -f "$T/mid"; : > "$T/bot.msgs"; upd -100500 111 "/status"; runbot; sleep 1
 grep -q '^DEL' "$T/calls" && bad "группа: сообщения удалены автоматически" || ok "группа: автоматическая очистка выключена"
-# нажатие на последнем ответе правит его на месте, на старом приходит новое сообщение внизу
-conf 111 ""; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
-grep -q '^EDIT' "$T/calls" && ! grep -q '^DEL' "$T/calls" && ok "кнопка на последнем ответе: правка на месте" || bad "кнопка на последнем ответе: $(cat "$T/calls" | cut -c1-80)"
-conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot; sleep 1
-grep -q 'METHOD sendMessage' "$T/calls" && grep '^DEL' "$T/calls" | grep -q '41' && ok "кнопка на старом ответе: новое сообщение внизу, старые удалены" || bad "кнопка на старом ответе: $(cat "$T/calls" | cut -c1-80)"
-# кнопка на уведомлении (его бот не отслеживает) правит его на месте и ничего не удаляет
-conf 111 ""; printf '41\n' > "$T/bot.msgs"; upd cb 111 111 "status"; runbot; sleep 1
+# Текущую панель редактируем, прежние ответы убираем, саму панель не удаляем.
+conf 111 ""; printf '41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+grep -q '^EDIT' "$T/calls" && grep -q '^DEL .*message_ids=\[41\]' "$T/calls" &&
+	[ "$(cat "$T/bot.msgs")" = 42 ] && ok "Чистый чат: главное меню заменяет текущую панель, старый диалог удалён" ||
+	bad "Чистый чат: старый диалог или активная панель обработаны неверно"
+conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot
+grep -q 'METHOD sendMessage' "$T/calls" && grep -q '^DEL .*message_ids=\[41,42\]' "$T/calls" &&
+	[ "$(cat "$T/bot.msgs")" = 101 ] && ok "кнопка на старом ответе: новое сообщение внизу, старые удалены" ||
+	bad "кнопка на старом ответе: $(cut -c1-80 "$T/calls")"
+# При ошибке отправки панель не исчезает; при ошибке очистки id доступны для следующей попытки.
+conf 111 ""; printf '40\n41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+touch "$T/send.fail"; upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot
+rm -f "$T/send.fail"
+! grep -q 'METHOD deleteMessages' "$T/calls" && grep -qx 40 "$T/bot.msgs" &&
+	[ "$(cat "$T/bot.panel")" = 42 ] && ok "Чистый чат: при сбое отправки старые панели остаются" ||
+	bad "Чистый чат: потеря панели после сбоя отправки"
+touch "$T/delete.fail"; upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+rm -f "$T/delete.fail"
+grep -q 'METHOD deleteMessages' "$T/calls" && grep -qx 40 "$T/bot.msgs" &&
+	ok "Чистый чат: id сохранены при сбое удаления" || bad "Чистый чат: id потеряны при сбое удаления"
+upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+grep -q '^DEL .*message_ids=\[40,41\]' "$T/calls" && [ "$(cat "$T/bot.msgs")" = 42 ] &&
+	ok "Чистый чат: на следующем ответе очистка повторена" || bad "Чистый чат: очистка не повторилась"
+# Кнопка на уведомлении (его бот не отслеживает) правит его на месте и ничего не удаляет.
+conf 111 ""; printf '41\n' > "$T/bot.msgs"; upd cb 111 111 "status"; runbot
 grep -q '^EDIT' "$T/calls" && ! grep -q '^DEL' "$T/calls" && ok "кнопка на уведомлении: правка на месте, ничего не удаляется" || bad "кнопка на уведомлении"
+# «Блокировка» без устройств: только обновление и возврат, даже если API не смог отредактировать панель.
+cat > "$T/empty-block" <<'SH'
+#!/bin/sh
+echo '{"ok":true,"devices":[]}'
+SH
+chmod +x "$T/empty-block"
+conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
+upd 111 111 "/menu"; runbot
+upd cb 111 111 "block"; sed -i 's/"message_id":5/"message_id":101/' "$T/updates"
+touch "$T/edit.fail"; NF_TEST_BLOCKBIN="$T/empty-block" runbot; rm -f "$T/edit.fail"
+block_reply=$(grep '^METHOD sendMessage' "$T/calls")
+if printf '%s\n' "$block_reply" | grep -q 'Устройств не видно.*callback_data":"block".*callback_data":"menu"' &&
+	! printf '%s\n' "$block_reply" | grep -q 'callback_data":"status"' &&
+	grep -q '^DEL .*message_ids=\[101\]' "$T/calls" && [ "$(cat "$T/bot.panel")" = 102 ]; then
+	ok "Блокировка без устройств: запасной ответ не повторяет главное меню; старый экран удалён"
+else
+	bad "Блокировка без устройств: меню или очистка при ошибке правки"
+fi
+# Недоступный список клиентов также не дублирует главное меню.
+upd 111 111 "/clients"; runbot
+client_reply=$(grep '^METHOD sendMessage' "$T/calls")
+if printf '%s\n' "$client_reply" | grep -q 'Таблица ARP недоступна.*callback_data":"menu"' &&
+	! printf '%s\n' "$client_reply" | grep -q 'callback_data":"status"'; then
+	ok "Клиенты без ARP: показывается только возврат в меню"
+else
+	bad "Клиенты без ARP: повторилось главное меню"
+fi
+# Stock OpenWrt can join several keyboard rows without optional coreutils.
+cat > "$T/list-block" <<'SH'
+#!/bin/sh
+case "$1" in
+list) echo '{"ok":true,"devices":[{"mac":"00:00:00:00:00:01","name":"One","online":true},{"mac":"00:00:00:00:00:02","name":"Two","online":true},{"mac":"00:00:00:00:00:03","name":"Three","online":false},{"mac":"00:00:00:00:00:04","name":"Four","online":false}]}' ;;
+groups) echo '{"ok":true,"groups":[{"name":"First","manual":true},{"name":"Second","manual":false}]}' ;;
+esac
+SH
+chmod +x "$T/list-block"
+for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000000003 wk:000000000004'; do
+	set -- $spec
+	upd cb 111 111 "$1"; NF_TEST_BLOCKBIN="$T/list-block" runbot
+	keyboard=$(sed -n 's/^.*\[reply_markup=\({.*}\)\] STDIN .*$/\1/p' "$T/calls" | tail -n 1)
+	if printf '%s\n' "$keyboard" | python3 -I -c 'import json,sys; k=json.load(sys.stdin)["inline_keyboard"]; ids={b.get("callback_data") for row in k for b in row}; assert set(sys.argv[1:]) <= ids' "$2" "$3" 2>/dev/null; then
+		ok "$1: несколько кнопок без paste"
+	else
+		bad "$1: кнопки пропали или клавиатура невалидна без paste"
+	fi
+done
+# Каждый переход при отказе правки отправляет один актуальный экран, очищает заменённый,
+# а клавиатура подмены соответствует разделу. В том числе отмена Wi-Fi без перезапуска.
+conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
+upd 111 111 "/menu"; runbot
+for spec in 'gs gs:on:wifinet1:60' 'menu status' 'svc rs:wifi' 'rs:wifi rs:y:wifi:10' 'rs:no:10 rs:dns' 'status status' 'clients menu' 'traffic apps' 'apps traffic' 'speed sp:run' 'block block' 'wk menu' 'report menu' 'help menu' 'update menu'; do
+	set -- $spec
+	old_panel=$(cat "$T/bot.panel")
+	upd cb 111 111 "$1"; sed -i "s/\"message_id\":5/\"message_id\":$old_panel/" "$T/updates"
+	touch "$T/edit.fail"; NF_TEST_BLOCKBIN="$T/empty-block" runbot; rm -f "$T/edit.fail"
+	screen=$(grep '^METHOD sendMessage' "$T/calls")
+	n=$(grep -c '^METHOD sendMessage' "$T/calls")
+	if [ "$n" = 1 ] && [ "$(cat "$T/bot.panel")" != "$old_panel" ] &&
+		grep -Fq "message_ids=[$old_panel]" "$T/calls" &&
+		printf '%s\n' "$screen" | grep -Fq "callback_data\":\"$2\""; then
+		ok "$1: одна актуальная панель и подходящая клавиатура"
+	else
+		bad "$1: лишняя панель, нет очистки или неверная клавиатура"
+	fi
+	[ ! -e "$T/wifi.done" ] || bad "$1: Wi-Fi перезапущен из меню без подтверждения"
+done
+# Если фоновый замер завершится после исчезновения панели, новый ответ не создаётся.
+upd cb 111 111 "sp:run"; touch "$T/edit.fail"; runbot
+# Wait for the background result, including on slow hosts running under emulation.
+for wait_step in 1 2 3 4 5 6 7 8 9 10; do
+	grep -q 'METHOD editMessageText.*Замеров скорости пока нет' "$T/calls" && break
+	sleep 1
+done
+sleep 1
+rm -f "$T/edit.fail"
+if [ "$(grep -c '^METHOD sendMessage' "$T/calls")" = 1 ] &&
+	grep -q 'METHOD editMessageText.*Замеров скорости пока нет' "$T/calls"; then
+	ok "замер: удалённая панель не появляется заново при ошибке правки"
+else
+	bad "замер: добавил новое сообщение при ошибке фоновой правки"
+fi
 # «Очистить чат»
 conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "cl"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
 grep '^DEL' "$T/calls" | grep -q '41' && grep -q 'Чат очищен' "$T/calls" && ok "«Очистить чат»: удалены все сообщения бота" || bad "«Очистить чат»: $(cat "$T/calls" | cut -c1-80)"
@@ -180,20 +303,46 @@ grep -q '^on' "$T/guest.calls" 2>/dev/null && bad "гостевой Wi-Fi: пр�
 conf -100500 111; upd cb -100500 222 "gs:on:wifinet1:60"; runbot
 [ -s "$T/guest.calls" ] && bad "гостевой Wi-Fi: посторонний в группе включил сеть" || ok "гостевой Wi-Fi: посторонний не управляет"
 
+mv "$T/guestbin" "$T/guestbin.save"
+cat > "$T/guestbin" <<'SH'
+#!/bin/sh
+for i in 1 2 3 4 5 6; do echo "wifi$i|Visitors $i|0|"; done
+echo 'wifi7|Timed|1|1900000000'
+SH
+chmod +x "$T/guestbin"
+conf 111 ""; upd 111 111 "/guest"; runbot
+grep -Fq 'Гостевой Wi-Fi · 5 / 7' "$T/calls" && grep -q 'gs:off:wifi7' "$T/calls" || bad "гостевой Wi-Fi: счётчик или таймер"
+mv "$T/guestbin.save" "$T/guestbin"
+# Stale buttons must fail even when Telegram retains the original panel.
+for spec in "rs:wifi rs:no:10 rs:y:wifi:10 restart" "rb rb:no:10 rb:yes:10 reboot"; do
+	set -- $spec
+	conf 111 ""; echo 5 > "$T/bot.panel"; echo 5 > "$T/bot.msgs"
+	upd cb 111 111 "$1"; runbot
+	grep -Fq "$2" "$T/calls" && grep -Fq "$3" "$T/calls" && [ -s "$T/$4.ask" ] || bad "$4: нет кнопок подтверждения"
+	touch "$T/edit.fail" "$T/delete.fail"
+	upd cb 111 111 "$2"; runbot
+	rm -f "$T/edit.fail" "$T/delete.fail"
+	[ ! -e "$T/$4.ask" ] || bad "$4: Отмена оставила подтверждение"
+	upd cb 111 111 "$3"; runbot
+	grep -q 'Подтверждение устарело' "$T/calls" || bad "$4: старая кнопка принята"
+done
+conf 111 ""; echo "wifi 11 111 111 5 $(date +%s)" > "$T/restart.ask"
+upd cb 111 111 "rs:y:wifi:10"; runbot
+[ -s "$T/restart.ask" ] && grep -q 'Подтверждение устарело' "$T/calls" || bad "кнопка другого запроса"
 # 9. перезапуск служб
 conf 111 ""; upd cb 111 111 "rs:wifi"; runbot
 grep -q 'Подтвердите в течение минуты' "$T/calls" && grep -q 'Перезапустить: Wi-Fi' "$T/calls" && ok "службы: просьба подтверждения" || bad "службы: нет подтверждения"
 [ -e "$T/wifi.done" ] && bad "службы: перезапуск без подтверждения"
-conf 111 ""; echo "wifi $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi"; runbot; sleep 3
+conf 111 ""; echo "wifi 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && ok "службы: Wi-Fi перезапущен после подтверждения" || bad "службы: Wi-Fi не перезапущен"
 [ -e "$T/restart.ask" ] && bad "службы: подтверждение не одноразовое" || ok "службы: подтверждение одноразовое"
-conf 111 ""; echo "dns $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi"; runbot; sleep 3
+conf 111 ""; echo "dns 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb 111 111 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && bad "службы: подтверждение чужой службы сработало" || ok "службы: подтверждение привязано к службе"
-conf 111 ""; echo "dns $(( $(date +%s) - 120 ))" > "$T/restart.ask"; upd cb 111 111 "rs:y:dns"; runbot; sleep 3
+conf 111 ""; echo "dns 10 111 111 5 $(( $(date +%s) - 120 ))" > "$T/restart.ask"; upd cb 111 111 "rs:y:dns:10"; runbot; sleep 3
 [ -e "$T/dns.done" ] && bad "службы: устаревшее подтверждение сработало" || ok "службы: устаревшее подтверждение отклонено"
-conf 111 ""; rm -f "$T/restart.ask"; upd cb 111 111 "rs:y:dns"; runbot; sleep 3
+conf 111 ""; rm -f "$T/restart.ask"; upd cb 111 111 "rs:y:dns:10"; runbot; sleep 3
 [ -e "$T/dns.done" ] && bad "службы: сработало без запроса" || ok "службы: без запроса не срабатывает"
-conf -100500 111; echo "wifi $(date +%s)" > "$T/restart.ask"; upd cb -100500 222 "rs:y:wifi"; runbot; sleep 3
+conf -100500 111; echo "wifi 10 111 111 5 $(date +%s)" > "$T/restart.ask"; upd cb -100500 222 "rs:y:wifi:10"; runbot; sleep 3
 [ -e "$T/wifi.done" ] && bad "службы: посторонний в группе перезапустил Wi-Fi" || ok "службы: посторонний не перезапускает"
 
 # 11. виджет «Статус» (Bot API 10.4)
@@ -209,15 +358,15 @@ conf 111 "" "" 1 1; rm -f "$T/mid" "$T/bot.widgets"; : > "$T/bot.msgs"; upd 111 
 [ ! -e "$T/bot.widget.err" ] && ok "виджет: после удачной отправки ошибка стёрта" || bad "виджет: старая ошибка осталась"
 grep -q 'METHOD sendWidget' "$T/calls" && ok "виджет: отправлен" || bad "виджет: не отправлен: $(cut -c1-80 "$T/calls")"
 grep 'METHOD sendWidget' "$T/calls" | grep -q 'allow_queries=true' && ok "виджет: разрешены запросы из виджета" || bad "виджет: нет allow_queries"
-grep 'METHOD sendWidget' "$T/calls" | grep -q '\[caption\] 📊 testrouter' && ok "виджет: подпись с текстом статуса для старых клиентов" || bad "виджет: нет подписи"
-cd=$(grep 'METHOD sendWidget' "$T/calls" | sed 's/.*\[chat_data\] \({[^}]*}\).*/\1/')
+grep 'METHOD sendWidget' "$T/calls" | LC_ALL=C grep -Fq '[caption] 📊 testrouter' && ok "виджет: подпись с текстом статуса для старых клиентов" || bad "виджет: нет подписи"
+cd=$(grep 'METHOD sendWidget' "$T/calls" | LC_ALL=C sed 's/.*\[chat_data\] \({[^}]*}\).*/\1/')
 printf '%s' "$cd" | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.read()); assert d["h"]=="testrouter" and d["c"]==12 and d["m"]==60 and d["t"]==61.5 and d["p"]==12 and d["d"]==10.0 and d["u"]==1.0 and "r" in d and "w" in d' 2>/dev/null && ok "виджет: данные верные и это корректный JSON" || bad "виджет: данные: $cd"
 [ ${#cd} -lt 1024 ] && ok "виджет: данные меньше 1024 байт" || bad "виджет: данные слишком большие"
 [ "$(cat "$T/bot.widgets" 2>/dev/null)" = 101 ] && ok "виджет: сообщение запомнено" || bad "виджет: не запомнено: $(cat "$T/bot.widgets" 2>/dev/null)"
-conf 111 "" "" 1 1; rm -f "$T/mid"; upd cb 111 111 "status"; runbot; sleep 1
+conf 111 "" "" 1 1; rm -f "$T/mid"; upd cb 111 111 "status"; runbot; wait_for_delete
 grep -q 'METHOD sendWidget' "$T/calls" && grep '^DEL' "$T/calls" | grep -q 'message_ids=\[5\]' && ok "виджет: из меню присылается новый, сообщение с кнопкой убрано" || bad "виджет: из меню: $(cut -c1-90 "$T/calls")"
 touch "$T/widget.fail"; conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/status"; runbot
-grep -q 'METHOD sendMessage' "$T/calls" && grep 'METHOD sendMessage' "$T/calls" | grep -q '📊 testrouter' && ok "виджет: ошибка Telegram, пришёл обычный текст" || bad "виджет: нет запасного текста"
+grep -q 'METHOD sendMessage' "$T/calls" && grep 'METHOD sendMessage' "$T/calls" | LC_ALL=C grep -Fq '📊 testrouter' && ok "виджет: ошибка Telegram, пришёл обычный текст" || bad "виджет: нет запасного текста"
 rm -f "$T/widget.fail"
 [ -s "$T/bot.widget.err" ] && ok "виджет: причина отказа записана в bot.widget.err" || bad "виджет: причина отказа не записана"
 conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/widget"; runbot
@@ -234,12 +383,12 @@ grep 'METHOD sendMessage' "$T/calls" | grep -q 'Настройка: выключ
 # текст «Статуса»: полоски и цветные точки
 conf 111 "" "" 1 0; rm -f "$T/mid"; upd 111 111 "/status"; runbot
 st=$(grep 'METHOD sendMessage' "$T/calls")
-case "$st" in *'Процессор'*'▰▱▱▱▱▱▱▱▱▱'*'12%'*) ok "статус: полоска процессора (12% = 1 деление)" ;; *) bad "статус: нет полоски процессора: $st" ;; esac
-case "$st" in *'🟢 Память'*'▰▰▰▰▰▰▱▱▱▱'*'60%'*) ok "статус: память 60% (6 делений)" ;; *) bad "статус: память: $st" ;; esac
+case "$st" in *'Процессор'*'🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜'*'12%'*) ok "статус: полоска процессора (12% = 1 деление)" ;; *) bad "статус: нет шкалы процессора: $st" ;; esac
+case "$st" in *'💾 Память'*'🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜'*'60%'*) ok "статус: память 60% (6 делений)" ;; *) bad "статус: память: $st" ;; esac
 case "$st" in *'🟢 Интернет: есть, 12 мс'*'🟢 Температура: 61.5'*) ok "статус: интернет и температура" ;; *) bad "статус: интернет/температура: $st" ;; esac
 printf '1700000000 95 0 88.0 1250000 125000 0 -1\n' > "$T/hist.fine"; rm -f "$T/mid"; upd 111 111 "/status"; runbot
 st=$(grep 'METHOD sendMessage' "$T/calls")
-case "$st" in *'🔴 Процессор'*'▰▰▰▰▰▰▰▰▰▰'*) ok "статус: высокая загрузка красная" ;; *) bad "статус: загрузка 95%: $st" ;; esac
+case "$st" in *'🧠 Процессор'*'🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥'*) ok "статус: высокая загрузка красная" ;; *) bad "статус: загрузка 95%: $st" ;; esac
 case "$st" in *'🔴 Температура: 88.0'*'🔴 Интернет: НЕТ СВЯЗИ'*|*'🔴 Интернет: НЕТ СВЯЗИ'*'🔴 Температура: 88.0'*) ok "статус: нет связи и жара красные" ;; *) bad "статус: красные: $st" ;; esac
 printf '1700000000 12 0 61.5 1250000 125000 0 12.3\n' > "$T/hist.fine"
 # запрос из виджета
@@ -296,6 +445,8 @@ printf '%s\n' "$c" | grep -qx 'wifinet1|Guest Net|0|' && ok "cands: кавычк
 printf '%s\n' "$c" | grep -qx 'wifinet2|Гости|1|1900000000' && ok "cands: включённая сеть с временем выключения" || bad "cands: включённая сеть"
 printf '%s\n' "$c" | grep -q 'Home\|Uplink' && bad "cands: попали обычная сеть или клиент" || ok "cands: обычная сеть и клиент не попали"
 
+echo 'wifinet0|1900000000' >> "$T/guest.list"
+NF_UCI="$T/uci" NF_GUESTF="$T/guest.list" sh "$L/nightfall-guest" cands | grep -q '^wifinet0|Home|1|1900000000' || bad "сеть по таймеру исчезла"
 # 12. сохранение всей формы настроек, когда в файле пользователя нет части параметров (ошибка «PERSIST_ANY: допустимо 0 или 1»)
 cp "$L/../share/nightfall/nightfall-monitor.conf.default" "$T/def"
 grep -v '^PERSIST_ANY=' "$T/def" > "$T/def.old"       # файл по умолчанию из версий, где этого параметра не было
@@ -356,7 +507,7 @@ conf 222 111; rm -f "$T/upd.started"; upd cb 222 333 "up:go"; runbot
 conf 111 ""; rm -f "$T/bot.updskip" "$T/bot.updseen" "$T/bot.updchk"; upd cb 111 111 "up:skip"; runbot
 [ "$(cat "$T/bot.updskip" 2>/dev/null)" = "1.19.0" ] && ok "обновления: «Пропустить версию» запоминается" || bad "обновления: пропуск не записан"
 # правка не удалась: новая панель запоминается, старая удаляется (раньше оставались две панели с кнопками)
-conf 111 ""; rm -f "$T/mid"; : > "$T/bot.msgs"; : > "$T/bot.panel"; touch "$T/edit.fail"; upd cb 111 111 "status"; runbot; sleep 1; rm -f "$T/edit.fail"
+conf 111 ""; rm -f "$T/mid"; : > "$T/bot.msgs"; : > "$T/bot.panel"; touch "$T/edit.fail"; upd cb 111 111 "status"; runbot; wait_for_delete; rm -f "$T/edit.fail"
 grep '^DEL' "$T/calls" | grep -q '5' && ok "дубли: если правка не удалась, старая панель удаляется" || bad "дубли: старая панель осталась"
 grep -qx '101' "$T/bot.msgs" && ok "дубли: новая панель запомнена" || bad "дубли: новая панель не запомнена"
 # текстовая команда: прежняя панель удаляется, даже если её нет в списке
@@ -422,4 +573,5 @@ printf '%s\n' "$T/nightfall-backup-test.tar.gz" > "$T/backup.12345678901234"; ec
 conf -100500 111; echo "$T/nightfall-backup-test.tar.gz" > "$T/backup.12345678901234"; date +%s > "$T/restore.ask.12345678901234"; rm -f "$T/restored"; upd cb -100500 222 "bk:apply:12345678901234"; runbot
 [ ! -e "$T/restored" ] && ok "резервная копия: неадминистратор не может подтвердить восстановление" || bad "резервная копия: неадминистратор восстановил настройки"
 
+[ ! -e "$T/paste.called" ] || bad "бот вызвал необязательный paste"
 [ $fail = 0 ] && echo "ВСЁ В ПОРЯДКЕ" || { echo "ЕСТЬ ОШИБКИ"; exit 1; }

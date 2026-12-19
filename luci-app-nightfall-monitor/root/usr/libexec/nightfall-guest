@@ -14,7 +14,7 @@ now=$(date +%s)
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
 valid() { case "$1" in ''|*[!A-Za-z0-9_.@\[\]-]*) return 1 ;; esac; [ "$($UCI -q get "wireless.$1" 2>/dev/null)" = "wifi-iface" ]; }
 reload() { ( $WIFI reload >/dev/null 2>&1 & ); }
-drop() { [ -f "$LIST" ] || return 0; grep -v "^$1|" "$LIST" > "$LIST.tmp" 2>/dev/null; mv "$LIST.tmp" "$LIST"; [ -s "$LIST" ] || rm -f "$LIST"; }
+drop() { [ -f "$LIST" ] || return 0; awk -F"|" -v id="$1" '$1 != id' "$LIST" > "$LIST.tmp" 2>/dev/null; mv "$LIST.tmp" "$LIST"; [ -s "$LIST" ] || rm -f "$LIST"; }
 
 case "$1" in
 status)
@@ -50,7 +50,7 @@ cands)
 				id = ord[i]; ss = o[id, "ssid"]; gsub(/["\\|]/, "", ss)
 				if (o[id, "mode"] == "sta" || ss == "") continue
 				off = (o[id, "disabled"] == "1")
-				if (!off && (o[id, "network"] " " ss) !~ /[Gg]uest|GUEST|[Гг]ост|ГОСТ/) continue
+				if (!off && !(id in u) && (o[id, "network"] " " ss) !~ /[Gg]uest|GUEST|[Гг]ост|ГОСТ/) continue
 				printf "%s|%s|%d|%s\n", id, ss, (off ? 0 : 1), (id in u ? u[id] : "")
 			}
 		}' ;;

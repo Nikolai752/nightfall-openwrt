@@ -124,6 +124,10 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 在完整模式下启用应用统计后，Nightfall 会自动检查 **Steer 2.7.0 及以上版本**的本地 DNS 映射。多个服务可以共用一个 VPN 通道。[查看导入状态及指标说明](docs/steer-dns-map.zh-CN.md)。
 
 ### 按应用统计流量
+
+**自定义规则。** 在“未识别”中点击域名旁的“＋ 规则”，选择已有应用或输入名称并选择图标。在“我的规则”中可添加地址、停用或删除规则。[示例和限制](docs/traffic-accounting.zh-CN.md)
+
+在 Wi-Fi 卡片中点击中继器名称可查看根据 DHCP 和邻居表推断的客户端，点击头像可查看图表。中继器的信号不代表客户端的信号。取消 Telegram 重启操作后，原确认按钮会失效。
 - 查看 YouTube、Telegram、Netflix、Google、Yandex 等服务今天、最近 7 天、最近 30 天或累计的流量，也可按设备查看。
 - 可对比不同时间段，并将流量、应用、图表和日志导出为 CSV。
 

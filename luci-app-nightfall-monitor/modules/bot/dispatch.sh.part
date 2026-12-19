@@ -1,6 +1,6 @@
 run() {  # run КОМАНДА (из текста «/status» или из кнопки «status»)
 	case "$1" in
-	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:yes|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
+	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:*|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
 		[ "$ADM" = 1 ] || { reply "🔒 Управление доступно только администраторам. Ваш id: ${FROM:-неизвестен}. Владелец может добавить его в настройку TG_USERS (Монитор → История → Настройки)." ""; return; } ;;
 	esac
 	case "$1" in
@@ -12,13 +12,16 @@ run() {  # run КОМАНДА (из текста «/status» или из кно�
 		widget) cmd_widget ;;
 		clients) cmd_clients ;;
 		traffic) cmd_traffic ;;
+		traffic:*) cmd_traffic "${1#*:}" ;;
 		apps) cmd_apps ;;
+		apps:*) cmd_apps "${1#*:}" ;;
 		speed) cmd_speed ;;
 		sp:run) cmd_speedrun ;;
 		gs|guest) cmd_guest ;;
 		gs:*) a=${1#gs:}; k=${a%%:*}; a=${a#*:}; cb_guest "$k" "${a%%:*}" "$(case "$a" in *:*) echo "${a#*:}" ;; esac)" ;;
 		svc|restart) cmd_services ;;
-		rs:y:*) cb_restart_do "${1#rs:y:}" ;;
+		rs:no:*) consume_ask restart "${1#rs:no:}" cancel; cmd_services ;;
+		rs:y:*) a=${1#rs:y:}; cb_restart_do "${a%%:*}" "${a#*:}" ;;
 		rs:*) cb_restart_ask "${1#rs:}" ;;
 		cl|clear) cmd_clear ;;
 		block) cmd_block ;;
@@ -34,10 +37,11 @@ run() {  # run КОМАНДА (из текста «/status» или из кно�
 		bk:cancel:*) cb_backup_cancel "${1#bk:cancel:}" ;;
 		ok:*|bk:*|ub:*) cb_newdev "${1%%:*}" "${1#*:}" ;;
 		rb|reboot) cmd_reboot ;;
-		rb:yes) do_reboot ;;
+		rb:no:*) consume_ask reboot "${1#rb:no:}" cancel; cmd_menu ;;
+		rb:yes|rb:yes:*) do_reboot "${1#rb:yes:}" ;;
 		report) cmd_report ;;
 		tb:*) cb_toggle "${1#tb:}" ;;
-		*) reply "Не знаю такой команды. Откройте /menu." ;;
+		*) reply "🧭 Не знаю такой команды. Откройте /menu." ;;
 	esac
 }
 
@@ -79,7 +83,7 @@ if [ "$1" = report ]; then reply() { printf '%s\n' "$1"; }; cmd_report; exit 0; 
 [ -n "$CHAT" ] || { echo "TG_CHAT не задан" >&2; exit 1; }
 
 # меню команд в Telegram (кнопка «Меню» у бота)
-"$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"Меню с кнопками"},{"command":"status","description":"Состояние роутера"},{"command":"clients","description":"Кто в сети"},{"command":"traffic","description":"Трафик устройств"},{"command":"apps","description":"Трафик по приложениям"},{"command":"block","description":"Блокировка устройств"},{"command":"guest","description":"Гостевой Wi-Fi"},{"command":"clear","description":"Очистить чат"},{"command":"report","description":"Отчёт за сутки"},{"command":"reboot","description":"Перезагрузить роутер"}]' >/dev/null 2>&1
+"$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"🏠 Главное меню"},{"command":"status","description":"📊 Состояние роутера"},{"command":"clients","description":"🖥 Клиенты LAN"},{"command":"traffic","description":"📈 Трафик устройств"},{"command":"apps","description":"📱 Приложения и маршруты"},{"command":"report","description":"📋 Сводка за сегодня"},{"command":"speed","description":"⚡ Скорость интернета"},{"command":"block","description":"🛡 Доступ в интернет"},{"command":"guest","description":"📶 Гостевой Wi-Fi"},{"command":"wake","description":"💡 Пробуждение устройств"},{"command":"backup","description":"💾 Копия настроек"},{"command":"restart","description":"🛠 Перезапуск служб"},{"command":"update","description":"📦 Обновления"},{"command":"widget","description":"🧩 Диагностика виджетов"},{"command":"clear","description":"🧹 Очистить чат"},{"command":"reboot","description":"🔄 Перезагрузить роутер"},{"command":"help","description":"🧭 Все команды"}]' >/dev/null 2>&1
 
 date +%s > "$DIR/bot.start"; rm -f "$DIR/bot.err"
 upd_done
@@ -88,4 +92,3 @@ off=0
 r=$("$NOTIFY" raw getUpdates -d offset=-1 2>/dev/null)
 last=$(printf '%s' "$r" | parse | tail -n 1 | cut -d'|' -f1)
 [ -n "$last" ] && off=$((last + 1))
-

@@ -3554,3 +3554,276 @@ msgstr "UDP 端口未绑定"
 
 msgid "Поиск по списку…"
 msgstr "搜索列表…"
+
+msgid " дБм · минимум "
+msgstr " dBm · 最低 "
+
+msgid "24 ч назад"
+msgstr "24 小时前"
+
+msgid "Без активности"
+msgstr "空闲时间"
+
+msgid "Видели недавно"
+msgstr "最近在线"
+
+msgid "Все приложения"
+msgstr "全部应用"
+
+msgid "Доступен"
+msgstr "可访问"
+
+msgid "За 24 ч · "
+msgstr "过去 24 小时 · "
+
+msgid "За ретранслятором"
+msgstr "中继器下的设备"
+
+msgid "Загружаю историю…"
+msgstr "正在加载历史记录…"
+
+msgid "Клиенты Wi-Fi"
+msgstr "Wi-Fi 客户端"
+
+msgid "Линк ↑"
+msgstr "上行链路"
+
+msgid "Линк ↓"
+msgstr "下行链路"
+
+msgid "Нет замеров за час"
+msgstr "过去一小时没有采样"
+
+msgid "Нет почасовых данных"
+msgstr "暂无每小时数据"
+
+msgid "Пакетов ↓ / ↑"
+msgstr "数据包 ↓ / ↑"
+
+msgid "Показано в карточке "
+msgstr "卡片中已显示 "
+
+msgid "Показать клиентов"
+msgstr "显示客户端"
+
+msgid "Роутер видит сигнал до ретранслятора. Сигнал самого клиента доступен на ретрансляторе."
+msgstr "路由器只显示与中继器之间的信号。客户端信号请在中继器上查看。"
+
+msgid "Сегодня ↑"
+msgstr "今日 ↑"
+
+msgid "Сегодня ↓"
+msgstr "今日 ↓"
+
+msgid "Сигнал Wi-Fi"
+msgstr "Wi-Fi 信号"
+
+msgid "Сигнал ретранслятора"
+msgstr "中继器信号"
+
+msgid "Скрыть клиентов"
+msgstr "隐藏客户端"
+
+msgid "Средний "
+msgstr "平均 "
+
+msgid "Трафик по часам"
+msgstr "每小时流量"
+
+msgid "Час назад"
+msgstr "一小时前"
+
+msgid "Через"
+msgstr "经由"
+
+msgid "Через мост"
+msgstr "通过网桥"
+
+msgid "через "
+msgstr "经由 "
+
+msgid " МГц"
+msgstr " MHz"
+
+msgid " Мбит/с"
+msgstr " Mbit/s"
+
+msgid " дБ"
+msgstr " dB"
+
+msgid " дБм"
+msgstr " dBm"
+
+msgid " дБм · "
+msgstr " dBm · "
+
+msgid " мин"
+msgstr " 分钟"
+
+msgid " мс"
+msgstr " 毫秒"
+
+msgid " ч "
+msgstr " 小时 "
+
+msgid "Клиенты"
+msgstr "客户端"
+
+msgid "Сайт"
+msgstr "网站"
+
+msgid "Плеер"
+msgstr "播放器"
+
+msgid "Компьютер"
+msgstr "电脑"
+
+msgid "Музыка"
+msgstr "音乐"
+
+msgid "Облако"
+msgstr "云服务"
+
+msgid "Приложения"
+msgstr "应用"
+
+msgid "Видео"
+msgstr "视频"
+
+msgid "Чат"
+msgstr "聊天"
+
+msgid "Люди"
+msgstr "联系人"
+
+msgid "Камера"
+msgstr "相机"
+
+msgid "Поиск"
+msgstr "搜索"
+
+msgid "＋ Создать правило"
+msgstr "＋ 新建规则"
+
+msgid "Изменить"
+msgstr "编辑"
+
+msgid "＋ Добавить адрес"
+msgstr "＋ 添加地址"
+
+msgid "Здесь показаны правила, созданные в интерфейсе. Записи, добавленные вручную в файл, сохраняются отдельно."
+msgstr "这里只显示在界面中创建的规则，文件中手动添加的记录会单独保留。"
+
+msgid "Название приложения"
+msgstr "应用名称"
+
+msgid "Новое приложение"
+msgstr "新应用"
+
+msgid "Мои правила"
+msgstr "我的规则"
+
+msgid "Тип адреса"
+msgstr "地址类型"
+
+msgid "Домен"
+msgstr "域名"
+
+msgid "Порт"
+msgstr "端口"
+
+msgid "Домен или IP"
+msgstr "域名或 IP"
+
+msgid "Убрать адрес из правила?"
+msgstr "从规则中移除此地址？"
+
+msgid "Удалить адрес"
+msgstr "删除地址"
+
+msgid "Удалить правило со всеми адресами?"
+msgstr "删除此规则及其全部地址？"
+
+msgid "Проверьте название, домены, IP и порты. Добавьте от 1 до 64 адресов."
+msgstr "请检查名称、域名、IP 和端口。请添加 1 至 64 个地址。"
+
+msgid "Название или адрес уже есть в правилах. Выберите существующее правило или уберите повтор."
+msgstr "名称或地址已存在。请选择现有规则或移除重复项。"
+
+msgid "Список изменился. Откройте правила заново."
+msgstr "列表已更新，请重新打开规则。"
+
+msgid "Не удалось сохранить правило."
+msgstr "无法保存规则。"
+
+msgid "Добавить к приложению"
+msgstr "添加至应用"
+
+msgid "Значок"
+msgstr "图标"
+
+msgid "Домен включает поддомены. Для IP укажите протокол и порт. На общем IP или CDN могут работать разные приложения."
+msgstr "域名包含其子域名。IP 地址需要指定协议和端口。共享 IP 或 CDN 可能承载多个应用。"
+
+msgid "Правило включено"
+msgstr "启用规则"
+
+msgid "Показывать в истории точные совпадения домена из «Прочего»"
+msgstr "历史记录中将“其他”内完全匹配的域名归入该应用"
+
+msgid "Удалить правило"
+msgstr "删除规则"
+
+msgid "Не удалось загрузить правила."
+msgstr "无法加载规则。"
+
+msgid "‹ Назад"
+msgstr "‹ 返回"
+
+msgid "＋ Правило"
+msgstr "＋ 规则"
+
+msgid "Домены и IP-адреса приложений"
+msgstr "应用域名和 IP 地址"
+
+msgid "Для всех устройств и маршрутов"
+msgstr "适用于所有设备和路由"
+
+msgid "Подробнее"
+msgstr "查看详情"
+
+msgid "Магнит"
+msgstr "Magnit 超市"
+
+msgid "Смотрим"
+msgstr "Smotrim 视频"
+
+msgid "TVIP · Телевидение"
+msgstr "TVIP · 电视"
+
+msgid "Сбер"
+msgstr "Sber 银行"
+
+msgid "Альфа-Банк"
+msgstr "Alfa 银行"
+
+msgid "ВТБ"
+msgstr "VTB 银行"
+
+msgid "2ГИС"
+msgstr "2GIS 地图"
+
+msgid "Пикабу"
+msgstr "Pikabu 社区"
+
+msgid "Хабр"
+msgstr "Habr 科技社区"
+
+msgid "СДЭК"
+msgstr "CDEK 快递"
+
+msgid "Авто.ру"
+msgstr "Auto.ru 汽车"
+
+msgid "Ассистент"
+msgstr "Ассистент 远程协助"

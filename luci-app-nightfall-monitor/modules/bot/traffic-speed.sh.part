@@ -1,56 +1,187 @@
-cmd_clients() {
-	[ -r "$PROC/net/arp" ] || { reply "Таблица ARP недоступна."; return; }
+# Use the same router/ISP exclusions and name normalization as LuCI.
+history_read() { sh "$HISTORY" "$@"; }
+
+client_rows() {
 	wan=$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)
-	out=$( { names; echo ---; awk -v wan="$wan" 'NR > 1 && $3 == "0x2" { print $1, $4, $6 }' "$PROC/net/arp"; } | awk -v wan="$wan" '
-		/^---$/ { f = 1; next }
-		!f { nm[$1] = $2; next }
-		$3 == wan && !($1 in nm) { next }   # на WAN-интерфейсе только клиенты из аренд DHCP (схема «на одной ноге»)
-		{ n++; printf "• %s: %s (%s)\n", ($1 in nm && nm[$1] != "" ? nm[$1] : "без имени"), $1, $2 }
-		END { if (!n) print "Устройств не видно." }' | head -n 40)
-	reply "🖥 В сети сейчас:
-$out"
+	{ cat "$LEASES" 2>/dev/null; echo ---; cat "$PROC/net/arp" 2>/dev/null; } |
+	awk -v now="$(date +%s)" -v wan="$wan" '
+		/^---$/ { arp=1; next }
+		!arp && ($1==0 || $1>now) { name[$3]=$4; mac[$3]=toupper($2); next }
+		arp && $3=="0x2" && ($6!=wan || $1 in mac) && !seen[$1]++ {
+			ip[++n]=$1; hop[$1]=toupper($4); count[hop[$1]]++
+		}
+		END { for(i=1;i<=n;i++) {
+			k=ip[i]; via=(count[hop[k]]>1 && mac[k]!="" && mac[k]!=hop[k] && tolower(name[k]) !~ /^re[0-9]+([.]lan)?$/)
+			print "• " (via ? "🔗 " : "🖥 ") (name[k]!="" && name[k]!="*" ? name[k] " · " : "") k (via ? " ↳ через мост" : "") "\n  " (mac[k]!="" ? mac[k] : hop[k])
+		} }'
+}
+cmd_clients() {
+	[ -r "$PROC/net/arp" ] || { reply "⚠️ Таблица ARP недоступна." "$KB_BACK"; return; }
+	out=$(client_rows)
+	n=$(printf '%s\n' "$out" | grep -c '^•')
+	reply "🖥 Клиенты LAN · $n
+Включая недавно активных
+
+$(printf '%s\n' "$out" | head -n 60)
+$(if [ "$n" -gt 30 ]; then echo "Показаны 30 из $n"; fi)" "$KB_STATS"
 }
 
-cmd_traffic() {
-	[ -s "$DIR/dev.day" ] || { reply "Данных о трафике за сегодня пока нет."; return; }
-	out=$( { names; echo ---; cat "$DIR/dev.day"; } | awk "$BYTES"'
-		/^---$/ { f = 1; next }
-		!f { nm[$1] = $2; next }
-		NF >= 3 { n++; if (n > 8) next; printf "• %s: ↓ %s, ↑ %s\n", ($1 in nm && nm[$1] != "" ? nm[$1] : $1), fb($2), fb($3) }')
-	reply "📈 Трафик устройств за сегодня:
-$out"
+# Fixed-width decimal keys keep reverse lexical ordering exact on small sort implementations.
+# Aggregate both directions by hardware identity before ranking, never by hostname.
+device_summary() {
+	{ cat "$LEASES" 2>/dev/null; echo ---; cat "$DIR/device.ipmac.map" 2>/dev/null; echo ---; history_read bot-day devices; } |
+	awk -v now="$(date +%s)" '
+		function keyip(ip, a,b,h,left,right,i,v,g) {
+			if(!index(ip,":")) return ip
+			split(tolower(ip),h,"::")
+			left=split(h[1],a,":"); right=split(h[2],b,":")
+			v=""
+			for(i=1;i<=8;i++) {
+				g=(i<=left ? a[i] : (i>8-right ? b[i-8+right] : ""))
+				v=v (i>1?":":"") substr("0000" g,1+length(g))
+			}
+			return v
+		}
+		/^---$/ { section++; next }
+		!section {
+			if ($1==0 || $1>now) {
+				m=toupper($2); if ($3 in owner && owner[$3]!=m) conflict[$3]=1
+				owner[$3]=m; if ($4!="*" && $4!="") { gsub(/[|]/," ",$4); nm[m]=$4 }
+			}
+			next
+		}
+		section==1 { split($0,a,"|"); if (!(a[1] in owner)) owner[a[1]]=toupper(a[2]); next }
+		NF>=3 {
+			key=keyip($1); m=(!conflict[key] && owner[key]!="" ? owner[key] : key)
+			if (!ip[m] || index(ip[m],":")) ip[m]=$1
+			d[m]+=$2; u[m]+=$3
+		}
+		END { for (m in d) if (d[m]+u[m]>0) printf "%020.0f|%s|%.0f|%.0f\n",d[m]+u[m],(nm[m]!=""?nm[m] " · ":"") ip[m],d[m],u[m] }' |
+	LC_ALL=C sort -r | awk -F'|' -v lim="$1" -v page="$2" "$BYTES"'
+		{ total+=$1; d+=$3; u+=$4
+		  if(page!="" || NR<=lim) lines[NR]=sprintf("\n%d. %s · %s",NR,$2,fb($1)) (lim>5 ? sprintf("\n    ↓ %s   ↑ %s",fb($3),fb($4)) : "")
+		  else rest+=$1 }
+		END {
+			if(!NR){print "🕓 Пока нет данных по устройствам.";exit}
+			start=0
+			if(page!="") {
+				pages=int((NR+lim-1)/lim); if(page>pages || page<1) page=1
+				start=(page-1)*lim; print "PAGE",page,pages
+			}
+			printf "🖥 Устройства · %s\n↓ %s   ↑ %s\n",fb(total),fb(d),fb(u)
+			for(i=start+1;i<=NR && i<=start+lim;i++) printf "%s",lines[i]
+			if(page=="" && NR>lim) printf "\n⋯ Ещё %d · %s",NR-lim,fb(rest)
+		}'
 }
 
-cmd_apps() {
-	[ "$(cfg APPS)" = 1 ] || { reply "Учёт по приложениям выключен. Включите его в карточке «Трафик по приложениям» на странице «Обзор»."; return; }
-	[ -s "$DIR/apps.day" ] || { reply "Данных по приложениям пока нет."; return; }
-	out=$(awk -F'|' "$BYTES"'
-		NF >= 5 { a = $2; if (a ~ /^Прочее/) a = "Прочее"; r = ($3 == "VPN" ? "v" : ($3 == "Direct" ? "d" : "x")); t = $4 + $5; total[a] += t; route[a, r] += t }
-		NF == 4 { a = $2; if (a ~ /^Прочее/) a = "Прочее"; total[a] += $3 + $4; route[a, "x"] += $3 + $4 }
-		END { for (a in total) printf "%.0f|%s|%.0f|%.0f|%.0f\n", total[a], a, route[a, "v"], route[a, "d"], route[a, "x"] }' "$DIR/apps.day" | sort -rn | head -n 10 | awk -F'|' "$BYTES"'{ printf "• %s: %s", $2, fb($1); if ($3 > 0) printf " · VPN %s", fb($3); if ($4 > 0) printf " · напрямую %s", fb($4); if ($5 > 0) printf " · неизвестно %s", fb($5); printf "\n" }')
-	reply "📱 Трафик по приложениям за сегодня:
-$out"
+app_summary() {
+	[ "$(cfg APPS)" = 1 ] || { echo "ℹ️ Учёт приложений выключен."; return; }
+	[ "$(cfg LITE)" != 1 ] || { echo "ℹ️ Учёт приложений недоступен в режиме Lite."; return; }
+	devbytes=$(history_read bot-day devices | awk 'NF>=3{s+=$2+$3} END{printf "%.0f",s}')
+	history_read bot-day apps | awk -F'|' '
+		NF>=5 {
+			a=$2; if(a ~ /^Прочее( ·|$)/) a="Прочее"
+			r=($3=="VPN"?"v":($3=="Direct"?"d":"x")); t=$4+$5
+			total[a]+=t; route[a,r]+=t; down[a]+=$4; up[a]+=$5
+		}
+		END { for(a in total) if(total[a]>0) printf "%020.0f|%s|%.0f|%.0f|%.0f|%.0f|%.0f\n",total[a],a,route[a,"v"],route[a,"d"],route[a,"x"],down[a],up[a] }' |
+	LC_ALL=C sort -r | awk -F'|' -v devices="$devbytes" -v lim="$1" -v page="$2" "$BYTES"'
+		{
+			total+=$1; v+=$3; d+=$4; x+=$5; down+=$6; up+=$7
+			if ($2=="Прочее"){other=$1;next}
+			n++; if (page=="" && n>lim){rest+=$1;next}
+			line[n]=sprintf("%d. %s · %s",n,$2,fb($1))
+			if(lim>5) line[n]=line[n] sprintf("\n    ↓ %s   ↑ %s",fb($6),fb($7)) ($3>0?"\n    🟣 VPN " fb($3):"") ($4>0?"\n    🟢 Напрямую " fb($4):"") ($5>0?"\n    ⚪ Не определено " fb($5):"")
+		}
+		END {
+			if(!total){print "🕓 Пока нет данных по приложениям.";exit}
+			start=0
+			if(page!="") {
+				pages=(n ? int((n+lim-1)/lim) : 1); if(page>pages || page<1) page=1
+				start=(page-1)*lim; print "PAGE",page,pages
+			}
+			printf "📱 Приложения · %s\n↓ %s   ↑ %s\n\n🟣 VPN · %s\n🟢 Напрямую · %s\n⚪ Не определено · %s\n",fb(total),fb(down),fb(up),fb(v),fb(d),fb(x)
+			gap=devices-total
+			if (gap>10485760 && gap>devices*0.01) printf "ℹ️ Без разбивки по приложениям · %s\n",fb(gap)
+			if (devices>0 && -gap>10485760 && -gap>devices*0.01) printf "Больше итога устройств на %s\n",fb(-gap)
+			p=100*(total-other)/total
+			pct=sprintf("%.1f",p); sub(/[.]/,",",pct); printf "\n🎯 Распознано · %s\n%s  %s%%\n",fb(total-other),fill(p/100,"🟦"),pct
+			for(i=start+1;i<=start+lim && i<=n;i++) printf "\n%s",line[i]
+			if(page=="" && n>lim) printf "\n⋯ Ещё %d · %s",n-lim,fb(rest)
+			if(other) printf "\n⚪ Прочее · %s",fb(other)
+		}'
 }
+
+overview_total() {
+	history_read traffic | awk -v day="$(date +%Y%m%d)" -F']' "$BYTES"'
+		{ for(i=1;i<=NF;i++) if(index($i,"\"" day "\",")) {
+			n=split($i,r,",")
+			printf "🌐 Обзор · %s (%s)\n",fb(r[n-2]+r[n-1]),(r[n]==1?"устройства":"WAN")
+		} }'
+}
+
+day_title() {
+	stamp=$(cat "$DIR/day.date" 2>/dev/null)
+	if [ -n "$stamp" ] && [ "$stamp" != "$(date +%Y%m%d)" ]; then printf 'Последние данные · %s' "$stamp"
+	else date '+Сегодня · %d.%m · %H:%M'; fi
+}
+
+# Page count travels with the sorted rows, so totals and pages use one read.
+stats_page() {
+	kind=$1
+	case "$2" in [1-9]|[1-9][0-9]) requested=$2 ;; *) requested=1 ;; esac
+	case "$kind" in
+		traffic) data=$(device_summary 8 "$requested"); heading="📅 $(day_title)
+$(overview_total)" ;;
+		apps) data=$(app_summary 8 "$requested"); heading="📅 $(day_title)" ;;
+		*) return 1 ;;
+	esac
+	kb=$KB_STATS
+	case "$data" in
+		"PAGE "*)
+			meta=$(printf '%s\n' "$data" | head -n 1)
+			data=$(printf '%s\n' "$data" | sed '1d')
+			set -- $meta
+			if [ "$3" -gt 1 ]; then
+				prev=$(( $2 - 1 )); next=$(( $2 + 1 ))
+				[ "$prev" -ge 1 ] || prev=$3
+				[ "$next" -le "$3" ] || next=1
+				nav=$(printf '[{"text":"‹ Назад","callback_data":"%s:%d"},{"text":"↻ %d / %d","callback_data":"%s:%d"},{"text":"Далее ›","callback_data":"%s:%d"}]' "$kind" "$prev" "$2" "$3" "$kind" "$2" "$kind" "$next")
+				kb=$(printf '%s' "$KB_STATS" | sed "s|\\[\\[|[$nav,[|")
+			fi ;;
+	esac
+	reply "$heading
+$data" "$kb"
+}
+cmd_traffic() { stats_page traffic "${1:-1}"; }
+cmd_apps() { stats_page apps "${1:-1}"; }
 
 cmd_speed() {
 	l=$(tail -n 1 "$DIR/speed.log" 2>/dev/null)
 	[ -n "$l" ] || { reply "⚡ Замеров скорости пока нет. Нажмите «Замерить сейчас»." "$KB_SPEED"; return; }
 	set -- $l
 	when=$(date -d "@$1" '+%d.%m %H:%M' 2>/dev/null || echo "$1")
-	if [ "$6" = fail ]; then reply "⚡ Замер от $when не удался: нет связи или скорость слишком низкая. Попробуйте ещё раз." "$KB_SPEED"; return; fi
-	reply "⚡ Последний замер скорости ($when): $(awk -v m="$2" 'BEGIN { printf "%.0f Мбит/с", m }')" "$KB_SPEED"
+	if [ "$6" = fail ]; then reply "⚠️ Замер не удался · $when
+Проверьте подключение к интернету. Попробуйте ещё раз." "$KB_SPEED"; return; fi
+	reply "⚡ Последний замер скорости
+🕒 $when
+
+🚀 $(awk -v m="$2" 'BEGIN { printf "%.0f Мбит/с", m }')" "$KB_SPEED"
 }
 # замер по кнопке: роутер качает тестовый файл около 12 секунд; когда закончит, это же сообщение покажет результат
 cmd_speedrun() {
 	"$SPEEDBIN" start >/dev/null 2>&1
 	reply "⏳ Замеряю скорость…
 Роутер качает тестовый файл, это займёт секунд 15." ""
-	[ -n "$MID" ] || MID=$LASTID
+	[ -n "$SHOWN" ] || return
+	MID=$SHOWN
 	( i=0
+	  EDIT_ONLY=1
 	  while [ "$i" -lt 45 ]; do
 		sleep 1; i=$((i + 1))
 		p=$(cat "$DIR/speed.lock" 2>/dev/null); [ -n "$p" ] && [ -d "$PROC/$p" ] || break
 	  done
+	  # A removed progress message must not reappear as a new panel.
 	  cmd_speed ) >/dev/null 2>&1 &
 }
 
