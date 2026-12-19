@@ -21,6 +21,10 @@ if [ "$m" = getUpdates ]; then
 	if [ -s "$T/updates" ] && ! printf '%s' "$*" | grep -q 'offset=-1'; then cat "$T/updates"; : > "$T/updates"; else echo '{"ok":true,"result":[]}'; fi
 elif [ "$m" = editMessageText ] && [ -e "$T/edit.fail" ]; then
 	echo '{"ok":false,"error_code":400,"description":"Bad Request: message to edit not found"}'
+elif [ "$m" = sendMessage ] && [ -e "$T/send.fail" ]; then
+	echo '{"ok":false,"error_code":500,"description":"send failed"}'
+elif [ "$m" = deleteMessages ] && [ -e "$T/delete.fail" ]; then
+	echo '{"ok":false,"error_code":500,"description":"delete failed"}'
 elif [ "$m" = sendMessage ] || { [ "$m" = sendWidget ] && [ ! -e "$T/widget.fail" ]; }; then
 	n=$(( $(cat "$T/mid" 2>/dev/null || echo 100) + 1 )); echo $n > "$T/mid"; printf '{"ok":true,"result":{"message_id":%s,"chat":{"id":1}}}' "$n"
 elif [ "$m" = sendWidget ]; then
@@ -144,13 +148,33 @@ conf 111 "" "" 0; rm -f "$T/mid"; printf '41\n' > "$T/bot.msgs"; upd 111 111 "/s
 grep -q '^DEL' "$T/calls" && bad "TG_CLEAN=0: сообщения удалены" || ok "TG_CLEAN=0: ничего не удаляется"
 conf -100500 111; rm -f "$T/mid"; : > "$T/bot.msgs"; upd -100500 111 "/status"; runbot; sleep 1
 grep -q '^DEL' "$T/calls" && bad "группа: сообщения удалены автоматически" || ok "группа: автоматическая очистка выключена"
-# нажатие на последнем ответе правит его на месте, на старом приходит новое сообщение внизу
-conf 111 ""; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1
-grep -q '^EDIT' "$T/calls" && ! grep -q '^DEL' "$T/calls" && ok "кнопка на последнем ответе: правка на месте" || bad "кнопка на последнем ответе: $(cat "$T/calls" | cut -c1-80)"
-conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot; sleep 1
-grep -q 'METHOD sendMessage' "$T/calls" && grep '^DEL' "$T/calls" | grep -q '41' && ok "кнопка на старом ответе: новое сообщение внизу, старые удалены" || bad "кнопка на старом ответе: $(cat "$T/calls" | cut -c1-80)"
-# кнопка на уведомлении (его бот не отслеживает) правит его на месте и ничего не удаляет
-conf 111 ""; printf '41\n' > "$T/bot.msgs"; upd cb 111 111 "status"; runbot; sleep 1
+# Текущую панель редактируем, прежние ответы убираем, саму панель не удаляем.
+conf 111 ""; printf '41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+grep -q '^EDIT' "$T/calls" && grep -q '^DEL .*message_ids=\[41\]' "$T/calls" &&
+	[ "$(cat "$T/bot.msgs")" = 42 ] && ok "Чистый чат: главное меню заменяет текущую панель, старый диалог удалён" ||
+	bad "Чистый чат: старый диалог или активная панель обработаны неверно"
+conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+upd cb 111 111 "status"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot
+grep -q 'METHOD sendMessage' "$T/calls" && grep -q '^DEL .*message_ids=\[41,42\]' "$T/calls" &&
+	[ "$(cat "$T/bot.msgs")" = 101 ] && ok "кнопка на старом ответе: новое сообщение внизу, старые удалены" ||
+	bad "кнопка на старом ответе: $(cut -c1-80 "$T/calls")"
+# При ошибке отправки панель не исчезает; при ошибке очистки id доступны для следующей попытки.
+conf 111 ""; printf '40\n41\n42\n' > "$T/bot.msgs"; echo 42 > "$T/bot.panel"
+touch "$T/send.fail"; upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":41/' "$T/updates"; runbot
+rm -f "$T/send.fail"
+! grep -q 'METHOD deleteMessages' "$T/calls" && grep -qx 40 "$T/bot.msgs" &&
+	[ "$(cat "$T/bot.panel")" = 42 ] && ok "Чистый чат: при сбое отправки старые панели остаются" ||
+	bad "Чистый чат: потеря панели после сбоя отправки"
+touch "$T/delete.fail"; upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+rm -f "$T/delete.fail"
+grep -q 'METHOD deleteMessages' "$T/calls" && grep -qx 40 "$T/bot.msgs" &&
+	ok "Чистый чат: id сохранены при сбое удаления" || bad "Чистый чат: id потеряны при сбое удаления"
+upd cb 111 111 "menu"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot
+grep -q '^DEL .*message_ids=\[40,41\]' "$T/calls" && [ "$(cat "$T/bot.msgs")" = 42 ] &&
+	ok "Чистый чат: на следующем ответе очистка повторена" || bad "Чистый чат: очистка не повторилась"
+# Кнопка на уведомлении (его бот не отслеживает) правит его на месте и ничего не удаляет.
+conf 111 ""; printf '41\n' > "$T/bot.msgs"; upd cb 111 111 "status"; runbot
 grep -q '^EDIT' "$T/calls" && ! grep -q '^DEL' "$T/calls" && ok "кнопка на уведомлении: правка на месте, ничего не удаляется" || bad "кнопка на уведомлении"
 # «Очистить чат»
 conf 111 ""; rm -f "$T/mid"; printf '41\n42\n' > "$T/bot.msgs"; upd cb 111 111 "cl"; sed -i 's/"message_id":5/"message_id":42/' "$T/updates"; runbot; sleep 1

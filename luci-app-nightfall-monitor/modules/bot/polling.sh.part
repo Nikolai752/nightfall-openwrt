@@ -32,22 +32,35 @@ while :; do
 			fi
 			# «убирать за собой»: в личном чате в чате остаётся один свежий ответ внизу (в группе чужие сообщения не трогаем)
 			CLEAN=1; [ "$(cfg TG_CLEAN)" = 0 ] && CLEAN=0; case "$CHAT" in -*) CLEAN=0 ;; esac
-			OLD=""
+			OLD=""; SHOWN=""; LASTID=""; AUTO_CLEAN=0; MANUAL_CLEAR=0
+			PANEL=$(cat "$DIR/bot.panel" 2>/dev/null)
 			if [ -n "$cb" ]; then
 				"$NOTIFY" raw answerCallbackQuery -d "callback_query_id=$cb" >/dev/null 2>&1 &   # подтверждение нажатия в фоне, чтобы не задерживать ответ
 				MID=$mid; UMID=""
-				# Keep the document message visible; restore steps are posted as separate messages.
+				# Keep the document message visible; restore steps are posted separately.
 				case "$dt" in bk:check:*) MID="" ;; esac
-				# кнопку нажали на старом ответе, который уже не внизу: присылаем новый, старый удаляем
-				if grep -qx "$mid" "$DIR/bot.widgets" 2>/dev/null; then OLD="$mid"; MID=""   # кнопка под виджетом: его правкой не заменить, присылаем новое сообщение
-				elif [ "$CLEAN" = 1 ] && grep -qx "$mid" "$MSGS" 2>/dev/null && [ "$(tail -n 1 "$MSGS")" != "$mid" ]; then OLD=$(cat "$MSGS"); : > "$MSGS"; MID=""; fi
+				if [ -n "$mid" ] && { [ "$mid" = "$PANEL" ] || grep -qxF "$mid" "$MSGS" "$DIR/bot.widgets" 2>/dev/null; }; then
+					if [ "$CLEAN" = 1 ]; then
+						AUTO_CLEAN=1; OLD="$(cat "$MSGS" 2>/dev/null) $PANEL $mid"
+						latest=$(tail -n 1 "$MSGS" 2>/dev/null); latest=${latest:-$PANEL}
+						[ "$latest" = "$mid" ] || MID=""   # старая панель: новый ответ внизу
+					fi
+					if grep -qxF "$mid" "$DIR/bot.widgets" 2>/dev/null; then
+						[ "$AUTO_CLEAN" = 1 ] || OLD="$mid"
+						MID=""   # виджет нельзя заменить текстовой правкой
+					fi
+				fi
 				run "$dt"; MID=""
 			else
 				UMID=$mid; [ -z "$UMID" ] || track "$UMID"
-				if [ "$CLEAN" = 1 ]; then OLD="$(cat "$MSGS") $(cat "$DIR/bot.panel" 2>/dev/null)"; : > "$MSGS"; fi   # и прежняя панель, даже если её нет в списке
+				if [ "$CLEAN" = 1 ]; then AUTO_CLEAN=1; OLD="$(cat "$MSGS" 2>/dev/null) $PANEL"; fi
 				handle "$txt"; UMID=""
 			fi
-			[ -z "$OLD" ] || purge $OLD
+			if [ "$AUTO_CLEAN" = 1 ]; then
+				[ "$MANUAL_CLEAR" = 1 ] || clean_old_panels $OLD $(cat "$MSGS" 2>/dev/null)
+			elif [ -n "$SHOWN" ] && [ -n "$OLD" ]; then
+				purge $OLD
+			fi
 		done < "$DIR/bot.upd" ;;
 	*)
 		fails=$((fails + 1)); hb 0; d=$((fails * 10)); [ "$d" -le 120 ] || d=120

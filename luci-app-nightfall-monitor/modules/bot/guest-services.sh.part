@@ -73,11 +73,12 @@ cb_restart_do() {  # cb_restart_do wifi|dns|fw|net
 
 # ---- очистка чата ----
 cmd_clear() {
-	old="$(cat "$MSGS" 2>/dev/null) $MID $UMID"; : > "$MSGS"
+	MANUAL_CLEAR=1
+	old="$(cat "$MSGS" "$DIR/bot.panel" 2>/dev/null) $MID $UMID"
 	MID=""; reply "🧹 Чат очищен
 
 🏠 $HOST · Главное меню"
-	purge $old
+	clean_old_panels $old
 }
 
 cmd_menu() { reply "🏠 $HOST · Главное меню

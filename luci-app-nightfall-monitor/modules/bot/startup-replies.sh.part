@@ -48,25 +48,46 @@ KB_RESTORE_CONFIRM='{"inline_keyboard":[[{"text":"✅ Восстановить �
 MID=""   # id сообщения с нажатой кнопкой: если он есть, ответ правит это сообщение, а не шлёт новое
 UMID=""  # id сообщения-команды, которую написал человек (его удаляем, чтобы в чате оставался только ответ)
 LASTID="" # id последнего отправленного ботом сообщения
+SHOWN=""  # id последнего успешно показанного ответа (нового или отредактированного)
 MSGS="$DIR/bot.msgs"   # id сообщений бота и команд: по ним работает очистка чата
 reply() {
 	if [ -n "$MID" ]; then
-		r=$("$NOTIFY" edit "$MID" "$1" "${2-$KB_MAIN}" 2>/dev/null)
-		# правка не удалась и notify прислал новое сообщение: запоминаем его, старое удаляем (иначе в чате остаются две панели с кнопками)
-		LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-		if [ -n "$LASTID" ]; then track "$LASTID"; echo "$LASTID" > "$DIR/bot.panel"; purge "$MID"; fi
+		r=$("$NOTIFY" edit "$MID" "$1" "${2-$KB_MAIN}" 2>/dev/null) || return
+		# Успешная правка не возвращает id. При подмене новым сообщением notify возвращает его id.
+		LASTID=$(reply_id "$r")
+		if [ -n "$LASTID" ]; then
+			record_panel "$LASTID"
+			[ "${AUTO_CLEAN:-0}" = 1 ] || purge "$MID"
+		else
+			SHOWN=$MID
+		fi
 	else
-		r=$("$NOTIFY" reply "$1" "${2-$KB_MAIN}" 2>/dev/null)
-		LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
-		[ -z "$LASTID" ] || { track "$LASTID"; echo "$LASTID" > "$DIR/bot.panel"; }
+		r=$("$NOTIFY" reply "$1" "${2-$KB_MAIN}" 2>/dev/null) || return
+		LASTID=$(reply_id "$r")
+		[ -z "$LASTID" ] || record_panel "$LASTID"
 	fi
 }
+reply_id() { printf '%s' "$1" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1; }
 track() { echo "$1" >> "$MSGS"; tail -n 100 "$MSGS" > "$MSGS.t" 2>/dev/null && mv "$MSGS.t" "$MSGS"; }
-# purge ID…: удалить сообщения одним запросом, в фоне (Telegram сам пропускает уже удалённые и старше 48 часов)
+record_panel() { SHOWN=$1; track "$1"; echo "$1" > "$DIR/bot.panel"; }
+purge_ids() { printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -; }
+# Ручная очистка и подмена сообщений вне «Чистого чата» остаются неблокирующими.
 purge() {
-	ids=$(printf '%s\n' "$@" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -)
+	ids=$(purge_ids "$@")
 	[ -n "$ids" ] || return 0
 	"$NOTIFY" raw deleteMessages -d "chat_id=$CHAT" -d "message_ids=[$ids]" >/dev/null 2>&1 &
+}
+# В «Чистом чате» удаляем только известные сообщения и только после удачного ответа.
+# При отказе Telegram оставляем список для повторной попытки на следующем ответе.
+clean_old_panels() {
+	[ -n "$SHOWN" ] || return 0
+	ids=$(printf '%s\n' "$@" | grep -vxF "$SHOWN" | grep -E '^[0-9]+$' | sort -un | head -n 100 | paste -sd, -)
+	if [ -n "$ids" ]; then
+		clean_result=$(NF_TMO=4 "$NOTIFY" raw deleteMessages -d "chat_id=$CHAT" -d "message_ids=[$ids]" 2>/dev/null)
+		case "$clean_result" in *'"ok":true'*) ;; *) return 0 ;; esac
+	fi
+	printf '%s\n' "$SHOWN" > "$MSGS"
+	printf '%s\n' "$SHOWN" > "$DIR/bot.panel"
 }
 
 # ---- форматирование ----

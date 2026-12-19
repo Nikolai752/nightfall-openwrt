@@ -70,8 +70,8 @@ send_widget() {
 	LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
 	[ -n "$LASTID" ] || { widget_err "ответ без message_id: $r"; return 1; }
 	rm -f "$DIR/bot.widget.err"
-	track "$LASTID"; echo "$LASTID" >> "$DIR/bot.widgets"; tail -n 30 "$DIR/bot.widgets" > "$DIR/bot.widgets.t" && mv "$DIR/bot.widgets.t" "$DIR/bot.widgets"
-	[ -z "$MID" ] || purge "$MID"
+	record_panel "$LASTID"; echo "$LASTID" >> "$DIR/bot.widgets"; tail -n 30 "$DIR/bot.widgets" > "$DIR/bot.widgets.t" && mv "$DIR/bot.widgets.t" "$DIR/bot.widgets"
+	[ -z "$MID" ] || [ "${AUTO_CLEAN:-0}" = 1 ] || purge "$MID"
 	return 0
 }
 cmd_status() {
