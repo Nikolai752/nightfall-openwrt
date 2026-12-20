@@ -58,10 +58,11 @@ neigh_dump() {
 # Join a single neighbour snapshot to live DHCP leases and associated stations.
 # R = endpoint behind an associated radio, A = direct neighbour, W = station,
 # H = shared next hop (never an endpoint), C = candidate for an active check.
+# B (policy only) = owner MAC, IPv4, relay MAC, neighbour device, lease expiry.
 device_snapshot() {
 	{
 		printf '%s\n' "$wm" | awk 'NF { print "W", tolower($1) }'
-		[ -r "$LEASES" ] && awk -v now="$(date +%s)" '$1 ~ /^[0-9]+$/ && ($1 == 0 || $1 > now) {print "L", $3, tolower($2)}' "$LEASES"
+		[ -r "$LEASES" ] && awk -v now="$(date +%s)" '$1 ~ /^[0-9]+$/ && ($1 == 0 || $1 > now) {print "L", $3, tolower($2), $1}' "$LEASES"
 		neigh_dump | awk '/lladdr/ {
 			m = d = ""
 			for (i = 1; i < NF; i++) {
@@ -73,24 +74,32 @@ device_snapshot() {
 		printf '%s\n' "$answers" | awk 'NF { print "P", $1 }'
 	} | awk -v mode="$1" '
 		function mac(m) { return length(m) == 17 && m ~ /^[[:xdigit:]][[:xdigit:]](:[[:xdigit:]][[:xdigit:]])+$/ }
+		function ipv4(ip, a, i) {
+			if (split(ip, a, ".") != 4) return 0
+			for (i = 1; i <= 4; i++) if (a[i] !~ /^(0|[1-9][0-9]?[0-9]?)$/ || a[i] > 255) return 0
+			return a[1] > 0 && a[1] != 127 && a[1] < 224
+		}
 		$1 == "W" && mac($2) { wifi[$2] = 1; next }
 		$2 !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { next }
 		$1 == "P" { ping[$2] = 1; next }
 		!mac($3) { next }
 		$1 == "L" {
-			if ($2 in lease && lease[$2] != $3) conflict[$2] = 1
-			lease[$2] = $3; ips[$2] = 1; next
+			if ($2 in lease && (lease[$2] != $3 || mode == "policy")) conflict[$2] = 1
+			lease[$2] = $3; expiry[$2] = $4; leases[$3]++; ips[$2] = 1; next
 		}
 		$1 == "N" && $4 !~ /^(FAILED|INCOMPLETE)$/ {
-			if ($2 in hop && hop[$2] != $3) conflict[$2] = 1
+			if ($2 in hop && (hop[$2] != $3 || (mode == "policy" && iface[$2] != $5))) conflict[$2] = 1
 			hop[$2] = $3; state[$2] = $4; iface[$2] = $5; ips[$2] = 1
 		}
 		END {
 			for (ip in hop) {
 				h = hop[ip]; count[h]++
 				if (ip in lease && lease[ip] == h && !(ip in conflict)) direct[h] = 1
-				if (h in wifi && ip in lease && lease[ip] != h && !(lease[ip] in wifi) && !(ip in conflict)) {
-					via[ip] = h; bridge[h] = 1
+				if (h in wifi && ip in lease && lease[ip] != h && !(lease[ip] in wifi)) {
+					if (!(ip in conflict)) via[ip] = h
+					# A conflict cannot authorize an IP rule, but still warns
+					# the writer not to put a potential shared MAC in its set.
+					if (ip in via || mode == "policy") bridge[h] = 1
 				}
 			}
 			for (h in wifi) {
@@ -99,6 +108,13 @@ device_snapshot() {
 			}
 			for (ip in ips) {
 				h = hop[ip]; s = state[ip]; m = (ip in lease ? lease[ip] : h)
+				if (mode == "policy") {
+					# STALE is not live presence, but the match still requires
+					# this exact relay AND address on every forwarded packet.
+					if (ip in via && leases[m] == 1 && expiry[ip] > 0 && ipv4(ip) && s ~ /^(REACHABLE|STALE|DELAY|PROBE)$/)
+						print "B", m, ip, h, iface[ip], expiry[ip]
+					continue
+				}
 				if (ip in conflict || (!(ip in lease) && (count[h] > 1 || h in bridge))) {
 					if (mode == "diagnose") print "UNKNOWN", ip, h, s
 					else print "X", ip
@@ -116,6 +132,22 @@ device_snapshot() {
 				if (!live && !(m in wifi) && !(h in wifi) && mode == "probe") print "C", ip
 			}
 		}'
+}
+
+# Keep confirmed shared radio MACs for this boot only. Losing an iwinfo or
+# neighbour snapshot must not turn a saved group rule into a radio-wide block.
+# Only writer-locked commands update the cache; list and diagnose stay passive.
+remember_shared_radios() {
+	local fresh merged
+	known_relays=$(cat "$SHARED_CACHE" 2>/dev/null) || known_relays=""
+	fresh=$(printf '%s\n' "$1" | awk '$1 == "H" { print $2 }')
+	[ -n "$fresh" ] || return 0
+	merged=$(printf '%s\n%s\n' "$known_relays" "$fresh" | awk 'NF' | LC_ALL=C sort -u)
+	if [ "$merged" != "$known_relays" ]; then
+		printf '%s\n' "$merged" > "$SHARED_CACHE.tmp.$$" &&
+			mv "$SHARED_CACHE.tmp.$$" "$SHARED_CACHE" || return 1
+	fi
+	known_relays=$merged
 }
 
 relay_diagnose() {

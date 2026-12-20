@@ -10,8 +10,13 @@ esac
 # Refuse new individual rules on a known shared radio. Always allow removals.
 check_target() {
 	own_macs | tr 'A-Z' 'a-z' | grep -Fxq "$1" && fail "это адрес самого роутера"
+	local seen=""
 	wm=$(wifi_macs); answers=
-	if printf '%s\n' "$wm" | grep -Fixq "$1" && device_snapshot guard | grep -Fxq "H $1"; then
+	if printf '%s\n' "$wm" | grep -Fixq "$1"; then
+		seen=$(device_snapshot policy)
+	fi
+	remember_shared_radios "$seen" || write_error
+	if printf '%s\n' "$known_relays" | grep -Fxq "$1"; then
 		fail "общий MAC ретранслятора: выберите отдельное устройство"
 	fi
 }

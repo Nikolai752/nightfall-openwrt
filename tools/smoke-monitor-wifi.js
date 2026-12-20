@@ -5,7 +5,9 @@ const path = require('path');
 const mac = n => '02:00:00:00:00:' + n;
 function wifiHistoryFixture(args, now) {
 	if (args[0] === 'wifi' && !args[1])
-		return { now, events: [], rows: [[now - 60, mac('10'), -56, 'phy0-ap0']] };
+		return { now,
+			events: [[now - 120, mac('10'), 'leave', 'phy0-ap0'], [now - 60, mac('10'), 'join', 'phy0-ap0']],
+			rows: [[now - 60, mac('10'), -56, 'phy0-ap0']] };
 	if (args[0] !== 'wifi' || !args[1] || !args[1].startsWith('02:00:00:00:00:')) return null;
 	if (args[1] === mac('10')) {
 		const base = Math.floor((now - 8000) / 300) * 300 + 60;

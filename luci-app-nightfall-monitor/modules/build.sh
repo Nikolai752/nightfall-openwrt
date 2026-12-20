@@ -97,6 +97,7 @@ bundle root/usr/libexec/nightfall-block 755 \
     block/quotas.sh.part \
     block/groups.sh.part \
     block/events.sh.part \
+    block/relay-policy.sh.part \
     block/apply.sh.part \
     block/live-devices.sh.part \
     block/commands.sh.part

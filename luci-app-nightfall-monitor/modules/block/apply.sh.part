@@ -7,13 +7,48 @@ install_rules() {
 		if printf '%s\n' "$tables" | grep -Eq '^table inet nightfall[[:space:]]*$'; then return 1; fi
 		return 0
 	fi
-	# одна транзакция: таблица создаётся (если не было), удаляется и создаётся заново с актуальным набором
-	printf 'add table inet nightfall\ndelete table inet nightfall\ntable inet nightfall {\n\tset blocked {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n\tchain forward {\n\t\ttype filter hook forward priority -10; policy accept;\n\t\tether saddr @blocked counter drop\n\t}\n}\n' "$macs" | $NFT -f - 2>/dev/null
+	# Render all rules before sending one atomic transaction. A rejected
+	# batch must leave the previous working MAC and IPv4 rules in place.
+	batch=$(render_rules) || return 1
+	printf '%s\n' "$batch" | "$NFT" -f - 2>/dev/null
+}
+
+render_rules() {
+	printf 'add table inet nightfall\ndelete table inet nightfall\ntable inet nightfall {\n' || return 1
+	printf '\tset blocked {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n' "$macs" || return 1
+	if [ -n "$relay4_elements" ]; then
+		printf '\tset blocked_relay4 {\n\t\ttype ifname . ether_addr . ipv4_addr\n\t\tflags timeout\n\t\telements = { %s }\n\t}\n' "$relay4_elements" || return 1
+		printf '\tset relay_local4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\tauto-merge\n\t\telements = { %s }\n\t}\n' "$relay4_nets" || return 1
+	fi
+	printf '\tchain forward {\n\t\ttype filter hook forward priority -10; policy accept;\n\t\tether saddr @blocked counter drop\n' || return 1
+	if [ -n "$relay4_elements" ]; then
+		printf '\t\toifname != "%s" ip daddr != @relay_local4 iifname . ether saddr . ip saddr @blocked_relay4 counter drop\n' "$relay4_lan" || return 1
+	fi
+	printf '\t}\n}\n'
 }
 
 apply() {
-	macs=""; new=""
+	macs=""; new=""; snapshot=""
 	cands=$( { [ -r "$LIST" ] && cut -d'|' -f1 "$LIST"; [ -s "$GLIST" ] && [ -r "$DEVF" ] && awk -F'|' 'NR == FNR { g[$1] = 1; next } $4 in g { print $1 }' "$GLIST" "$DEVF"; } 2>/dev/null | sort -u )
+	if [ -n "$cands" ]; then
+		wm=$(wifi_macs); answers=
+		if [ -n "$wm" ]; then snapshot=$(device_snapshot policy); fi
+		remember_shared_radios "$snapshot" || return 1
+		# This gate also covers scheduled/group rules and pre-existing config,
+		# not just an individual "block" command from the UI.
+		cands=$(printf '%s\n' "$known_relays" | awk -v candidates="$cands" -v own="$(own_macs)" '
+			NF { protected[$1] = 1 }
+			END {
+				n = split(own, a, "\n")
+				for (i = 1; i <= n; i++) protected[tolower(a[i])] = 1
+				n = split(candidates, a, "\n")
+				for (i = 1; i <= n; i++) {
+					m = tolower(a[i])
+					if (length(m) == 17 && m ~ /^[[:xdigit:]][[:xdigit:]](:[[:xdigit:]][[:xdigit:]])+$/ && !(m in protected) && !seen[m]++) print m
+				}
+			}
+		')
+	fi
 	for m in $cands; do
 		[ -n "$m" ] || continue
 		rs=$(reason_all "$m")
@@ -28,6 +63,7 @@ apply() {
 	printf '%s' "$new" > "$STATE.tmp.$$" || return 1
 	previous="$DIR/block.previous.$$"
 	if [ -f "$STATE" ]; then cp "$STATE" "$previous" || return 1; fi
+	relay4_rules
 	install_rules || return 1
 	mv "$STATE.tmp.$$" "$STATE" || return 1
 	rm -f "$DIR/block.pending" || return 1

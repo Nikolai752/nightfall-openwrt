@@ -1,5 +1,5 @@
 #!/bin/sh
-# Nightfall: отключение интернета для выбранных устройств (по MAC-адресу), вручную и по расписанию.
+# Nightfall: отключение интернета для выбранных устройств, вручную и по расписанию.
 #   nightfall-block list                    — устройства и их состояние (JSON)
 #   nightfall-block diagnose                — сверка DHCP, соседей и Wi-Fi без активных проверок
 #   nightfall-block block MAC [ИМЯ]         — отключить интернет устройству
@@ -37,6 +37,7 @@ GLIST=${NF_GROUPS:-/etc/nightfall-groups.list}
 ICONS=' phone laptop pc tablet tv console speaker camera printer iot watch router other '
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 STATE=$DIR/block.state
+SHARED_CACHE=$DIR/block.shared
 DAYF=$DIR/dev.day
 
 command=$1
@@ -82,7 +83,7 @@ write_error() { fail "Не удалось записать настройки д
 
 # One writer across LuCI, Telegram and the collector. No additional packages.
 writer_unlock() {
-	rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$"
+	rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$" "$SHARED_CACHE.tmp.$$"
 	rm -f "$lock/$$"
 	rmdir "$lock" 2>/dev/null || :
 }
@@ -111,7 +112,7 @@ writer_lock() {
 		while ! flock -n 9; do
 			writer_wait
 		done
-		trap 'rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$"' EXIT
+		trap 'rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$" "$SHARED_CACHE.tmp.$$"' EXIT
 		return 0
 	fi
 	while ! mkdir "$lock" 2>/dev/null; do
