@@ -276,13 +276,20 @@ return view.extend({
 			el.replaceChildren(glyph(kind, size));
 		}
 		function connection(d) {
+			if (d.shared) return _('Ретранслятор');
+			if (d.upstream) return _('За ретранслятором');
 			const mac = d.mac.toLowerCase(), port = d.connection || '';
 			if (d.wifi || S.wifi[mac]) return 'Wi-Fi';
 			// A bridge port is the observed path, not proof the client itself uses a cable.
 			return /^LAN[0-9]*(?: · (?:eth|en)[\w.-]*)?$/.test(port) ? port : '';
 		}
-		function status(d) { return d.active ? _('Отключено') : (d.online ? _('В сети') : _('Не в сети')); }
+		function status(d) {
+			if (d.enforcement === 'pending') return _('Не подтверждено');
+			if (d.enforcement === 'ipv4') return _('Заблокирован IPv4');
+			return d.active ? _('Отключено') : (d.online ? _('В сети') : _('Не в сети'));
+		}
 		function specificStatus(d) {
+			if (d.enforcement === 'ipv4' || d.enforcement === 'pending') return status(d);
 			return d.active ? ({
 				manual: _('Отключено вручную'), gmanual: _('Отключено группой'), quota: _('Лимит исчерпан'), sched: _('Отключено по расписанию')
 			}[d.reason] || status(d)) : status(d);
@@ -376,7 +383,7 @@ return view.extend({
 					triggerState(node, d);
 					setIcon(icon, iconOf(d), 21); setText(name, show(d)); name.title = show(d);
 					const r = S.rate[d.ip] || [ 0, 0 ];
-					setText(live, d.active ? status(d) : (S.history && d.online ? mbit((r[0] || 0) + (r[1] || 0)) : '—'));
+					setText(live, d.active || d.enforcement === 'pending' ? status(d) : (S.history && d.online ? mbit((r[0] || 0) + (r[1] || 0)) : '—'));
 				}
 			};
 		}
@@ -389,7 +396,7 @@ return view.extend({
 		function drawMap(devs) {
 			const known = new Map(), unknown = [];
 			for (const d of devs) {
-				if (!d.online && !d.active) continue;
+				if (!d.online && !d.active && d.enforcement !== 'pending') continue;
 				const link = connection(d);
 				const node = rosterItem(mapItems, d, mapItem);
 				if (!link) { unknown.push(node); continue; }
@@ -483,10 +490,11 @@ return view.extend({
 			const grp = E('select', { 'aria-label': _('Группа') });
 			const meta = E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => act(
 				[ 'meta', mac, name.value.trim(), icon.value, grp.value ], _('Сохранено.')) }, [ _('Сохранить') ]);
-			const canRestore = o => o.manual || o.reason === 'gmanual' || o.active;
+			const warning = E('div', { class: 'nf-dv-note' });
+			const canRestore = o => o.manual || o.active || o.enforcement === 'pending';
 			const access = E('button', { type: 'button', click: () => {
-				if (canRestore(current)) act([ 'unblock', mac ], _('Интернет возвращён.'));
-				else act([ 'block', mac, current.name || '' ], _('Интернет отключён.'));
+				if (canRestore(current)) act([ 'unblock', mac ], _('Правило изменено.'));
+				else act([ 'block', mac, current.name || '' ], _('Правило сохранено.'));
 			} });
 			const q = E('input', { type: 'number', min: '1', max: '1000000', placeholder: _('МБ в сутки'), 'aria-label': _('Лимит в сутки, МБ') });
 			const saveLimit = E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => act(
@@ -497,7 +505,7 @@ return view.extend({
 			const node = E('div', { class: 'nf-dv-panel' }, [
 				E('div', { class: 'nf-dv-h' }, [ iconMark, E('div', {}, [ nameLabel, state ]), close ]),
 				E('div', { class: 'nf-dv-detail-scroll' }, [
-					notice, rates.node,
+					notice, warning, rates.node,
 					E('div', { class: 'nf-dv-kv' }, [ E('div', {}, [ E('small', {}, [ _('Подключение') ]), link ]),
 						E('div', {}, [ E('small', {}, [ 'IP' ]), ip ]),
 						E('div', {}, [ E('small', {}, [ 'MAC' ]), E('b', { class: 'mono' }, [ mac ]) ]) ]),
@@ -527,10 +535,19 @@ return view.extend({
 					}
 					const restore = canRestore(next);
 					access.className = 'cbi-button cbi-button-' + (restore ? 'positive' : 'negative');
-					setText(access, restore ? (next.manual ? _('Вернуть интернет') : _('Вернуть на сегодня')) : _('Отключить интернет'));
+					const groupOnly = next.reason === 'gmanual';
+					setText(warning, [
+						next.shared && _('Общий MAC ретранслятора. Выберите отдельное устройство.'),
+						next.upstream && _('За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется.'),
+						next.enforcement === 'pending' && _('Правило сохранено. Проверьте аренду DHCP, подключение и правила nftables.'),
+						groupOnly && _('Верните доступ всей группе.')
+					].filter(Boolean).join(' '));
+					access.disabled = groupOnly || (!!next.shared && !restore);
+					setText(access, restore ? (next.manual ? _('Вернуть интернет') : _('Вернуть на сегодня')) :
+						next.upstream ? _('Отключить IPv4') : _('Отключить интернет'));
 					syncInput(name, next.name || '');
 					syncInput(icon, ICON[next.icon] ? next.icon : '');
-					syncInput(q, String(next.quota || ''));
+					syncInput(q, String((next.ownQuota ?? next.quota) || ''));
 					// meta writes all fields together. Never turn a missing group list
 					// into a request to remove the device from its current group.
 					const groupNames = S.groups.map(g => g.name);
@@ -559,8 +576,8 @@ return view.extend({
 				E('div', { class: 'nf-dv-h' }, [ E('span', { class: 'ic' }, glyph('group', 26)), E('div', {}, [ E('b', {}, [ g.name ]), E('small', {}, [ members.length + _(' устр. · ') + rules ]) ]),
 					E('button', { type: 'button', class: 'cbi-button', click: () => { S.filter = S.filter === g.name ? null : g.name; draw(); } }, S.filter === g.name ? _('Все устройства') : _('Показать')) ]),
 				E('div', { class: 'nf-dv-row' }, [ g.manual
-					? E('button', { type: 'button', class: 'cbi-button cbi-button-positive', click: () => act([ 'gunblock', g.name ], _('Группа «') + g.name + _('» снова в интернете.')) }, _('Вернуть интернет группе'))
-					: E('button', { type: 'button', class: 'cbi-button cbi-button-negative', click: () => act([ 'gblock', g.name ], _('Группа «') + g.name + _('» отключена.')) }, _('Отключить всю группу')) ]),
+					? E('button', { type: 'button', class: 'cbi-button cbi-button-positive', click: () => act([ 'gunblock', g.name ], _('Правило изменено.')) }, _('Вернуть интернет группе'))
+					: E('button', { type: 'button', class: 'cbi-button cbi-button-negative', click: () => act([ 'gblock', g.name ], _('Правило сохранено.') + ' ' + _('За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется.')) }, _('Отключить всю группу')) ]),
 					schedBox(g, [ 'gsadd', g.name ]).node,
 				E('div', { class: 'nf-dv-row' }, [ E('span', {}, _('Лимит каждому')), q, E('span', {}, _('МБ/сутки')),
 					E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => act([ 'gquota', g.name, q.value || 'off' ], q.value ? _('Лимит группы сохранён.') : _('Лимит убран.')) }, _('Сохранить')) ]),

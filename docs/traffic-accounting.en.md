@@ -22,6 +22,10 @@ If the snapshot is missing and dnsmasq still writes to `/tmp/nightfall-dns.log`,
 
 If restoration fails, keep the snapshot. Check the error, dnsmasq and any pending DHCP edits, then retry disabling accounting. A full uninstall stops before removing Nightfall files if this step fails. Before an OpenWrt upgrade **with settings retained**, check `sysupgrade -l`: custom rules in `/etc/nightfall-apps.list` and the snapshot in `/etc/nightfall-apps.prev` are on the keep list when present. This does not back up traffic history.
 
+### Daily quotas
+
+Daily quota usage is tracked per MAC from new samples after the upgrade. Existing IP totals are preserved and do not count against a new owner’s quota. The collector adds a delta to `quota.day` only when both samples identify the same owner. Handover intervals and conflicting leases are skipped for quota purposes. Totals can therefore differ from `dev.day`. When history persistence is enabled, daily quota counters are saved along with it.
+
 Without query IDs in a dnsmasq log, adjacent replies can belong to different queries. Nightfall classifies the name on the address reply itself, not the name from a previous CNAME entry. Some traffic may remain under Other rather than be assigned to the wrong app.
 
 ## Reading the identification percentage

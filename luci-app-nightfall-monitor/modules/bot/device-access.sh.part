@@ -7,9 +7,12 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 		/"mac":"/ {
 			m = g("mac"); nm = g("name"); ip = g("ip"); on = ($0 ~ /"online":true/); bl = ($0 ~ /"active":true/); sc = (g("from") != ""); qt = ($0 !~ /"quota":0,/); sl = slab(g("days"), g("rules"))
 			if (nm == "") nm = ip; if (nm == "") nm = m
-			if (!on && !bl && !sc && !qt) next
-			rk = (bl ? 0 : (on ? 1 : 2)); gsub(/:/, "", m)
-			printf "%d|[{\"text\":\"%s%s%s\",\"callback_data\":\"tb:%s\"}]\n", rk, (bl ? "🔴 " : (on ? "🟢 " : "⚪ ")), nm, (sc ? " ⏰" sl : "") (qt ? " 📉" : ""), m
+			mode = g("enforcement"); pending = mode == "pending"
+			if ($0 ~ /"shared":true/ && !bl && !pending) next
+			if (!on && !bl && !pending && !sc && !qt) next
+			if (mode == "ipv4" || g("upstream") != "") nm = nm " · IPv4"
+			rk = (bl || pending ? 0 : (on ? 1 : 2)); gsub(/:/, "", m)
+			printf "%d|[{\"text\":\"%s%s%s\",\"callback_data\":\"tb:%s\"}]\n", rk, (pending ? "⚠️ " : bl ? "🔴 " : (on ? "🟢 " : "⚪ ")), nm, (sc ? " ⏰" sl : "") (qt ? " 📉" : ""), m
 		}' | sort -t'|' -k1,1n | head -n 14 | cut -d'|' -f2- | join_csv)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
@@ -19,7 +22,8 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 }🛡 Доступ в интернет
 
 Нажмите на устройство, чтобы отключить или вернуть ему интернет.
-🟢 В сети   🔴 Заблокировано   ⚪ Не в сети
+🟢 В сети   🔴 Правило применено   ⚪ Не в сети
+⚠️ Применение не подтверждено. За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется.
 ⏰ Расписание и 📉 лимиты задаются в «Обзоре»." "{\"inline_keyboard\":[$rows,[{\"text\":\"👥 Группы\",\"callback_data\":\"gr\"},{\"text\":\"📜 Журнал\",\"callback_data\":\"bl\"}],[{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
@@ -40,6 +44,7 @@ cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
 }👥 Группы устройств
 
 Нажмите на группу, чтобы отключить или вернуть интернет всем её устройствам.
+За ретранслятором с подменой MAC действует только ограничение IPv4. IPv6 не блокируется.
 🟢 работает   🔴 отключена   ⏰ расписание   📉 лимит" "{\"inline_keyboard\":[$rows,[{\"text\":\"‹ Блокировка\",\"callback_data\":\"block\"},{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
@@ -49,8 +54,8 @@ cb_gtoggle() {  # cb_gtoggle НОМЕР_ГРУППЫ
 	nm=$(printf '%s' "$obj" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
 	[ -n "$nm" ] || { cmd_groups "Такой группы уже нет."; return; }
 	case "$obj" in
-	*'"manual":true'*) r=$(NF_BY=бот "$BLOCK" gunblock "$nm" 2>/dev/null); msg="✅ Группа «$nm»: интернет возвращён" ;;
-	*) r=$(NF_BY=бот "$BLOCK" gblock "$nm" 2>/dev/null); msg="🔴 Группа «$nm»: интернет отключён" ;;
+	*'"manual":true'*) r=$(NF_BY=бот "$BLOCK" gunblock "$nm" 2>/dev/null); msg="✅ Группа «$nm»: правило снято" ;;
+	*) r=$(NF_BY=бот "$BLOCK" gblock "$nm" 2>/dev/null); msg="Группа «$nm»: правило сохранено. Проверьте статус устройств." ;;
 	esac
 	case "$r" in *'"ok":true'*) cmd_groups "$msg" ;; *) cmd_groups "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
@@ -61,8 +66,8 @@ cb_toggle() {  # cb_toggle MAC без двоеточий
 	obj=$("$BLOCK" list 2>/dev/null | sed 's/},{"mac"/}\n{"mac"/g' | grep "\"mac\":\"$mac\"" | head -n 1)
 	nm=$(printf '%s' "$obj" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p'); [ -n "$nm" ] || nm=$(printf '%s' "$obj" | sed -n 's/.*"ip":"\([^"]*\)".*/\1/p'); [ -n "$nm" ] || nm=$mac
 	case "$obj" in
-	*'"active":true'*) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); msg="✅ $nm: интернет возвращён" ;;
-	*) r=$(NF_BY=бот "$BLOCK" block "$mac" "$nm" 2>/dev/null); msg="🔴 $nm: интернет отключён" ;;
+	*'"active":true'*|*'"enforcement":"pending"'*|*'"manual":true'*) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); msg="✅ $nm: правило изменено" ;;
+	*) r=$(NF_BY=бот "$BLOCK" block "$mac" "$nm" 2>/dev/null); msg="$nm: правило сохранено. Проверьте статус в списке." ;;
 	esac
 	case "$r" in *'"ok":true'*) cmd_block "$msg" ;; *) cmd_block "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
@@ -74,8 +79,8 @@ cb_newdev() {  # cb_newdev ok|bk|ub MAC_без_двоеточий
 	kbu="{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть интернет\",\"callback_data\":\"ub:$2\"}]]}"
 	case "$1" in
 	ok) reply "👍 Устройство $mac отмечено как своё." "" ;;
-	bk) r=$(NF_BY=бот "$BLOCK" block "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "🔴 Устройству $mac отключён интернет." "$kbu" ;; *) reply "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" "" ;; esac ;;
-	ub) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "✅ Устройству $mac интернет возвращён." "" ;; *) reply "⚠️ Не получилось вернуть интернет." "" ;; esac ;;
+	bk) r=$(NF_BY=бот "$BLOCK" block "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "Для $mac правило сохранено. Проверьте применение в разделе «Доступ в интернет». За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется." "$kbu" ;; *) reply "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" "" ;; esac ;;
+	ub) r=$(NF_BY=бот "$BLOCK" unblock "$mac" 2>/dev/null); case "$r" in *'"ok":true'*) reply "✅ Правило для $mac изменено." "" ;; *) reply "⚠️ Не получилось вернуть интернет." "" ;; esac ;;
 	esac
 }
 

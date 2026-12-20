@@ -282,6 +282,8 @@ On the standalone Status → Devices page, Wi-Fi means a confirmed wireless conn
 
 The previous confirmed state may still be in effect. The collector retries while running. After about a minute, refresh the card and check connectivity on the device itself. If the error persists, check that the collector is running and that `nft` is available. If settings are busy, wait for the previous write to finish and submit the change again.
 
+Overview, Devices and Telegram identify IPv4-only restrictions. “Unconfirmed” (⚠️) means that Nightfall could not verify an nftables entry for the current connection. Check the lease, the connection and `/usr/libexec/nightfall-block diagnose`. When several IPv4 addresses share a MAC, Nightfall protects that MAC from a blanket block even if the repeater has its own lease. A permanent lease or missing Wi-Fi station data prevents confirmation of the targeted rule. You can still remove the saved rule. Behind a MAC-translating repeater, IPv6 remains unrestricted.
+
 ### Connected devices are shown as "offline" ([#73](https://github.com/Nikolai752/nightfall-openwrt/issues/73))
 - Update to the latest version (fixes were added in v1.14.1 and v1.15.1), then press **Check now**.
 - Wi-Fi clients are detected from their association with the access point; other clients are checked using ARP. DHCP leases are also used.

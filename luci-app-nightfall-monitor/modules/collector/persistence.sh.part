@@ -43,7 +43,7 @@ persist_overlay_space_ok() {
 	[ "$free" -ge "${NF_PERSIST_MIN_FREE_KB:-2048}" ]
 }
 
-PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
+PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day quota.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
 procmem_point() {   # раз в 15 минут: память (RSS, КБ) десяти самых «толстых» программ; по ней монитор ищет утечки
 	[ "$LITE" = 1 ] && return 0
 	cat "${NF_PROCDIR:-/proc}"/[0-9]*/status 2>/dev/null | awk '
@@ -205,6 +205,13 @@ restore() {
 					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
 					tail -n 16 < "$stage/part2" > "$DIR/$f.merge" || exit 1
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				quota.day)
+					cmp -s "$f" "$DIR/$f" && continue
+					rday=$(cat "$ram/day.date" 2>/dev/null || true)
+					awk -v d="$rday" '$1==d { b[$2]+=$3 }
+						END { for (m in b) printf "%s %s %.0f\n",d,m,b[m] }' "$f" "$DIR/$f" > "$DIR/$f.merge" || exit 1
+					mv "$DIR/$f.merge" "$DIR/$f" || exit 1
 					;;
 				dev.day|apps.day)
 					cmp -s "$f" "$DIR/$f" && continue

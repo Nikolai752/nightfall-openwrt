@@ -31,6 +31,13 @@ case "$*" in
 		;;
 	'delete table inet nightfall') rm -f "$NF_TEST_ROOT/rules" ;;
 	'list tables') [ ! -e "$NF_TEST_ROOT/rules" ] || echo 'table inet nightfall' ;;
+	'get element inet nightfall blocked_relay4 '*)
+		[ ! -e "$NF_TEST_ROOT/expired" ] || exit 1
+		key=${6#\{ }; key=${key% \}}
+		grep -Fq "$key timeout " "$NF_TEST_ROOT/rules" ;;
+	'get element inet nightfall blocked '*)
+		key=${6#\{ }; key=${key% \}}
+		grep 'elements = ' "$NF_TEST_ROOT/rules" | head -n 1 | grep -Fq "$key" ;;
 	*) exit 2 ;;
 esac
 EOF
@@ -107,6 +114,12 @@ lacks "oifname \"wan\""
 lacks "$IP2"
 lacks 'fd00::155'
 ask list access | grep -q '"manual":true'
+row() { ask list "$2" | tr '{' '\n' | grep -F "\"mac\":\"$1\""; }
+row "$D" access | grep -q '"active":true.*"enforcement":"mac"'
+row "$A" access | grep -q '"active":true.*"enforcement":"ipv4"'
+touch "$T/expired"
+row "$A" plain | grep -q '"active":false.*"enforcement":"pending"'
+rm "$T/expired"
 ask block "$RELAY" | grep -q '"ok":false'
 echo 'Direct MAC and targeted relay IPv4 use separate matches; same-relay companion, LAN and IPv6 are not matched'
 
@@ -136,6 +149,7 @@ has "$D"
 printf '0 %s %s * *\n' "$A" "$IP1" > "$NF_LEASES"
 ask apply
 lacks blocked_relay4
+row "$A" access | grep -q '"active":false.*"enforcement":"pending".*"upstream"'
 initial
 dhcp "$IP1" "$B2" 300 >> "$NF_LEASES"
 ask apply
@@ -198,6 +212,7 @@ cp "$NF_WIFI" "$T/wifi.good"
 : > "$NF_WIFI"
 NF_NOW=1200 ask apply
 lacks blocked_relay4
+row "$A" access | grep -q '"active":false.*"enforcement":"pending"'
 lacks "$RELAY"
 has "$D"
 ask block "$RELAY" | grep -q '"ok":false'
@@ -205,12 +220,38 @@ mv "$T/wifi.good" "$NF_WIFI"
 ok gsched Kids off
 printf '%s 2097152 0 2097152\n' "$IP3" > "$NF_DIR/dev.day"
 ok gquota Kids 1
+lacks "$IP3"
+printf '%s %s 2097152\n' "$(date +%Y%m%d)" "$A" > "$NF_DIR/quota.day"
+ask apply
 has "$IP3"
 ok gquota Kids off
 lacks blocked_relay4
 echo 'Group, schedule and quota follow the same filtering; a known shared MAC stays protected when discovery is unavailable'
 
+# A management lease may arrive before the clients renew on a fresh boot.
+(
+	export NF_DIR=$T/cold NF_BLOCK=$T/old NF_GROUPS=$T/cold-groups
+	cp "$T/groups" "$NF_GROUPS"
+	mkdir "$NF_DIR"
+	dhcp 192.168.1.2 "$RELAY" 600 > "$NF_LEASES"
+	neigh 192.168.1.2 "$RELAY" br-lan REACHABLE >> "$NF_NEIGH"
+	ask diagnose | grep -q "^H $RELAY"
+	row "$RELAY" access | grep -q '"shared":true'
+	ask block "$RELAY" | grep -q '"ok":false'
+	ask sadd "$RELAY" 10:00 13:00 | grep -q '"ok":false'
+	ask quota "$RELAY" 1 | grep -q '"ok":false'
+	printf '%s|Legacy|1||||||\n%s|Direct|1||||||\n' "$RELAY" "$D" > "$NF_BLOCK"
+	export NF_WIFI=/dev/null
+	rm -f "$NF_DIR/block.shared"
+	ok gblock Kids
+	has "elements = { $D, $A }"
+	lacks "$RELAY"
+	row "$RELAY" access | grep -q '"active":false.*"enforcement":"pending"'
+)
+echo 'Cold start protects a management MAC with unleased neighbours, even without iwinfo'
+
 if [ -n "${NF_TEST_CAPTURE:-}" ]; then
+	initial
 	# Optional local syntax/integration-test fixture, not used by CI.
 	ok block "$A" Tablet
 	cp "$batch" "$NF_TEST_CAPTURE"

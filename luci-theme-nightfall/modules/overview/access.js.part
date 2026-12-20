@@ -11,7 +11,7 @@ function blockCard(overview = false) {
 	const el = xcard('nf-block nf-access-overview' + (overview ? '' : ' nf-access-monitor'), tr('Доступ в интернет'), E('div', {}, [ head, body ]));
 	let expanded = null, helpOpen = false, hm = '', dow = 0, request = 0;
 	let groupRules = new Map(), aliases = {}, infrastructure = () => false;
-	const relayWarning = tr('Ретранслятор может подменять MAC. Проверьте действие правила на самом устройстве.');
+	const relayWarning = tr('За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется.');
 	L.require('nightfall-monitor-traffic').then(m => {
 		if (m && m.monitorIsInfrastructureName) infrastructure = m.monitorIsInfrastructureName;
 		if (devs && !open) render();
@@ -33,7 +33,8 @@ function blockCard(overview = false) {
 		return { id, nm: aliases[nameKey(d.mac)] || d.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || d.ip || d.mac };
 	};
 	const configured = r => !!(r.from || r.quota || r.manual);
-	const hasRule = d => d.active || configured(d) || configured(groupOf(d));
+	const restricted = d => d.active || d.enforcement === 'pending';
+	const hasRule = d => restricted(d) || configured(d) || configured(groupOf(d));
 	const filters = {
 		all: () => true,
 		on: d => d.online,
@@ -124,7 +125,10 @@ function blockCard(overview = false) {
 		const usage = usageOf(d, own), groupUsage = usageOf(d, g.quota);
 		const hint = d.from || g.from ? scheduleHint(d, g) : '';
 		let label = tr('Разрешён'), sub = '', tone = 'allowed';
-		if (d.active) {
+		if (d.enforcement === 'pending') {
+			label = tr('Не подтверждено'); tone = 'configured';
+			sub = tr('Правило сохранено.');
+		} else if (d.active) {
 			label = tr('Заблокирован'); tone = 'blocked';
 			if (d.reason === 'quota') {
 				label = tr('Лимит исчерпан');
@@ -138,6 +142,7 @@ function blockCard(overview = false) {
 			tone = 'configured';
 			sub = hint || usage || groupUsage || (d.from || g.from ? tr('Расписание') : tr('Ручное правило'));
 		}
+		if (d.enforcement === 'ipv4') label = tr('Заблокирован IPv4');
 		return { label, sub, tone, usage, groupUsage, group };
 	}
 
@@ -170,7 +175,7 @@ function blockCard(overview = false) {
 			E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => {
 				const v = parseFloat(String(gb.value).replace(',', '.'));
 				if (!(v > 0)) { note = tr('Введите лимит в гигабайтах, например 5.'); render(); return; }
-				act([ 'quota', d.mac, String(Math.round(v * 1024)), d.name || '' ], tr('Лимит задан: интернет отключится до конца суток, когда устройство скачает ') + v + tr(' ГБ.'));
+				act([ 'quota', d.mac, String(Math.round(v * 1024)), d.name || '' ], tr('Правило сохранено.') + (d.upstream ? ' ' + relayWarning : ''));
 			} }, tr('Задать')),
 			quota ? E('button', { type: 'button', class: 'cbi-button', click: () => act([ 'quota', d.mac, 'off' ], tr('Лимит убран.')) }, tr('Убрать')) : ''
 		]);
@@ -211,12 +216,14 @@ function blockCard(overview = false) {
 			const management = d.upstream && infrastructure(d.name);
 			const shared = d.shared || management;
 			const behind = d.upstream && !management;
-			const blockedNote = behind ? tr('Правило сохранено.') + ' ' + relayWarning : nm + tr(': интернет отключён.');
+			const blockedNote = tr('Правило сохранено.') + (behind ? ' ' + relayWarning : '');
+			const restore = restricted(d) || d.manual;
 			const actions = E('div', { class: 'nf-blk-a' }, [
-					shared && !d.active ? E('span', { class: 'nf-access-group' }, tr('Ретранслятор')) :
+					shared && !restore ? E('span', { class: 'nf-access-group' }, tr('Ретранслятор')) :
 					d.reason === 'gmanual' ? E('span', { class: 'nf-access-group' }, tr('Через группу')) :
-					E('button', { type: 'button', class: 'cbi-button ' + (d.active ? 'cbi-button-action' : 'cbi-button-remove'),
-						click: () => act([ d.active ? 'unblock' : 'block', d.mac, nm ], d.active ? nm + tr(': интернет возвращён.') : blockedNote) }, d.active ? tr('Вернуть') : tr('Отключить')),
+					E('button', { type: 'button', class: 'cbi-button ' + (restore ? 'cbi-button-action' : 'cbi-button-remove'),
+						click: () => act([ restore ? 'unblock' : 'block', d.mac, nm ], restore ? tr('Правило изменено.') : blockedNote) },
+						restore ? tr('Вернуть') : behind ? tr('Отключить IPv4') : tr('Отключить')),
 					!d.online ? E('button', { type: 'button', class: 'cbi-button nf-wol', title: tr('Включить по сети (Wake-on-LAN): в компьютере или NAS должна быть включена эта функция'), 'aria-label': tr('Включить ') + nm,
 						click: ev => { const b = ev.currentTarget; b.disabled = true; fs.exec(WOLBIN, [ 'send', d.mac ]).then(r => { let j = null; try { j = JSON.parse(r.stdout); } catch (e) { /* пусто */ } note = j && j.ok ? nm + tr(': сигнал на включение отправлен. Компьютеру нужно 10–30 секунд.') : ((j && j.error && tr(j.error)) || tr('Нет ответа от роутера. Обновите тему и войдите в LuCI снова.')); render(); }).catch(() => { note = tr('Не получилось отправить сигнал.'); render(); }); } }, '⚡') : '',
 					E('button', { type: 'button', class: 'cbi-button nf-access-clock', title: tr('Расписание и лимит'), 'aria-label': tr('Расписание и лимит'), 'aria-expanded': String(open === d.mac), click: () => { expanded = d.mac; open = open === d.mac ? null : d.mac; render(); } }, [ E('span', {}, tr('Расписание и лимит')), E('i', { 'aria-hidden': 'true' }, '⏰') ])
@@ -258,6 +265,7 @@ function blockCard(overview = false) {
 				fact(tr('Состояние соседа'), d.proxyState);
 			}
 			if (behind) fact(tr('Проверка ограничения'), relayWarning);
+			if (d.enforcement === 'pending') fact(tr('Применение'), tr('Проверьте аренду DHCP, подключение и правила nftables.'));
 			if (shared) fact(tr('Ретранслятор'), tr('Выберите отдельное устройство. Блокировка общего адреса затронет других клиентов.'));
 			fact(tr('Доступ в интернет'), [ rule.label, rule.sub ].filter(Boolean).join(' · '));
 			fact(tr('Расписание'), winsLine(d));
@@ -275,7 +283,7 @@ function blockCard(overview = false) {
 		});
 		const columns = list.length ? E('div', { class: 'nf-access-columns', 'aria-hidden': 'true' },
 			[ tr('Устройство'), tr('Доступ'), tr('Подключение'), tr('Действия') ].map(title => E('span', {}, [ title ]))) : '';
-		const helpText = tr('«В сети» означает подключение к роутеру. «Разрешён» означает, что Nightfall не блокирует интернет. Доступность интернета не проверяется.') + ' ' + tr('Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте.');
+		const helpText = tr('«В сети» означает подключение к роутеру. «Разрешён» означает, что Nightfall не блокирует интернет. Доступность интернета не проверяется.') + ' ' + relayWarning;
 		body.replaceChildren(
 			note ? E('div', { class: 'nf-blk-note' }, note) : '',
 			...(columns ? [ columns ] : []),

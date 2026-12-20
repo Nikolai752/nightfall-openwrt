@@ -24,6 +24,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		Object.assign(devs[6], { active:true, reason:'quota', quota:1024, used:1610612736, wifi:false });
 		Object.assign(devs[7], { snoozed:true, from:'23:00', to:'07:00', quota:5120, used:2147483648 });
 		Object.assign(devs[8], { active:true, reason:'gmanual', group:'Семья' });
+		window.__relayClient = devs[4];
 		window.__overviewFixture = { module: n => n==='nightfall-devid' ? {identify: () => ({kind:'pc',priv:true,vendor:'Example'}), icon: () => '<svg viewBox="0 0 16 16"></svg>'} : {}, rpc: async () => ({}) };
 		window.__exec = async (c,args) => {
 			if (!/nightfall-(block|wol)$/.test(c)) return origExec(c,args);
@@ -76,9 +77,18 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	await search.fill('RE3000'); assert.equal(await rows.count(),1); await search.fill('');
 	await timed.click();
 	assert.match(await card.locator('.nf-access-details').innerText(),/PROBE/);
-	assert.match(await card.locator('.nf-access-details').innerText(),/Ретранслятор может подменять MAC/);
+	assert.match(await card.locator('.nf-access-details').innerText(),/только IPv4.*IPv6 не блокируется/);
+	assert(await card.getByRole('button',{name:'Отключить IPv4'}).isVisible());
 	assert.match(await card.locator('.nf-access-details').innerText(),/23:00–07:00 Вт, 13:00–14:00 выходные/); await timed.click();
 	const check=card.getByRole('button',{name:'Проверить сейчас',exact:true}); await check.click(); await check.waitFor();
+	for (const [mode, label] of [['pending','Не подтверждено'],['ipv4','Заблокирован IPv4'],['none','Разрешён']]) {
+		await p.evaluate(enforcement => Object.assign(window.__relayClient, {
+			enforcement, manual:enforcement!=='none', active:enforcement==='ipv4'
+		}), mode);
+		await check.click();
+		await rule(timed).getByText(label,{exact:true}).waitFor();
+		assert.equal(await card.locator('.nf-access-device.blocked').count(),mode==='ipv4'?4:3);
+	}
 	await search.fill('192.0.2.1'); assert.equal(await rows.count(),1); await search.fill('');
 	await card.getByRole('button',{name:/^Не в сети/}).click(); assert.equal(await rows.count(),1); assert.match(await rows.innerText(),/Телефон/);
 	await card.getByRole('button',{name:/^Заблокированы/}).click(); assert.equal(await rows.count(),3);

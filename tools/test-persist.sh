@@ -31,7 +31,7 @@ event() { printf '%s|%s\n' "$1" "$2" >> "$T/events"; }
 
 PERSIST_DIR="$T/usb/nightfall"
 DIR="$T/ram"
-PFILES="hist.coarse day.date dev.day apps.day apps.v traffic.daily dev.daily apps.hist"
+PFILES="hist.coarse day.date dev.day quota.day apps.day apps.v traffic.daily dev.daily apps.hist"
 PERSIST_ANY=0
 persist_ok=1
 persist_error=0
@@ -59,6 +59,8 @@ PERSIST_DIR="$T/usb/nightfall"
 # RAM data collected while USB is unavailable.
 echo '20261117' > "$DIR/day.date"
 echo '192.168.1.2 30 40' > "$DIR/dev.day"
+echo '20261117 02:00:00:00:00:01 70' > "$DIR/quota.day"
+echo '20261117 02:00:00:00:00:01 300' > "$PERSIST_DIR/quota.day"
 echo '192.168.1.2|video|Direct|300|400' > "$DIR/apps.day"
 echo '2' > "$DIR/apps.v"
 echo '20261117 300 400' > "$DIR/traffic.daily"
@@ -75,6 +77,7 @@ expect_external "$PERSIST_DIR" "USB mount is recognized through nested data dire
 if persist; then pass "persistence resumes after USB mount returns"; else fail "persistence resumes after USB mount returns"; fi
 grep -q 'old persistent history' "$PERSIST_DIR/hist.coarse" && grep -q 'new RAM history' "$PERSIST_DIR/hist.coarse" && pass "USB and RAM history are merged" || fail "USB and RAM history are merged"
 grep -q '^192\.168\.1\.2 130 240$' "$PERSIST_DIR/dev.day" && pass "device daily counters are added" || fail "device daily counters are added"
+grep -q ' 02:00:00:00:00:01 370$' "$PERSIST_DIR/quota.day" && pass "daily MAC quotas are added" || fail "daily MAC quotas are added"
 grep -q '^192\.168\.1\.2|video|Direct|1300|2400$' "$PERSIST_DIR/apps.day" && pass "application daily counters are added" || fail "application daily counters are added"
 grep -q '^20261117 10300 20400$' "$PERSIST_DIR/traffic.daily" && pass "WAN daily counters are added" || fail "WAN daily counters are added"
 grep -q '^20261116 192\.168\.1\.2 550 660 aa:bb:cc:dd:ee:ff$' "$PERSIST_DIR/dev.daily" && pass "historical device counters are merged" || fail "historical device counters are merged"

@@ -94,7 +94,9 @@ device_snapshot() {
 		END {
 			for (ip in hop) {
 				h = hop[ip]; count[h]++
-				if (ip in lease && lease[ip] == h && !(ip in conflict)) direct[h] = 1
+				# A management lease for h does not prove that h is exclusive.
+				# Protect multi-IP next hops even before iwinfo has recovered.
+				if (mode == "policy" && ip in lease && lease[ip] != h && !(lease[ip] in wifi)) bridge[h] = 1
 				if (h in wifi && ip in lease && lease[ip] != h && !(lease[ip] in wifi)) {
 					if (!(ip in conflict)) via[ip] = h
 					# A conflict cannot authorize an IP rule, but still warns
@@ -102,13 +104,13 @@ device_snapshot() {
 					if (ip in via || mode == "policy") bridge[h] = 1
 				}
 			}
-			for (h in wifi) {
-				if (h in bridge || (count[h] > 1 && !(h in direct))) print "H", h
-				else print "W", h
-			}
+			for (h in count) if (count[h] > 1) bridge[h] = 1
+			for (h in bridge) print "H", h
+			for (h in wifi) if (!(h in bridge)) print "W", h
 			for (ip in ips) {
 				h = hop[ip]; s = state[ip]; m = (ip in lease ? lease[ip] : h)
 				if (mode == "policy") {
+					if (h != "" && h == m && !(h in bridge) && !(ip in conflict)) print "D", h
 					# STALE is not live presence, but the match still requires
 					# this exact relay AND address on every forwarded packet.
 					if (ip in via && leases[m] == 1 && expiry[ip] > 0 && ipv4(ip) && s ~ /^(REACHABLE|STALE|DELAY|PROBE)$/)

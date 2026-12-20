@@ -164,6 +164,22 @@ async function run(browser, width, deep) {
 			await limit.fill('150');
 			await card.locator('.nf-dv-disclosure').last().getByRole('button',{name:'Сохранить',exact:true}).click();
 			await card.locator('.nf-dv-bar').getByText(/150 МБ/).waitFor();
+			await page.evaluate(async () => {
+				Object.assign(__devicesTest.devices[0], { upstream:'02:00:00:00:00:af', manual:true, active:false, enforcement:'pending' });
+				await __devTick();
+			});
+			assert.match(await card.innerText(), /Не подтверждено/);
+			assert.match(await card.innerText(), /только IPv4.*IPv6 не блокируется/);
+			assert(await card.getByRole('button',{name:'Вернуть интернет',exact:true}).isEnabled());
+			await page.evaluate(async () => {
+				Object.assign(__devicesTest.devices[0], { active:true, enforcement:'ipv4' });
+				await __devTick();
+			});
+			assert.match(await card.innerText(), /Заблокирован IPv4/);
+			await page.evaluate(async () => {
+				Object.assign(__devicesTest.devices[0], { upstream:'', active:false, manual:false, enforcement:'none' });
+				await __devTick();
+			});
 			assert.deepEqual(await page.evaluate(()=>__devicesTest.calls.filter(c=>['block','unblock','quota','sadd'].includes(c[1])).map(c=>c.slice(1))), [
 				['block','02:00:00:00:00:00','iPhone <em>Семья</em>'], ['unblock','02:00:00:00:00:00'],
 				['sadd','02:00:00:00:00:00','22:30','07:00',''],

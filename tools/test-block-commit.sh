@@ -14,12 +14,15 @@ cat > "$NF_NFT" <<'EOF'
 case "$1" in
   list) [ "$RESULT" = unavailable ] && exit 1; [ "$RESULT" = absent ] && exit 0; echo 'table inet nightfall'; exit 0 ;;
   -f) cat >/dev/null ;;
+  get) [ "$*" = "get element inet nightfall blocked { 02:00:00:00:00:01 }" ]; exit $? ;;
 esac
 [ "$RESULT" = ok ]
 EOF
 chmod +x "$NF_NFT"
 export RESULT=error
 mac=02:00:00:00:00:01
+export NF_WIFI=$T/stations
+echo "$mac" > "$NF_WIFI"
 expect() {
     expected=$1; shift
     reply=$(sh "$B" "$@")
@@ -30,6 +33,7 @@ test ! -s "$NF_DIR/block.state"
 test ! -s "$NF_BLOCKLOG"
 test -f "$NF_DIR/block.pending"
 sh "$B" list | grep -q '"active":false'
+sh "$B" list | grep -q '"enforcement":"pending"'
 test -s "$NF_BLOCK"
 if sh "$B" apply; then echo "apply ignored failure"; exit 1; fi
 RESULT=ok

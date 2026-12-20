@@ -88,6 +88,7 @@ cat > "$T/dir/dev.day" <<EOF
 fd00::20 950000000 0 950000000
 EOF
 export NF_NEIGH=$T/quota.neigh NF_IP=true NF_TODAY=20261128
+printf '%s %s 2150000000\n' "$NF_TODAY" "$M" > "$T/dir/quota.day"
 r=$(run quota "$M" 2000 TV)
 want "квота сохранена" '"ok":true' "$r"
 r=$(run list)
@@ -97,6 +98,7 @@ want "общий расход по двум адресам включает бл
 # IPv6-only: устройство без IPv4 ARP-записи также должно получать квоту.
 : > "$T/proc/net/arp"
 printf 'fd00::20 15000000 0 15000000\n' > "$T/dir/dev.day"
+printf '%s %s 15000000\n' "$NF_TODAY" "$M" > "$T/dir/quota.day"
 printf 'fd00::20 dev br-lan lladdr %s REACHABLE\n' "$M" > "$T/quota.neigh"
 r=$(run quota "$M" 10 TV)
 want "IPv6-only квота сохранена" '"ok":true' "$r"

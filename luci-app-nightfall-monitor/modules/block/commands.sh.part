@@ -12,9 +12,7 @@ check_target() {
 	own_macs | tr 'A-Z' 'a-z' | grep -Fxq "$1" && fail "это адрес самого роутера"
 	local seen=""
 	wm=$(wifi_macs); answers=
-	if printf '%s\n' "$wm" | grep -Fixq "$1"; then
-		seen=$(device_snapshot policy)
-	fi
+	seen=$(device_snapshot policy) || write_error
 	remember_shared_radios "$seen" || write_error
 	if printf '%s\n' "$known_relays" | grep -Fxq "$1"; then
 		fail "общий MAC ретранслятора: выберите отдельное устройство"
@@ -28,12 +26,22 @@ print_groups() {
 case "$1" in
 diagnose) relay_diagnose ;;
 list)
+	# Verify only rules with a reason. A saved rule, a committed MAC and a
+	# currently installed relay tuple are three different things.
+	snapshot=""; relay4_lan=""; relay4_elements=""
+	if [ -s "$STATE" ]; then
+		wm=$(wifi_macs); answers=
+		snapshot=$(device_snapshot policy) || snapshot=""
+		macs=$(awk -F'|' '{printf "%s%s", (NR>1?", ":""), $1}' "$STATE")
+		relay4_rules
+	fi
 	# устройства: ARP (кто в сети сейчас) + аренды DHCP (имена, давно не видимые) + уже заблокированные
 	{ [ -s "$DEVF" ] && awk -F'|' '$1 != "" { print "D|" $1 "|" $3 "|" $4 "|" $2 }' "$DEVF"
 	  # An offline client may have lost its last desired rule while removal is pending.
 	  [ -e "$DIR/block.pending" ] && [ -s "$STATE" ] && awk -F'|' '{ print "P", $1 }' "$STATE"
 	  [ -s "$LIST" ] && awk -F'|' '{ print "B", $1, ($3 == "" ? 0 : $3), ($4 == "" ? "-" : $4), ($5 == "" ? "-" : $5), ($6 == "" ? "-" : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8), ($9 == "" ? "-" : $9), $2 }' "$LIST"
-	  [ -r "$LEASES" ] && awk '{ print "L", tolower($2), $3, ($4 == "*" ? "" : $4) }' "$LEASES"
+	  [ -r "$LEASES" ] && awk -v now="$(date +%s)" '$1 ~ /^[0-9]+$/ && (!$1 || $1 > now) { print "L", tolower($2), $3, ($4 == "*" ? "" : $4) }' "$LEASES"
+	  [ -r "$SHARED_CACHE" ] && awk 'NF { print "H", $1 }' "$SHARED_CACHE"
 	  # Only live records use whitespace fields. Preserve saved names in D| records.
 	  live_list | annotate_live
 	} 2>/dev/null | awk -v own="$(own_macs | tr '\n' ' ')" -v wan="$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)" '
@@ -60,7 +68,7 @@ list)
 			}
 		}' | {
 		# The access card needs router-local time and inherited rules in the same read.
-		# Keep the plain list response unchanged for the bot and older clients.
+		# Both views and Telegram need the same enforcement status.
 		printf '{"ok":true,'
 		if [ "$2" = access ]; then
 			printf '"hm":"%s","dow":"%s","groups":[' "$(now_hm)" "$(dow_now)"
@@ -72,15 +80,21 @@ list)
 		while IFS='|' read -r m ipa nm on man f t q sn ic gr wfi dy xw link via nud shared; do
 			if [ -e "$DIR/block.pending" ]; then
 				rs=$(awk -F'|' -v m="$m" '$1 == m {print $2; exit}' "$STATE" 2>/dev/null)
+				[ -n "$rs" ] || rs=$(reason_all "$m")
 			else
 				rs=$(reason_all "$m")
 			fi
-			extra=""
-			if [ "$2" = access ]; then
-				extra=',"ownQuota":'${q:-0}
-				[ -z "$via" ] || extra=$extra',"upstream":"'$via'","proxyState":"'$nud'"'
-				[ "$shared" != 1 ] || extra=$extra',"shared":true'
+			mode=none; active=false
+			if [ -n "$rs" ]; then
+				mode=pending
+				if [ "$shared" != 1 ] && mac_ok "$m" && grep -q "^$m|" "$STATE" 2>/dev/null; then
+					mode=$(installed_mode "$m" "$ipa" "$via") || mode=pending
+					[ "$mode" = pending ] || active=true
+				fi
 			fi
+			extra=',"enforcement":"'$mode'","ownQuota":'${q:-0}
+			[ -z "$via" ] || extra=$extra',"upstream":"'$via'","proxyState":"'$nud'"'
+			[ "$shared" != 1 ] || extra=$extra',"shared":true'
 			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
@@ -88,7 +102,7 @@ list)
 			[ "$wfi" = 1 ] && wfi=true || wfi=false
 			[ "$c" = 0 ] || printf ','
 			c=1
-			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"%s}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$([ -n "$rs" ] && echo true || echo false)" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link" "$extra"
+			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"%s}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$active" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link" "$extra"
 		done
 		printf ']}\n'
 	} ;;

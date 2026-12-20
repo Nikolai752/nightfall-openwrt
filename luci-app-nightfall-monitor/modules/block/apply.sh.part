@@ -32,7 +32,7 @@ apply() {
 	cands=$( { [ -r "$LIST" ] && cut -d'|' -f1 "$LIST"; [ -s "$GLIST" ] && [ -r "$DEVF" ] && awk -F'|' 'NR == FNR { g[$1] = 1; next } $4 in g { print $1 }' "$GLIST" "$DEVF"; } 2>/dev/null | sort -u )
 	if [ -n "$cands" ]; then
 		wm=$(wifi_macs); answers=
-		if [ -n "$wm" ]; then snapshot=$(device_snapshot policy); fi
+		snapshot=$(device_snapshot policy) || return 1
 		remember_shared_radios "$snapshot" || return 1
 		# This gate also covers scheduled/group rules and pre-existing config,
 		# not just an individual "block" command from the UI.
@@ -76,7 +76,7 @@ apply() {
 			logev "$m" "$nm" on "$why"
 			if [ "$rs" = quota ] && [ -x "$NOTIFY" ]; then
 				k=$(printf '%s' "$m" | tr -d ':')
-				"$NOTIFY" send "🚫 ${nm:-$m}: достиг суточного лимита, интернет отключён до конца суток." "{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть на сегодня\",\"callback_data\":\"ub:$k\"}]]}" 9>&- >/dev/null 2>&1 &
+				"$NOTIFY" send "🚫 ${nm:-$m}: достигнут суточный лимит. Проверьте применение правила. За ретранслятором с подменой MAC ограничивается только IPv4, IPv6 остаётся доступным." "{\"inline_keyboard\":[[{\"text\":\"↩️ Вернуть на сегодня\",\"callback_data\":\"ub:$k\"}]]}" 9>&- >/dev/null 2>&1 &
 			fi
 		done
 		while IFS='|' read -r m rs nm; do

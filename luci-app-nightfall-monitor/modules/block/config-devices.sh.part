@@ -38,7 +38,6 @@ ICONS=' phone laptop pc tablet tv console speaker camera printer iot watch route
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 STATE=$DIR/block.state
 SHARED_CACHE=$DIR/block.shared
-DAYF=$DIR/dev.day
 
 command=$1
 fail() {
