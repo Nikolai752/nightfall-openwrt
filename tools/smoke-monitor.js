@@ -141,7 +141,7 @@ const EXEC = async (cmd, args) => {
 	if (n === 'nightfall-diag' && args[0] === 'check') return run(n, args, { PATH: DIAG_BIN + path.delimiter + ENV.PATH });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
-	if (n === 'nightfall-history' && args[0] === 'wifi' && args[1]) {
+	if (n === 'nightfall-history' && args[0] === 'wifi') {
 		const history = wifiHistoryFixture(args, NOW);
 		if (history) return JSON.stringify(history);
 	}

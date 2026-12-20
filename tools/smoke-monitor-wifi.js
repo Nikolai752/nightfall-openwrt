@@ -4,6 +4,8 @@ const assert = require('assert');
 const path = require('path');
 const mac = n => '02:00:00:00:00:' + n;
 function wifiHistoryFixture(args, now) {
+	if (args[0] === 'wifi' && !args[1])
+		return { now, events: [], rows: [[now - 60, mac('10'), -56, 'phy0-ap0']] };
 	if (args[0] !== 'wifi' || !args[1] || !args[1].startsWith('02:00:00:00:00:')) return null;
 	if (args[1] === mac('10')) {
 		const base = Math.floor((now - 8000) / 300) * 300 + 60;
@@ -44,6 +46,14 @@ async function checkSignalChart(p, vn, out) {
 	if(vn==='mobile' && process.env.NF_WIFI_ONLY) await plot.screenshot({path:path.join(out,'monitor-device-wifi-signal.png')});
 }
 async function checkWifiClients(p, vn, vp, out) {
+	// A render error is caught by the collector and shown in the status pill.
+	// An empty history would skip the quality table entirely.
+	for (const tab of [ 'hist', 'wifi' ]) {
+		await p.evaluate(k => document.querySelector('.nfm-ti[data-ic="' + k + '"]').click(), tab);
+		await p.evaluate(() => window.__runMonitorTick());
+		assert.doesNotMatch(await p.locator('.nfm-top .nfm-pill').first().textContent(), /нет данных|is not defined/);
+		assert.match(await p.locator('.nfm-wq').textContent(), /-56 дБм/);
+	}
 	const list = p.locator('.nfm-wifi-list'), table = p.locator('.nfm-clients-table');
 	const button = n => list.locator('button[data-mac="' + mac(n) + '"]');
 	const direct = button('10'), bridge = button('30'), viaIp = button('41'), stale = button('42');

@@ -94,7 +94,7 @@ return baseclass.extend({
 			wqBody.replaceChildren(
 				E('table', { class: 'nfm-table' }, [
 					E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', { class: 'r' }, _('Сейчас')), E('th', { class: 'r' }, _('В среднем')), E('th', { class: 'r' }, _('Слабый')), E('th', { class: 'r' }, _('Отключений')), E('th', {}, _('Оценка')) ])),
-					E('tbody', {}, list.map(c => E('tr', { class: 'nfm-click', 'data-mac': mac, title: _('Показать сигнал в динамике'), click: () => wifiDialog(c.m, nm(c.m), {}) }, [
+					E('tbody', {}, list.map(c => E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), click: () => wifiDialog(c.m, nm(c.m), {}) }, [
 						E('td', {}, [ nm(c.m), c.live ? '' : E('span', { class: 'nfm-chip' }, _('не в сети')) ]),
 						E('td', { class: 'r' }, c.live ? c.last + _(' дБм') : '–'), E('td', { class: 'r' }, nf0.format(c.avg) + _(' дБм')),
 						E('td', { class: 'r' }, nf0.format(c.weak) + '%'), E('td', { class: 'r' }, String(c.lv)),
