@@ -5,7 +5,9 @@
 #   nightfall-history wifi-hr / devhr      — почасовой сигнал клиентов Wi-Fi / трафик по устройствам
 #   nightfall-history devices              — трафик по устройствам
 #   nightfall-history alerts               — активные предупреждения и последняя точка
-#   nightfall-history apps                 — трафик по приложениям: сегодня и за прошлые сутки
+#   nightfall-history apps                 — полный отчёт для старых клиентов
+#   nightfall-history apps summary | today — сводка без IP | с IP за сегодня
+#   nightfall-history apps archive YYYYMMDD — только архив IP с указанной даты
 DIR=${NF_DIR:-/tmp/nightfall}
 NF_RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 export NF_RULES_USER
@@ -123,6 +125,14 @@ pairs_json() {  # pairs_json FILE NCOLS_AFTER_TS: строки «ip proto port d
 	printf ']'
 }
 
+ip_archive() {
+	printf ',"iphist":['
+	if [ -r "$DIR/apps.ip.hist" ]; then
+		awk -F'|' -v rips="$rips" -v nets="$rnets" -v since="$1" "$AWKR"'NF >= 6 && $1 >= since && !mine($2) { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.ip.hist" || return 1
+	fi
+	printf ']'
+}
+
 now=$(date +%s)
 case "$1" in
 bot-day)
@@ -172,6 +182,17 @@ channel)
 	printf ',"dst":'; pairs_json "$DIR/dst.rate"
 	printf ',"router_ips":"%s","router_nets":"%s"}\n' "$(sed -n 's/^router_ips=//p' "$DIR/info" 2>/dev/null | head -n 1)" "$(router_nets)" ;;
 apps)
+	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
+	if [ "$2" = archive ]; then
+		case "$3" in
+			[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+			*) exit 1 ;;
+		esac
+		printf '{"today":"%s"' "$(cat "$DIR/day.date" 2>/dev/null)"
+		ip_archive "$3" || exit 1
+		printf '}\n'
+		exit 0
+	fi
 	CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 	en=$(sed -n 's/^APPS=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
 	lite=$(sed -n 's/^LITE=\([01]\).*/\1/p' "$CONF" 2>/dev/null | head -n 1)
@@ -180,17 +201,22 @@ apps)
 	case "$arch" in aarch64|arm64) observer_supported=1 ;; esac
 	dm=0; [ -r "$DIR/dns.map" ] && dm=$(wc -l < "$DIR/dns.map" | tr -d ' ')
 	printf '{"now":%s,"enabled":%s,"lite":%s,"observer_supported":%s,"dnsmap":%s,"today":"%s","day":[' "$now" "${en:-0}" "${lite:-0}" "$observer_supported" "${dm:-0}" "$(cat "$DIR/day.date" 2>/dev/null)"
-	rips=" $(router_ips) "; rnets=$(router_nets)   # трафик самого роутера (VPN, прокси) повторяет трафик устройств, в приложениях его не считаем
 	[ -r "$DIR/apps.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'BEGIN {user_apps()} NF >= 5 && !mine($1) { $2=service_name($2); gsub(/["\\]/, "", $2); gsub(/["\\]/, "", $3); printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, ($6 ~ /^[0-9]+$/ ? sprintf(",%.0f",$6) ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) : "") : "") }' "$DIR/apps.day"
 	printf '],"hist":['
 	[ -r "$DIR/apps.hist" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'BEGIN {user_apps()} NF >= 6 && !mine($2) { $3=service_name($3); gsub(/["\\\\]/, "", $3); gsub(/["\\\\]/, "", $4); printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f%s]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ~ /^[0-9]+$/ ? sprintf(",%.0f",$7) ($8 ~ /^[0-9]+$/ ? sprintf(",%.0f",$8) : "") : "") }' "$DIR/apps.hist"
 	printf '],"icons":['
 	[ ! -r "$NF_RULES_USER" ] || awk -F"|" '!/^#/ && NF==7 && $5=="nf-ui" && $1!~/[[:cntrl:]"\\<>]/ && $6~/^[a-z]+$/ {printf "%s[\"%s\",\"%s\"]",(n++?",":""),$1,$6}' "$NF_RULES_USER"
-	printf '],"ipday":['
-	[ -r "$DIR/apps.ip.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.ip.day"
-	printf '],"iphist":['
-	[ -r "$DIR/apps.ip.hist" ] && tail -n 30000 "$DIR/apps.ip.hist" | awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 6 && !mine($2) { printf "%s[\"%s\",\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5, $6 }' "$DIR/apps.ip.hist"
+	# Keep the original "apps" response for older clients. Regular polling
+	# never scans the IP archive. The monitor asks for a date range separately.
 	printf ']'
+	if [ "$2" != summary ]; then
+		printf ',"ipday":['
+		[ -r "$DIR/apps.ip.day" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'NF >= 5 && !mine($1) { printf "%s[\"%s\",\"%s\",\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4, $5 }' "$DIR/apps.ip.day"
+		printf ']'
+	fi
+	if [ -z "$2" ]; then
+		ip_archive 0 || exit 1
+	fi
 	if [ "$en" = 1 ] && [ "$lite" != 1 ] && [ "$(cat "$DIR/day.date" 2>/dev/null)" = "$(date +%Y%m%d)" ]; then
 		printf ',"sources":['
 		[ -r "$DIR/apps.sources" ] && awk -F'|' -v rips="$rips" -v nets="$rnets" "$AWKR"'
@@ -329,13 +355,16 @@ airscan)
 	rm -f "$DIR/airscan.tmp"
 	printf ']}\n' ;;
 traffic)
-	printf '{"now":%s,"persist":%s,"rows":[' "$now" "$([ -n "$(sed -n 's/^PERSIST_DIR=\(.\)/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)" ] && echo 1 || echo 0)"
+	# Keep both day labels on the same router-local clock snapshot. Take yesterday
+	# around noon, not "now minus 24 h" which can cross two midnights at DST changes.
+	stamp=$(date -d "@$now" '+%Y%m%d:%H'); today=${stamp%:*}; hour=${stamp#*:}
+	printf '{"now":%s,"today":"%s","persist":%s,"rows":[' "$now" "$today" "$([ -n "$(sed -n 's/^PERSIST_DIR=\(.\)/\1/p' /etc/nightfall-monitor.conf 2>/dev/null | head -n 1)" ] && echo 1 || echo 0)"
 	# Итог за сутки берётся по счётчикам порта WAN. При аппаратном ускорении пакетов (MediaTek, Qualcomm и др.) порт не видит
 	# часть трафика, и итог оказывается в десятки раз меньше реального. Поэтому, если сумма по устройствам (без самого роутера,
 	# чей трафик повторяет трафик устройств через VPN или прокси) заметно больше, берём её. Источник суммы по устройствам:
 	# архив суток, затем итоги вчерашнего и сегодняшнего дня, затем почасовые итоги. Четвёртое число строки: 1 — итог по устройствам.
 	if [ -r "$DIR/traffic.daily" ]; then
-		dday=$(cat "$DIR/day.date" 2>/dev/null); today=$(date +%Y%m%d); yest=$(date -d "@$((now - 86400))" +%Y%m%d 2>/dev/null)
+		dday=$(cat "$DIR/day.date" 2>/dev/null); yest=$(date -d "@$((now - (${hour#0} + 12) * 3600))" +%Y%m%d 2>/dev/null)
 		[ "$dday" = "$today" ] || yest=""
 		{ [ -r "$DIR/dev.daily" ] && sed 's/^/A /' "$DIR/dev.daily"
 		  [ -r "$DIR/dev.yday" ] && sed 's/^/Y /' "$DIR/dev.yday"

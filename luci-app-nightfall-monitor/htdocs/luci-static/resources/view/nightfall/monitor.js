@@ -201,7 +201,7 @@ return view.extend({
 		});
 		const { appsTab, renderAppTraffic, invalidateAppTraffic } = AppsPanel.build({
 			S, card, Traffic, Format, hints, names,
-			routerIps
+			callHistory, routerIps
 		});
 		const { diagTab, runDiag, renderSpeed } = Diagnostics.build({
 			S, T, card, fs, ui, chart,

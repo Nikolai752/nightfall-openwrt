@@ -61,6 +61,12 @@ chk 2 2100 sched "группа: Вт 21:00"
 chk 6 2200 sched "группа: Сб 22:00 (второе окно)"
 chk 6 1900 - "группа: Сб 19:00 свободно"
 want "groups отдаёт rules" '"rules":"21:00-23:00@67"' "$(run groups)"
+card=$(NF_NOW=0830 NF_DOW=6 run list access)
+want "к имени устройства не добавляются пробелы" '"name":"Тест"' "$card"
+want "карточка получает местное время роутера" '"hm":"0830","dow":"6"' "$card"
+want "карточка получает оба окна группы" '"rules":"21:00-23:00@67"' "$card"
+want "личный лимит отделён от группового" '"ownQuota":0' "$card"
+want "обычный список для бота не содержит окон группы" 'plain' "$(case "$(run list)" in *'"groups":'*) echo extra ;; *) echo plain ;; esac)"
 want "gsdel" '"ok":true' "$(run gsdel Дети 2)"
 chk 6 2200 - "после gsdel второго окна нет"
 want "gsched off" '"ok":true' "$(run gsched Дети off)"
@@ -82,6 +88,7 @@ cat > "$T/dir/dev.day" <<EOF
 fd00::20 950000000 0 950000000
 EOF
 export NF_NEIGH=$T/quota.neigh NF_IP=true NF_TODAY=20261128
+printf '%s %s 2150000000\n' "$NF_TODAY" "$M" > "$T/dir/quota.day"
 r=$(run quota "$M" 2000 TV)
 want "квота сохранена" '"ok":true' "$r"
 r=$(run list)
@@ -91,6 +98,7 @@ want "общий расход по двум адресам включает бл
 # IPv6-only: устройство без IPv4 ARP-записи также должно получать квоту.
 : > "$T/proc/net/arp"
 printf 'fd00::20 15000000 0 15000000\n' > "$T/dir/dev.day"
+printf '%s %s 15000000\n' "$NF_TODAY" "$M" > "$T/dir/quota.day"
 printf 'fd00::20 dev br-lan lladdr %s REACHABLE\n' "$M" > "$T/quota.neigh"
 r=$(run quota "$M" 10 TV)
 want "IPv6-only квота сохранена" '"ok":true' "$r"

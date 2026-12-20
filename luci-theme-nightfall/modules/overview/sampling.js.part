@@ -69,23 +69,23 @@
 	function clients() {
 		const hid = document.documentElement.getAttribute('data-nf-hide') || '';
 		if (hid.indexOf(' cli ') >= 0 && hid.indexOf(' sig ') >= 0) return Promise.resolve();
-		return L.resolveDefault(callIwDevs(), []).then(devs => Promise.all((devs || []).map(dv => L.resolveDefault(callAssoc(dv), [])))).then(async lists => {
-			const all = [].concat(...lists.map(l => Array.isArray(l) ? l : []));
-			const ctx = await overviewWifiContext();
-			S.cli = ctx.rows(all).length;
-			const sg = all.map(c => +c.signal).filter(v => isFinite(v) && v < 0 && v > -120);
+		return Promise.all([ overviewWifiStations(), overviewWifiContext() ]).then(([ wifi, ctx ]) => {
+			const count = ctx.rows(wifi.stations).length;
+			S.wifiError = false; S.wifiPartial = wifi.partial;
+			S.cli = wifi.partial && !count ? null : count;
+			const sg = wifi.stations.map(c => +c.signal).filter(v => isFinite(v) && v < 0 && v > -120);
 			S.sig = sg.length ? { avg: sg.reduce((a, b) => a + b, 0) / sg.length, worst: Math.min(...sg), n: sg.length } : null;
-		}).catch(() => {});
+		}).catch(() => { S.wifiError = true; S.wifiPartial = false; S.cli = S.sig = null; });
 	}
 
 	/* трафик за сегодня по счётчикам WAN (нужен плитке «Трафик за сутки») */
 	function today() {
 		if ((document.documentElement.getAttribute('data-nf-hide') || '').indexOf(' day ') >= 0) return Promise.resolve();
 		return fs.exec(HIST, [ 'traffic' ]).then(res => {
-			const h = JSON.parse(res.stdout), d = new Date(), k = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+			const h = JSON.parse(res.stdout), k = trafficDayKey(h);
 			const r = (h.rows || []).find(x => x[0] === k);
 			S.day = r ? [ r[1], r[2] ] : null;
-		}).catch(() => {});
+		}).catch(() => { S.day = null; });
 	}
 
 	function findWan() {

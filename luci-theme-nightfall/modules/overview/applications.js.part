@@ -517,7 +517,7 @@ function appsCard() {
 	function load() {
 		if (idle(el) || busy || EDITING || detailsOpen) return;
 		Promise.all([
-			fs.exec_direct(HIST, [ 'apps' ], 'json').catch(() => null),
+			fs.exec_direct(HIST, [ 'apps', 'summary' ], 'json').catch(() => null),
 			names ? null : L.resolveDefault(callHints(), {}),
 			L.resolveDefault(callNightfallService('nightfall-collector'), null)
 		]).then(r => {

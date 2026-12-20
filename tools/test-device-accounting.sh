@@ -430,6 +430,51 @@ grep -Fxq '192.168.1.214|GitHub|Direct|10|1000' "$DIR/apps.day" || fail "named H
 awk 'FILENAME==ARGV[1]{s[$1]+=$2+$3;next}{split($0,a,"|");s[a[1]]-=a[4]+a[5]} END{for(i in s)if(s[i])exit 1}' "$DIR/dev.day" "$DIR/apps.day" || fail "device/app totals"
 ok "Split-port relay and changing IPs, DNS priority, unrelated HTTP and per-device totals"
 
+# Run the real collector and quota reader. Two clients use the same radio
+# and successively the same IP. The address ledger must remain continuous.
+(
+  DIR=$TMP/quota-test
+  mkdir "$DIR" || exit 1
+  APPS=0
+  LEASES=$DIR/leases
+  NF_NEIGH=$DIR/neighbours
+  A=02:00:00:00:00:01; B=02:00:00:00:00:02; C=02:00:00:00:00:03
+  R=02:00:00:00:00:ff
+  now=$(date +%s); dtm=15
+  printf '192.168.1.113 dev br-lan lladdr %s REACHABLE\n192.168.1.114 dev br-lan lladdr %s REACHABLE\n' "$R" "$R" > "$NF_NEIGH"
+  printf '192.168.1.20 dev br-lan lladdr %s REACHABLE\nfd00::20 dev br-lan lladdr %s REACHABLE\n' "$C" "$C" >> "$NF_NEIGH"
+  owner() { printf '%s %s 192.168.1.113 phone *\n' "$((now+600))" "$1" > "$LEASES"; }
+  flow() { echo "ipv$1 2 tcp 6 300 ESTABLISHED src=$2 dst=203.0.113.8 sport=1234 dport=443 bytes=0 bytes=$3 mark=0"; }
+  sample() {
+    now=$((now+15))
+    { flow 4 192.168.1.113 "$1"; flow 4 192.168.1.20 "$2"; flow 6 fd00::20 "$3"; } > "$CT"
+    do_devices || exit 1
+  }
+  . luci-app-nightfall-monitor/modules/block/quotas.sh.part
+  today() { date +%Y%m%d; }
+  lower() { echo "$1"; }
+  in_any() { return 1; }
+  owner "$A"
+  sample 0 0 0
+  sample 2120000 1200000000 950000000
+  test "$(used_of "$A")" = 2120000 || exit 1
+  test "$(used_of "$C")" = 2150000000 || exit 1
+  owner "$B"
+  sample 2120100 1200000000 950000000
+  test "$(used_of "$B")" = 0 || exit 1
+  test -z "$(calc_reason "$B" 0 '' '' 1 '' '' '')" || exit 1
+  sample 2121100 1200000000 950000000
+  test "$(used_of "$B")" = 1000 || exit 1
+  test "$(used_of "$A")" = 2120000 || exit 1
+  grep -qx '192.168.1.113 2121100 0' "$DIR/dev.day" || exit 1
+  echo "0 $A 192.168.1.113 conflict *" >> "$LEASES"
+  sample 3121100 1200000000 950000000
+  test "$(used_of "$B")" = 1000 || exit 1
+  today() { echo 20010101; }
+  test "$(used_of "$A")" = 0
+) || fail "per-MAC quota, conflicting leases, reuse and midnight"
+ok "Quota follows the owner, not the IP, while dev.day preserves all traffic"
+
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".

@@ -1,3 +1,43 @@
+## v1.30.32 · Устройства, Wi-Fi и безопасное восстановление DNS
+
+- **Статус → Устройства.** Страница открывается списком с поиском по имени, IP и MAC. Карту можно выбрать вместо списка. В карточке сначала видны скорость сейчас и трафик за сегодня; имя, группа, расписание и лимит открываются отдельно. При отсутствии данных о подключении устройство больше не помечается как проводное.
+- **Обзор → Wi-Fi сейчас.** В карточке устройства можно выбрать замер сигнала за последний час или столбец трафика за последние 24 часа: загрузка и отдача показаны отдельно. Для клиента за ретранслятором подписан сигнал самого ретранслятора. Кнопка закрытия остаётся видимой на телефоне; обновление списка не сбивает фокус. Если одна точка доступа не отвечает, клиенты остальных не исчезают.
+- **Подключённые клиенты и аренды DHCP.** На «Обзоре» у подключённых станций компактная строка с раскрываемыми подробностями. На телефоне аренды IPv4 и IPv6 показывают адрес и срок действия без пустых полей; имеющиеся идентификаторы DHCPv6 и кнопка закрепления адреса сохранены. Страницы настройки беспроводной сети и DHCP не изменены.
+- **Доступ в интернет на «Обзоре» и в «Мониторе ресурсов».** Новый фильтр «Заблокированы» показывает действующие ограничения независимо от подключения к локальной сети. В строке видны причина, время по часам роутера или расход лимита. На «Обзоре» действия открываются по нажатию, в широкой карточке монитора кнопки видны сразу. На OpenWrt с BusyBox снова можно сохранять и снимать ограничения без ложного сообщения «Настройки доступа заняты» (#324).
+- **Клиенты за Wi-Fi-ретранслятором.** Общий MAC защищён и при запуске с пустым кешем, даже если у ретранслятора есть своя аренда. Для отдельного клиента нужна однозначная действующая аренда DHCPv4 с конечным сроком. LuCI и Telegram показывают, когда правило не подтверждено в nftables, и предупреждают, что за ретранслятором с подменой MAC блокируется только IPv4. IPv6 остаётся доступен.
+- **Лимиты трафика.** Дневной лимит учитывает расход каждого MAC отдельно. После обновления отсчёт начинается с новых замеров. Прежняя статистика по IP сохраняется и не расходует лимит нового владельца адреса.
+- **Монитор ресурсов → Wi-Fi.** На телефоне список клиентов стал компактнее. График в карточке показывает время и уровень выбранного замера, не соединяет пропуски линией и отличает пятиминутные средние старше часа от свежих измерений.
+- **Трафик и DNS.** Учёт приложений не перезаписывает несохранённые изменения DHCP. Если прежние параметры dnsmasq не удалось вернуть, Nightfall сохраняет их копию для повтора и останавливает удаление до очистки файлов. При обновлении OpenWrt с сохранением настроек в список включены правила приложений и копия параметров DNS. Ответы CNAME без идентификатора запроса больше не смешиваются; «сегодня» в истории трафика определяется по календарю роутера. При показе IP-истории файл больше не читается дважды; учёт трафика и сохранённая история не меняются.
+- **Telegram.** После установки бот сообщает фактический результат: обновлено, восстановлена прежняя версия, произошла ошибка или результат не подтверждён. При неудачном откате сообщает о необходимости ручного восстановления; если Telegram не принял сообщение, бот повторяет отправку результата, а не установку.
+
+### English
+
+## v1.30.32 · Devices, Wi-Fi and safer DNS restoration
+
+- **Status → Devices.** The page opens as a list searchable by name, IP or MAC; the map is an alternative view. The device panel shows current rates and today’s traffic first, with name, group, schedule and quota in expandable sections. An unknown connection is no longer labelled as wired.
+- **Overview → Wi-Fi now.** Select a signal sample from the past hour or a traffic bar from the past 24 hours to read the values. Download and upload are shown separately. For a client behind a repeater, the signal is labelled as the repeater’s link. The close button stays visible on phones, refreshes preserve keyboard focus, and one unresponsive access point no longer hides clients from the others.
+- **Associated stations and DHCP leases.** On Overview, compact station rows expand for details. On phones, IPv4 and IPv6 leases show the address and expiry without empty fields; DHCPv6 identifiers and the address reservation action are retained when present. The Wireless and DHCP configuration pages are unchanged.
+- **Internet access on Overview and Resource Monitor.** The Blocked filter shows current restrictions independently of LAN presence. Rows show the reason, router-local schedule times or quota usage. Expand a row for actions on Overview or use quick actions on wide Monitor cards. Saving and removing rules works again on BusyBox without a false busy error (#324).
+- **Clients behind a Wi-Fi repeater.** A shared MAC is protected even on cold start with a management lease. Individual restrictions require a unique, active DHCPv4 lease with a finite expiry. LuCI and Telegram show unconfirmed nftables rules and warn that only IPv4 is blocked behind a MAC-translating repeater. IPv6 remains unaffected.
+- **Traffic quotas.** Daily quota usage is tracked per MAC from new samples after the upgrade. Existing IP totals are preserved and do not count against a new owner’s quota.
+- **Resource Monitor → Wi-Fi.** Client rows take up less space on phones. The device chart shows the time and level of the selected sample, leaves gaps where no measurements exist and distinguishes five-minute averages older than an hour from recent readings.
+- **Traffic and DNS.** Application accounting leaves pending DHCP edits alone. If dnsmasq settings cannot be restored, Nightfall keeps the snapshot for another attempt and stops uninstallation before removing files. OpenWrt upgrades that keep settings also preserve custom app rules and the DNS settings snapshot. CNAME replies without query IDs are no longer mixed, and traffic history uses the router’s calendar for “today”. Showing per-IP history no longer reads its file twice; traffic accounting and stored history are unchanged.
+- **Telegram.** After an installation attempt the bot reports the updater’s result: success, previous version restored, failure or unconfirmed outcome. A failed rollback is flagged for manual recovery. If Telegram does not accept the notification, the bot retries delivery, not installation.
+
+### 中文
+
+## v1.30.32 · 设备列表、Wi-Fi 与 DNS 设置恢复
+
+- **状态 → 设备。** 默认显示列表，可按名称、IP 或 MAC 地址搜索，也可切换到地图。设备面板先显示当前速率和今日流量，名称、分组、计划与限额按需展开。无法确定连接类型时不再标为有线。
+- **概览 → 当前 Wi-Fi。** 可选择过去一小时的信号采样点或过去 24 小时的流量柱，查看时间和数值。下载和上传分开显示；对于中继器后的客户端，图表明确标注信号来自中继器链路。手机上的关闭按钮保持可见，刷新列表不会打断键盘焦点，某个接入点无响应也不会隐藏其他接入点的客户端。
+- **已连接的客户端与 DHCP 租约。** 概览中的客户端列表采用紧凑布局，可展开查看详情。手机上的 IPv4 和 IPv6 租约显示地址和剩余时间，省略空字段，保留已有的 DHCPv6 标识及地址保留按钮。无线网络和 DHCP 设置页面不变。
+- **概览和资源监视器中的互联网访问。** “已阻止”筛选当前受限的设备，与局域网连接状态分开显示。设备行显示原因、路由器本地时间或限额用量。概览中展开设备行即可操作，宽屏监视器还提供快捷按钮。修复了使用 BusyBox 的 OpenWrt 上误报设置忙、无法保存或解除访问限制的问题（#324）。
+- **Wi-Fi 中继器后的客户端。** 即使刚启动时缓存为空且中继器有自己的管理租约，也会保护共享 MAC 地址。单独限制客户端需要唯一、有效且有到期时间的 DHCPv4 租约。LuCI 与 Telegram 会标明未确认的 nftables 规则，并提示替换 MAC 地址的中继器后仅阻止 IPv4，IPv6 不受限制。
+- **流量限额。** 升级后，每日限额从新采样开始按 MAC 地址单独计量。原有的 IP 流量统计会保留，不会占用新设备的限额。
+- **资源监控 → Wi-Fi。** 手机上的客户端列表更紧凑。设备图表显示所选采样点的时间与信号强度，缺少测量数据的区间保留为空白；超过一小时的数据按五分钟平均值显示，与近期实测值区分。
+- **流量与 DNS。** 应用流量统计不会覆盖尚未应用的 DHCP 更改。若无法恢复 dnsmasq 设置，Nightfall 会保留快照以便重试；卸载程序会在删除文件前停止。保留设置升级 OpenWrt 时，自定义应用规则和 DNS 设置快照也会保留。不再混用没有查询标识符的 CNAME 响应；流量历史按路由器的本地日期判断“今天”。显示 IP 历史时不再重复读取文件；流量统计和已保存的历史记录不变。
+- **Telegram。** 安装结束后，机器人区分更新成功、已恢复旧版、出错以及结果未确认。若回滚失败，会提示手动恢复。如果 Telegram 未接收通知，机器人只重试发送结果，不会重新安装。
+
 ## v1.30.31 · Свои правила приложений, клиенты Wi-Fi и Telegram
 
 - В «Обзоре» откройте «Трафик по приложениям» → «Не распознано» и назначьте домен новому или существующему приложению. В «Моих правилах» можно объединять домены и точные назначения IP, выбирать значок, отключать правило и удалять адреса по одному. Для сохранённых доменов доступна обратимая группировка истории.

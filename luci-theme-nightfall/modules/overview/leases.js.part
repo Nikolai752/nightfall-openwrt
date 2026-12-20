@@ -1,0 +1,79 @@
+/* Only the canonical Status Overview initializer calls this (the root URL and
+ * /admin/status also dispatch there). Keep LuCI's cells, order, values, controls
+ * and event listeners intact. Native lease rows are replaced on every poll. */
+function initPhoneLeases(view) {
+	// Match the viewport breakpoint of the table's CSS and the narrow Overview.
+	const query = window.matchMedia('screen and (max-width: 899px)');
+	const selector = 'table#status_leases, table#status_leases6';
+	const clean = value => value.replace(/\s+/g, ' ').trim();
+	const roles = new Map(), labelNode = document.createElement('template');
+	for (const [label, role] of [
+		['Interface', 'iface'], ['Hostname', 'host'], ['IPv4 address', 'address'], ['IPv6 addresses', 'address'],
+		['MAC address', 'mac'], ['DUID', 'duid'], ['IAID', 'iaid'], ['Remaining time', 'expires'], ['Static Lease', 'action']
+	]) {
+		// LuCI interprets translation markup in headers (e.g. the Russian
+		// DUID/IAID abbreviations). Decode to text without inserting any nodes.
+		labelNode.innerHTML = tr(label);
+		const localized = clean(labelNode.content.textContent);
+		roles.set(label, role);
+		if (localized) roles.set(localized, role);
+	}
+	function clear(table) {
+		if (!table.classList.contains('nf-phone-leases')) return;
+		table.classList.remove('nf-phone-leases');
+		table.querySelectorAll('[data-nf-lease-field]').forEach(cell => {
+			delete cell.dataset.nfLeaseField;
+			cell.classList.remove('nf-lease-missing');
+		});
+	}
+	function mark(mutations) {
+		if (!query.matches) return;
+		// Stats, ports and clocks change frequently. Revisit only lease tables
+		// inserted/replaced, or those whose own rows changed (including in-place text).
+		let affected;
+		if (mutations) {
+			affected = new Set();
+			for (const change of mutations) {
+				const node = change.target, owner = (node.nodeType === 1 ? node : node.parentElement)?.closest(selector);
+				if (owner) { affected.add(owner); continue; }
+				for (const added of change.addedNodes) if (added.nodeType === 1) {
+					if (added.matches(selector)) affected.add(added);
+					else if (added.childElementCount) added.querySelectorAll(selector).forEach(table => affected.add(table));
+				}
+			}
+		}
+		(affected || view.querySelectorAll(selector)).forEach(table => {
+			const rows = Array.from(table.rows);
+			const header = rows.find(row => row.classList.contains('table-titles'));
+			const columns = Array.from(header?.cells || [], th => th.classList.contains('cbi-section-actions') ? 'action' : roles.get(clean(th.textContent)));
+			const data = rows.filter(row => row !== header && !row.classList.contains('placeholder'));
+			const unique = new Set(columns);
+			// Leave unknown or ambiguous vendor tables and empty placeholders alone.
+			if (!data.length || unique.size !== columns.length || unique.has(undefined) ||
+			    !['host', 'address', 'expires'].every(role => unique.has(role)) ||
+			    (table.id === 'status_leases' && !unique.has('mac')) ||
+			    data.some(row => row.cells.length !== columns.length)) {
+				clear(table);
+				return;
+			}
+			table.classList.add('nf-phone-leases');
+			for (const row of data) {
+				const cells = row.cells;
+				for (let i = 0; i < columns.length; i++) {
+					const cell = cells[i], role = columns[i];
+					if (cell.dataset.nfLeaseField !== role) cell.dataset.nfLeaseField = role;
+					const raw = cell.textContent.trim();
+					// Only hide absent fields (including an absent action in a writable view).
+					// An expired/unlimited lease or disabled "Reserve IP" is real information.
+					cell.classList.toggle('nf-lease-missing', (!raw || raw === '-') && !cell.firstElementChild);
+				}
+			}
+		});
+	}
+	query.addEventListener('change', () => {
+		if (query.matches) mark();
+		else view.querySelectorAll(selector).forEach(clear);
+	});
+	mark();
+	return mark;
+}

@@ -6,6 +6,7 @@ sh luci-theme-nightfall/modules/build.sh || exit 1
 sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
 sh tools/test-block-commit.sh || exit 1
+sh tools/test-block-relay.sh || exit 1
 fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
@@ -98,6 +99,7 @@ sh tools/test-diag-gateway.sh || err "проверка диагностики ш
 
 echo "== Application catalog ==\n"
 sh tools/test-app-rules.sh || err "проверка пользовательских правил приложений"
+sh tools/test-apps-dns-settings.sh || err "проверка сохранности настроек DNS и правил приложений"
 sh tools/test-app-catalog.sh || err "проверка каталога приложений"
 if command -v node >/dev/null; then node tools/test-background-scope.js || err "проверка изоляции фонов темы и экрана входа"; fi
 echo "== DNS app map ==\n"

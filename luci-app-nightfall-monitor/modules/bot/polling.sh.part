@@ -14,6 +14,7 @@ hb() {
 	return 0
 }
 while :; do
+	upd_done
 	upd_auto
 	r=$(NF_TMO=45 "$NOTIFY" raw getUpdates -d "offset=$off" -d timeout=30 -d 'allowed_updates=["message","callback_query","widget_query"]' 2>/dev/null)
 	case "$r" in

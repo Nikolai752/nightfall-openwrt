@@ -51,3 +51,4 @@ Nightfall stages replacements and rollback copies before applying changes. If re
 - The archive omits `TG_TOKEN` and `TG_PROXY`. Current values on the destination router are retained on restore. Configure them separately on a new router.
 - Back up `/etc/nightfall-device-map.list` separately. Verify address ownership before reusing it. Temporary confirmations and DAD/MLD pairs are rebuilt or expire.
 - [Traffic history](traffic-accounting.en.md) is saved separately to `PERSIST_DIR`. The settings archive does not preserve RAM counters or replace a copy of the history directory.
+- OpenWrt sysupgrade with settings retained is separate from a Nightfall backup. Its keep list includes `/etc/nightfall-apps.list` (custom rules) and `/etc/nightfall-apps.prev` (original dnsmasq logging settings) when they exist. Check `sysupgrade -l` before flashing.

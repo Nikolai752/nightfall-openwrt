@@ -38,9 +38,113 @@ new MutationObserver(() => {
 	const v = document.getElementById('view');
 	if (v) { v.querySelectorAll('.cbi-section').forEach(c => { if (!c.classList.contains('nf-fixh')) c.style.minHeight = ''; }); window.setTimeout(() => { stabilizeTables(v); window.dispatchEvent(new Event('resize')); }, 120); }
 }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-ov-size', 'data-nf-density', 'data-nf-font', 'data-nf-style', 'data-nf-radius', 'data-nf-fsz', 'data-nf-ovwide', 'data-nf-ov-cols', 'style' ] });
+/* The stock Overview and the wireless configuration page use the same table ID.
+ * Only the Overview initializer calls this decorator. Reuse LuCI's *rendered*
+ * associations: RX/TX are the router's link rates, not traffic counters. */
+const openAssocClients = new Set();
+let assocFocus = null, assocSerial = 0;
+function compactAssocClients(tb) {
+	const head = tb.querySelector('.table-titles'), rows = Array.from(tb.querySelectorAll('.tr:not(.table-titles):not(.placeholder)'));
+	if (!head || head.children.length < 5) return false;
+	if (rows.length && tb.classList.contains('nf-assoc-compact') && rows.every(r => r.classList.contains('nf-ac-row'))) return true;
+	const hasParts = r => r.classList.contains('nf-ac-row') || (r.children.length >= 5 &&
+		r.children[0].querySelector('.ifacebadge[data-ifname]') && r.children[3].querySelector('[data-signal]') &&
+		r.children[4].querySelector('span > br') && r.children[4].firstElementChild?.children.length === 3);
+	if (!rows.length || !rows.every(hasParts)) {
+		// LuCI can reuse a header while replacing just its rows. Restore the original
+		// markup (including nodes referenced by ui.Table.data) before the legacy path.
+		if (head._nfAssocLabels) {
+			for (const [th, nodes, title] of head._nfAssocLabels) { th.replaceChildren(...nodes); th.title = title; }
+			delete head._nfAssocLabels; head.classList.remove('nf-ac-head');
+		}
+		rows.forEach(row => row._nfAssocUndo?.());
+		return false;
+	}
+	const text = (tag, cls, value) => E(tag, { class: cls }, [ value ]); // LuCI treats bare strings as HTML.
+	if (!head.classList.contains('nf-ac-head')) {
+		head.classList.add('nf-ac-head'); head._nfAssocLabels = [];
+		for (const [i, label] of [[3, tr('Signal')], [4, 'PHY · RX / TX']]) {
+			const th = head.children[i]; head._nfAssocLabels.push([th, Array.from(th.childNodes), th.title]);
+			th.title = th.textContent; th.textContent = label;
+		}
+	}
+	const active = new Set();
+	tb.classList.add('nf-assoc-compact');
+	for (const row of rows) {
+		if (row.classList.contains('nf-ac-row')) { active.add(row.dataset.nfStation); continue; }
+		const c = row.children, ap = c[0].querySelector('.ifacebadge'), sig = c[3].querySelector('[data-signal]');
+		const iface = ap.dataset.ifname, ssid = ap.dataset.ssid || iface, vlan = ap.querySelector('.zonebadge');
+		const mac = c[1].textContent.trim(), raw = c[2].textContent.trim(), key = JSON.stringify([iface, mac.toUpperCase()]);
+		const match = /^(.*?)\s+\(([^()]*)\)$/.exec(raw), addr = match ? match[2].split(/,\s*/) : /^(?:[\da-f]*:[\da-f:.]+|\d+\.\d+\.\d+\.\d+)$/i.test(raw) ? [raw] : [];
+		const name = (match ? match[1] : !addr.length && raw !== '?' ? raw : '') || addr[0] || mac || '?';
+		const signal = Number(sig.dataset.signal), validSignal = Number.isFinite(signal) && signal < 0 && signal >= -127;
+		const rawRates = [c[4].firstElementChild.firstElementChild.textContent.trim(), c[4].firstElementChild.lastElementChild.textContent.trim()];
+		const brief = rate => /^(?:NaN|undefined|null)/i.test(rate) ? '—' : rate.split(/,\s+/)[0] || '—';
+		const side = /^en/i.test(document.documentElement.lang) ? 'Router' : tr('Роутер');
+		const rateNames = [tr('RX Rate'), tr('TX Rate')].map(label => side + ' · ' + label);
+		const title = text('strong', 'nf-ac-name', name), label = E('span', { class: 'nf-ac-label' }, title);
+		if (addr[0] && addr[0] !== name) label.appendChild(text('small', 'nf-ac-ip', addr[0]));
+		const id = 'nf-assoc-detail-' + (++assocSerial);
+		const button = E('button', { type: 'button', class: 'nf-ac-toggle', 'aria-controls': id,
+			'aria-label': tr('Подробнее') + ' · ' + name }, [ E('i', { 'aria-hidden': 'true' }), label ]);
+		function detailFacts() {
+			const detail = E('dl', { class: 'nf-ac-facts' });
+			function fact(k, v) {
+				if (!v) return;
+				detail.appendChild(E('div', {}, [ text('dt', '', k), text('dd', '', v) ]));
+			}
+			fact(tr('Host'), name); fact('MAC', mac); for (const ip of addr) fact(ip.includes(':') ? 'IPv6' : 'IPv4', ip);
+			fact('SSID', ap.dataset.ssid); fact(tr('Interface'), iface); if (vlan) fact('VLAN', vlan.textContent.trim());
+			fact(tr('Signal'), sig.title || sig.querySelector('span')?.textContent.trim());
+			rawRates.forEach((v, i) => fact(rateNames[i] + ' (PHY)', v));
+			return detail;
+		}
+		const network = text('span', 'nf-ac-ssid', ssid || '—'); network.title = ap.title || iface || '';
+		const status = E('div', { class: 'nf-ac-reading' });
+		status.appendChild(text('b', '', validSignal ? signal + ' ' + tr('dBm') : '—'));
+		if (validSignal) { const [level, word] = signalLevel(signal), qual = text('small', 'nf-ac-quality', word); qual.dataset.level = level; status.appendChild(qual); }
+		const rates = E('div', { class: 'nf-ac-rates' }, rawRates.map((v, i) => E('span', { title: rateNames[i] + ' (PHY): ' + v }, [
+			text('small', 'nf-ac-dir', i ? 'TX' : 'RX'), brief(v) ])));
+		const original = Array.from(c).slice(0,5).map(cell => Array.from(cell.childNodes));
+		row._nfAssocUndo = () => {
+			original.forEach((nodes, i) => c[i].replaceChildren(...nodes));
+			for (const k of ['id','hidden','aria-label']) c[1].removeAttribute(k);
+			row.classList.remove('nf-ac-row','nf-ac-open','nf-ac-can-act'); delete row.dataset.nfStation; delete row._nfAssocUndo;
+		};
+		c[0].replaceChildren(network); c[1].replaceChildren(); c[1].id = id; c[1].setAttribute('aria-label', tr('Подробнее'));
+		c[2].replaceChildren(button); c[3].replaceChildren(status); c[4].replaceChildren(rates);
+		row.classList.add('nf-ac-row'); row.dataset.nfStation = key; active.add(key);
+		// LuCI may supply a native button, a ComboButton, or just a dash if actions are unavailable.
+		if (c[5]?.firstElementChild) row.classList.add('nf-ac-can-act');
+		function expand(show) {
+			// Build hidden PHY/address details only when someone actually opens the client.
+			if (show && !c[1].firstChild) c[1].appendChild(detailFacts());
+			row.classList.toggle('nf-ac-open', show); c[1].hidden = !show;
+			button.setAttribute('aria-expanded', String(show));
+		}
+		expand(openAssocClients.has(key));
+		button.addEventListener('click', () => {
+			const show = !openAssocClients.has(key);
+			if (show) openAssocClients.add(key); else openAssocClients.delete(key);
+			expand(show);
+		});
+		button.addEventListener('focus', () => { assocFocus = { button, key }; });
+		button.addEventListener('blur', () => { queueMicrotask(() => {
+			if (assocFocus?.button === button && button.isConnected && document.activeElement !== button) assocFocus = null;
+		}); });
+		if (assocFocus?.key === key && !assocFocus.button.isConnected && document.activeElement === document.body) button.focus({ preventScroll: true });
+	}
+	for (const key of openAssocClients) if (!active.has(key)) openAssocClients.delete(key);
+	if (assocFocus && !active.has(assocFocus.key)) assocFocus = null;
+	return true;
+}
+
 /* «Подключённые клиенты»: имя узла в первой строке, ниже IP и MAC (отдельный столбец MAC скрывается) */
 function decorateHosts(view) {
 	view.querySelectorAll('#wifi_assoclist_table').forEach(tb => {
+		if (compactAssocClients(tb)) return;
+		tb.classList.remove('nf-assoc-compact');
+		if (!tb.querySelector('.tr:not(.table-titles):not(.placeholder)')) { openAssocClients.clear(); assocFocus = null; }
 		let any = false;
 		const headings = tb.querySelector('.table-titles');
 		const headerCells = headings && headings.querySelectorAll(':scope > .th, :scope > th');
@@ -125,7 +229,8 @@ function levelFree(view) {
 }
 function stabilizeTables(view) {
 	view.querySelectorAll('.table').forEach(tb => {
-		if (!tb.querySelector('.td[data-title], td')) return;
+		// CSS grid owns the compact station list; a cached expanded height would leave a hole after closing.
+		if (tb.classList.contains('nf-assoc-compact') || tb.classList.contains('nf-phone-leases') || !tb.querySelector('.td[data-title], td')) return;
 		const st = tb.id ? (STAB_MEM[tb.id] = STAB_MEM[tb.id] || {}) : (tb.__nfSt = tb.__nfSt || {});
 		if (st.gen !== STAB_GEN) { st.gen = STAB_GEN; st.col = []; st.row = []; st.h = 0; }
 		if (tb.__nfGen !== STAB_GEN) { tb.__nfGen = STAB_GEN; tb.querySelectorAll('.tr, tr').forEach(r => { r.style.minHeight = ''; r.querySelectorAll('.td, .th, td, th').forEach(c => { c.style.minWidth = ''; }); }); tb.style.minHeight = ''; }

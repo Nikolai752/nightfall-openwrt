@@ -14,6 +14,20 @@ By default LuCI and Telegram regroup exact “Other · domain” matches on read
 
 Nightfall backups include `/etc/nightfall-apps.list`. The editor only changes rows marked `nf-ui`. Disabled rows use the `#nf-off:` prefix. Manual rules remain in place. TVIP already includes `tvip-media.net` without matching all traffic on port 80.
 
+## Turn accounting on or off without losing DNS settings
+
+When enabled, Nightfall saves the original dnsmasq logging options (`logqueries` and `logfacility`) in `/etc/nightfall-apps.prev`. If LuCI has pending DHCP changes, apply or discard **your own** edits before retrying. Disabling accounting without a snapshot does not reset dnsmasq. If you have since changed the logging settings to a different configuration, Nightfall leaves them alone.
+
+If the snapshot is missing and dnsmasq still writes to `/tmp/nightfall-dns.log`, Nightfall blocks disabling accounting and uninstalling. Restore the old logging settings manually or choose another `logfacility`, apply your changes and restart dnsmasq. Then retry. This prevents an unmanaged log from filling RAM.
+
+If restoration fails, keep the snapshot. Check the error, dnsmasq and any pending DHCP edits, then retry disabling accounting. A full uninstall stops before removing Nightfall files if this step fails. Before an OpenWrt upgrade **with settings retained**, check `sysupgrade -l`: custom rules in `/etc/nightfall-apps.list` and the snapshot in `/etc/nightfall-apps.prev` are on the keep list when present. This does not back up traffic history.
+
+### Daily quotas
+
+Daily quota usage is tracked per MAC from new samples after the upgrade. Existing IP totals are preserved and do not count against a new owner’s quota. The collector adds a delta to `quota.day` only when both samples identify the same owner. Handover intervals and conflicting leases are skipped for quota purposes. Totals can therefore differ from `dev.day`. When history persistence is enabled, daily quota counters are saved along with it.
+
+Without query IDs in a dnsmasq log, adjacent replies can belong to different queries. Nightfall classifies the name on the address reply itself, not the name from a previous CNAME entry. Some traffic may remain under Other rather than be assigned to the wrong app.
+
 ## Reading the identification percentage
 
 The bar shows the share of downloaded and uploaded bytes outside Other for the selected device and period. It includes apps beyond the visible leaders and identified apps with an unknown route. It works without Steer and is hidden when there is no traffic.

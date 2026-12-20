@@ -86,7 +86,6 @@ if [ "$1" = report ]; then reply() { printf '%s\n' "$1"; }; cmd_report; exit 0; 
 "$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"🏠 Главное меню"},{"command":"status","description":"📊 Состояние роутера"},{"command":"clients","description":"🖥 Клиенты LAN"},{"command":"traffic","description":"📈 Трафик устройств"},{"command":"apps","description":"📱 Приложения и маршруты"},{"command":"report","description":"📋 Сводка за сегодня"},{"command":"speed","description":"⚡ Скорость интернета"},{"command":"block","description":"🛡 Доступ в интернет"},{"command":"guest","description":"📶 Гостевой Wi-Fi"},{"command":"wake","description":"💡 Пробуждение устройств"},{"command":"backup","description":"💾 Копия настроек"},{"command":"restart","description":"🛠 Перезапуск служб"},{"command":"update","description":"📦 Обновления"},{"command":"widget","description":"🧩 Диагностика виджетов"},{"command":"clear","description":"🧹 Очистить чат"},{"command":"reboot","description":"🔄 Перезагрузить роутер"},{"command":"help","description":"🧭 Все команды"}]' >/dev/null 2>&1
 
 date +%s > "$DIR/bot.start"; rm -f "$DIR/bot.err"
-upd_done
 # накопившиеся за время простоя команды пропускаем
 off=0
 r=$("$NOTIFY" raw getUpdates -d offset=-1 2>/dev/null)

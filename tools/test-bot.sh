@@ -225,7 +225,8 @@ fi
 cat > "$T/list-block" <<'SH'
 #!/bin/sh
 case "$1" in
-list) echo '{"ok":true,"devices":[{"mac":"00:00:00:00:00:01","name":"One","online":true},{"mac":"00:00:00:00:00:02","name":"Two","online":true},{"mac":"00:00:00:00:00:03","name":"Three","online":false},{"mac":"00:00:00:00:00:04","name":"Four","online":false}]}' ;;
+list) echo '{"ok":true,"devices":[{"mac":"00:00:00:00:00:01","name":"One","enforcement":"pending","manual":true,"upstream":"02:00:00:00:00:01","online":true},{"mac":"00:00:00:00:00:02","name":"Two","active":true,"enforcement":"ipv4","online":true},{"mac":"00:00:00:00:00:03","name":"Three","online":false},{"mac":"00:00:00:00:00:04","name":"Four","online":false}]}' ;;
+block|unblock) echo "$1" > "$0.action"; echo '{"ok":true}' ;;
 groups) echo '{"ok":true,"groups":[{"name":"First","manual":true},{"name":"Second","manual":false}]}' ;;
 esac
 SH
@@ -240,6 +241,13 @@ for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000
 		bad "$1: кнопки пропали или клавиатура невалидна без paste"
 	fi
 done
+upd cb 111 111 'tb:000000000001'; NF_TEST_BLOCKBIN="$T/list-block" runbot
+if grep -qx unblock "$T/list-block.action" && grep -q '⚠️ One · IPv4' "$T/calls" &&
+   grep -q '🔴 Two · IPv4' "$T/calls" && grep -q 'IPv6 не блокируется' "$T/calls"; then
+	ok "Неподтверждённое правило можно снять, для ретранслятора видны границы IPv4"
+else
+	bad "Неверный статус или действие для клиента за ретранслятором"
+fi
 # Каждый переход при отказе правки отправляет один актуальный экран, очищает заменённый,
 # а клавиатура подмены соответствует разделу. В том числе отмена Wi-Fi без перезапуска.
 conf 111 ""; : > "$T/bot.msgs"; rm -f "$T/bot.panel" "$T/mid"
@@ -483,7 +491,7 @@ cat > "$T/updbin" <<'SH'
 case "$1" in
 check) cat "$T/upd.check" ;;
 start) touch "$T/upd.started"; echo '{"state":"starting"}' ;;
-status) echo '{"state":"error","pct":100,"msg":"Не удалось скачать архив."}' ;;
+status) cat "$T/upd.status" ;;
 esac
 SH
 chmod +x "$T/updbin"; export NF_UPDATEBIN="$T/updbin"
@@ -500,6 +508,31 @@ grep -q 'Вышла новая версия Nightfall: 1.19.0' "$T/calls" && ok 
 grep -q 'Вышла новая версия' "$T/calls" && bad "обновления: о той же версии сообщено дважды" || ok "обновления: о той же версии повторно не сообщает"
 conf 111 ""; echo "TG_UPDATES=0" >> "$T/conf"; rm -f "$T/bot.updchk" "$T/bot.updseen"; : > "$T/updates"; runbot
 grep -q 'Вышла новая версия' "$T/calls" && bad "обновления: TG_UPDATES=0 не отключает уведомления" || ok "обновления: TG_UPDATES=0 отключает уведомления"
+for state in installing rolledback rollback_failed error done; do
+	echo 42 > "$T/bot.updmsg"
+	printf '{"state":"%s","msg":"test"}\n' "$state" > "$T/upd.status"
+	: > "$T/updates"; runbot
+	case "$state" in
+		installing) [ -s "$T/bot.updmsg" ] && ! grep -q 'Nightfall обновлён' "$T/calls" || bad "потеряно ожидание установки"; continue ;;
+		rolledback) expected='восстановлена прежняя версия' ;;
+		rollback_failed) expected='Требуется ручное восстановление' ;;
+		error) expected='Обновление не удалось' ;;
+		done) expected='Nightfall обновлён' ;;
+	esac
+	[ ! -f "$T/bot.updmsg" ] && grep -q "$expected" "$T/calls" && ok "результат установки: $state" || bad "результат установки: $state"
+	[ "$state" = done ] || ! grep -q 'Nightfall обновлён' "$T/calls" || bad "ложный успех: $state"
+done
+# Telegram is temporarily down: retain the final outcome until it was delivered.
+echo 42 > "$T/bot.updmsg"
+echo '{"state":"rolledback","msg":"test"}' > "$T/upd.status"
+touch "$T/edit.fail" "$T/send.fail"
+: > "$T/updates"; runbot
+[ -s "$T/bot.updmsg" ] && ok "результат установки: ждёт возврата связи" || bad "потерян результат установки при сбое Telegram"
+rm -f "$T/edit.fail" "$T/send.fail"
+: > "$T/updates"; runbot
+[ ! -f "$T/bot.updmsg" ] && grep -q 'восстановлена прежняя версия' "$T/calls" &&
+	ok "результат установки: доставлен после возврата связи" || bad "результат установки не доставлен"
+echo '{"state":"error"}' > "$T/upd.status"
 conf 111 ""; rm -f "$T/upd.started" "$T/bot.updchk"; upd cb 111 111 "up:go"; runbot
 [ -e "$T/upd.started" ] && ok "обновления: кнопка «Установить» запускает установку" || bad "обновления: установка не запущена"
 conf 222 111; rm -f "$T/upd.started"; upd cb 222 333 "up:go"; runbot

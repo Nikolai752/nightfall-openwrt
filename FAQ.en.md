@@ -21,7 +21,7 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 ## Installation and updates
 
 ### What is the current Nightfall version, and what has been tested?
-See the [latest stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) for the current version. For tag v1.30.12, the release workflow completed the full CI, built the installable archive, and verified its SHA-256 checksum and digital signature. These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
+See the [latest stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) for the current version. Full CI, building the archive and verifying its signature are part of the [release process](docs/release-process.en.md). These checks cover the build and automated tests; they do not replace testing every feature on physical hardware. The project's primary hardware-test reference is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**; earlier test builds on it covered the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backups. Compatibility with other router models has not been separately confirmed.
 
 ### How do I install or update the theme?
 The easiest way is to use the **Update available** button in the theme (the archive's SHA-256 checksum and signature are verified; the previous files are restored if an error occurs). From the router's command line:
@@ -78,6 +78,8 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 The script restores the default theme and removes everything belonging to Nightfall: the theme, monitor, bot, menu entries (including **Nightfall: all elements**), permissions, and cache. Your settings in **/etc/nightfall-*** are preserved. To restore only the default theme without deleting files: **... | sh -s -- --theme-only**. To remove the settings as well: **... | sh -s -- --wipe**. After uninstalling, refresh the browser (**Ctrl+F5**) and sign in to LuCI again.
 
+If uninstall stops while restoring dnsmasq, do not delete `/etc/nightfall-apps.prev` or try to bypass the error with `--wipe`. Look for pending DHCP changes and retry as described in the [traffic accounting guide](docs/traffic-accounting.en.md).
+
 ### The "What's New" window did not appear after an update
 The window appears after you sign in to LuCI again in the same browser profile, provided a different version had previously been installed and acknowledged. It does not appear after a clean installation. Acknowledgement is stored separately in each browser and on each device. When upgrading from a test build such as **1.27.7-alpha…** to the stable **1.27.7**, older theme versions could treat them as the same version and skip the window; correct prerelease/stable comparison was fixed in **v1.27.8**. Update to that version or newer, sign out of LuCI, and sign in again. If the window still does not appear, check that **/www/luci-static/nightfall/CHANGELOG.md** is accessible in the browser and sign in again.
 
@@ -87,6 +89,10 @@ The browser may still be using an old CSS file. Hard-refresh the page (**Ctrl+F5
 ---
 
 ## Telegram
+
+### The bot reported a rollback or has not delivered an update result. Should I install again?
+
+Not yet. First check `/usr/libexec/nightfall-update status` on the router. `done` means installation finished; `rolledback` means the previous version was restored; `rollback_failed` means automatic recovery did not finish. In the last case, keep the error and do not start another installation blindly. An update in progress has no final result yet. If Telegram is unavailable, the bot retries delivery of the result.
 
 ### How do loss, polls and availability history differ?
 
@@ -266,11 +272,17 @@ When the panel is opened over self-signed HTTPS, iOS may lose the icon. The icon
 
 ## Devices and Internet access
 
+### How do Unknown, LAN and Online differ?
+
+On the standalone Status → Devices page, Wi-Fi means a confirmed wireless connection. A LAN label identifies the port on which the router observed the address; another switch or access point may be downstream. An online device without a known connection shows Unknown. In Overview → Internet access, Online means present on the local network. The access rule is shown separately; neither value replaces a connectivity check from the device.
+
 ### Access and retries
 
 **What if the settings were saved but the router could not confirm the rule change?**
 
 The previous confirmed state may still be in effect. The collector retries while running. After about a minute, refresh the card and check connectivity on the device itself. If the error persists, check that the collector is running and that `nft` is available. If settings are busy, wait for the previous write to finish and submit the change again.
+
+Overview, Devices and Telegram identify IPv4-only restrictions. “Unconfirmed” (⚠️) means that Nightfall could not verify an nftables entry for the current connection. Check the lease, the connection and `/usr/libexec/nightfall-block diagnose`. When several IPv4 addresses share a MAC, Nightfall protects that MAC from a blanket block even if the repeater has its own lease. A permanent lease or missing Wi-Fi station data prevents confirmation of the targeted rule. You can still remove the saved rule. Behind a MAC-translating repeater, IPv6 remains unrestricted.
 
 ### Connected devices are shown as "offline" ([#73](https://github.com/Nikolai752/nightfall-openwrt/issues/73))
 - Update to the latest version (fixes were added in v1.14.1 and v1.15.1), then press **Check now**.
@@ -283,6 +295,10 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 ---
 
 ## Traffic and charts
+
+### Why are some clients missing in Wi-Fi now, and why are there gaps in the signal chart?
+
+If a Wi-Fi interface does not respond, Overview warns you and keeps clients from the interfaces it could read. A successful empty list is different from a read failure. Clients behind a repeater depend on DHCP and neighbor information, and the signal shown for them is the router-to-repeater link. In Resource Monitor → Wi-Fi, a gap is a missing sample, not 0 dBm. Select a point to check its time. Points older than one hour are five-minute averages.
 
 ### Can I add another domain or remove one address?
 

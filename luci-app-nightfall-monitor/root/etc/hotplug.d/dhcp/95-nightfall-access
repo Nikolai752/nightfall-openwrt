@@ -1,0 +1,15 @@
+#!/bin/sh
+# dnsmasq's native DHCP hotplug runs after lease changes. The collector's
+# existing periodic apply is the fallback where DHCP hotplug is not active.
+case "${ACTION:-}" in
+	add|remove|update)
+		case "${IPADDR:-}" in
+			''|*[!0-9.]*) ;;
+			*.*.*.*)
+				if [ -s "${NF_DIR:-/tmp/nightfall}/block.state" ] && [ -x "${NF_BLOCKBIN:-/usr/libexec/nightfall-block}" ]; then
+					"${NF_BLOCKBIN:-/usr/libexec/nightfall-block}" apply >/dev/null 2>&1
+				fi
+				;;
+		esac
+		;;
+esac

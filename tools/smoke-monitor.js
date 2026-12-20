@@ -1,6 +1,7 @@
 // Браузерный тест «Монитора ресурсов»: подставляет вместо LuCI имитацию и запускает настоящие скрипты роутера
 // (nightfall-stats, nightfall-sec, nightfall-diag) на заглушках; открывает каждую вкладку и проверяет, что она рисуется без ошибок.
 const { chromium } = require('playwright'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
+const { checkWifiClients, wifiHistoryFixture } = require('./smoke-monitor-wifi');
 const THEME_SRC = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js'), 'utf8');
 const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('\n\t];', PRESET_START) + 4;
 if (PRESET_START < 0 || PRESET_END <= PRESET_START) throw new Error('Nightfall theme presets not found');
@@ -34,6 +35,23 @@ let TG_HEALTH_LOG_GATE = null;
 const TG_HEALTH_LOG_RANGES = [];
 const NOW = Math.floor(Date.now() / 1000);
 cp.execFileSync('sh', [path.join(__dirname, 'sec-fixtures.sh'), T]);
+// Run the actual check script without depending on this runner's route, ICMP or DNS.
+const DIAG_BIN = path.join(T, 'diagnostic-bin');
+fs.mkdirSync(DIAG_BIN);
+const diagFixtures = {
+	ip: `case "$*" in
+'-4 route get 1.1.1.1') echo '1.1.1.1 via 192.0.2.1 dev wan src 192.0.2.2' ;;
+*) exit 2 ;;
+esac`,
+	ping: `case "$*" in
+'-c 3 -W 2 -I wan 192.0.2.1'|'-c 3 -W 2 1.1.1.1'|'-c 3 -W 2 8.8.8.8')
+	echo 'round-trip min/avg/max = 8.0/9.0/10.0 ms' ;;
+*) exit 2 ;;
+esac`,
+	nslookup: `case "$1" in ya.ru|google.com) exit 0 ;; *) exit 2 ;; esac`
+};
+for (const [command, contents] of Object.entries(diagFixtures))
+	fs.writeFileSync(path.join(DIAG_BIN, command), '#!/bin/sh\n' + contents + '\n', { mode: 0o700 });
 const ENV = Object.assign({}, process.env, { NF_LOGREAD: path.join(T, 'logread'), NF_PROC: path.join(T, 'proc'), NF_KNOWN: path.join(T, 'known'), NF_UCI: path.join(T, 'uci'), NF_UPDATEBIN: path.join(T, 'upd'), NF_SHADOW: path.join(T, 'shadow'), NF_DIR: path.join(T, 'd'), NF_NFT: path.join(T, 'nft'), NFT_LOG: path.join(T, 'nft.log'), NIGHTFALL_SYS: FAN_SYS, NF_CONF: FAN_CONF });
 const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.join(LIB, script)].concat(args), { env: Object.assign({}, ENV, extra || {}), timeout: 20000 }).toString(); } catch (e) { return String(e.stdout || ''); } };
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
@@ -120,9 +138,14 @@ const EXEC = async (cmd, args) => {
 		return '{"ok":true}';
 	}
 	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
+	if (n === 'nightfall-diag' && args[0] === 'check') return run(n, args, { PATH: DIAG_BIN + path.delimiter + ENV.PATH });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
-	if (n === 'nightfall-history') return args[0] === 'apps' ? JSON.stringify({ enabled: 1, lite: 0, today: '20261118', day: [["192.168.1.20", "ВКонтакте", "VPN", 1048576, 51200], ["192.168.1.20", "Прочее · okcdn.ru", "Direct", 2097152, 1024], ["192.168.1.20", "Прочее · Нет DNS-имени", "Unknown", 512000, 1000], ["192.168.1.20", "Telegram", "VPN", 256000, 1000]], hist: [] }) : args[0] === 'devices' ? JSON.stringify({ now: NOW, ts: NOW - 10, rate: [], day: [["192.168.1.20", 5000000, 1000000]], yday: [], neigh: [["192.168.1.20", "aa:bb:cc:dd:ee:01"]], info: {} }) : args[0] === 'wifi' && !args[1] ? JSON.stringify({ now: NOW, rows: [], events: [[NOW - 60, "aa:bb:cc:dd:ee:01", "join", "phy0"], [NOW - 120, "aa:bb:cc:dd:ee:01", "leave", "phy0"]] }) : args[0] === 'extip' ? JSON.stringify({ now: NOW, rows: [[NOW - 86400, "203.0.113.7", 0], [NOW - 60, "100.64.3.9", 1]] }) : args[0] === 'procmem' ? JSON.stringify({ now: NOW, rows: Array.from({ length: 8 }, (_, i) => [NOW - (7 - i) * 900, [["dnsmasq", 10000 + i * 3000], ["uhttpd", 3000]]]) }) : args[0] === 'known' ? '{"now":1794786100,"rows":[["AA:BB:CC:DD:EE:01","x",1794700000]]}' : args[0] === 'mode' ? '{"mode":"full","step":15}' : args[0] === 'journal' ? JSON.stringify({ now: NOW, rows: [[ NOW - 120, 'outage', 120, 'нет интернета' ], [ NOW - 600, 'boot', 0, 'Загрузка роутера' ]] }) : '{}';
+	if (n === 'nightfall-history' && args[0] === 'wifi') {
+		const history = wifiHistoryFixture(args, NOW);
+		if (history) return JSON.stringify(history);
+	}
+	if (n === 'nightfall-history') return args[0] === 'apps' ? JSON.stringify({ enabled: 1, lite: 0, today: '20261118', iphist: args[1] === 'archive' ? [['20261112','192.168.1.20','203.0.113.42','VPN',1200,300]] : undefined, day: [["192.168.1.20", "ВКонтакте", "VPN", 1048576, 51200], ["192.168.1.20", "Прочее · okcdn.ru", "Direct", 2097152, 1024], ["192.168.1.20", "Прочее · Нет DNS-имени", "Unknown", 512000, 1000], ["192.168.1.20", "Telegram", "VPN", 256000, 1000]], hist: [] }) : args[0] === 'devices' ? JSON.stringify({ now: NOW, ts: NOW - 10, rate: [], day: [["192.168.1.20", 5000000, 1000000]], yday: [], neigh: [["192.168.1.20", "aa:bb:cc:dd:ee:01"]], info: {} }) : args[0] === 'wifi' && !args[1] ? JSON.stringify({ now: NOW, rows: [], events: [[NOW - 60, "aa:bb:cc:dd:ee:01", "join", "phy0"], [NOW - 120, "aa:bb:cc:dd:ee:01", "leave", "phy0"]] }) : args[0] === 'extip' ? JSON.stringify({ now: NOW, rows: [[NOW - 86400, "203.0.113.7", 0], [NOW - 60, "100.64.3.9", 1]] }) : args[0] === 'procmem' ? JSON.stringify({ now: NOW, rows: Array.from({ length: 8 }, (_, i) => [NOW - (7 - i) * 900, [["dnsmasq", 10000 + i * 3000], ["uhttpd", 3000]]]) }) : args[0] === 'known' ? '{"now":1794786100,"rows":[["AA:BB:CC:DD:EE:01","x",1794700000]]}' : args[0] === 'mode' ? '{"mode":"full","step":15}' : args[0] === 'journal' ? JSON.stringify({ now: NOW, rows: [[ NOW - 120, 'outage', 120, 'нет интернета' ], [ NOW - 600, 'boot', 0, 'Загрузка роутера' ]] }) : '{}';
 	if (n === 'nightfall-block') return args[0] === 'log' ? JSON.stringify({ ok: true, log: [[ NOW - 20, 'aa:bb', 'Камера', 'on', 'вручную (интерфейс)' ], [ NOW - 10, 'aa:bb', 'Камера', 'off', 'по расписанию' ]] }) : '{"ok":true}';
 	return '';
 };
@@ -138,8 +161,15 @@ function E(tag, attr, data) {
 		else if (v === false || v == null) continue;
 		else el.setAttribute(k, v);
 	}
-	const add = d => { if (d == null || d === false) return; if (Array.isArray(d)) d.forEach(add); else if (d instanceof Node) el.appendChild(d); else el.appendChild(document.createTextNode(String(d))); };
-	add(data);
+	const add = d => { if (d == null || d === false) return; if (d instanceof Node) el.appendChild(d); else el.appendChild(document.createTextNode(String(d))); };
+	// LuCI accepts a single element or a flat array at a card boundary.
+	// Match that behavior here so a nested body cannot pass as two live DOM nodes.
+	if (Array.isArray(data) && tag === 'section' && data[0]?.textContent?.includes('Wi-Fi клиенты'))
+		data.forEach(add);
+	else {
+		const addNested = d => Array.isArray(d) ? d.forEach(addNested) : add(d);
+		addNested(data);
+	}
 	return el;
 }
 window.E = E; window._ = s => s;
@@ -196,7 +226,7 @@ const modules = Object.entries(MODULES).map(([name, source]) => name === 'Charts
 window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevId', ...Object.keys(MODULES), SRC.replace(/^'require[^\\n]*\\n/gm, '')))(viewM, rpcM, fsM, pollM, uiM, netM, { identify: () => null }, ...modules);
 `;
 (async () => {
-	const b = await chromium.launch();
+	const b = await (process.env.NF_WIFI_ONLY && process.env.NF_WIFI_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? { executablePath: process.env.NF_TEST_BROWSER_EXEC } : {});
 	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', apps: 'Трафик по категориям', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
 	for (const [vn, vp] of [
 		[ 'desktop', { width: 1280, height: 900 } ],
@@ -255,6 +285,12 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst MODULES = ' + JSON.stringify(MODULES) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
+		if (process.env.NF_WIFI_ONLY) {
+			await p.waitForFunction(() => window.__mod._state.last);
+			await checkWifiClients(p, vn, vp, OUT);
+			if (errs.length) bad(vn + ': ' + errs.join('; '));
+			console.log('Wi-Fi clients: ' + vn + ' OK'); await p.close(); continue;
+		}
 		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
 		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
 		if (!(await p.locator(fanLegendSelector).isVisible()) || !initialFanLegend.includes('Кулер:45%(115/255)'))
@@ -546,29 +582,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				await p.screenshot({ path: path.join(OUT, 'monitor-overview-' + vn + '.png') });
 			}
 			if (k === 'wifi') {
-				await p.waitForTimeout(1500);
-				if (vn === 'desktop') {
-					await p.setViewportSize({ width: 768, height: 1024 });
-					const readable = await p.evaluate(() => {
-						const body = document.querySelector('.nfm-clients-table tbody');
-						if (!body) return false;
-						// The mock network has no stations. Exercise the real table with a sample row.
-						const row = body.insertRow();
-						try {
-							for (const label of ['', 'Сеть', 'Сигнал', '↓ линк', '↑ линк', 'В сети'])
-								row.insertCell().dataset.l = label;
-							const value = document.createElement('span');
-							value.className = 'nfm-client-value';
-							value.textContent = '1201 Мбит/с';
-							row.cells[4].append(value);
-							const range = document.createRange();
-							range.selectNodeContents(value);
-							return value.offsetWidth > 0 && range.getClientRects().length === 1;
-						} finally { row.remove(); }
-					});
-					await p.setViewportSize(vp);
-					if (!readable) bad('Wi-Fi: скорость на планшете не помещается в одну строку');
-				}
+				await checkWifiClients(p, vn, vp, OUT);
 				const wt = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Диапазоны: 2,4 и 5 ГГц', 'Рекомендации', 'Подключения и отключения', 'подключился', 'отключился' ]) if (!wt.includes(w)) bad(vn + ': в «Wi‑Fi» нет «' + w + '»');
 			}
@@ -588,9 +602,11 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				if (!dn.includes('Адрес WAN и CGNAT') || !dn.includes('CGNAT')) bad(vn + ': нет карточки CGNAT во вкладке «Сеть»');
 			}
 			if (k === 'diag') {
-				await p.click('text=Проверить всё: шлюз, интернет, DNS'); await p.waitForTimeout(6000);
+				await p.click('text=Проверить всё: шлюз, интернет, DNS');
+				await p.waitForFunction(() => document.querySelector('.nfm-diag-out')?.textContent.includes('DNS: google.com'), null, { timeout: 10000 });
 				const o = await p.evaluate(() => document.querySelector('.nfm-diag-out').textContent);
-				if (!/Шлюз|Маршрут по умолчанию/.test(o)) bad(vn + ': проверка диагностики ничего не вывела: ' + o);
+				if (!['Шлюз 192.0.2.1: 9 мс', 'Интернет: 1.1.1.1 — 9 мс', 'DNS: google.com разрешается'].every(x => o.includes(x)))
+					bad(vn + ': неожиданный вывод проверки сетевой диагностики: ' + o);
 			}
 			if (k === 'settings') {
 				// Glass settings fields and secondary actions must retain their outline
@@ -1157,6 +1173,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const at = await p.evaluate(() => document.body.textContent);
 				for (const w of [ 'Трафик приложений', 'Трафик по категориям', 'Распределение по категориям', 'Социальные сети', 'CDN и инфраструктура', 'Не распознано', 'VPN', 'Напрямую' ]) if (!at.includes(w)) bad(vn + ': во вкладке «Трафик» нет «' + w + '»');
 				const appHistoryCalls = await p.evaluate(() => window.__historyAppCalls);
+				if (!appHistoryCalls.exec_direct.some(c => c.args[1] === 'today') || appHistoryCalls.exec_direct.some(c => c.args[1] === 'archive')) bad(vn + ': unexpected IP archive poll');
 				if (!appHistoryCalls.exec_direct.some(c => c.type === 'json' && c.args[0] === 'apps')) bad(vn + ': история приложений не загружена через fs.exec_direct(..., \'json\')');
 				if (appHistoryCalls.exec.some(a => a[0] === 'apps')) bad(vn + ': большой запрос приложений всё ещё отправляется через fs.exec');
 				const donut = await p.evaluate(() => {
@@ -1173,6 +1190,10 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!(await p.$eval('.nfm-app-category', el => el.open))) bad(vn + ': раскрытая категория закрылась при обычном обновлении монитора');
 				await p.selectOption('select[aria-label="Устройство для статистики приложений"]', '192.168.1.20');
 				await p.selectOption('select[aria-label="Период статистики приложений"]', '7');
+				await p.getByText('203.0.113.42', { exact: true }).first().waitFor();
+				await p.evaluate(() => window.__runMonitorTick());
+				const archiveCalls = await p.evaluate(() => window.__historyAppCalls.exec_direct.filter(c => c.args[1] === 'archive'));
+				if (archiveCalls.length !== 1 || archiveCalls[0].args[2] !== '20261112') bad(vn + ': wrong archive window or duplicate fetch');
 				await p.waitForTimeout(250);
 				const geometry = await p.evaluate(() => {
 					const panel = document.querySelector('.nfm-app-distribution');

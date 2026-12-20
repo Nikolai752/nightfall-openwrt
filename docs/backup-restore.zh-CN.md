@@ -51,3 +51,4 @@ Nightfall 会先准备新文件和回滚副本。恢复失败时会尝试还原�
 - 备份不包含 `TG_TOKEN` 和 `TG_PROXY`，恢复时保留目标路由器上已有的值。新设备需要单独配置。
 - 请单独备份 `/etc/nightfall-device-map.list`，迁移前核对地址归属。临时确认和 DAD/MLD 配对会过期或重新生成。
 - [流量历史](traffic-accounting.zh-CN.md) 单独保存到 `PERSIST_DIR`。设置备份不包含内存计数，也不能替代历史目录的副本。
+- OpenWrt 升级时“保留设置”与 Nightfall 设置备份是不同机制。保留列表包含已有的 `/etc/nightfall-apps.list`（自定义规则）和 `/etc/nightfall-apps.prev`（原有 dnsmasq 日志设置）。刷机前请用 `sysupgrade -l` 检查。

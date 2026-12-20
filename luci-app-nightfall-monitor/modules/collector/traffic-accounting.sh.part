@@ -179,6 +179,12 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# A successful empty sample is a valid baseline, unlike a failed read.
 	: > "$DIR/ct.state.new" || return 1
 	: > "$DIR/ct.recent.tmp" || return 1
+	# Snapshot owners even in Lite mode. A missing neighbour dump must not
+	# interrupt device accounting or reassign a previous owner's day total.
+	if [ -n "${NF_NEIGH:-}" ]; then cat "$NF_NEIGH" 2>/dev/null
+	else ip neigh show 2>/dev/null; fi > "$DIR/quota.neigh" || : > "$DIR/quota.neigh"
+	: > "$DIR/quota.owners.new" || return 1
+	: > "$DIR/quota.day.new" || return 1
 	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	saved_mask=$(umask)
@@ -186,6 +192,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
 		-v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v qleases="$LEASES" -v qdir="$DIR" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
@@ -202,6 +209,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		return 0
 	}
 	BEGIN {
+		quota_init()
 		while ((getline l < netf) > 0) if (l != "") nets[++nn] = l; close(netf)
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
 		while ((getline l < statef) > 0) { split(l, a, " "); seen[a[1]] = (a[5] ? a[5]+0 : ts); prev_id[a[1]] = a[6]; po[a[1]] = a[2]+0; pr[a[1]] = a[3]+0; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
@@ -331,6 +339,48 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (i = 1; i <= z; i++) out = out (out == "" ? "" : ":") "0000"
 		for (i = 1; i <= nr; i++) { g = b[i]; if (length(g) < 1 || length(g) > 4 || g ~ /[^0-9a-f]/) return ""; out = out (out == "" ? "" : ":") pad4(g) }
 		return out
+	}
+	# Never project dev.day onto the latest DHCP owner. Charge a delta
+	# only when both ends of this sample identify the same MAC.
+	function quota_init(   f,l,a,n,i,ip,m) {
+		f=qdir "/quota.day"
+		while ((getline l < f)>0) {
+			split(l,a," ")
+			if (a[1]==sampleday) qbytes[a[2]]=a[3]+0
+		}
+		close(f)
+		f=qdir "/quota.owners"
+		while ((getline l < f)>0) { split(l,a," "); qprev[a[1]]=a[2] }
+		close(f)
+		while ((getline l < qleases)>0) {
+			split(l,a," "); ip=normip(a[3]); m=tolower(a[2])
+			if (!ip || a[1]!~/^[0-9]+$/ || (a[1]!=0 && a[1]<=ts)) continue
+			if (ip in qlease && qlease[ip]!=m) qconflict[ip]=1
+			qlease[ip]=m
+		}
+		close(qleases)
+		f=qdir "/quota.neigh"
+		while ((getline l < f)>0) {
+			n=split(l,a," "); ip=normip(a[1]); m=""
+			if (!ip || ip~/^fe80:/ || a[n]~/^(FAILED|INCOMPLETE)$/) continue
+			for (i=2;i<n;i++) if (a[i]=="lladdr") m=tolower(a[i+1])
+			if (!m) continue
+			if (ip in qhop && qhop[ip]!=m) qconflict[ip]=1
+			qhop[ip]=m
+			if (!index(ip,":")) qcount[m]++
+			if (ip in qlease && qlease[ip]!=m) qshared[m]=1
+		}
+		close(f)
+		for (ip in qhop) {
+			m=qhop[ip]
+			if (!(ip in qlease) && !(m in qshared) && qcount[m]<=1) qlease[ip]=m
+		}
+		for (ip in qlease) {
+			m=qlease[ip]
+			if (ip in qconflict || length(m)!=17 || m !~ /^[[:xdigit:]][[:xdigit:]](:[[:xdigit:]][[:xdigit:]])+$/) continue
+			qowner[ip]=m
+			print ip,m > (qdir "/quota.owners.new")
+		}
 	}
 	function devicekey(ip, n) {
 		n = normip(ip)
@@ -647,7 +697,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			if (cd[ip] + cu[ip] <= 0) continue
 			printf "%s %.0f %.0f\n", ip, cd[ip] / dt, cu[ip] / dt > ratef
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
+			qip=normip(ip)
+			if (qip in qowner && qowner[qip]==qprev[qip]) qbytes[qowner[qip]]+=cd[ip]+cu[ip]
 		}
+		for (qm in qbytes) printf "%s %s %.0f\n",sampleday,qm,qbytes[qm] > (qdir "/quota.day.new")
 		for (ip in dd) printf "%020.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
 		if (apps == 1 && !first) {
 			for (k in clients) {
@@ -707,6 +760,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# Commit the successful sample, including an empty baseline.
 	mv "$DIR/ct.recent.new" "$DIR/ct.recent" || return 1
 	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
+	mv "$DIR/quota.owners.new" "$DIR/quota.owners" || return 1
+	mv "$DIR/quota.day.new" "$DIR/quota.day" || return 1
 	if [ "$APPS" = 1 ]; then
 		# Successful empty samples also retire cached flow labels.
 		[ ! -f "$DIR/ct.apps.state.new" ] || mv "$DIR/ct.apps.state.new" "$DIR/ct.apps.state"

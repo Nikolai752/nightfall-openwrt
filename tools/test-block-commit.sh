@@ -14,12 +14,15 @@ cat > "$NF_NFT" <<'EOF'
 case "$1" in
   list) [ "$RESULT" = unavailable ] && exit 1; [ "$RESULT" = absent ] && exit 0; echo 'table inet nightfall'; exit 0 ;;
   -f) cat >/dev/null ;;
+  get) [ "$*" = "get element inet nightfall blocked { 02:00:00:00:00:01 }" ]; exit $? ;;
 esac
 [ "$RESULT" = ok ]
 EOF
 chmod +x "$NF_NFT"
 export RESULT=error
 mac=02:00:00:00:00:01
+export NF_WIFI=$T/stations
+echo "$mac" > "$NF_WIFI"
 expect() {
     expected=$1; shift
     reply=$(sh "$B" "$@")
@@ -30,6 +33,7 @@ test ! -s "$NF_DIR/block.state"
 test ! -s "$NF_BLOCKLOG"
 test -f "$NF_DIR/block.pending"
 sh "$B" list | grep -q '"active":false'
+sh "$B" list | grep -q '"enforcement":"pending"'
 test -s "$NF_BLOCK"
 if sh "$B" apply; then echo "apply ignored failure"; exit 1; fi
 RESULT=ok
@@ -88,3 +92,37 @@ expect true gdel one
 grep -q "^$mac|Demo|phone|$" "$NF_DEVICES"
 test ! -d "$NF_DIR/block.lock"
 echo 'Group writes and membership cleanup passed'
+
+# Regression #324: OpenWrt's BusyBox flock accepts -n, but not -w.
+# Simulate a transient conflict and a persistent one without waiting 15 s.
+(
+    mkdir "$T/bin"
+    cat > "$T/bin/flock" <<'EOF'
+#!/bin/sh
+[ "$*" = "-n 9" ] || exit 2
+echo try >> "$NF_DIR/tries"
+[ ! -e "$NF_DIR/held" ] && [ -s "$NF_DIR/waits" ]
+EOF
+    cat > "$T/bin/sleep" <<'EOF'
+#!/bin/sh
+[ ! -e "$NF_DIR/whole" ] || [ "$1" = 1 ] || exit 1
+echo "$1" >> "$NF_DIR/waits"
+EOF
+    chmod +x "$T/bin/flock" "$T/bin/sleep"
+    export PATH="$T/bin:$PATH"
+    expect true block "$mac" Demo
+    test "$(wc -l < "$NF_DIR/tries")" -eq 2
+    grep -q "$mac|manual" "$NF_DIR/block.state"
+    touch "$NF_DIR/held" "$NF_DIR/whole"
+    : > "$NF_DIR/waits"
+    cp "$NF_BLOCK" "$T/before"
+    expect false unblock "$mac"
+    echo "$reply" | grep -q 'Настройки доступа заняты'
+    test "$(wc -l < "$NF_DIR/waits")" -eq 15
+    cmp "$NF_BLOCK" "$T/before"
+    grep -q "$mac|manual" "$NF_DIR/block.state"
+    rm "$NF_DIR/held"
+    expect true unblock "$mac"
+    test ! -s "$NF_DIR/block.state"
+)
+echo 'BusyBox flock retry, timeout and unblock passed'

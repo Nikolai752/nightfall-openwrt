@@ -1,0 +1,184 @@
+/* The collector owns both histories. These views never generate a sample from the
+ * last association reading or infer that an unrecorded hour transferred zero bytes. */
+function wifiSignalSeries(data, mac) {
+	const start = data.now - 3600, rows = data.rows.filter(r => Array.isArray(r) &&
+		r[1] === mac && Number.isFinite(r[0]) && r[0] >= start && r[0] <= data.now &&
+		Number.isFinite(r[2]) && r[2] < 0).sort((a, b) => a[0] - b[0]);
+	const points = rows.map(([ts, , value, radio]) => ({ ts, x: (ts - start) / 3600, value, radio }));
+	const values = points.map(p => p.value);
+	const step = Number(data.info && data.info.step);
+	return { points, start, end: data.now, gap: (step > 0 ? 4 * step : 60) * 1.5,
+		min: Math.min(-90, Math.floor(Math.min(...values) / 10) * 10),
+		max: Math.max(-30, Math.ceil(Math.max(...values) / 10) * 10),
+		note: values.length ? tr('Средний ') + Math.round(values.reduce((a, b) => a + b, 0) / values.length) +
+			tr(' дБм · минимум ') + Math.min(...values) + tr(' дБм') : tr('Нет замеров за час') };
+}
+
+function wifiTrafficSeries(data, belongs) {
+	const end = data.now, start = end - 86400;
+	// devhr timestamps are the ends of collector intervals, not aligned clock hours.
+	// Bucket recorded deltas by their end time in (start, end]; the current partial
+	// interval is not extrapolated. A missing bucket is distinct from 0 in one direction.
+	const points = Array.from({ length: 24 }, (_, i) => ({
+		x: (i + .5) / 24, from: start + i * 3600, to: start + (i + 1) * 3600, ts: null, down: 0, up: 0
+	}));
+	for (const r of data.rows) {
+		if (!Array.isArray(r)) continue;
+		const [ts, ip, down, up] = r;
+		if (!Number.isFinite(ts) || ts <= start || ts > end || typeof ip !== 'string' ||
+		    !Number.isFinite(down) || down < 0 || !Number.isFinite(up) || up < 0 || !belongs(ip)) continue;
+		const p = points[23 - Math.floor((end - ts) / 3600)];
+		p.ts = Math.max(p.ts || ts, ts); p.down += down; p.up += up;
+	}
+	const known = points.filter(p => p.ts != null), totals = known.map(p => p.down + p.up);
+	const peak = Math.max(1, ...totals); let unit = 1;
+	while (unit < 1024 ** 4 && peak >= 1024 * unit) unit *= 1024;
+	return { points: known.length ? points : [], start, end, min: 0, max: niceCeil(peak / unit) * unit,
+		note: known.length ? tr('Записано за 24 часа') + ': ' + fmtBytes(totals.reduce((a, b) => a + b, 0)) : tr('Нет почасовых данных') };
+}
+
+function wifiHistoryChart(signal, title, caption) {
+	const series = (cls, text) => E('span', { class: 'nf-wkey' }, [ E('i', { class: cls, 'aria-hidden': 'true' }), text ]);
+	const legend = E('div', { class: 'nf-wlegend' }, signal ? [ series('nf-wlevel', tr('Сигнал') + ', ' + tr('дБм')) ] :
+		[ series('nf-wdown', '↓ ' + tr('Загрузка')), series('nf-wup', '↑ ' + tr('Отдача')) ]);
+	const axis = E('div', { class: 'nf-waxis', 'aria-hidden': 'true' });
+	const svg = SVG('svg', { viewBox: '0 0 320 80', preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
+	const cursor = E('i', { class: 'nf-wcursor', 'aria-hidden': 'true' });
+	const canvas = E('div', { class: 'nf-wcanvas', role: 'slider', tabindex: '0',
+		'aria-label': title, 'aria-valuemin': '1', 'aria-orientation': 'horizontal', 'aria-describedby': 'nf-wchart-help' }, [ svg, cursor ]);
+	const plot = E('div', { class: 'nf-wplot', hidden: true }, [ axis, canvas ]);
+	const times = E('div', { class: 'nf-wtimes', 'aria-hidden': 'true', hidden: true }, [ E('span'), E('span') ]);
+	const note = E('small', { class: 'nf-wnote' }, tr('Загружаю историю…'));
+	const readout = E('div', { class: 'nf-wreadout', hidden: true });
+	const loadError = E('small', { class: 'nf-werror', hidden: true }, tr('Не удалось обновить историю'));
+	const box = E('section', { class: 'nf-wchart' }, [ E('b', {}, title),
+		...(caption ? [ E('small', {}, caption) ] : []), legend, note, plot, times, readout, loadError ]);
+	const clock = new Intl.DateTimeFormat(NFLOC, { hour: '2-digit', minute: '2-digit', hour12: false });
+	const date = new Intl.DateTimeFormat(NFLOC, { day: 'numeric', month: 'short' });
+	const stamp = t => date.format(t * 1000) + ' ' + clock.format(t * 1000);
+	const precise = new Intl.DateTimeFormat(NFLOC, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+	let data, index = -1, anchor = null;
+	function select(i, manual) {
+		const p = data.points[i]; if (!p) return;
+		index = i;
+		if (manual) anchor = p.ts != null ? p.ts : (p.from + p.to) / 2;
+		cursor.style.left = ((3 + p.x * 314) / 3.2) + '%';
+		let text;
+		if (signal) {
+			const measured = s => precise.format(s.ts * 1000) + ' · ' + s.value + tr(' дБм');
+			const last = data.points[data.points.length - 1], lastLabel = tr('Последний замер') + ': ' + measured(last);
+			note.textContent = p === last ? data.note : data.note + ' · ' + lastLabel;
+			text = p === last ? lastLabel : measured(p);
+		} else {
+			const sameDate = date.format(p.from * 1000) === date.format(p.to * 1000);
+			text = stamp(p.from) + '–' + (sameDate ? clock.format(p.to * 1000) : stamp(p.to)) + ' · ' +
+				(p.ts == null ? tr('Нет записей') : '↓ ' + fmtBytes(p.down) + ' · ↑ ' + fmtBytes(p.up));
+		}
+		readout.textContent = text; canvas.setAttribute('aria-valuenow', String(i + 1));
+		canvas.setAttribute('aria-valuetext', text);
+	}
+	function nearest(x) {
+		return data.points.reduce((best, p, i, points) => Math.abs(p.x - x) < Math.abs(points[best].x - x) ? i : best, 0);
+	}
+	function pointAt(ev) {
+		if (!data || !data.points.length) return;
+		const r = canvas.getBoundingClientRect();
+		if (r.width) select(nearest(((ev.clientX - r.left) / r.width * 320 - 3) / 314), true);
+	}
+	canvas.addEventListener('pointerdown', ev => {
+		if (!ev.isPrimary || ev.button !== 0) return;
+		canvas.setPointerCapture(ev.pointerId); pointAt(ev);
+	});
+	canvas.addEventListener('pointermove', ev => {
+		if (ev.isPrimary && (ev.pointerType === 'mouse' || canvas.hasPointerCapture(ev.pointerId))) pointAt(ev);
+	});
+	canvas.addEventListener('keydown', ev => {
+		if (!data || !data.points.length) return;
+		const n = data.points.length - 1;
+		const keys = { Home: 0, End: n, ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1 };
+		if (Object.prototype.hasOwnProperty.call(keys, ev.key)) { ev.preventDefault(); select(Math.max(0, Math.min(n, keys[ev.key])), true); }
+	});
+	function update(next) {
+		data = next;
+		const { points, min, max } = data;
+		note.textContent = data.note; loadError.hidden = true;
+		plot.hidden = times.hidden = readout.hidden = !points.length;
+		if (!points.length) { svg.replaceChildren(); anchor = null; index = -1; return; }
+		times.firstChild.textContent = signal ? clock.format(data.start * 1000) : stamp(data.start);
+		times.lastChild.textContent = signal ? clock.format(data.end * 1000) : stamp(data.end);
+		axis.replaceChildren(...[max, (max + min) / 2, min].map(v => E('span', {}, signal ? nf0.format(v) : fmtBytes(v))));
+		const x = p => 3 + p.x * 314, y = v => 76 - 72 * (v - min) / (max - min);
+		const shapes = [4, 40, 76].map(y => SVG('path', { d: 'M0 ' + y + 'h320', class: 'nf-wgrid' }));
+		if (signal) {
+			let path = '', prev;
+			for (const p of points) {
+				const joined = prev && p.ts - prev.ts <= data.gap && p.radio === prev.radio;
+				path += (joined ? 'L' : 'M') + x(p).toFixed(2) + ' ' + y(p.value).toFixed(2);
+				prev = p;
+			}
+			shapes.push(SVG('path', { d: path, class: 'nf-wline' }));
+			for (const p of points) shapes.push(SVG('circle', { cx: x(p), cy: y(p.value),
+				r: p === prev ? 3.4 : 1.7, class: p === prev ? 'nf-wlast' : 'nf-wpoint' }));
+		} else {
+			for (const p of points) {
+				if (p.ts == null) continue;
+				const bottom = y(0), mid = y(p.down), top = y(p.down + p.up), left = x(p) - 5;
+				if (p.down > 0) shapes.push(SVG('rect', { x: left, y: mid, width: 10, height: bottom - mid, class: 'nf-wdown' }));
+				if (p.up > 0) shapes.push(SVG('rect', { x: left, y: top, width: 10, height: mid - top, class: 'nf-wup' }));
+			}
+		}
+		svg.replaceChildren(...shapes);
+		canvas.setAttribute('aria-valuemax', String(points.length));
+		// Follow the newest actual measurement until the user picks a time. Keep
+		// their time selected across polls without replacing the focused slider.
+		const wanted = anchor == null ? -1 : points.findIndex(p => signal ? p.ts === anchor : p.from < anchor && anchor <= p.to);
+		if (wanted < 0) anchor = null;
+		let last = points.length - 1;
+		while (last > 0 && points[last].ts == null) last--;
+		select(wanted >= 0 ? wanted : last, false);
+	}
+	return { box, update, error() { loadError.hidden = false; if (!data) note.textContent = ''; } };
+}
+
+// One recent RSSI reader covers repeated opens behind the same relay, with bounded memory.
+let lastWifiSource;
+function watchWifiHistory(root, mac, belongs, relayName) {
+	if (!lastWifiSource || lastWifiSource.mac !== mac) lastWifiSource = { mac, read: overviewHistoryReader(['wifi', mac], 60000) };
+	const signal = wifiHistoryChart(true, relayName ? tr('Сигнал ретранслятора') : tr('Сигнал Wi-Fi'),
+		relayName ? tr('Роутер') + ' → ' + relayName + '. ' + tr('Сигнал самого клиента здесь не измеряется.') : '');
+	const traffic = wifiHistoryChart(false, tr('Трафик по часам'));
+	root.replaceChildren(signal.box, traffic.box, E('small', { class: 'nf-whint', id: 'nf-wchart-help' }, tr('Коснитесь графика или используйте клавиши ← →, чтобы выбрать время.')));
+	const feeds = [
+		{ read: lastWifiSource.read, chart: signal, parse: d => wifiSignalSeries(d, mac) },
+		{ read: overviewDeviceHours, chart: traffic, parse: d => wifiTrafficSeries(d, belongs) }
+	];
+	let timer, epoch = 0, closed = false;
+	function allowed() { return !closed && !document.hidden && root.isConnected; }
+	function stop() {
+		closed = true; clearInterval(timer); document.removeEventListener('visibilitychange', visibility);
+	}
+	function tick() {
+		if (!root.isConnected) { stop(); return; }
+		if (!allowed()) return;
+		const gen = epoch;
+		for (const f of feeds) {
+			if (f.busy) continue;
+			f.busy = true;
+			f.read().then(d => {
+				if (!allowed() || epoch !== gen || f.value === d) return;
+				if (!Number.isFinite(d.now)) throw Error();
+				f.chart.update(f.parse(d)); f.value = d;
+			}).catch(() => { if (allowed() && epoch === gen) f.chart.error(); }).finally(() => {
+				f.busy = false;
+				if (epoch !== gen && allowed()) tick();
+			});
+		}
+	}
+	function visibility() {
+		clearInterval(timer); epoch++;
+		if (!root.isConnected) stop();
+		else if (allowed()) { tick(); timer = setInterval(tick, 60000); }
+	}
+	document.addEventListener('visibilitychange', visibility); visibility();
+	return stop;
+}

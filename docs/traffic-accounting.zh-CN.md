@@ -14,6 +14,20 @@
 
 Nightfall 备份包含 `/etc/nightfall-apps.list`。编辑器只修改带有 `nf-ui` 标记的行。停用的规则以 `#nf-off:` 开头。手动记录会保留。TVIP 已包含 `tvip-media.net`，不会匹配所有 80 端口流量。
 
+## 开关应用统计时如何保留 DNS 设置
+
+启用时，Nightfall 将原有 dnsmasq 日志选项（`logqueries` 和 `logfacility`）保存到 `/etc/nightfall-apps.prev`。如果 LuCI 中有尚未应用的 DHCP 更改，请先应用或撤销**你自己的**更改，再重试。没有快照时，停用统计不会重置 dnsmasq；如果启用后又手动改用了其他日志设置，Nightfall 不会用旧快照覆盖它们。
+
+如果快照丢失且 dnsmasq 仍写入 `/tmp/nightfall-dns.log`，Nightfall 会阻止关闭统计和卸载。请手动恢复原来的日志设置或更改 `logfacility`，应用设置并重启 dnsmasq，然后重试，以免日志无限增长耗尽内存。
+
+恢复失败时请保留快照，检查报错、dnsmasq 状态及尚未应用的 DHCP 更改，再次尝试关闭统计。此步骤失败时，完整卸载会在删除 Nightfall 文件前停止。**保留设置**升级 OpenWrt 前，请用 `sysupgrade -l` 检查保留列表。存在时，自定义规则 `/etc/nightfall-apps.list` 和日志设置快照 `/etc/nightfall-apps.prev` 均在保留范围内。这不能替代流量历史备份。
+
+### 每日限额
+
+升级后，每日限额从新采样开始按 MAC 地址单独计量。原有的 IP 流量统计会保留，不会占用新设备的限额。只有连续两次采样确认地址属于同一设备时，采集器才将流量增量写入 `quota.day`。地址易主或租约冲突期间的流量不计入限额，因此数值可能与 `dev.day` 不同。启用历史记录持久化时，每日限额计数也会一并保存。
+
+若 dnsmasq 日志没有查询标识符，相邻的响应可能来自不同的请求。Nightfall 依据返回 IP 地址的响应中的名称进行归类，不沿用之前的 CNAME 名称。这可能会使部分流量保留在“其他”，而不是被错误地归入其他应用。
+
 ## 如何理解识别占比
 
 进度条显示所选设备和时段内除“其他”外的上传与下载流量占比，包括未进入排行榜的应用和路由未知但应用已识别的流量。未安装 Steer 也可使用。没有流量时隐藏进度条。

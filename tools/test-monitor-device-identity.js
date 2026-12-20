@@ -163,6 +163,58 @@ try {
   assert.deepStrictEqual(payload.leases, [
     ['192.168.1.110', unknown, ''], ['192.168.1.216', reMgmt, 'RE3000']
   ], 'devices endpoint returns valid DHCP leases with names');
+
+  // Exercise the real access helper against the same repeater topology as the Wi-Fi card.
+  const block = path.join(root, 'luci-app-nightfall-monitor/root/usr/libexec/nightfall-block');
+  const wifiFile = path.join(tmp, 'wifi'), probe = path.join(tmp, 'probe');
+  const called = path.join(tmp, 'called'), rules = path.join(tmp, 'rules');
+  const env = { ...process.env, NF_DIR: tmp, NF_LEASES: leaseFile, NF_NEIGH: neighFile, NF_WIFI: wifiFile,
+    NF_IP: probe, NF_PING: probe, NF_PORTMAP: '/dev/null', NF_PROC: tmp, NF_DEVICES: path.join(tmp,'devices'),
+    NF_BLOCK: rules, NF_GROUPS: path.join(tmp,'groups'), NF_BLOCKLOG: path.join(tmp,'log'), NF_NFT: 'true', NF_NOTIFY: 'true' };
+  fs.writeFileSync(probe, '#!/bin/sh\necho "$*" >> "$NF_DIR/called"\nexit 1\n', {mode:0o755});
+  const run = (...args) => execFileSync('sh', [block, ...args], {encoding:'utf8', env});
+  fs.writeFileSync(wifiFile, [station24,repeater,direct].join('\n')+'\n');
+  const clients = [
+    ['192.168.1.155',pad,station24,'DELAY'],
+    ['192.168.1.180',iphone,repeater,'PROBE'],
+    ['192.168.1.110',unknown,repeater,'REACHABLE'],
+    ['192.168.1.185','02:00:00:00:00:85',repeater,'REACHABLE'],
+    ['192.168.1.132',yandex,repeater,'STALE']
+  ];
+  fs.writeFileSync(leaseFile, clients.map(([ip,m])=>'0 '+m+' '+ip+' * *\n').join(''));
+  fs.writeFileSync(neighFile, clients.map(([ip,,hop,s])=>ip+' dev br-lan lladdr '+hop+' '+s+'\n').join(''));
+  const diag=run('diagnose');
+  assert(diag.includes('RELAY 192.168.1.155 '+pad.toLowerCase()+' '+station24.toLowerCase()+' DELAY online'));
+  assert(!fs.existsSync(called) && !fs.existsSync(rules),'diagnosis must be passive');
+  const devices=()=>JSON.parse(run('list','access')).devices;
+  const rows=devices();
+  const inferred=context.monitorBuildWifiDisplayRows(wifi,{},clients.map(([ip,,m,s])=>[ip,m,s]),clients.map(([ip,m])=>[ip,m,''])).filter(r=>r.proxy);
+  assert.strictEqual(inferred.length,5);
+  for (const client of inferred) {
+    const row=rows.find(d=>d.ip===client.ip);
+    assert.strictEqual(row.mac,client.mac.toLowerCase());
+    assert.strictEqual(row.upstream,client.upstream.toLowerCase());
+    assert.strictEqual(row.proxyState,client.proxyState);
+    assert.strictEqual(row.online,['REACHABLE','DELAY','PROBE'].includes(client.proxyState));
+    assert(!row.wifi && !row.connection,'no fabricated direct link or LAN port');
+  }
+  assert(!fs.existsSync(called),'relay neighbour entries must not be flushed');
+  assert(rows.find(d=>d.mac===direct.toLowerCase()).wifi);
+  assert(!rows.some(d=>[station24,repeater].includes(d.mac.toUpperCase())));
+  for (const args of [['block',repeater],['sadd',station24,'12:00','13:00'],['quota',repeater,'128']])
+    assert.strictEqual(JSON.parse(run(...args)).ok,false);
+  assert(!fs.existsSync(rules),'never write a shared relay rule');
+  assert(JSON.parse(run('block',pad,'Pad')).ok);
+  assert.strictEqual(fs.readFileSync(rules,'utf8').split('|')[0],pad.toLowerCase());
+  assert(JSON.parse(run('unblock',pad)).ok);
+
+  // Neither duplicate leases nor an expired lease establish an endpoint identity.
+  fs.appendFileSync(leaseFile,'0 02:00:00:00:00:01 192.168.1.155 other *\n1 02:00:00:00:00:02 192.168.1.200 old *\n');
+  fs.appendFileSync(neighFile,'192.168.1.200 dev br-lan lladdr '+repeater+' REACHABLE\n');
+  const ambiguous=devices().filter(d=>['192.168.1.155','192.168.1.200'].includes(d.ip));
+  assert(ambiguous.every(d=>!d.online && !d.upstream));
+  assert(run('diagnose').includes('UNKNOWN 192.168.1.155'));
+  console.log('OK: repeater presence, passive diagnosis, per-client MAC and shared radio protection.');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
