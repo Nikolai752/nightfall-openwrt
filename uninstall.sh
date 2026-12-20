@@ -43,7 +43,18 @@ has() { command -v "$1" >/dev/null 2>&1; }
 # Restore DNS before touching LuCI or deleting anything. Never let a
 # legacy helper remove the snapshot after a failed UCI commit.
 restore_dns_before_uninstall() {
-	[ -e "$1" ] || [ -L "$1" ] || return 0
+	if [ ! -e "$1" ] && [ ! -L "$1" ]; then
+		# Also protect upgrades from versions which did not preserve the snapshot.
+		# Do not call a legacy disable: it would delete unrelated DNS settings.
+		dns_changes=$("${NF_UCI:-uci}" -q changes dhcp) && [ -z "$dns_changes" ] || {
+			echo "ОШИБКА: проверьте настройки dhcp и примените или отмените ожидающие изменения." >&2
+			return 1
+		}
+		dns_log=$("${NF_UCI:-uci}" -q get 'dhcp.@dnsmasq[0].logfacility')
+		[ "$dns_log" = "${NF_DNSLOG:-/tmp/nightfall-dns.log}" ] || return 0
+		echo "ОШИБКА: нет копии dnsmasq. Смените logfacility с журнала Nightfall и перезапустите dnsmasq." >&2
+		return 1
+	fi
 	if [ "$("$2" dns-restore-version 2>/dev/null)" != 1 ]; then
 		echo "ОШИБКА: сначала обновите Nightfall до версии с безопасным восстановлением DNS. Резервная копия сохранена." >&2
 		return 1

@@ -26,6 +26,12 @@ set_apps() {
 		[ "$result" = '{"ok":true}' ] && [ "$(conf_apps)" = "$1" ]
 }
 
+set_acct() {
+	[ "$(cat "$ACCT" 2>/dev/null)" = "$1" ] && return 0
+	[ -w "$ACCT" ] && printf '%s\n' "$1" > "$ACCT" &&
+		[ "$(cat "$ACCT" 2>/dev/null)" = "$1" ]
+}
+
 # Use private UCI deltas with -t. The -P form silently disables commit.
 dns_begin() {
 	umask 077
@@ -204,6 +210,12 @@ status)
 	printf '{"ok":true,"lite":%s,"enabled":%s,"logqueries":"%s","logfacility":"%s","dnslog":%s,"dnsmap":%s,"acct":"%s"}\n' "${lite:-0}" "$en" "$lq" "$lf" "${dl:-0}" "${dm:-0}" "${acct:-}" ;;
 enable)
 	dns_begin
+	if [ ! -f "$PREV" ] && [ "$lf" = "$DNSLOG" ]; then
+		fail "нет копии dnsmasq: сначала вручную смените logfacility с журнала Nightfall"
+	fi
+	old_acct=$(cat "$ACCT" 2>/dev/null) || fail "недоступен nf_conntrack_acct"
+	case "$old_acct" in 0|1) ;; *) fail "неизвестное состояние nf_conntrack_acct" ;; esac
+	old_apps=$(conf_apps)
 	if [ ! -f "$PREV" ]; then
 		tmp=$(mktemp "$PREV.XXXXXX") || fail io
 		printf 'logqueries=%s\nlogfacility=%s\n' "$lq" "$lf" > "$tmp" &&
@@ -212,32 +224,49 @@ enable)
 	elif { [ "$lq" != 1 ] && [ "$lq" != "$pl" ]; } || { [ "$lf" != "$DNSLOG" ] && [ "$lf" != "$pf" ]; }; then
 		fail "настройки dnsmasq изменены вручную"
 	fi
+	# Stage persistence before changing DNS. Publish it only after the runtime
+	# counter and APPS have both been verified.
+	[ ! -d "$SYSCTL" ] && mkdir -p "$(dirname "$SYSCTL")" 2>/dev/null &&
+		tmp=$(mktemp "$SYSCTL.XXXXXX") &&
+		printf '%s\n' 'net.netfilter.nf_conntrack_acct=1' > "$tmp" ||
+		fail "не удалось подготовить sysctl для conntrack"
 	dns_apply 1 "$DNSLOG" || fail "не удалось изменить настройки dnsmasq"
-	if ! restart_dns || ! set_apps 1; then
-		# Undo this attempt, retaining the original snapshot for a retry.
-		old_q=$lq; old_f=$lf; lq=1; lf=$DNSLOG
-		dns_apply "$old_q" "$old_f" && restart_dns || fail "не удалось вернуть настройки dnsmasq"
-		fail "не удалось включить сбор"
+	if ! restart_dns; then
+		error="не удалось перезапустить dnsmasq"
+	elif ! set_acct 1; then
+		error="не удалось включить nf_conntrack_acct"
+	elif ! set_apps 1; then
+		error="не удалось включить сбор"
+	elif ! mv "$tmp" "$SYSCTL"; then
+		error="не удалось сохранить sysctl для conntrack"
+		set_apps "${old_apps:-0}" || error="не удалось сохранить sysctl и вернуть APPS"
+	else
+		tmp=""
+		printf '{"ok":true}\n'
+		exit 0
 	fi
-	mkdir -p "$(dirname "$SYSCTL")" 2>/dev/null && echo "net.netfilter.nf_conntrack_acct=1" > "$SYSCTL"
-	[ -w "$ACCT" ] && echo 1 > "$ACCT"
-	printf '{"ok":true}\n' ;;
+	set_acct "$old_acct" || error="не удалось вернуть nf_conntrack_acct"
+	old_q=$lq; old_f=$lf; lq=1; lf=$DNSLOG
+	dns_apply "$old_q" "$old_f" && restart_dns || fail "не удалось вернуть настройки dnsmasq"
+	fail "$error" ;;
 disable)
-	if [ -e "$PREV" ] || [ -L "$PREV" ]; then
-		dns_begin
-		# If someone took ownership of DNS logging, preserve the pair. A
-		# previously restored pair is also valid when retrying disable.
+	dns_begin
+	if [ ! -f "$PREV" ]; then
+		[ "$lf" != "$DNSLOG" ] || fail "нет копии dnsmasq: сначала вручную смените logfacility с журнала Nightfall"
+	else
+		# Never retire the collector while dnsmasq still writes its private log.
 		if { [ "$lq" = 1 ] || [ "$lq" = "$pl" ]; } &&
 		   { [ "$lf" = "$DNSLOG" ] || [ "$lf" = "$pf" ]; }; then
+			[ "$pf" != "$DNSLOG" ] || fail "сначала вручную смените logfacility с журнала Nightfall"
 			dns_apply "$pl" "$pf" && restart_dns || fail "не удалось вернуть настройки dnsmasq"
-		else
-			pf=$lf
+		elif [ "$lf" = "$DNSLOG" ]; then
+			fail "сначала вручную смените logfacility с журнала Nightfall"
 		fi
 	fi
 	set_apps 0 || fail "не удалось выключить сбор"
-	if [ -n "$stage" ]; then
+	if [ -f "$PREV" ]; then
 		rm -f "$PREV" || fail io
-		[ "$pf" = "$DNSLOG" ] || rm -f "$DNSLOG"
+		rm -f "$DNSLOG"
 	fi
 	rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/dns.map" "$DIR/dns.off"
 	printf '{"ok":true}\n' ;;

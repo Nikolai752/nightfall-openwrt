@@ -166,7 +166,7 @@ const DVCSS = `
 .nf-dv-map-node { min-width:0; width:100%; padding:6px; border:1px solid transparent; border-radius:9px; background:var(--dv-ctrl); color:var(--dv-text); text-align:center; cursor:pointer; }
 .nf-dv-map-node b { margin-top:3px; }
 .nf-dv-map-node small { display:block; margin-top:2px; color:var(--dv-dim); font-size:12px; overflow-wrap:anywhere; }
-.nf-dv-side { min-width:0; position:sticky; top:12px; }
+.nf-dv-side { min-width:0; position:sticky; top:40px; }
 .nf-dv-panel { display:flex; flex-direction:column; max-height:min(770px,calc(100vh - 100px)); max-height:min(770px,calc(100dvh - 100px)); }
 .nf-dv-h { display:flex; align-items:center; gap:8px; padding:10px 12px; min-width:0; }
 .nf-dv-h > div { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
@@ -212,6 +212,9 @@ html:has(.nf-dv-dialog[open]) { overflow:hidden; }
   .nf-dv-item { grid-template-columns:32px minmax(0,1fr) 10px; grid-template-areas:"icon identity chevron" "icon traffic chevron"; gap:4px 8px; }
   .nf-dv-item > .nf-dv-icon { width:32px; height:32px; align-self:start; }
   .nf-dv-item .nf-dv-traffic { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+}
+/* Keep RX/TX on separate lines on phones so live rates cannot resize the list. */
+@container device-roster (400px < width <= 530px) {
   .nf-dv-item .nf-dv-pair { flex-flow:row wrap; gap:2px 5px; }
   .nf-dv-item .nf-dv-pair small { flex:0 0 100%; }
 }
@@ -224,7 +227,7 @@ return view.extend({
 	load() { return Promise.resolve(); },
 
 	render() {
-		const S = { devs: [], groups: [], rate: {}, day: {}, sig: {}, wifi: {}, history: false,
+		const S = { devs: [], groups: [], groupsOk: false, rate: {}, day: {}, sig: {}, wifi: {}, history: false,
 			sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
 		const root = E('div', { class: 'nf-dv' });
 		const roster = E('section', { class: 'nf-dv-roster', 'aria-label': _('Устройства') });
@@ -528,7 +531,12 @@ return view.extend({
 					syncInput(name, next.name || '');
 					syncInput(icon, ICON[next.icon] ? next.icon : '');
 					syncInput(q, String(next.quota || ''));
-					const groupNames = S.groups.map(g => g.name), newKey = JSON.stringify(groupNames);
+					// meta writes all fields together. Never turn a missing group list
+					// into a request to remove the device from its current group.
+					const groupNames = S.groups.map(g => g.name);
+					meta.disabled = grp.disabled = !S.groupsOk || !!(next.group && !groupNames.includes(next.group));
+					if (next.group && !groupNames.includes(next.group)) groupNames.push(next.group);
+					const newKey = JSON.stringify(groupNames);
 					if (groupKey !== newKey) {
 						const draft = grp.value !== (grp.dataset.base || '') ? grp.value : null;
 						grp.replaceChildren(opt('', _('Без группы'), true), ...groupNames.map(n => opt(n, n, false)));
@@ -604,7 +612,7 @@ return view.extend({
 			const lostFocus = !sel && panel && panel.node.contains(document.activeElement);
 			if (!sel) { S.sel = null; returnFocus = null; }
 			setText(noteEl, sel && isDialog() && S.noteMac === sel.mac ? '' : S.note);
-			problem.hidden = S.ok !== false;
+			problem.hidden = S.ok === null || (S.ok && S.groupsOk);
 			const isList = S.mode === 'list';
 			listMode.setAttribute('aria-pressed', String(isList));
 			mapMode.setAttribute('aria-pressed', String(!isList));
@@ -642,7 +650,8 @@ return view.extend({
 					const live = new Set(S.devs.map(d => d.mac));
 					for (const cache of [ listItems, mapItems ]) for (const mac of cache.keys()) if (!live.has(mac)) cache.delete(mac);
 				}
-				if (g && g.ok && Array.isArray(g.groups)) {
+				S.groupsOk = !!(g && g.ok && Array.isArray(g.groups));
+				if (S.groupsOk) {
 					S.groups = g.groups;
 					if (S.filter && !S.groups.some(group => group.name === S.filter)) S.filter = null;
 				}

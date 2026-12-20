@@ -3,7 +3,7 @@
 
 return baseclass.extend({
 	build({ S, card, Traffic, Format, hints, names,
-		routerIps }) {
+		callHistory, routerIps }) {
 		const { monitorBuildIpMacMap, normalizeMonitorIp, sumMonitorAppTraffic, trafficBytes, appTrafficDisplayName, sumMonitorDestinationTraffic } = Traffic;
 
 		const { NF_LOC, nf1, fmtBytes } = Format;
@@ -14,6 +14,28 @@ return baseclass.extend({
 		]);
 		const appDevice = E('select', { class: 'nfm-sel', 'aria-label': _('Устройство для статистики приложений'), change: ev => { S.appDevice = ev.target.value; renderAppTraffic(); } }, E('option', { value: '' }, _('Все устройства')));
 		let appRenderedData = null, appRenderedPeriod = null, appRenderedDevice = null;
+
+		// The archive changes at rollover. Share it across device selections and
+		// live updates, and ignore late responses after a period/day change.
+		let archive;
+		function destinationData(d, days) {
+			if (days === 1 || Array.isArray(d.iphist)) return d;
+			const day = String(d.today || '');
+			if (!/^\d{8}$/.test(day)) return false;
+			const date = new Date(Date.UTC(+day.slice(0, 4), +day.slice(4, 6) - 1, +day.slice(6) - days + 1));
+			const since = date.toISOString().slice(0, 10).replace(/-/g, '');
+			if (!archive || archive.day !== day || archive.since > since || performance.now() >= archive.until) {
+				const request = archive = { day, since, until: Infinity };
+				callHistory([ 'apps', 'archive', since ]).then(result => {
+					if (archive !== request) return;
+					request.rows = result && result.today === day && Array.isArray(result.iphist) ? result.iphist : false;
+					request.until = performance.now() + (request.rows ? 300000 : 30000);
+					invalidateAppTraffic();
+					if (S.tab === 'apps') renderAppTraffic();
+				});
+			}
+			return archive.rows ? { ...d, iphist: archive.rows } : archive.rows;
+		}
 
 		function invalidateAppTraffic() {
 			appRenderedData = null;
@@ -121,8 +143,11 @@ return baseclass.extend({
 				E('b', {}, fmtBytes(a.total)),
 				E('small', {}, [ 'VPN', 'Direct', 'Unknown' ].filter(k => a.routes[k] > 0).map(k => (k === 'VPN' ? 'VPN' : k === 'Direct' ? _('Напрямую') : _('Неизв.')) + ': ' + fmtBytes(a.routes[k])).join(' · '))
 			])) : [ E('div', { class: 'nfm-empty' }, _('Нераспознанных записей пока нет.')) ]);
-			const destinationRows = sumMonitorDestinationTraffic(d, periodDays, selectedGroup ? selectedGroup.ips : '').slice(0, 15);
-			const destinationsBox = E('div', { class: 'nfm-app-unknown-list' }, destinationRows.length ? destinationRows.map(r => E('div', { class: 'nfm-host' }, [ E('span', {}, r.ip), E('b', {}, fmtBytes(r.total)), E('small', {}, (r.route === 'VPN' ? 'VPN' : r.route === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' · ↓ ' + fmtBytes(r.down) + ' · ↑ ' + fmtBytes(r.up)) ])) : [ E('div', { class: 'nfm-empty' }, _('Детализация по IP пока не накоплена.')) ]);
+			const destinations = destinationData(d, periodDays);
+			const destinationRows = destinations ? sumMonitorDestinationTraffic(destinations, periodDays, selectedGroup ? selectedGroup.ips : '').slice(0, 15) : [];
+			const destinationMessage = destinations === undefined ? _('Загружаю статистику приложений…') :
+				destinations === false ? _('Не удалось обновить историю') : _('Детализация по IP пока не накоплена.');
+			const destinationsBox = E('div', { class: 'nfm-app-unknown-list' }, destinationRows.length ? destinationRows.map(r => E('div', { class: 'nfm-host' }, [ E('span', {}, r.ip), E('b', {}, fmtBytes(r.total)), E('small', {}, (r.route === 'VPN' ? 'VPN' : r.route === 'Direct' ? _('Напрямую') : _('Неизв.')) + ' · ↓ ' + fmtBytes(r.down) + ' · ↑ ' + fmtBytes(r.up)) ])) : [ E('div', { class: 'nfm-empty' }, destinationMessage) ]);
 			const appsBox = E('div', { class: 'nfm-app-top-list' }, top.length ? top.map(a => E('div', { class: 'nfm-host' }, [
 				E('span', {}, [ appTrafficDisplayName(a.name), E('small', {}, _(a.category)) ]),
 				E('b', {}, fmtBytes(a.total)),

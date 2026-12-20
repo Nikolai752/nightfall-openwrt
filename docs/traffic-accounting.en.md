@@ -18,6 +18,8 @@ Nightfall backups include `/etc/nightfall-apps.list`. The editor only changes ro
 
 When enabled, Nightfall saves the original dnsmasq logging options (`logqueries` and `logfacility`) in `/etc/nightfall-apps.prev`. If LuCI has pending DHCP changes, apply or discard **your own** edits before retrying. Disabling accounting without a snapshot does not reset dnsmasq. If you have since changed the logging settings to a different configuration, Nightfall leaves them alone.
 
+If the snapshot is missing and dnsmasq still writes to `/tmp/nightfall-dns.log`, Nightfall blocks disabling accounting and uninstalling. Restore the old logging settings manually or choose another `logfacility`, apply your changes and restart dnsmasq. Then retry. This prevents an unmanaged log from filling RAM.
+
 If restoration fails, keep the snapshot. Check the error, dnsmasq and any pending DHCP edits, then retry disabling accounting. A full uninstall stops before removing Nightfall files if this step fails. Before an OpenWrt upgrade **with settings retained**, check `sysupgrade -l`: custom rules in `/etc/nightfall-apps.list` and the snapshot in `/etc/nightfall-apps.prev` are on the keep list when present. This does not back up traffic history.
 
 Without query IDs in a dnsmasq log, adjacent replies can belong to different queries. Nightfall classifies the name on the address reply itself, not the name from a previous CNAME entry. Some traffic may remain under Other rather than be assigned to the wrong app.

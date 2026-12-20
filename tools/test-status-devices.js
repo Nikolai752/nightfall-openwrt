@@ -58,7 +58,10 @@ async function start(page, dark = false) {
 			let reply = {ok:true};
 			if (cmd.endsWith('nightfall-history')) reply = history;
 			else if (op === 'list') reply = {ok:true, devices};
-			else if (op === 'groups') reply = {ok:true, groups};
+			else if (op === 'groups') {
+				if (window.failGroups) throw new Error('groups unavailable');
+				reply = {ok:true, groups};
+			}
 			else if (op === 'meta') [ d.name, d.icon, d.group ] = v;
 			else if (op === 'block' || op === 'unblock') { d.manual = d.active = op === 'block'; d.reason = d.active ? 'manual' : ''; }
 			else if (op === 'quota') d.quota = +v[0] || 0;
@@ -217,6 +220,22 @@ async function run(browser, width, deep) {
 }
 
 async function checkDevices(browser) {
+	const page = await browser.newPage();
+	try {
+		await page.evaluate(() => { window.failGroups = true; });
+		await start(page);
+		await row(page,'00').click();
+		const details = panel(page).locator('details').first();
+		await details.locator('summary').click();
+		const save = details.getByRole('button', { name:'Сохранить' });
+		assert(await save.isDisabled());
+		assert.equal(await details.locator('select').last().inputValue(), 'Семья');
+		await details.locator('input').fill('Новое имя');
+		await page.evaluate(() => { window.failGroups = false; return __devTick(); });
+		assert(await save.isEnabled());
+		await save.click();
+		assert.deepEqual(await page.evaluate(() => [__devicesTest.devices[0].name, __devicesTest.devices[0].group]), ['Новое имя', 'Семья']);
+	} finally { await page.close(); }
 	for (const width of [320,390,768,900,1280]) await run(browser, width, width===390 || width===1280);
 	console.log('Status → Devices: 320/390/768/900/1280px, six themes, keyboard, refresh and mocked commands ('+(domMethods?'LuCI DOM':'DOM fixture')+') OK');
 }

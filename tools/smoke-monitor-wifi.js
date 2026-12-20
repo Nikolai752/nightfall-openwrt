@@ -90,7 +90,10 @@ async function checkWifiClients(p, vn, vp, out) {
 			const row = table.getByRole('button', { name: /Телефон/ });
 			assert((await row.innerText()).includes('2 мин'));
 			assert.strictEqual(await p.locator('[data-nfm-wifi] .nfm-shortcuts button:visible').count(), 1);
-			await row.focus(); await row.press('Enter'); await checkSignalChart(p, vn, out);
+			await row.focus();
+			await p.evaluate(() => document.querySelector('.nfm-ti[data-ic="wifi"]').click());
+			assert(await row.evaluate(el => el === document.activeElement), 'desktop refresh moved keyboard focus');
+			await row.press('Enter'); await checkSignalChart(p, vn, out);
 			assert((await p.locator('#mock-modal .nfm-wifi-facts').innerText()).includes(mac('10')));
 			await p.getByRole('button', { name: 'Закрыть', exact: true }).click();
 			await p.setViewportSize({ width: 768, height: 1024 });

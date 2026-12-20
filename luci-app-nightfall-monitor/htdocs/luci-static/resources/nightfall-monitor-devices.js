@@ -163,7 +163,7 @@ return baseclass.extend({
 			}
 			ui.showModal(label, [ body, E('div', { class: 'button-row' }, acts.concat([ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ])) ]);
 			const J = a => callHistory(a).catch(() => null);
-			Promise.all([ J([ 'devdaily' ]), J([ 'apps' ]), mac ? J([ 'wifi', mac ]) : Promise.resolve(null), J([ 'known' ]) ]).then(([ dd, ap, wf, kn ]) => {
+			Promise.all([ J([ 'devdaily' ]), J([ 'apps', 'summary' ]), mac ? J([ 'wifi', mac ]) : Promise.resolve(null), J([ 'known' ]) ]).then(([ dd, ap, wf, kn ]) => {
 				/* В devdaily хранится MAC на момент записи. Добавляем прежние IP,
 				 * чтобы app history без MAC тоже попадала в карточку после смены адреса. */
 				if (mac) for (const row of (dd && dd.rows) || [])

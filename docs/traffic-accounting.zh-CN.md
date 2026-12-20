@@ -18,6 +18,8 @@ Nightfall 备份包含 `/etc/nightfall-apps.list`。编辑器只修改带有 `nf
 
 启用时，Nightfall 将原有 dnsmasq 日志选项（`logqueries` 和 `logfacility`）保存到 `/etc/nightfall-apps.prev`。如果 LuCI 中有尚未应用的 DHCP 更改，请先应用或撤销**你自己的**更改，再重试。没有快照时，停用统计不会重置 dnsmasq；如果启用后又手动改用了其他日志设置，Nightfall 不会用旧快照覆盖它们。
 
+如果快照丢失且 dnsmasq 仍写入 `/tmp/nightfall-dns.log`，Nightfall 会阻止关闭统计和卸载。请手动恢复原来的日志设置或更改 `logfacility`，应用设置并重启 dnsmasq，然后重试，以免日志无限增长耗尽内存。
+
 恢复失败时请保留快照，检查报错、dnsmasq 状态及尚未应用的 DHCP 更改，再次尝试关闭统计。此步骤失败时，完整卸载会在删除 Nightfall 文件前停止。**保留设置**升级 OpenWrt 前，请用 `sysupgrade -l` 检查保留列表。存在时，自定义规则 `/etc/nightfall-apps.list` 和日志设置快照 `/etc/nightfall-apps.prev` 均在保留范围内。这不能替代流量历史备份。
 
 若 dnsmasq 日志没有查询标识符，相邻的响应可能来自不同的请求。Nightfall 依据返回 IP 地址的响应中的名称进行归类，不沿用之前的 CNAME 名称。这可能会使部分流量保留在“其他”，而不是被错误地归入其他应用。

@@ -37,7 +37,7 @@ fs.writeFileSync(conf, 'APPS=1\nLITE=0\n');
 const udp = path.join(dir,'udp');
 fs.writeFileSync(udp,'1: 0100007F:13BD 00000000:0000 07\n2: 0101A8C0:13BE 00000000:0000 07\n');
 fs.writeFileSync(path.join(bin,'uci'), "#!/bin/sh\necho '127.0.0.1#5054 /example.org/ 127.0.0.1#5053 127.0.0.1#5053 127.0.0.1#99999'\n", {mode:0o755});
-const runHistoryApps = arch => JSON.parse(execFileSync('sh', [history, 'apps'], {
+const runHistoryApps = (arch, ...args) => JSON.parse(execFileSync('sh', [history, 'apps', ...args], {
   encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
   env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH, NF_RULES_USER: '/dev/null', NF_UDP_TABLE: udp, NF_DIR: dir, NF_IP: ip, NF_CONF: conf, NF_ARCH: arch }
 }));
@@ -100,7 +100,15 @@ PATH="\${PATH#*:}" exec tail "$@"
   const lines = Array.from({ length: count }, (_, i) => row(i).join('|'));
   lines.splice(1, 0, 'incomplete', '20261209|192.168.1.1|203.0.113.7|Direct|99|99');
   fs.writeFileSync(ipHist, lines.join('\n') + '\n');
+  const summary = runHistoryApps('aarch64', 'summary');
+  assert(!('ipday' in summary) && !('iphist' in summary));
+  assert.deepStrictEqual(summary.hist, runHistoryApps('aarch64', 'today').hist);
+  const todayOnly = runHistoryApps('aarch64', 'today');
+  assert(Array.isArray(todayOnly.ipday) && !('iphist' in todayOnly));
+  const filtered = runHistoryApps('aarch64', 'archive', '20261210');
+  assert.deepStrictEqual(filtered, { today: result.today, iphist: [] });
   const archive = runHistoryApps('aarch64').iphist;
+  assert.deepStrictEqual(runHistoryApps('aarch64', 'archive', '20261209').iphist, archive);
   assert.strictEqual(archive.length, count, 'keep the entire archive and exclude invalid and router rows');
   for (let i = 0; i < count; i++) assert.deepStrictEqual(archive[i], row(i), 'IP history row ' + i);
   assert(!fs.existsSync(path.join(dir, 'iphist.tail')), 'do not start tail on an archive already read by awk');

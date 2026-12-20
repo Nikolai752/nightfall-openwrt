@@ -94,7 +94,7 @@ return baseclass.extend({
 			wqBody.replaceChildren(
 				E('table', { class: 'nfm-table' }, [
 					E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', { class: 'r' }, _('Сейчас')), E('th', { class: 'r' }, _('В среднем')), E('th', { class: 'r' }, _('Слабый')), E('th', { class: 'r' }, _('Отключений')), E('th', {}, _('Оценка')) ])),
-					E('tbody', {}, list.map(c => E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), click: () => wifiDialog(c.m, nm(c.m), {}) }, [
+					E('tbody', {}, list.map(c => E('tr', { class: 'nfm-click', 'data-mac': mac, title: _('Показать сигнал в динамике'), click: () => wifiDialog(c.m, nm(c.m), {}) }, [
 						E('td', {}, [ nm(c.m), c.live ? '' : E('span', { class: 'nfm-chip' }, _('не в сети')) ]),
 						E('td', { class: 'r' }, c.live ? c.last + _(' дБм') : '–'), E('td', { class: 'r' }, nf0.format(c.avg) + _(' дБм')),
 						E('td', { class: 'r' }, nf0.format(c.weak) + '%'), E('td', { class: 'r' }, String(c.lv)),
@@ -395,7 +395,8 @@ return baseclass.extend({
 				.map(c => [ String(c.mac).toUpperCase(), c.displayName || c.ip ]));
 			const wide = [], compact = [];
 			const active = document.activeElement;
-			const focusMac = wifiList.contains(active) && active.dataset.mac;
+			const focusRoot = wifiBody.contains(active) ? wifiBody : wifiList.contains(active) ? wifiList : null;
+			const focusMac = focusRoot && active.dataset.mac;
 			const link = x => { const rate = rateOf(x); return rate ? rate + '\u00a0' + _('Мбит/с') : '–'; };
 			for (const c of clients.sort((a, b) => (signalOf(b) ?? -Infinity) - (signalOf(a) ?? -Infinity))) {
 				const mac = (c.mac || '').toUpperCase(), h = hints[mac] || hints[mac.toLowerCase()] || {};
@@ -403,7 +404,7 @@ return baseclass.extend({
 				const upstream = c.proxy && upstreamNames.get(String(c.upstream).toUpperCase());
 				const via = c.proxy ? (upstream ? _('Через %s').format(upstream) : _('За ретранслятором')) : '';
 				const signal = signalOf(c), open = () => wifiDialog(mac, name, c, via);
-				wide.push(E('tr', { class: 'nfm-click', title: _('Показать сигнал в динамике'), role: 'button', tabindex: '0', 'aria-haspopup': 'dialog',
+				wide.push(E('tr', { class: 'nfm-click', 'data-mac': mac, title: _('Показать сигнал в динамике'), role: 'button', tabindex: '0', 'aria-haspopup': 'dialog',
 					click: open, keydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } } }, [
 					E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ name, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, c.proxy ? c.ip + ' · ' + mac : mac) : '' ])),
 					E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
@@ -423,7 +424,7 @@ return baseclass.extend({
 			wifiBody.replaceChildren(...(wide.length ? wide : [ E('tr', {}, E('td', { colspan: 6, class: 'nfm-empty' }, empty)) ]));
 			wifiList.replaceChildren(...(compact.length ? compact : [ E('li', { class: 'nfm-empty' }, empty) ]));
 			if (focusMac) {
-				const replacement = Array.from(wifiList.querySelectorAll('button')).find(b => b.dataset.mac === focusMac);
+				const replacement = Array.from(focusRoot.querySelectorAll('[data-mac]')).find(b => b.dataset.mac === focusMac);
 				if (replacement) replacement.focus({ preventScroll: true });
 			}
 		}
