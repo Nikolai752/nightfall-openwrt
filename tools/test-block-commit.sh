@@ -88,3 +88,37 @@ expect true gdel one
 grep -q "^$mac|Demo|phone|$" "$NF_DEVICES"
 test ! -d "$NF_DIR/block.lock"
 echo 'Group writes and membership cleanup passed'
+
+# Regression #324: OpenWrt's BusyBox flock accepts -n, but not -w.
+# Simulate a transient conflict and a persistent one without waiting 15 s.
+(
+    mkdir "$T/bin"
+    cat > "$T/bin/flock" <<'EOF'
+#!/bin/sh
+[ "$*" = "-n 9" ] || exit 2
+echo try >> "$NF_DIR/tries"
+[ ! -e "$NF_DIR/held" ] && [ -s "$NF_DIR/waits" ]
+EOF
+    cat > "$T/bin/sleep" <<'EOF'
+#!/bin/sh
+[ ! -e "$NF_DIR/whole" ] || [ "$1" = 1 ] || exit 1
+echo "$1" >> "$NF_DIR/waits"
+EOF
+    chmod +x "$T/bin/flock" "$T/bin/sleep"
+    export PATH="$T/bin:$PATH"
+    expect true block "$mac" Demo
+    test "$(wc -l < "$NF_DIR/tries")" -eq 2
+    grep -q "$mac|manual" "$NF_DIR/block.state"
+    touch "$NF_DIR/held" "$NF_DIR/whole"
+    : > "$NF_DIR/waits"
+    cp "$NF_BLOCK" "$T/before"
+    expect false unblock "$mac"
+    echo "$reply" | grep -q 'Настройки доступа заняты'
+    test "$(wc -l < "$NF_DIR/waits")" -eq 15
+    cmp "$NF_BLOCK" "$T/before"
+    grep -q "$mac|manual" "$NF_DIR/block.state"
+    rm "$NF_DIR/held"
+    expect true unblock "$mac"
+    test ! -s "$NF_DIR/block.state"
+)
+echo 'BusyBox flock retry, timeout and unblock passed'

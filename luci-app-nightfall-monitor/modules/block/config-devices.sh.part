@@ -86,18 +86,33 @@ writer_unlock() {
 	rmdir "$lock" 2>/dev/null || :
 }
 
+# Wait for at most 15 seconds of sleep, including on integer-only BusyBox.
+writer_wait() {
+	[ "$wait_left" -gt 0 ] || fail "Настройки доступа заняты. Повторите попытку."
+	if sleep 0.1 2>/dev/null; then
+		wait_left=$((wait_left - 1))
+	else
+		sleep 1
+		wait_left=$((wait_left - 10))
+	fi
+}
+
 writer_lock() {
+	wait_left=150
 	lock="$DIR/block.lock"
 	mkdir -p "$DIR" || write_error
 	# Prefer a kernel lock when available. It is released even on SIGKILL.
 	# BusyBox builds without flock use the directory protocol below.
 	if command -v flock >/dev/null 2>&1; then
 		exec 9>"$DIR/block.writer"
-		flock -w 15 9 || fail "Настройки доступа заняты. Повторите попытку."
+		# BusyBox flock has no -w. Retry on the same descriptor so all
+		# writers, including the collector, use the same kernel lock.
+		while ! flock -n 9; do
+			writer_wait
+		done
 		trap 'rm -f "$LIST.tmp.$$" "$GLIST.tmp.$$" "$DEVF.tmp.$$" "$STATE.tmp.$$" "$DIR/block.previous.$$"' EXIT
 		return 0
 	fi
-	attempt=0
 	while ! mkdir "$lock" 2>/dev/null; do
 		# Only the process that removed a dead owner's marker may reap its directory.
 		for marker in "$lock"/[0-9]*; do
@@ -107,9 +122,7 @@ writer_lock() {
 			kill -0 "$owner" 2>/dev/null && continue
 			rm "$marker" 2>/dev/null && rmdir "$lock" 2>/dev/null
 		done
-		attempt=$((attempt + 1))
-		[ "$attempt" -lt 150 ] || fail "Настройки доступа заняты. Повторите попытку."
-		sleep 0.1 2>/dev/null || sleep 1
+		writer_wait
 	done
 	trap writer_unlock EXIT
 	trap 'exit 1' HUP INT TERM
