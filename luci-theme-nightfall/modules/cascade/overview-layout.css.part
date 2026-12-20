@@ -864,7 +864,7 @@ html #view .nf-access-overview .nf-access-help p { margin:5px 0; line-height:1.4
 	html #view .nf-access-overview .nf-access-summary { grid-template-areas:"device policy connection chevron"; }
 	html #view .nf-access-overview .nf-access-columns > span:nth-child(2) { padding-inline-start:5px; }
 	html #view .nf-access-overview .nf-access-columns > span:nth-child(3), html #view .nf-access-overview .nf-access-link { padding-inline-start:11px; }
-	html #view .nf-access-overview .nf-access-state { display:grid; gap:1px; }
+	html #view .nf-access-overview .nf-access-state { display:grid; grid-template-columns:minmax(0,1fr); gap:1px; }
 	html #view .nf-access-overview .nf-access-rule-sub { display:block; max-width:calc(100% - 5px); }
 }
 

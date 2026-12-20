@@ -10,7 +10,12 @@ function blockCard(overview = false) {
 	const head = E('div', { class: 'nf-blk-h', hidden: true });
 	const el = xcard('nf-block nf-access-overview' + (overview ? '' : ' nf-access-monitor'), tr('Доступ в интернет'), E('div', {}, [ head, body ]));
 	let expanded = null, helpOpen = false, hm = '', dow = 0, request = 0;
-	let groupRules = new Map();
+	let groupRules = new Map(), aliases = {}, infrastructure = () => false;
+	const relayWarning = tr('Ретранслятор может подменять MAC. Проверьте действие правила на самом устройстве.');
+	L.require('nightfall-monitor-traffic').then(m => {
+		if (m && m.monitorIsInfrastructureName) infrastructure = m.monitorIsInfrastructureName;
+		if (devs && !open) render();
+	}).catch(() => {});
 	const groupOf = d => groupRules.get(d.group) || {};
 	let devs = null, busy = false, open = null, note = '', logOn = false, logRows = null;
 	let tab = 'all', qs = '', more = false, checking = false, checkedAt = 0, DEVID = null;
@@ -25,7 +30,7 @@ function blockCard(overview = false) {
 	mark(chkBtn, 'refresh');
 	const nmOf = d => {
 		const id = DEVID && d.mac ? DEVID.identify(d.mac, d.name) : null;
-		return { id, nm: d.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || d.ip || d.mac };
+		return { id, nm: aliases[nameKey(d.mac)] || d.name || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || d.ip || d.mac };
 	};
 	const configured = r => !!(r.from || r.quota || r.manual);
 	const hasRule = d => d.active || configured(d) || configured(groupOf(d));
@@ -184,9 +189,17 @@ function blockCard(overview = false) {
 		});
 		const top = anchor && anchor.getBoundingClientRect().top;
 		renderHead();
+		aliases = loadNames();
+		// Prefer the same user-defined radio name as the Wi-Fi card. A client
+		// hostname is never a fallback for the name of its upstream station.
+		const relays = new Map();
+		for (const d of devs) {
+			if (d.upstream && infrastructure(d.name)) relays.set(d.upstream, d.name.replace(/\.lan$/i, ''));
+		}
+		const relayName = d => d.upstream && (aliases[nameKey(d.upstream)] || relays.get(d.upstream));
 		const matches = filters[tab] || (d => tab === 'g:' + d.group);
 		const pass = d => matches(d)
-			&& (!qs || [ d.name, d.ip, d.mac, d.group, nmOf(d).nm ].some(v => v && String(v).toLowerCase().indexOf(qs) >= 0));
+			&& (!qs || [ d.name, d.ip, d.mac, d.group, nmOf(d).nm, d.upstream, relayName(d) ].some(v => v && String(v).toLowerCase().indexOf(qs) >= 0));
 		const found = devs.filter(pass);
 		const rows = more ? found : found.slice(0, 30);
 		if (expanded && !rows.some(d => d.mac === expanded)) { expanded = null; open = null; }
@@ -195,10 +208,15 @@ function blockCard(overview = false) {
 			const identity = E('span', { class: 'nf-blk-n' }, [ E('b', { title: id && id.hint ? id.hint : '' }, [ id ? (() => { const ic = E('i', { class: 'nf-dv-i' + (id.priv ? ' priv' : '') }); ic.innerHTML = DEVID.icon(id.kind); return ic; })() : '', E('span', { class: 'nf-dv-t' }, [ nm ]) ]),
 					E('span', {}, []) ]);
 			const selected = expanded === d.mac;
+			const management = d.upstream && infrastructure(d.name);
+			const shared = d.shared || management;
+			const behind = d.upstream && !management;
+			const blockedNote = behind ? tr('Правило сохранено.') + ' ' + relayWarning : nm + tr(': интернет отключён.');
 			const actions = E('div', { class: 'nf-blk-a' }, [
+					shared && !d.active ? E('span', { class: 'nf-access-group' }, tr('Ретранслятор')) :
 					d.reason === 'gmanual' ? E('span', { class: 'nf-access-group' }, tr('Через группу')) :
 					E('button', { type: 'button', class: 'cbi-button ' + (d.active ? 'cbi-button-action' : 'cbi-button-remove'),
-						click: () => act([ d.active ? 'unblock' : 'block', d.mac, nm ], d.active ? nm + tr(': интернет возвращён.') : nm + tr(': интернет отключён.')) }, d.active ? tr('Вернуть') : tr('Отключить')),
+						click: () => act([ d.active ? 'unblock' : 'block', d.mac, nm ], d.active ? nm + tr(': интернет возвращён.') : blockedNote) }, d.active ? tr('Вернуть') : tr('Отключить')),
 					!d.online ? E('button', { type: 'button', class: 'cbi-button nf-wol', title: tr('Включить по сети (Wake-on-LAN): в компьютере или NAS должна быть включена эта функция'), 'aria-label': tr('Включить ') + nm,
 						click: ev => { const b = ev.currentTarget; b.disabled = true; fs.exec(WOLBIN, [ 'send', d.mac ]).then(r => { let j = null; try { j = JSON.parse(r.stdout); } catch (e) { /* пусто */ } note = j && j.ok ? nm + tr(': сигнал на включение отправлен. Компьютеру нужно 10–30 секунд.') : ((j && j.error && tr(j.error)) || tr('Нет ответа от роутера. Обновите тему и войдите в LuCI снова.')); render(); }).catch(() => { note = tr('Не получилось отправить сигнал.'); render(); }); } }, '⚡') : '',
 					E('button', { type: 'button', class: 'cbi-button nf-access-clock', title: tr('Расписание и лимит'), 'aria-label': tr('Расписание и лимит'), 'aria-expanded': String(open === d.mac), click: () => { expanded = d.mac; open = open === d.mac ? null : d.mac; render(); } }, [ E('span', {}, tr('Расписание и лимит')), E('i', { 'aria-hidden': 'true' }, '⏰') ])
@@ -212,10 +230,12 @@ function blockCard(overview = false) {
 				rule.sub ? E('small', { class: 'nf-access-rule-sub' }, [ rule.sub ]) : ''
 			]);
 			const online = d.online ? tr('В сети') : tr('Не в сети');
-			const link = d.online ? (d.wifi ? 'Wi-Fi' : d.connection || '') : '';
+			const relay = relayName(d);
+			const link = !d.online ? '' : shared ? tr('Ретранслятор') : behind ?
+				(relay ? tr('Через ') + relay : tr('Через ретранслятор')) : d.wifi ? 'Wi-Fi' : d.connection || '';
 			const presence = E('span', { class: 'nf-access-state' + (d.online ? ' ok' : '') }, [
 				E('span', { class: 'nf-access-level' }, [ online ]),
-				link ? E('small', { class: 'nf-access-link' }, [ link ]) : ''
+				link ? E('small', { class: 'nf-access-link', title: link }, [ link ]) : ''
 			]);
 			const rowKey = 'row:' + d.mac;
 			const summary = mark(E('button', { type: 'button', class: 'nf-access-summary', 'aria-expanded': String(selected),
@@ -233,6 +253,12 @@ function blockCard(overview = false) {
 			fact(tr('MAC-адрес'), [ d.mac, id && id.priv ? tr('частный MAC') : '' ].filter(Boolean).join(' · '));
 			if (id && id.vendor) fact(tr('Производитель'), id.vendor);
 			fact(tr('Подключение'), [ online, link ].filter(Boolean).join(' · '));
+			if (d.upstream) {
+				fact(tr('MAC ретранслятора'), d.upstream);
+				fact(tr('Состояние соседа'), d.proxyState);
+			}
+			if (behind) fact(tr('Проверка ограничения'), relayWarning);
+			if (shared) fact(tr('Ретранслятор'), tr('Выберите отдельное устройство. Блокировка общего адреса затронет других клиентов.'));
 			fact(tr('Доступ в интернет'), [ rule.label, rule.sub ].filter(Boolean).join(' · '));
 			fact(tr('Расписание'), winsLine(d));
 			fact(tr('Лимит трафика в сутки'), rule.usage);
@@ -282,7 +308,7 @@ function blockCard(overview = false) {
 			const order = new Map((devs || []).map((d, i) => [ d.mac, i ]));
 			devs = r && r.ok && Array.isArray(r.devices) ? r.devices : null;
 			if (devs) {
-				checkedAt = Date.now();
+				checkedAt = Date.now(); aliases = loadNames();
 				hm = r.hm || ''; dow = Number(r.dow);
 				groupRules = new Map((r.groups || []).map(g => [ g.name, g ]));
 				// Keep existing rows in place when a device connects or its policy changes.

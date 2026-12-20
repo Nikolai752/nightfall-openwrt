@@ -3,15 +3,25 @@
 grp_ok() { [ -n "$(grow "$1")" ] || fail "такой группы нет"; }
 
 case "$1" in
-	list|groups|log) ;;
+	list|groups|log|diagnose) ;;
 	*) writer_lock ;;
 esac
+
+# Refuse new individual rules on a known shared radio. Always allow removals.
+check_target() {
+	own_macs | tr 'A-Z' 'a-z' | grep -Fxq "$1" && fail "это адрес самого роутера"
+	wm=$(wifi_macs); answers=
+	if printf '%s\n' "$wm" | grep -Fixq "$1" && device_snapshot guard | grep -Fxq "H $1"; then
+		fail "общий MAC ретранслятора: выберите отдельное устройство"
+	fi
+}
 
 print_groups() {
 	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8 }' "$GLIST"
 }
 
 case "$1" in
+diagnose) relay_diagnose ;;
 list)
 	# устройства: ARP (кто в сети сейчас) + аренды DHCP (имена, давно не видимые) + уже заблокированные
 	{ [ -s "$DEVF" ] && awk -F'|' '$1 != "" { print "D|" $1 "|" $3 "|" $4 "|" $2 }' "$DEVF"
@@ -19,7 +29,7 @@ list)
 	  [ -e "$DIR/block.pending" ] && [ -s "$STATE" ] && awk -F'|' '{ print "P", $1 }' "$STATE"
 	  [ -s "$LIST" ] && awk -F'|' '{ print "B", $1, ($3 == "" ? 0 : $3), ($4 == "" ? "-" : $4), ($5 == "" ? "-" : $5), ($6 == "" ? "-" : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8), ($9 == "" ? "-" : $9), $2 }' "$LIST"
 	  [ -r "$LEASES" ] && awk '{ print "L", tolower($2), $3, ($4 == "*" ? "" : $4) }' "$LEASES"
-	  # Only W/A records use whitespace fields. Preserve saved names in D| records.
+	  # Only live records use whitespace fields. Preserve saved names in D| records.
 	  live_list | annotate_live
 	} 2>/dev/null | awk -v own="$(own_macs | tr '\n' ' ')" -v wan="$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)" '
 		function esc(s) { gsub(/["\\|]/, "", s); return s }
@@ -28,13 +38,20 @@ list)
 		$1 == "P" { seen[$2] = 1; next }
 		$1 == "B" { m = $2; man[m] = $3; sf[m] = ($4 == "-" ? "" : $4); st[m] = ($5 == "-" ? "" : $5); qq[m] = ($6 == "-" ? "" : $6); sn[m] = ($7 == "-" ? "" : $7); sd[m] = ($8 == "-" ? "" : $8); sx[m] = ($9 == "-" ? "" : $9); x = ""; for (i = 10; i <= NF; i++) x = x (i > 10 ? " " : "") $i; bn[m] = x; seen[m] = 1 }
 		$1 == "L" { m = $2; ip[m] = $3; nm[m] = $4; seen[m] = 1 }
+		$1 == "H" { shared[$2] = 1; next }
+		$1 == "R" {
+			m = $2
+			if (!(m in on) || $6 == 1) { ip[m] = $3; upstream[m] = $4; nud[m] = $5 }
+			if ($6 == 1) on[m] = 1
+			seen[m] = 1; next
+		}
 		$1 == "W" { m = $2; wf[m] = 1; on[m] = 1; seen[m] = 1 }
 		$1 == "A" { m = $2; if ($4 == wan && !(m in seen)) next; ip[m] = $3; on[m] = 1; seen[m] = 1; if ($5 != "") port[m] = $5 }   # на устройстве WAN пропускаем только чужих: если WAN и LAN на одном интерфейсе, клиенты известны по DHCP
 		END {
 			for (m in seen) {
 				if (m in mine) continue
 				name = (dn[m] != "" ? dn[m] : (nm[m] != "" ? nm[m] : bn[m]))
-				printf "%s|%s|%s|%d|%d|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s\n", m, esc(ip[m]), esc(name), (m in on ? 1 : 0), man[m] + 0, sf[m], st[m], qq[m], sn[m], esc(di[m]), esc(dg[m]), (m in wf ? 1 : 0), sd[m], sx[m], esc(port[m])
+				printf "%s|%s|%s|%d|%d|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s|%s|%d\n", m, esc(ip[m]), esc(name), (m in on ? 1 : 0), man[m] + 0, sf[m], st[m], qq[m], sn[m], esc(di[m]), esc(dg[m]), (m in wf ? 1 : 0), sd[m], sx[m], esc(port[m]), esc(upstream[m]), esc(nud[m]), (m in shared ? 1 : 0)
 			}
 		}' | {
 		# The access card needs router-local time and inherited rules in the same read.
@@ -47,14 +64,18 @@ list)
 		fi
 		printf '"devices":['
 		c=0
-		while IFS='|' read -r m ipa nm on man f t q sn ic gr wfi dy xw link; do
+		while IFS='|' read -r m ipa nm on man f t q sn ic gr wfi dy xw link via nud shared; do
 			if [ -e "$DIR/block.pending" ]; then
 				rs=$(awk -F'|' -v m="$m" '$1 == m {print $2; exit}' "$STATE" 2>/dev/null)
 			else
 				rs=$(reason_all "$m")
 			fi
-			own_quota=""
-			if [ "$2" = access ]; then own_quota=',"ownQuota":'${q:-0}; fi
+			extra=""
+			if [ "$2" = access ]; then
+				extra=',"ownQuota":'${q:-0}
+				[ -z "$via" ] || extra=$extra',"upstream":"'$via'","proxyState":"'$nud'"'
+				[ "$shared" != 1 ] || extra=$extra',"shared":true'
+			fi
 			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
@@ -62,14 +83,14 @@ list)
 			[ "$wfi" = 1 ] && wfi=true || wfi=false
 			[ "$c" = 0 ] || printf ','
 			c=1
-			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"%s}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$([ -n "$rs" ] && echo true || echo false)" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link" "$own_quota"
+			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"%s}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$([ -n "$rs" ] && echo true || echo false)" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link" "$extra"
 		done
 		printf ']}\n'
 	} ;;
 block)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2")
-	own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
+	check_target "$m"
 	load_row "$m"; nn=$(clean "${3:-$R_NAME}")
 	set_row "$m" "$nn" 1 "$R_F" "$R_T" "$R_Q" "" "$R_D" "$R_X"; apply_reply ;;
 unblock)
@@ -91,7 +112,7 @@ sched)
 	if [ "$3" = off ]; then set_row "$m" "$R_NAME" "$R_MAN" "" "" "$R_Q" "$R_SN" "" ""
 	else
 		win_ok "$3" "$4" "$6"
-		own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
+		check_target "$m"
 		set_row "$m" "$(clean "${5:-$R_NAME}")" "$R_MAN" "$3" "$4" "$R_Q" "$R_SN" "$ND" "$R_X"   # первое окно заменяется, остальные остаются
 	fi
 	apply_reply ;;
@@ -100,7 +121,7 @@ sadd|sdel)
 	m=$(lower "$2"); load_row "$m"
 	if [ "$1" = sadd ]; then
 		win_ok "$3" "$4" "$5"
-		own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
+		check_target "$m"
 		cur=$(wins_of "$R_F" "$R_T" "$R_D" "$R_X")
 		[ "$(printf '%s\n' "$cur" | grep -c .)" -lt 7 ] || fail "не больше 7 окон"
 		pack_wins "$cur
@@ -120,7 +141,7 @@ quota)
 	else
 		case "$3" in ''|*[!0-9]*) fail "лимит нужен числом мегабайт" ;; esac
 		[ "$3" -ge 1 ] && [ "$3" -le 1000000 ] || fail "лимит от 1 до 1000000 МБ"
-		own_macs | tr 'A-Z' 'a-z' | grep -qx "$m" && fail "это адрес самого роутера"
+		check_target "$m"
 		set_row "$m" "$(clean "${4:-$R_NAME}")" "$R_MAN" "$R_F" "$R_T" "$3" "" "$R_D" "$R_X"
 	fi
 	apply_reply ;;
@@ -219,6 +240,6 @@ log)
 apply)
 	apply ;;
 *)
-	echo "usage: nightfall-block list | block|unblock MAC | sched|sadd|sdel|quota MAC ... | meta MAC NAME ICON GROUP | groups | gadd|gdel|gblock|gunblock G | gsched G f t [days]|off | gsadd|gsdel G ... | gquota G MB|off | log | apply" >&2
+	echo "usage: nightfall-block list [access] | diagnose | block|unblock MAC | sched|sadd|sdel|quota MAC ... | meta MAC NAME ICON GROUP | groups | gadd|gdel|gblock|gunblock G | gsched G f t [days]|off | gsadd|gsdel G ... | gquota G MB|off | log | apply" >&2
 	exit 1 ;;
 esac

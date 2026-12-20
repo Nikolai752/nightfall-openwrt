@@ -13,10 +13,11 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	}
 	function fixture() {
 		localStorage.clear(); document.body.setAttribute('data-page','admin-status'); // landing alias
+		localStorage.setItem('nightfall-names-v1', JSON.stringify({'02:00:00:00:00:AF':'RE3000 5GHz'}));
 		const origExec = window.__exec, calls = window.__accessCalls = [];
 		const devs = Array.from({length:9},(_,i)=>({mac:'02:00:00:00:00:0'+i,ip:'192.0.2.'+(i+1),name:i===0?'Ноутбук':i===1?'Телефон':i===2?'':i===3?'Очень длинное имя устройства с пробелами и дополнительным текстом':'Устройство '+i,online:i!==1,wifi:i!==1,connection:i===1?'LAN1':'',group:i===3?'Семья':'', active:false}));
 		Object.assign(devs[2], { wifi:false, connection:'LAN4', quota:5120, used:2147483648 });
-		Object.assign(devs[4], { from:'23:00', to:'07:00', days:'2', rules:'13:00-14:00@67' });
+		Object.assign(devs[4], { wifi:false,upstream:'02:00:00:00:00:af',proxyState:'PROBE',from:'23:00', to:'07:00', days:'2', rules:'13:00-14:00@67' });
 		Object.assign(devs[5], { active:true, reason:'sched', group:'Семья', from:'23:00', to:'06:00', days:'1', rules:'05:30-07:00@2' });
 		const groups=[{name:'Семья', from:'06:30', to:'08:00', days:'2'}, {name:'Гости',quota:5120}];
 		Object.assign(devs[2], {group:'Гости',ownQuota:0});
@@ -47,7 +48,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	assert.deepEqual(await columns.locator('span').allTextContents(),['Устройство','Доступ','Подключение','Действия']);
 	for (const [label, policy, link] of [
 		['Ноутбук','Разрешён','Wi-Fi'], ['Телефон','Разрешён',''], ['192.0.2.3','Разрешён','LAN4'],
-		['Очень длинное имя','Разрешён','Wi-Fi'], ['Устройство 4','Разрешён','Wi-Fi'], ['Устройство 5','Заблокирован','Wi-Fi'],
+		['Очень длинное имя','Разрешён','Wi-Fi'], ['Устройство 4','Разрешён','Через RE3000 5GHz'], ['Устройство 5','Заблокирован','Wi-Fi'],
 		['Устройство 6','Лимит исчерпан',''], ['Устройство 7','Разрешён','Wi-Fi'], ['Устройство 8','Заблокирован','Wi-Fi']
 	]) {
 		const row=rows.filter({hasText:label}), state=row.locator('.nf-access-state');
@@ -72,7 +73,11 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	await card.getByRole('button',{name:'Расписание и лимит'}).click();
 	assert.equal(await card.locator('input[type=number]').inputValue(),'','inherited quota cannot be edited as personal');
 	await quota.click();
-	await timed.click(); assert.match(await card.locator('.nf-access-details').innerText(),/23:00–07:00 Вт, 13:00–14:00 выходные/); await timed.click();
+	await search.fill('RE3000'); assert.equal(await rows.count(),1); await search.fill('');
+	await timed.click();
+	assert.match(await card.locator('.nf-access-details').innerText(),/PROBE/);
+	assert.match(await card.locator('.nf-access-details').innerText(),/Ретранслятор может подменять MAC/);
+	assert.match(await card.locator('.nf-access-details').innerText(),/23:00–07:00 Вт, 13:00–14:00 выходные/); await timed.click();
 	const check=card.getByRole('button',{name:'Проверить сейчас',exact:true}); await check.click(); await check.waitFor();
 	await search.fill('192.0.2.1'); assert.equal(await rows.count(),1); await search.fill('');
 	await card.getByRole('button',{name:/^Не в сети/}).click(); assert.equal(await rows.count(),1); assert.match(await rows.innerText(),/Телефон/);
@@ -166,6 +171,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	await monitor.locator(':scope > .cbi-title').click();
 	const device=monitor.locator('.nf-access-device').filter({hasText:'Ноутбук'});
 	await device.waitFor();
+	assert.equal(await monitor.locator('.nf-access-summary').filter({hasText:'Устройство 4'}).locator('.nf-access-link').textContent(),'Через RE3000 5GHz');
 	assert.equal(await monitor.locator('.nf-access-summary').count(),9);
 	assert.equal(await monitor.locator('.nf-access-columns span').last().isVisible(),!mobile);
 	assert.equal(await device.locator('.nf-blk-a').isVisible(),!mobile);
