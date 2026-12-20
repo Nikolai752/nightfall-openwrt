@@ -135,7 +135,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 **Internet access**
 - A card on the Overview page and bot buttons: cut a device off the internet manually, on a schedule (for example a child's tablet from 23:00 to 07:00) or by a daily traffic quota. A block log is kept.
-- On Overview, each row shows the access rule separately from presence on the local network. Online is not a test of the device’s internet connection. Expand the row for details, schedules and actions.
+- Overview and Resource Monitor → Devices show LAN presence and internet access separately. An online device may still be blocked. Allowed means Nightfall permits access, without testing connectivity. Blocked shows active restrictions. With rules also includes scheduled windows and quotas inherited from groups. Expand a row for details and actions. Wide Monitor cards also show quick actions. Schedules use router time.
 
 **Login screen**
 - The three summary cards (internet, current speed, speed test, uptime, firmware, temperature, load, memory, device count) are chosen in Personalize → Login screen. You can also upload your own picture instead of the logo. The summary is shown on the local network only.

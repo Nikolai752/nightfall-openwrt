@@ -779,7 +779,7 @@ html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) #moda
 	-webkit-backdrop-filter:none; backdrop-filter:none;
 }
 
-/* Access card on Status › Overview only. The Monitor shares the controller but not this variant. */
+/* Shared access card. Only the wide Monitor adds a quick actions column. */
 html #view .nf-access-overview .nf-blk-h { gap:8px; padding:2px 0 10px; }
 html #view .nf-access-overview .nf-blk-h[hidden] { display:none; }
 html #view .nf-access-overview .nf-blk-tabs { gap:4px; }
@@ -816,7 +816,7 @@ html #view .nf-access-overview .nf-access-policy.configured .nf-access-tag {
 	color:var(--nf-text); background:color-mix(in srgb,var(--nf-accent) 15%,transparent);
 }
 html #view .nf-access-overview .nf-access-policy.blocked .nf-access-tag {
-	color:var(--nf-text); background:color-mix(in srgb,var(--nf-bad,#d85151) 18%,transparent); font-weight:600;
+	color:color-mix(in srgb,var(--nf-bad,#d85151) 65%,var(--nf-text)); background:color-mix(in srgb,var(--nf-bad,#d85151) 18%,transparent); font-weight:600;
 }
 html #view .nf-access-overview .nf-access-rule-sub { display:none; margin-inline-start:5px; }
 html #view .nf-access-overview .nf-access-state {
@@ -837,7 +837,12 @@ html #view .nf-access-overview .nf-access-details { min-width:0; padding:3px 8px
 html #view .nf-access-overview .nf-access-facts { margin:2px 0 8px; display:grid; gap:5px 14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
 html #view .nf-access-overview .nf-access-facts :is(dt,dd) { margin:0; padding:0; overflow-wrap:anywhere; }
 html #view .nf-access-overview .nf-access-facts dt { font-size:.83em; color:var(--nf-text-dim); }
-html #view .nf-access-overview .nf-access-details .nf-blk-a { justify-content:flex-start; flex-wrap:wrap; gap:5px 7px; }
+html #view .nf-access-overview .nf-access-device.blocked { background:color-mix(in srgb,var(--nf-bad,#d85151) 5%,transparent); }
+html #view .nf-access-overview .nf-access-policy.allowed .nf-access-tag { color:var(--nf-text); background:color-mix(in srgb,var(--nf-ok,#39895b) 12%,transparent); }
+html #view .nf-access-overview .nf-access-device > .nf-blk-a { display:none; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:5px 7px; }
+html #view .nf-access-overview .nf-access-device.expanded > .nf-blk-a { display:flex; padding:0 4px 10px; }
+html #view .nf-access-overview .nf-access-group { font-size:.86em; color:var(--nf-text-dim); }
+html #view .nf-access-overview .nf-access-clock i, html #view .nf-access-overview .nf-access-columns > span:last-child { display:none; }
 html #view .nf-access-overview .nf-access-device .nf-blk-sched { align-items:center; }
 html #view .nf-access-overview .nf-apps-f { display:flex; flex-wrap:wrap; gap:4px 18px; justify-content:space-between; align-items:flex-start; }
 html #view .nf-access-overview .nf-access-help { flex:1 1 8rem; min-width:0; }
@@ -861,4 +866,21 @@ html #view .nf-access-overview .nf-access-help p { margin:5px 0; line-height:1.4
 	html #view .nf-access-overview .nf-access-columns > span:nth-child(3), html #view .nf-access-overview .nf-access-link { padding-inline-start:11px; }
 	html #view .nf-access-overview .nf-access-state { display:grid; gap:1px; }
 	html #view .nf-access-overview .nf-access-rule-sub { display:block; max-width:calc(100% - 5px); }
+}
+
+@container nfblk (min-width:720px) {
+	html #view .nf-access-monitor .nf-blk-b { --nf-actions:220px; }
+	html #view .nf-access-monitor .nf-access-device {
+		display:grid; grid-template-columns:minmax(0,1fr) var(--nf-actions); align-items:center; column-gap:12px;
+	}
+	html #view .nf-access-monitor .nf-access-device > :not(.nf-access-summary,.nf-blk-a) { grid-column:1 / -1; }
+	html #view .nf-access-monitor .nf-access-device > .nf-blk-a {
+		display:flex; grid-area:1 / 2; justify-content:flex-end; padding:0 4px;
+	}
+	html #view .nf-access-monitor .nf-access-clock i { display:inline; font-style:normal; }
+	html #view .nf-access-monitor .nf-access-clock span { display:none; }
+	html #view .nf-access-monitor .nf-access-columns {
+		grid-template-columns:minmax(0,1.45fr) minmax(0,1.15fr) minmax(0,1fr) 14px var(--nf-actions);
+	}
+	html #view .nf-access-monitor .nf-access-columns > span:last-child { display:block; grid-column:5; text-align:end; }
 }

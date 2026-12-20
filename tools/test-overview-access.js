@@ -16,8 +16,10 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		const origExec = window.__exec, calls = window.__accessCalls = [];
 		const devs = Array.from({length:9},(_,i)=>({mac:'02:00:00:00:00:0'+i,ip:'192.0.2.'+(i+1),name:i===0?'Ноутбук':i===1?'Телефон':i===2?'':i===3?'Очень длинное имя устройства с пробелами и дополнительным текстом':'Устройство '+i,online:i!==1,wifi:i!==1,connection:i===1?'LAN1':'',group:i===3?'Семья':'', active:false}));
 		Object.assign(devs[2], { wifi:false, connection:'LAN4', quota:5120, used:2147483648 });
-		Object.assign(devs[4], { from:'23:00', to:'07:00', days:'12345', rules:'13:00-14:00@67' });
-		Object.assign(devs[5], { active:true, reason:'sched', group:'Семья' });
+		Object.assign(devs[4], { from:'23:00', to:'07:00', days:'2', rules:'13:00-14:00@67' });
+		Object.assign(devs[5], { active:true, reason:'sched', group:'Семья', from:'23:00', to:'06:00', days:'1', rules:'05:30-07:00@2' });
+		const groups=[{name:'Семья', from:'06:30', to:'08:00', days:'2'}, {name:'Гости',quota:5120}];
+		Object.assign(devs[2], {group:'Гости',ownQuota:0});
 		Object.assign(devs[6], { active:true, reason:'quota', quota:1024, used:1610612736, wifi:false });
 		Object.assign(devs[7], { snoozed:true, from:'23:00', to:'07:00', quota:5120, used:2147483648 });
 		Object.assign(devs[8], { active:true, reason:'gmanual', group:'Семья' });
@@ -25,7 +27,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		window.__exec = async (c,args) => {
 			if (!/nightfall-(block|wol)$/.test(c)) return origExec(c,args);
 			const [op,mac]=args; calls.push([...args]);
-			if (op==='list') return JSON.stringify({ok:true,devices:devs});
+			if (op==='list') return JSON.stringify({ok:true,devices:devs,hm:'0100',dow:'2',groups});
 			if (op==='log') return JSON.stringify({ok:true,log:[]});
 			if (op==='block' || op==='unblock') Object.assign(devs.find(d=>d.mac===mac), { active:op==='block', reason:op==='block'?'manual':'' });
 			return JSON.stringify({ok:true});
@@ -42,11 +44,11 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	await first.waitFor(); assert.equal(await rows.count(),9);
 	assert(!/частный MAC|Отключить|⏰/.test(await first.innerText()));
 	const columns=card.locator('.nf-access-columns'), rule=loc=>loc.locator('.nf-access-policy');
-	assert.deepEqual(await columns.locator('span').allTextContents(),['Устройство','Доступ','Подключение']);
+	assert.deepEqual(await columns.locator('span').allTextContents(),['Устройство','Доступ','Подключение','Действия']);
 	for (const [label, policy, link] of [
-		['Ноутбук','Без правил','Wi-Fi'], ['Телефон','Без правил',''], ['192.0.2.3','Лимит 5 ГБ','LAN4'],
-		['Очень длинное имя','Нет блокировки','Wi-Fi'], ['Устройство 4','Расписание','Wi-Fi'], ['Устройство 5','Отключено','Wi-Fi'],
-		['Устройство 6','Лимит исчерпан',''], ['Устройство 7','Пауза до завтра','Wi-Fi'], ['Устройство 8','Отключено','Wi-Fi']
+		['Ноутбук','Разрешён','Wi-Fi'], ['Телефон','Разрешён',''], ['192.0.2.3','Разрешён','LAN4'],
+		['Очень длинное имя','Разрешён','Wi-Fi'], ['Устройство 4','Разрешён','Wi-Fi'], ['Устройство 5','Заблокирован','Wi-Fi'],
+		['Устройство 6','Лимит исчерпан',''], ['Устройство 7','Разрешён','Wi-Fi'], ['Устройство 8','Заблокирован','Wi-Fi']
 	]) {
 		const row=rows.filter({hasText:label}), state=row.locator('.nf-access-state');
 		assert.equal(await rule(row).locator('.nf-access-tag').textContent(),policy);
@@ -55,12 +57,31 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	}
 	const quota=rows.filter({hasText:'192.0.2.3'}), timed=rows.filter({hasText:'Устройство 4'});
 	assert.match(await rule(quota).textContent(), /2,00 ГБ \/ 5 ГБ/);
-	assert.match(await rule(timed).textContent(), /23:00–07:00 · \+1/);
-	await timed.click(); assert.match(await card.locator('.nf-access-details').innerText(),/23:00–07:00 будни, 13:00–14:00 выходные/); await timed.click();
-	const check=card.getByRole('button',{name:'Проверить сейчас',exact:true}); await check.click();
+	assert.match(await rule(timed).textContent(), /Блокировка в 23:00/);
+	assert.match(await rule(rows.filter({hasText:'Устройство 5'})).textContent(), /До 08:00/);
+	assert.match(await rule(rows.filter({hasText:'Устройство 7'})).textContent(), /Пауза до завтра/);
+	assert.match(await rule(rows.filter({hasText:'Устройство 8'})).textContent(), /Группа: Семья/);
+	assert.equal(await columns.locator('span').last().isVisible(),false);
+	assert.equal(await card.locator('.nf-blk-a:visible').count(),0);
+	assert.deepEqual(await p.evaluate(()=>__accessCalls[0]),['list','access']);
+	// Check the actual grid before exercising artificial column widths.
+	if (!mobile) assert(await card.evaluate(c=>c.clientWidth <= c.parentElement.clientWidth/2), 'Overview must stay in one column');
+	if (process.env.NF_TEST_ACCESS_PREVIEW) await card.screenshot({path:process.env.NF_TEST_ACCESS_PREVIEW + (mobile ? '-phone.png' : '-desktop.png')});
+	await quota.click();
+	assert.match(await card.locator('.nf-access-details').innerText(),/Лимит группы/);
+	await card.getByRole('button',{name:'Расписание и лимит'}).click();
+	assert.equal(await card.locator('input[type=number]').inputValue(),'','inherited quota cannot be edited as personal');
+	await quota.click();
+	await timed.click(); assert.match(await card.locator('.nf-access-details').innerText(),/23:00–07:00 Вт, 13:00–14:00 выходные/); await timed.click();
+	const check=card.getByRole('button',{name:'Проверить сейчас',exact:true}); await check.click(); await check.waitFor();
 	await search.fill('192.0.2.1'); assert.equal(await rows.count(),1); await search.fill('');
 	await card.getByRole('button',{name:/^Не в сети/}).click(); assert.equal(await rows.count(),1); assert.match(await rows.innerText(),/Телефон/);
-	await card.getByRole('button',{name:/^С правилами/}).click(); assert.equal(await rows.count(),6);
+	await card.getByRole('button',{name:/^Заблокированы/}).click(); assert.equal(await rows.count(),3);
+	assert.equal(await card.locator('.nf-access-device.blocked').count(),3);
+	await rows.filter({hasText:'Устройство 8'}).click();
+	assert.equal(await card.getByRole('button',{name:'Вернуть',exact:true}).count(),0);
+	assert.match(await card.locator('.nf-access-details').innerText(),/Верните доступ всей группе/);
+	await card.getByRole('button',{name:/^С правилами/}).click(); assert.equal(await rows.count(),7);
 	await card.getByRole('button',{name:/^Все/}).click();
 	await first.focus(); await first.press('Enter'); assert.equal(await first.getAttribute('aria-expanded'),'true');
 	assert(await first.evaluate(e=>document.activeElement===e));
@@ -70,11 +91,28 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	assert(await card.locator('input[type=time]').first().isVisible()); await schedule.click();
 	assert(!(await card.locator('input[type=time]').count()));
 	assert(!(await p.evaluate(()=>__accessCalls.some(a=>!['list','log'].includes(a[0])))), 'disclosure/filter/search must never send a command');
-	await details.getByRole('button',{name:'Отключить',exact:true}).click();
-	await details.getByRole('button',{name:'Вернуть',exact:true}).waitFor();
-	assert.equal(await rule(first).locator('.nf-access-tag').textContent(),'Отключено');
+	const order=await rows.locator('.nf-dv-t').allTextContents();
+	// Simulate a delayed poll racing a manual block.
+	await p.evaluate(()=>{
+		const exec=window.__exec;
+		window.__exec=async (c,a)=>{
+			if (a[0]!=='list') return exec(c,a);
+			window.__exec=exec;
+			const old=await exec(c,a);
+			return new Promise(resolve=>{window.__releaseList=()=>resolve(old);});
+		};
+	});
+	await check.click();
+	await p.waitForFunction(()=>typeof window.__releaseList==='function');
+	await card.getByRole('button',{name:'Отключить',exact:true}).click();
+	await card.getByRole('button',{name:'Вернуть',exact:true}).waitFor();
+	await p.evaluate(()=>{window.__releaseList();return new Promise(resolve=>requestAnimationFrame(()=>resolve()));});
+	assert.deepEqual(await rows.locator('.nf-dv-t').allTextContents(),order);
+	assert.equal(await card.locator('.nf-access-device.blocked').count(),4);
+	assert.equal(await rule(first).locator('.nf-access-tag').textContent(),'Заблокирован');
 	assert.equal(await first.locator('.nf-access-level').textContent(),'В сети');
-	await details.getByRole('button',{name:'Вернуть',exact:true}).click();
+	await card.getByRole('button',{name:'Вернуть',exact:true}).click();
+	await card.getByRole('button',{name:'Отключить',exact:true}).waitFor();
 	assert.deepEqual(await p.evaluate(()=>__accessCalls.filter(a=>['block','unblock'].includes(a[0]))),[['block','02:00:00:00:00:00','Ноутбук'],['unblock','02:00:00:00:00:00','Ноутбук']]);
 	await first.click();
 	const offline=rows.filter({hasText:'Телефон'}); await offline.click();
@@ -117,7 +155,6 @@ module.exports = async function checkAccess(p, boot, mobile) {
 			}
 		}
 	}
-	if (process.env.NF_TEST_ACCESS_PREVIEW) await card.screenshot({path:process.env.NF_TEST_ACCESS_PREVIEW + (mobile ? '-phone.png' : '-desktop.png')});
 	await start(true);
 	await p.evaluate(src=>{
 		const overview=window.__mod, old=window.L.require; window.L.require = n => n==='nightfall-overview'?Promise.resolve(overview):old(n);
@@ -125,10 +162,35 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		const devs=dep.build({S:{},T:{},Traffic:{},Format:{},card:(t,b)=>E('div',{},b)});
 		devs.devsTab.hidden=false; document.querySelector('#view').append(devs.devsTab); devs.renderDevBlock();
 	},devicesSrc);
-	const legacy=p.locator('#view .nf-block'); await legacy.locator(':scope > .cbi-title').click();
-	await legacy.locator('.nf-blk-r').first().waitFor();
-	assert(!await legacy.locator('.nf-access-summary,.nf-access-help,.nf-access-check,.nf-access-policy,.nf-access-columns').count());
-	assert.equal(await legacy.locator('.nf-blk-a button').filter({hasText:'⏰'}).count(),9);
-	assert(await legacy.locator('.nf-apps-f > span').isVisible());
-	console.log('Overview Internet Access '+(mobile?'mobile':'desktop')+': disclosure, controls, six themes, Monitor exemption OK');
+	const monitor=p.locator('#view .nf-access-monitor');
+	await monitor.locator(':scope > .cbi-title').click();
+	const device=monitor.locator('.nf-access-device').filter({hasText:'Ноутбук'});
+	await device.waitFor();
+	assert.equal(await monitor.locator('.nf-access-summary').count(),9);
+	assert.equal(await monitor.locator('.nf-access-columns span').last().isVisible(),!mobile);
+	assert.equal(await device.locator('.nf-blk-a').isVisible(),!mobile);
+	if (process.env.NF_TEST_ACCESS_PREVIEW) await monitor.screenshot({path:process.env.NF_TEST_ACCESS_PREVIEW + (mobile ? '-monitor-phone.png' : '-monitor.png')});
+	await monitor.getByRole('button',{name:/^В сети/}).click();
+	if (mobile) await device.locator('.nf-access-summary').click();
+	const action=name=>device.getByRole('button',{name,exact:true});
+	await action('Отключить').click(); await action('Вернуть').waitFor();
+	assert.equal(await device.locator('.nf-access-level').textContent(),'В сети');
+	assert.equal(await device.locator('.nf-access-tag').textContent(),'Заблокирован');
+	assert.equal(await device.locator('.nf-access-rule-sub').textContent(),'Вручную');
+	await monitor.getByRole('button',{name:/^Заблокированы/}).click();
+	assert.equal(await monitor.locator('.nf-access-device').count(),4);
+	await action('Вернуть').click(); await device.waitFor({state:'detached'});
+	await monitor.getByRole('button',{name:/^Все/}).click();
+	if (mobile) await device.locator('.nf-access-summary').click();
+	await action('Расписание и лимит').click();
+	await action('Будни').click(); await action('Добавить').click();
+	await device.locator('input[type=time]').first().waitFor({state:'detached'});
+	await action('Расписание и лимит').click();
+	await device.locator('input[type=number]').fill('2'); await action('Задать').click();
+	await device.locator('input[type=number]').waitFor({state:'detached'});
+	const mac='02:00:00:00:00:00';
+	assert.deepEqual(await p.evaluate(()=>__accessCalls.filter(a=>a[0]!=='list')),[
+		['block',mac,'Ноутбук'],['unblock',mac,'Ноутбук'],['sadd',mac,'23:00','07:00','12345'],['quota',mac,'2048','Ноутбук']
+	]);
+	console.log('Internet access '+(mobile?'mobile':'desktop')+': Overview and Monitor controls, rules, filters, six themes OK');
 };

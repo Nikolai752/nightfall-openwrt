@@ -7,6 +7,10 @@ case "$1" in
 	*) writer_lock ;;
 esac
 
+print_groups() {
+	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8 }' "$GLIST"
+}
+
 case "$1" in
 list)
 	# устройства: ARP (кто в сети сейчас) + аренды DHCP (имена, давно не видимые) + уже заблокированные
@@ -15,8 +19,9 @@ list)
 	  [ -e "$DIR/block.pending" ] && [ -s "$STATE" ] && awk -F'|' '{ print "P", $1 }' "$STATE"
 	  [ -s "$LIST" ] && awk -F'|' '{ print "B", $1, ($3 == "" ? 0 : $3), ($4 == "" ? "-" : $4), ($5 == "" ? "-" : $5), ($6 == "" ? "-" : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8), ($9 == "" ? "-" : $9), $2 }' "$LIST"
 	  [ -r "$LEASES" ] && awk '{ print "L", tolower($2), $3, ($4 == "*" ? "" : $4) }' "$LEASES"
-	  live_list
-	} 2>/dev/null | annotate_live | awk -v own="$(own_macs | tr '\n' ' ')" -v wan="$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)" '
+	  # Only W/A records use whitespace fields. Preserve saved names in D| records.
+	  live_list | annotate_live
+	} 2>/dev/null | awk -v own="$(own_macs | tr '\n' ' ')" -v wan="$(sed -n 's/^wan_dev=//p' "$DIR/info" 2>/dev/null | head -n 1)" '
 		function esc(s) { gsub(/["\\|]/, "", s); return s }
 		BEGIN { n = split(tolower(own), o, " "); for (i = 1; i <= n; i++) mine[o[i]] = 1 }
 		index($0, "D|") == 1 { split($0, p, "|"); m = p[2]; di[m] = p[3]; dg[m] = p[4]; dn[m] = p[5]; seen[m] = 1; next }
@@ -32,7 +37,15 @@ list)
 				printf "%s|%s|%s|%d|%d|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s\n", m, esc(ip[m]), esc(name), (m in on ? 1 : 0), man[m] + 0, sf[m], st[m], qq[m], sn[m], esc(di[m]), esc(dg[m]), (m in wf ? 1 : 0), sd[m], sx[m], esc(port[m])
 			}
 		}' | {
-		printf '{"ok":true,"devices":['
+		# The access card needs router-local time and inherited rules in the same read.
+		# Keep the plain list response unchanged for the bot and older clients.
+		printf '{"ok":true,'
+		if [ "$2" = access ]; then
+			printf '"hm":"%s","dow":"%s","groups":[' "$(now_hm)" "$(dow_now)"
+			print_groups
+			printf '],'
+		fi
+		printf '"devices":['
 		c=0
 		while IFS='|' read -r m ipa nm on man f t q sn ic gr wfi dy xw link; do
 			if [ -e "$DIR/block.pending" ]; then
@@ -40,6 +53,8 @@ list)
 			else
 				rs=$(reason_all "$m")
 			fi
+			own_quota=""
+			if [ "$2" = access ]; then own_quota=',"ownQuota":'${q:-0}; fi
 			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
@@ -47,7 +62,7 @@ list)
 			[ "$wfi" = 1 ] && wfi=true || wfi=false
 			[ "$c" = 0 ] || printf ','
 			c=1
-			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$([ -n "$rs" ] && echo true || echo false)" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link"
+			printf '{"mac":"%s","ip":"%s","name":"%s","online":%s,"manual":%s,"from":"%s","to":"%s","quota":%s,"used":%s,"active":%s,"reason":"%s","snoozed":%s,"icon":"%s","group":"%s","wifi":%s,"days":"%s","rules":"%s","connection":"%s"%s}' "$m" "$ipa" "$nm" "$on" "$man" "$f" "$t" "${q:-0}" "${u:-0}" "$([ -n "$rs" ] && echo true || echo false)" "$rs" "$([ "$sn" = "$(today)" ] && echo true || echo false)" "$ic" "$gr" "$wfi" "$dy" "$xw" "$link" "$own_quota"
 		done
 		printf ']}\n'
 	} ;;
@@ -123,7 +138,7 @@ meta)
 	apply_reply ;;
 groups)
 	printf '{"ok":true,"groups":['
-	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8 }' "$GLIST"
+	print_groups
 	printf ']}\n' ;;
 gadd)
 	g=$(gclean "$2"); [ -n "$g" ] || fail "введите название группы"
