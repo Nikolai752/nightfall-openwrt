@@ -115,7 +115,8 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - **Log:** events, outages, reboots and blocks in one feed with search and filter.
 - CPU, temperature, memory, flash storage, per-core load, memory by process.
 - Network tab: interface speeds, connections and per-device traffic for today and yesterday.
-- "History" tab: charts for 1 hour, 24 hours, 7, 30 and 90 days, connection quality, a log of outages and reboots, alert and notification settings.
+- The History tab shows charts for 1 hour, 24 hours, 7, 30 and 90 days, connection quality and a log of outages and reboots.
+- In Settings, choose the monitoring mode, set alert thresholds and create a backup under History storage and backups. Router reboot is available in the Actions menu.
 - "Services" tab: router service status with start, stop and restart. Services enabled at boot but not running are marked red. Key services (network, web server, SSH, firewall) cannot be stopped from here, so you do not lose access.
 - Internet speed test run by the router itself with several streams (enough for fast links): Cloudflare, Yandex Mirror, Hetzner, OVH or a custom URL, manual and scheduled.
 - Alerts even when the page is closed: overheating, low memory, full flash, sustained high load, lost internet, new devices on the network.
@@ -307,7 +308,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 ## Configuration
 
 - Appearance: the "Personalization" button at the bottom left. Colors and sizes are defined at the top of `cascade.css` (`--nf-accent`, `--nf-bg`, `--nf-radius`).
-- Alerts, internet check addresses and history folder: Monitor → History → "Alert settings", or the file `/etc/nightfall-monitor.conf`.
+- Set alert thresholds, internet check addresses and the history folder in Resource Monitor → Settings or in `/etc/nightfall-monitor.conf`.
 - Collector service: `/etc/init.d/nightfall-collector start|stop|restart|enable|disable`. Without it the history, traffic accounting and the Telegram bot do not work (the bot is started by the same service).
 - Per-device traffic accounting requires `net.netfilter.nf_conntrack_acct=1`:
   `echo "net.netfilter.nf_conntrack_acct=1" >> /etc/sysctl.conf && sysctl -p`.

@@ -522,7 +522,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					bad(vn + ': неверная геометрия или состав быстрых действий');
 				await p.keyboard.press('Escape');
 				await panel.waitFor({ state: 'hidden' });
-				if (await p.locator('.nfm-shortcuts .nfm-act').count() !== 6) bad(vn + ': нет кнопок на профильных вкладках');
+				if (await p.locator('.nfm-shortcuts .nfm-act').count() !== 5 || await panel.locator('.nfm-act.danger').count() !== 1)
+					bad(vn + ': проверьте профильные действия и перезагрузку в меню');
 				const self = p.locator('.nfm-self-monitor');
 				if (await self.count() !== 1) bad(vn + ': нет блока мониторинга Nightfall');
 				else {
@@ -609,6 +610,26 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 					bad(vn + ': неожиданный вывод проверки сетевой диагностики: ' + o);
 			}
 			if (k === 'settings') {
+				const settings = p.locator('.nfm-settings');
+				const groups = settings.locator('.nfm-cfg-g');
+				if (await groups.count() !== 7 || await settings.locator('.nfm-cfg-g[open]').count() !== (mobile ? 1 : 7))
+					bad(vn + ': неверный набор открытых разделов настроек');
+				if (await settings.locator('.nfm-act.danger').count() || !await settings.locator('input[aria-label="Режим Lite"]').isVisible())
+					bad(vn + ': ожидается режим мониторинга без кнопки перезагрузки');
+				for (const group of await groups.all()) {
+					if (!await group.evaluate(el => el.open)) await group.locator('summary').click();
+				}
+				const layout = await settings.evaluate(el => {
+					const columns = [...el.querySelectorAll('.nfm-cfg-column')];
+					const rows = [...el.querySelectorAll('.nfm-cfg-i,.nfm-cfg-g,.nfm-act')];
+					return {
+						cols: new Set(columns.map(c => c.getBoundingClientRect().left)).size,
+						overflow: rows.some(r => r.scrollWidth > r.clientWidth + 2),
+						storage: !!el.querySelector('.nfm-cfg-backup')?.closest('details').querySelector('input[aria-label="Папка для сохранения истории"]')
+					};
+				});
+				if (layout.cols !== (mobile ? 1 : 2) || layout.overflow || !layout.storage)
+					bad(vn + ': компоновка настроек ' + JSON.stringify(layout));
 				// Glass settings fields and secondary actions must retain their outline
 				// before focus; exercise the real settings card in both tones.
 				const savedSettingsTheme = await p.evaluate(() => {
@@ -625,12 +646,16 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 							if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 						},{style,tone});
 						// Read settled borders, not the initial frame of a CSS color transition.
-						await p.waitForTimeout(300);
+						await p.evaluate(async () => {
+							const card = document.querySelector('.nfm-cfg-settings-card');
+							const transitions = card.getAnimations({ subtree: true }).filter(a => a instanceof CSSTransition);
+							await Promise.allSettled(transitions.map(a => a.finished));
+						});
 						const outlines = await p.evaluate(() => {
 							const card = document.querySelector('.nfm-cfg-settings-card');
 							const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
 							const ctx = canvas.getContext('2d');
-							return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child)')]
+							return [...card.querySelectorAll('input.nfm-in,select.nfm-in,textarea.nfm-in,.nfm-cfg-actions .nfm-act:not(:first-child),.nfm-cfg-backup .nfm-act')]
 								.filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
 								.map(el => {
 									const css = getComputedStyle(el);
@@ -663,7 +688,7 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 				await p.keyboard.press('Enter');
 				if (await help.evaluate(el => el.open)) bad(vn + ': справка не свернулась с клавиатуры');
 				const st = await p.locator('.nfm-settings').textContent();
-				if (!st.includes('Настройки предупреждений') || !st.includes('Хранение истории'))
+				if (!st.includes('Настройки мониторинга') || !st.includes('Хранение истории'))
 					bad(vn + ': во вкладке «Настройки» отсутствуют общие параметры мониторинга');
 				if (st.includes('Токен бота') || st.includes('Маршрут Telegram'))
 					bad(vn + ': настройки Telegram должны находиться только во вкладке TG Bot');
@@ -1094,7 +1119,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 						const r = el.getBoundingClientRect();
 						return { width: r.width, height: r.height };
 					});
-					return { viewportWidth: window.innerWidth, cards, charts, switches, cfgGroups: document.querySelectorAll('.nfm-cfg-layout > .nfm-cfg-g').length };
+					return { viewportWidth: window.innerWidth, cards, charts, switches };
 				});
 				if (geometry.charts.length < 3 || geometry.charts.some(x => x.width < 80 || x.height < 60)) bad(vn + ': графики истории не получили корректный размер; найдено=' + geometry.charts.length + ', размеры=' + JSON.stringify(geometry.charts.map(x => ({ width: Math.round(x.width), height: Math.round(x.height) }))));
 				if (vn !== 'desktop') {
@@ -1115,7 +1140,6 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				}
 				const cardOverflow = geometry.cards.filter(x => x.right > geometry.viewportWidth + 1 || x.scroll > x.client + 3);
 				if (cardOverflow.length) bad(vn + ': карточка истории выходит за границы или обрезает содержимое: ' + JSON.stringify(cardOverflow));
-				if (geometry.cfgGroups !== 7) bad(vn + ': сетка настроек должна содержать семь основных групп, включая «Вентилятор»');
 				for (const dark of [ false, true ]) {
 					await p.evaluate(d => d ? document.documentElement.setAttribute('data-darkmode', 'true') : document.documentElement.removeAttribute('data-darkmode'), dark);
 					await p.evaluate(isDark => {
@@ -1239,6 +1263,13 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!cfg.visible || !cfg.card || !cfg.lite) bad(vn + ': во вкладке «Настройки» нет карточки конфигурации или переключателя Lite');
 				if (cfg.switches.some(x => Math.abs(x.width - 40) > 1 || Math.abs(x.height - 23) > 1)) bad(vn + ': переключатели настроек имеют неправильный размер');
 				await p.screenshot({ path: path.join(OUT, 'monitor-settings-' + vn + '.png'), fullPage: true });
+				const saveCount = CFG_SET_CALLS.length;
+				await p.locator('.nfm-settings input[aria-label="Основной адрес"]').fill('192.0.2.77');
+				await p.locator('.nfm-settings .nfm-cfg-actions button').first().click();
+				await p.locator('.nfm-cfg-actions [role="status"]').filter({ hasText: 'Сохранено' }).waitFor({ timeout: 5000 });
+				const savedSettings = CFG_SET_CALLS[saveCount] || [];
+				if (!savedSettings.includes('PING_TARGET=192.0.2.77') || savedSettings.some(x => /^(TG|FAN_ALERT)/.test(x)))
+					bad(vn + ': сохранение параметров монитора затрагивает Telegram или теряет адрес проверки');
 			}
 			if (k === 'diag') {
 				const gt = await p.evaluate(() => document.body.textContent);

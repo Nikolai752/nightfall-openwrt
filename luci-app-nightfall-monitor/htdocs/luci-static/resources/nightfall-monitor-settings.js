@@ -8,17 +8,27 @@ return baseclass.extend({
 			fmtUptime, rateText } = Format;
 
 		const CFG_FIELDS = [
-			[ 'TEMP_WARN', _('Предупреждение о перегреве'), '°C' ], [ 'TEMP_CRIT', _('Критический перегрев'), '°C' ],
-			[ 'MEM_MIN_PCT', _('Свободной памяти меньше'), '%' ], [ 'FLASH_MAX_PCT', _('Флеш занят больше'), '%' ],
-			[ 'CT_MAX_PCT', _('Таблица соединений заполнена'), '%' ], [ 'CPU_MAX_PCT', _('Загрузка процессора'), '%' ],
-			[ 'CPU_MINUTES', _('…и держится дольше'), _('мин') ],
-			[ 'PING_TARGET', _('Проверка интернета: адрес 1'), '', 'text' ], [ 'PING_TARGET2', _('Проверка интернета: адрес 2'), '', 'text' ],
-			[ 'PERSIST_DIR', _('Папка для сохранения истории'), '', 'text', _('например /mnt/sda1/nightfall; /overlay — только с разрешением') ],
-			[ 'PERSIST_HOURS', _('Сохранять историю на накопитель'), _('ч') ], [ 'HIST_DAYS', _('Длинная история (шаг 30 мин), суток 7–90'), _('сут') ], [ 'BACKUP_KEEP', _('Хранить резервных копий на USB/SD (1–20)'), _('шт') ], [ 'PERSIST_ANY', _('Разрешить запись во внутреннюю флеш-память (износ и свободное место)'), '' ], [ 'JOURNAL', _('Журнал обрывов и перезагрузок (0/1)'), '' ], [ 'WIFI_HIST', _('История сигнала Wi-Fi (0/1)'), '' ],
-			[ 'SPEED_URL', _('Файл для замера скорости'), '', 'text' ], [ 'SPEED_STREAMS', _('Потоков при замере скорости (1–8)'), '' ],
-			[ 'NEWDEV', _('Сообщать о новых устройствах (0/1)'), '' ],
-			[ 'LITE', _('Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)'), '' ],
-			[ 'APPS', _('Учёт трафика по приложениям (0/1)'), '' ],
+			[ 'TEMP_WARN', _('Предупреждение о перегреве'), '°C' ],
+			[ 'TEMP_CRIT', _('Критическая температура'), '°C' ],
+			[ 'MEM_MIN_PCT', _('Свободной памяти меньше'), '%' ],
+			[ 'FLASH_MAX_PCT', _('Заполнение флеш-памяти'), '%' ],
+			[ 'CPU_MAX_PCT', _('Загрузка процессора'), '%' ],
+			[ 'CPU_MINUTES', _('Длительность высокой нагрузки'), _('мин') ],
+			[ 'CT_MAX_PCT', _('Заполнение таблицы соединений'), '%' ],
+			[ 'PING_TARGET', _('Основной адрес'), '', 'text' ],
+			[ 'PING_TARGET2', _('Запасной адрес'), '', 'text' ],
+			[ 'PERSIST_DIR', _('Папка для сохранения истории'), '', 'text', '/mnt/sda1/nightfall' ],
+			[ 'PERSIST_HOURS', _('Интервал сохранения'), _('ч') ],
+			[ 'HIST_DAYS', _('История с шагом 30 минут (7–90)'), _('сут') ],
+			[ 'BACKUP_KEEP', _('Копии на USB/SD (1–20)'), _('шт') ],
+			[ 'PERSIST_ANY', _('Разрешить запись во внутреннюю флеш-память'), '' ],
+			[ 'JOURNAL', _('Журнал обрывов и перезагрузок'), '' ],
+			[ 'WIFI_HIST', _('История сигнала Wi-Fi'), '' ],
+			[ 'SPEED_URL', _('Файл для замера скорости'), '', 'text' ],
+			[ 'SPEED_STREAMS', _('Количество потоков (1–8)'), '' ],
+			[ 'NEWDEV', _('Сообщать о новых устройствах'), '' ],
+			[ 'LITE', _('Режим Lite'), '' ],
+			[ 'APPS', _('Учёт трафика по приложениям'), '' ],
 			[ 'FAN_MODE', _('Источник данных вентилятора'), '', 'select', '', [ [ 'auto', _('Автоматический') ], [ 'manual', _('Ручной') ], [ 'off', _('Выключен') ] ] ],
 			[ 'FAN_PWM_PATH', _('Путь к файлу PWM'), '', 'text', _('/sys/class/hwmon/hwmon2/pwm1') ],
 			[ 'FAN_PWM_MAX', _('Максимальное значение PWM'), '', 'number', '255' ],
@@ -34,8 +44,8 @@ return baseclass.extend({
 		];
 		const cfgInputs = {};
 		const cfgRows = {};
-		const cfgMsg = E('span', { class: 'nfm-note-s' });
-		const backupMsg = E('span', { class: 'nfm-note-s' });
+		const cfgMsg = E('span', { class: 'nfm-note-s', role: 'status' });
+		const backupMsg = E('span', { class: 'nfm-note-s', role: 'status' });
 		/* ---- Накопители: найти флешку / SD-карту и одним нажатием хранить на ней историю ---- */
 		const dskBody = E('div', {}, E('div', { class: 'nfm-empty' }, _('Ищу накопители…')));
 		const dskMsg = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
@@ -85,19 +95,24 @@ return baseclass.extend({
 			const [ key, label, unit, type, placeholder, options ] = field;
 			if (cfgBoolKeys.has(key)) {
 				cfgInputs[key] = E('input', { class: 'nfm-toggle', type: 'checkbox', role: 'switch', 'aria-label': label });
-				return cfgRows[key] = E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ label.replace(/\s*\(0\/1\)$/, ''), E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
+				const hint = key === 'LITE' ? _('Опрос раз в 60 с. Учёт по приложениям и история Wi-Fi будут приостановлены.') :
+					key === 'PERSIST_ANY' ? _('Запись ускоряет износ памяти. Следите за свободным местом.') : '';
+				const text = label.replace(/\s*\(0\/1\)$/, '');
+				const caption = hint ? E('span', {}, [ text, E('small', { class: 'nfm-note-s', id: 'nfm-hint-' + key }, hint) ]) : text;
+				if (hint) cfgInputs[key].setAttribute('aria-describedby', 'nfm-hint-' + key);
+				return cfgRows[key] = E('label', { class: 'nfm-cfg-i nfm-cfg-toggle' }, [ caption, E('span', { class: 'nfm-cfg-f' }, cfgInputs[key]) ]);
 			}
 			if (type === 'select') {
 				cfgInputs[key] = E('select', { class: 'nfm-sel nfm-in', 'aria-label': label }, (options || []).map(([ value, text ]) => E('option', { value }, text)));
 			} else {
 				cfgInputs[key] = E('input', { class: 'nfm-in', type: type || 'number', placeholder: placeholder || '', 'aria-label': label });
 			}
-			return cfgRows[key] = E('label', { class: 'nfm-cfg-i' }, [ label,
+			return cfgRows[key] = E('label', { class: 'nfm-cfg-i' + (!type || type === 'number' ? ' nfm-cfg-number' : '') }, [ label,
 				E('span', { class: 'nfm-cfg-f' }, [ cfgInputs[key], unit ? E('em', {}, unit) : '' ]) ]);
 		}
 		function cfgGroup(title, keys, extra, cls) {
 			const icons = {
-				[_('Температура и память')]: [ 'path', { d: 'M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-.8.7-1 1.3-1 2H9c0-.7-.2-1.3-1-2Z' } ],
+				[_('Температура и память')]: [ 'path', { d: 'M14 13.5V5a3 3 0 0 0-6 0v8.5a5 5 0 1 0 6 0ZM11 10v7m6-11h3m-3 4h2' } ],
 				[_('Процессор и соединения')]: [ 'fragment', [
 					[ 'rect', { x: 6, y: 6, width: 12, height: 12, rx: 2 } ],
 					[ 'path', { d: 'M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4' } ]
@@ -115,18 +130,10 @@ return baseclass.extend({
 					[ 'ellipse', { cx: 12, cy: 5, rx: 8, ry: 3 } ],
 					[ 'path', { d: 'M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' } ]
 				] ],
-				[_('Режим и функции мониторинга')]: [ 'fragment', [
-					[ 'path', { d: 'M12 2v3m0 14v3M4.9 4.9 7 7m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1' } ],
-					[ 'circle', { cx: 12, cy: 12, r: 5 } ]
-				] ],
-				[_('Уведомления')]: [ 'fragment', [
-					[ 'path', { d: 'M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4' } ]
-				] ],
-				[_('Управление ботом')]: [ 'fragment', [
-					[ 'rect', { x: 3, y: 7, width: 18, height: 13, rx: 3 } ],
-					[ 'path', { d: 'M12 3v4M8 13h.01M16 13h.01M9 17h6' } ]				] ],
-				[_('Подключение и инструменты')]: [ 'fragment', [
-					[ 'path', { d: 'M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4' } ]
+				[_('Режим мониторинга')]: [ 'path', { d: 'M2 12h5l3-9 4 18 3-9h5' } ],
+				[_('Вентилятор')]: [ 'fragment', [
+					[ 'circle', { cx: 12, cy: 12, r: 2 } ],
+					[ 'path', { d: 'M10 11C4 0 19 0 15 6l-2 4m0 4c6 11-9 11-5 5l2-5m1 0C0 20 0 5 6 9l4 2m4 0c11-6 11 9 5 5l-5-2' } ]
 				] ]
 			};
 			function cfgIcon() {
@@ -138,7 +145,7 @@ return baseclass.extend({
 					svg.appendChild(SVG(spec[0], spec[1]));
 				return svg;
 			}
-			return E('details', { class: 'nfm-cfg-g' + (cls ? ' ' + cls : ''), open: true }, [
+			const group = E('details', { class: 'nfm-cfg-g' + (cls ? ' ' + cls : '') }, [
 				E('summary', { class: 'nfm-cfg-head' }, [
 					E('span', { class: 'nfm-cfg-icon', 'aria-hidden': 'true' }, cfgIcon()),
 					E('span', { class: 'nfm-cfg-heading' }, title),
@@ -149,48 +156,58 @@ return baseclass.extend({
 					extra || ''
 				])
 			]);
+			group.open = keys.includes('LITE') || !window.matchMedia('(max-width:680px)').matches;
+			return group;
 		}
-		const fanSettingsHint = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
+		const fanSettingsHint = E('div', { class: 'nfm-note-s' });
 		function renderFanSettings() {
 			const mode = cfgInputs.FAN_MODE.value || 'auto';
 			const manual = mode === 'manual';
 			for (const key of [ 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ])
 				if (cfgRows[key]) cfgRows[key].style.display = manual ? '' : 'none';
 			fanSettingsHint.textContent = mode === 'auto'
-				? _('Nightfall сам ищет доступные PWM-каналы hwmon и соответствующий RPM, если он предоставляется драйвером.')
+				? _('Nightfall найдёт каналы PWM и показания RPM, если их передаёт драйвер.')
 				: mode === 'manual'
 					? _('Укажите PWM-путь внутри /sys. Максимум берётся из соседнего файла *_max; если его нет — из поля ниже. RPM-путь необязателен. Все значения только читаются.')
 					: _('Сбор данных вентилятора отключён. График и плитка не будут показывать значения вентилятора.');
 		}
-		const cfgCard = card(_('Настройки предупреждений'), E('div', {}, [
+		const backup = E('div', { class: 'nfm-cfg-backup' }, [
+			E('button', { type: 'button', class: 'nfm-act', click: () => {
+				backupMsg.textContent = _('Создаю и проверяю резервную копию…');
+				fs.exec('/usr/libexec/nightfall-backup', [ 'create' ]).then(r => {
+					backupMsg.textContent = trBackupOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа от архиватора.');
+				}).catch(e => { backupMsg.textContent = _('Не удалось создать копию: ') + trBackupOut(String((e && e.message) || e)); });
+			} }, _('Создать резервную копию')),
+			backupMsg
+		]);
+		const cfgCard = card(_('Настройки мониторинга'), E('div', {}, [
 			E('div', { class: 'nfm-cfg-layout' }, [
-				cfgGroup(_('Температура и память'), [ 'TEMP_WARN', 'TEMP_CRIT', 'MEM_MIN_PCT', 'FLASH_MAX_PCT' ]),
-				cfgGroup(_('Процессор и соединения'), [ 'CPU_MAX_PCT', 'CPU_MINUTES', 'CT_MAX_PCT' ]),
-				cfgGroup(_('Проверка интернета'), [ 'PING_TARGET', 'PING_TARGET2' ]),
-				cfgGroup(_('Замер скорости'), [ 'SPEED_URL', 'SPEED_STREAMS' ]),
-				cfgGroup(_('Хранение истории и резервные копии'), [ 'PERSIST_DIR', 'PERSIST_HOURS', 'HIST_DAYS', 'BACKUP_KEEP', 'PERSIST_ANY', 'JOURNAL', 'WIFI_HIST' ]),
-				cfgGroup(_('Режим и функции мониторинга'), [ 'LITE', 'APPS', 'NEWDEV' ]),
-				cfgGroup(_('Вентилятор'), [ 'FAN_MODE', 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ], fanSettingsHint)
+				E('div', { class: 'nfm-cfg-column' }, [
+					cfgGroup(_('Режим мониторинга'), [ 'LITE', 'APPS', 'WIFI_HIST', 'JOURNAL', 'NEWDEV' ]),
+					cfgGroup(_('Проверка интернета'), [ 'PING_TARGET', 'PING_TARGET2' ],
+						E('div', { class: 'nfm-note-s' }, _('Чтобы отключить проверку, очистите основной адрес.')), 'nfm-cfg-ping'),
+					cfgGroup(_('Замер скорости'), [ 'SPEED_URL', 'SPEED_STREAMS' ]),
+					cfgGroup(_('Вентилятор'), [ 'FAN_MODE', 'FAN_PWM_PATH', 'FAN_PWM_MAX', 'FAN_RPM_PATH' ], fanSettingsHint)
+				]),
+				E('div', { class: 'nfm-cfg-column' }, [
+					cfgGroup(_('Температура и память'), [ 'TEMP_WARN', 'TEMP_CRIT', 'MEM_MIN_PCT', 'FLASH_MAX_PCT' ]),
+					cfgGroup(_('Процессор и соединения'), [ 'CPU_MAX_PCT', 'CPU_MINUTES', 'CT_MAX_PCT' ]),
+					cfgGroup(_('Хранение истории и резервные копии'), [ 'PERSIST_DIR', 'PERSIST_HOURS', 'HIST_DAYS', 'BACKUP_KEEP', 'PERSIST_ANY' ], backup)
+				])
 			]),
-
 			E('div', { class: 'nfm-cfg-actions' }, [
-				E('button', { class: 'nfm-act', click: () => saveCfg() }, _('✓ Сохранить и применить')),
-				E('button', { class: 'nfm-act', click: () => (S.cfg ? Promise.resolve(S.cfg) : callCfg([ 'get' ]).then(c => (S.cfg = c))).then(c => fillCfg(c && c.defaults)) }, _('Значения по умолчанию')),
-				E('button', { class: 'nfm-act', click: () => copyDiag() }, _('Скопировать диагностику')),
-				E('button', { class: 'nfm-act', click: () => {
-					backupMsg.textContent = _('Создаю и проверяю резервную копию…');
-					fs.exec('/usr/libexec/nightfall-backup', [ 'create' ]).then(r => {
-						backupMsg.textContent = trBackupOut(((r.stdout || '') + (r.stderr || '')).trim()) || _('Нет ответа от архиватора.');
-					}).catch(e => { backupMsg.textContent = _('Не удалось создать копию: ') + trBackupOut(String((e && e.message) || e)); });
-				} }, _('Создать резервную копию сейчас'))
+				E('button', { type: 'button', class: 'nfm-act', click: saveCfg }, _('✓ Сохранить и применить')),
+				E('button', { type: 'button', class: 'nfm-act', click: () => (S.cfg ? Promise.resolve(S.cfg) : callCfg([ 'get' ]).then(c => (S.cfg = c))).then(c => fillCfg(c && c.defaults, true)) }, _('Значения по умолчанию')),
+				E('button', { type: 'button', class: 'nfm-act', click: () => copyDiag() }, _('Скопировать диагностику')),
+				cfgMsg
 			]),
-			cfgMsg,
-			backupMsg,
 			E('details', { class: 'nfm-cfg-help' }, [
 				E('summary', { class: 'nfm-disclosure-summary' }, [ E('span', { class: 'nfm-disclosure-chevron', 'aria-hidden': 'true' }), E('span', { class: 'nfm-disclosure-title' }, _('Справка по настройкам')) ]),
-				E('div', {}, _('Для честного разделения трафика укажите известные VPN-серверы в формате IP:порт (через запятую): их внешний трафик будет показан как «VPN». Содержимое внутри зашифрованного туннеля определить нельзя. Пустой адрес 1 отключает проверку интернета. Историю безопаснее хранить на USB/SD. Путь внутри /overlay разрешается только при включённом переключателе внутренней флеш-памяти: это ускоряет износ и может заполнить системный раздел, поэтому оставляйте запас свободного места. Корневой / и /rom всегда запрещены. Резервные копии лежат отдельно в nightfall-backups; если USB отключён, копия временно создаётся в /tmp. После сохранения сборщик перезапускается, накопленная история не теряется.'))
+				E('div', {}, _('Настройки вступают в силу после сохранения. Сборщик перезапустится, история сохранится. Для хранения истории используйте USB или SD. Путь внутри /overlay требует разрешения на запись во внутреннюю память. Пути / и /rom запрещены. Резервные копии хранятся отдельно в nightfall-backups, без накопителя — временно в /tmp.'))
 			])
 		]), 'nfm-cfg-settings-card');
+		// Telegram registers its own fields (including FAN_ALERT_*) after this panel is built.
+		const settingsKeys = Object.keys(cfgInputs);
 		cfgInputs.FAN_MODE.addEventListener('change', renderFanSettings);
 		renderFanSettings();
 
@@ -350,10 +367,10 @@ return baseclass.extend({
 			return tx;
 		}
 
-		function fillCfg(v) {
+		function fillCfg(v, settingsOnly = false) {
 			if (!v) { cfgMsg.textContent = _('Настройки недоступны: нужна служба сборщика и обновлённый пакет.'); return; }
 			cfgMsg.textContent = '';
-			for (const k in cfgInputs) {
+			for (const k of settingsOnly ? settingsKeys : Object.keys(cfgInputs)) {
 				if (cfgBoolKeys.has(k)) cfgInputs[k].checked = String(v[k] == null ? '0' : v[k]) === '1';
 				else cfgInputs[k].value = v[k] != null ? v[k] : '';
 			}
@@ -361,12 +378,12 @@ return baseclass.extend({
 		}
 
 		function saveCfg() {
-			const args = [ 'set' ].concat(Object.keys(cfgInputs).filter(k => !k.startsWith('TG')).map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
+			const args = [ 'set' ].concat(settingsKeys.map(k => k + '=' + (cfgBoolKeys.has(k) ? (cfgInputs[k].checked ? '1' : '0') : cfgInputs[k].value.trim())));
 			callCfg(args).then(r => {
 				if (r && r.ok) {
 					cfgMsg.textContent = _('Сохранено, сборщик перезапущен.');
 					S.at.alerts = 0; S.at.hist = 0;
-					callCfg([ 'get' ]).then(c => { S.cfg = c; if (c) fillCfg(c.values); cfgMsg.textContent = _('Сохранено, сборщик перезапущен.'); });
+					callCfg([ 'get' ]).then(c => { S.cfg = c; if (c) fillCfg(c.values, true); cfgMsg.textContent = _('Сохранено, сборщик перезапущен.'); });
 					window.setTimeout(() => { cfgMsg.textContent = ''; }, 5000);
 				}
 				else ui.addNotification(null, E('p', {}, _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа от nightfall-config'))), 'danger');
