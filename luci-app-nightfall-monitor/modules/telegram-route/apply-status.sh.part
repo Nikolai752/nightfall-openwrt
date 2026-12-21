@@ -12,6 +12,9 @@ apply_route() {
 	case "$mode" in
 		system|proxy)
 			[ "$mode" != proxy ] || [ -n "$proxy" ] || { err "Для режима через прокси укажите адрес"; return 1; }
+			if [ "$mode" = proxy ]; then
+				case "$proxy" in netshift://*) "$NETSHIFT_PROXY_BIN" resolve "$proxy" >/dev/null 2>&1 || { err "Секция Forkozz/NetShift недоступна: проверьте Mixed Proxy"; return 1; };; esac
+			fi
 			lock || { err "Не удалось получить блокировку маршрута"; return 1; }
 			clear_all; unlock
 			printf '{"ok":true,"mode":"%s"}\n' "$mode"; return 0 ;;

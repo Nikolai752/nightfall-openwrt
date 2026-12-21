@@ -23,6 +23,7 @@ JSHN=$NF_JSHN; [ -n "$JSHN" ] || JSHN=/usr/share/libubox/jshn.sh
 MATRIX_LOCK=${NF_TG_MATRIX_LOCK:-/var/lock/nightfall-telegram-matrix.lock}
 MATRIX_STATE=${NF_TG_MATRIX_STATE:-/var/run/nightfall-telegram-matrix.json}
 NOTIFY_BIN=${NF_TG_NOTIFY_BIN:-/usr/libexec/nightfall-notify}
+NETSHIFT_PROXY_BIN=${NF_NETSHIFT_PROXY_BIN:-/usr/libexec/nightfall-netshift-proxy}
 JSONFILTER=${NF_JSONFILTER:-jsonfilter}
 # Steer 2.1.4 (OpenWrt): preserve unrelated packet marks outside the output field and zapret opt-out.
 STEER_MARK_MASK=0x0ff00000

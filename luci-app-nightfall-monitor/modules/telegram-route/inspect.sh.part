@@ -13,7 +13,8 @@ inspect() {
 	discover_interfaces > "$tmp"
 	interfaces=$(sed '$s/,$//' "$tmp" | tr -d '\n')
 	rm -f "$tmp"
-	printf '{"ok":true,"steer":{"found":%s,"version":"%s"},"outputs":[%s],"interfaces":[%s],"selected_mode":"%s","selected_output":"%s"}\n' \
-		"$steer_found" "$(esc "$steer_version")" "$outputs" "$interfaces" \
+	netshift_info=$("$NETSHIFT_PROXY_BIN" list 2>/dev/null) || netshift_info='{"found":false,"outputs":[]}'
+	printf '{"ok":true,"steer":{"found":%s,"version":"%s"},"outputs":[%s],"interfaces":[%s],"netshift":%s,"selected_mode":"%s","selected_output":"%s"}\n' \
+		"$steer_found" "$(esc "$steer_version")" "$outputs" "$interfaces" "$netshift_info" \
 		"$(esc "$(cfg TG_ROUTE_MODE)")" "$(esc "$(cfg TG_ROUTE_OUTPUT)")"
 }

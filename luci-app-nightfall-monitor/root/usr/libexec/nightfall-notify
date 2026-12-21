@@ -17,6 +17,7 @@ TGDATA=${NF_TG_DATA_DIR:-$(tg_store_dir 2>/dev/null)}
 TG_TEST_DIR=${NF_TG_TEST_DIR:-/var/run/nightfall-telegram-test}
 CURL=${NF_CURL:-curl}
 ROUTE_BIN=${NF_TG_ROUTE_BIN:-/usr/libexec/nightfall-telegram-route}
+NETSHIFT_PROXY_BIN=${NF_NETSHIFT_PROXY_BIN:-/usr/libexec/nightfall-netshift-proxy}
 TG_USER=${NF_TG_USER:-nightfall-tg}
 HOST=$(cat /proc/sys/kernel/hostname 2>/dev/null || echo router)
 MATRIX_LOCK=${NF_TG_MATRIX_LOCK:-/var/lock/nightfall-telegram-matrix.lock}
@@ -88,7 +89,10 @@ route_prepare() {
 			TG_USE_UID=0 ;;
 		proxy)
 			[ -n "$proxy" ] || { TG_ROUTE_ERROR="Для подключения через прокси укажите адрес прокси"; return 1; }
-			PROXY=$proxy
+			case "$proxy" in
+				netshift://*) PROXY=$("$NETSHIFT_PROXY_BIN" resolve "$proxy" 2>/dev/null) || { TG_ROUTE_ERROR="Секция Forkozz/NetShift недоступна: Telegram не отправлен"; return 1; }; [ -n "$PROXY" ] || { TG_ROUTE_ERROR="Секция Forkozz/NetShift недоступна"; return 1; };;
+				*) PROXY=$proxy;;
+			esac
 			IFACE=
 			TG_USE_UID=0 ;;
 		vpn)
@@ -152,9 +156,9 @@ api_run() {
 			su -s /bin/sh -c 'exec "$@"' "$TG_USER" -- sh "$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
 	else
 		{ printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TOKEN" "$m"
-		  [ -n "$PROXY" ] && printf 'proxy = "%s"\n' "$PROXY"
+		  [ -n "$PROXY" ] && printf 'proxy = "%s"\nnoproxy = ""\n' "$PROXY"
 		  [ -n "$IFACE" ] && printf 'interface = "%s"\n' "$IFACE"; } |
-			"$CURL_BIN" -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
+			"$CURL_BIN" -q -sS -m "${NF_TMO:-25}" -K - "$@" 2>&1
 	fi
 }
 
