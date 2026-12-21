@@ -3,7 +3,7 @@
 - **Монитор ресурсов → Настройки.** На телефоне при открытии виден режим мониторинга, остальные разделы раскрываются по нажатию. На широком экране все семь разделов расположены в две колонки. Создать резервную копию можно в разделе «Хранение истории и резервные копии», перезагрузить роутер — в меню «Действия».
 - **Telegram.** Сохранение настроек монитора и возврат к значениям по умолчанию больше не меняют параметры Telegram, включая пороги оповещений о работе вентилятора.
 - **Китайский перевод.** Переведены новые настройки, сообщения диагностики RPC в Telegram и ошибки при настройке доступа в интернет, включая предупреждение об общем MAC ретранслятора.
-- [Благодарность] Спасибо **@ntbowen** за перевод диагностики RPC и сообщений об ошибках доступа в интернет на упрощённый китайский язык ([#326](https://github.com/Nikolai752/nightfall-openwrt/pull/326)).
+- [Благодарность] Спасибо **@ntbowen** за перевод диагностики RPC и сообщений об ошибках доступа в интернет на упрощённый китайский язык (#326).
 
 ### English
 
@@ -12,7 +12,7 @@
 - **Resource Monitor → Settings.** On phones, the monitoring mode is open by default. Tap any other section to expand it. Wide screens show all seven sections in two columns. Create a backup under History storage and backups or reboot the router from the Actions menu.
 - **Telegram.** Saving monitor settings or restoring their defaults now preserves Telegram settings, including fan alert thresholds.
 - **Simplified Chinese.** Translations now cover the new settings, Telegram RPC diagnostics and internet access errors, including the warning about a repeater’s shared MAC address.
-- [Acknowledgements] Thank you to **@ntbowen** for translating RPC diagnostics and internet access errors into Simplified Chinese ([#326](https://github.com/Nikolai752/nightfall-openwrt/pull/326)).
+- [Acknowledgements] Thank you to **@ntbowen** for translating RPC diagnostics and internet access errors into Simplified Chinese (#326).
 
 ### 中文
 
@@ -21,7 +21,7 @@
 - **资源监控 → 设置。** 手机上默认展开“监控模式”，点按即可展开其他分区。宽屏上七个分区分两列显示。可在“历史存储与备份”中创建备份，在“操作”菜单中重启路由器。
 - **Telegram。** 保存监控设置或恢复默认值时，Telegram 设置保持不变，包括风扇告警阈值。
 - **简体中文。** 补充了新增设置、Telegram RPC 诊断信息和互联网访问设置错误的翻译，包括中继器共享 MAC 地址的提示。
-- [致谢] 感谢 **@ntbowen** 为 RPC 诊断信息和互联网访问错误提示补充简体中文翻译（[#326](https://github.com/Nikolai752/nightfall-openwrt/pull/326)）。
+- [致谢] 感谢 **@ntbowen** 为 RPC 诊断信息和互联网访问错误提示补充简体中文翻译（#326）。
 
 ## v1.30.32 · Устройства, Wi-Fi и безопасное восстановление DNS
 
