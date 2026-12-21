@@ -145,13 +145,13 @@
 				}
 				const d = S.tgHealthRpcDiag || {};
 				const diagText = d.validHistory
-					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', интервал: ' + (d.scheduleInterval || '—') + _(' сек.')
+					? _('RPC: история получена, записей API: ') + d.apiSamples + ', buckets: ' + d.botBuckets + ', ' + _('интервал:') + ' ' + (d.scheduleInterval || '—') + _(' сек.')
 					: d.phase === 'history-running'
-						? _('RPC: загружаю историю Telegram API… период ') + (d.range || '24h') + ', запрос ' + d.requestId
+						? _('RPC: загружаю историю Telegram API… период ') + (d.range || '24h') + ', ' + _('запрос') + ' ' + d.requestId
 						: d.phase === 'history-timeout'
-							? _('RPC: тайм-аут загрузки истории за 20 секунд. Период ') + (d.range || '24h') + ', запрос ' + d.requestId
+							? _('RPC: тайм-аут загрузки истории за 20 секунд. Период ') + (d.range || '24h') + ', ' + _('запрос') + ' ' + d.requestId
 							: d.phase === 'history-rejected'
-								? _('RPC: ответ истории получен, но не прошёл проверку структуры. ') + 'code=' + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '') + (d.rpcError ? ', rpc=' + d.rpcError : '') + (d.stderr ? ', stderr=' + d.stderr : '')
+								? _('RPC: ответ истории получен, но не прошёл проверку структуры. ') + 'code=' + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : _('ошибка')) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '') + (d.rpcError ? ', rpc=' + d.rpcError : '') + (d.stderr ? ', stderr=' + d.stderr : '')
 								: d.phase === 'config-running'
 						? _('Диагностика RPC: загружаю конфигурацию Telegram… запрос ') + d.requestId
 						: d.phase === 'config-error'
@@ -162,7 +162,7 @@
 									? _('Конфигурация загружена, запускаю историю Telegram API…')
 									: d.rpcError
 										? _('Диагностика RPC: ') + d.rpcError
-										: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : 'ошибка') + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
+										: _('Диагностика RPC: code=') + (d.code == null ? '—' : d.code) + ', stdout=' + (d.stdoutLength == null ? '—' : d.stdoutLength) + ', JSON=' + (d.parsed ? 'OK' : _('ошибка')) + ', ok=' + (d.responseOk == null ? '—' : d.responseOk) + ', bot=' + (d.hasBot == null ? '—' : d.hasBot) + ', stat=' + (d.hasStat == null ? '—' : d.hasStat) + ', api[]=' + (d.apiIsArray == null ? '—' : d.apiIsArray) + ', samples=' + (d.apiSamples == null ? '—' : d.apiSamples) + ', stale=' + (d.stale == null ? '—' : d.stale) + ', request=' + (d.requestId == null ? '—' : d.requestId + '/' + d.currentRequestId) + ', keys=' + ((d.keys || []).join(',') || '—') + (d.parseError ? ', parse=' + d.parseError : '');
 				tgHealthSchedule.textContent = tgHealthError
 					? _('Расписание фоновых проверок пока недоступно: ') + trCfgErr(tgHealthError) + ' · ' + diagText
 					: _('История и расписание фоновых проверок ещё не загружены.') + ' · ' + diagText;
