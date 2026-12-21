@@ -749,7 +749,7 @@ html button.nf-blk-log-toggle:focus-visible {
 
 /* Glass monitor: form controls need a visible outline before focus. */
 html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card :is(input.nfm-in,select.nfm-in,textarea.nfm-in),
-html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card .nfm-cfg-actions .nfm-act:not(:first-child) {
+html:is([data-nf-style="glass"],[data-nf-style="mac"][data-nf-glass="on"]) .nfm .nfm-cfg-settings-card :is(.nfm-cfg-actions .nfm-act:not(:first-child),.nfm-cfg-backup .nfm-act) {
 	background-color:color-mix(in srgb,var(--nfm-text,var(--nf-text)) 5%,transparent);
 	border:1px solid color-mix(in srgb,var(--nfm-text,var(--nf-text)) 32%,transparent);
 	/* macOS's generic input:not(...) selector has higher specificity. */

@@ -61,7 +61,7 @@ const SECBIN = '/usr/libexec/nightfall-sec';
 const CARD_ICONS = [
 	[ /Доступность бота/i, 'health' ], [ /^Уведомления$/i, 'events' ], [ /Управление ботом/i, 'telegram' ], [ /Доступ и расширенные/i, 'top' ],
 	[ /Данные подключения|Обнаруженная интеграция/i, 'network' ], [ /Маршрут Telegram|Статус маршрута/i, 'net' ],
-	[ /Адреса Telegram/i, 'telegram' ], [ /Сохранение настроек/i, 'settings' ],
+	[ /Адреса Telegram/i, 'telegram' ], [ /Сохранение настроек|Настройки мониторинга|监控设置/i, 'settings' ],
 	[ /^Wi.Fi:|сигнал Wi.Fi|Wi-Fi 信号/i, 'wifi' ], [ /журнал|日志|更新/i, 'events' ], [ /хранен|износ|存储|闪存|损耗/i, 'disk' ], [ /канал|信道|带宽|频段/i, 'net' ], [ /служб|服务/i, 'quick' ],
 	[ /сводка|汇总|概览/i, 'events' ], [ /процессор|программ|ядр|处理ить|CPU|核心|进程/i, 'system' ], [ /памят|内存/i, 'mem' ], [ /температур|温度/i, 'temp' ], [ /хранилищ|флеш|flash|存储/i, 'disk' ],
 	[ /wi-?fi/i, 'wifi' ], [ /устройств|клиент|кто держит|设备|客户端/i, 'top' ], [ /интерфейс|скорост|трафик|интернет|сеть|связ|接口|速率|流量|互联网|网络|链路|连接|断开|地址|查询/i, 'net' ],
@@ -255,7 +255,6 @@ return view.extend({
 		shortcuts(net, 'net');
 		shortcuts(devsTab, 'wake');
 		shortcuts(diagTab, 'copy', 'save');
-		shortcuts(settingsTab, 'reboot');
 		const root = E('div', { class: 'nfm' }, [
 			E('style', {}, Styles.dashboard),
 			E('div', { class: 'nfm-top' }, [ topDeviceHeader,
