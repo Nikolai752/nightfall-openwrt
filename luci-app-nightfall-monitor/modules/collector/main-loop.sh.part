@@ -171,8 +171,12 @@ while :; do
 		alert mem warn $((120 / STEP)) $c "Мало свободной памяти: занято ${mem}%"
 		c=0; [ "$fl" -ge "$FLASH_MAX_PCT" ] && c=1
 		alert flash warn 2 $c "Флеш-память почти заполнена: ${fl}%"
-		c=0; [ "$ctm" -gt 0 ] && [ $((100 * ctn / ctm)) -ge "$CT_MAX_PCT" ] && c=1
-		alert ct warn 2 $c "Таблица соединений заполнена на $((100 * ctn / ${ctm:-1}))%"
+		# A missing conntrack limit is not a measurement; never evaluate a zero divisor.
+		if [ "$ctm" -gt 0 ]; then
+			ctpct=$((100 * ctn / ctm)); c=0
+			[ "$ctpct" -ge "$CT_MAX_PCT" ] && c=1
+			alert ct warn 2 "$c" "Таблица соединений заполнена на ${ctpct}%"
+		fi
 		c=0; [ "$cpu" -ge "$CPU_MAX_PCT" ] && c=1
 		alert cpu warn $((CPU_MINUTES * 60 / STEP)) $c "Процессор загружен на ${cpu}% дольше ${CPU_MINUTES} мин"
 		if [ -n "$PING_TARGET" ]; then
