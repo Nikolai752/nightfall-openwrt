@@ -348,7 +348,7 @@ health)     # проверка доступности Bot API через тек�
 	# Keep the seven-day retention trim under the same lock as append.
 	first_ts=$(head -n 1 "$HEALTH_LOG" 2>/dev/null | awk '{print $1}'); case "$first_ts" in ''|*[!0-9]*) first_ts=0 ;; esac
 	line_count=$(wc -l < "$HEALTH_LOG" 2>/dev/null | tr -d ' ')
-	if [ "\${line_count:-0}" -gt 25000 ] 2>/dev/null || { [ "$first_ts" -gt 0 ] && [ "$first_ts" -le $((now - 604800)) ]; }; then
+	if [ "${line_count:-0}" -gt 25000 ] 2>/dev/null || { [ "$first_ts" -gt 0 ] && [ "$first_ts" -le $((now - 604800)) ]; }; then
 		_health_tmp=$(mktemp "$TGDATA/.tg.health.XXXXXX" 2>/dev/null)
 		[ -z "$_health_tmp" ] || { awk -v n="$now" '$1 > n - 604800' "$HEALTH_LOG" | tail -n 24000 > "$_health_tmp" 2>/dev/null && mv "$_health_tmp" "$HEALTH_LOG" || rm -f "$_health_tmp"; }
 	fi

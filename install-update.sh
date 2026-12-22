@@ -1,4 +1,5 @@
 #!/bin/sh
+# Nightfall installer v1
 # Установка и обновление Nightfall на роутере (OpenWrt, busybox sh).
 #
 #   wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
@@ -8,12 +9,12 @@
 #   --check            только показать установленную и последнюю версию
 #   --force            переустановить, даже если версия уже последняя
 #   --list             показать последние версии (потом: --version vX.Y.Z)
-#   --version vX.Y.Z   поставить конкретную версию (в том числе более старую)
+#   --version vX.Y.Z   поставить конкретную версию
 #   --activate         сразу выбрать Nightfall темой по умолчанию
 #   --file ПУТЬ        поставить из локального архива nightfall-root.tar.gz (без интернета)
 #   -h, --help         эта справка
 #
-# Вручную без интернета: положите nightfall-root.tar.gz и этот скрипт в одну папку на роутере и запустите
+# Вручную без интернета: положите nightfall-root.tar.gz, его .sig и этот скрипт в одну папку на роутере и запустите
 #   sh install-update.sh
 #
 # Что делает: узнаёт последнюю версию -> скачивает именно её архив -> сверяет sha256 и подпись (usign) ->
@@ -31,11 +32,41 @@ APILIST=${NF_APILIST:-https://api.github.com/repos/$REPO/releases?per_page=15}
 RAW=${NF_RAW:-https://raw.githubusercontent.com/$REPO/main}
 DL=${NF_DL:-https://github.com/$REPO/releases}
 VERF="$ROOT/www/luci-static/nightfall/version.json"
-PUB="$ROOT/etc/nightfall-release.pub"
-WORK="$TMP/nightfall-install.$$"
+# modules/build.sh also installs this file as nightfall-update. Restrict its
+# rpcd entry point to the existing commands. CLI options are never forwarded.
+ST="$TMP/nightfall-update.status"
+LOCK="$TMP/nightfall-update.lock"
+UI=0
+LOCKED=0
+state() {
+	[ "$UI" = 1 ] && [ "${CHECK:-0}" = 0 ] || return 0
+	msg=$(printf '%s' "$3" | sed 's/["\\]/ /g' | tr -d '[:cntrl:]')
+	st_tmp=$(mktemp "$ST.XXXXXX") || return 1
+	printf '{"state":"%s","pct":%s,"msg":"%s"}\n' "$1" "$2" "$msg" > "$st_tmp" && mv "$st_tmp" "$ST"
+}
+say() { [ "$UI" = 1 ] || echo "$*"; }
+die() { state "${2:-error}" 100 "$1"; echo "ОШИБКА: $1" >&2; exit 1; }
 
-say() { echo "$*"; }
-die() { echo "ОШИБКА: $*" >&2; exit 1; }
+case "${0##*/}" in
+nightfall-update)
+	case "$1" in
+	status) if [ -f "$ST" ]; then cat "$ST"; else echo '{"state":"idle","pct":0,"msg":""}'; fi; exit 0 ;;
+	start)
+		UI=1
+		if [ ! -d "$LOCK" ]; then
+			state starting 1 "Запуск"
+			if command -v setsid >/dev/null 2>&1; then
+				setsid sh "$0" run </dev/null >/dev/null 2>&1 &
+			else
+				sh "$0" run </dev/null >/dev/null 2>&1 &
+			fi
+		fi
+		cat "$ST"; exit 0 ;;
+	run) UI=1; set -- ;;
+	check) UI=1; set -- --check ;;
+	*) echo "Использование: $0 start|status|check|run" >&2; exit 1 ;;
+	esac ;;
+esac
 usage() {
 	cat <<'EOT'
 Установка и обновление Nightfall: wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
@@ -43,16 +74,18 @@ usage() {
   --check            показать установленную и последнюю версию
   --force            переустановить, даже если версия уже последняя
   --list             показать последние версии (потом: --version vX.Y.Z)
-  --version vX.Y.Z   поставить конкретную версию (в том числе старую)
+  --version vX.Y.Z   поставить конкретную версию
   --activate         сразу выбрать Nightfall темой по умолчанию
-  --file ПУТЬ        поставить из локального архива nightfall-root.tar.gz
+  --allow-downgrade разрешить понижение с --version или --file
+  --file ПУТЬ        установить локальный архив с соседней подписью .sig
   -h, --help         эта справка
 EOT
 }
 
-FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; WANT=; FILE=
+DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; WANT=; FILE=
 while [ $# -gt 0 ]; do
 	case "$1" in
+	--allow-downgrade) DOWNGRADE=1 ;;
 	--force|-f) FORCE=1 ;;
 	--activate) ACTIVATE=1 ;;
 	--check) CHECK=1 ;;
@@ -65,8 +98,39 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
-rm -rf "$WORK"; mkdir -p "$WORK" || die "не удалось создать рабочую папку $WORK"
-trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$TMP" || die "недоступна временная папка"
+WORK=$(mktemp -d "$TMP/nightfall-install.XXXXXX") || die "не удалось создать рабочую папку"
+direct_pid= mirror_pid=
+cancel_unfinished() {
+	[ -n "$1" ] && [ ! -f "$2/ok" ] && [ ! -f "$2/failed" ] || return 0
+	kill "$1" 2>/dev/null
+}
+finish_attempts() {
+	# Only signal our own workers. Reap both before removing their files.
+	cancel_unfinished "$direct_pid" "$direct_dir"
+	cancel_unfinished "$mirror_pid" "$d/mirror"
+	if [ -n "$direct_pid" ]; then wait "$direct_pid" 2>/dev/null; direct_pid=; fi
+	if [ -n "$mirror_pid" ]; then wait "$mirror_pid" 2>/dev/null; mirror_pid=; fi
+}
+cleanup() {
+	trap '' HUP INT TERM
+	finish_attempts
+	rm -rf "$WORK"
+	if [ "$LOCKED" = 1 ]; then rmdir "$LOCK"; fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+if [ "$LIST" = 0 ] && [ "$CHECK" = 0 ]; then
+	mkdir "$LOCK" 2>/dev/null || { echo "Установка уже выполняется" >&2; exit 1; }
+	LOCKED=1
+fi
+
+PUB="$WORK/release.pub"
+cat > "$PUB" <<'KEY' || die "не удалось подготовить ключ"
+untrusted comment: Nightfall release key
+RWRjPPmozW9U+pdpKtqOwjdoNVx5jLQ1sLpJOKWfdA7g+blLlVC6dY1v
+KEY
+command -v usign >/dev/null 2>&1 || die "нужен usign (apk add usign или opkg install usign)"
 
 ensure_base64() {
  command -v base64 >/dev/null 2>&1 && return 0
@@ -81,151 +145,222 @@ ensure_base64() {
  fi
  command -v base64 >/dev/null 2>&1 || { command -v busybox >/dev/null 2>&1 && busybox base64 </dev/null >/dev/null 2>&1; } || die "coreutils-base64 установлен, но команда base64 недоступна"
 }
-fetch_direct() { # url out
+MIRRORS=${NF_MIRRORS-"https://gh-proxy.com/ https://ghproxy.net/"}
+MIRCACHE="$TMP/nightfall-update.mirror"
+TMO=${NF_DL_TIMEOUT:-15}
+stop_transfer() {
+	trap '' HUP INT TERM
+	# Only the disposable download into this worker's private directory.
+	kill -KILL "$transfer" 2>/dev/null
+	wait "$transfer" 2>/dev/null
+	exit 1
+}
+fetch_direct() {
+	[ "$cancelled" = 0 ] || return 1
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --connect-timeout 15 --max-time 300 --speed-limit 2048 --speed-time 20 -o "$2" "$1"
+		set -- curl -fsSL --connect-timeout "$TMO" --max-time 300 --speed-limit 2048 --speed-time "$TMO" -o "$2" "$1"
 	elif command -v uclient-fetch >/dev/null 2>&1; then
-		uclient-fetch -q -O "$2" "$1"
-	elif command -v wget >/dev/null 2>&1; then
-		wget -q -O "$2" "$1"
+		set -- uclient-fetch -q -T "$TMO" -O "$2" "$1"
 	else
-		return 127
+		set -- wget -q -T "$TMO" -O "$2" "$1"
+	fi
+	# A foreground command defers shell traps. Wait explicitly instead, and
+	# cover cancellation between starting the client and capturing its PID.
+	"$@" & transfer=$!
+	trap 'stop_transfer' HUP INT TERM
+	[ "$cancelled" = 0 ] || stop_transfer
+	wait "$transfer"; rc=$?
+	trap 'cancelled=1' HUP INT TERM
+	return "$rc"
+}
+
+verify() { usign -V -m "$1" -p "$PUB" -x "$1.sig" >/dev/null 2>&1; }
+valid_version() { printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; }
+newer() {
+	awk -v a="$1" -v b="$2" 'BEGIN {
+		split(a,p,/[.-]/); split(b,q,/[.-]/)
+		for (i=1; i<=3; i++) if (p[i]+0 != q[i]+0) exit !(p[i]+0 > q[i]+0)
+		exit !(a !~ /-/ && b ~ /-/)
+	}'
+}
+# Only automatic stable upgrades are allowed. The CLI can request an exact,
+# signed version or a local archive with --allow-downgrade.
+version_policy() {
+	valid_version "$1" || { echo "некорректная версия архива"; return 1; }
+	if [ -n "$TAG" ] && [ "$1" != "${TAG#v}" ]; then
+		echo "в релизе $TAG лежит архив версии $1"; return 1
+	fi
+	[ "$DOWNGRADE" = 0 ] || return 0
+	if [ -z "$WANT$FILE" ]; then
+		case "$1" in *-*) echo "ожидался стабильный релиз"; return 1 ;; esac
+		if newer "$MIN_VERSION" "$1"; then
+			echo "слишком старый релиз, нужна версия от $MIN_VERSION"; return 1
+		fi
+	fi
+	[ -z "$OLD" ] || [ "$OLD" = "$1" ] || newer "$1" "$OLD" ||
+		{ echo "понижение версии запрещено ($OLD -> $1)"; return 1; }
+}
+
+# Each candidate is verified independently. Never mix a checksum, signature
+# or archive from different attempts. Never read unverified tar data.
+candidate() {
+	prefix=$1; dir=$2
+	case "$kind" in
+	list) fetch_direct "$prefix$APILIST" "$dir/list.json" ;;
+	metadata)
+		if [ -z "$prefix" ] && fetch_direct "$API" "$dir/api"; then
+			v=$(sed -n 's/.*"tag_name"[^"]*"v\([0-9.]*\)".*/\1/p' "$dir/api" | head -n1)
+			if valid_version "$v"; then echo "$v" > "$dir/version"; return $?; fi
+		fi
+		fetch_direct "$prefix$RAW/latest.json" "$dir/latest.json" &&
+		fetch_direct "$prefix$RAW/latest.json.sig" "$dir/latest.json.sig" &&
+		verify "$dir/latest.json" || return 1
+		v=$(json_ver < "$dir/latest.json")
+		valid_version "$v" && echo "$v" > "$dir/version" ;;
+	archive)
+		a="$dir/nightfall-root.tar.gz"
+		url="$prefix$BASE/nightfall-root.tar.gz"
+		fetch_direct "$url" "$a" && fetch_direct "$url.sha256" "$a.sha256" || return 1
+		want=$(sed -n '1s/[[:space:]].*//p' "$a.sha256" | tr 'A-F' 'a-f')
+		got=$(sha256sum "$a" | sed 's/[[:space:]].*//')
+		if [ -z "$want" ] || [ "$want" != "$got" ]; then
+			echo "контрольная сумма не совпала"; return 1
+		fi
+		fetch_direct "$url.sig" "$a.sig" && verify "$a" ||
+			{ echo "подпись релиза отсутствует или неверна"; return 1; }
+		version_policy "$(archive_ver "$a")" ;;
+	esac
+}
+
+# Each attempt is already a background shell. Keep candidate in that same
+# shell so the process receiving TERM owns the downloader it must reap.
+attempt() {
+	cancelled=0
+	trap 'cancelled=1' HUP INT TERM
+	if candidate "$1" "$2" > "$2/error" 2>/dev/null; then
+		: > "$2/ok"
+	else
+		: > "$2/failed"
 	fi
 }
 
-# Зеркала GitHub для регионов с затруднённым доступом; перебор при сбое прямого
-# соединения. Подмена зеркалом исключена проверкой sha256 и подписи usign. Свой список: NF_MIRRORS.
-MIRRORS=${NF_MIRRORS:-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
-MIRCACHE="${TMPDIR:-/tmp}/nightfall-update.mirror"
+single_attempt() {
+	direct_dir=$2
+	attempt "$1" "$2" </dev/null >/dev/null 2>&1 & direct_pid=$!
+	wait "$direct_pid"; direct_pid=
+	[ -f "$2/ok" ]
+}
 
-# fetch url out — адреса GitHub: прямое соединение и первое зеркало соревнуются
-# параллельно, кто первый. Затянувшееся (заблокированное) соединение не подвесит
-# обновление: проигравший сам завершится по --speed-limit. Победившее зеркало кешируется.
-fetch() { # url out
-	fetch_url=$1; fetch_out=$2
-	case "$fetch_url" in
-	https://github.com/*|https://raw.githubusercontent.com/*|https://api.github.com/*) ;;
-	*) fetch_direct "$fetch_url" "$fetch_out"; return ;;
+# Race GitHub with the last verified mirror, then try the rest in order.
+fetch() {
+	kind=$1
+	first=
+	case "$2" in
+	https://github.com/*|https://raw.githubusercontent.com/*|https://api.github.com/*)
+		first=${MIRRORS%% *}
+		cached=$(cat "$MIRCACHE" 2>/dev/null)
+		for m in $MIRRORS; do [ "$m" != "$cached" ] || first=$m; done ;;
 	esac
-	fetch_cached=""
-	[ -f "$MIRCACHE" ] && fetch_cached=$(cat "$MIRCACHE" 2>/dev/null)
-	case " $MIRRORS " in *" $fetch_cached "*) ;; *) fetch_cached="" ;; esac
-	if [ -n "$fetch_cached" ]; then
-		fetch_direct "$fetch_cached$fetch_url" "$fetch_out" 2>/dev/null && return 0
+	d="$WORK/$kind"
+	mkdir -p "$d/direct" "$d/mirror" || return 1
+	if [ -z "$first" ]; then
+		selected="$d/direct"; source_url=
+		single_attempt "" "$selected"; return
 	fi
-	fetch_m1=${MIRRORS%% *}
-	fetch_fd="$fetch_out.direct"; fetch_fm="$fetch_out.mirror"
-	rm -f "$fetch_fd" "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
-	( fetch_direct "$fetch_url" "$fetch_fd" 2>/dev/null; echo $? > "$fetch_fd.rc" ) & fetch_p1=$!
-	( fetch_direct "$fetch_m1$fetch_url" "$fetch_fm" 2>/dev/null; echo $? > "$fetch_fm.rc" ) & fetch_p2=$!
+	direct_dir="$d/direct"
+	attempt "" "$direct_dir" </dev/null >/dev/null 2>&1 & direct_pid=$!
+	attempt "$first" "$d/mirror" </dev/null >/dev/null 2>&1 & mirror_pid=$!
 	while :; do
-		if [ -f "$fetch_fd.rc" ] && [ "$(cat "$fetch_fd.rc" 2>/dev/null)" = 0 ]; then
-			mv "$fetch_fd" "$fetch_out"; : > "$MIRCACHE" 2>/dev/null
-			rm -f "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
-			return 0
+		if [ -f "$d/direct/ok" ]; then
+			selected="$d/direct"; source_url=
+			finish_attempts; return 0
 		fi
-		if [ -f "$fetch_fm.rc" ] && [ "$(cat "$fetch_fm.rc" 2>/dev/null)" = 0 ]; then
-			mv "$fetch_fm" "$fetch_out"; echo "$fetch_m1" > "$MIRCACHE" 2>/dev/null
-			rm -f "$fetch_fd" "$fetch_fd.rc" "$fetch_fm.rc"
-			return 0
+		if [ -f "$d/mirror/ok" ]; then
+			selected="$d/mirror"; source_url=$first
+			finish_attempts; return 0
 		fi
-		[ -f "$fetch_fd.rc" ] && [ -f "$fetch_fm.rc" ] && break
+		[ -f "$d/direct/failed" ] && [ -f "$d/mirror/failed" ] && break
 		sleep 1
 	done
-	rm -f "$fetch_fd" "$fetch_fm" "$fetch_fd.rc" "$fetch_fm.rc"
-	# гонка не удалась: перебираем оставшиеся зеркала последовательно
-	for fetch_m in $MIRRORS; do
-		[ "$fetch_m" = "$fetch_m1" ] && continue
-		[ "$fetch_m" = "$fetch_cached" ] && continue
-		if fetch_direct "$fetch_m$fetch_url" "$fetch_out" 2>/dev/null; then
-			echo "$fetch_m" > "$MIRCACHE" 2>/dev/null
-			return 0
-		fi
+	finish_attempts
+	for m in $MIRRORS; do
+		[ "$m" != "$first" ] || continue
+		selected=$(mktemp -d "$d/other.XXXXXX") || return 1
+		if single_attempt "$m" "$selected"; then source_url=$m; return 0; fi
 	done
 	return 1
 }
 
 json_ver() { sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' | head -n1; }
-installed() { json_ver < "$VERF" 2>/dev/null; }
+installed() { [ -f "$VERF" ] && json_ver < "$VERF"; }
 
 # версия из архива: файл version.json лежит внутри, путь с «./» или без
 archive_ver() {
 	{ tar -xzOf "$1" ./www/luci-static/nightfall/version.json 2>/dev/null || tar -xzOf "$1" www/luci-static/nightfall/version.json 2>/dev/null; } | json_ver
 }
 
-latest_tag() {
-	t=
-	if fetch "$API" "$WORK/api.json" 2>/dev/null; then
-		t=$(sed -n 's/.*"tag_name"[^"]*"\([^"]*\)".*/\1/p' "$WORK/api.json" | head -n1)
-	fi
-	if [ -z "$t" ] && fetch "$RAW/latest.json" "$WORK/latest.json" 2>/dev/null; then
-		t=$(json_ver < "$WORK/latest.json")
-	fi
-	[ -n "$t" ] && echo "v${t#v}"
-}
-
 if [ "$LIST" = 1 ]; then
-	fetch "$APILIST" "$WORK/list.json" 2>/dev/null || die "не удалось получить список версий (нет связи с GitHub)"
-	v=$(grep -o '"tag_name"[^,}]*' "$WORK/list.json" | sed 's/.*:[ ]*"\([^"]*\)".*/\1/')
-	[ -n "$v" ] || die "список версий пуст"
-	say "Последние версии (установленная: $(installed 2>/dev/null)):"
-	echo "$v" | sed 's/^/  /'
-	say "Поставить нужную: wget -qO- https://raw.githubusercontent.com/$REPO/main/install-update.sh | sh -s -- --version <номер>"
+	fetch list "$APILIST" || die "не удалось получить список версий"
+	grep -o '"tag_name"[^,}]*' "$selected/list.json" | sed 's/.*:[ ]*"\([^"]*\)".*/\1/' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$' || die "список версий пуст"
 	exit 0
 fi
 OLD=$(installed)
+if [ -f "$VERF" ] && ! valid_version "$OLD"; then die "не удалось определить установленную версию"; fi
 say "Установленная версия: ${OLD:-не установлена}"
-
-# --- откуда берём архив ---
-ARCH=; TAG=; SRC=remote
-if [ -z "$FILE" ]; then
-	# архив рядом со скриптом (ручная установка); при запуске «| sh» $0 не файл, и /tmp не просматривается
+MIN_VERSION=1.30.34
+TAG=
+if [ "$DOWNGRADE" = 1 ] && [ -z "$WANT$FILE" ]; then
+	die "для --allow-downgrade укажите --version или --file"
+fi
+if [ -n "$WANT" ]; then
+	valid_version "${WANT#v}" || die "неверный номер версии"
+	TAG="v${WANT#v}"
+fi
+if [ "$UI" = 0 ] && [ -z "$FILE$WANT" ] && [ "$CHECK" = 0 ]; then
 	case "$0" in */*) [ -f "$0" ] && d=$(dirname "$0") && for n in nightfall-root.tar.gz nightfall-root_tar.gz; do
 		[ -f "$d/$n" ] && { FILE="$d/$n"; break; }
 	done ;; esac
 fi
+
 if [ -n "$FILE" ]; then
-	SRC=local; ARCH=$FILE
-	say "Локальный архив: $FILE"
+	[ "$CHECK" = 0 ] || die "--check несовместим с --file"
+	# Verify a private snapshot, including archives discovered beside the script.
+	ARCH="$WORK/nightfall-root.tar.gz"
+	cp "$FILE" "$ARCH" && cp "$FILE.sig" "$ARCH.sig" && verify "$ARCH" ||
+		die "нет действительной подписи $FILE.sig"
 else
-	if [ -n "$WANT" ]; then
-		TAG="v${WANT#v}"
-	else
-		TAG=$(latest_tag)
-		[ -n "$TAG" ] || say "Не удалось узнать последнюю версию через GitHub, беру архив из «latest»; версию проверю по содержимому."
+	state downloading 5 "Проверяю версию"
+	if [ -z "$TAG" ] && [ -z "$NF_BASE" ] && fetch metadata "$API"; then
+		TAG="v$(cat "$selected/version")"
 	fi
-	[ -n "$TAG" ] && say "Последняя версия: ${TAG#v}"
 	if [ "$CHECK" = 1 ]; then
+		latest=${TAG#v}; available=0
+		if [ -n "$latest" ] && { [ -z "$OLD" ] || newer "$latest" "$OLD"; }; then available=1; fi
+		if [ "$UI" = 1 ]; then
+			printf '{"installed":"%s","latest":"%s","new":%s}\n' "$OLD" "$latest" "$available"
+			[ -n "$latest" ]; exit $?
+		fi
 		[ -n "$TAG" ] || die "не удалось узнать последнюю версию"
-		[ "$OLD" = "${TAG#v}" ] && say "Обновление не требуется." || say "Доступно обновление: ${OLD:-—} -> ${TAG#v}"
+		if [ "$available" = 1 ]; then say "Доступно обновление: ${OLD:-—} -> $latest"; else say "Обновление не требуется."; fi
 		exit 0
 	fi
 	if [ -n "$TAG" ] && [ "$OLD" = "${TAG#v}" ] && [ "$FORCE" = 0 ]; then
-		say "Уже установлена эта версия (${OLD}). Для переустановки добавьте --force."
+		state done 100 "Обновление не требуется."
+		say "Уже установлена эта версия ($OLD). Для переустановки добавьте --force."
 		exit 0
 	fi
 	if [ -n "$TAG" ]; then BASE="$DL/download/$TAG"; else BASE="$DL/latest/download"; fi
-	command -v curl >/dev/null 2>&1 || command -v uclient-fetch >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 \
-		|| die "нет curl или wget. Установите: apk add curl ca-bundle"
+	BASE=${NF_BASE:-$BASE}
+	state downloading 10 "Скачиваю и проверяю подписанный архив"
 	say "Скачиваю ${TAG:-последний релиз}…"
-	ARCH="$WORK/nightfall-root.tar.gz"
-	fetch "$BASE/nightfall-root.tar.gz" "$ARCH" \
-		|| die "не удалось скачать архив (${TAG:-latest}). Проверьте интернет и HTTPS (apk add curl ca-bundle) или положите архив рядом со скриптом."
-	fetch "$BASE/nightfall-root.tar.gz.sha256" "$WORK/new.sha256" || die "у релиза нет файла контрольной суммы, установка остановлена"
-	WANTSUM=$(sed -n '1s/[[:space:]].*//p' "$WORK/new.sha256" | tr 'A-F' 'a-f')
-	GOTSUM=$(sha256sum "$ARCH" | sed 's/[[:space:]].*//')
-	[ -n "$WANTSUM" ] && [ "$WANTSUM" = "$GOTSUM" ] || die "контрольная сумма не совпала, архив не установлен"
-	say "Контрольная сумма совпала."
-	if [ -f "$PUB" ]; then
-		if command -v usign >/dev/null 2>&1; then
-			fetch "$BASE/nightfall-root.tar.gz.sig" "$WORK/new.sig" || die "у релиза нет подписи, установка остановлена"
-			usign -V -m "$ARCH" -p "$PUB" -x "$WORK/new.sig" >/dev/null 2>&1 || die "подпись релиза не подходит, архив не установлен"
-			say "Подпись проверена."
-		else
-			die "в системе установлен ключ проверки релизов, но usign не найден. Установка остановлена; восстановите пакет usign."
-		fi
+	if ! fetch archive "$BASE"; then
+		reason=$(cat "$WORK/archive"/*/error 2>/dev/null | head -n1)
+		die "не удалось скачать и проверить релиз ${TAG:-latest}. $reason"
 	fi
+	ARCH="$selected/nightfall-root.tar.gz"
+	say "Контрольная сумма и подпись проверены."
 fi
+state verifying 55 "Проверяю содержимое архива"
 
 # --- проверка архива ---
 tar -tzf "$ARCH" > "$WORK/all.list" 2>/dev/null || die "архив повреждён"
@@ -270,15 +405,17 @@ validate_archive_types() {
 }
 validate_archive_types "$WORK/verbose.list" || die "в архиве обнаружены недопустимые ссылки или специальные файлы"
 NEW=$(archive_ver "$ARCH")
-[ -n "$NEW" ] || die "в архиве нет файла версии (слишком старый или повреждённый архив)"
-if [ -n "$TAG" ] && [ "$NEW" != "${TAG#v}" ]; then
-	die "в релизе $TAG лежит архив версии $NEW. Сообщите об этом в Issues, установка остановлена."
-fi
+issue=$(version_policy "$NEW") || die "$issue"
 say "Версия в архиве: $NEW"
-if [ "$SRC" = local ] && [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
-	say "Эта версия уже установлена ($NEW). Для переустановки добавьте --force."
+if [ -z "$FILE" ]; then
+	printf '%s\n' "$source_url" > "$WORK/mirror" && mv -f "$WORK/mirror" "$MIRCACHE"
+fi
+if [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
+	state done 100 "Обновление не требуется."
+	say "Уже установлена эта версия ($NEW). Для переустановки добавьте --force."
 	exit 0
 fi
+state installing 65 "Сохраняю копию текущих файлов"
 
 # --- runtime dependencies ---
 if [ -z "$ROOT" ]; then ensure_base64; fi
@@ -307,11 +444,8 @@ sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
 while IFS= read -r f; do
 	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
 done < "$WORK/files.list"
-HAVEBAK=0
 if [ -s "$WORK/exist.list" ]; then
-	if tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
-		HAVEBAK=1
-	else
+	if ! tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
 		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
 		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
@@ -320,30 +454,44 @@ fi
 
 [ -n "$ROOT" ] && mkdir -p "$ROOT"
 say "Устанавливаю версию $NEW…"
-if ! tar -xzf "$ARCH" -C "${ROOT:-/}"; then
-	say "Ошибка распаковки, возвращаю прежние файлы…"
-	while IFS= read -r f; do rm -rf "${ROOT:?}/$f"; done < "$WORK/added.list"
-	if [ "$HAVEBAK" = 1 ]; then
-		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
-			die "КРИТИЧЕСКАЯ ОШИБКА: обновление не установлено, но автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
-		fi
-		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+rollback() {
+	# Удаляем все файлы, которых не было до обновления. Ошибка удаления
+	# не должна скрываться: иначе новая версия может остаться частично.
+	ROLLBACK_ERROR=0
+	if [ -f "$WORK/added.list" ]; then
+		while IFS= read -r f; do
+			[ -n "$f" ] || continue
+			case "$f" in /*|../*|*/../*|*/..) ROLLBACK_ERROR=1; continue ;; esac
+			rm -f "$ROOT/$f" 2>/dev/null || ROLLBACK_ERROR=1
+			if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then ROLLBACK_ERROR=1; fi
+		done < "$WORK/added.list"
 	fi
-	die "не удалось распаковать архив (нет места в /overlay? проверьте: df -h)"
-fi
 
-# Проверяем результат до регистрации и перезапуска служб. Несовпадение версии — такой же сбой установки.
-NOW=$(installed)
-if [ "$NOW" != "$NEW" ]; then
-	say "После распаковки обнаружена версия ${NOW:-не определена}, ожидалась $NEW. Возвращаю прежние файлы…"
-	while IFS= read -r f; do rm -rf "${ROOT:-}/$f"; done < "$WORK/added.list"
-	if [ "$HAVEBAK" = 1 ]; then
-		if ! tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null; then
-			die "КРИТИЧЕСКАЯ ОШИБКА: версия не совпала, автоматический возврат прежних файлов не удался. Проверьте файлы вручную и свободное место (df -h)."
-		fi
+	# Если старые файлы существовали, резервная копия обязательна.
+	if [ -f "$WORK/backup.tar.gz" ]; then
+		tar -xzf "$WORK/backup.tar.gz" -C "${ROOT:-/}" 2>/dev/null || ROLLBACK_ERROR=1
+	elif [ -s "$WORK/exist.list" ]; then
+		ROLLBACK_ERROR=1
 	fi
-	[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
-	die "проверка версии после распаковки не пройдена; прежняя версия восстановлена"
+
+	# Проверяем результат восстановления, а не только код возврата tar.
+	if [ -f "$WORK/exist.list" ]; then
+		while IFS= read -r f; do
+			[ -n "$f" ] || continue
+			if [ ! -e "$ROOT/$f" ] && [ ! -L "$ROOT/$f" ]; then ROLLBACK_ERROR=1; fi
+		done < "$WORK/exist.list"
+	fi
+	[ "$ROLLBACK_ERROR" -eq 0 ]
+}
+
+{ # Parse the rest before extraction replaces the running nightfall-update.
+state installing 75 "Устанавливаю версию $NEW"
+if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
+	if rollback && [ "$(installed)" = "$OLD" ]; then
+		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		die "Ошибка установки, прежняя версия восстановлена." rolledback
+	fi
+	die "КРИТИЧЕСКАЯ ОШИБКА: откат не выполнен полностью. Требуется ручное восстановление." rollback_failed
 fi
 
 # --- права и регистрация ---
@@ -355,6 +503,7 @@ if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then
 		say "Предупреждение: не удалось автоматически подготовить системные компоненты Telegram. Сборка Nightfall установлена; бот не будет запущен до исправления причины (см. logread)."
 	fi
 fi
+chmod 644 "$ROOT"/etc/nightfall-prefs.json "$ROOT"/etc/nightfall-logo.json "$ROOT"/etc/nightfall-bg.json 2>/dev/null
 rm -f "$ROOT/www/luci-static/resources/view/nightfall/sysauth.js"
 if [ -z "$ROOT" ]; then
 	COLLECTOR_DEFAULTS_OK=1
@@ -374,7 +523,6 @@ if [ -z "$ROOT" ]; then
 		uci commit luci
 	fi
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
-	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
 	if [ "$COLLECTOR_DEFAULTS_OK" = 1 ]; then
 		if [ "$COLLECTOR_DEFAULTS_STARTED" = 0 ]; then
 			/etc/init.d/nightfall-collector restart 2>/dev/null || die "Не удалось запустить Collector"
@@ -389,8 +537,13 @@ NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
+state done 100 "Установлено: ${OLD:-—} -> $NOW"
+if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ]; then
+	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
+fi
 say "Готово. Установлена версия $NOW${OLD:+ (была $OLD)}."
 say "Выйдите из LuCI и войдите снова (права обновляются при входе), затем Ctrl+F5."
 say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
 exit 0
+}

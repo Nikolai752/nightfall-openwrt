@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout selected branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Подготовить официальный компилятор переводов LuCI
         run: |
@@ -75,15 +75,31 @@ jobs:
             exit 1
           fi
           tar -xOf dist/nightfall-root.tar.gz ./www/luci-static/nightfall/version.json
-          cp install-update.sh dist/
+      - name: Sign fixture with a disposable test-only key
+        run: |
+          set -eu
+          usign_dir=$(sh tools/prepare-usign.sh)
+          export PATH="$usign_dir:$PATH"
+          T=$(mktemp -d)
+          trap 'rm -rf "$T"' EXIT
+          . ./tools/test-signing.sh
+          fixture_installer install-update.sh dist/install-update.sh
+          sign dist/nightfall-root.tar.gz
+          usign -V -p "$T/test.pub" -m dist/nightfall-root.tar.gz -x dist/nightfall-root.tar.gz.sig
+          # Only the offline test installer uses the disposable public key.
+          # The update client inside the archive still pins the release key.
+          mkdir "$T/root"
+          NF_ROOT="$T/root" sh dist/install-update.sh --file dist/nightfall-root.tar.gz
+          cmp install-update.sh "$T/root/usr/libexec/nightfall-update"
 
       - name: Upload installable archive
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: nightfall-test-${{ steps.build.outputs.version }}
           path: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
+            dist/nightfall-root.tar.gz.sig
             dist/install-update.sh
           if-no-files-found: error
           retention-days: 7

@@ -47,9 +47,10 @@ If the installed version is still incorrect, attach the installer's output to an
 
 ### How can I update when the router cannot reach GitHub?
 
-Download `nightfall-root.tar.gz`, its `.sha256` and `.sig` from the same [release](https://github.com/Nikolai752/nightfall-openwrt/releases). Get `install-update.sh` from the source tree at that tag. Copy all four files to `/tmp` using WinSCP or SCP.
+Copy all five assets from the same [stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) to `/tmp`, including the installer and its signature. For mirror installation use the command in a trusted copy of the [README](README.en.md).
 ```sh
 cd /tmp &&
+usign -V -m install-update.sh -p /etc/nightfall-release.pub -x install-update.sh.sig &&
 sha256sum -c nightfall-root.tar.gz.sha256 &&
 usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz

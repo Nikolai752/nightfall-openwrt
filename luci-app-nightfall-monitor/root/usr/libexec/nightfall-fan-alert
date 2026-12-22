@@ -4,7 +4,23 @@
 CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 DIR=${NF_DIR:-/tmp/nightfall}
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
-[ -r "$CONF" ] && . "$CONF"
+# Parse assignments as data. Ignore unknown names, comments and shell syntax.
+if [ -r "$CONF" ]; then
+	while IFS= read -r line || [ -n "$line" ]; do
+		case "$line" in *=*) ;; *) continue ;; esac
+		value=${line#*=}; value=${value#\"}; value=${value%%[[:space:]#\"]*}
+		case "${line%%=*}" in
+		TG) TG=$value ;;
+		TG_ALERTS) TG_ALERTS=$value ;;
+		FAN_ALERTS) FAN_ALERTS=$value ;;
+		FAN_ALERT_PWM) FAN_ALERT_PWM=$value ;;
+		FAN_ALERT_HOLD) FAN_ALERT_HOLD=$value ;;
+		FAN_ALERT_RISE) FAN_ALERT_RISE=$value ;;
+		FAN_ALERT_COOLDOWN) FAN_ALERT_COOLDOWN=$value ;;
+		esac
+	done < "$CONF"
+	unset line value
+fi
 
 # A disabled alert or a missing/invalid sensor must end the current
 # observation window. Preserve the last-send timestamp for cooldown.

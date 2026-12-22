@@ -5,7 +5,7 @@
 ## 1. 准备变更
 1. 在独立功能分支或发布分支开发，不要将未完成的改动直接推送到 `main`。
 2. 创建目标为 `main` 的 PR。PR 会运行 `check.yml` 中的完整检查，并通过 `test-build.yml` 构建测试归档。
-3. 测试 ZIP 包含 TAR.GZ、SHA-256 校验文件和 `install-update.sh`，没有签名。日常安装请使用已签名的发行版。
+3. 测试 ZIP 中的归档使用一次性密钥签名，请用同一 ZIP 内的安装程序验证。日常安装请使用稳定版。
 4. 检查测试归档并在路由器上测试。CI 失败或网络改动尚未验证时不要合并。
 
 ## 2. 版本和文档
@@ -32,13 +32,13 @@ Release 工作流会：
 4. 提取同一版本的三种语言说明，构建静态链接的 AArch64 DNS Observer 并检查架构。
 5. 运行 `build-release.sh`，生成 TAR.GZ、SHA-256，并将归档版本设为标签版本。
 6. 验证 `version.json`、已编译的 LuCI 中文语言目录，以及归档版本与标签一致。
-7. 使用 GitHub Actions secret `NIGHTFALL_SIGN_KEY` 通过 OpenWrt `usign` 签名，再用 `luci-theme-nightfall/root/etc/nightfall-release.pub` 中的公钥验证。
-8. 发布三个文件：`nightfall-root.tar.gz`、`nightfall-root.tar.gz.sha256` 和 `nightfall-root.tar.gz.sig`。
+7. 使用 GitHub Actions secret `NIGHTFALL_SIGN_KEY` 通过 OpenWrt `usign` 为归档、`install-update.sh` 和 `latest.json` 签名，再用 `luci-theme-nightfall/root/etc/nightfall-release.pub` 中的公钥验证。
+8. 发布五个文件 — `nightfall-root.tar.gz`, `nightfall-root.tar.gz.sha256`, `nightfall-root.tar.gz.sig`, `install-update.sh`, `install-update.sh.sig`.
 
 缺少签名 secret 或签名验证失败时会停止发布。**不要提交或分享私钥；路由器只安装公钥。**
 
 ## 5. 稳定版和预发布版
-- 不带连字符的标签（如 `v1.30.7`）会发布为稳定版，并更新 `main` 中的 `latest.json`。
+- 不带连字符的标签（如 `v1.30.7`）会发布为稳定版，并更新 `main` 中的 `latest.json` + `latest.json.sig`。
 - 带连字符的标签（如 `v1.30.7-rc.1`）会发布为 Pre-release，**不会**更新 `latest.json`。
 - `version.json`、标签和 TAR.GZ 内的版本必须一致。
 
@@ -46,12 +46,12 @@ Release 工作流会：
 
 请核对 TAR.GZ 的 `/usr/share/nightfall/licenses/` 下的 LICENSE、NOTICE 和 musl-COPYRIGHT 与标签中的 [LICENSE](../LICENSE)、[NOTICE](../NOTICE) 及 [musl-COPYRIGHT](../LICENSES/musl-COPYRIGHT) 一致。
 
-检查三个附件、`sha256sum -c`、使用公钥执行 `usign -V`、安装程序报告的版本，以及只有稳定版更新了 `latest.json`。随后使用正式安装程序在路由器上验证更新。离线更新前先验证 SHA-256 和 SIG；不要直接将归档解压到 `/`。
+检查五个附件、`sha256sum -c`、使用公钥执行 `usign -V`、安装程序报告的版本，以及只有稳定版更新了 `latest.json`。随后使用正式安装程序在路由器上验证更新。离线更新前先验证 SHA-256 和 SIG；不要直接将归档解压到 `/`。
 
 ## 7. 测试归档与正式 Release
 | 产物 | 内容 | 签名 | 用途 |
 | --- | --- | --- | --- |
-| PR / Actions 测试构建 | TAR.GZ + SHA-256 + install-update.sh | 无 | CI 和初步检查 |
-| 正式 GitHub Release | TAR.GZ + SHA-256 + SIG | 有 | 安装和自动更新 |
+| PR / Actions 测试构建 | TAR.GZ + SHA-256 + SIG + install-update.sh | 一次性测试密钥 | CI 和初步检查 |
+| 正式 GitHub Release | TAR.GZ + SHA-256 + SIG + install-update.sh + SIG | 有 | 安装和自动更新 |
 
-测试 ZIP 不包含 `.sig`。`--file` 安装本地归档时不会自动验证签名。正式版离线更新前请先[按说明使用可信公钥验证签名并核对 SHA-256](../README.zh-CN.md)。测试时确认 PR 提交和产物来自同一次 Actions 运行。安装前请备份。
+请核对测试 ZIP 的来源及 PR 提交。一次性公钥仅用于配套测试安装程序。安装后，更新仍需正式发布密钥签名。更改 `install.sh` 时请同步更新三种语言 README 中的 SHA-256。测试前请先备份。

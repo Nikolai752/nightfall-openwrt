@@ -242,7 +242,12 @@ SSH access to the router is required.
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
-The installer selects the latest stable release, downloads its archive, verifies SHA-256 and, when `/etc/nightfall-release.pub` is installed, verifies the `usign` signature. It validates the archive version, backs up files being replaced, and restores previous files if extraction fails.
+`usign` is required from the first installation. The installer uses its embedded key to verify the archive signature, checks the version and the SHA-256 of network downloads, and restores previous files if extraction fails.
+
+**One command via mirrors, including China.** Copy this command from a trusted README. It pins the SHA-256 of `install.sh`, which verifies the signature of `install-update.sh` before running it. Requires a stable release from v1.30.34 onward.
+```sh
+( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in gh-proxy.com ghproxy.net; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 8f3ca1bca6f26c36d49f6986e46f0ef6bb16976b781d81d9e3c291901f8f19c6 ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
+```
 
 If `wget` cannot handle HTTPS:
 ```sh
@@ -260,21 +265,23 @@ Options go after `sh -s --`, for example `... | sh -s -- --activate`.
 | `--list` | list recently published versions |
 | `--version vX.Y.Z` | install a specific published tag |
 | `--file PATH` | install a local archive |
+| `--allow-downgrade` | allow rollback with `--version` or `--file`. `--force` alone cannot downgrade |
 
-**Offline update of an existing installation.** Download `nightfall-root.tar.gz`, its `.sha256` and `.sig` from the same [release](https://github.com/Nikolai752/nightfall-openwrt/releases). Get `install-update.sh` from the source tree at that tag. Copy all four files to `/tmp` using WinSCP or SCP.
+**Offline update.** Copy all five assets from the same [stable release](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) to the router.
 ```sh
-scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
+scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig root@192.168.1.1:/tmp/
 ```
 Verify **before installing**:
 ```sh
 cd /tmp &&
+usign -V -m install-update.sh -p /etc/nightfall-release.pub -x install-update.sh.sig &&
 sha256sum -c nightfall-root.tar.gz.sha256 &&
 usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 ```
-Both checks must succeed. If `usign` is missing, the signature fails, or the public key is unavailable, stop. The `--file` option accepts a local archive, so checksum and signature verification are performed explicitly before invoking the installer.
+Stop on any error. Both `--file` and automatic archive discovery require the adjacent `.sig` file.
 
-GitHub Actions test artifacts are unsigned and are not official releases; do not install them on routers enforcing signature verification. After installation, log out of LuCI and log in again, then press `Ctrl+F5`. Without `--activate`, select Nightfall under **System → System → Language and Style**.
+PR builds use a disposable key. Only use their matching installer from the same trusted Actions run. After installation, log out of LuCI and log in again, then press `Ctrl+F5`. Without `--activate`, select Nightfall under **System → System → Language and Style**.
 
 See the [release process](docs/release-process.en.md).
 
@@ -284,9 +291,9 @@ Use the same command as for installation. Your settings are kept. If the version
 
 ### Updating from the interface
 
-When a new version is released, the theme shows a "New version available" dialog. Press "Update": the router downloads the release, verifies its sha256 checksum and installs it; if installation fails, the updater attempts to restore the previous files from backup. Since v1.0.11 releases are also signed with a usign key: the router checks the signature against `/etc/nightfall-release.pub` and refuses an archive with a bad signature. The first update to a signed version (v1.0.11) goes by sha256 and brings the public key; after that the signature is always required. See [CHANGELOG.md](CHANGELOG.md) for the history. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
+LuCI and Telegram verify the archive with the same embedded key and attempt rollback if extraction fails. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
 
-If direct GitHub access fails, the installer and LuCI updater automatically try public fallback mirrors. A working mirror is cached in `/tmp` for subsequent downloads. If the GitHub Releases API is unavailable, version checks fall back to the repository's `latest.json`. Mirror downloads do not weaken release security: SHA-256 and `usign` signature checks still run, and an archive with an invalid checksum or signature is rejected.
+By default, the installer downloads the archive from GitHub and `gh-proxy.com` in parallel. If neither source provides a valid archive, it tries `ghproxy.net`. After verification, the installer caches the working mirror in `/tmp` and prefers it on the next download. Set `NF_MIRRORS` to override the list. Version checks use the direct GitHub API and signed `latest.json`. Mirrors may delay discovery of a new release.
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 

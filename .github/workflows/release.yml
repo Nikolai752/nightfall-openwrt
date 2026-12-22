@@ -17,7 +17,7 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
@@ -96,30 +96,35 @@ jobs:
             echo "::error::Версия в архиве ($ARCHIVE_VERSION) не совпадает с тегом ($EXPECTED_VERSION)."
             exit 1
           }
-      # Подпись usign тем же инструментом, которым проверяет архив роутер.
-      - name: Подписать архив
+      - name: Собрать закреплённую версию usign
+        run: sh tools/prepare-usign.sh >> "$GITHUB_PATH"
+      - name: Подписать архив, установщик и версию
         env:
           SIGN_KEY: ${{ secrets.NIGHTFALL_SIGN_KEY }}
         run: |
           set -eu
-          [ -n "$SIGN_KEY" ] || { echo "::error::Нет секрета NIGHTFALL_SIGN_KEY, релиз без подписи не выпускаю"; exit 1; }
-          sudo apt-get install -y cmake >/dev/null
-          git clone --depth 1 https://github.com/openwrt/usign.git /tmp/usign
-          cmake -S /tmp/usign -B /tmp/usign/b >/dev/null
-          make -C /tmp/usign/b >/dev/null
+          [ -n "$SIGN_KEY" ] || { echo "::error::Нет секрета NIGHTFALL_SIGN_KEY"; exit 1; }
+          cp install-update.sh dist/
+          printf '{ "version": "%s" }\n' "${GITHUB_REF_NAME#v}" > dist/latest.json
           umask 077
-          printf '%s\n' "$SIGN_KEY" > /tmp/nf.key
-          /tmp/usign/b/usign -S -m dist/nightfall-root.tar.gz -s /tmp/nf.key -x dist/nightfall-root.tar.gz.sig
-          rm -f /tmp/nf.key
-          /tmp/usign/b/usign -V -m dist/nightfall-root.tar.gz -p luci-theme-nightfall/root/etc/nightfall-release.pub -x dist/nightfall-root.tar.gz.sig
+          key=$(mktemp "$RUNNER_TEMP/nightfall-key.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGN_KEY" > "$key"
+          unset SIGN_KEY
+          for file in dist/nightfall-root.tar.gz dist/install-update.sh dist/latest.json; do
+            usign -S -m "$file" -s "$key" -x "$file.sig"
+            usign -V -m "$file" -p luci-theme-nightfall/root/etc/nightfall-release.pub -x "$file.sig"
+          done
       - name: Опубликовать GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             dist/nightfall-root.tar.gz
             dist/nightfall-root.tar.gz.sha256
             dist/nightfall-root.tar.gz.sig
+            dist/install-update.sh
+            dist/install-update.sh.sig
           body_path: release-notes.md
           generate_release_notes: false
       - name: Обновить latest.json для стабильного релиза
@@ -130,8 +135,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git checkout -B main origin/main
-          printf '{ "version": "%s" }\n' "${GITHUB_REF_NAME#v}" > latest.json
-          git add latest.json
+          cp dist/latest.json dist/latest.json.sig .
+          git add latest.json latest.json.sig
           git diff --cached --quiet || {
             git commit -m "latest.json: ${GITHUB_REF_NAME}"
             git push origin main

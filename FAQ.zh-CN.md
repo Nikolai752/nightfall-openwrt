@@ -47,9 +47,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 ### 路由器无法访问 GitHub 时如何更新？
 
-从同一个[发行版](https://github.com/Nikolai752/nightfall-openwrt/releases)下载 `nightfall-root.tar.gz`、`.sha256` 和 `.sig`，并从相同标签的源代码中获取 `install-update.sh`。使用 WinSCP 或 SCP 将这四个文件传到 `/tmp`。
+将同一[稳定版](https://github.com/Nikolai752/nightfall-openwrt/releases/latest)的五个附件（包括安装程序及其签名）复制到 `/tmp`。也可使用可信 [README](README.zh-CN.md) 中的镜像一键安装命令。
 ```sh
 cd /tmp &&
+usign -V -m install-update.sh -p /etc/nightfall-release.pub -x install-update.sh.sig &&
 sha256sum -c nightfall-root.tar.gz.sha256 &&
 usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz

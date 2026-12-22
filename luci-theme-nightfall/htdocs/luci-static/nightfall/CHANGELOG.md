@@ -1,3 +1,25 @@
+## v1.30.34 · Проверка установки через зеркала
+
+- По результатам проверки **@ntbowen** на роутере в Китае первым зеркалом стало `gh-proxy.com`, запасным — `ghproxy.net`.
+- Установка одной командой через зеркала проверяет загрузчик по SHA-256, а установщик и архив по подписи usign. Обновления из LuCI и Telegram используют тот же установщик, запрещают понижение версии и регистрируют китайский перевод.
+- Монитор читает настройки как данные. Бот ждёт связи с Telegram и пропускает очередь старых команд перед началом работы.
+
+### English
+
+## v1.30.34 · Verified installation through mirrors
+
+- Thanks to **@ntbowen** for testing on a router in mainland China. The installer now tries `gh-proxy.com` first and uses `ghproxy.net` as a fallback.
+- The one-line mirror command checks the bootstrap hash and verifies signatures on the installer and archive. LuCI and Telegram use the same installer, prevent downgrades and register the Chinese translation.
+- The monitor reads settings as data. The bot waits for Telegram and skips queued commands before polling.
+
+### 中文
+
+## v1.30.34 · 镜像安装验证
+
+- 感谢 **@ntbowen** 在中国大陆的路由器上进行实测。安装程序现优先使用 `gh-proxy.com`，并将 `ghproxy.net` 作为备用镜像。
+- 镜像一键安装先校验引导脚本的 SHA-256，再验证安装程序和归档的 usign 签名。LuCI 与 Telegram 共用安装程序，禁止自动降级并注册简体中文翻译。
+- 监控程序仅将设置作为数据读取。机器人会等待 Telegram 连接成功，跳过积压的旧命令后再开始轮询。
+
 ## v1.30.33 · Настройки монитора ресурсов и китайский перевод
 
 - **Монитор ресурсов → Настройки.** На телефоне при открытии виден режим мониторинга, остальные разделы раскрываются по нажатию. На широком экране все семь разделов расположены в две колонки. Создать резервную копию можно в разделе «Хранение истории и резервные копии», перезагрузить роутер — в меню «Действия».
