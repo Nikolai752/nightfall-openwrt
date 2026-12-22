@@ -1,6 +1,6 @@
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
 # traffic.daily: строки «ГГГГММДД принято_байт отправлено_байт», не более 400 дней.
-td_date=""; td_rx=0; td_tx=0; td_flush=0
+td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0
 traffic_day() {
 	[ "$rx" -ge 0 ] 2>/dev/null && [ "$dtm" -gt 0 ] || return 0
 	d=$(date +%Y%m%d)
@@ -8,13 +8,15 @@ traffic_day() {
 	if [ "$d" != "$td_date" ]; then
 		td_date=$d; td_rx=0; td_tx=0
 		set -- $(awk -v d="$d" '$1 == d { print $2, $3 }' "$DIR/traffic.daily" 2>/dev/null)
-		[ -n "$1" ] && { td_rx=$1; td_tx=$2; }
+		[ -n "${1:-}" ] && { td_rx=$1; td_tx=$2; }
+		td_file_rx=$td_rx; td_file_tx=$td_tx
 	fi
 	td_rx=$((td_rx + rx * dtm)); td_tx=$((td_tx + tx * dtm))
 	if [ $((now - td_flush)) -ge 60 ]; then
-		td_flush=$now
 		{ [ -r "$DIR/traffic.daily" ] && awk -v d="$d" '$1 != d' "$DIR/traffic.daily" | tail -n 399
-		  echo "$d $td_rx $td_tx"; } > "$DIR/traffic.daily.tmp" 2>/dev/null && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily"
+		  echo "$d $td_rx $td_tx"; } > "$DIR/traffic.daily.tmp" 2>/dev/null && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily" && {
+			td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now
+		}
 	fi
 }
 

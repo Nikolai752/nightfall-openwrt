@@ -74,6 +74,9 @@ while :; do
 
 	# скорость WAN
 	rx=-1; tx=-1; dtm=0
+	# Different interfaces do not share an absolute byte counter.
+	if [ "$wdev" != "${prev_wdev:-}" ]; then prx=""; ptx=""; fi
+	prev_wdev=$wdev
 	if [ -n "$wdev" ]; then
 		set -- $(awk -v d="$wdev" '{ gsub(/:/, " ") } $1 == d { print $2, $10 }' "$PROC/net/dev")
 		crx=$1; ctx=$2
@@ -99,7 +102,9 @@ while :; do
 		netms=$(ping_ms "$PING_TARGET")
 		[ "$netms" = -1 ] && [ -n "$PING_TARGET2" ] && netms=$(ping_ms "$PING_TARGET2")
 	fi
-	loss=0; [ "$netms" = -1 ] && loss=100
+	if [ -z "$PING_TARGET" ]; then loss=-1
+	elif [ "$netms" = -1 ]; then loss=100
+	else loss=0; fi
 
 	# журнал обрывов: старт — первый неудачный замер, запись — когда связь вернулась (от 2 неудач подряд)
 	if [ -n "$PING_TARGET" ] && [ "$tick" -gt 1 ] && [ "$now" -gt 1700000000 ]; then

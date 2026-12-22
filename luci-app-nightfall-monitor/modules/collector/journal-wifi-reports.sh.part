@@ -20,7 +20,7 @@ do_wifi() {
 	done
 	cat "$DIR/wifi.cur.new" >> "$DIR/wifi.fine"
 	if [ -f "$DIR/wifi.cur" ]; then
-		awk -v ts="$now" 'NR == FNR { old[$2] = $4; next } { new_[$2] = $4; if (!($2 in old)) print ts, $2, "join", $4 }
+		awk -v ts="$now" 'FILENAME == ARGV[1] { old[$2] = $4; next } { new_[$2] = $4; if (!($2 in old)) print ts, $2, "join", $4 }
 			END { for (m in old) if (!(m in new_)) print ts, m, "leave", old[m] }' "$DIR/wifi.cur" "$DIR/wifi.cur.new" >> "$DIR/wifi.ev"
 	fi
 	mv "$DIR/wifi.cur.new" "$DIR/wifi.cur"

@@ -22,7 +22,7 @@ echo '20261116|192.168.1.2|video|Direct|700|800' > "$T/usb/nightfall/apps.hist"
 # Extract the production persistence functions; tests exercise the real collector logic.
 awk '
   /^PFILES=/ { print; next }
-  /^(compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
+  /^(traffic_day|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
   inside { print }
   inside && /^}/ { inside=0 }
 ' "$COLLECTOR" > "$T/functions.sh"
@@ -71,6 +71,7 @@ if persist; then fail "refuse persistence when USB is absent"; else pass "refuse
 grep -q 'old persistent history' "$PERSIST_DIR/hist.coarse" && pass "USB history is not overwritten while unmounted" || fail "USB history is not overwritten while unmounted"
 [ "$persist_ok" = 0 ] && pass "storage status becomes unavailable" || fail "storage status becomes unavailable"
 
+td_date=20261117; td_rx=312; td_tx=406; td_file_rx=300; td_file_tx=400; td_flush=0
 # USB returns: merge history and counters exactly once.
 printf '/dev/root / ext4 rw 0 0\n/dev/sda1 %s exfat rw 0 0\n' "$T/usb" > "$NF_MOUNTS"
 expect_external "$PERSIST_DIR" "USB mount is recognized through nested data directory"
@@ -84,6 +85,13 @@ grep -q '^20261116 192\.168\.1\.2 550 660 aa:bb:cc:dd:ee:ff$' "$PERSIST_DIR/dev.
 grep -q '^20261116|192\.168\.1\.2|video|Direct|770|880$' "$PERSIST_DIR/apps.hist" && pass "historical application counters are merged" || fail "historical application counters are merged"
 [ "$persist_ok" = 1 ] && pass "storage status returns to available" || fail "storage status returns to available"
 
+[ "$td_rx $td_tx" = "10312 20406" ] || fail "unflushed increments lost on late USB mount"
+# Simulate the following real WAN sample and flush, then undo the fixture clock.
+date() { if [ "$1" = +%Y%m%d ]; then echo 20261117; else command date "$@"; fi; }
+now=500; dtm=2; rx=3; tx=4; traffic_day
+unset -f date
+grep -qx "20261117 10318 20414" "$DIR/traffic.daily" && pass "next flush keeps restored USB and unflushed WAN bytes" || fail "next flush overwrites recovered WAN history"
+td_date=
 # Disconnect, collect in RAM, reconnect and verify no double-counting.
 printf '/dev/root / ext4 rw 0 0\n' > "$NF_MOUNTS"
 echo 'changed while USB absent' >> "$DIR/hist.coarse"

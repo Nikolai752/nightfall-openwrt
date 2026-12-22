@@ -287,6 +287,14 @@ restore() {
 	if [ "$rc" = 0 ]; then
 		printf "%s\n" "$PERSIST_DIR" > "$DIR/restored.tmp" && mv "$DIR/restored.tmp" "$DIR/restored" || return 1
 		persist_need_restore=0
+		# RAM totals may already include samples not flushed before the USB returned.
+		if [ -n "${td_date:-}" ] && [ -r "$DIR/traffic.daily" ]; then
+			set -- $(awk -v d="$td_date" '$1==d && $2~/^[0-9]+$/ && $3~/^[0-9]+$/ { print $2, $3; exit }' "$DIR/traffic.daily")
+			if [ "$#" = 2 ]; then
+				td_rx=$(($1 + td_rx - td_file_rx)); td_tx=$(($2 + td_tx - td_file_tx))
+				td_file_rx=$1; td_file_tx=$2
+			fi
+		fi
 	fi
 	return "$rc"
 }
