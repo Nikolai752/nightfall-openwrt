@@ -100,7 +100,25 @@ done
 
 mkdir -p "$TMP" || die "недоступна временная папка"
 WORK=$(mktemp -d "$TMP/nightfall-install.XXXXXX") || die "не удалось создать рабочую папку"
-trap 'rm -rf "$WORK"; if [ "$LOCKED" = 1 ]; then rmdir "$LOCK"; fi' EXIT
+direct_pid= mirror_pid=
+cancel_unfinished() {
+	[ -n "$1" ] && [ ! -f "$2/ok" ] && [ ! -f "$2/failed" ] || return 0
+	kill "$1" 2>/dev/null
+}
+finish_attempts() {
+	# Only signal our own workers. Reap both before removing their files.
+	cancel_unfinished "$direct_pid" "$direct_dir"
+	cancel_unfinished "$mirror_pid" "$d/mirror"
+	if [ -n "$direct_pid" ]; then wait "$direct_pid" 2>/dev/null; direct_pid=; fi
+	if [ -n "$mirror_pid" ]; then wait "$mirror_pid" 2>/dev/null; mirror_pid=; fi
+}
+cleanup() {
+	trap '' HUP INT TERM
+	finish_attempts
+	rm -rf "$WORK"
+	if [ "$LOCKED" = 1 ]; then rmdir "$LOCK"; fi
+}
+trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 if [ "$LIST" = 0 ] && [ "$CHECK" = 0 ]; then
 	mkdir "$LOCK" 2>/dev/null || { echo "Установка уже выполняется" >&2; exit 1; }
@@ -130,14 +148,30 @@ ensure_base64() {
 MIRRORS=${NF_MIRRORS-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
 MIRCACHE="$TMP/nightfall-update.mirror"
 TMO=${NF_DL_TIMEOUT:-20}
+stop_transfer() {
+	trap '' HUP INT TERM
+	# Only the disposable download into this worker's private directory.
+	kill -KILL "$transfer" 2>/dev/null
+	wait "$transfer" 2>/dev/null
+	exit 1
+}
 fetch_direct() {
+	[ "$cancelled" = 0 ] || return 1
 	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL --connect-timeout "$TMO" --max-time 300 --speed-limit 2048 --speed-time "$TMO" -o "$2" "$1"
+		set -- curl -fsSL --connect-timeout "$TMO" --max-time 300 --speed-limit 2048 --speed-time "$TMO" -o "$2" "$1"
 	elif command -v uclient-fetch >/dev/null 2>&1; then
-		uclient-fetch -q -T "$TMO" -O "$2" "$1"
+		set -- uclient-fetch -q -T "$TMO" -O "$2" "$1"
 	else
-		wget -q -T "$TMO" -O "$2" "$1"
+		set -- wget -q -T "$TMO" -O "$2" "$1"
 	fi
+	# A foreground command defers shell traps. Wait explicitly instead, and
+	# cover cancellation between starting the client and capturing its PID.
+	"$@" & transfer=$!
+	trap 'stop_transfer' HUP INT TERM
+	[ "$cancelled" = 0 ] || stop_transfer
+	wait "$transfer"; rc=$?
+	trap 'cancelled=1' HUP INT TERM
+	return "$rc"
 }
 
 verify() { usign -V -m "$1" -p "$PUB" -x "$1.sig" >/dev/null 2>&1; }
@@ -169,40 +203,52 @@ version_policy() {
 
 # Each candidate is verified independently. Never mix a checksum, signature
 # or archive from different attempts. Never read unverified tar data.
-candidate() (
+candidate() {
 	prefix=$1; dir=$2
 	case "$kind" in
 	list) fetch_direct "$prefix$APILIST" "$dir/list.json" ;;
 	metadata)
 		if [ -z "$prefix" ] && fetch_direct "$API" "$dir/api"; then
 			v=$(sed -n 's/.*"tag_name"[^"]*"v\([0-9.]*\)".*/\1/p' "$dir/api" | head -n1)
-			if valid_version "$v"; then echo "$v" > "$dir/version"; exit $?; fi
+			if valid_version "$v"; then echo "$v" > "$dir/version"; return $?; fi
 		fi
 		fetch_direct "$prefix$RAW/latest.json" "$dir/latest.json" &&
 		fetch_direct "$prefix$RAW/latest.json.sig" "$dir/latest.json.sig" &&
-		verify "$dir/latest.json" || exit 1
+		verify "$dir/latest.json" || return 1
 		v=$(json_ver < "$dir/latest.json")
 		valid_version "$v" && echo "$v" > "$dir/version" ;;
 	archive)
 		a="$dir/nightfall-root.tar.gz"
 		url="$prefix$BASE/nightfall-root.tar.gz"
-		fetch_direct "$url" "$a" && fetch_direct "$url.sha256" "$a.sha256" || exit 1
+		fetch_direct "$url" "$a" && fetch_direct "$url.sha256" "$a.sha256" || return 1
 		want=$(sed -n '1s/[[:space:]].*//p' "$a.sha256" | tr 'A-F' 'a-f')
 		got=$(sha256sum "$a" | sed 's/[[:space:]].*//')
 		if [ -z "$want" ] || [ "$want" != "$got" ]; then
-			echo "контрольная сумма не совпала"; exit 1
+			echo "контрольная сумма не совпала"; return 1
 		fi
 		fetch_direct "$url.sig" "$a.sig" && verify "$a" ||
-			{ echo "подпись релиза отсутствует или неверна"; exit 1; }
+			{ echo "подпись релиза отсутствует или неверна"; return 1; }
 		version_policy "$(archive_ver "$a")" ;;
 	esac
-)
+}
 
+# Each attempt is already a background shell. Keep candidate in that same
+# shell so the process receiving TERM owns the downloader it must reap.
 attempt() {
+	cancelled=0
+	trap 'cancelled=1' HUP INT TERM
 	if candidate "$1" "$2" > "$2/error" 2>/dev/null; then
 		: > "$2/ok"
+	else
+		: > "$2/failed"
 	fi
-	: > "$2/done"
+}
+
+single_attempt() {
+	direct_dir=$2
+	attempt "$1" "$2" </dev/null >/dev/null 2>&1 & direct_pid=$!
+	wait "$direct_pid"; direct_pid=
+	[ -f "$2/ok" ]
 }
 
 # Race GitHub with the last verified mirror, then try the rest in order.
@@ -219,28 +265,28 @@ fetch() {
 	mkdir -p "$d/direct" "$d/mirror" || return 1
 	if [ -z "$first" ]; then
 		selected="$d/direct"; source_url=
-		attempt "" "$selected"
-		[ -f "$selected/ok" ]; return
+		single_attempt "" "$selected"; return
 	fi
-	attempt "" "$d/direct" </dev/null >/dev/null 2>&1 & direct_pid=$!
+	direct_dir="$d/direct"
+	attempt "" "$direct_dir" </dev/null >/dev/null 2>&1 & direct_pid=$!
 	attempt "$first" "$d/mirror" </dev/null >/dev/null 2>&1 & mirror_pid=$!
 	while :; do
 		if [ -f "$d/direct/ok" ]; then
 			selected="$d/direct"; source_url=
-			kill "$mirror_pid" 2>/dev/null; return 0
+			finish_attempts; return 0
 		fi
 		if [ -f "$d/mirror/ok" ]; then
 			selected="$d/mirror"; source_url=$first
-			kill "$direct_pid" 2>/dev/null; return 0
+			finish_attempts; return 0
 		fi
-		[ -f "$d/direct/done" ] && [ -f "$d/mirror/done" ] && break
+		[ -f "$d/direct/failed" ] && [ -f "$d/mirror/failed" ] && break
 		sleep 1
 	done
+	finish_attempts
 	for m in $MIRRORS; do
 		[ "$m" != "$first" ] || continue
 		selected=$(mktemp -d "$d/other.XXXXXX") || return 1
-		attempt "$m" "$selected"
-		if [ -f "$selected/ok" ]; then source_url=$m; return 0; fi
+		if single_attempt "$m" "$selected"; then source_url=$m; return 0; fi
 	done
 	return 1
 }
