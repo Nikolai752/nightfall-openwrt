@@ -15,10 +15,10 @@ export NF_TEST_ROOT=$T NF_TEST_LAN=br-lan NF_NOW=1200 NF_DOW=1
 A=96:6a:8d:4d:2f:6e
 B2=02:00:00:00:00:22
 D=02:00:00:00:00:33
-RELAY=d2:0d:ab:73:aa:8e
-IP1=192.168.1.155
-IP2=192.168.1.156
-IP3=192.168.1.157
+RELAY=02:31:70:22:00:1b
+IP1=192.168.7.155
+IP2=192.168.7.156
+IP3=192.168.7.157
 batch=$T/rules
 
 cat > "$NF_NFT" <<'EOF'
@@ -47,14 +47,14 @@ case "$*" in
 	'-4 route show table all proto kernel scope link')
 		cat "$NF_TEST_ROOT/routes"
 		;;
-	'-4 route get 192.168.1.1')
-		echo 'local 192.168.1.1 dev lo src 192.168.1.1'
+	'-4 route get 192.168.7.1')
+		echo 'local 192.168.7.1 dev lo src 192.168.7.1'
 		;;
 	'-4 route get '*)
 		case "$4" in
-			192.168.1.*)
-				[ ! -e "$NF_TEST_ROOT/via" ] || { echo "$4 via 192.168.1.1 dev br-lan"; exit; }
-				echo "$4 dev br-lan src 192.168.1.1"
+			192.168.7.*)
+				[ ! -e "$NF_TEST_ROOT/via" ] || { echo "$4 via 192.168.7.1 dev br-lan"; exit; }
+				echo "$4 dev br-lan src 192.168.7.1"
 				;;
 			*) echo "$4 via 10.1.0.1 dev wan" ;;
 		esac
@@ -76,7 +76,7 @@ chmod +x "$T/bin/"*
 export PATH="$T/bin:$PATH"
 
 cat > "$T/routes" <<'EOF'
-192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.1
+192.168.7.0/24 dev br-lan proto kernel scope link src 192.168.7.1
 192.168.2.0/24 dev br-vlan2 proto kernel scope link src 192.168.2.1
 10.1.0.0/24 dev wan proto kernel scope link src 10.1.0.2
 EOF
@@ -88,9 +88,9 @@ neigh() {
 	printf '%s dev %s lladdr %s %s\n' "$1" "$3" "$2" "$4"
 }
 initial() {
-	{ dhcp "$IP1" "$A" 32; dhcp "$IP2" "$B2" 300; dhcp 192.168.1.20 "$D" 300; } > "$NF_LEASES"
+	{ dhcp "$IP1" "$A" 32; dhcp "$IP2" "$B2" 300; dhcp 192.168.7.20 "$D" 300; } > "$NF_LEASES"
 	{ neigh "$IP1" "$RELAY" br-lan REACHABLE; neigh "$IP2" "$RELAY" br-lan STALE
-	  neigh 192.168.1.20 "$D" br-lan REACHABLE; neigh fd00::155 "$RELAY" br-lan REACHABLE; } > "$NF_NEIGH"
+	  neigh 192.168.7.20 "$D" br-lan REACHABLE; neigh fd00::155 "$RELAY" br-lan REACHABLE; } > "$NF_NEIGH"
 }
 ask() { sh "$B" "$@"; }
 ok() { ask "$@" | grep -q '"ok":true'; }
@@ -142,7 +142,7 @@ echo 'Failed transaction leaves active direct/relay rules intact; retry and unbl
 
 # An expired lease must not become a fallback membership; the installed
 # timeout is already bounded even if the collector or lease event does not run.
-{ dhcp "$IP1" "$A" -1; dhcp "$IP2" "$B2" 300; dhcp 192.168.1.20 "$D" 300; } > "$NF_LEASES"
+{ dhcp "$IP1" "$A" -1; dhcp "$IP2" "$B2" 300; dhcp 192.168.7.20 "$D" 300; } > "$NF_LEASES"
 ask apply
 lacks blocked_relay4
 has "$D"
@@ -169,8 +169,8 @@ lacks blocked_relay4
 rm "$T/via"
 NF_TEST_LAN='br-lan*' ask apply
 lacks blocked_relay4
-dhcp 192.168.1.1 "$A" 300 > "$NF_LEASES"
-neigh 192.168.1.1 "$RELAY" br-lan REACHABLE > "$NF_NEIGH"
+dhcp 192.168.7.1 "$A" 300 > "$NF_LEASES"
+neigh 192.168.7.1 "$RELAY" br-lan REACHABLE > "$NF_NEIGH"
 ask apply
 lacks blocked_relay4
 echo 'Expired, conflicting, multihomed, non-LAN, off-link and router addresses never create an IPv4 match'
@@ -180,7 +180,7 @@ ask apply
 has "$IP1"
 # Same IP reused by a different device, behind the same relay. A native
 # dnsmasq event refreshes rules now; periodic "apply" is the fallback.
-{ dhcp "$IP1" "$B2" 300; dhcp "$IP3" "$A" 300; dhcp 192.168.1.20 "$D" 300; } > "$NF_LEASES"
+{ dhcp "$IP1" "$B2" 300; dhcp "$IP3" "$A" 300; dhcp 192.168.7.20 "$D" 300; } > "$NF_LEASES"
 neigh "$IP3" "$RELAY" br-lan DELAY >> "$NF_NEIGH"
 event add "$IP1"
 lacks "$IP1"
@@ -233,8 +233,8 @@ echo 'Group, schedule and quota follow the same filtering; a known shared MAC st
 	export NF_DIR=$T/cold NF_BLOCK=$T/old NF_GROUPS=$T/cold-groups
 	cp "$T/groups" "$NF_GROUPS"
 	mkdir "$NF_DIR"
-	dhcp 192.168.1.2 "$RELAY" 600 > "$NF_LEASES"
-	neigh 192.168.1.2 "$RELAY" br-lan REACHABLE >> "$NF_NEIGH"
+	dhcp 192.168.7.2 "$RELAY" 600 > "$NF_LEASES"
+	neigh 192.168.7.2 "$RELAY" br-lan REACHABLE >> "$NF_NEIGH"
 	ask diagnose | grep -q "^H $RELAY"
 	row "$RELAY" access | grep -q '"shared":true'
 	ask block "$RELAY" | grep -q '"ok":false'

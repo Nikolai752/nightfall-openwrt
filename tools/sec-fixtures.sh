@@ -7,9 +7,9 @@ cat > "$T/log.txt" <<L
 $STAMP authpriv.warn dropbear[111]: Bad password attempt for 'root' from 203.0.113.5:40022
 $STAMP authpriv.warn dropbear[112]: Bad password attempt for 'admin' from 203.0.113.5:40023
 $STAMP authpriv.warn dropbear[113]: Login attempt for nonexistent user from 198.51.100.7:5000
-$STAMP authpriv.notice dropbear[114]: Password auth succeeded for 'root' from 192.168.1.10:50000
+$STAMP authpriv.notice dropbear[114]: Password auth succeeded for 'root' from 192.168.7.10:50000
 $STAMP authpriv.info luci: failed login on / for root from 203.0.113.9
-$STAMP authpriv.info luci: accepted login on / for root from 192.168.1.10
+$STAMP authpriv.info luci: accepted login on / for root from 192.168.7.10
 $STAMP daemon.info something: unrelated
 $STAMP kern.err rtw88_8821cu[501]: error beacon valid
 $STAMP user.notice steerd[502]: steer[warn] tunnel: TCP пришёл в устройство (перенаправления к слушателю нет)
@@ -80,7 +80,7 @@ firewall.cfg2.name='Web'
 firewall.cfg2.src='wan'
 firewall.cfg2.proto='tcp'
 firewall.cfg2.src_dport='8080'
-firewall.cfg2.dest_ip='192.168.1.5'
+firewall.cfg2.dest_ip='192.168.7.5'
 firewall.cfg2.dest_port='80'
 firewall.cfg2.target='DNAT'
 firewall.cfg3=redirect
@@ -111,14 +111,14 @@ N
 chmod +x "$T/nft"
 # журнал DNS (dnsmasq с logqueries)
 cat > "$T/dnslog.txt" <<'DNSLOG'
-Mon Nov 16 02:10:01 2026 daemon.info dnsmasq[1]: query[A] www.youtube.com from 192.168.1.10
+Mon Nov 16 02:10:01 2026 daemon.info dnsmasq[1]: query[A] www.youtube.com from 192.168.7.10
 Mon Nov 16 02:10:01 2026 daemon.info dnsmasq[1]: forwarded www.youtube.com to 1.1.1.1
-Mon Nov 16 02:10:02 2026 daemon.info dnsmasq[1]: query[AAAA] r1.googlevideo.com from 192.168.1.10
-Mon Nov 16 02:10:03 2026 daemon.info dnsmasq[1]: query[A] m.youtube.com from 192.168.1.11
-Mon Nov 16 02:10:04 2026 daemon.info dnsmasq[1]: query[A] bbc.co.uk from 192.168.1.11
-Mon Nov 16 02:10:05 2026 daemon.info dnsmasq[1]: query[A] nope.example.org from 192.168.1.11
+Mon Nov 16 02:10:02 2026 daemon.info dnsmasq[1]: query[AAAA] r1.googlevideo.com from 192.168.7.10
+Mon Nov 16 02:10:03 2026 daemon.info dnsmasq[1]: query[A] m.youtube.com from 192.168.7.11
+Mon Nov 16 02:10:04 2026 daemon.info dnsmasq[1]: query[A] bbc.co.uk from 192.168.7.11
+Mon Nov 16 02:10:05 2026 daemon.info dnsmasq[1]: query[A] nope.example.org from 192.168.7.11
 Mon Nov 16 02:10:05 2026 daemon.info dnsmasq[1]: reply nope.example.org is NXDOMAIN
-Mon Nov 16 02:10:06 2026 daemon.info dnsmasq[1]: query[A] nope.example.org from 192.168.1.10
+Mon Nov 16 02:10:06 2026 daemon.info dnsmasq[1]: query[A] nope.example.org from 192.168.7.10
 Mon Nov 16 02:10:06 2026 daemon.info dnsmasq[1]: config nope.example.org is NXDOMAIN
 Mon Nov 16 02:10:07 2026 authpriv.warn dropbear[5]: query[A] fake.test from 1.2.3.4
 DNSLOG

@@ -17,43 +17,43 @@ const diag = vm.runInNewContext('(' + source.slice(source.indexOf('function appD
 const sample = { sources: [['a', 100,0,10,0,0,5,20], ['b',20,0,0,0,0,0,0]], otherFlows: [['a'],['b']] };
 check(diag(sample,'a').flows.length === 1 && diag(sample,'a').totals.join() === '100,0,10,0,0,5,20', 'device diagnostics');
 check(diag(sample,'').totals[0] === 120, 'all device diagnostics');
-const repeater = 'DE:0D:AB:73:AA:8E';
+const repeater = '02:31:70:22:00:1D';
 const clients = identityApi.topClientIdentity({
   leases: [
-    ['192.168.1.110', '34:10:BE:8B:C4:5D', 'Client A'],
-    ['192.168.1.132', '60:3D:61:C4:8A:A4', 'Client B'],
-    ['192.168.1.185', '4A:7F:4C:D1:08:6F', 'Client C'],
-    ['192.168.1.216', repeater, 'RE3000']
+    ['192.168.7.110', '02:31:70:22:00:15', 'Client A'],
+    ['192.168.7.132', '02:31:70:22:00:19', 'Client B'],
+    ['192.168.7.185', '02:31:70:22:00:17', 'Client C'],
+    ['192.168.7.216', repeater, 'RE3000']
   ],
   neigh: [
-    ['192.168.1.110', repeater], ['192.168.1.132', repeater],
-    ['192.168.1.185', repeater], ['192.168.1.216', repeater]
+    ['192.168.7.110', repeater], ['192.168.7.132', repeater],
+    ['192.168.7.185', repeater], ['192.168.7.216', repeater]
   ]
 }, {
-  [repeater]: { name: 'RE3000', ipaddrs: ['192.168.1.110', '192.168.1.132', '192.168.1.185', '192.168.1.216'] }
+  [repeater]: { name: 'RE3000', ipaddrs: ['192.168.7.110', '192.168.7.132', '192.168.7.185', '192.168.7.216'] }
 });
 function check(ok, message) { if (!ok) throw new Error('FAIL: ' + message); }
-check(clients.ipMac['192.168.1.110'] === '34:10:BE:8B:C4:5D', 'DHCP client MAC wins over the repeater proxy neighbour');
-check(clients.ipMac['192.168.1.132'] === '60:3D:61:C4:8A:A4', 'second downstream client stays separate');
-check(clients.ipMac['192.168.1.185'] === '4A:7F:4C:D1:08:6F', 'third downstream client stays separate');
-check(clients.ipMac['192.168.1.216'] === repeater, 'the repeater itself keeps its own DHCP MAC');
-check(new Set(['192.168.1.110', '192.168.1.132', '192.168.1.185'].map(ip => clients.ipMac[ip])).size === 3, 'clients behind the repeater do not collapse into one top-client row');
+check(clients.ipMac['192.168.7.110'] === '02:31:70:22:00:15', 'DHCP client MAC wins over the repeater proxy neighbour');
+check(clients.ipMac['192.168.7.132'] === '02:31:70:22:00:19', 'second downstream client stays separate');
+check(clients.ipMac['192.168.7.185'] === '02:31:70:22:00:17', 'third downstream client stays separate');
+check(clients.ipMac['192.168.7.216'] === repeater, 'the repeater itself keeps its own DHCP MAC');
+check(new Set(['192.168.7.110', '192.168.7.132', '192.168.7.185'].map(ip => clients.ipMac[ip])).size === 3, 'clients behind the repeater do not collapse into one top-client row');
 const duplicateTabletNames = identityApi.topClientDisplayNames([
-  { k: 'AA:BB:CC:DD:EE:01', name: 'Redmi-Pad.lan', ip: '192.168.1.191' },
-  { k: 'AA:BB:CC:DD:EE:02', name: 'Redmi-Pad.lan', ip: '192.168.1.132' },
-  { k: 'AA:BB:CC:DD:EE:03', name: 'Olhovskii_NN.lan', ip: '192.168.1.214' }
+  { k: 'AA:BB:CC:DD:EE:01', name: 'Example-Tablet.lan', ip: '192.168.7.191' },
+  { k: 'AA:BB:CC:DD:EE:02', name: 'Example-Tablet.lan', ip: '192.168.7.132' },
+  { k: 'AA:BB:CC:DD:EE:03', name: 'Example-Desktop.lan', ip: '192.168.7.214' }
 ]);
-check(duplicateTabletNames['AA:BB:CC:DD:EE:01'] === 'Redmi-Pad.lan · 192.168.1.191', 'first repeated hostname is disambiguated by IP');
-check(duplicateTabletNames['AA:BB:CC:DD:EE:02'] === 'Redmi-Pad.lan · 192.168.1.132', 'second repeated hostname is disambiguated by IP');
-check(duplicateTabletNames['AA:BB:CC:DD:EE:03'] === 'Olhovskii_NN.lan', 'unique hostname remains unchanged');
+check(duplicateTabletNames['AA:BB:CC:DD:EE:01'] === 'Example-Tablet.lan · 192.168.7.191', 'first repeated hostname is disambiguated by IP');
+check(duplicateTabletNames['AA:BB:CC:DD:EE:02'] === 'Example-Tablet.lan · 192.168.7.132', 'second repeated hostname is disambiguated by IP');
+check(duplicateTabletNames['AA:BB:CC:DD:EE:03'] === 'Example-Desktop.lan', 'unique hostname remains unchanged');
 const staleTabletHint = identityApi.topClientIdentity({
-  leases: [['192.168.1.191', 'DE:4D:0A:58:83:C1', 'Redmi-Pad']],
-  neigh: [['192.168.1.110', 'DE:0D:AB:73:AA:8E']]
+  leases: [['192.168.7.191', '02:31:70:22:00:1E', 'Example-Tablet']],
+  neigh: [['192.168.7.110', '02:31:70:22:00:1D']]
 }, {
-  '34:10:BE:8B:C4:5D': { name: 'Redmi-Pad.lan', ipaddrs: ['192.168.1.110'] }
+  '02:31:70:22:00:15': { name: 'Example-Tablet.lan', ipaddrs: ['192.168.7.110'] }
 });
-check(staleTabletHint.ambiguousHintNames.has('192.168.1.110'), 'a stale host hint cannot copy the DHCP name from a different MAC');
-check(!staleTabletHint.ipName['192.168.1.110'], 'conflicting stale hostname is suppressed for the unleased address');
+check(staleTabletHint.ambiguousHintNames.has('192.168.7.110'), 'a stale host hint cannot copy the DHCP name from a different MAC');
+check(!staleTabletHint.ipName['192.168.7.110'], 'conflicting stale hostname is suppressed for the unleased address');
 const ipv6Clients = identityApi.topClientIdentity({ neigh: [['fd00::1', 'AA:BB:CC:DD:EE:FF'], ['fd00::2', 'AA:BB:CC:DD:EE:FF']] }, {});
 check(ipv6Clients.ipMac['fd00:0000:0000:0000:0000:0000:0000:0001'] === 'AA:BB:CC:DD:EE:FF', 'a MAC with multiple IPv6 privacy addresses is not mistaken for a proxy repeater');
 const data = {

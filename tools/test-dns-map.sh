@@ -111,24 +111,24 @@ has "203.0.113.15|MAX|$NOW|videostun17.okcdn.ru"
 has "203.0.113.16|MAX|$NOW|call123-abc.vkuser.net"
 # Passive Observer import: same catalog classifier, strict TTL expiry, and no DNS-log dependency.
 cat > "$TMP/observer.map" <<EOF
-203.0.113.20|rr1---sn.googlevideo.com|$((NOW+300))|192.168.1.214|04:7c:16:17:ab:ea
-203.0.113.21|api.max.ru|$((NOW+120))|192.168.1.110|de:0d:ab:73:aa:8e
-203.0.113.22|www.youtube.com|$((NOW+180))|192.168.1.214|04:7c:16:17:ab:ea
-203.0.113.22|mail.google.com|$((NOW+180))|192.168.1.110|de:0d:ab:73:aa:8e
-203.0.113.23|expired.youtube.com|$((NOW-1))|192.168.1.214|04:7c:16:17:ab:ea
-203.0.113.22|cdn.majestic-files.net|$((NOW+180))|192.168.1.180|04:7c:16:17:ab:ea
-203.0.113.40|api.5ka.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
-203.0.113.41|api.x5.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
-203.0.113.42|club.x5club.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
-203.0.113.43|media.x5media.ru|$((NOW+180))|192.168.1.113|de:0d:ab:73:aa:8e
+203.0.113.20|rr1---sn.googlevideo.com|$((NOW+300))|192.168.7.214|02:31:70:22:00:13
+203.0.113.21|api.max.ru|$((NOW+120))|192.168.7.110|02:31:70:22:00:1d
+203.0.113.22|www.youtube.com|$((NOW+180))|192.168.7.214|02:31:70:22:00:13
+203.0.113.22|mail.google.com|$((NOW+180))|192.168.7.110|02:31:70:22:00:1d
+203.0.113.23|expired.youtube.com|$((NOW-1))|192.168.7.214|02:31:70:22:00:13
+203.0.113.22|cdn.majestic-files.net|$((NOW+180))|192.168.7.180|02:31:70:22:00:13
+203.0.113.40|api.5ka.ru|$((NOW+180))|192.168.7.113|02:31:70:22:00:1d
+203.0.113.41|api.x5.ru|$((NOW+180))|192.168.7.113|02:31:70:22:00:1d
+203.0.113.42|club.x5club.ru|$((NOW+180))|192.168.7.113|02:31:70:22:00:1d
+203.0.113.43|media.x5media.ru|$((NOW+180))|192.168.7.113|02:31:70:22:00:1d
 EOF
 printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
-grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com|192.168.1.214" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com|192.168.1.214" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com|192.168.1.110" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.22|Majestic RolePlay|$((NOW+180))|cdn.majestic-files.net|192.168.1.180" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Majestic association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com|192.168.7.214" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru|192.168.7.110" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com|192.168.7.214" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|Google|$((NOW+180))|mail.google.com|192.168.7.110" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Google association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.22|Majestic RolePlay|$((NOW+180))|cdn.majestic-files.net|192.168.7.180" "$TMP/observer-apps.map" || { echo "FAIL: shared IP Majestic association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 if grep -Fq '203.0.113.23|' "$TMP/observer-apps.map" || grep -Fq '192.0.2.99|' "$TMP/observer-apps.map"; then
   echo "FAIL: expired Observer associations were retained" >&2; cat "$TMP/observer-apps.map" >&2; exit 1
 fi
@@ -150,10 +150,10 @@ has "203.0.113.32|X5|$NOW|api.5ka.ru"
 has "203.0.113.33|X5|$NOW|api.x5.ru"
 has "203.0.113.34|X5|$NOW|club.x5club.ru"
 has "203.0.113.35|X5|$NOW|media.x5media.ru"
-grep -Fqx "203.0.113.40|X5|$((NOW+180))|api.5ka.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer 5ka.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.41|X5|$((NOW+180))|api.x5.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.42|X5|$((NOW+180))|club.x5club.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5club.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
-grep -Fqx "203.0.113.43|X5|$((NOW+180))|media.x5media.ru|192.168.1.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5media.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.40|X5|$((NOW+180))|api.5ka.ru|192.168.7.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer 5ka.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.41|X5|$((NOW+180))|api.x5.ru|192.168.7.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.42|X5|$((NOW+180))|club.x5club.ru|192.168.7.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5club.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
+grep -Fqx "203.0.113.43|X5|$((NOW+180))|media.x5media.ru|192.168.7.113" "$TMP/observer-apps.map" || { echo "FAIL: Observer x5media.ru classification" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 # Duplicate hosts should keep their own timestamps. Numeric ranking must
 # keep the newest entry even when its address sorts last.
 awk -v now="$NOW" 'BEGIN {

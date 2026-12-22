@@ -22,9 +22,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nightfall-devdaily-'));
 
 try {
   fs.writeFileSync(path.join(dir, 'dev.daily'), [
-    '20261119 192.168.1.191 25160614811 414815153 de:4d:0a:58:83:c1',
-    '20261119 192.168.1.110 14532914559 2453589016 34:10:be:8b:c4:5d',
-    '20261119 192.168.1.214 2541146251 5769244553 04:7c:16:17:ab:ea'
+    '20261119 192.168.7.191 25160614811 414815153 02:31:70:22:00:1e',
+    '20261119 192.168.7.110 14532914559 2453589016 02:31:70:22:00:15',
+    '20261119 192.168.7.214 2541146251 5769244553 02:31:70:22:00:13'
   ].join('\n') + '\n');
 
   const output = execFileSync('sh', [history, 'devdaily'], {
@@ -35,15 +35,15 @@ try {
   assert.strictEqual(result.rows.length, 3, 'all archived device rows must be serialized');
 
   const byIp = Object.fromEntries(result.rows.map(row => [row[1], row]));
-  assert.strictEqual(byIp['192.168.1.191'][2], 25160614811,
+  assert.strictEqual(byIp['192.168.7.191'][2], 25160614811,
     'RX above 2 GiB must not be truncated');
-  assert.strictEqual(byIp['192.168.1.110'][3], 2453589016,
+  assert.strictEqual(byIp['192.168.7.110'][3], 2453589016,
     'TX above 2 GiB must not be truncated');
-  assert.strictEqual(byIp['192.168.1.214'][2], 2541146251,
+  assert.strictEqual(byIp['192.168.7.214'][2], 2541146251,
     'second RX counter above 2 GiB must remain exact');
-  assert.strictEqual(byIp['192.168.1.214'][3], 5769244553,
+  assert.strictEqual(byIp['192.168.7.214'][3], 5769244553,
     'second TX counter above 2 GiB must remain exact');
-  assert.strictEqual(byIp['192.168.1.191'][4], 'de:4d:0a:58:83:c1',
+  assert.strictEqual(byIp['192.168.7.191'][4], '02:31:70:22:00:1e',
     'archived MAC must remain unchanged');
 
   // The frontend needs a civil date from the same clock that labels the WAN counters.

@@ -153,7 +153,7 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 		'<h3>Подключённые клиенты</h3><div class="table assoclist" id="wifi_assoclist_table">' +
 		'<div class="tr table-titles"><div class="th">Сеть</div><div class="th">MAC-адрес</div><div class="th">Хост</div><div class="th">Сигнал / шум</div><div class="th">Скорость приёма / отправки</div><div class="th"></div></div>' +
 		'<div class="tr"><div class="td"><span class="ifacebadge"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><span>Точка доступа "2.4 GHz" (phy0-ap0)</span></span></div>' +
-		'<div class="td">D2:0D:AB:73:AA:8E</div><div class="td">AppleWahNik...lan (192.168.1.144, fd61:bde8:2d8d:0:76d7:b229:21bb:1259)</div>' +
+		'<div class="td">02:31:70:22:00:1B</div><div class="td">AppleWahNik...lan (192.168.7.144, fd42:7a:1:1:76d7:b229:21bb:1259)</div>' +
 		'<div class="td">-50/-89 дБм</div><div class="td">172 Мбит/с, 20 МГц, HE-MCS 7, HE-NSS 2</div><div class="td"><button>Отключить</button></div></div></div>' +
 		'</div></div></div></body></html>');
 	await ap.waitForTimeout(150);
@@ -205,7 +205,7 @@ if (apLayout.action.right > apLayout.table.right + 2 || apLayout.action.width < 
 		const mobile = width < 899;
 		const ctx = await b.newContext({ viewport: { width, height: 900 }, screen: { width, height: 900 }, isMobile: mobile, hasTouch: mobile });
 		const page = await ctx.newPage();
-		const dataRow = '<tr class="tr cbi-section-table-row"><td class="td cbi-section-table-cell" data-title="Имя">HTTPS</td><td class="td cbi-section-table-cell" data-title="Порт">443</td><td class="td cbi-section-table-cell" data-title="Адрес">192.168.1.10</td></tr>';
+		const dataRow = '<tr class="tr cbi-section-table-row"><td class="td cbi-section-table-cell" data-title="Имя">HTTPS</td><td class="td cbi-section-table-cell" data-title="Порт">443</td><td class="td cbi-section-table-cell" data-title="Адрес">192.168.7.10</td></tr>';
 		const placeholder = '<tr class="tr cbi-section-table-row placeholder"><td class="td"><em>Здесь пока что пусто</em></td></tr>';
 		const table = (id, rows) => '<table class="table cbi-section-table" id="' + id + '"><thead><tr class="tr cbi-section-table-titles">' +
 			['Имя','Порт','Адрес'].map(t => '<th class="th cbi-section-table-cell">' + t + '</th>').join('') +
