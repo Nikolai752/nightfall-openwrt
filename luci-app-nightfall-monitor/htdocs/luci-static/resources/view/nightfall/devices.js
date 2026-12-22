@@ -15,6 +15,8 @@
 const BLOCK = '/usr/libexec/nightfall-block';
 const HIST = '/usr/libexec/nightfall-history';
 const EVERY = 3;   /* секунд между обновлениями */
+const LIVE_SECONDS = 180;
+const PIE = [ 'var(--dv-accent)', '#8b6fd6', '#1fa58a', '#e8952f', '#8a919e' ];   /* четыре крупнейших и остальные */
 
 const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
 const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device' ], expect: { results: [] } });
@@ -26,6 +28,7 @@ const ICONS = [
 ];
 const ICON = {}; ICONS.forEach(i => { ICON[i[0]] = i[1]; });
 const GUESS = [
+	[ /apple.?wa(tch|h)/i, 'watch' ], [ /station|станция/i, 'speaker' ], [ /^re\d{3,4}/i, 'router' ], [ /^mi.?\d|^mi.?(note|max|mix)/i, 'phone' ],
 	[ /iphone|android|galaxy|pixel|redmi|xiaomi|poco|honor|huawei|oppo|realme|phone|телефон|手机|电话/i, 'phone' ], [ /ipad|tablet|планшет|平板/i, 'tablet' ],
 	[ /macbook|laptop|notebook|thinkpad|ноутбук|笔记本/i, 'laptop' ], [ /desktop|\bpc\b|imac|компьют|电脑/i, 'pc' ], [ /tv|телев|bravia|webos|roku|chromecast|appletv|电视/i, 'tv' ],
 	[ /playstation|ps[345]|xbox|nintendo|switch|steam/i, 'console' ], [ /echo|alice|алиса|speaker|sonos|колонк|音箱|音响/i, 'speaker' ], [ /cam|камер|ipc|reolink|hikvision|摄像头|相机/i, 'camera' ],
@@ -35,22 +38,26 @@ const GUESS = [
 
 /* значки устройств: один набор линий, рисуется цветом текста темы */
 const SHAPES = {
-	phone: [ [ 'rect', { x: 7, y: 2, width: 10, height: 20, rx: 2.5 } ], [ 'path', { d: 'M11 18.5h2' } ] ],
-	tablet: [ [ 'rect', { x: 4, y: 3, width: 16, height: 18, rx: 2 } ], [ 'path', { d: 'M11 18h2' } ] ],
-	laptop: [ [ 'rect', { x: 5, y: 5, width: 14, height: 10, rx: 1.5 } ], [ 'path', { d: 'M2 19h20' } ] ],
-	pc: [ [ 'rect', { x: 3, y: 4, width: 18, height: 12, rx: 2 } ], [ 'path', { d: 'M9 20h6M12 16v4' } ] ],
-	tv: [ [ 'rect', { x: 3, y: 6, width: 18, height: 12, rx: 2 } ], [ 'path', { d: 'M9 3l3 3 3-3' } ] ],
-	console: [ [ 'rect', { x: 2, y: 8, width: 20, height: 9, rx: 4.5 } ], [ 'path', { d: 'M7 12.5h3M8.5 11v3' } ], [ 'circle', { cx: 15.5, cy: 12, r: .6 } ], [ 'circle', { cx: 17.5, cy: 13.5, r: .6 } ] ],
-	speaker: [ [ 'rect', { x: 6, y: 2, width: 12, height: 20, rx: 3 } ], [ 'circle', { cx: 12, cy: 15, r: 3.5 } ], [ 'circle', { cx: 12, cy: 7, r: 1 } ] ],
-	camera: [ [ 'path', { d: 'M2 8h4l2-3h8l2 3h4v11H2z' } ], [ 'circle', { cx: 12, cy: 13, r: 3.5 } ] ],
-	printer: [ [ 'path', { d: 'M7 9V3h10v6' } ], [ 'rect', { x: 3, y: 9, width: 18, height: 8, rx: 2 } ], [ 'rect', { x: 7, y: 14, width: 10, height: 7 } ] ],
-	iot: [ [ 'path', { d: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.1 1 1.9v.2h5v-.2c0-.8.4-1.4 1-1.9A6 6 0 0 0 12 3z' } ] ],
-	watch: [ [ 'rect', { x: 7, y: 6, width: 10, height: 12, rx: 3 } ], [ 'path', { d: 'M9 6l.7-3h4.6l.7 3M9 18l.7 3h4.6l.7-3M12 10v2.5l1.5 1' } ] ],
-	router: [ [ 'rect', { x: 3, y: 13, width: 18, height: 7, rx: 2 } ], [ 'path', { d: 'M7 16.5h.01M11 16.5h.01M12 13V9M8.5 7a5 5 0 0 1 7 0M6 4.5a8.5 8.5 0 0 1 12 0' } ] ],
-	other: [ [ 'rect', { x: 4, y: 5, width: 16, height: 14, rx: 3 } ], [ 'path', { d: 'M8 15h.01m4 0h.01m4 0h.01' } ] ],
+	phone: [ [ 'rect', { x: 6, y: 2, width: 12, height: 20, rx: 3 } ], [ 'path', { d: 'M10 5h4M11 18.5h2' } ] ],
+	tablet: [ [ 'rect', { x: 4, y: 2, width: 16, height: 20, rx: 3 } ], [ 'path', { d: 'M11 18.5h2' } ] ],
+	laptop: [ [ 'rect', { x: 4, y: 4, width: 16, height: 11, rx: 2 } ], [ 'path', { d: 'M2 18h20l-1 2H3zM10 18h4' } ] ],
+	pc: [ [ 'rect', { x: 2, y: 3, width: 20, height: 13, rx: 2.5 } ], [ 'path', { d: 'M2 12.5h20M9 21h6M10 16l-1 5M14 16l1 5' } ] ],
+	tv: [ [ 'rect', { x: 2, y: 4, width: 20, height: 13, rx: 2 } ], [ 'path', { d: 'M7 21h10M12 17v4M10 8.5l5 2.5-5 2.5z' } ] ],
+	console: [ [ 'path', { d: 'M7 7h10a5 5 0 0 1 5 5l-.6 4.6a2.4 2.4 0 0 1-4.3 1.1L15.5 15h-7l-1.6 2.7a2.4 2.4 0 0 1-4.3-1.1L2 12a5 5 0 0 1 5-5zM7 10v3M5.5 11.5h3M15.5 10.5h.01M18 12.5h.01' } ] ],
+	speaker: [ [ 'rect', { x: 5, y: 2, width: 14, height: 20, rx: 4 } ], [ 'circle', { cx: 12, cy: 14, r: 4 } ], [ 'circle', { cx: 12, cy: 14, r: 1 } ], [ 'path', { d: 'M10 6h4' } ] ],
+	camera: [ [ 'path', { d: 'M4 7h3l2-3h6l2 3h3a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 7z' } ], [ 'circle', { cx: 12, cy: 13, r: 4 } ], [ 'path', { d: 'M18 10.5h.01' } ] ],
+	printer: [ [ 'path', { d: 'M7 8V3h10v5M7 17H4.5A1.5 1.5 0 0 1 3 15.5v-6A1.5 1.5 0 0 1 4.5 8h15A1.5 1.5 0 0 1 21 9.5v6a1.5 1.5 0 0 1-1.5 1.5H17M7 14h10v7H7zM17.5 11h.01' } ] ],
+	iot: [ [ 'path', { d: 'M9 17h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3zM12 16v-5M10 9l2 2 2-2' } ] ],
+	watch: [ [ 'rect', { x: 6, y: 6, width: 12, height: 12, rx: 4 } ], [ 'path', { d: 'M9 6l.7-4h4.6l.7 4M9 18l.7 4h4.6l.7-4M12 9.5V12l2 1.5' } ] ],
+	router: [ [ 'rect', { x: 2, y: 13, width: 20, height: 8, rx: 2.5 } ], [ 'path', { d: 'M6 17h.01M10 17h.01M14 17h4M17 13V9M13.5 7.5a5 5 0 0 1 7 0M11 5a8.5 8.5 0 0 1 12 0' } ] ],
+	other: [ [ 'circle', { cx: 12, cy: 12, r: 9 } ], [ 'path', { d: 'M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z' } ] ],
+	edit: [ [ 'path', { d: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4' } ] ],
+	clock: [ [ 'circle', { cx: 12, cy: 12, r: 9 } ], [ 'path', { d: 'M12 7v5l3.5 2' } ] ],
 	group: [ [ 'circle', { cx: 9, cy: 8, r: 3 } ], [ 'path', { d: 'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6' } ], [ 'circle', { cx: 17, cy: 9, r: 2.4 } ], [ 'path', { d: 'M16 14.2c2.8.2 5 2.4 5 5.3' } ] ]
 };
 /* значок как вложенный SVG: size в пикселях, x и y только внутри карты */
+const TINT = { phone: '#0a84ff', tablet: '#5e5ce6', laptop: '#8b5cf6', pc: '#0891b2', tv: '#e8590c', console: '#c2255c', speaker: '#9c36b5',
+	camera: '#d9480f', printer: '#5c7080', iot: '#d99a00', watch: '#e03e52', router: '#12956b', other: '#6b7a90' };
 function glyph(name, size, x, y) {
 	const a = { viewBox: '0 0 24 24', width: size, height: size, class: 'nf-ic', 'aria-hidden': 'true' };
 	if (x != null) { a.x = x; a.y = y; }
@@ -82,6 +89,61 @@ function svgEl(name, attrs, kids) {
 }
 
 
+/* кольцо из долей (0..1): каждая следующая начинается там, где кончилась предыдущая */
+function donut() {
+	const C = 2 * Math.PI * 30;
+	const arc = () => svgEl('circle', { cx: 37, cy: 37, r: 30, fill: 'none', 'stroke-width': 8, transform: 'rotate(-90 37 37)' });
+	const track = arc(); track.style.stroke = 'var(--dv-line)';
+	const node = svgEl('svg', { viewBox: '0 0 74 74', 'aria-hidden': 'true' }, [ track ]);
+	const arcs = [];
+	return { node, set(parts) {
+		let from = 0;
+		for (let i = 0; i < Math.max(parts.length, arcs.length); i++) {
+			if (!arcs[i]) { arcs[i] = arc(); node.appendChild(arcs[i]); }
+			const [ share, color ] = parts[i] || [ 0, 'transparent' ];
+			arcs[i].style.stroke = share > 0 ? color : 'transparent';
+			arcs[i].setAttribute('stroke-dasharray', (share * C) + ' ' + C);
+			arcs[i].setAttribute('stroke-dashoffset', String(-from * C));
+			from += share;
+		}
+	} };
+}
+/* Use collector time, not poll count. Missing or stale measurements leave gaps. */
+function spark() {
+	const node = svgEl('svg', { viewBox: '0 0 300 70', preserveAspectRatio: 'none', class: 'nf-dv-spark', 'aria-hidden': 'true' });
+	const paths = [ 'var(--dv-accent)', '#8b6fd6' ].map(color => {
+		const area = svgEl('path'), line = svgEl('path', { fill: 'none', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' });
+		area.style.fill = color; area.style.opacity = '.14'; line.style.stroke = color;
+		node.append(area, line);
+		return [ area, line ];
+	});
+	return { node, set(samples, now, mac) {
+		const segments = [];
+		let segment, prev = 0, max = 12500;
+		for (const point of samples) {
+			const pair = mac ? point.by.get(mac) : point.total;
+			if (!pair) { segment = null; continue; }
+			if (!segment || point.ts - prev > 2 * point.step) {
+				segment = [];
+				segments.push(segment);
+			}
+			max = Math.max(max, pair[0], pair[1]);
+			segment.push({ x: (300 - (now - point.ts) * 300 / LIVE_SECONDS).toFixed(1), pair });
+			prev = point.ts;
+		}
+		paths.forEach(([ area, line ], n) => {
+			let path = '', fill = '';
+			for (const part of segments) {
+				const d = 'M' + part.map(p => p.x + ' ' + (68 - p.pair[n] / max * 62).toFixed(1)).join('L');
+				path += d + (part.length === 1 ? 'h-1' : '');
+				if (part.length > 1) fill += d + 'L' + part[part.length-1].x + ' 70L' + part[0].x + ' 70Z';
+			}
+			line.setAttribute('d', path);
+			area.setAttribute('d', fill);
+		});
+	} };
+}
+
 /* Self-contained styling: the nf-dv-* rules live here (not in the theme) so the
    page renders under any host theme. Colors chain through nightfall/luci
    variables first and fall back to --nfm-fb-* values, which the dark/light
@@ -106,6 +168,38 @@ const DVCSS = `
 .nf-dv [hidden], .nf-dv-dialog:not([open]) { display:none !important; }
 .nf-dv :focus-visible { outline:2px solid var(--dv-accent); outline-offset:-2px; }
 .nf-dv-top { margin:0 0 12px; }
+.nf-dv-stats { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1.5fr) minmax(0,1.7fr); gap:14px; margin:0 0 14px; }
+.nf-dv-stat { box-sizing:border-box; min-width:0; display:flex; align-items:center; gap:16px; padding:14px 16px; border:1px solid var(--dv-line); border-radius:14px; background:var(--dv-card); }
+.nf-dv-stat small { display:block; color:var(--dv-dim); font-size:12px; }
+.nf-dv-stat strong { display:block; font-size:20px; line-height:1.3; overflow-wrap:anywhere; }
+.nf-dv-ring { position:relative; flex:none; width:92px; height:92px; }
+.nf-dv-ring svg { width:100%; height:100%; }
+.nf-dv-ring circle { transition:stroke-dasharray .5s, stroke-dashoffset .5s; }
+.nf-dv-ring span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; text-align:center; }
+.nf-dv-live { flex-direction:column; align-items:stretch; gap:6px; }
+.nf-dv-live > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; font-variant-numeric:tabular-nums; }
+.nf-dv-live b:first-child { color:var(--dv-accent); } .nf-dv-live b:last-child { color:#8b6fd6; }
+.nf-dv-spark { display:block; width:100%; height:64px; }
+.nf-dv-legend { flex:1; min-width:0; display:flex; flex-direction:column; }
+.nf-dv .nf-dv-legend button { display:flex; align-items:center; gap:8px; min-width:0; width:100%; min-height:22px; padding:0 4px; border:0; border-radius:6px; background:transparent; color:var(--dv-text); font:inherit; font-size:12px; cursor:pointer; }
+.nf-dv-legend i { flex:none; width:8px; height:8px; border-radius:50%; }
+.nf-dv-legend span { flex:1; min-width:0; text-align:start; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nf-dv-legend b { flex:none; }
+.nf-dv .nf-dv-ringed { position:relative; isolation:isolate; width:40px; height:40px; border-radius:50%; background:conic-gradient(var(--tint,var(--dv-accent)) calc(var(--p, 0) * 1%), var(--dv-line) 0); }
+.nf-dv-ringed::after { content:""; position:absolute; inset:3px; z-index:-1; border-radius:50%; background:color-mix(in srgb,var(--tint,var(--dv-accent)) 13%,var(--dv-fallback)); }
+.nf-dv-devlive { margin:8px 0; padding:8px; border-radius:9px; background:var(--dv-ctrl); }
+.nf-dv-sort { min-height:40px; max-width:100%; }
+.nf-dv-new { padding:0 7px; border-radius:9px; background:var(--dv-accent); color:#fff; font-size:11px; font-weight:650; }
+.nf-dv-map-node.new { box-shadow:inset 0 0 0 2px var(--dv-accent); }
+.nf-dv-signal { display:inline-flex; align-items:flex-end; gap:2px; height:12px; }
+.nf-dv-signal i { width:3px; border-radius:1px; background:var(--dv-line); }
+.nf-dv-signal i:nth-child(1) { height:3px; } .nf-dv-signal i:nth-child(2) { height:6px; } .nf-dv-signal i:nth-child(3) { height:9px; } .nf-dv-signal i:nth-child(4) { height:12px; }
+.nf-dv-signal i.on { background:var(--dv-live); }
+.nf-dv-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin-top:6px; text-align:center; }
+.nf-dv-week span { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:3px; min-width:0; }
+.nf-dv-week b { font-size:10px; font-weight:500; overflow-wrap:anywhere; }
+.nf-dv-week i { width:100%; max-width:26px; border-radius:5px 5px 0 0; background:var(--dv-accent); }
+.nf-dv-devlive small { display:block; color:var(--dv-dim); font-size:12px; }
 .nf-dv-grid { display:grid; grid-template-columns:minmax(0,1fr) clamp(260px,33%,390px); align-items:start; gap:14px; }
 .nf-dv-roster, .nf-dv-panel, .nf-dv-grp, .nf-dv-catalog { box-sizing:border-box; min-width:0; border:1px solid var(--dv-line); border-radius:14px; background:var(--dv-card); }
 .nf-dv-roster { container:device-roster / inline-size; }
@@ -137,7 +231,7 @@ const DVCSS = `
 }
 .nf-dv .nf-ic { fill:none !important; stroke:currentColor !important; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
 .nf-dv .nf-ic * { fill:none; stroke:currentColor; }
-.nf-dv-icon { display:inline-grid; width:36px; height:36px; place-items:center; flex:none; border-radius:10px; color:var(--dv-accent); background:var(--dv-highlight); }
+.nf-dv-icon { display:inline-grid; width:36px; height:36px; place-items:center; flex:none; border-radius:10px; color:var(--tint,var(--dv-accent)); background:color-mix(in srgb,var(--tint,var(--dv-accent)) 15%,transparent); }
 .nf-dv-item > .nf-dv-icon { grid-area:icon; }
 .nf-dv-identity { grid-area:identity; min-width:0; line-height:1.3; }
 .nf-dv-identity b, .nf-dv-map-node b { display:block; min-width:0; color:var(--dv-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -179,16 +273,29 @@ const DVCSS = `
 .nf-dv-kv > div { display:flex; flex-direction:column; min-width:0; }
 .nf-dv-kv b { font-size:13px; overflow-wrap:anywhere; }
 .nf-dv-kv .mono { font-family:ui-monospace,Consolas,monospace; }
-.nf-dv-dialog { box-sizing:border-box; inset:auto 0 0; margin:auto auto 0; width:min(100%,560px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
-  padding:0 0 env(safe-area-inset-bottom); border:1px solid var(--dv-line); border-radius:16px 16px 0 0;
+.nf-dv-dialog { box-sizing:border-box; inset:0; margin:auto; width:min(calc(100% - 24px),560px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
+  padding:0 0 env(safe-area-inset-bottom); border:1px solid var(--dv-line); border-top:3px solid var(--dv-accent); border-radius:16px;
+  box-shadow:0 18px 50px rgba(0,0,0,.28);
   background:color-mix(in srgb,var(--dv-card) 48%,var(--dv-fallback)); color:var(--dv-text); overflow:hidden; overscroll-behavior:contain; }
 .nf-dv-dialog .nf-dv-panel { max-height:inherit; border:0; background:transparent; }
 .nf-dv-dialog::backdrop { background:rgba(0,0,0,.49); }
 html:has(.nf-dv) { scrollbar-gutter:stable; }
-html:has(.nf-dv-dialog[open]) { overflow:hidden; }
+/* Classic scrollbars affect the theme's media queries around 900px. */
+html:has(.nf-dv-dialog[open]:not(.nf-dv-gutter)) { overflow:hidden; }
+html:has(.nf-dv-dialog[open]) { overscroll-behavior:none; }
+.nf-dv-access { margin:0 0 4px; }
+.nf-dv-access .cbi-button { flex:1; min-height:44px; }
 .nf-dv-disclosure { margin-top:8px; border:1px solid var(--dv-line); border-radius:9px; }
 .nf-dv-disclosure > summary, .nf-dv-catalog > summary { box-sizing:border-box; cursor:pointer; font-weight:650; padding:10px 12px; min-height:43px; overflow-wrap:anywhere; }
 .nf-dv-disclosure[open] > summary, .nf-dv-catalog[open] > summary { border-bottom:1px solid var(--dv-line); }
+.nf-dv-disclosure > summary, .nf-dv-catalog > summary { display:flex; align-items:center; gap:10px; list-style:none; }
+.nf-dv-disclosure > summary::-webkit-details-marker, .nf-dv-catalog > summary::-webkit-details-marker { display:none; }
+.nf-dv-disclosure > summary::after, .nf-dv-catalog > summary::after { content:""; flex:none; margin-inline-start:auto; width:22px; height:22px; border-radius:50%;
+  background:var(--dv-accent); transition:transform .25s;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 0a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM6.7 8.3 11 12.6l4.3-4.3 1.4 1.4L11 15.4 5.3 9.7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 0a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM6.7 8.3 11 12.6l4.3-4.3 1.4 1.4L11 15.4 5.3 9.7z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.nf-dv-disclosure[open] > summary::after, .nf-dv-catalog[open] > summary::after { transform:rotate(180deg); }
+.nf-dv-disclosure > summary .nf-ic, .nf-dv-catalog > summary .nf-ic { color:var(--dv-accent); }
 .nf-dv-disclosure-body { padding:0 8px 8px; }
 .nf-dv-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:8px 0 0; }
 .nf-dv-row input[type="text"] { flex:1 1 120px; min-width:0; }
@@ -218,8 +325,11 @@ html:has(.nf-dv-dialog[open]) { overflow:hidden; }
   .nf-dv-item .nf-dv-pair { flex-flow:row wrap; gap:2px 5px; }
   .nf-dv-item .nf-dv-pair small { flex:0 0 100%; }
 }
+.nf-dv-narrow .nf-dv-stats { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-side { position:static; }
+.nf-dv-narrow .nf-dv-dialog { inset:auto 0 0; margin:auto auto 0; width:min(100%,560px); border-radius:16px 16px 0 0; }
+.nf-dv-modal .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-mode, .nf-dv-narrow .nf-dv-chip { min-height:40px; }
 `;
 
@@ -228,7 +338,7 @@ return view.extend({
 
 	render() {
 		const S = { devs: [], groups: [], groupsOk: false, rate: {}, day: {}, sig: {}, wifi: {}, history: false,
-			sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
+			live: [], share: {}, sort: 'name', fresh: {}, week: [], now: 0, tick: 0, sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
 		const root = E('div', { class: 'nf-dv' });
 		const roster = E('section', { class: 'nf-dv-roster', 'aria-label': _('Устройства') });
 		const listBox = E('div', { class: 'nf-dv-list', id: 'nf-dv-list' });
@@ -244,6 +354,7 @@ return view.extend({
 		// innerWidth stays constant; using it for both DOM and CSS avoids oscillating at the breakpoint.
 		let narrow = window.innerWidth < 900;
 		root.classList.toggle('nf-dv-narrow', narrow);
+		root.classList.toggle('nf-dv-modal', typeof dialog.showModal === 'function');
 		const grpBox = E('div', { class: 'nf-dv-groups' });
 		const chips = E('div', { class: 'nf-dv-chips', role: 'group', 'aria-label': _('Группы') });
 		const noteEl = E('div', { class: 'nf-dv-note nf-dv-toast', role: 'status' });
@@ -251,14 +362,94 @@ return view.extend({
 		const search = E('input', { class: 'nf-dv-search', type: 'search', placeholder: _('Имя, IP или MAC'), 'aria-label': _('Поиск устройств') });
 		const toggle = (mode, label) => E('button', { type: 'button', class: 'nf-dv-mode', 'aria-controls': 'nf-dv-' + mode,
 			click: () => { if (S.mode !== mode) { S.mode = mode; draw(); } } }, [ label ]);
+		const sort = E('select', { class: 'nf-dv-sort', 'aria-label': _('Сортировка') },
+			[ [ 'name', _('По имени') ], [ 'speed', _('По скорости') ], [ 'traffic', _('По трафику') ] ].map(x => opt(x[0], x[1], x[0] === 'name')));
+		sort.addEventListener('change', () => { S.sort = sort.value; draw(); });
 		const listMode = toggle('list', _('Список')), mapMode = toggle('map', _('Карта'));
 		const listItems = new Map(), mapItems = new Map();
 		let panel = null, returnFocus = null, mapKey = '', refreshNo = 0;
-		const isDialog = () => narrow && typeof dialog.showModal === 'function';
+		/* ---- сводка с графиками ---- */
+		const onlineRing = donut(), dayRing = donut(), totalChart = spark();
+		const onlineNum = E('span'), onlineText = E('strong'), onlineSub = E('small');
+		const nowRx = E('b'), nowTx = E('b'), dayNum = E('span'), legend = E('div', { class: 'nf-dv-legend' });
+		const stats = E('div', { class: 'nf-dv-stats' }, [
+			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring' }, [ onlineRing.node, onlineNum ]),
+				E('div', {}, [ E('small', {}, [ _('В сети') ]), onlineText, onlineSub ]) ]),
+			E('div', { class: 'nf-dv-stat nf-dv-live' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]),
+				E('div', {}, [ nowRx, nowTx ]), totalChart.node ]),
+			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring', title: _('Трафик за сегодня') }, [ dayRing.node, dayNum ]), legend ]) ]);
+		let legendKey = '', todayKey = '', lastPoll = 0;
+		function sample(h, step) {
+			const clock = Date.now() / 1000;
+			const now = h && +h.now || S.now + (lastPoll ? Math.max(0, clock - lastPoll) : 0);
+			lastPoll = clock;
+			S.now = now;
+			S.live = S.live.filter(p => p.ts <= now && now - p.ts <= LIVE_SECONDS);
+			if (!S.history || !S.ok) return;
+			const ts = +h.ts, last = S.live[S.live.length - 1];
+			if (last && last.ts >= ts) return;
+			const total = [ 0, 0 ], by = new Map(), owners = new Map();
+			for (const d of S.devs) if (d.online && d.ip)
+				owners.set(d.ip, owners.has(d.ip) ? null : d.mac.toLowerCase());
+			for (const [ ip, mac ] of owners) {
+				const pair = S.rate[ip] || [ 0, 0 ];
+				total[0] += pair[0]; total[1] += pair[1];
+				if (mac) by.set(mac, pair);
+			}
+			S.live.push({ ts, step, total, by });
+		}
+		function drawStats() {
+			const online = S.devs.filter(d => d.online).length;
+			onlineRing.set([ [ S.devs.length ? online / S.devs.length : 0, 'var(--dv-live)' ] ]);
+			setText(onlineNum, String(online));
+			setText(onlineText, online + _(' из ') + S.devs.length);
+			const stopped = S.devs.filter(d => d.active).length;
+			const fresh = S.devs.filter(isNew).length;
+			setText(onlineSub, [ fresh && _('новых: ') + fresh, stopped ? _('отключено: ') + stopped : _('отключённых нет') ].filter(Boolean).join(' · '));
+			const last = S.history && S.ok && S.live[S.live.length - 1];
+			setText(nowRx, '↓ ' + (last ? mbit(last.total[0]) : '—'));
+			setText(nowTx, '↑ ' + (last ? mbit(last.total[1]) : '—'));
+			totalChart.set(S.live, S.now);
+
+			/* один IP считаем один раз, даже если он остался за старой записью */
+			const seen = new Set(), used = [];
+			for (const d of [ ...S.devs ].sort((a, b) => Number(!!b.online) - Number(!!a.online))) {
+				const day = S.day[d.ip];
+				if (!d.ip || !day || seen.has(d.ip)) continue;
+				seen.add(d.ip);
+				const volume = (day[0] || 0) + (day[1] || 0);
+				if (volume > 0) used.push([ d, volume ]);
+			}
+			used.sort((a, b) => b[1] - a[1]);
+			const sum = used.reduce((n, u) => n + u[1], 0), max = used.length ? used[0][1] : 0;
+			S.share = {};
+			used.forEach(([ d, n ]) => { S.share[d.mac] = max ? Math.round(100 * n / max) : 0; });
+			const parts = used.slice(0, 4).map(([ d, n ]) => ({ mac: d.mac, name: show(d), value: n }));
+			const rest = used.slice(4).reduce((n, u) => n + u[1], 0);
+			if (rest) parts.push({ mac: '', name: _('Остальные'), value: rest });
+			dayRing.set(parts.map((p, i) => [ sum ? p.value / sum : 0, PIE[p.mac ? i : 4] ]));
+			setText(dayNum, sum ? bytes(sum) : '—');
+			const key = JSON.stringify(parts.map(p => [ p.mac, p.name, Math.round(100 * p.value / sum) ]));
+			if (key === legendKey || legend.contains(document.activeElement)) return;
+			legendKey = key;
+			legend.replaceChildren(...(parts.length ? parts.map((p, i) => {
+				const dot = E('i'); dot.style.background = PIE[p.mac ? i : 4];
+				const attrs = { type: 'button' };
+				if (p.mac) attrs.click = e => pick(p.mac, e.currentTarget);
+				else attrs.disabled = '';
+				return E('button', attrs, [ dot, E('span', {}, [ p.name ]), E('b', {}, [ Math.round(100 * p.value / sum) + '%' ]) ]);
+			}) : [ E('small', {}, [ _('За сегодня трафика ещё нет') ]) ]));
+		}
+		function ringIcon(el, d) {
+			el.classList.add('nf-dv-ringed');
+			el.style.setProperty('--p', String(S.share[d.mac] || 0));
+		}
+		const isDialog = () => typeof dialog.showModal === 'function';
 
 		const run = args => fs.exec(BLOCK, args).then(parse);
+		const readOnly = typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false;
 		function act(args, ok) {
-			if (S.busy) return;
+			if (S.busy || readOnly) return;
 			S.busy = true;
 			const owner = args[1] === S.sel ? S.sel : null;
 			run(args).then(r => {
@@ -273,6 +464,7 @@ return view.extend({
 		function setIcon(el, kind, size) {
 			if (el.dataset.kind === kind) return;
 			el.dataset.kind = kind;
+			el.style.setProperty('--tint', TINT[kind] || TINT.other);
 			el.replaceChildren(glyph(kind, size));
 		}
 		function connection(d) {
@@ -289,16 +481,54 @@ return view.extend({
 			return d.active ? _('Отключено') : (d.online ? _('В сети') : _('Не в сети'));
 		}
 		function specificStatus(d) {
-			if (d.enforcement === 'ipv4' || d.enforcement === 'pending') return status(d);
+			if (d.enforcement === 'pending') return status(d);
+			if (d.enforcement === 'ipv4' && d.reason !== 'pause') return status(d);
 			return d.active ? ({
+				pause: (d.enforcement === 'ipv4' ? status(d) + ' · ' : '') + _('Пауза, осталось минут: ') + Math.max(1, Math.ceil((d.pauseLeft || 0) / 60)),
 				manual: _('Отключено вручную'), gmanual: _('Отключено группой'), quota: _('Лимит исчерпан'), sched: _('Отключено по расписанию')
 			}[d.reason] || status(d)) : status(d);
 		}
 		const fold = text => String(text || '').toLowerCase();
+		const speed = d => d.online && S.rate[d.ip] ? (S.rate[d.ip][0] || 0) + (S.rate[d.ip][1] || 0) : 0;
+		const today = d => S.day[d.ip] ? (S.day[d.ip][0] || 0) + (S.day[d.ip][1] || 0) : 0;
+		const isNew = d => !!S.fresh[d.mac.toLowerCase()];
+		/* уровень Wi-Fi: четыре полоски по дБм */
+		function signal() {
+			const node = E('span', { class: 'nf-dv-signal', role: 'img', hidden: '' }, [ E('i'), E('i'), E('i'), E('i') ]);
+			return { node, update(d) {
+				const s = d.online ? S.sig[d.mac.toLowerCase()] : 0;
+				node.hidden = !s;
+				if (!s) return;
+				const level = s >= -55 ? 4 : s >= -65 ? 3 : s >= -75 ? 2 : 1;
+				Array.from(node.children).forEach((bar, i) => bar.classList.toggle('on', i < level));
+				node.title = _('Сигнал Wi-Fi: ') + s + _(' дБм');
+				node.setAttribute('aria-label', node.title);
+			} };
+		}
+		/* трафик устройства за 7 дней: прошлые сутки из истории (по MAC), сегодня — из счётчиков */
+		function week() {
+			const node = E('div', { class: 'nf-dv-week' });
+			return { node, update(d) {
+				if (!todayKey) { node.replaceChildren(); return; }
+				const base = Date.UTC(+todayKey.slice(0,4), +todayKey.slice(4,6)-1, +todayKey.slice(6));
+				const days = [ 6, 5, 4, 3, 2, 1, 0 ].map(ago => {
+					const date = new Date(base - ago * 86400000);
+					const key = date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+					const sum = ago ? S.week.reduce((n, r) => n + (+r[0] === key && String(r[4]).toLowerCase() === d.mac.toLowerCase() ? r[2] + r[3] : 0), 0) : today(d);
+					return { sum, label: date.toLocaleDateString(NF_LOC, { weekday: 'short', timeZone: 'UTC' }) };
+				});
+				const max = Math.max(1, ...days.map(x => x.sum));
+				node.replaceChildren(...days.map(x => {
+					const bar = E('i'); bar.style.height = Math.max(2, Math.round(56 * x.sum / max)) + 'px';
+					return E('span', { title: x.label + ': ' + bytes(x.sum) }, [ E('b', {}, [ x.sum ? bytes(x.sum) : '—' ]), bar, E('small', {}, [ x.label ]) ]);
+				}));
+			} };
+		}
 		function shown() {
 			return S.devs.filter(d => (S.filter === null || (d.group || '') === S.filter) &&
 				(!S.query || [ d.name, d.ip, d.mac, d.group ].some(v => fold(v).includes(S.query))))
-				.sort((a, b) => Number(!!b.online) - Number(!!a.online) || show(a).localeCompare(show(b), NF_LOC) || a.mac.localeCompare(b.mac));
+				.sort((a, b) => (S.sort === 'traffic' ? today(b) - today(a) : Number(!!b.online) - Number(!!a.online) || (S.sort === 'speed' ? speed(b) - speed(a) : 0))
+					|| show(a).localeCompare(show(b), NF_LOC) || a.mac.localeCompare(b.mac));
 		}
 		function traffic() {
 			const values = [];
@@ -357,21 +587,21 @@ return view.extend({
 		function listItem(mac) {
 			const icon = E('span', { class: 'nf-dv-icon' });
 			const name = E('b'), state = E('span', { class: 'nf-dv-state' }), ip = E('span'), link = E('span'), group = E('span');
-			const rates = traffic();
+			const rates = traffic(), wave = signal(), badge = E('span', { class: 'nf-dv-new', hidden: '' }, [ _('Новое') ]);
 			const node = E('button', { type: 'button', class: 'nf-dv-item', 'data-mac': mac, click: e => pick(mac, e.currentTarget) }, [
-				icon, E('span', { class: 'nf-dv-identity' }, [ name, E('span', { class: 'nf-dv-meta' }, [ state, ip, link, group ]) ]),
+				icon, E('span', { class: 'nf-dv-identity' }, [ name, E('span', { class: 'nf-dv-meta' }, [ state, badge, ip, link, wave.node, group ]) ]),
 				rates.node, E('span', { class: 'nf-dv-chevron', 'aria-hidden': 'true' }) ]);
 			return {
 				node, update(d) {
 					triggerState(node, d);
-					setIcon(icon, iconOf(d), 21);
+					setIcon(icon, iconOf(d), 21); ringIcon(icon, d);
 					setText(name, show(d)); name.title = show(d);
 					setText(state, status(d)); state.classList.toggle('online', !!d.online); state.classList.toggle('limited', !!d.active);
 					setText(ip, d.ip || ''); ip.hidden = !d.ip;
 					const conn = connection(d);
 					setText(link, conn || (d.online ? _('Не определено') : '')); link.hidden = !conn && !d.online;
 					setText(group, d.group || ''); group.hidden = !d.group;
-					rates.update(d);
+					rates.update(d); wave.update(d); badge.hidden = !isNew(d);
 				}
 			};
 		}
@@ -380,8 +610,8 @@ return view.extend({
 			const node = E('button', { type: 'button', class: 'nf-dv-map-node', 'data-mac': mac, click: e => pick(mac, e.currentTarget) }, [ icon, name, live ]);
 			return {
 				node, update(d) {
-					triggerState(node, d);
-					setIcon(icon, iconOf(d), 21); setText(name, show(d)); name.title = show(d);
+					triggerState(node, d); node.classList.toggle('new', isNew(d));
+					setIcon(icon, iconOf(d), 21); ringIcon(icon, d); setText(name, show(d)); name.title = show(d);
 					const r = S.rate[d.ip] || [ 0, 0 ];
 					setText(live, d.active || d.enforcement === 'pending' ? status(d) : (S.history && d.online ? mbit((r[0] || 0) + (r[1] || 0)) : '—'));
 				}
@@ -469,8 +699,8 @@ return view.extend({
 			update(o);
 			return { node, update };
 		}
-		function disclosure(label, children) {
-			return E('details', { class: 'nf-dv-disclosure' }, [ E('summary', {}, [ label ]), E('div', { class: 'nf-dv-disclosure-body' }, children) ]);
+		function disclosure(label, children, kind) {
+			return E('details', { class: 'nf-dv-disclosure' }, [ E('summary', {}, [ glyph(kind, 18), E('span', {}, [ label ]) ]), E('div', { class: 'nf-dv-disclosure-body' }, children) ]);
 		}
 		function syncInput(field, value) {
 			const prev = field.dataset.base;
@@ -480,6 +710,8 @@ return view.extend({
 		function detail(d) {
 			const mac = d.mac, rates = traffic();
 			let current = d, groupKey = '';
+			const chart = spark(), days = week(), wave = signal();
+			const pause = E('button', { type: 'button', class: 'cbi-button cbi-button-neutral', click: () => act([ 'pause', mac, '60' ], _('Пауза на 1 час сохранена.')) }, [ _('Отключить на 1 час') ]);
 			const iconMark = E('span', { class: 'nf-dv-icon' });
 			const nameLabel = E('strong', { id: 'nf-dv-device-name' }), state = E('small');
 			const link = E('b'), ip = E('b', { class: 'mono' });
@@ -506,14 +738,17 @@ return view.extend({
 				E('div', { class: 'nf-dv-h' }, [ iconMark, E('div', {}, [ nameLabel, state ]), close ]),
 				E('div', { class: 'nf-dv-detail-scroll' }, [
 					notice, warning, rates.node,
-					E('div', { class: 'nf-dv-kv' }, [ E('div', {}, [ E('small', {}, [ _('Подключение') ]), link ]),
+					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]), chart.node ]),
+					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Трафик за 7 дней') ]), days.node ]),
+					E('div', { class: 'nf-dv-row nf-dv-access' }, [ access, pause ]),
+					E('div', { class: 'nf-dv-kv' }, [ E('div', {}, [ E('small', {}, [ _('Подключение') ]), link, wave.node ]),
 						E('div', {}, [ E('small', {}, [ 'IP' ]), ip ]),
 						E('div', {}, [ E('small', {}, [ 'MAC' ]), E('b', { class: 'mono' }, [ mac ]) ]) ]),
 					bar,
-					disclosure(_('Имя и группа'), [ E('div', { class: 'nf-dv-row' }, [ name, icon, grp, meta ]) ]),
+					disclosure(_('Имя и группа'), [ E('div', { class: 'nf-dv-row' }, [ name, icon, grp, meta ]) ], 'edit'),
 					disclosure(_('Доступ и расписание'), [
-						E('div', { class: 'nf-dv-row' }, [ access ]), schedule.node,
-						E('div', { class: 'nf-dv-row' }, [ E('span', {}, [ _('Лимит в сутки') ]), q, E('span', {}, [ _('МБ') ]), saveLimit ]) ])
+						schedule.node,
+						E('div', { class: 'nf-dv-row' }, [ E('span', {}, [ _('Лимит в сутки') ]), q, E('span', {}, [ _('МБ') ]), saveLimit ]) ], 'clock')
 				])
 			]);
 			return {
@@ -522,11 +757,14 @@ return view.extend({
 					current = next;
 					setIcon(iconMark, iconOf(next), 23);
 					setText(nameLabel, show(next)); nameLabel.title = show(next);
-					setText(state, specificStatus(next)); setText(ip, next.ip || '—');
+					setText(state, specificStatus(next) + (isNew(next) ? ' · ' + _('новое устройство') : '')); days.update(next); wave.update(next);
+					pause.hidden = readOnly || canRestore(next) || !!next.shared;
+					setText(ip, next.ip || '—');
 					const conn = connection(next), sig = S.sig[mac.toLowerCase()];
 					setText(link, conn === 'Wi-Fi' && sig ? conn + ' · ' + sig + _(' дБм') : (conn || (next.online ? _('Не определено') : '—')));
 					setText(notice, isDialog() && S.noteMac === mac ? S.note : '');
 					rates.update(next);
+					chart.set(S.live, S.now, next.mac.toLowerCase());
 					bar.hidden = !next.quota;
 					if (next.quota) {
 						const used = Number(next.used) || 0;
@@ -542,8 +780,8 @@ return view.extend({
 						next.enforcement === 'pending' && _('Правило сохранено. Проверьте аренду DHCP, подключение и правила nftables.'),
 						groupOnly && _('Верните доступ всей группе.')
 					].filter(Boolean).join(' '));
-					access.disabled = groupOnly || (!!next.shared && !restore);
-					setText(access, restore ? (next.manual ? _('Вернуть интернет') : _('Вернуть на сегодня')) :
+					access.disabled = readOnly || groupOnly || (!!next.shared && !restore);
+					setText(access, restore ? (next.manual || next.reason === 'pause' ? _('Вернуть интернет') : _('Вернуть на сегодня')) :
 						next.upstream ? _('Отключить IPv4') : _('Отключить интернет'));
 					syncInput(name, next.name || '');
 					syncInput(icon, ICON[next.icon] ? next.icon : '');
@@ -606,7 +844,10 @@ return view.extend({
 			if (isDialog()) {
 				if (panel.node.parentElement !== dialog) dialog.replaceChildren(panel.node);
 				side.hidden = true;
-				if (!dialog.open && dialog.isConnected) dialog.showModal();
+				if (!dialog.open && dialog.isConnected) {
+					dialog.classList.toggle('nf-dv-gutter', window.innerWidth > document.documentElement.clientWidth);
+					dialog.showModal();
+				}
 			} else {
 				if (dialog.open) dialog.close();
 				side.hidden = false;
@@ -625,6 +866,7 @@ return view.extend({
 			}
 			[ null, ...groupNames, '' ].forEach((value, i) => chips.children[i].setAttribute('aria-pressed', String(S.filter === value)));
 
+			drawStats();
 			const all = shown(), sel = S.devs.find(d => d.mac === S.sel);
 			const lostFocus = !sel && panel && panel.node.contains(document.activeElement);
 			if (!sel) { S.sel = null; returnFocus = null; }
@@ -655,6 +897,17 @@ return view.extend({
 
 		function refresh() {
 			const request = ++refreshNo;
+			/* история меняется редко: раз в минуту */
+			if (S.tick++ % 20 === 0) Promise.all([ 'known', 'devdaily' ].map(cmd => fs.exec(HIST, [ cmd ]).then(parse).catch(() => null))).then(([ known, daily ]) => {
+				if (known && known.rows) {
+					/* самая ранняя запись — это всё, что уже было в сети при первом запуске: новым не считается */
+					const first = Math.min(...known.rows.map(r => r[2]));
+					S.fresh = {};
+					known.rows.forEach(r => { if (r[2] > first && known.now - r[2] < 86400) S.fresh[String(r[0]).toLowerCase()] = true; });
+				}
+				if (daily && daily.rows) S.week = daily.rows;
+				draw();
+			});
 			return Promise.all([
 				run([ 'list' ]).catch(() => null), run([ 'groups' ]).catch(() => null),
 				fs.exec(HIST, [ 'devices' ]).then(parse).catch(() => null),
@@ -679,6 +932,8 @@ return view.extend({
 					(S.history ? h.rate || [] : []).forEach(r => { S.rate[r[0]] = [ r[1], r[2] ]; });
 					(h.day || []).forEach(r => { S.day[r[0]] = [ r[1], r[2] ]; });
 				}
+				if (h && /^[0-9]{8}$/.test(h.today)) todayKey = String(h.today);
+				sample(h, step);
 				S.wifi = {}; S.sig = {};
 				wifi.forEach(assoc => (assoc || []).forEach(c => {
 					if (!c.mac) return;
@@ -699,6 +954,12 @@ return view.extend({
 			draw();
 		});
 		dialog.addEventListener('cancel', e => { e.preventDefault(); closeDevice(); });
+		// Inert backdrop events target the dialog. Only its scroll pane may scroll.
+		for (const type of [ 'wheel', 'touchmove' ]) dialog.addEventListener(type, e => {
+			if (e.touches && e.touches.length > 1 || e.ctrlKey) return;
+			const body = e.target.closest('.nf-dv-detail-scroll');
+			if (!body || body.scrollHeight <= body.clientHeight) e.preventDefault();
+		}, { passive: false });
 		dialog.addEventListener('click', e => {
 			if (e.target !== dialog) return;
 			const r = dialog.getBoundingClientRect();
@@ -706,11 +967,11 @@ return view.extend({
 		});
 		mapBox.append(E('p', { class: 'nf-dv-map-note' }, [ _('На схеме устройства сгруппированы по данным роутера, без указания физических соединений.') ]),
 			mapHub, mapLanes, mapUnknown, mapEmpty);
-		roster.append(E('div', { class: 'nf-dv-toolbar' }, [ search, E('div', { class: 'nf-dv-modes', role: 'group', 'aria-label': _('Вид списка устройств') }, [ listMode, mapMode ]) ]),
+		roster.append(E('div', { class: 'nf-dv-toolbar' }, [ search, sort, E('div', { class: 'nf-dv-modes', role: 'group', 'aria-label': _('Вид списка устройств') }, [ listMode, mapMode ]) ]),
 			chips, problem, listBox, mapBox);
-		root.append(E('style', {}, DVCSS), E('h2', { class: 'nf-dv-top' }, [ _('Устройства') ]), noteEl,
+		root.append(E('style', {}, DVCSS), E('h2', { class: 'nf-dv-top' }, [ _('Устройства') ]), noteEl, stats,
 			E('div', { class: 'nf-dv-grid' }, [ roster, side ]), dialog,
-			E('details', { class: 'nf-dv-catalog' }, [ E('summary', {}, [ _('Группы') ]), grpBox ]));
+			E('details', { class: 'nf-dv-catalog' }, [ E('summary', {}, [ glyph('group', 18), E('span', {}, [ _('Группы') ]) ]), grpBox ]));
 		draw();
 		refresh();
 		poll.add(() => { if (document.hidden) return; S.note = S.busy ? S.note : ''; return refresh(); }, EVERY);
@@ -719,7 +980,7 @@ return view.extend({
 			new MutationObserver(() => nfmApplyTheme(root)).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-darkmode', 'data-theme', 'class', 'style' ] });
 			window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => nfmApplyTheme(root));
 		});
-		if (typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) root.prepend(E('p', { class: 'alert-message notice' }, [ _('Только просмотр. Для изменений войдите с правами записи.') ]));
+		if (readOnly) root.prepend(E('p', { class: 'alert-message notice' }, [ _('Только просмотр. Для изменений войдите с правами записи.') ]));
 		return root;
 	},
 

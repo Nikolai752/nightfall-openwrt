@@ -127,5 +127,26 @@ r=$(run list)
 want "LAN-порт добавлен в JSON" '"connection":"LAN4"' "$r"
 unset NF_NEIGH NF_WIFI NF_PORTMAP NF_IP NF_PING
 
+# пауза на время
+P=aa:bb:cc:dd:ee:09
+export NF_EPOCH=1000000
+want "пауза: неверная длительность" "числом минут" "$(run pause $P abc)"
+want "пауза: больше суток нельзя" "от 1 до 1440" "$(run pause $P 2000)"
+want "пауза на час" '"ok":true' "$(run pause $P 60)"
+want "пауза записана до нужного времени" "$P|1003600" "$(cat $NF_DIR/pause.list)"
+want "list: причина pause" '"reason":"pause"' "$(run list)"
+want "list: остаток паузы" '"pauseLeft":3600' "$(run list)"
+want "unblock снимает паузу" '"ok":true' "$(run unblock $P)"
+[ -s "$NF_DIR/pause.list" ] && want "паузы не осталось" "пусто" "$(cat $NF_DIR/pause.list)" || want "паузы не осталось" "да" "да"
+run pause $P 1 >/dev/null
+export NF_EPOCH=1000061
+run apply >/dev/null 2>&1
+[ -s "$NF_DIR/pause.list" ] && want "просроченная пауза убрана" "пусто" "$(cat $NF_DIR/pause.list)" || want "просроченная пауза убрана" "да" "да"
+unset NF_EPOCH
+want "schedule after pause" '"ok":true' "$(run sched "$P" 11:00 13:00 Tablet 1)"
+NF_DOW=1 NF_NOW=1200 run pause "$P" 60 >/dev/null
+NF_DOW=1 NF_NOW=1200 run unblock "$P" >/dev/null
+want "pause cancellation keeps active schedule" "$P|sched|" "$(cat "$NF_DIR/block.state")"
+
 echo; echo "ИТОГО: ok=$ok, ошибок=$bad"
 [ "$bad" -eq 0 ]

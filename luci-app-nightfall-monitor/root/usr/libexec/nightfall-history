@@ -172,7 +172,9 @@ temps)
 	printf '}\n' ;;
 devices)
 	ts=0; [ -r "$DIR/dev.rate" ] && read -r ts < "$DIR/dev.rate"
-	printf '{"now":%s,"ts":%s,"rate":' "$now" "${ts:-0}"
+	day=$(cat "$DIR/day.date" 2>/dev/null)
+	case "$day" in ''|*[!0-9]*) day=$(date +%Y%m%d) ;; esac
+	printf '{"now":%s,"ts":%s,"today":"%s","rate":' "$now" "${ts:-0}" "$day"
 	devs_json "$DIR/dev.rate" 1
 	printf ',"day":'; devs_json "$DIR/dev.day"
 	printf ',"yday":'; devs_json "$DIR/dev.yday"

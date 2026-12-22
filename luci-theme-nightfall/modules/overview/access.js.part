@@ -135,7 +135,7 @@ function blockCard(overview = false) {
 				sub = own && d.used >= own * 1048576 ? usage : groupUsage || usage;
 			} else if (d.reason === 'sched') {
 				sub = hint || tr('По расписанию');
-			} else sub = d.reason === 'gmanual' ? group : tr('Вручную');
+			} else sub = d.reason === 'gmanual' ? group : d.reason === 'pause' ? tr('Пауза на время') : tr('Вручную');
 		} else if (d.snoozed || (g.snoozed && !d.from && !own)) {
 			sub = tr('Пауза до завтра'); tone = 'configured';
 		} else if (hasRule(d)) {

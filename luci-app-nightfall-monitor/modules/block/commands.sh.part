@@ -38,6 +38,7 @@ list)
 	# устройства: ARP (кто в сети сейчас) + аренды DHCP (имена, давно не видимые) + уже заблокированные
 	{ [ -s "$DEVF" ] && awk -F'|' '$1 != "" { print "D|" $1 "|" $3 "|" $4 "|" $2 }' "$DEVF"
 	  # An offline client may have lost its last desired rule while removal is pending.
+	  [ -s "$PAUSE" ] && awk -F'|' '{ print "P", $1 }' "$PAUSE"
 	  [ -e "$DIR/block.pending" ] && [ -s "$STATE" ] && awk -F'|' '{ print "P", $1 }' "$STATE"
 	  [ -s "$LIST" ] && awk -F'|' '{ print "B", $1, ($3 == "" ? 0 : $3), ($4 == "" ? "-" : $4), ($5 == "" ? "-" : $5), ($6 == "" ? "-" : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8), ($9 == "" ? "-" : $9), $2 }' "$LIST"
 	  [ -r "$LEASES" ] && awk -v now="$(date +%s)" '$1 ~ /^[0-9]+$/ && (!$1 || $1 > now) { print "L", tolower($2), $3, ($4 == "*" ? "" : $4) }' "$LEASES"
@@ -95,6 +96,7 @@ list)
 			extra=',"enforcement":"'$mode'","ownQuota":'${q:-0}
 			[ -z "$via" ] || extra=$extra',"upstream":"'$via'","proxyState":"'$nud'"'
 			[ "$shared" != 1 ] || extra=$extra',"shared":true'
+			[ "$rs" != pause ] || extra=$extra',"pauseLeft":'$(pause_left "$m")
 			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
@@ -111,11 +113,23 @@ block)
 	m=$(lower "$2")
 	check_target "$m"
 	load_row "$m"; nn=$(clean "${3:-$R_NAME}")
-	set_row "$m" "$nn" 1 "$R_F" "$R_T" "$R_Q" "" "$R_D" "$R_X"; apply_reply ;;
+	set_row "$m" "$nn" 1 "$R_F" "$R_T" "$R_Q" "" "$R_D" "$R_X"; set_pause "$m"; apply_reply ;;
+pause)
+	mac_ok "$2" || fail "неверный MAC-адрес"
+	m=$(lower "$2"); mins=${3:-60}
+	case "$mins" in *[!0-9]*) fail "длительность нужна числом минут" ;; esac
+	mins=$(printf '%s' "$mins" | sed 's/^0*//'); mins=${mins:-0}
+	[ "$mins" -ge 1 ] && [ "$mins" -le 1440 ] || fail "пауза от 1 до 1440 минут"
+	check_target "$m"
+	case "$(reason_all "$m")" in manual|gmanual) fail "сначала снимите ручную блокировку" ;; esac
+	set_pause "$m" "$(($(epoch) + mins * 60))"; apply_reply ;;
 unblock)
 	mac_ok "$2" || fail "неверный MAC-адрес"
 	m=$(lower "$2"); load_row "$m"
 	[ "$(reason_all "$m")" = gmanual ] && fail "устройство отключено группой «$(group_of "$m")»: верните группу"
+	# снятие паузы не отменяет расписание и лимит
+	if [ "$R_MAN" != 1 ] && [ "$(pause_left "$m")" -gt 0 ]; then set_pause "$m"; apply_reply; exit 0; fi
+	set_pause "$m"
 	# если интернет отключён лимитом или расписанием, «вернуть» пропускает их до конца суток
 	rs=$(calc_reason "$m" 0 "$R_F" "$R_T" "$R_Q" "$R_SN" "$R_D" "$R_X"); sn=$R_SN
 	if [ -z "$rs" ] && [ "$R_MAN" != 1 ]; then if [ -e "$DIR/block.pending" ]; then
@@ -264,6 +278,6 @@ log)
 apply)
 	apply ;;
 *)
-	echo "usage: nightfall-block list [access] | diagnose | block|unblock MAC | sched|sadd|sdel|quota MAC ... | meta MAC NAME ICON GROUP | groups | gadd|gdel|gblock|gunblock G | gsched G f t [days]|off | gsadd|gsdel G ... | gquota G MB|off | log | apply" >&2
+	echo "usage: nightfall-block list [access] | diagnose | block|unblock MAC | pause MAC [MIN] | sched|sadd|sdel|quota MAC ... | meta MAC NAME ICON GROUP | groups | gadd|gdel|gblock|gunblock G | gsched G f t [days]|off | gsadd|gsdel G ... | gquota G MB|off | log | apply" >&2
 	exit 1 ;;
 esac

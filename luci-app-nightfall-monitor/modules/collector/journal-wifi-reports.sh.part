@@ -55,7 +55,7 @@ collector_install_traps
 # блокировка устройств: правила применяются при старте и раз в минуту (расписание), если список не пуст
 do_block() {
 	[ -x "$BLOCKBIN" ] || return 0
-	if [ -s "$BLOCKLIST" ] || [ -s "$GROUPLIST" ] || [ -e "$DIR/block.pending" ]; then
+	if [ -s "$BLOCKLIST" ] || [ -s "$GROUPLIST" ] || [ -s "$DIR/pause.list" ] || [ -e "$DIR/block.pending" ]; then
 		bt=$((bt + 1)); [ "$bt" = 1 ] || [ $((now - blast)) -ge 60 ] || return 0
 		blast=$now; "$BLOCKBIN" apply >/dev/null 2>&1; bhad=1
 	elif [ "$bhad" = 1 ]; then

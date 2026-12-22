@@ -98,7 +98,20 @@ has() { if ! grep -Fq "$1" "$batch"; then echo "Missing $1" >&2; cat "$batch" >&
 lacks() { if grep -Fq "$1" "$batch"; then echo "Unexpected $1" >&2; cat "$batch" >&2; exit 1; fi; }
 event() { ACTION="$1" IPADDR="$2" sh "$H"; }
 initial
+export NF_EPOCH=1000000
+ok pause "$A" 60
+has "$A timeout 3600s"
+has "\"br-lan\" . $RELAY . $IP1 timeout "
+lacks "$IP2"
+ask pause "$RELAY" 60 | grep -q '"ok":false'
+export NF_EPOCH=1003595
+ask apply
+has "$IP1 timeout 5s"
+ok unblock "$A"
+unset NF_EPOCH
+initial
 ok block "$D" iPhone
+ask pause "$D" 60 | grep -q '"ok":false'
 has "elements = { $D }"
 lacks blocked_relay4
 ok block "$A" Tablet
