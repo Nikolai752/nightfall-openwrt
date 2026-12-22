@@ -49,7 +49,8 @@ async function start(page, dark = false) {
 			quota:i===0?100:0, used:i===0?2097152:0, group:i===0||i===3?'Семья':(i===4?'Гости':''),
 			wifi:i===2, connection:i===1?'LAN4':(i===2?'LAN2':''), active:i===4, reason:i===4?'sched':'',
 			...(i===0?{from:'02:00',to:'06:00',days:'12345'}:{}) }));
-		const history = { rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
+		// Deterministic router timestamps, independent of the host clock.
+		const history = { now:10000, ts:9990, info:{step:15}, rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
 		const calls = [];
 		const fs = { exec: async (cmd, args) => {
 			calls.push([ cmd, ...args ]);
@@ -121,6 +122,10 @@ async function run(browser, width, deep) {
 		assert.match(await row(page,'03').innerText(), /Не определено/);
 		assert.doesNotMatch(await page.locator('.nf-dv-list').innerText(), /кабель/i);
 		assert.match(await first.locator('.nf-dv-traffic').innerText(), /Сейчас[\s\S]*6,0 Мбит\/с[\s\S]*4,0 Мбит\/с[\s\S]*Сегодня[\s\S]*2,0 МБ[\s\S]*1,0 МБ/);
+		await page.evaluate(async () => { window.__devicesTest.history.ts=9900; await window.__devTick(); });
+		assert.match(await first.locator('.nf-dv-traffic').innerText(),/Сейчас[\s\S]*↓ —[\s\S]*↑ —[\s\S]*Сегодня[\s\S]*2,0 МБ[\s\S]*1,0 МБ/);
+		await page.evaluate(async () => { window.__devicesTest.history.ts=9990; await window.__devTick(); });
+		assert.match(await first.locator('.nf-dv-traffic').innerText(),/6,0 Мбит\/с/);
 		await search.fill('192.0.2.2'); assert.equal(await page.locator('.nf-dv-item').count(), 1);
 		await search.fill('нет-такого'); assert.match(await page.locator('.nf-dv-list').innerText(), /Ничего не найдено/);
 		await search.fill(''); assert(await active(search));
