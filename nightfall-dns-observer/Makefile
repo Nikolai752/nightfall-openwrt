@@ -27,9 +27,14 @@ define Build/Prepare
 	$(CP) ./src/nightfall-dns-observer.c $(PKG_BUILD_DIR)/
 endef
 
+# Keep the package's original minimum of 2; retain SDK level 3 when present.
+# Supply one definition even if both the compiler and preprocessor flags have it.
+NF_COMPILE_FLAGS = $(filter-out -D_FORTIFY_SOURCE%,$(TARGET_CPPFLAGS) $(TARGET_CFLAGS))
+NF_FORTIFY = $(if $(filter -D_FORTIFY_SOURCE=3,$(TARGET_CPPFLAGS) $(TARGET_CFLAGS)),-D_FORTIFY_SOURCE=3,-D_FORTIFY_SOURCE=2)
+
 define Build/Compile
-	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c99 -Os -Wall -Wextra -Werror \
-		-fstack-protector-strong $(if $(filter -D_FORTIFY_SOURCE%,$(TARGET_CFLAGS) $(TARGET_CPPFLAGS)),,-D_FORTIFY_SOURCE=2) \
+	$(TARGET_CC) $(NF_COMPILE_FLAGS) -std=c99 -Os -Wall -Wextra -Werror \
+		-fstack-protector-strong $(NF_FORTIFY) \
 		$(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/nightfall-dns-observer \
 		$(PKG_BUILD_DIR)/nightfall-dns-observer.c
 endef

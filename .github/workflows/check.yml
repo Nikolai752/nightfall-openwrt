@@ -148,7 +148,8 @@ jobs:
       - run: |
           sh luci-app-nightfall-monitor/modules/build.sh
           sh luci-theme-nightfall/modules/build.sh
-          npm install --no-save playwright@1.49.0
+          # Keep the existing Chromium baseline above and also test a current WebKit.
+          npm install --no-save playwright@1.66.1
           npx playwright install --with-deps webkit
           NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
