@@ -192,10 +192,10 @@ return baseclass.extend({
 				else verdict = [ _('Канал '), E('b', {}, String(m.own)), _(' загружен (сетей на нём: ') + m.cur.k + _(', нагрузка ') + nf1.format(m.cur.load) + _('). Свободнее канал '), E('b', {}, String(m.best.ch)), _(' (нагрузка ') + nf1.format(m.best.load) + _('). Сменить: «Сеть → Беспроводная сеть → Изменить → Канал».') + (m.auto ? _(' Сейчас стоит «auto»: роутер выбирает сам, но не всегда удачно.') : '') ];
 				const top = m.nets.slice().sort((a, b) => b.sig - a.sig).slice(0, 8);
 				return E('div', { class: 'nfm-air-r' }, [
-					E('h4', {}, [ BANDS[m.band] || m.band, E('small', {}, rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '')) ]),
+					E('h4', {}, [ BANDS[m.band] || m.band, E('small', {}, [ rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '') ]) ]),
 					bars, xs, E('div', { class: 'nfm-air-v' }, verdict),
 					top.length ? E('table', { class: 'nfm-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Соседняя сеть')), E('th', { class: 'r' }, _('Канал')), E('th', { class: 'r' }, _('Сигнал')) ])),
-						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, x.ssid || E('i', {}, _('скрытая сеть'))), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) : E('div', { class: 'nfm-note-s' }, _('Соседних сетей не найдено.')) ]);
+						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, [ x.ssid || E('i', {}, _('скрытая сеть')) ]), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) : E('div', { class: 'nfm-note-s' }, _('Соседних сетей не найдено.')) ]);
 			});
 			airBody.replaceChildren(...secs, E('div', { class: 'nfm-note-s' }, _('Нагрузка считается по числу соседних сетей и их силе; на 2,4 ГГц учитывается наложение соседних каналов, поэтому советуются только 1, 6 и 11. На 5 ГГц советуются каналы без радиолокационного режима (DFS). Измерено ') + new Date(S.airT).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit' }) + '. ' + _('Каналы выше 6 ГГц и ширина канала 80/160 МГц в расчёте упрощены.')), E('div', { style: 'margin-top:8px' }, airBtn));
 		}

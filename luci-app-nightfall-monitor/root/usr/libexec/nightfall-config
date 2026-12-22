@@ -18,7 +18,7 @@ json_obj() {    # json_obj FILE [FALLBACK_FILE]: ключ, которого не
 	for k in $KEYS; do
 		if [ -r "$1" ] && grep -q "^$k=" "$1"; then v=$(val "$1" "$k"); else v=$(val "${2:-$1}" "$k"); fi
 		[ "$n" -gt 0 ] && printf ','
-		[ "$k" = TG_TOKEN ] && [ -n "$v" ] && v="***"      # токен наружу не отдаём
+		case "$k" in TG_TOKEN|TG_PROXY) [ -z "$v" ] || v="***" ;; esac
 		printf '"%s":"%s"' "$k" "$v"
 		n=$((n + 1))
 	done
@@ -127,7 +127,7 @@ set)
 		TG_USERS) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^[0-9]{3,20}(,[0-9]{3,20}){0,19}$' || fail "TG_USERS: числовые id через запятую, например 123456789,987654321" ;;
 		TG_REPORT) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^([01][0-9]|2[0-3]):[0-5][0-9]$' || fail "TG_REPORT: время вида 21:00 или пусто" ;;
 		TG_IFACE) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^[A-Za-z0-9_.-]{1,15}$' || fail "TG_IFACE: нужно имя интерфейса, например wg0" ;;
-		TG_PROXY) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^(http|https|socks5|socks5h)://[A-Za-z0-9._:@%-]{1,100}$' || fail "TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port" ;;
+		TG_PROXY) [ "$v" = "***" ] && continue; [ -z "$v" ] || printf '%s' "$v" | grep -qE '^(http|https|socks5|socks5h)://[A-Za-z0-9._:@%-]{1,100}$' || fail "TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port" ;;
 		TG_ROUTE_MODE) case "$v" in ''|system|proxy|vpn) ;; *) fail "TG_ROUTE_MODE: допустимы system, proxy или vpn" ;; esac ;;
 		TG_ROUTE_OUTPUT)
 			case "$v" in
@@ -186,7 +186,7 @@ set)
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
 		[ "$k" = DNS_KEEP_HOURS ] && v=$(normalize_decimal "$v")
-		[ "$k" = TG_TOKEN ] && [ "$v" = "***" ] && continue
+		case "$k:$v" in 'TG_TOKEN:***'|'TG_PROXY:***') continue ;; esac
 		# Use stdin for the value so the Telegram token stays out of argv.
 		printf '%s\n' "$v" | awk -v key="$k" '
 			NR == 1 { value=$0; next }

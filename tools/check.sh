@@ -7,6 +7,7 @@ sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
 sh tools/test-audit-collector.sh || exit 1
 sh tools/test-audit-storage.sh || exit 1
+node tools/test-audit-ui.js || exit 1
 sh tools/test-block-commit.sh || exit 1
 sh tools/test-block-relay.sh || exit 1
 fail=0

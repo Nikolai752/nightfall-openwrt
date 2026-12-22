@@ -57,3 +57,9 @@ grep -q '^CPU_MINUTES=8' "$NF_CONF"
 grep -q '^BACKUP_KEEP=13' "$NF_CONF"
 grep -q '^TEMP_WARN=77' "$NF_CONF"
 echo 'PASS: guest timer failure/retry; concurrent monitor config updates'
+sh "$L/nightfall-config" set TG_PROXY=http://sample:example@localhost:80 | grep -q '"ok":true'
+sh "$L/nightfall-config" get > "$T/cfg.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["values"]["TG_PROXY"]=="***"' "$T/cfg.json"
+sh "$L/nightfall-config" set 'TG_PROXY=***' | grep -q '"ok":true'
+grep -q '^TG_PROXY=http://sample:example@localhost:80' "$NF_CONF"
+echo 'PASS: normal form saves preserve masked proxy'

@@ -242,7 +242,7 @@ return baseclass.extend({
 			const currentServices = Array.from(rlSvc.options).slice(1).map(o => o.value);
 			if (currentServices.join('\u0000') !== svcs.join('\u0000')) {
 				const cur = rlSvc.value;
-				rlSvc.replaceChildren(E('option', { value: '' }, _('Все службы')), ...svcs.map(v => E('option', { value: v }, v)));
+				rlSvc.replaceChildren(E('option', { value: '' }, _('Все службы')), ...svcs.map(v => E('option', { value: v }, [ v ])));
 				rlSvc.value = svcs.includes(cur) ? cur : '';
 			}
 			const diagnostics = {};
@@ -298,33 +298,33 @@ return baseclass.extend({
 				const time = String(x[0] || '').replace(/^([A-Z][a-z]{2}) (\d+) /, (m, a, d) => d + ' ' + (MONRU[a] || a) + ', ');
 				const repeats = group.rows.length;
 				const occurrences = repeats > 1 ? E('div', { class: 'nfm-log-occurrences' }, group.rows.slice().reverse().map(row =>
-					E('div', {}, [ E('time', {}, String(row[0] || '')), E('span', {}, String(row[1] || '')), E('span', {}, String(row[3] || '')) ])
+					E('div', {}, [ E('time', {}, [ String(row[0] || '') ]), E('span', {}, [ String(row[1] || '') ]), E('span', {}, [ String(row[3] || '') ]) ])
 				)) : '';
 				const groupKey = group.key || routerLogFingerprint(x);
 				const item = E('details', { class: 'nfm-rlog-item', 'data-log-key': groupKey }, [
 					E('summary', { class: 'nfm-ev-i ' + meta.cls, title: _('Раскрыть подробности записи') }, [
-						E('i', { 'aria-hidden': 'true' }), E('time', {}, time),
+						E('i', { 'aria-hidden': 'true' }), E('time', {}, [ time ]),
 						E('span', { class: 'nfm-log-line' }, [
-							E('b', { class: 'nfm-log-service' }, serviceName),
+							E('b', { class: 'nfm-log-service' }, [ serviceName ]),
 							E('span', { class: 'nfm-log-level ' + meta.cls, title: meta.title }, meta.tag),
-							E('span', { class: 'nfm-log-text' }, String(x[3] || '')),
+							E('span', { class: 'nfm-log-text' }, [ String(x[3] || '') ]),
 							repeats > 1 ? E('span', { class: 'nfm-log-repeat' }, '× ' + repeats) : ''
 						])
 					]),
 					E('div', { class: 'nfm-log-detail' }, [
 						E('div', { class: 'nfm-log-detail-head' }, [
 							E('div', { class: 'nfm-log-detail-meta' }, [
-								E('span', {}, [ _('Служба: '), E('b', {}, serviceName) ]),
-								E('span', {}, [ _('Приоритет syslog: '), E('b', {}, String(x[1] || _('не указан'))) ]),
+								E('span', {}, [ _('Служба: '), E('b', {}, [ serviceName ]) ]),
+								E('span', {}, [ _('Приоритет syslog: '), E('b', {}, [ String(x[1] || _('не указан')) ]) ]),
 								E('span', {}, [ _('Класс: '), E('b', {}, meta.title) ]),
 								E('span', {}, [ _('Повторов в буфере: '), E('b', {}, String(repeats)) ]),
-								E('span', {}, [ _('Первое событие: '), E('b', {}, String(group.rows[0][0] || _('не указано'))) ]),
-								E('span', {}, [ _('Последнее событие: '), E('b', {}, String(x[0] || _('не указано'))) ])
+								E('span', {}, [ _('Первое событие: '), E('b', {}, [ String(group.rows[0][0] || _('не указано')) ]) ]),
+								E('span', {}, [ _('Последнее событие: '), E('b', {}, [ String(x[0] || _('не указано')) ]) ])
 							]),
 							E('button', { type: 'button', class: 'nfm-btn', click: ev => { ev.preventDefault(); copyRouterLogRows(group.rows); } }, repeats > 1 ? _('Копировать группу') : _('Копировать запись'))
 						]),
 						occurrences,
-						E('pre', { class: 'nfm-log-full' }, String(x[3] || ''))
+						E('pre', { class: 'nfm-log-full' }, [ String(x[3] || '') ])
 					])
 				]);
 				item.open = !!(S.rlExpanded && S.rlExpanded[groupKey]);
