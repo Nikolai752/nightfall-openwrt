@@ -1,3 +1,19 @@
+## v1.30.35 · Бот после обрыва связи
+
+- Если связи с Telegram нет больше 60 секунд, бот пропускает старые команды и нажатия кнопок и сообщает о восстановлении связи. При более коротком сбое очередь сохраняется.
+
+### English
+
+## v1.30.35 · Telegram bot reconnection
+
+- After more than 60 seconds offline, the bot skips queued commands and button presses and sends a recovery message. Shorter outages preserve the queue.
+
+### 中文
+
+## v1.30.35 · Telegram 机器人重新连接
+
+- 与 Telegram 断开连接超过 60 秒后，机器人会跳过积压的命令和按钮操作，并发送连接恢复通知。断线不超过 60 秒时会保留队列。
+
 ## v1.30.34 · Проверка установки через зеркала
 
 - По результатам проверки **@ntbowen** на роутере в Китае первым зеркалом стало `gh-proxy.com`, запасным — `ghproxy.net`.

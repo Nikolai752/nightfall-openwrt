@@ -91,6 +91,10 @@ The browser may still be using an old CSS file. Hard-refresh the page (**Ctrl+F5
 
 ## Telegram
 
+### Will the bot run commands queued during an outage?
+
+If the bot stays running and reconnects within 60 seconds, it processes the queue. After a longer outage it skips the queue and announces that it has reconnected. Send any commands you still need again. The bot always skips the queue on startup.
+
 ### The bot reported a rollback or has not delivered an update result. Should I install again?
 
 Not yet. First check `/usr/libexec/nightfall-update status` on the router. `done` means installation finished; `rolledback` means the previous version was restored; `rollback_failed` means automatic recovery did not finish. In the last case, keep the error and do not start another installation blindly. An update in progress has no final result yet. If Telegram is unavailable, the bot retries delivery of the result.
