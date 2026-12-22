@@ -73,7 +73,22 @@ assert.strictEqual(air({...radio,ht:'HE80'},[]).best,null);assert.strictEqual(ai
 assert.strictEqual(air({...radio,allowed:[]},[]).best,null);assert.strictEqual(air({...radio,ghz:2.437,ch:6,allowed:[allowed(2437,6)]},[]).best.ch,6);
 
 const radios=bind(section(M+'nightfall-monitor-wifi.js','function collectRadios(','function fetchWifiModel('),'collectRadios',{});
+async function lazyScenes() {
+ const vm=require('vm'), listeners={}, events=[], pending={}, counts={}; let bg='mica';
+ const doc={currentScript:{src:'/static/seasons/loader.js?v=t'},body:{classList:{contains:()=>false}},documentElement:{getAttribute:()=>bg},
+  addEventListener:(k,fn)=>{listeners[k]=fn},createElement:()=>({}),dispatchEvent:e=>events.push(e.type),
+  head:{appendChild(s){const p=s.src.split('?')[0];pending[p]=s;counts[p]=(counts[p]||0)+1;}}};
+ vm.runInNewContext(src('luci-theme-nightfall/htdocs/luci-static/nightfall/seasons/loader.js'),{document:doc,window:{addEventListener(){},matchMedia:()=>({matches:false})},Event:class{constructor(t){this.type=t}}});
+ const tick=()=>new Promise(r=>setImmediate(r)); assert.deepStrictEqual(counts,{});
+ bg='stars';listeners['nf-prefs']();bg='summer';listeners['nf-prefs']();
+ pending['/static/seasons/stars.js'].onload();await tick();assert(!counts['/static/season-core.js']);
+ pending['/static/seasons/summer.js'].onload();await tick();pending['/static/season-core.js'].onload();await tick();
+ assert.deepStrictEqual(events,['nf-season-ready']);bg='stars';listeners['nf-prefs']();await tick();
+ assert.strictEqual(counts['/static/season-core.js'],1);assert.strictEqual(counts['/static/seasons/stars.js'],1);
+ assert(!counts['/static/seasons/winter.js']);assert(!counts['/static/seasons/winter-landscape.js']);
+}
 (async()=>{
+ await lazyScenes();
  const fail=await tryBlock({code:0,stdout:'{"ok":false}'}), ok=await tryBlock({code:0,stdout:'{"ok":true}'}); assert(!fail.marked && !fail.el.hidden && !fail.button.disabled); assert(ok.marked && ok.el.hidden);
  assert.deepStrictEqual(await radios(['main','guest'], s=>s==='main'?[s]:Promise.reject(Error())),['main']);
  await assert.rejects(radios(['off'],()=>{throw Error('offline')}));

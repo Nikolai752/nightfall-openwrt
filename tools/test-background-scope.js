@@ -90,8 +90,8 @@ for (const [moduleName, fileName] of canvasModules) {
     errors.push('seasons/loader.js: Canvas module is not loaded: ' + moduleName);
   }
 }
-if (seasonLoader.indexOf("'seasons/sunset-ocean.js'") > seasonLoader.indexOf("'season-core.js'")) {
-  errors.push('seasons/loader.js: Canvas modules must load before the shared lifecycle');
+if (!seasonLoader.includes('Promise.all(needed)') || !seasonLoader.includes('ticket!==selection') || !seasonLoader.includes("load('season-core.js')")) {
+  errors.push('seasons/loader.js: selected chunks must settle before the lifecycle, ignoring a stale selection');
 }
 if (!seasonCore.includes("root.getAttribute('data-nf-login-season')") ||
     !seasonCore.includes("if (login && value === 'off') return '';")) {

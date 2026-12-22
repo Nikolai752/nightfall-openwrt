@@ -1,20 +1,45 @@
 /*!
- * Nightfall seasonal module loader.
- * Load season modules before the shared lifecycle starts.
+ * Nightfall seasonal module loader. CSS-only backgrounds require no canvas scripts.
  */
-(function (document) {
+(function (document, window) {
 	'use strict';
 	var src = document.currentScript && document.currentScript.src || '';
 	var base = src.replace(/seasons\/loader\.js(?:\?.*)?$/, '');
-	var files = ['seasons/winter.js', 'seasons/winter-landscape.js', 'seasons/spring.js', 'seasons/summer.js', 'seasons/autumn.js', 'seasons/aurora.js', 'seasons/fogmount.js', 'seasons/rain.js', 'seasons/underwater.js', 'seasons/stars.js', 'seasons/sunset-ocean.js', 'seasons/worlds.js', 'season-core.js'];
-	function load(index) {
-		if (index >= files.length) return;
-		var script = document.createElement('script');
-		script.src = base + files[index] + '?v=20261208loginwinterdecor1';
-		script.async = false;
-		script.onload = function () { load(index + 1); };
-		script.onerror = function () { if (window.console) console.error('Nightfall season module failed:', script.src); load(index + 1); };
-		(document.head || document.documentElement).appendChild(script);
+	var version = src.indexOf('?') >= 0 ? src.slice(src.indexOf('?')) : '';
+	var requested = Object.create(null), selection = 0, last = '';
+	var assets = {
+		winter:'seasons/winter.js', spring:'seasons/spring.js', summer:'seasons/summer.js', autumn:'seasons/autumn.js',
+		aurora:'seasons/aurora.js', fogmount:'seasons/fogmount.js', rain:'seasons/rain.js', underwater:'seasons/underwater.js',
+		stars:'seasons/stars.js', sunset:'seasons/sunset-ocean.js', ocean:'seasons/sunset-ocean.js',
+		mountains:'seasons/worlds.js', waves:'seasons/worlds.js', forest:'seasons/worlds.js', space:'seasons/worlds.js'
+	};
+	function load(path) {
+		if (!requested[path]) requested[path] = new Promise(function (resolve, reject) {
+			var script=document.createElement('script'); script.src=base+path+version;
+			script.onload=resolve; script.onerror=function () { delete requested[path]; reject(new Error('Nightfall scene unavailable')); };
+			(document.head || document.documentElement).appendChild(script);
+		});
+		return requested[path];
 	}
-	load(0);
-})(document);
+	function sync() {
+		if (!document.body || document.hidden) return;
+		var login=document.body.classList.contains('nf-blank'), root=document.documentElement;
+		var name=root.getAttribute(login?'data-nf-login-season':'data-nf-bg') || '';
+		if (name==='snow') name='winter'; if (name==='leaves') name='autumn';
+		var landscape=name==='winter' && !login && !(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+		var key=name+':'+landscape; if (key===last) return; last=key;
+		var ticket=++selection;
+		if (!Object.prototype.hasOwnProperty.call(assets,name)) return;
+		var needed=[load(assets[name])]; if (landscape) needed.push(load('seasons/winter-landscape.js'));
+		Promise.all(needed).then(function () {
+			if (ticket!==selection) return;
+			return load('season-core.js').then(function () {
+				if (ticket===selection) document.dispatchEvent(new Event('nf-season-ready'));
+			});
+		}).catch(function () { if (ticket===selection) last=''; }); // retry only on a later preference/visibility change
+	}
+	document.addEventListener('nf-prefs',sync);
+	document.addEventListener('visibilitychange',sync);
+	window.addEventListener('resize',sync,{passive:true});
+	if (document.readyState==='loading') document.addEventListener('DOMContentLoaded',sync,{once:true}); else sync();
+})(document, window);

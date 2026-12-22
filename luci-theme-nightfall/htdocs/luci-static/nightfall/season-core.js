@@ -139,6 +139,7 @@
 	});
 	window.addEventListener('resize', function () { resize(); start(); }, { passive: true });
 	document.addEventListener('nf-prefs', start);
+	document.addEventListener('nf-season-ready', start);
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 	else start();
 })(window, document);
