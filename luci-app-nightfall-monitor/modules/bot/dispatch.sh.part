@@ -88,18 +88,21 @@ if [ "$1" = report ]; then reply() { printf '%s\n' "$1"; }; cmd_report; exit 0; 
 date +%s > "$DIR/bot.start"; rm -f "$DIR/bot.err"
 # Do not poll from offset zero on a network/API error or malformed response.
 # offset=-1 returns at most the last pending update. Discard it as well.
+skip_queue() {
+	r=$("$NOTIFY" raw getUpdates -d offset=-1 -d limit=1 2>/dev/null) || return 1
+	next_off=$(printf '%s\n' "$r" | tr -d '[:space:]' | awk '
+		/^\{"ok":true,"result":\[\]\}$/ {print 0; exit}
+		/^\{"ok":true,"result":\[\{"update_id":[0-9]+(,.*)?\}\]\}$/ {
+			sub(/^\{"ok":true,"result":\[\{"update_id":/, "")
+			sub(/[^0-9].*/, "")
+			if (length <= 10) printf "%.0f\n", $0 + 1
+		}')
+	[ -n "$next_off" ] || return 1
+	off=$next_off
+	r=""
+}
 delay=1
-while :; do
-	if r=$("$NOTIFY" raw getUpdates -d offset=-1 -d limit=1 2>/dev/null); then
-		off=$(printf '%s\n' "$r" | tr -d '[:space:]' | awk '
-			/^\{"ok":true,"result":\[\]\}$/ {print 0; exit}
-			/^\{"ok":true,"result":\[\{"update_id":[0-9]+[,}].*\]\}$/ {
-				sub(/^\{"ok":true,"result":\[\{"update_id":/, "")
-				sub(/[^0-9].*/, "")
-				if (length <= 10) printf "%.0f\n", $0 + 1
-			}')
-		[ -z "$off" ] || break
-	fi
+until skip_queue; do
 	sleep "$delay"
 	[ "$delay" -ge 30 ] || delay=$((delay * 2))
 done
