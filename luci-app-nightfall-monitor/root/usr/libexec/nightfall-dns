@@ -6,7 +6,14 @@ LOGREAD=${NF_LOGREAD:-logread}
 UCI=${NF_UCI:-uci}
 [ "$1" = top ] || { echo "usage: nightfall-dns top" >&2; exit 1; }
 lq=$($UCI -q get 'dhcp.@dnsmasq[0].logqueries' 2>/dev/null)
-$LOGREAD 2>/dev/null | awk -v lq="$lq" '
+# Nightfall's app collector sends dnsmasq to its private log rather than syslog.
+dnslog=${NF_DNSLOG:-/tmp/nightfall-dns.log}
+facility=$("$UCI" -q get 'dhcp.@dnsmasq[0].logfacility' 2>/dev/null)
+if [ "$facility" = "$dnslog" ] && [ -f "$dnslog" ] && [ -r "$dnslog" ]; then
+	tail -n 5000 "$dnslog"
+else
+	"$LOGREAD" 2>/dev/null
+fi | awk -v lq="$lq" '
 function site(d,   n, p, tld, sld) {
 	n = split(d, p, "."); if (n < 2) return d
 	tld = p[n]; sld = p[n - 1]
