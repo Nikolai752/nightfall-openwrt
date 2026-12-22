@@ -28,8 +28,8 @@ define Build/Prepare
 endef
 
 define Build/Compile
-	$(TARGET_CC) $(TARGET_CFLAGS) -std=c99 -Os -Wall -Wextra -Werror \
-		-fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+	$(TARGET_CC) $(TARGET_CPPFLAGS) $(TARGET_CFLAGS) -std=c99 -Os -Wall -Wextra -Werror \
+		-fstack-protector-strong $(if $(filter -D_FORTIFY_SOURCE%,$(TARGET_CFLAGS) $(TARGET_CPPFLAGS)),,-D_FORTIFY_SOURCE=2) \
 		$(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/nightfall-dns-observer \
 		$(PKG_BUILD_DIR)/nightfall-dns-observer.c
 endef
