@@ -246,7 +246,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 **One command via mirrors, including China.** Copy this command from a trusted README. It pins the SHA-256 of `install.sh`, which verifies the signature of `install-update.sh` before running it. Requires a stable release from v1.30.34 onward.
 ```sh
-( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in ghfast.top gh-proxy.com mirror.ghproxy.com; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 11755611f4b56555c359d256198bef5d1fac590d57429d50a535f2a42293ca5a ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
+( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in gh-proxy.com ghproxy.net; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 8f3ca1bca6f26c36d49f6986e46f0ef6bb16976b781d81d9e3c291901f8f19c6 ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
 ```
 
 If `wget` cannot handle HTTPS:
@@ -293,7 +293,7 @@ Use the same command as for installation. Your settings are kept. If the version
 
 LuCI and Telegram verify the archive with the same embedded key and attempt rollback if extraction fails. Afterwards the session restarts. Sign in again in the same browser to see the “What’s new” dialog with entries from `CHANGELOG.md`; it is acknowledged only when you press “Got it”. A clean install does not show this dialog. If the changelog cannot be loaded, the theme retries on the next sign-in.
 
-GitHub and the preferred mirror are queried in parallel. Other mirrors are tried on verification failure. A mirror is cached in `/tmp` after archive verification. Version checks use the direct GitHub API and signed `latest.json`. Mirrors may delay discovery of a new release.
+By default, the installer downloads the archive from GitHub and `gh-proxy.com` in parallel. If neither source provides a valid archive, it tries `ghproxy.net`. After verification, the installer caches the working mirror in `/tmp` and prefers it on the next download. Set `NF_MIRRORS` to override the list. Version checks use the direct GitHub API and signed `latest.json`. Mirrors may delay discovery of a new release.
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 

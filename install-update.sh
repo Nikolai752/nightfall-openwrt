@@ -145,9 +145,9 @@ ensure_base64() {
  fi
  command -v base64 >/dev/null 2>&1 || { command -v busybox >/dev/null 2>&1 && busybox base64 </dev/null >/dev/null 2>&1; } || die "coreutils-base64 установлен, но команда base64 недоступна"
 }
-MIRRORS=${NF_MIRRORS-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
+MIRRORS=${NF_MIRRORS-"https://gh-proxy.com/ https://ghproxy.net/"}
 MIRCACHE="$TMP/nightfall-update.mirror"
-TMO=${NF_DL_TIMEOUT:-20}
+TMO=${NF_DL_TIMEOUT:-15}
 stop_transfer() {
 	trap '' HUP INT TERM
 	# Only the disposable download into this worker's private directory.

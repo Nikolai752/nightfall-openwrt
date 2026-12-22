@@ -2,7 +2,7 @@
 # Trusted bootstrap. Never execute an adjacent file or a mirror response unsigned.
 set -eu
 URL=${NF_INSTALL_URL:-https://github.com/Nikolai752/nightfall-openwrt/releases/latest/download/install-update.sh}
-MIRRORS=${NF_MIRRORS-"https://ghfast.top/ https://gh-proxy.com/ https://mirror.ghproxy.com/"}
+MIRRORS=${NF_MIRRORS-"https://gh-proxy.com/ https://ghproxy.net/"}
 TMO=${NF_DL_TIMEOUT:-15}
 command -v usign >/dev/null 2>&1 || { echo "Установите usign (apk add usign или opkg install usign)." >&2; exit 1; }
 D=$(mktemp -d "${TMPDIR:-/tmp}/nightfall-bootstrap.XXXXXX")

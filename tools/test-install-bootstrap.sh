@@ -37,7 +37,7 @@ for a in "\$@"; do
 done
 mode=\$(cat "$T/mode" 2>/dev/null || echo fail)
 mirror=ok
-case "\$*" in *ghfast.top*) mirror=ok;; *) mirror=fail;; esac
+case "\$*" in *custom.invalid*) mirror=ok;; *) mirror=fail;; esac
 if [ "\$mode" = hang ] && [ "\$mirror" = fail ]; then
 	sleep 30
 	exit 1
@@ -63,14 +63,14 @@ run_install() {
 	rm -f "$T/clients.log" "$T/ran"
 	mkdir -p "$T/iso"
 	fixture_installer "$ROOT/install.sh" "$T/iso/install.sh"
-	( cd "$T/work" && PATH="$T/bin:$PATH" NF_DL_TIMEOUT=2 NF_MIRRORS="https://ghfast.top/" \
+	( cd "$T/work" && PATH="$T/bin:$PATH" NF_DL_TIMEOUT=2 NF_MIRRORS="https://custom.invalid/" \
 		sh "$T/iso/install.sh" > "$T/out.log" 2>&1 )
 }
 
 # 1. Direct fails, mirror succeeds -> payload executed via mirror.
 echo fail > "$T/mode"; make_clients
 run_install && ls "$T/ran" >/dev/null 2>&1 && \
-grep -q 'ghfast.top' "$T/clients.log" \
+grep -Fq 'https://custom.invalid/' "$T/clients.log" \
 	&& ok "mirror fallback executes payload" || bad "mirror fallback executes payload"
 rm -f "$T/ran"
 

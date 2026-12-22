@@ -267,7 +267,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 **Одна команда через зеркала, в том числе для Китая.** Скопируйте её из доверенной копии README. Команда проверяет SHA-256 `install.sh`, затем загрузчик проверяет подпись `install-update.sh` до запуска. Нужен стабильный релиз от v1.30.34.
 ```sh
-( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in ghfast.top gh-proxy.com mirror.ghproxy.com; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 11755611f4b56555c359d256198bef5d1fac590d57429d50a535f2a42293ca5a ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
+( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in gh-proxy.com ghproxy.net; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 8f3ca1bca6f26c36d49f6986e46f0ef6bb16976b781d81d9e3c291901f8f19c6 ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
 ```
 
 Если `wget` не справляется с HTTPS:
@@ -314,7 +314,7 @@ sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 
 LuCI и Telegram проверяют подпись тем же встроенным ключом. При ошибке распаковки установщик пытается вернуть прежние файлы. После установки сессия перезапустится. После повторного входа в том же браузере появится окно «Что нового» с изменениями из `CHANGELOG.md`, если для этой версии ещё не было подтверждения кнопкой «Понятно». На чистой установке окно не показывается; если файл журнала временно недоступен, попытка повторится при следующем входе.
 
-GitHub и первое зеркало загружают данные параллельно. Если проверка не пройдена, установщик пробует другие источники. Рабочее зеркало сохраняется в `/tmp` после проверки архива. Для проверки версии используются прямой API GitHub и подписанный `latest.json`. Зеркало может задержать показ нового релиза.
+По умолчанию установщик загружает архив параллельно с GitHub и `gh-proxy.com`. Если оба источника недоступны или файлы не прошли проверку, он пробует `ghproxy.net`. После проверки архива установщик запоминает рабочее зеркало в `/tmp` и при следующей загрузке начинает с него. Свой список зеркал можно задать через `NF_MIRRORS`. Для проверки версии используются прямой API GitHub и подписанный `latest.json`. Зеркало может задержать показ нового релиза.
 
 Для скачивания нужен доступный загрузчик (`curl`, `uclient-fetch` или `wget` в зависимости от способа установки и окружения); для проверки подписи нужен `usign` (в OpenWrt 25.12 он уже есть). Историю изменений смотрите в [CHANGELOG.md](CHANGELOG.md).
 

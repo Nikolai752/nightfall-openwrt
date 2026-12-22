@@ -220,7 +220,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 **中国大陆镜像一键安装或更新。** 请从可信的 README 复制整条命令。命令先核对 `install.sh` 的 SHA-256，再由引导脚本验证 `install-update.sh` 的签名后运行。适用于 v1.30.34 及以上稳定版。
 ```sh
-( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in ghfast.top gh-proxy.com mirror.ghproxy.com; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 11755611f4b56555c359d256198bef5d1fac590d57429d50a535f2a42293ca5a ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
+( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in gh-proxy.com ghproxy.net; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 8f3ca1bca6f26c36d49f6986e46f0ef6bb16976b781d81d9e3c291901f8f19c6 ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
 ```
 
 如果 `wget` 无法处理 HTTPS：
@@ -267,7 +267,7 @@ PR 测试构建使用一次性密钥，仅可搭配同一次可信 Actions 运�
 
 LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝试回滚。更新后会重新启动会话；再次登录后，可查看来自 `CHANGELOG.md` 的“更新内容”提示。
 
-安装程序并行访问 GitHub 和首选镜像。验证失败时会尝试其他来源，归档验证通过后才将可用镜像缓存在 `/tmp`。版本检查使用 GitHub 官方 API 和签名的 `latest.json`。镜像可能延迟显示新版本。
+默认情况下，安装程序会同时从 GitHub 和 `gh-proxy.com` 下载归档。如果两个来源都无法提供通过验证的归档，则尝试备用镜像 `ghproxy.net`。验证通过后，安装程序会将可用镜像缓存在 `/tmp` 中，下次下载时优先使用。可通过 `NF_MIRRORS` 自定义镜像列表。版本检查使用 GitHub 官方 API 和签名的 `latest.json`。镜像可能延迟显示新版本。
 
 根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
 
