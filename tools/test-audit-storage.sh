@@ -95,3 +95,26 @@ echo original >"$R/usr/sbin/nightfall-dns-observer"
 NF_ROOT="$R" sh uninstall.sh >/dev/null
 grep -qx original "$R/usr/sbin/nightfall-dns-observer"
 echo 'PASS: owned files only; separate Doctor and unmanaged Observer survive uninstall'
+
+# Exercise the real collector report entry without contacting Telegram.
+rgpart=luci-app-nightfall-monitor/modules/collector/journal-wifi-reports.sh.part
+sed -n '/^do_report() {/,/^}/p' "$rgpart" > "$T/report-fn"
+. "$T/report-fn"
+DIR="$T/reports"; mkdir "$DIR"; REPORT_MARK="$DIR/sent"; TG=1; TG_REPORT=$(date +%H:%M)
+BOTBIN="$T/fake-report"; NOTIFY="$T/fake-telegram"; export DIR
+printf '#!/bin/sh\n[ "$1" = report ] && echo fixture\n' > "$BOTBIN"
+printf '#!/bin/sh\n[ "$1" = send-report ] && [ -f "$DIR/online" ] || exit 1\necho delivered >> "$DIR/deliveries"\n' > "$NOTIFY"
+chmod +x "$BOTBIN" "$NOTIFY"; do_report; wait
+test ! -e "$REPORT_MARK"; touch "$DIR/online"; do_report; wait; test ! -e "$REPORT_MARK"
+printf '0\n' > "$DIR/report.attempt"; do_report; wait; do_report; wait
+test "$(cat "$REPORT_MARK")" = "$(date +%Y-%m-%d)"; test "$(cat "$DIR/deliveries")" = delivered
+# A disabled general notifier intentionally returns success; a scheduled report must not.
+printf 'TG=0\n' > "$T/report.conf"
+if NF_CONF="$T/report.conf" NF_DIR="$T" sh "$L/nightfall-notify" send-report fixture; then exit 1; fi
+echo 'PASS: daily reports confirm delivery, throttle retries and do not duplicate'
+# Initial allocation failure cannot alter a route or strand the matrix in Running.
+MATRIX_STATE="$T/mstate"; MATRIX_LOCK="$T/matrix.lock"; mkdir "$MATRIX_LOCK"
+if ( . luci-app-nightfall-monitor/modules/telegram-route/matrix.sh.part
+     esc(){ printf '%s' "$1"; }; mktemp(){ return 1; }; matrix_worker ); then exit 1; fi
+grep -q '"state":"failed"' "$MATRIX_STATE"; test ! -d "$MATRIX_LOCK"
+echo 'PASS: failed matrix allocation publishes terminal state and frees only its lock'

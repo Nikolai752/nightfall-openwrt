@@ -28,14 +28,21 @@ cmd_block() {  # cmd_block [ПРЕФИКС]
 }
 
 # группы устройств (создаются в теме: Состояние → Устройства): одна кнопка отключает или возвращает интернет всей группе
+# Names are already restricted by the group backend; refuse an ambiguous encoded name.
+group_rows() {
+	"$BLOCK" groups 2>/dev/null | sed 's/},{"name"/}\n{"name"/g' | awk '
+		function g(k) { if(match($0,"\"" k "\":\"[^\"]*\"")) return substr($0,RSTART+length(k)+4,RLENGTH-length(k)-5); return "" }
+		/"name":"/ { n=g("name"); if(n=="" || n ~ /[|\\]/) next; man=($0 ~ /"manual":true/); days=g("days"); sc=g("from"); rule=g("rules");
+		  suffix=(sc!="" ? " ⏰" (days=="12345"?" будни":(days=="67"?" выходные":(days!=""?" по дням":""))) (rule!=""?"+":"") : "") ($0 ~ /"quota":[1-9]/?" 📉":"");
+		  printf "%s|%d|%s\n",n,man,suffix }'
+}
+group_key() { printf '%s' "$1" | sha256sum | cut -c1-32; }
 cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
-	rows=$("$BLOCK" groups 2>/dev/null | sed 's/},{"name"/}\n{"name"/g' | awk '
-		function g(k,   s) { if (match($0, "\"" k "\":\"[^\"]*\"")) return substr($0, RSTART + length(k) + 4, RLENGTH - length(k) - 5); return "" }
-		function slab(d, r,   t) { t = (d == "12345" ? " будни" : (d == "67" ? " выходные" : (d != "" ? " по дням" : ""))); if (r != "") t = t "+"; return t }
-				/"name":"/ {
-			nm = g("name"); man = ($0 ~ /"manual":true/); sc = (g("from") != ""); qt = ($0 !~ /"quota":0,/); sl = slab(g("days"), g("rules"))
-			printf "[{\"text\":\"%s%s%s\",\"callback_data\":\"gt:%d\"}]\n", (man ? "🔴 " : "🟢 "), nm, (sc ? " ⏰" sl : "") (qt ? " 📉" : ""), n++
-		}' | head -n 12 | join_csv)
+	rows=$(group_rows | head -n 12 | while IFS='|' read -r nm manual suffix; do
+		id=$(group_key "$nm"); [ -n "$id" ] || continue
+		if [ "$manual" = 1 ]; then icon='🔴'; desired=0; else icon='🟢'; desired=1; fi
+		printf '[{"text":"%s %s%s","callback_data":"gt:v1.%s.%s"}]\n' "$icon" "$nm" "$suffix" "$id" "$desired"
+	done | join_csv)
 	if [ -z "$rows" ]; then reply "${1:+$1
 
 }👥 Групп пока нет. Создайте их в теме: Состояние → Устройства (например «Дети»), и тут появятся кнопки." '{"inline_keyboard":[[{"text":"‹ Блокировка","callback_data":"block"},{"text":"🏠 Меню","callback_data":"menu"}]]}'; return; fi
@@ -48,15 +55,21 @@ cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
 🟢 работает   🔴 отключена   ⏰ расписание   📉 лимит" "{\"inline_keyboard\":[$rows,[{\"text\":\"‹ Блокировка\",\"callback_data\":\"block\"},{\"text\":\"🏠 Меню\",\"callback_data\":\"menu\"}]]}"
 }
 
-cb_gtoggle() {  # cb_gtoggle НОМЕР_ГРУППЫ
-	case "$1" in ''|*[!0-9]*) cmd_groups "Неверная группа."; return ;; esac
-	obj=$("$BLOCK" groups 2>/dev/null | sed 's/},{"name"/}\n{"name"/g' | grep '"name":"' | sed -n "$(($1 + 1))p")
-	nm=$(printf '%s' "$obj" | sed -n 's/.*"name":"\([^"]*\)".*/\1/p')
-	[ -n "$nm" ] || { cmd_groups "Такой группы уже нет."; return; }
-	case "$obj" in
-	*'"manual":true'*) r=$(NF_BY=бот "$BLOCK" gunblock "$nm" 2>/dev/null); msg="✅ Группа «$nm»: правило снято" ;;
-	*) r=$(NF_BY=бот "$BLOCK" gblock "$nm" 2>/dev/null); msg="Группа «$nm»: правило сохранено. Проверьте статус устройств." ;;
-	esac
+cb_gtoggle() {  # cb_gtoggle v1.<stable group key>.<desired state>
+	case "$1" in v1.*.[01]) ;; *) cmd_groups "Кнопка устарела. Выберите группу снова."; return ;; esac
+	key=${1#v1.}; desired=${key##*.}; key=${key%.*}
+	case "$key" in ''|*[!0-9a-f]*) cmd_groups "Неверная группа."; return ;; esac
+	[ "${#key}" = 32 ] || { cmd_groups "Неверная группа."; return; }
+	match=$(group_rows | while IFS='|' read -r nm manual suffix; do
+		[ "$(group_key "$nm")" != "$key" ] || printf '%s|%s\n' "$nm" "$manual"
+	done)
+	case "$match" in ''|*'
+'*) cmd_groups "Группа изменилась. Выберите её снова."; return ;; esac
+	nm=${match%|*}; manual=${match##*|}
+	[ "$manual" != "$desired" ] || { cmd_groups "Состояние группы уже изменено."; return; }
+	if [ "$desired" = 0 ]; then action=gunblock; msg="✅ Группа «$nm»: правило снято"
+	else action=gblock; msg="Группа «$nm»: правило сохранено. Проверьте статус устройств."; fi
+	r=$(NF_BY=бот "$BLOCK" "$action" "$nm" 2>/dev/null)
 	case "$r" in *'"ok":true'*) cmd_groups "$msg" ;; *) cmd_groups "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
 

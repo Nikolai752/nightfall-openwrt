@@ -245,14 +245,16 @@ tg_outage() {  # сериализует чтение и изменение со�
 }
 
 case "$1" in
-send)
-	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 0
+send|send-report)
+	# General alerts may be intentionally skipped; reports require acknowledged delivery.
+	skipped=0; [ "$1" != send-report ] || skipped=1
+	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit "$skipped"
 	mkdir -p "$DIR"; now=$(date +%s); rf="$DIR/tg.rate"; cnt=0
 	if [ -f "$rf" ]; then
 		awk -v n="$now" '$1 > n - 3600' "$rf" > "$rf.t" && mv "$rf.t" "$rf"
 		cnt=$(wc -l < "$rf" | tr -d ' ')
 	fi
-	[ "${cnt:-0}" -lt 30 ] || exit 0
+	[ "${cnt:-0}" -lt 30 ] || exit "$skipped"
 	echo "$now" >> "$rf"
 	# сразу после загрузки сеть может быть ещё не готова: до трёх попыток
 	for try in 1 2 3; do post "$HOST: $2" "$3" && exit 0; [ -n "$NF_NOSLEEP" ] || sleep 20; done
