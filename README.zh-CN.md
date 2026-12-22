@@ -30,6 +30,8 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 > **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
+[v1.31.0 监控与权限变更](docs/audit-v1.31.0.md#简体中文)
+
 ## 快速了解 Nightfall
 
 | 功能 | Nightfall 提供的能力 |

@@ -1,5 +1,7 @@
 # Nightfall 发布流程
 
+**不发布：** `PO2LMO=$(sh tools/prepare-po2lmo.sh) sh tools/release-dry-run.sh HEAD` 在临时目录构建提交的代码并验证文件、SHA‑256 和当前的三语变更日志。不安装、不使用发布密钥、不创建标签，也不上传。 `sh tools/test-sdk-apk.sh --plan` 仅显示固定的 SDK 信息，不下载。[v1.31.0 说明](audit-v1.31.0.md#简体中文)。
+
 本文档根据 `.github/workflows/release.yml`、`.github/workflows/check.yml`、`.github/workflows/test-build.yml`、`build-release.sh` 和 `tools/check-release.sh` 的实际实现编写。
 
 ## 1. 准备变更

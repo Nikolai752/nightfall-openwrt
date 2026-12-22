@@ -52,6 +52,7 @@ jobs:
         run: |
           VERSION="$(node -p "require('./luci-theme-nightfall/htdocs/luci-static/nightfall/version.json').version")"
           sh tools/check-release.sh "v$VERSION"
+          sh tools/release-dry-run.sh HEAD
 
       # Functional tests run against isolated temporary roots; no router or Telegram account required.
       - name: Проверка службы и скриптов мониторинга
