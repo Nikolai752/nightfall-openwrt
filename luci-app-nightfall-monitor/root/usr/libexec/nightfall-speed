@@ -10,7 +10,18 @@ CONF=${NF_CONF:-/etc/nightfall-monitor.conf}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
 SPEED_SECS=${NF_SPEED_SECS:-12}
 SPEED_STREAMS=${NF_SPEED_STREAMS:-4}
-[ -r "$CONF" ] && . "$CONF"
+# Parse assignments as data. Ignore unknown names, comments and shell syntax.
+if [ -r "$CONF" ]; then
+	while IFS= read -r line || [ -n "$line" ]; do
+		case "$line" in *=*) ;; *) continue ;; esac
+		value=${line#*=}; value=${value#\"}; value=${value%%[[:space:]#\"]*}
+		case "${line%%=*}" in
+		SPEED_URL) SPEED_URL=$value ;;
+		SPEED_STREAMS) SPEED_STREAMS=$value ;;
+		esac
+	done < "$CONF"
+	unset line value
+fi
 case "$SPEED_STREAMS" in ''|*[!0-9]*) SPEED_STREAMS=4 ;; esac
 [ "$SPEED_STREAMS" -ge 1 ] && [ "$SPEED_STREAMS" -le 8 ] || SPEED_STREAMS=4
 mkdir -p "$DIR" 2>/dev/null

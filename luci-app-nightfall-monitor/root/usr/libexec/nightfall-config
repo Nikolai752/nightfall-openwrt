@@ -41,20 +41,27 @@ normalize_decimal() { # Canonicalize digit strings before numeric comparisons an
 	printf '%s\n' "$n"
 }
 
+single_line() {
+	case "$1" in *'
+'*|*"$(printf '\r')"*) fail "перенос строки недопустим" ;; esac
+}
+
 PREFS=${NF_PREFS:-/etc/nightfall-prefs.json}
 LOGO=${NF_LOGO:-/etc/nightfall-logo.json}
 BGF=${NF_BGPHOTO:-/etc/nightfall-bg.json}
 case "$1" in
 logo-set)   # logo-set data:image/...;base64,... | off — своя картинка на экране входа (раздаётся как logo.json)
 	v=$2
-	if [ "$v" = off ]; then rm -f "$LOGO"; printf '{"ok":true}\n'; exit 0; fi
+	single_line "$v"
+	if [ "$v" = off ]; then rm -f "$LOGO" || fail "не удалось удалить файл"; printf '{"ok":true}\n'; exit 0; fi
 	[ -n "$v" ] && [ ${#v} -le 90000 ] || fail "картинка пустая или слишком большая"
 	printf '%s' "$v" | grep -qE '^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$' || fail "нужна картинка png, webp или jpeg"
 	printf '{"d":"%s"}\n' "$v" > "$LOGO.tmp" && chmod 644 "$LOGO.tmp" && mv "$LOGO.tmp" "$LOGO" || fail "не удалось записать картинку"
 	printf '{"ok":true}\n' ;;
 bg-set)     # bg-set data:image/...;base64,... | off — своё фото на фоне экрана входа (раздаётся как bg.json)
 	v=$2
-	if [ "$v" = off ]; then rm -f "$BGF"; printf '{"ok":true}\n'; exit 0; fi
+	single_line "$v"
+	if [ "$v" = off ]; then rm -f "$BGF" || fail "не удалось удалить файл"; printf '{"ok":true}\n'; exit 0; fi
 	[ -n "$v" ] && [ ${#v} -le 110000 ] || fail "фото пустое или слишком большое"
 	printf '%s' "$v" | grep -qE '^data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]+$' || fail "нужно фото webp или jpeg"
 	printf '{"d":"%s"}\n' "$v" > "$BGF.tmp" && chmod 644 "$BGF.tmp" && mv "$BGF.tmp" "$BGF" || fail "не удалось записать фото"
@@ -79,6 +86,9 @@ set)
 	n=$#
 	while [ "$n" -gt 0 ]; do
 		kv=$1; shift; n=$((n - 1)); k=${kv%%=*}; v=${kv#*=}
+		case "$kv" in *=*) ;; *) fail "ожидалось имя=значение" ;; esac
+		case "$k" in ''|*[!A-Z0-9_]*) fail "неверное имя параметра" ;; esac
+		single_line "$v"
 		case "$k" in
 		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
 			if [ -z "$v" ]; then v=$(val "$DEF" "$k"); [ -n "$v" ] || v=0; kv="$k=$v"; fi ;;
@@ -149,29 +159,44 @@ set)
 				[ ${#v} -le 100 ] || fail "PERSIST_DIR: слишком длинный путь"
 			fi ;;
 		esac
-		eval "new_$k=\$v"
+		case "$k" in
+		TEMP_WARN) new_TEMP_WARN=$v ;;
+		TEMP_CRIT) new_TEMP_CRIT=$v ;;
+		FAN_MODE) new_FAN_MODE=$v ;;
+		FAN_PWM_PATH) new_FAN_PWM_PATH=$v ;;
+		esac
 	done
-	[ -f "$CONF" ] || cp "$DEF" "$CONF" 2>/dev/null || : > "$CONF"
-	tw=${new_TEMP_WARN:-$(val "$CONF" TEMP_WARN)}; tc=${new_TEMP_CRIT:-$(val "$CONF" TEMP_CRIT)}
+	base=$CONF
+	[ -f "$base" ] || base=$DEF
+	tw=${new_TEMP_WARN:-$(val "$base" TEMP_WARN)}; tc=${new_TEMP_CRIT:-$(val "$base" TEMP_CRIT)}
 	[ -z "$tw" ] || [ -z "$tc" ] || [ "$tw" -lt "$tc" ] || fail "TEMP_WARN должен быть меньше TEMP_CRIT"
-	if [ "${new_FAN_MODE+x}" = x ]; then fan_mode=$new_FAN_MODE; else fan_mode=$(val "$CONF" FAN_MODE); fi
+	if [ "${new_FAN_MODE+x}" = x ]; then fan_mode=$new_FAN_MODE; else fan_mode=$(val "$base" FAN_MODE); fi
 	[ -n "$fan_mode" ] || fan_mode=$(val "$DEF" FAN_MODE)
-	if [ "${new_FAN_PWM_PATH+x}" = x ]; then fan_path=$new_FAN_PWM_PATH; else fan_path=$(val "$CONF" FAN_PWM_PATH); fi
+	if [ "${new_FAN_PWM_PATH+x}" = x ]; then fan_path=$new_FAN_PWM_PATH; else fan_path=$(val "$base" FAN_PWM_PATH); fi
 	[ "$fan_mode" != manual ] || [ -n "$fan_path" ] || fail "FAN_PWM_PATH: укажите путь к PWM для ручного режима"
-	cp "$CONF" "$CONF.tmp" || fail "не удалось записать конфигурацию"
+	umask 077
+	tmp=$(mktemp "$CONF.XXXXXX") || fail "не удалось создать временный файл"
+	trap 'rm -f "$tmp" "$tmp.next"' EXIT
+	cp "$base" "$tmp" || fail "не удалось прочитать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
-		# Persist the same canonical decimal value that passed validation above.
 		[ "$k" = DNS_KEEP_HOURS ] && v=$(normalize_decimal "$v")
 		[ "$k" = TG_TOKEN ] && [ "$v" = "***" ] && continue
-		if grep -q "^$k=" "$CONF.tmp"; then
-			sed "s|^$k=[^ #]*|$k=$v|" "$CONF.tmp" > "$CONF.tmp2" && mv "$CONF.tmp2" "$CONF.tmp"
-		else
-			printf '%s=%s\n' "$k" "$v" >> "$CONF.tmp"
-		fi
+		# Use stdin for the value so the Telegram token stays out of argv.
+		printf '%s\n' "$v" | awk -v key="$k" '
+			NR == 1 { value=$0; next }
+			index($0, key "=") == 1 {
+				if (!found++) {
+					sub(/^[^=]*=[^ #]*/, "")
+					print key "=" value $0
+				}
+				next
+			}
+			{ print }
+			END { if (!found) print key "=" value }
+		' - "$tmp" > "$tmp.next" && mv "$tmp.next" "$tmp" || fail "не удалось изменить конфигурацию"
 	done
-	chmod 600 "$CONF.tmp" 2>/dev/null     # внутри токен бота
-	mv "$CONF.tmp" "$CONF" || fail "не удалось записать конфигурацию"
+	chmod 600 "$tmp" && mv "$tmp" "$CONF" || fail "не удалось записать конфигурацию"
 	restart
 	printf '{"ok":true}\n' ;;
 disks)

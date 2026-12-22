@@ -32,6 +32,9 @@ bundle htdocs/luci-static/resources/nightfall-monitor-telegram-panel.js 644 \
     telegram/details.js.part \
     telegram/route-matrix.js.part
 
+# CLI and LuCI/Telegram use exactly the same verified installer.
+bundle root/usr/libexec/nightfall-update 755 ../../install-update.sh
+
 bundle root/usr/libexec/nightfall-collector 755 \
     collector/startup-alerts.sh.part \
     collector/sensors.sh.part \

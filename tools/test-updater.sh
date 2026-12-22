@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 REPO=$(pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+. ./tools/test-signing.sh
 mkdir -p "$T/bin" "$T/fixtures" "$T/stage/www/luci-static/nightfall" "$T/root/www/luci-static/nightfall" "$T/tmp"
 
 # Архив содержит один существующий и один новый файл.
@@ -22,6 +23,8 @@ ln -s /etc/nightfall-logo.json "$T/stage/www/luci-static/nightfall/logo.json"
 tar -czf "$T/fixtures/nightfall-root.tar.gz" -C "$T/stage" .
 (cd "$T/fixtures" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256)
 
+sign "$T/fixtures/nightfall-root.tar.gz"
+
 # Имитируем сеть: updater получает локальные fixtures через curl.
 cat > "$T/bin/curl" <<'EOF'
 #!/bin/sh
@@ -36,6 +39,7 @@ while [ "$#" -gt 0 ]; do
 done
 archive=${NF_TEST_ARCHIVE:-nightfall-root.tar.gz}
 case "$url" in
+  */nightfall-root.tar.gz.sig) cp "$NF_TEST_FIXTURES/$archive.sig" "$out" ;;
   */nightfall-root.tar.gz.sha256) cp "$NF_TEST_FIXTURES/$archive.sha256" "$out" ;;
   */nightfall-root.tar.gz) cp "$NF_TEST_FIXTURES/$archive" "$out" ;;
   *) exit 22 ;;
@@ -47,7 +51,7 @@ chmod +x "$T/bin/curl"
 # и отдельно смоделировать отказ восстановления backup.tar.gz.
 cat > "$T/bin/tar" <<'EOF'
 #!/bin/sh
-if [ "$1" = "-xzf" ] && [ "$2" = "$NF_TEST_TMP/nightfall-update/new.tar.gz" ]; then
+if [ "$1" = "-xzf" ] && [ "${2##*/}" = nightfall-root.tar.gz ]; then
   /bin/tar "$@" || exit $?
   shift 2
   while [ "$#" -gt 0 ]; do
@@ -57,21 +61,22 @@ if [ "$1" = "-xzf" ] && [ "$2" = "$NF_TEST_TMP/nightfall-update/new.tar.gz" ]; t
   printf '{ "version": "9.9.9" }\n' > "$root/www/luci-static/nightfall/version.json"
   exit 0
 fi
-if [ "$1" = "-xzf" ] && [ "$2" = "$NF_TEST_TMP/nightfall-update/backup.tar.gz" ] && [ "$NF_TEST_FAIL_BACKUP" = "1" ]; then
+if [ "$1" = "-xzf" ] && [ "${2##*/}" = backup.tar.gz ] && [ "$NF_TEST_FAIL_BACKUP" = "1" ]; then
   exit 1
 fi
 exec /bin/tar "$@"
 EOF
 chmod +x "$T/bin/tar"
 
-UPDATER="$REPO/luci-app-nightfall-monitor/root/usr/libexec/nightfall-update"
+UPDATER="$T/nightfall-update"
+fixture_installer "$REPO/luci-app-nightfall-monitor/root/usr/libexec/nightfall-update" "$UPDATER"
 run_case() {
   root=$1; tmp=$2; fail_backup=$3
   mkdir -p "$root/www/luci-static/nightfall" "$tmp"
   printf '{ "version": "1.0.0" }\n' > "$root/www/luci-static/nightfall/version.json"
   printf 'old css\n' > "$root/www/luci-static/nightfall/cascade.css"
   set +e
-  PATH="$T/bin:/usr/bin:/bin" \
+  PATH="$T/bin:$PATH" \
     NF_ROOT="$root" NF_TMP="$tmp" NF_BASE="https://fixture" NF_NORELOAD=1 \
     NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$tmp" NF_TEST_FAIL_BACKUP="$fail_backup" NF_TEST_ARCHIVE="${4:-nightfall-root.tar.gz}" \
     sh "$UPDATER" run >/dev/null 2>&1
@@ -113,9 +118,10 @@ cp "$T/stage/www/luci-static/nightfall/version.json" "$T/malicious/www/luci-stat
 ln -s ../../../../etc/passwd "$T/malicious/www/luci-static/nightfall/escape"
 tar -czf "$T/fixtures/nightfall-malicious.tar.gz" -C "$T/malicious" .
 (cd "$T/fixtures" && sha256sum nightfall-malicious.tar.gz > nightfall-malicious.tar.gz.sha256)
+sign "$T/fixtures/nightfall-malicious.tar.gz"
 R="$T/root-malicious"; D="$T/tmp-malicious"
 if run_case "$R" "$D" 0 nightfall-malicious.tar.gz &&
-   grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'недопустимые ссылки' "$D/nightfall-update.status" &&
    [ ! -e "$R/etc/passwd" ]; then
   echo "ok   архив с symlink отклонён до распаковки"
 else

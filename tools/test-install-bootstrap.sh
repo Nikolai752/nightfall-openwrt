@@ -5,6 +5,8 @@ set -eu
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT HUP INT TERM
+. ./tools/test-signing.sh
+export T
 PASS=0; FAIL=0
 ok() { PASS=$((PASS + 1)); echo "ok: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
@@ -14,9 +16,10 @@ mkdir -p "$T/bin" "$T/work"
 # the marker file, so the test can tell a real run apart from a partial/garbage one.
 cat > "$T/payload" <<'PL'
 #!/bin/sh
-# nightfall install-update payload (test fixture)
-echo ran > /tmp/nightfall-test-payload-ran.$$
+# Nightfall installer v1
+echo ran > "$T/ran"
 PL
+sign "$T/payload"
 
 # Stub download clients. They log their args and behave per scenario file:
 #   direct = hang | fail | partial | ok
@@ -46,7 +49,10 @@ esac
 if [ "\$mirror" = fail ]; then
 	exit 1
 fi
-cp "$T/payload" "\$out" && exit 0
+case "\$*" in *.sig) cp "$T/payload.sig" "\$out" && exit 0 ;; esac
+cp "$T/payload" "\$out" || exit 1
+if [ "\$mode" = tamper ]; then echo "# changed" >> "\$out"; fi
+exit 0
 exit 1
 CL
 		chmod +x "$T/bin/$c"
@@ -55,27 +61,27 @@ CL
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 run_install() {
-	rm -f "$T/clients.log" /tmp/nightfall-test-payload-ran.* 2>/dev/null
-	rm -f /tmp/nightfall-test-payload-ran.*
+	rm -f "$T/clients.log" "$T/ran" 2>/dev/null
+	rm -f "$T/ran"
 	mkdir -p "$T/iso"
-	cp "$ROOT/install.sh" "$T/iso/install.sh"
-	( cd "$T/work" && PATH="$T/bin:/usr/bin:/bin" NF_DL_TIMEOUT=2 NF_MIRRORS="https://ghfast.top/" \
+	fixture_installer "$ROOT/install.sh" "$T/iso/install.sh"
+	( cd "$T/work" && PATH="$T/bin:$PATH" NF_DL_TIMEOUT=2 NF_MIRRORS="https://ghfast.top/" \
 		sh "$T/iso/install.sh" > "$T/out.log" 2>&1 )
 }
 
 # 1. Direct fails, mirror succeeds -> payload executed via mirror.
 echo fail > "$T/mode"; make_clients
-run_install && ls /tmp/nightfall-test-payload-ran.* >/dev/null 2>&1 && \
+run_install && ls "$T/ran" >/dev/null 2>&1 && \
 grep -q 'ghfast.top' "$T/clients.log" \
 	&& ok "mirror fallback executes payload" || bad "mirror fallback executes payload"
-rm -f /tmp/nightfall-test-payload-ran.*
+rm -f "$T/ran"
 
 # 2. All sources fail leaving a non-empty partial file -> NOT executed, error shown.
 echo partial > "$T/mode"; make_clients
 if run_install; then
 	bad "partial download must not execute"
 else
-	ls /tmp/nightfall-test-payload-ran.* >/dev/null 2>&1 && \
+	ls "$T/ran" >/dev/null 2>&1 && \
 		bad "partial download executed payload" || ok "partial download not executed"
 	grep -q 'Не удалось скачать' "$T/out.log" && ok "error message on total failure" \
 		|| bad "error message on total failure"
@@ -84,6 +90,9 @@ fi
 # 3. Mirror serves an HTML error page with exit 0 -> rejected by content check.
 echo html > "$T/mode"; make_clients
 run_install && bad "HTML error page must not execute" || ok "HTML error page rejected"
+
+echo tamper > "$T/mode"
+if run_install || [ -f "$T/ran" ]; then bad "tampered script"; else ok "tampered installer rejected"; fi
 
 # 4. Timeout flags are passed to both download clients.
 echo fail > "$T/mode"; make_clients
@@ -107,9 +116,9 @@ exit 1
 CL
 	chmod +x "$T/bin/curl"
 	mkdir -p "$T/iso"
-	cp "$ROOT/install.sh" "$T/iso/install.sh"
+	fixture_installer "$ROOT/install.sh" "$T/iso/install.sh"
 	start=$(date +%s)
-	( cd "$T/work" && PATH="$T/bin:/usr/bin:/bin" NF_DL_TIMEOUT=2 \
+	( cd "$T/work" && PATH="$T/bin:$PATH" NF_DL_TIMEOUT=2 \
 		NF_INSTALL_URL="http://127.0.0.1:18099/install-update.sh" \
 		NF_MIRRORS="http://127.0.0.1:18099/" \
 		timeout 60 sh "$T/iso/install.sh" > "$T/out.log" 2>&1 ) || true

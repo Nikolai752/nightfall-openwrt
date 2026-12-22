@@ -5,6 +5,10 @@ cd "$(dirname "$0")/.." || exit 1
 REPO=$(pwd)
 T=$(mktemp -d); PIDF=$T/srv.pid
 trap 'kill $(cat "$PIDF" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
+. ./tools/test-signing.sh
+fixture_installer install-update.sh "$T/install-update.sh"
+fixture_installer install.sh "$T/install.sh"
+sign "$T/install-update.sh"
 ok=0; bad=0
 pass() { ok=$((ok + 1)); echo "ok   $*"; }
 fail() { bad=$((bad + 1)); echo "FAIL $*"; }
@@ -47,6 +51,7 @@ EOF
 	ln -s /etc/nightfall-logo.json "$s/www/luci-static/nightfall/logo.json"
 	d=$T/www/dl/download/v$v; mkdir -p "$d"
 	tar -czf "$d/nightfall-root.tar.gz" -C "$s" .
+	sign "$d/nightfall-root.tar.gz"
 	( cd "$d" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256 )
 }
 mkrel 1.0.0; mkrel 2.0.0; mkrel 3.0.0 2.0.0   # у релиза v3.0.0 внутри лежит архив версии 2.0.0 (ошибка публикации)
@@ -54,6 +59,7 @@ mkdir -p "$T/www/dl/latest"; cp -r "$T/www/dl/download/v2.0.0" "$T/www/dl/latest
 printf '{ "tag_name": "v2.0.0", "name": "v2.0.0" }\n' > "$T/www/api.json"
 printf '{ "version": "2.0.0" }\n' > "$T/www/latest.json"
 
+sign "$T/www/latest.json"
 PORT=$((20000 + $$ % 20000))
 ( cd "$T/www" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 ) &
 echo $! > "$PIDF"
@@ -64,13 +70,13 @@ B="http://127.0.0.1:$PORT"
 run() { # корень, параметры...
 	r=$1; shift
 	mkdir -p "$r" "$T/tmp"
-	cat "$REPO/install-update.sh" | NF_ROOT="$r" NF_TMP="$T/tmp" NF_API="${API:-$B/api.json}" NF_RAW="$B" NF_DL="$B/dl" sh -s -- "$@" 2>&1
+	cat "$T/install-update.sh" | NF_ROOT="$r" NF_TMP="$T/tmp" NF_API="${API:-$B/api.json}" NF_RAW="${NF_RAW:-$B}" NF_DL="$B/dl" sh -s -- "$@" 2>&1
 }
 ver() { sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$1/www/luci-static/nightfall/version.json" 2>/dev/null; }
 
 printf '[ { "tag_name": "v2.0.0" }, { "tag_name": "v1.9.0" } ]\n' > "$T/www/list.json"
 echo "== список версий =="
-out=$(NF_ROOT="$T/rl" NF_TMP="$T/tmp" NF_APILIST="$B/list.json" sh "$REPO/install-update.sh" --list 2>&1)
+out=$(NF_ROOT="$T/rl" NF_TMP="$T/tmp" NF_APILIST="$B/list.json" sh "$T/install-update.sh" --list 2>&1)
 case "$out" in *v2.0.0*v1.9.0*) pass "--list показывает версии" ;; *) fail "--list: $out" ;; esac
 
 echo "== установка с нуля =="
@@ -106,28 +112,37 @@ printf '#!/bin/sh\necho "$1" >> "$LOG"\n[ "$FAIL" != 1 ]\n' > "$sandbox/etc/init
 chmod +x "$sandbox/etc/init.d/nightfall-collector"
 {
   echo 'say() { :; }; die() { exit 1; }; ACTIVATE=0'
-  sed -n '/^[[:space:]]*COLLECTOR_DEFAULTS_OK=1$/,/^fi$/p' "$REPO/install-update.sh" |
+  sed -n '/^[[:space:]]*COLLECTOR_DEFAULTS_OK=1$/,/^fi$/p' "$T/install-update.sh" |
     sed -e '$d' -e "s|/etc/|$sandbox/etc/|g" -e '/luci-indexcache/d' -e '/init.d\/rpcd/d'
 } > "$sandbox/run"
 for failure in 0 1; do
+  for extra in 30_luci-theme-nightfall 41_luci-i18n-nightfall-zh-cn; do
+    printf '#!/bin/sh\necho ran > "$0.ran"\nexit %s\n' "$failure" > "$sandbox/etc/uci-defaults/$extra"
+  done
   file="$sandbox/etc/uci-defaults/40_nightfall-collector"
   printf '#!/bin/sh\n"%s/etc/init.d/nightfall-collector" restart\n' "$sandbox" > "$file"
   : > "$sandbox/log"
   LOG="$sandbox/log" FAIL=$failure sh "$sandbox/run"
   result=$?
+  for extra in 30_luci-theme-nightfall 41_luci-i18n-nightfall-zh-cn; do
+    path="$sandbox/etc/uci-defaults/$extra"
+    [ -s "$path.ran" ] || fail "не запущен $extra"
+    rm -f "$path.ran"
+    if [ "$failure" = 1 ]; then [ -f "$path" ] || fail "потерян $extra"; else [ ! -e "$path" ] || fail "остался $extra"; fi
+  done
   [ "$result" = "$failure" ] && [ "$(cat "$sandbox/log")" = restart ] || fail "Collector restart count/status ($failure)"
   if [ "$failure" = 1 ]; then [ -f "$file" ] || fail "failed defaults lost"; else [ ! -e "$file" ] || fail "successful defaults retained"; fi
 done
 
 echo "== защита от ошибок UCI defaults =="
-grep -Fq 'if sh "$f"; then' "$REPO/install-update.sh" &&
-grep -Fq 'COLLECTOR_DEFAULTS_OK=0' "$REPO/install-update.sh" &&
-grep -Fq '[ "$COLLECTOR_DEFAULTS_OK" = 1 ]' "$REPO/install-update.sh" &&
-grep -Fq 'rm -f "$f"' "$REPO/install-update.sh" &&
+grep -Fq 'if sh "$f"; then' "$T/install-update.sh" &&
+grep -Fq 'COLLECTOR_DEFAULTS_OK=0' "$T/install-update.sh" &&
+grep -Fq '[ "$COLLECTOR_DEFAULTS_OK" = 1 ]' "$T/install-update.sh" &&
+grep -Fq 'rm -f "$f"' "$T/install-update.sh" &&
 pass "неуспешный UCI defaults сохраняется и Collector не запускается с частичной конфигурацией" || fail "установщик игнорирует ошибку UCI defaults"
 
 echo "== защита от оставшегося процесса Observer при обновлении =="
-grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$REPO/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
+grep -Fq '[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop' "$T/install-update.sh" && pass "установщик останавливает procd-службу до замены бинарника" || fail "перед заменой Observer служба не останавливается"
 grep -Fq 'procd_open_instance dns-observer' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
 grep -Fq 'netdev_exists "$live_l3"' "$REPO/luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector" &&
@@ -150,7 +165,7 @@ esac
 exec /bin/tar "$@"
 EOF
 chmod +x "$T/failtar/tar"
-out=$(cat "$REPO/install-update.sh" | env PATH="$T/failtar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
+out=$(cat "$T/install-update.sh" | env PATH="$T/failtar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
 echo "$out" | grep -q "обновление отменено" && [ "$(ver "$R")" = 1.0.0 ] && pass "ошибка backup останавливает обновление до замены файлов" || fail "обновление продолжилось или изменило версию: $out"
 
 echo "== откат при несовпадении версии после распаковки =="
@@ -173,7 +188,7 @@ esac
 exec /bin/tar "$@"
 EOF
 chmod +x "$T/mismatch-tar/tar"
-out=$(cat "$REPO/install-update.sh" | env PATH="$T/mismatch-tar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
+out=$(cat "$T/install-update.sh" | env PATH="$T/mismatch-tar:$PATH" NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh -s -- 2>&1)
 if [ "$(ver "$R")" = 1.0.0 ] && printf '%s\\n' "$out" | grep -q "прежняя версия восстановлена"; then
   pass "несовпадение версии возвращает прежнюю установку"
 else
@@ -192,12 +207,21 @@ R=$T/r5; API="$B/нет.json" run "$R" >/dev/null; [ "$(ver "$R")" = 2.0.0 ] && 
 R=$T/r6; API="$B/нет.json" NF_RAW="$B/нет" run "$R" >/dev/null; [ "$(ver "$R")" = 2.0.0 ] && pass "версия не определилась -> архив из latest, версия проверена по архиву" || fail "latest/download: $(ver "$R")"
 
 echo "== локальный файл =="
-R=$T/r7; mkdir -p "$T/loc"; cp "$T/www/dl/download/v1.0.0/nightfall-root.tar.gz" "$T/loc/"; cp install-update.sh "$T/loc/"
+R=$T/r7; mkdir -p "$T/loc"; cp "$T/www/dl/download/v1.0.0/nightfall-root.tar.gz"* "$T/loc/"; cp "$T/install-update.sh" "$T/loc/"
 out=$(cd "$T/loc" && NF_ROOT="$R" NF_TMP="$T/tmp" sh ./install-update.sh 2>&1); [ "$(ver "$R")" = 1.0.0 ] && pass "архив рядом со скриптом ставится без интернета" || fail "локальная установка: $out"
-R=$T/r8; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" sh install-update.sh --file "$T/www/dl/download/v2.0.0/nightfall-root.tar.gz" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "--file" || fail "--file: $out"
+R=$T/r8; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" sh "$T/install-update.sh" --file "$T/www/dl/download/v2.0.0/nightfall-root.tar.gz" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "--file" || fail "--file: $out"
+
+echo "== обязательная подпись локального архива и защита от отката =="
+rm "$T/loc/nightfall-root.tar.gz.sig"
+if NF_ROOT="$T/fresh" NF_TMP="$T/tmp" sh "$T/loc/install-update.sh" 2>/dev/null; then fail "автопоиск принял архив без подписи"; fi
+if run "$R" --file "$T/loc/nightfall-root.tar.gz" >/dev/null; then fail "--file без подписи"; fi
+if run "$R" --force --version v1.0.0 >/dev/null; then fail "--force разрешил откат"; fi
+if run "$R" --allow-downgrade >/dev/null; then fail "откат без указания версии"; fi
+[ "$(ver "$R")" = 2.0.0 ] || fail "версия изменилась"
+run "$R" --version v1.0.0 --allow-downgrade >/dev/null && [ "$(ver "$R")" = 1.0.0 ] || fail "явный откат"
 
 echo "== install.sh (обёртка) =="
-R=$T/r9; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh install.sh 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "install.sh вызывает install-update.sh" || fail "install.sh: $out"
+R=$T/r9; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh "$T/install.sh" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "install.sh вызывает install-update.sh" || fail "install.sh: $out"
 
 echo "== удаление: настоящий архив релиза =="
 rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
@@ -234,6 +258,7 @@ mkdir -p "$T/malicious/www/luci-static/nightfall"
 cp "$T/stage.2.0.0/www/luci-static/nightfall/version.json" "$T/malicious/www/luci-static/nightfall/version.json"
 ln -s ../../../../etc/passwd "$T/malicious/www/luci-static/nightfall/escape"
 tar -czf "$T/malicious.tar.gz" -C "$T/malicious" .
+sign "$T/malicious.tar.gz"
 out=$(run "$R" --file "$T/malicious.tar.gz" 2>&1 || true)
 if [ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "недопустимые ссылки или специальные файлы"; then
   pass "посторонний symlink отклонён, штатные ссылки не ослабили защиту"

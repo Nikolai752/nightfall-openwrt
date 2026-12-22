@@ -40,7 +40,49 @@ RULES=${NF_RULES:-/usr/share/nightfall/apps.list}
 RULES_USER=${NF_RULES_USER:-/etc/nightfall-apps.list}
 SPEED_URL=https://speed.cloudflare.com/__down?bytes=25000000
 JOURNAL_FILE=${NF_JOURNAL:-/etc/nightfall-journal.log}
-[ -r "$CONF" ] && . "$CONF"
+# Parse assignments as data. Ignore unknown names, comments and shell syntax.
+if [ -r "$CONF" ]; then
+	while IFS= read -r line || [ -n "$line" ]; do
+		case "$line" in *=*) ;; *) continue ;; esac
+		value=${line#*=}; value=${value#\"}; value=${value%%[[:space:]#\"]*}
+		case "${line%%=*}" in
+		TEMP_WARN) TEMP_WARN=$value ;;
+		TEMP_CRIT) TEMP_CRIT=$value ;;
+		MEM_MIN_PCT) MEM_MIN_PCT=$value ;;
+		FLASH_MAX_PCT) FLASH_MAX_PCT=$value ;;
+		CT_MAX_PCT) CT_MAX_PCT=$value ;;
+		CPU_MAX_PCT) CPU_MAX_PCT=$value ;;
+		CPU_MINUTES) CPU_MINUTES=$value ;;
+		PING_TARGET) PING_TARGET=$value ;;
+		PING_TARGET2) PING_TARGET2=$value ;;
+		DNS_KEEP_HOURS) DNS_KEEP_HOURS=$value ;;
+		PERSIST_DIR) PERSIST_DIR=$value ;;
+		PERSIST_HOURS) PERSIST_HOURS=$value ;;
+		HIST_DAYS) HIST_DAYS=$value ;;
+		PERSIST_ANY) PERSIST_ANY=$value ;;
+		JOURNAL) JOURNAL=$value ;;
+		WIFI_HIST) WIFI_HIST=$value ;;
+		SPEED_HOURS) SPEED_HOURS=$value ;;
+		SPEED_URL) SPEED_URL=$value ;;
+		APPS) APPS=$value ;;
+		LITE) LITE=$value ;;
+		NEWDEV) NEWDEV=$value ;;
+		TG) TG=$value ;;
+		TG_ALERTS) TG_ALERTS=$value ;;
+		FAN_ALERTS) FAN_ALERTS=$value ;;
+		FAN_MODE) FAN_MODE=$value ;;
+		FAN_PWM_PATH) FAN_PWM_PATH=$value ;;
+		FAN_PWM_MAX) FAN_PWM_MAX=$value ;;
+		FAN_RPM_PATH) FAN_RPM_PATH=$value ;;
+		TG_PROBE) TG_PROBE=$value ;;
+		TG_TOKEN) TG_TOKEN=$value ;;
+		TG_CHAT) TG_CHAT=$value ;;
+		TG_SEC) TG_SEC=$value ;;
+		TG_REPORT) TG_REPORT=$value ;;
+		esac
+	done < "$CONF"
+	unset line value
+fi
 case "$DNS_KEEP_HOURS" in ''|*[!0-9]*) DNS_KEEP_HOURS=6 ;; esac
 # Strip leading zeroes before arithmetic: ash otherwise treats values as octal (008 errors, 010 means eight).
 while [ "${DNS_KEEP_HOURS#0}" != "$DNS_KEEP_HOURS" ]; do DNS_KEEP_HOURS=${DNS_KEEP_HOURS#0}; done

@@ -10,11 +10,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 20
 
@@ -23,9 +23,22 @@ jobs:
           PO2LMO_PATH="$(sh tools/prepare-po2lmo.sh)"
           echo "PO2LMO=$PO2LMO_PATH" >> "$GITHUB_ENV"
 
+      - name: Prepare pinned usign and ShellCheck
+        run: |
+          set -eu
+          sh tools/prepare-usign.sh >> "$GITHUB_PATH"
+          command -v shellcheck || { sudo apt-get update && sudo apt-get install -y shellcheck; }
+
       # Fast static checks and focused regression tests.
       - name: Static checks and traffic regression tests
         run: ./tools/check.sh
+
+      - name: ShellCheck and trust boundaries
+        run: |
+          shellcheck -s sh -S error install*.sh uninstall.sh build-release.sh tools/prepare-*.sh luci-app-nightfall-monitor/root/usr/libexec/nightfall-*
+          sh tools/test-config-input.sh
+          sh tools/test-bot-startup.sh
+          sh tools/test-mirrors.sh
 
       - name: Подготовка системных компонентов Telegram
         run: sh tests/test-nightfall-tg-provision.sh
@@ -107,7 +120,7 @@ jobs:
           node tools/smoke-overview.js
           node tools/test-temp.js
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: smoke-screenshots

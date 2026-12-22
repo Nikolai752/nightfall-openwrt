@@ -216,7 +216,12 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install-update.sh | sh
 ```
-安装程序会选择最新稳定版本、下载归档、验证 SHA-256；如果已安装 `/etc/nightfall-release.pub`，还会验证 `usign` 数字签名。随后检查归档版本、备份将被替换的文件；如果解压失败，会恢复旧文件。
+首次安装就需要 `usign`。安装程序使用内置公钥验证归档签名，检查版本及下载文件的 SHA-256。解压失败时会恢复原文件。
+
+**中国大陆镜像一键安装或更新。** 请从可信的 README 复制整条命令。命令先核对 `install.sh` 的 SHA-256，再由引导脚本验证 `install-update.sh` 的签名后运行。适用于 v1.30.34 及以上稳定版。
+```sh
+( d=$(mktemp -d) || exit 1; f="$d/install.sh"; trap 'rm -f "$f"; rmdir "$d"' EXIT; for m in ghfast.top gh-proxy.com mirror.ghproxy.com; do wget -q -T 15 -O "$f" "https://$m/https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/install.sh" && [ "$(sha256sum "$f" | cut -d' ' -f1)" = 11755611f4b56555c359d256198bef5d1fac590d57429d50a535f2a42293ca5a ] && { sh "$f"; exit $?; }; done; echo 'Nightfall bootstrap verification failed' >&2; exit 1 )
+```
 
 如果 `wget` 无法处理 HTTPS：
 ```sh
@@ -234,21 +239,23 @@ curl -fsSL https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/i
 | `--list` | 列出最近发布的版本 |
 | `--version vX.Y.Z` | 安装指定的已发布标签 |
 | `--file PATH` | 从本地归档安装 |
+| `--allow-downgrade` | 配合 `--version` 或 `--file` 手动降级。仅用 `--force` 无法降级 |
 
-**离线更新已安装的 Nightfall。** 从同一个[发行版](https://github.com/Nikolai752/nightfall-openwrt/releases)下载 `nightfall-root.tar.gz`、`.sha256` 和 `.sig`，并从相同标签的源代码中获取 `install-update.sh`。使用 WinSCP 或 SCP 将这四个文件传到 `/tmp`。
+**离线更新。** 请将同一[稳定版](https://github.com/Nikolai752/nightfall-openwrt/releases/latest)的五个附件复制到路由器。
 ```sh
-scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh root@192.168.1.1:/tmp/
+scp -O nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig root@192.168.1.1:/tmp/
 ```
 在路由器上**先验证，再安装**：
 ```sh
 cd /tmp &&
+usign -V -m install-update.sh -p /etc/nightfall-release.pub -x install-update.sh.sig &&
 sha256sum -c nightfall-root.tar.gz.sha256 &&
 usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 ```
-两项验证都必须成功。如果没有 `usign`、签名验证失败或找不到公钥，请停止操作。`--file` 用于指定本地归档，因此必须在运行安装程序前单独完成 SHA-256 和签名验证。
+任何验证失败都应停止。`--file` 与自动发现本地归档都要求同目录中有对应的 `.sig` 文件。
 
-GitHub Actions 测试构建没有数字签名，不是正式发布，不可安装到启用了签名验证的路由器。安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。未使用 `--activate` 时，请在“系统 → 系统 → 语言和样式”中选择 Nightfall。
+PR 测试构建使用一次性密钥，仅可搭配同一次可信 Actions 运行中的安装程序使用。安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。未使用 `--activate` 时，请在“系统 → 系统 → 语言和样式”中选择 Nightfall。
 
 完整流程请参阅[发布流程](docs/release-process.zh-CN.md)。
 
@@ -258,9 +265,9 @@ GitHub Actions 测试构建没有数字签名，不是正式发布，不可安�
 
 ### 从界面更新
 
-发布新版本后，主题会显示“有新版本可用”提示。点击“更新”，路由器会下载发布归档、检查 SHA-256 校验和及签名；安装失败时，更新程序会尝试从备份恢复原文件。自 v1.0.11 起，发布归档还使用 usign 签名，路由器会通过 `/etc/nightfall-release.pub` 中的公钥验证签名。第一次升级到带签名的版本（v1.0.11）时会先通过 SHA-256 安装并获取公钥；之后始终要求签名有效。更新后会重新启动会话；再次登录后，可查看来自 `CHANGELOG.md` 的“更新内容”提示。
+LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝试回滚。更新后会重新启动会话；再次登录后，可查看来自 `CHANGELOG.md` 的“更新内容”提示。
 
-如果直接访问 GitHub 失败，安装程序和 LuCI 更新器会自动尝试公共备用镜像。可用镜像会缓存在 `/tmp` 中，供后续下载使用。如果 GitHub Releases API 不可用，版本检查会回退到仓库中的 `latest.json`。镜像下载不会削弱发布安全性：仍会执行 SHA-256 和 `usign` 签名验证，校验和或签名无效的归档会被拒绝。
+安装程序并行访问 GitHub 和首选镜像。验证失败时会尝试其他来源，归档验证通过后才将可用镜像缓存在 `/tmp`。版本检查使用 GitHub 官方 API 和签名的 `latest.json`。镜像可能延迟显示新版本。
 
 根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
 
