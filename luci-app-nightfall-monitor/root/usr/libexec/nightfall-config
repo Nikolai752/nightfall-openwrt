@@ -27,7 +27,12 @@ json_obj() {    # json_obj FILE [FALLBACK_FILE]: ключ, которого не
 
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
 
-restart() { [ -n "$NF_NORESTART" ] || { /etc/init.d/nightfall-collector restart >/dev/null 2>&1 & }; }
+restart() { [ -n "$NF_NORESTART" ] || { /etc/init.d/nightfall-collector restart 9>&- >/dev/null 2>&1 & }; }
+nf_mutation_cleanup() { [ -z "${tmp:-}" ] || rm -f "$tmp" "$tmp.next"; }
+config_guard() {
+	. "$(dirname "$0")/../share/nightfall/write-lock.sh" || fail "не удалось открыть блокировку"
+	nf_guard_acquire "${NF_CFG_LOCKDIR:-${NF_DIR:-/tmp/nightfall}/config-writer}" || fail "настройки заняты"
+}
 
 range() {   # range KEY VAL MIN MAX
 	case "$2" in ''|*[!0-9]*) fail "$1: нужно число" ;; esac
@@ -79,6 +84,7 @@ get)
 	printf ',"defaults":'; json_obj "$DEF"
 	printf '}\n' ;;
 set)
+	config_guard
 	shift
 	[ $# -gt 0 ] || fail "нет параметров"
 	# пустой флажок (0/1) считаем «не задан» и берём значение по умолчанию: так страница с полем, которого ещё нет в файле
@@ -176,7 +182,6 @@ set)
 	[ "$fan_mode" != manual ] || [ -n "$fan_path" ] || fail "FAN_PWM_PATH: укажите путь к PWM для ручного режима"
 	umask 077
 	tmp=$(mktemp "$CONF.XXXXXX") || fail "не удалось создать временный файл"
-	trap 'rm -f "$tmp" "$tmp.next"' EXIT
 	cp "$base" "$tmp" || fail "не удалось прочитать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
@@ -238,8 +243,8 @@ disks)
 	us=0; { [ -d "${NF_USBMOD:-/sys/module/usb_storage}" ] || grep -q '^usb_storage ' "${NF_MODS:-/proc/modules}" 2>/dev/null; } && us=1
 	printf '],"usb_storage":%s}\n' "$us" ;;
 reset)
-	cp "$DEF" "$CONF" || fail "не удалось записать конфигурацию"
-	chmod 600 "$CONF" 2>/dev/null
+	config_guard
+	tmp=$(mktemp "$CONF.XXXXXX") && cp "$DEF" "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$CONF" || fail "не удалось записать конфигурацию"
 	restart
 	printf '{"ok":true}\n' ;;
 *)

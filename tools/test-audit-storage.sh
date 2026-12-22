@@ -13,3 +13,47 @@ printf 'dnsmasq[2]: query[A] file.example from 192.0.2.3\n' >"$T/query"
 SRC="$T/query" NF_DNSLOG="$T/query" NF_UCI="$T/uci" NF_LOGREAD="$T/log" sh "$L/nightfall-dns" top | grep -q 'file.example'
 SRC= NF_DNSLOG="$T/query" NF_UCI="$T/uci" NF_LOGREAD="$T/log" sh "$L/nightfall-dns" top | grep -q 'system.example'
 echo 'PASS: DNS file and syslog'
+cat >"$T/guest-uci" <<'EOT'
+#!/bin/sh
+if [ "$1" = -q ]; then
+ case "$2" in get) echo wifi-iface;; changes) :;; esac; exit 0
+fi
+[ "$1" = -t ] || exit 1
+stage=$2; shift 2
+case "$1" in
+ set) echo "$2" >"$stage/wireless";;
+ commit) [ "${FAIL_COMMIT:-0}" != 1 ] && cat "$stage/wireless" >>"$APPLIED";;
+ *) exit 1;;
+esac
+EOT
+chmod +x "$T/guest-uci"
+export NF_DIR="$T/runtime" NF_UCI="$T/guest-uci" NF_WIFI=true APPLIED="$T/applied" NF_GUESTF="$T/guest"
+: >"$APPLIED"
+G="$L/nightfall-guest"
+# Timers cannot be persisted: never open the network.
+if NF_GUESTF="$T/missing/guest" sh "$G" on guest 10 >/dev/null 2>&1; then exit 1; fi
+[ ! -s "$APPLIED" ]
+printf 'guest|1000000000\nother|1999999999\n' >"$NF_GUESTF"
+cp "$NF_GUESTF" "$T/initial"
+if FAIL_COMMIT=1 sh "$G" on guest 60 >/dev/null; then exit 1; fi
+cmp "$NF_GUESTF" "$T/initial"
+if FAIL_COMMIT=1 sh "$G" tick; then exit 1; fi
+cmp "$NF_GUESTF" "$T/initial"
+sh "$G" tick
+grep -qx 'wireless.guest.disabled=1' "$APPLIED"
+! grep -q '^guest|' "$NF_GUESTF"
+grep -q '^other|' "$NF_GUESTF"
+sh "$G" on guest 60 | grep -q '"ok":true'
+sh "$G" off guest | grep -q '"ok":true'
+! grep -q '^guest|' "$NF_GUESTF"
+export NF_NORESTART=1 NF_CONF="$T/monitor.conf" NF_DEF="$PWD/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
+cp "$NF_DEF" "$NF_CONF"
+sh "$L/nightfall-config" set CPU_MINUTES=8 >"$T/one" & p1=$!
+sh "$L/nightfall-config" set BACKUP_KEEP=13 >"$T/two" & p2=$!
+sh "$L/nightfall-config" set TEMP_WARN=77 >"$T/three" & p3=$!
+wait "$p1"; wait "$p2"; wait "$p3"
+for result in one two three; do grep -q '"ok":true' "$T/$result"; done
+grep -q '^CPU_MINUTES=8' "$NF_CONF"
+grep -q '^BACKUP_KEEP=13' "$NF_CONF"
+grep -q '^TEMP_WARN=77' "$NF_CONF"
+echo 'PASS: guest timer failure/retry; concurrent monitor config updates'
