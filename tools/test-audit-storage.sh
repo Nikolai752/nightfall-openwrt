@@ -82,3 +82,16 @@ UCI=false; forwards | grep -q '"wan_input":""'
 if NF_NFT=false sh "$L/nightfall-sec" unban 203.0.113.91 > "$T/unban"; then exit 1; fi
 grep -q '"ok":false' "$T/unban"
 echo 'PASS: test version ordering, order-independent WAN policy and unban failure'
+# Only a fake root: neither the device nor any actual package is touched.
+R="$T/fake-root"
+mkdir -p "$R/usr/libexec" "$R/usr/share/nightfall" "$R/usr/sbin" "$R/lib/upgrade/keep.d" "$R/etc"
+for path in usr/libexec/nightfall-doctor lib/upgrade/keep.d/nightfall-doctor etc/nightfall-doctor.conf usr/share/nightfall/independent.data; do echo untouched >"$R/$path"; done
+echo original >"$R/usr/sbin/nightfall-dns-observer"; echo owned >"$R/usr/libexec/nightfall-collector"
+sha256sum "$R/usr/sbin/nightfall-dns-observer" | cut -d' ' -f1 >"$R/usr/share/nightfall/observer-bundled.sha256"
+NF_ROOT="$R" sh uninstall.sh --wipe >/dev/null
+test ! -e "$R/usr/sbin/nightfall-dns-observer"; test ! -e "$R/usr/libexec/nightfall-collector"
+for path in usr/libexec/nightfall-doctor lib/upgrade/keep.d/nightfall-doctor etc/nightfall-doctor.conf usr/share/nightfall/independent.data; do grep -qx untouched "$R/$path"; done
+echo original >"$R/usr/sbin/nightfall-dns-observer"
+NF_ROOT="$R" sh uninstall.sh >/dev/null
+grep -qx original "$R/usr/sbin/nightfall-dns-observer"
+echo 'PASS: owned files only; separate Doctor and unmanaged Observer survive uninstall'

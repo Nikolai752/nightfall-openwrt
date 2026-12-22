@@ -28,6 +28,8 @@ if [ -n "${DNS_OBSERVER_BIN:-}" ]; then
 	mkdir -p "$STAGE/usr/sbin"
 	cp "$DNS_OBSERVER_BIN" "$STAGE/usr/sbin/nightfall-dns-observer"
 	chmod 755 "$STAGE/usr/sbin/nightfall-dns-observer"
+	digest=$(sha256sum "$STAGE/usr/sbin/nightfall-dns-observer")
+	printf '%s\n' "${digest%% *}" > "$STAGE/usr/share/nightfall/observer-bundled.sha256"
 fi
 
 # В исходном дереве уже есть семь штатных symlink. cp -a переносит их в staging,

@@ -99,27 +99,60 @@ if [ "$THEME_ONLY" = 0 ]; then
 		for p in /proc/[0-9]*; do
 			pid=${p#/proc/}; [ "$pid" = "$$" ] && continue
 			cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-			case "$cmd" in *"/usr/libexec/nightfall-"*) kill "$pid" 2>/dev/null ;; esac
+			case "$cmd" in
+				'/bin/sh /usr/libexec/nightfall-collector '*|'sh /usr/libexec/nightfall-collector '*|'/bin/sh /usr/libexec/nightfall-bot '*|'sh /usr/libexec/nightfall-bot '*)
+					kill "$pid" 2>/dev/null ;;
+			esac
 		done
 	fi
 
-	# 4. файлы
-	rm -rf "$ROOT/www/luci-static/nightfall" "$ROOT/www/luci-static/nightfall-light" "$ROOT/www/luci-static/nightfall-dark" \
-	       "$ROOT/www/luci-static/resources/menu-nightfall.js" "$ROOT/www/luci-static/resources/nightfall-"*.js \
-	       "$ROOT/www/luci-static/resources/view/nightfall" \
-	       "$ROOT/usr/share/ucode/luci/template/themes/nightfall" "$ROOT/usr/share/ucode/luci/template/themes/nightfall-light" \
-	       "$ROOT/usr/share/ucode/luci/template/themes/nightfall-dark" \
-	       "$ROOT"/usr/libexec/nightfall-* "$ROOT/etc/init.d/nightfall-collector" "$ROOT/etc/nightfall-release.pub" \
-	       "$ROOT/usr/share/nightfall" \
-	       "$ROOT/usr/share/luci/menu.d/luci-app-nightfall-monitor.json" "$ROOT/usr/share/luci/menu.d/luci-theme-nightfall.json" \
-	       "$ROOT/usr/share/rpcd/acl.d/luci-app-nightfall-monitor.json" \
-	       "$ROOT/etc/uci-defaults/30_luci-theme-nightfall" "$ROOT/etc/uci-defaults/40_nightfall-collector" \
-	       "$ROOT/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" "$ROOT/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" \
-	       "$ROOT/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" "$ROOT/etc/hotplug.d/dhcp/95-nightfall-access" \
-	       "$ROOT/etc/sysctl.d/99-nightfall-acct.conf" "$ROOT"/lib/upgrade/keep.d/nightfall-* \
-	       "$ROOT/tmp/nightfall" "$ROOT"/tmp/nightfall-* 2>/dev/null
+	# 4. Only package-owned files, never all helpers beginning with "nightfall-".
+	remove_owned() {
+		dir=$1; shift
+		for name in "$@"; do rm -f "$ROOT/$dir/$name"; done
+		case "$dir" in */nightfall|*/nightfall/*) rmdir "$ROOT/$dir" 2>/dev/null || : ;; esac
+	}
+	# A standalone Observer package must survive theme removal. A matching
+	# archive marker prevents deleting somebody else's manually installed binary.
+	obs="$ROOT/usr/sbin/nightfall-dns-observer"
+	marker="$ROOT/usr/share/nightfall/observer-bundled.sha256"
+	if [ -f "$marker" ] && [ -f "$obs" ]; then
+		package_owner=0
+		if [ -z "$ROOT" ]; then
+			if has apk && { apk info -e nightfall-dns-observer >/dev/null 2>&1 || apk info -W /usr/sbin/nightfall-dns-observer >/dev/null 2>&1; }; then package_owner=1; fi
+			if has opkg && [ -n "$(opkg search /usr/sbin/nightfall-dns-observer 2>/dev/null)" ]; then package_owner=1; fi
+		fi
+		actual=$(sha256sum "$obs" 2>/dev/null) || actual=
+		[ "$package_owner" = 0 ] && [ -n "$actual" ] && [ "${actual%% *}" = "$(cat "$marker")" ] && rm -f "$obs"
+	fi
+	remove_owned usr/share/ucode/luci/template/themes/nightfall footer.ut header.ut sysauth.ut
+	remove_owned usr/share/ucode/luci/template/themes nightfall-dark nightfall-light
+	remove_owned usr/lib/lua/luci/i18n nightfall-monitor.zh-cn.lmo nightfall.zh-cn.lmo
+	remove_owned www/luci-static/resources/view/nightfall devices.js gallery.js login.js monitor.js
+	remove_owned usr/share/luci/menu.d luci-app-nightfall-monitor.json luci-theme-nightfall.json
+	remove_owned usr/share/nightfall/licenses LICENSE NOTICE musl-COPYRIGHT
+	remove_owned usr/share/nightfall/widgets status.html
+	remove_owned usr/share/rpcd/acl.d luci-app-nightfall-monitor.json
+	remove_owned www/luci-static/nightfall/backgrounds aurora-waves.css dots.css flat.css fogmount-underwater-live.css garland-rainglass-forest.css grid.css mesh-drift-neon.css rain-tod-weather.css scenes.css stars.css sunset-ocean.css
+	remove_owned www/luci-static/nightfall/icons alias.svg alias_disabled.svg amneziawg.svg bridge.svg bridge_disabled.svg ethernet.svg ethernet_disabled.svg port_down.svg port_pse_down.svg port_pse_up.svg port_up.svg signal-000-000.svg signal-000-025.svg signal-025-050.svg signal-050-075.svg signal-075-100.svg signal-none.svg switch.svg switch_disabled.svg tunnel.svg tunnel_disabled.svg vlan.svg vlan_disabled.svg vrf.svg vrf_disabled.svg wifi.svg wifi_disabled.svg wireguard.svg wireguard_disabled.svg
+	remove_owned www/luci-static/nightfall/seasons aurora.js autumn.js fogmount.js loader.js rain.js spring.js stars.js summer.js sunset-ocean.js underwater.js winter-landscape.js winter.js worlds.js
+	remove_owned www/luci-static/nightfall/splash 1125x2436-d.png 1125x2436-l.png 1170x2532-d.png 1170x2532-l.png 1179x2556-d.png 1179x2556-l.png 1206x2622-d.png 1206x2622-l.png 1242x2688-d.png 1242x2688-l.png 1284x2778-d.png 1284x2778-l.png 1290x2796-d.png 1290x2796-l.png 1320x2868-d.png 1320x2868-l.png 750x1334-d.png 750x1334-l.png 828x1792-d.png 828x1792-l.png
+	remove_owned etc/hotplug.d/dhcp 95-nightfall-access
+	remove_owned lib/upgrade/keep.d nightfall-monitor
+	remove_owned usr/share/nightfall apps.list nightfall-monitor.conf.default observer-bundled.sha256 write-lock.sh
+	remove_owned www/luci-static/nightfall CHANGELOG.md bg.json cascade.css logo.json logo.svg logo_180.png logo_192.png logo_48.png logo_512.png manifest.json mobile.css nightfall-empty.js nightfall.js prefs.json season-core.js version.json
+	remove_owned www/luci-static/resources menu-nightfall.js nightfall-devid.js nightfall-monitor-apps.js nightfall-monitor-charts.js nightfall-monitor-collector.js nightfall-monitor-devices.js nightfall-monitor-diagnostics.js nightfall-monitor-format.js nightfall-monitor-history.js nightfall-monitor-logs.js nightfall-monitor-network.js nightfall-monitor-overview.js nightfall-monitor-processes.js nightfall-monitor-security.js nightfall-monitor-self.js nightfall-monitor-services.js nightfall-monitor-settings.js nightfall-monitor-styles.js nightfall-monitor-telegram-panel.js nightfall-monitor-telegram.js nightfall-monitor-traffic.js nightfall-monitor-wifi.js nightfall-netbar.js nightfall-overview.js nightfall-qr.js
+	remove_owned etc/init.d nightfall-collector
+	remove_owned etc/sysctl.d 99-nightfall-acct.conf
+	remove_owned etc/uci-defaults 30_luci-theme-nightfall 40_nightfall-collector 41_luci-i18n-nightfall-zh-cn
+	remove_owned usr/libexec nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wol
+	remove_owned www/luci-static nightfall-dark nightfall-light
+	remove_owned etc nightfall-release.pub
+	# Exact legacy installer names and private transient runtime. Backup archives stay.
+	remove_owned tmp nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig nightfall-dns.log
+	rm -rf "$ROOT/tmp/nightfall"
 	if [ "$WIPE" = 1 ]; then
-		rm -f "$ROOT"/etc/nightfall-* 2>/dev/null
+		remove_owned etc nightfall-monitor.conf nightfall-prefs.json nightfall-logo.json nightfall-bg.json nightfall-guest.list nightfall-block.list nightfall-block.log nightfall-groups.list nightfall-known.list nightfall-devices.list nightfall-device-map.list nightfall-apps.list nightfall-apps.prev nightfall-dns-keep-default-migrated-v1 nightfall-journal.log
 	fi
 
 	# 5. записи в настройках LuCI
