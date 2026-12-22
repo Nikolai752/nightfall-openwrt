@@ -373,6 +373,7 @@ function monitorDeviceOwnsHistoricalRow(deviceMac, deviceIps, rowIp, rowMac) {
 	const mac = String(deviceMac || '').toUpperCase();
 	const historicalMac = String(rowMac || '').toUpperCase();
 	/* Наличие MAC в архиве запрещает fallback по IP: адрес мог перейти другому клиенту. */
+	if (historicalMac === '?') return !mac && !!deviceIps && deviceIps.has(normalizeMonitorIp(rowIp));
 	if (historicalMac && historicalMac !== '-') return !!mac && historicalMac === mac;
 	return !!rowIp && !!deviceIps && deviceIps.has(normalizeMonitorIp(rowIp));
 }

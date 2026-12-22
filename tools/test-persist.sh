@@ -31,7 +31,7 @@ event() { printf '%s|%s\n' "$1" "$2" >> "$T/events"; }
 
 PERSIST_DIR="$T/usb/nightfall"
 DIR="$T/ram"
-PFILES="hist.coarse day.date dev.day quota.day apps.day apps.v traffic.daily dev.daily apps.hist"
+PFILES="hist.coarse day.date dev.day dev.attributed quota.day apps.day apps.v traffic.daily dev.daily apps.hist"
 PERSIST_ANY=0
 persist_ok=1
 persist_error=0
@@ -64,6 +64,8 @@ echo '20261117 02:00:00:00:00:01 300' > "$PERSIST_DIR/quota.day"
 echo '192.168.1.2|video|Direct|300|400' > "$DIR/apps.day"
 echo '2' > "$DIR/apps.v"
 echo '20261117 300 400' > "$DIR/traffic.daily"
+echo '20261117 192.0.2.2 02:00:00:00:00:01 4 5' >"$DIR/dev.attributed"
+echo '20261117 192.0.2.2 02:00:00:00:00:01 10 20' >"$PERSIST_DIR/dev.attributed"
 echo '20261116 192.168.1.2 50 60 aa:bb:cc:dd:ee:ff' > "$DIR/dev.daily"
 echo '20261116|192.168.1.2|video|Direct|70|80' > "$DIR/apps.hist"
 echo 'new RAM history' > "$DIR/hist.coarse"
@@ -92,6 +94,7 @@ now=500; dtm=2; rx=3; tx=4; traffic_day
 unset -f date
 grep -qx "20261117 10318 20414" "$DIR/traffic.daily" && pass "next flush keeps restored USB and unflushed WAN bytes" || fail "next flush overwrites recovered WAN history"
 td_date=
+grep -qx "20261117 192.0.2.2 02:00:00:00:00:01 14 25" "$DIR/dev.attributed" && pass "USB restores sampled directional ownership" || fail "USB lost or reassigned owner"
 # Disconnect, collect in RAM, reconnect and verify no double-counting.
 printf '/dev/root / ext4 rw 0 0\n' > "$NF_MOUNTS"
 echo 'changed while USB absent' >> "$DIR/hist.coarse"

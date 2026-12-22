@@ -8,12 +8,14 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 printf '%s\n' '192.168.1.0/24' > "$TMP/nets"
 printf '%s\n' '192.168.1.1' '10.108.218.227' '172.16.0.2' > "$TMP/router"
 sed -n '/^[[:space:]]*function isprivate(ip)/,/^[[:space:]]*BEGIN {/p' "$COLLECTOR" | sed '$d' > "$TMP/classifier.awk"
+sed -n '/function hexdec(s/,/# Never project dev.day/p' "$COLLECTOR" | sed '$d' >> "$TMP/classifier.awk"
 cat >> "$TMP/classifier.awk" <<'AWK'
 BEGIN {
   while ((getline l < ENVIRON["NF_TEST_NETS"]) > 0) nets[++nn] = l
   close(ENVIRON["NF_TEST_NETS"])
   while ((getline l < ENVIRON["NF_TEST_ROUTER"]) > 0) router[l] = 1
   close(ENVIRON["NF_TEST_ROUTER"])
+  n6=1; bits6[1]=61; nets6[1]="20010db8000110080000000000000001"; router[normip("2001:db8:1:1008::1")]=1
 }
 {
   got = (islan($2) && !isrouter($2)) ? 1 : 0
@@ -33,6 +35,10 @@ private-wan-address 10.108.218.227 0
 vpn-tunnel-address 172.16.0.2 0
 public-address 8.8.8.8 0
 ula-client fd61:bde8:2d8d::805 1
+lan-delegated 2001:db8:1:100b::12 1
+lan-delegated-expanded 2001:0db8:0001:100b:0000:0000:0000:0012 1
+not-lan-global 2001:db8:1:1000::12 0
+router6 2001:db8:1:1008::1 0
 CASES
 echo "Классификатор LAN: все проверки пройдены."
 
@@ -69,6 +75,7 @@ cat > "$TMP/bin/ip" <<'IPEOF'
 #!/bin/sh
 case "$*" in
   "-4 route show table main") echo "192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.1" ;;
+  "-o -6 addr show") printf '%s\n' '12: br-lan inet6 2001:db8:1:1008::1/61 scope global' '20: eth1 inet6 2001:db8:ffff::1/64 scope global' ;;
   "-4 route show default"|"-4 route show table main default") echo "default via 192.168.1.254 dev eth1" ;;
   "-4 route show table 400 default") echo "default dev zm_vpn2" ;;
   "-4 addr show") echo "    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan" ;;
@@ -471,11 +478,26 @@ ok "Split-port relay and changing IPs, DNS priority, unrelated HTTP and per-devi
   echo "0 $A 192.168.1.113 conflict *" >> "$LEASES"
   sample 3121100 1200000000 950000000
   test "$(used_of "$B")" = 1000 || exit 1
+  # Consult only yesterday's sampled owners, never the current DHCP lease.
+  awk '/^archive_devday\(\)/{v=1} v{print} v && /^}/{exit}' "$COLLECTOR" >"$TMP/arch"
+  . "$TMP/arch"; archive_devday "$(date +%Y%m%d)" || exit 1
+  awk -v a="$A" -v b="$B" '$2=="192.168.1.113"{sum+=$3; if($5==a)aa+=$3; if($5==b)bb+=$3; if($5=="?")xx+=$3} END{exit !(aa==2120000 && bb==1000 && xx==1000100 && sum==3121100)}' "$DIR/dev.daily" || exit 1
   today() { echo 20010101; }
   test "$(used_of "$A")" = 0
 ) || fail "per-MAC quota, conflicting leases, reuse and midnight"
 ok "Quota follows the owner, not the IP, while dev.day preserves all traffic"
 
+# Global LAN prefixes are read from the interface inventory, not inferred from any global source.
+(
+  DIR="$TMP/gua"; mkdir "$DIR"; CT="$DIR/ct"; APPS=0; dtm=15; now=$NOW
+  for n in 100 450; do
+    { printf 'ipv6 2 tcp 6 300 ESTABLISHED src=2001:db8:1:100b::12 dst=2001:db8:99::8 sport=1234 dport=443 bytes=%s bytes=%s mark=0\n' "$n" "$n"
+      printf 'ipv6 2 tcp 6 300 ESTABLISHED src=2001:db8:ffff::21 dst=2001:db8:99::8 sport=1234 dport=443 bytes=%s bytes=%s mark=0\n' "$n" "$n"
+      printf 'ipv6 2 tcp 6 300 ESTABLISHED src=2001:db8:1:100b::12 dst=2001:db8:1:1008::1 sport=1234 dport=22 bytes=%s bytes=%s mark=0\n' "$n" "$n"; } >"$CT"
+    do_devices || exit 1; now=$((now+15))
+  done
+  grep -qx '2001:db8:1:100b::12 350 350' "$DIR/dev.day" && [ "$(wc -l < "$DIR/dev.day")" -eq 1 ]
+) || fail "global IPv6 LAN, WAN and router separation"
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
