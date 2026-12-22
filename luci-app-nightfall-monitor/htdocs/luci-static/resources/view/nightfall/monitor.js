@@ -397,6 +397,7 @@ return view.extend({
 		tick();
 		poll.add(tick, INTERVAL);
 		this._state = S;
+		if (typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) root.prepend(E('p', { class: 'alert-message notice' }, [ _('Только просмотр. Для изменений войдите с правами записи.') ]));
 		return root;
 	}
 });

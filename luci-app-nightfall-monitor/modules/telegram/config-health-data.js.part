@@ -9,7 +9,7 @@
 			tgHealthError = '';
 			renderTgHealth();
 			let timer;
-			const configRequest = fs.exec(CFG, [ 'get' ]).then(res => {
+			const configRequest = fs.exec(CFG, [ (typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) ? 'get-view' : 'get' ]).then(res => {
 				const stdout = res && typeof res.stdout === 'string' ? res.stdout : '';
 				const stderr = res && typeof res.stderr === 'string' ? res.stderr : '';
 				const diag = { phase: 'config-response', configReady: false, requestId, code: res && res.code, stdoutLength: stdout.length, stderr: stderr.slice(0, 240), parsed: false, keys: [], range };
@@ -115,7 +115,7 @@
 				renderTgHealth();
 			}
 			const probeRequest = on && doProbe
-				? tgRequestWithTimeout(notifyExec(force ? [ 'health', 'force' ] : [ 'health' ]),
+				? tgRequestWithTimeout(notifyExec((typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) ? [ 'health-cached' ] : force ? [ 'health', 'force' ] : [ 'health' ]),
 					() => ({ ok: false, error: _('Проверка Telegram API не ответила за 20 секунд.'), timedOut: true }))
 				: Promise.resolve(null);
 			const historyRequest = doLog

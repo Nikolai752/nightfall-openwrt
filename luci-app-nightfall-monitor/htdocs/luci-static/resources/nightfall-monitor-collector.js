@@ -39,6 +39,7 @@ return baseclass.extend({
 		} catch (e) {}
 
 		function callCfg(args) {
+			if (args && args[0] === 'get' && typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) args=['get-view'];
 			return fs.exec(CFG, args).then(res => {
 				try { return JSON.parse(res.stdout); } catch (e) { return false; }
 			}).catch(() => false);

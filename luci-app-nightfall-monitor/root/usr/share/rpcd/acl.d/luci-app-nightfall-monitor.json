@@ -6,55 +6,184 @@
 				"/usr/libexec/nightfall-stats": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-history": [
+				"/usr/libexec/nightfall-history mode": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-guest": [
+				"/usr/libexec/nightfall-history series fine": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-wol": [
+				"/usr/libexec/nightfall-history series coarse": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-config": [
+				"/usr/libexec/nightfall-history series long": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-update": [
+				"/usr/libexec/nightfall-history temps fine": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-apps": [
+				"/usr/libexec/nightfall-history temps coarse": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-notify": [
+				"/usr/libexec/nightfall-history devices": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-block": [
+				"/usr/libexec/nightfall-history channel": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-diag": [
+				"/usr/libexec/nightfall-history apps": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-sec": [
+				"/usr/libexec/nightfall-history apps summary": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-log": [
+				"/usr/libexec/nightfall-history apps archive *": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-dns": [
+				"/usr/libexec/nightfall-history journal": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-backup": [
+				"/usr/libexec/nightfall-history journal *": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-telegram-route": [
+				"/usr/libexec/nightfall-history speed": [
 					"exec"
 				],
-				"/usr/libexec/nightfall-tg-provision": [
+				"/usr/libexec/nightfall-history wifi": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history wifi *": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history wifi-hr": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history wifi-hr *": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history devhr": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history traffic": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history devdaily": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history known": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history procmem": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history procmem *": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history alerts": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history wifi-check": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-guest status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-guest cands": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-wol check": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-config get-view": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-config disks": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-update status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-apps status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-apps rules": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify health-cached": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify health-log": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify health-log 1h": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify health-log 24h": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify health-log 7d": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-notify test-status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-block list": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-block list access": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-block groups": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-block log": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-sec summary": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-sec bans": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-log read": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-log read *": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-dns top": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-telegram-route inspect": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-telegram-route status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-telegram-route matrix-status": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-tg-provision report": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-tg-provision check": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history apps today": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history apps detail": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history temps long": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history devdaily *": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history traffic *": [
 					"exec"
 				]
 			},
-			"uci": [
-				"wireless"
-			],
 			"ubus": {
 				"system": [
 					"board"
@@ -79,6 +208,9 @@
 				],
 				"service": [
 					"list"
+				],
+				"file": [
+					"exec"
 				]
 			}
 		},
@@ -119,6 +251,30 @@
 				],
 				"/usr/libexec/nightfall-tg-provision": [
 					"exec"
+				],
+				"/usr/libexec/nightfall-stats": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-history": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-guest": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-wol": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-diag": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-sec": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-log": [
+					"exec"
+				],
+				"/usr/libexec/nightfall-dns": [
+					"exec"
 				]
 			},
 			"ubus": {
@@ -131,7 +287,10 @@
 				"luci": [
 					"setInitAction"
 				]
-			}
+			},
+			"uci": [
+				"wireless"
+			]
 		}
 	}
 }

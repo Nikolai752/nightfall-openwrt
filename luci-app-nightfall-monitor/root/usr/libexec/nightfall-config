@@ -79,7 +79,11 @@ prefs-set)
 	if command -v jsonfilter >/dev/null 2>&1; then [ -n "$(jsonfilter -s "$v" -e '@.t' 2>/dev/null)" ] || fail "некорректный JSON"; fi
 	printf '%s\n' "$v" > "$PREFS.tmp" && chmod 644 "$PREFS.tmp" && mv "$PREFS.tmp" "$PREFS" || fail "не удалось записать настройки темы"
 	printf '{"ok":true}\n' ;;
-get)
+get|get-view)
+	# Only the administrator sees routing destinations, data paths and Telegram identity fields.
+	if [ "$1" = get-view ]; then
+		KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES DNS_KEEP_HOURS PERSIST_HOURS HIST_DAYS LITE JOURNAL WIFI_HIST APPS TG TG_ALERTS TG_PROBE TG_BOT TG_CLEAN TG_WIDGETS TG_UPDATES TG_SEC"
+	fi
 	printf '{"values":'; json_obj "$CONF" "$DEF"
 	printf ',"defaults":'; json_obj "$DEF"
 	printf '}\n' ;;

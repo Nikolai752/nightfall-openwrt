@@ -118,3 +118,8 @@ if ( . luci-app-nightfall-monitor/modules/telegram-route/matrix.sh.part
      esc(){ printf '%s' "$1"; }; mktemp(){ return 1; }; matrix_worker ); then exit 1; fi
 grep -q '"state":"failed"' "$MATRIX_STATE"; test ! -d "$MATRIX_LOCK"
 echo 'PASS: failed matrix allocation publishes terminal state and frees only its lock'
+# Restricted configuration must not expose admin identity or destinations.
+printf 'TG=1\nTG_CHAT=private_fixture_id\nTG_USERS=private_fixture_users\nTG_PROXY=private_fixture_proxy\n' > "$T/rolecfg"
+NF_CONF="$T/rolecfg" sh "$L/nightfall-config" get-view > "$T/viewcfg"
+grep -q '"TG":"1"' "$T/viewcfg"; if grep -q 'private_fixture\|TG_CHAT\|TG_USERS\|TG_PROXY' "$T/viewcfg"; then exit 1; fi
+echo 'PASS: read-only configuration excludes sensitive admin fields'

@@ -719,6 +719,7 @@ return view.extend({
 			new MutationObserver(() => nfmApplyTheme(root)).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-darkmode', 'data-theme', 'class', 'style' ] });
 			window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => nfmApplyTheme(root));
 		});
+		if (typeof L !== 'undefined' && typeof L.hasViewPermission === 'function' && L.hasViewPermission() === false) root.prepend(E('p', { class: 'alert-message notice' }, [ _('Только просмотр. Для изменений войдите с правами записи.') ]));
 		return root;
 	},
 
