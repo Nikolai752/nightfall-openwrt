@@ -27,6 +27,22 @@ cp -p "$src/install-update.sh" "$feed/"
 sh "$feed/luci-app-nightfall-monitor/modules/build.sh" "$work/preflight"
 cmp "$src/install-update.sh" "$work/preflight/root/usr/libexec/nightfall-update"
 printf 'Native feed assembly: canonical offline installer matches package updater.\n'
+# Check the pre-install scripts against empty and TAR-populated test roots.
+mkdir -p "$work/empty" "$work/tar/usr/share/nightfall"
+for p in $pkgs; do
+	sed -n "/^define Package\\/$p\\/preinst$/,/^endef$/p" "$feed/$p/Makefile" |
+		sed '1d;$d;s/\$\$/\$/g' > "$work/preinst"
+	test -s "$work/preinst"
+	IPKG_INSTROOT="$work/empty" sh "$work/preinst"
+	for flag in tar-managed observer-bundled.sha256; do
+		touch "$work/tar/usr/share/nightfall/$flag"
+		if IPKG_INSTROOT="$work/tar" sh "$work/preinst" 2>/dev/null; then
+			echo "$p accepted TAR marker $flag" >&2; exit 1
+		fi
+		rm -f "$work/tar/usr/share/nightfall/$flag"
+	done
+done
+echo 'TAR markers rejected by all package pre-install scripts.'
 [ "$source_only" = 0 ] || exit 0
 curl -fsSL --retry 3 "$base/$name" -o "$work/$name"
 (cd "$work"; printf '%s  %s\n' "$sha" "$name" | sha256sum -c -; tar -I unzstd -xf "$name")

@@ -420,6 +420,24 @@ if [ "$OLD" = "$NEW" ] && [ "$FORCE" = 0 ]; then
 	say "Уже установлена эта версия ($NEW). Для переустановки добавьте --force."
 	exit 0
 fi
+# Refuse mixed TAR/package-manager ownership before touching services or files.
+nf_packaged() {
+	if [ -n "$ROOT" ]; then
+		for db in "$ROOT/lib/apk/db/installed" "$ROOT/usr/lib/apk/db/installed"; do
+			[ ! -f "$db" ] || ! grep -Fxq "P:$1" "$db" || return 0
+		done
+		[ -f "$ROOT/usr/lib/opkg/status" ] && awk -v p="$1" '$1=="Package:" { hit=($2==p) } hit && $1=="Status:" && $NF=="installed" { found=1 } END{exit !found}' "$ROOT/usr/lib/opkg/status"
+		return $?
+	fi
+	if command -v apk >/dev/null 2>&1 && apk info -e "$1" >/dev/null 2>&1; then return 0; fi
+	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
+}
+for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer; do
+	if [ "$pkg" = nightfall-dns-observer ]; then
+		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
+	fi
+	if nf_packaged "$pkg"; then die "Пакет $pkg уже установлен. Используйте пакетный менеджер вместо TAR."; fi
+done
 state installing 65 "Сохраняю копию текущих файлов"
 
 # --- runtime dependencies ---
@@ -500,7 +518,12 @@ if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
 fi
 
 # --- права и регистрация ---
-chmod 755 "$ROOT"/usr/libexec/nightfall-* "$ROOT"/etc/init.d/nightfall-collector 2>/dev/null
+while IFS= read -r f; do
+	case "$f" in
+		usr/libexec/nightfall-*|etc/init.d/nightfall-collector)
+			[ -L "$ROOT/$f" ] || chmod 755 "$ROOT/$f" 2>/dev/null ;;
+	esac
+done < "$WORK/files.list"
 # Repair local Telegram prerequisites after both fresh installs and updates.
 # The helper is a no-op when Telegram notifications are disabled.
 if [ -z "$ROOT" ] && [ -x /usr/libexec/nightfall-tg-provision ]; then

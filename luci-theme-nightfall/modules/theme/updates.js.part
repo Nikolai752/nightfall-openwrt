@@ -329,7 +329,7 @@
 			updExec('status').then(function (s) {
 				errs = 0;
 				if (s.state === 'done') return finish(true, trUpd(s.msg || tr('Установлено.')) + tr(' Сейчас сессия перезапустится, войдите снова, чтобы применились все изменения.'), true);
-				if (s.state === 'error' || s.state === 'rolledback') return finish(false, trUpd(s.msg) || tr('Неизвестная ошибка.'), false);
+				if (s.state === 'error' || s.state === 'rolledback' || s.state === 'rollback_failed') return finish(false, trUpd(s.msg) || tr('Неизвестная ошибка.'), false);
 				if (s.state === 'idle' && Date.now() - t0 > 15000) return finish(false, tr('Обновление не запустилось.'), false);
 				lastPct = Math.max(lastPct, +s.pct || 0);
 				bar.style.width = lastPct + '%'; msg.textContent = trUpd(s.msg) || '…';

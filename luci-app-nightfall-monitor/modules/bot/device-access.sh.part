@@ -34,12 +34,12 @@ group_rows() {
 		function g(k) { if(match($0,"\"" k "\":\"[^\"]*\"")) return substr($0,RSTART+length(k)+4,RLENGTH-length(k)-5); return "" }
 		/"name":"/ { n=g("name"); if(n=="" || n ~ /[|\\]/) next; man=($0 ~ /"manual":true/); days=g("days"); sc=g("from"); rule=g("rules");
 		  suffix=(sc!="" ? " ⏰" (days=="12345"?" будни":(days=="67"?" выходные":(days!=""?" по дням":""))) (rule!=""?"+":"") : "") ($0 ~ /"quota":[1-9]/?" 📉":"");
-		  printf "%s|%d|%s\n",n,man,suffix }'
+		  printf "%s|%d|%s|%s\n",n,man,g("gid"),suffix }'
 }
 group_key() { printf '%s' "$1" | sha256sum | cut -c1-32; }
 cmd_groups() {  # cmd_groups [СООБЩЕНИЕ]
-	rows=$(group_rows | head -n 12 | while IFS='|' read -r nm manual suffix; do
-		id=$(group_key "$nm"); [ -n "$id" ] || continue
+	rows=$(group_rows | head -n 12 | while IFS='|' read -r nm manual gid suffix; do
+		id=${gid:-$(group_key "$nm")}; [ -n "$id" ] || continue
 		if [ "$manual" = 1 ]; then icon='🔴'; desired=0; else icon='🟢'; desired=1; fi
 		printf '[{"text":"%s %s%s","callback_data":"gt:v1.%s.%s"}]\n' "$icon" "$nm" "$suffix" "$id" "$desired"
 	done | join_csv)
@@ -60,16 +60,17 @@ cb_gtoggle() {  # cb_gtoggle v1.<stable group key>.<desired state>
 	key=${1#v1.}; desired=${key##*.}; key=${key%.*}
 	case "$key" in ''|*[!0-9a-f]*) cmd_groups "Неверная группа."; return ;; esac
 	[ "${#key}" = 32 ] || { cmd_groups "Неверная группа."; return; }
-	match=$(group_rows | while IFS='|' read -r nm manual suffix; do
-		[ "$(group_key "$nm")" != "$key" ] || printf '%s|%s\n' "$nm" "$manual"
+	match=$(group_rows | while IFS='|' read -r nm manual gid suffix; do
+		[ "${gid:-$(group_key "$nm")}" != "$key" ] || printf '%s|%s|%s\n' "$nm" "$manual" "$gid"
 	done)
 	case "$match" in ''|*'
 '*) cmd_groups "Группа изменилась. Выберите её снова."; return ;; esac
+	gid=${match##*|}; match=${match%|*}
 	nm=${match%|*}; manual=${match##*|}
 	[ "$manual" != "$desired" ] || { cmd_groups "Состояние группы уже изменено."; return; }
 	if [ "$desired" = 0 ]; then action=gunblock; msg="✅ Группа «$nm»: правило снято"
 	else action=gblock; msg="Группа «$nm»: правило сохранено. Проверьте статус устройств."; fi
-	r=$(NF_BY=бот "$BLOCK" "$action" "$nm" 2>/dev/null)
+	r=$(NF_BY=бот "$BLOCK" "$action" "$nm" "$gid" "$manual" 2>/dev/null)
 	case "$r" in *'"ok":true'*) cmd_groups "$msg" ;; *) cmd_groups "⚠️ Не получилось: $(printf '%s' "$r" | sed -n 's/.*"error":"\([^"]*\)".*/\1/p')" ;; esac
 }
 

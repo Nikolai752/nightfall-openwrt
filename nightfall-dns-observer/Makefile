@@ -16,6 +16,16 @@ define Package/nightfall-dns-observer
   DEPENDS:=+libc
 endef
 
+define Package/nightfall-dns-observer/preinst
+#!/bin/sh
+root="$${IPKG_INSTROOT:-}"
+if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nightfall/observer-bundled.sha256" ]; then
+	echo "Nightfall TAR installation detected. Back up settings and remove the TAR installation before installing packages." >&2
+	exit 1
+fi
+exit 0
+endef
+
 define Package/nightfall-dns-observer/description
   Passively observes UDP DNS responses on a LAN bridge and keeps a bounded,
   TTL-aware map of IP addresses, hostnames and client endpoints. It does not
@@ -34,7 +44,7 @@ NF_FORTIFY = $(if $(filter -D_FORTIFY_SOURCE=3,$(TARGET_CPPFLAGS) $(TARGET_CFLAG
 
 define Build/Compile
 	$(TARGET_CC) $(NF_COMPILE_FLAGS) -std=c99 -Os -Wall -Wextra -Werror \
-		-fstack-protector-strong $(NF_FORTIFY) \
+		-fstack-protector-strong -U_FORTIFY_SOURCE $(NF_FORTIFY) \
 		$(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/nightfall-dns-observer \
 		$(PKG_BUILD_DIR)/nightfall-dns-observer.c
 endef

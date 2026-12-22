@@ -34,6 +34,12 @@ check(all.categories.find(x => x.name === 'Социальные сети').total
 check(all.categories.find(x => x.name === 'CDN и инфраструктура').total === 950, 'shared CDN stays infrastructure, not a social app');
 check(all.categories.find(x => x.name === 'Реклама и аналитика').total === 105, 'ad and analytics classification');
 check(all.categories.find(x => x.name === 'Не определено').total === 425, 'missing DNS and uncertain domains remain unclassified');
+const sharedIp = '192.0.2.10', ownerA = '02:00:00:00:00:11', ownerB = '02:00:00:00:00:22';
+const owners = [['20261117',sharedIp,700,50,ownerA],['20261117',sharedIp,450,30,ownerB],
+  ['20261117',sharedIp,33,11,'?'],['20261116',sharedIp,42,8,ownerA]];
+const shared = {hist:[['20261117',sharedIp,'Google','VPN',1183,91],['20261116',sharedIp,'Google','VPN',42,8]]};
+check(api.sumMonitorDeviceApps(shared,new Set(),owners,ownerA)[0][1]===50,'only the exclusively owned previous day counts for A');
+check(api.sumMonitorDeviceApps(shared,new Set([sharedIp]),owners,ownerB).length===0,'B cannot inherit the shared daily aggregate');
 const deviceApps = api.sumMonitorDeviceApps({
   day: [
     ['192.0.2.10', 'YouTube', 'Direct', 1000, 100],

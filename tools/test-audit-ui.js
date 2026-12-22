@@ -89,6 +89,17 @@ async function lazyScenes() {
 }
 (async()=>{
  await lazyScenes();
+ for (const state of ['error','rolledback','rollback_failed']) {
+  const queue=[]; let reads=0;
+  const ctx={updBusy:false,h:()=>({style:{}}),openUpd(){},closeUpd(){},tr:t=>t,trUpd:t=>t,
+   updExec:async cmd=>{ if(cmd==='status') reads++; return {state,pct:100,msg:'fixture'}; },
+   window:{setTimeout:f=>queue.push(f)}};
+  require('vm').runInNewContext(updates+';runUpdate("1.31.0");',ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(queue.length,1);queue.shift()();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reads,1);assert.equal(queue.length,0,state);assert.strictEqual(ctx.updBusy,false,state);
+ }
  const fail=await tryBlock({code:0,stdout:'{"ok":false}'}), ok=await tryBlock({code:0,stdout:'{"ok":true}'}); assert(!fail.marked && !fail.el.hidden && !fail.button.disabled); assert(ok.marked && ok.el.hidden);
  assert.deepStrictEqual(await radios(['main','guest'], s=>s==='main'?[s]:Promise.reject(Error())),['main']);
  await assert.rejects(radios(['off'],()=>{throw Error('offline')}));

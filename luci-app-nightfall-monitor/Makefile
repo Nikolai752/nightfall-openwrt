@@ -20,6 +20,16 @@ define Build/Prepare/luci-app-nightfall-monitor
 	sh ./modules/build.sh "$(PKG_BUILD_DIR)"
 endef
 
+define Package/luci-app-nightfall-monitor/preinst
+#!/bin/sh
+root="$${IPKG_INSTROOT:-}"
+if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nightfall/observer-bundled.sha256" ]; then
+	echo "Nightfall TAR installation detected. Back up settings and remove the TAR installation before installing packages." >&2
+	exit 1
+fi
+exit 0
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature

@@ -19,6 +19,7 @@ done
 # Ship the license with the distributed code, including the static runtime notice.
 licenses="$STAGE/usr/share/nightfall/licenses"
 mkdir -p "$licenses"
+printf 'nightfall-tar-v1\n' > "$STAGE/usr/share/nightfall/tar-managed"
 cp LICENSE NOTICE LICENSES/musl-COPYRIGHT "$licenses/"
 
 # The universal root archive may carry the optional static AArch64 Observer binary.

@@ -53,6 +53,16 @@ want "off убирает всё расписание" '"ok":true' "$(run sched $
 chk 6 1100 - "после off окон нет"
 
 echo "== группы =="
+run gadd Duplicate >/dev/null
+old_gid=$(awk -F'|' '$1=="Duplicate" {print $9}' "$NF_GROUPS")
+want "first group id" 32 "${#old_gid}"
+run gdel Duplicate >/dev/null
+run gadd Duplicate >/dev/null
+want "reject stale group incarnation" '"ok":false' "$(run gblock Duplicate "$old_gid" 0)"
+new_gid=$(awk -F'|' '$1=="Duplicate" {print $9}' "$NF_GROUPS")
+want "accept current group" '"ok":true' "$(run gblock Duplicate "$new_gid" 0)"
+want "reject stale group state" '"ok":false' "$(run gunblock Duplicate "$new_gid" 0)"
+run gdel Duplicate >/dev/null
 want "gadd" '"ok":true' "$(run gadd Дети)"
 want "meta: устройство в группу" '"ok":true' "$(run meta $M Тест phone Дети)"
 want "gsched с днями" '"ok":true' "$(run gsched Дети 20:00 22:00 12345)"

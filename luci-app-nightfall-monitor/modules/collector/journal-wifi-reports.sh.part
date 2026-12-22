@@ -82,14 +82,29 @@ do_report() {
 	rd_lock="$DIR/report.pending"
 	if [ -d "$rd_lock" ]; then
 		rd_pid=$(cat "$rd_lock/pid" 2>/dev/null || :); case "$rd_pid" in ''|*[!0-9]*) ;; *) kill -0 "$rd_pid" 2>/dev/null && return 0 ;; esac
-		rm -f "$rd_lock/pid"; rmdir "$rd_lock" 2>/dev/null || return 0
+		rm -f "$rd_lock/pid" "$rd_lock/text"; rmdir "$rd_lock" 2>/dev/null || return 0
 	fi
 	mkdir "$rd_lock" 2>/dev/null || return 0
 	printf '%s\n' "$rd_now" > "$DIR/report.attempt"
 	(
-		txt=$("$BOTBIN" report 2>/dev/null) && [ -n "$txt" ] &&
+		umask 077
+		# Retry the original payload, even when the daily ledgers have rolled.
+		payload="$DIR/report.text.$rd_day"
+		for prev in "$DIR"/report.text.*; do
+			[ "$prev" = "$payload" ] || rm -f "$prev"
+		done
+		if [ ! -s "$payload" ] && [ "$(date +%Y-%m-%d)" = "$rd_day" ]; then
+			if "$BOTBIN" report > "$rd_lock/text" 2>/dev/null && [ -s "$rd_lock/text" ] &&
+				[ "$(date +%Y-%m-%d)" = "$rd_day" ]; then
+				mv "$rd_lock/text" "$payload"
+			fi
+		fi
+		rm -f "$rd_lock/text"
+		if [ -s "$payload" ] && txt=$(cat "$payload") && [ -n "$txt" ] &&
 			"$NOTIFY" send-report "$txt" >/dev/null 2>&1 &&
-			printf '%s\n' "$rd_day" > "$REPORT_MARK.tmp.$$" && mv "$REPORT_MARK.tmp.$$" "$REPORT_MARK"
+			printf '%s\n' "$rd_day" > "$REPORT_MARK.tmp.$$" && mv "$REPORT_MARK.tmp.$$" "$REPORT_MARK"; then
+			rm -f "$payload"
+		fi
 		rm -f "$rd_lock/pid"; rmdir "$rd_lock" 2>/dev/null || :
 	) </dev/null >/dev/null 2>&1 &
 	[ ! -d "$rd_lock" ] || { printf '%s\n' "$!" > "$rd_lock/pid"; } 2>/dev/null || :
@@ -104,6 +119,7 @@ persist_ok=0; persist_error=0; persist_error_notified=0; persist_need_restore=1
 FLOW_HW=0; command -v uci >/dev/null 2>&1 && [ "$(uci -q get firewall.@defaults[0].flow_offloading_hw 2>/dev/null)" = 1 ] && FLOW_HW=1
 case "$HIST_DAYS" in ''|*[!0-9]*) HIST_DAYS=30 ;; esac; [ "$HIST_DAYS" -ge 7 ] || HIST_DAYS=7; [ "$HIST_DAYS" -le 90 ] || HIST_DAYS=90
 case "$PERSIST_HOURS" in ''|*[!0-9]*) PERSIST_HOURS=6 ;; esac; [ "$PERSIST_HOURS" -ge 1 ] || PERSIST_HOURS=1
+restore_recover || exit 1
 # Не смешиваем локальную старую схему apps.day с уже обновлённой историей на USB.
 if [ "$(cat "$DIR/apps.v" 2>/dev/null)" != 2 ]; then rm -f "$DIR/apps.day" "$DIR/apps.hist" "$DIR/apps.v"; fi
 # A restart retains RAM counters, including any unsaved increments.

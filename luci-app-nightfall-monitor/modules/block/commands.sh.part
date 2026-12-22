@@ -20,7 +20,7 @@ check_target() {
 }
 
 print_groups() {
-	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8 }' "$GLIST"
+	[ -r "$GLIST" ] && awk -F'|' '{ gsub(/["\\]/, "", $1); printf "%s{\"name\":\"%s\",\"manual\":%s,\"from\":\"%s\",\"to\":\"%s\",\"quota\":%d,\"snoozed\":%s,\"days\":\"%s\",\"rules\":\"%s\",\"gid\":\"%s\"}", (NR > 1 ? "," : ""), $1, ($2 == 1 ? "true" : "false"), $3, $4, $5 + 0, ($6 == "'"$(today)"'" ? "true" : "false"), $7, $8, ($9 ~ /^[0-9a-f]+$/ && length($9)==32 ? $9 : "") }' "$GLIST"
 }
 
 case "$1" in
@@ -203,6 +203,11 @@ gdel)
 	apply_reply ;;
 gblock|gunblock)
 	g=$(gclean "$2"); grp_ok "$g"; gr=$(grow "$g")
+	# Check the callback again under writer_lock, including legacy groups.
+	if [ "$#" -ge 4 ]; then
+		[ "$(printf '%s\n' "$gr" | cut -d'|' -f9)" = "$3" ] &&
+			[ "$(printf '%s\n' "$gr" | cut -d'|' -f2)" = "$4" ] || fail "группа изменилась, откройте меню заново"
+	fi
 	f=$(printf '%s' "$gr" | cut -d'|' -f3); t=$(printf '%s' "$gr" | cut -d'|' -f4); q=$(printf '%s' "$gr" | cut -d'|' -f5); sn=$(printf '%s' "$gr" | cut -d'|' -f6)
 	gd=$(printf '%s' "$gr" | cut -d'|' -f7); gx=$(printf '%s' "$gr" | cut -d'|' -f8)
 	if [ "$1" = gblock ]; then gset "$g" 1 "$f" "$t" "$q" "" "$gd" "$gx"

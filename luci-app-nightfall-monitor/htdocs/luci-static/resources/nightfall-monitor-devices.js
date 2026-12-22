@@ -169,8 +169,9 @@ return baseclass.extend({
 			ui.showModal(label, [ body, E('div', { class: 'button-row' }, acts.concat([ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ])) ]);
 			const J = a => callHistory(a).catch(() => null);
 			Promise.all([ J([ 'devdaily' ]), J([ 'apps', 'summary' ]), mac ? J([ 'wifi', mac ]) : Promise.resolve(null), J([ 'known' ]) ]).then(([ dd, ap, wf, kn ]) => {
+				const currentIps = new Set(deviceIps);
 				/* В devdaily хранится MAC на момент записи. Добавляем прежние IP,
-				 * чтобы app history без MAC тоже попадала в карточку после смены адреса. */
+				 * чтобы сопоставить старые строки устройств. Для приложений проверяем владельца за конкретный день. */
 				if (mac) for (const row of (dd && dd.rows) || [])
 					if (String(row[4] || '').toUpperCase() === mac && row[1]) deviceIps.add(normalizeMonitorIp(row[1]));
 				const ymdOf = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
@@ -184,7 +185,7 @@ return baseclass.extend({
 				const vals = keys.map(k => days[k] || 0), mx = Math.max(1, ...vals);
 				const total30 = Object.keys(days).filter(k => k >= ymdOf(new Date(nowD.getTime() - 29 * 86400000))).reduce((a, k) => a + days[k], 0);
 				const yest = days[ymdOf(new Date(nowD.getTime() - 86400000))];
-				const topApps = sumMonitorDeviceApps(ap, deviceIps).slice(0, 6);
+				const topApps = sumMonitorDeviceApps(ap, currentIps, (dd && dd.rows) || [], mac).slice(0, 6);
 				const sig = ((wf && wf.rows) || []).filter(x => !mac || String(x[1]).toUpperCase() === mac).map(x => +x[2]).filter(v => v < 0);
 				const evs = ((wf && wf.events) || []).filter(x => String(x[1]).toUpperCase() === mac).slice(-6).reverse();
 				const first = ((kn && kn.rows) || []).find(x => x[0] === mac);

@@ -22,7 +22,7 @@ echo '20261116|192.168.1.2|video|Direct|700|800' > "$T/usb/nightfall/apps.hist"
 # Extract the production persistence functions; tests exercise the real collector logic.
 awk '
   /^PFILES=/ { print; next }
-  /^(traffic_day|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
+  /^(restore_recover|archive_devday|traffic_day|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
   inside { print }
   inside && /^}/ { inside=0 }
 ' "$COLLECTOR" > "$T/functions.sh"
@@ -185,6 +185,43 @@ persist || exit 1
 grep -qx '192.168.1.2 21 32' "$DIR/dev.day" || exit 1
 grep -qx old "$DIR/hist.long" || exit 1
 pass "empty USB, copy failure, archive protection and retry without double counting"
+
+(
+	DIR="$T/late"; PERSIST_DIR="$T/usb/late"
+	mkdir "$DIR" "$PERSIST_DIR"
+	printf '/dev/root / ext4 rw 0 0\n/dev/sda1 %s exfat rw 0 0\n' "$T/usb" > "$NF_MOUNTS"
+	PFILES="dev.daily dev.day dev.attributed day.date apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily"
+	for d in "$DIR" "$PERSIST_DIR"; do echo 20261222 > "$d/day.date"; echo 2 > "$d/apps.v"; done
+	for n in 10 100; do
+		d=$DIR; [ "$n" = 10 ] || d=$PERSIST_DIR
+		echo "20261222 $n 0" > "$d/traffic.daily"
+		echo "192.0.2.1 $n 0" > "$d/dev.day"
+		echo "192.0.2.1|Google|VPN|$n|0" > "$d/apps.day"
+	done
+	persist_need_restore=1
+	mv() { if [ "$2" = "$DIR/restored" ]; then return 1; fi; command mv "$@"; }
+	if restore; then exit 1; fi
+	unset -f mv
+	grep -qx '192.0.2.1 10 0' "$DIR/dev.day"
+	grep -qx '20261222 10 0' "$DIR/traffic.daily"
+	restore; restore
+	grep -qx '192.0.2.1 110 0' "$DIR/dev.day"
+	grep -qx '20261222 110 0' "$DIR/traffic.daily"
+	echo 20261221 > "$PERSIST_DIR/day.date"
+	echo '192.0.2.2 333 0' > "$PERSIST_DIR/dev.day"
+	echo '20261221 192.0.2.2 02:00:00:00:00:11 333 0' > "$PERSIST_DIR/dev.attributed"
+	echo '192.0.2.2|YouTube|Direct|333|0' > "$PERSIST_DIR/apps.day"
+	echo '192.0.2.2|203.0.113.1|Direct|333|0' > "$PERSIST_DIR/apps.ip.day"
+	echo '20261221 333 0' > "$PERSIST_DIR/traffic.daily"
+	persist_need_restore=1
+	persist; persist
+	grep -qx '20261221 192.0.2.2 333 0 02:00:00:00:00:11' "$PERSIST_DIR/dev.daily"
+	grep -qx '20261221|192.0.2.2|YouTube|Direct|333|0' "$PERSIST_DIR/apps.hist"
+	grep -qx '20261221|192.0.2.2|203.0.113.1|Direct|333|0' "$PERSIST_DIR/apps.ip.hist"
+	[ "$(wc -l < "$PERSIST_DIR/apps.hist")" -eq 1 ]
+	grep -qx '192.0.2.1 110 0' "$PERSIST_DIR/dev.day"
+)
+pass "marker failure rolls back and the USB day closes exactly once"
 
 # Configuration validation must require opt-in for /overlay and always reject /.
 printf 'PERSIST_ANY=0\n' > "$T/config.default"

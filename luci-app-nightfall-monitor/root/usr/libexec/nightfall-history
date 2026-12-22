@@ -14,7 +14,7 @@ export NF_RULES_USER
 
 info_json() {
 	printf '{'
-	[ -r "$DIR/info" ] && awk '{ i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
+	[ -r "$DIR/info" ] && awk '/^(persist_dir|journal_file|targets)=/ {next} { i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
 		printf "%s\"%s\":\"%s\"", (n++ ? "," : ""), substr($0, 1, i - 1), v }' "$DIR/info"
 	printf '}'
 }

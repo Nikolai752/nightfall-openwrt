@@ -40,6 +40,23 @@ EOT
 done
 has() { command -v "$1" >/dev/null 2>&1; }
 
+# Refuse mixed TAR/package-manager ownership before touching services or files.
+nf_packaged() {
+	if [ -n "$ROOT" ]; then
+		for db in "$ROOT/lib/apk/db/installed" "$ROOT/usr/lib/apk/db/installed"; do
+			[ ! -f "$db" ] || ! grep -Fxq "P:$1" "$db" || return 0
+		done
+		[ -f "$ROOT/usr/lib/opkg/status" ] && awk -v p="$1" '$1=="Package:" { hit=($2==p) } hit && $1=="Status:" && $NF=="installed" { found=1 } END{exit !found}' "$ROOT/usr/lib/opkg/status"
+		return $?
+	fi
+	if command -v apk >/dev/null 2>&1 && apk info -e "$1" >/dev/null 2>&1; then return 0; fi
+	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
+}
+if [ "$THEME_ONLY" = 0 ] && { nf_packaged luci-theme-nightfall || nf_packaged luci-app-nightfall-monitor; }; then
+	echo "Удалите установленные пакеты Nightfall через пакетный менеджер." >&2
+	exit 1
+fi
+
 # Restore DNS before touching LuCI or deleting anything. Never let a
 # legacy helper remove the snapshot after a failed UCI commit.
 restore_dns_before_uninstall() {
@@ -118,6 +135,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	marker="$ROOT/usr/share/nightfall/observer-bundled.sha256"
 	if [ -f "$marker" ] && [ -f "$obs" ]; then
 		package_owner=0
+		nf_packaged nightfall-dns-observer && package_owner=1
 		if [ -z "$ROOT" ]; then
 			if has apk && { apk info -e nightfall-dns-observer >/dev/null 2>&1 || apk info -W /usr/sbin/nightfall-dns-observer >/dev/null 2>&1; }; then package_owner=1; fi
 			if has opkg && [ -n "$(opkg search /usr/sbin/nightfall-dns-observer 2>/dev/null)" ]; then package_owner=1; fi
@@ -139,7 +157,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned www/luci-static/nightfall/splash 1125x2436-d.png 1125x2436-l.png 1170x2532-d.png 1170x2532-l.png 1179x2556-d.png 1179x2556-l.png 1206x2622-d.png 1206x2622-l.png 1242x2688-d.png 1242x2688-l.png 1284x2778-d.png 1284x2778-l.png 1290x2796-d.png 1290x2796-l.png 1320x2868-d.png 1320x2868-l.png 750x1334-d.png 750x1334-l.png 828x1792-d.png 828x1792-l.png
 	remove_owned etc/hotplug.d/dhcp 95-nightfall-access
 	remove_owned lib/upgrade/keep.d nightfall-monitor
-	remove_owned usr/share/nightfall apps.list nightfall-monitor.conf.default observer-bundled.sha256 write-lock.sh
+	remove_owned usr/share/nightfall apps.list nightfall-monitor.conf.default observer-bundled.sha256 tar-managed write-lock.sh
 	remove_owned www/luci-static/nightfall CHANGELOG.md bg.json cascade.css logo.json logo.svg logo_180.png logo_192.png logo_48.png logo_512.png manifest.json mobile.css nightfall-empty.js nightfall.js prefs.json season-core.js version.json
 	remove_owned www/luci-static/resources menu-nightfall.js nightfall-devid.js nightfall-monitor-apps.js nightfall-monitor-charts.js nightfall-monitor-collector.js nightfall-monitor-devices.js nightfall-monitor-diagnostics.js nightfall-monitor-format.js nightfall-monitor-history.js nightfall-monitor-logs.js nightfall-monitor-network.js nightfall-monitor-overview.js nightfall-monitor-processes.js nightfall-monitor-security.js nightfall-monitor-self.js nightfall-monitor-services.js nightfall-monitor-settings.js nightfall-monitor-styles.js nightfall-monitor-telegram-panel.js nightfall-monitor-telegram.js nightfall-monitor-traffic.js nightfall-monitor-wifi.js nightfall-netbar.js nightfall-overview.js nightfall-qr.js
 	remove_owned etc/init.d nightfall-collector
@@ -152,7 +170,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned tmp nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig nightfall-dns.log
 	rm -rf "$ROOT/tmp/nightfall"
 	if [ "$WIPE" = 1 ]; then
-		remove_owned etc nightfall-monitor.conf nightfall-prefs.json nightfall-logo.json nightfall-bg.json nightfall-guest.list nightfall-block.list nightfall-block.log nightfall-groups.list nightfall-known.list nightfall-devices.list nightfall-device-map.list nightfall-apps.list nightfall-apps.prev nightfall-dns-keep-default-migrated-v1 nightfall-journal.log
+		remove_owned etc nightfall-monitor.conf nightfall-prefs.json nightfall-logo.json nightfall-bg.json nightfall-guest.list nightfall-block.list nightfall-block.log nightfall-groups.list nightfall-known.list nightfall-devices.list nightfall-device-map.list nightfall-apps.list nightfall-apps.prev nightfall-dns-keep-default-migrated-v1 nightfall-app-flow-cache-reset-v1 nightfall-journal.log
 	fi
 
 	# 5. записи в настройках LuCI

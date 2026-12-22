@@ -88,7 +88,13 @@ mkdir -p "$R/usr/libexec" "$R/usr/share/nightfall" "$R/usr/sbin" "$R/lib/upgrade
 for path in usr/libexec/nightfall-doctor lib/upgrade/keep.d/nightfall-doctor etc/nightfall-doctor.conf usr/share/nightfall/independent.data; do echo untouched >"$R/$path"; done
 echo original >"$R/usr/sbin/nightfall-dns-observer"; echo owned >"$R/usr/libexec/nightfall-collector"
 sha256sum "$R/usr/sbin/nightfall-dns-observer" | cut -d' ' -f1 >"$R/usr/share/nightfall/observer-bundled.sha256"
+mkdir -p "$R/lib/apk/db"; echo P:luci-app-nightfall-monitor > "$R/lib/apk/db/installed"
+if NF_ROOT="$R" sh uninstall.sh --wipe >/dev/null 2>&1; then exit 1; fi
+grep -qx owned "$R/usr/libexec/nightfall-collector"
+: > "$R/lib/apk/db/installed"
+touch "$R/etc/nightfall-app-flow-cache-reset-v1"
 NF_ROOT="$R" sh uninstall.sh --wipe >/dev/null
+test ! -e "$R/etc/nightfall-app-flow-cache-reset-v1"
 test ! -e "$R/usr/sbin/nightfall-dns-observer"; test ! -e "$R/usr/libexec/nightfall-collector"
 for path in usr/libexec/nightfall-doctor lib/upgrade/keep.d/nightfall-doctor etc/nightfall-doctor.conf usr/share/nightfall/independent.data; do grep -qx untouched "$R/$path"; done
 echo original >"$R/usr/sbin/nightfall-dns-observer"
@@ -103,8 +109,9 @@ sed -n '/^do_report() {/,/^}/p' "$rgpart" > "$T/report-fn"
 DIR="$T/reports"; mkdir "$DIR"; REPORT_MARK="$DIR/sent"; TG=1; TG_REPORT=$(date +%H:%M)
 BOTBIN="$T/fake-report"; NOTIFY="$T/fake-telegram"; export DIR
 printf '#!/bin/sh\n[ "$1" = report ] && echo fixture\n' > "$BOTBIN"
-printf '#!/bin/sh\n[ "$1" = send-report ] && [ -f "$DIR/online" ] || exit 1\necho delivered >> "$DIR/deliveries"\n' > "$NOTIFY"
+printf '#!/bin/sh\n[ "$1" = send-report ] && [ -f "$DIR/online" ] || exit 1\n[ "$2" = fixture ] || exit 1\necho delivered >> "$DIR/deliveries"\n' > "$NOTIFY"
 chmod +x "$BOTBIN" "$NOTIFY"; do_report; wait
+printf '#!/bin/sh\necho changed\n' > "$BOTBIN"
 test ! -e "$REPORT_MARK"; touch "$DIR/online"; do_report; wait; test ! -e "$REPORT_MARK"
 printf '0\n' > "$DIR/report.attempt"; do_report; wait; do_report; wait
 test "$(cat "$REPORT_MARK")" = "$(date +%Y-%m-%d)"; test "$(cat "$DIR/deliveries")" = delivered
@@ -122,4 +129,40 @@ echo 'PASS: failed matrix allocation publishes terminal state and frees only its
 printf 'TG=1\nTG_CHAT=private_fixture_id\nTG_USERS=private_fixture_users\nTG_PROXY=private_fixture_proxy\n' > "$T/rolecfg"
 NF_CONF="$T/rolecfg" sh "$L/nightfall-config" get-view > "$T/viewcfg"
 grep -q '"TG":"1"' "$T/viewcfg"; if grep -q 'private_fixture\|TG_CHAT\|TG_USERS\|TG_PROXY' "$T/viewcfg"; then exit 1; fi
+printf 'persist_dir=/private\njournal_file=/custom\ntargets=private\nstep=15\n' > "$DIR/info"
+NF_DIR="$DIR" sh "$L/nightfall-history" devices > "$T/devices.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["info"]=={"step":"15"}' "$T/devices.json"
 echo 'PASS: read-only configuration excludes sensitive admin fields'
+(
+	. luci-app-nightfall-monitor/root/usr/share/nightfall/write-lock.sh
+	nf_mutation_cleanup() { :; }
+	mkdir -p "$T/minbin" "$T/guard/active"
+	for cmd in mkdir ln readlink rm rmdir sleep; do
+		ln -s "$(command -v "$cmd")" "$T/minbin/$cmd"
+	done
+	PATH="$T/minbin"
+	ln -s 99999999 "$T/guard/writer.pid"
+	nf_guard_acquire "$T/guard"
+	test "$(readlink "$T/guard/writer.pid")" = "$$"
+	nf_guard_release
+	test ! -L "$T/guard/writer.pid"
+)
+echo 'PASS: fallback lock recovers stale owner and ignores empty legacy directory'
+(
+	. luci-app-nightfall-monitor/modules/bot/device-access.sh.part
+	cmd_groups() { :; }
+	BLOCK=fixture_block
+	fixture_block() {
+		if [ "$1" = groups ]; then
+			echo '{"groups":[{"name":"Kids","manual":false,"gid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}'
+		else
+			echo "$*" >> "$T/actions"
+			echo '{"ok":true}'
+		fi
+	}
+	cb_gtoggle "v1.$(group_key Kids).1"
+	test ! -e "$T/actions"
+	cb_gtoggle v1.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.1
+	grep -qx 'gblock Kids aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0' "$T/actions"
+)
+echo 'PASS: name-only callback cannot affect the new group'

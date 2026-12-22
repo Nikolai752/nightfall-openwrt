@@ -37,6 +37,7 @@ public-address 8.8.8.8 0
 ula-client fd61:bde8:2d8d::805 1
 lan-delegated 2001:db8:1:100b::12 1
 lan-delegated-expanded 2001:0db8:0001:100b:0000:0000:0000:0012 1
+wg-transit 2001:db8:beef::22 0
 not-lan-global 2001:db8:1:1000::12 0
 router6 2001:db8:1:1008::1 0
 CASES
@@ -74,8 +75,8 @@ export NF_DNS_KEEP
 cat > "$TMP/bin/ip" <<'IPEOF'
 #!/bin/sh
 case "$*" in
-  "-4 route show table main") echo "192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.1" ;;
-  "-o -6 addr show") printf '%s\n' '12: br-lan inet6 2001:db8:1:1008::1/61 scope global' '20: eth1 inet6 2001:db8:ffff::1/64 scope global' ;;
+  "-4 route show table main") echo "192.168.1.0/24 dev br-lan proto kernel scope link src 192.168.1.1"; echo "10.23.0.0/24 dev wg0 proto kernel scope link" ;;
+  "-o -6 addr show") printf '%s\n' '12: br-lan inet6 2001:db8:1:1008::1/61 scope global' '21: wg0 inet6 2001:db8:beef::1/64 scope global' '20: eth1 inet6 2001:db8:ffff::1/64 scope global' ;;
   "-4 route show default"|"-4 route show table main default") echo "default via 192.168.1.254 dev eth1" ;;
   "-4 route show table 400 default") echo "default dev zm_vpn2" ;;
   "-4 addr show") echo "    inet 192.168.1.1/24 brd 192.168.1.255 scope global br-lan" ;;

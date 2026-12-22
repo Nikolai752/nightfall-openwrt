@@ -45,7 +45,7 @@ archive_devday() {   # итоги устройств за закончившие
 }
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
-	local ledger limit saved_mask
+	local ledger limit saved_mask map_fresh=0
 	[ "$APPS" = 1 ] || rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
@@ -61,7 +61,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 			NF_V6_PAIRS="${DNS_OBSERVER_MAP:-$DIR/dns-observer.map}.v6" NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
 		); then
 			chmod 600 "$DEVICE_MAP.tmp"
-			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
+			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP" && map_fresh=1
 		else
 			rm -f "$DEVICE_MAP.tmp"
 			if [ ! -f "$DEVICE_MAP" ]; then
@@ -112,11 +112,16 @@ do_devices() {  # трафик по устройствам: разница сч�
 if [ "$((now - ${lan6_checked:-0}))" -ge 60 ] || [ "$now" -lt "${lan6_checked:-0}" ]; then
 	lan6_checked=$now; lan6_primary=""
 	if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
-		lan6_primary=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null)
+		# Use actual downstream networks, including IPv6-only delegated VLANs.
+		lan6_primary=$(ubus call network.interface dump 2>/dev/null | jsonfilter \
+			-e '@.interface[@.interface="lan"].l3_device' \
+			-e '@.interface[@.interface="guest"].l3_device' \
+			-e '@.interface[@["ipv6-prefix-assignment"][0]].l3_device' 2>/dev/null)
+		[ -n "$lan6_primary" ] || lan6_primary=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null)
 	fi
 fi
-[ -z "${lan6_primary:-}" ] || printf '%s\n' "$lan6_primary" >> "$DIR/client.devs"
-ip -4 route show table main 2>/dev/null | awk -v wan="$wdev" -v lf="$LEASES" -v devfile="$DIR/client.devs" '
+printf '%s\n' br-lan br-guest "${lan6_primary:-}" | awk -v wan="$wdev" 'NF==1 && $1!=wan' > "$DIR/client.devs"
+ip -4 route show table main 2>/dev/null | awk -v wan="$wdev" -v lf="$LEASES" '
 	function num(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
 	{
 		net = $1
@@ -136,7 +141,6 @@ ip -4 route show table main 2>/dev/null | awk -v wan="$wdev" -v lf="$LEASES" -v 
 			close(lf)
 			if (!found) next
 		}
-		if (dev != "" && dev != wan) print dev >> devfile
 		print net
 	}' > "$DIR/client.nets"
 # Do not classify arbitrary global IPv6/WAN/tunnel addresses as clients. Save
@@ -199,7 +203,7 @@ for fam in 4 6; do
 	mr=$(ip -"$fam" route show table main default 2>/dev/null | head -n 1)
 	md=$(printf '%s\n' "$mr" | awk '{ for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit} }')
 	mt=0; vpn_tunnel_dev "$md" && mt=1
-	printf '%s %s %s %s %s %s\n' "$fam" "$md" "$mt" "$policy_unknown" "$tunnel_present" "$vpn_rule_found" >> "$DIR/vpn.meta"
+	printf '%s %s %s %s %s %s\n' "$fam" "${md:--}" "$mt" "$policy_unknown" "$tunnel_present" "$vpn_rule_found" >> "$DIR/vpn.meta"
 done
 else
 	: > "$DIR/vpn.routes"; : > "$DIR/vpn.meta"
@@ -214,6 +218,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# interrupt device accounting or reassign a previous owner's day total.
 	if [ -n "${NF_NEIGH:-}" ]; then cat "$NF_NEIGH" 2>/dev/null
 	else ip neigh show 2>/dev/null; fi > "$DIR/quota.neigh" || : > "$DIR/quota.neigh"
+	: > "$DIR/archive.owners.new" || return 1
 	: > "$DIR/quota.owners.new" || return 1
 	: > "$DIR/quota.day.new" || return 1
 	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
@@ -222,7 +227,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	umask 077
 	awk -v netf="$DIR/client.nets" -v net6f="$DIR/client6.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v map_fresh="$map_fresh" -v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v qleases="$LEASES" -v qdir="$DIR" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
@@ -291,13 +296,28 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		}
 		while ((getline l < routef) > 0) { split(l, a, " "); if ((a[1] == "4" || a[1] == "6") && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/) { nr++; rf[nr] = a[1]; rv[nr] = a[2] + 0; rm[nr] = a[3] + 0; rc[nr] = a[4] } }
 		close(routef)
-		while ((getline l < metaf) > 0) { split(l, a, " "); main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
+		while ((getline l < metaf) > 0) { if (split(l, a, " ") != 6) continue; main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
 		close(metaf)
 		while ((getline l < dayf) > 0) { split(l, a, " "); dd[a[1]] = a[2] + 0; du[a[1]] = a[3] + 0 }
 		close(dayf)
 		if (apps == 1) {
 			while ((getline l < devidf) > 0) { split(l, a, "|"); ip = normip(a[1]); mac = toupper(a[2]); if (ip != "" && mac != "") devmac[ip] = mac }
 			close(devidf)
+			# Supplemental IPv6 ownership is strictly archival. Require a fresh
+			# resolver result, a live DHCP endpoint and the same observed proxy.
+			f=qdir "/archive.owners"
+			while ((getline l < f)>0) { split(l,a," "); aprev[a[1]]=a[2] }
+			close(f)
+			if (map_fresh) {
+				for (ip in qowner) if (!index(ip,":") && qhop[ip] in qshared)
+					behind[qowner[ip],qhop[ip]]=1
+				for (ip in devmac) {
+					m=tolower(devmac[ip])
+					if (ip !~ /^[23].*:/ || ip in qconflict || ip in qowner || !((m,qhop[ip]) in behind)) continue
+					aowner[ip]=m
+					print ip,m > (qdir "/archive.owners.new")
+				}
+			}
 			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
 			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
@@ -450,7 +470,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (mark == "" && vpn_rule_found[family]) return "Unknown"
 		for (i = 1; i <= nr; i++) if (rf[i] == family && bitand(m, rm[i]) == rv[i]) return rc[i]
 		md = main_dev[family]; mt = main_tunnel[family]; tp = tunnel_present[family]; vr = vpn_rule_found[family]
-		if (md == "") return "Unknown"
+		if (md == "" || md == "-") return "Unknown"
 		if (mt) return "VPN"
 		if (tp && !vr) return "Unknown"
 		return "Direct"
@@ -756,6 +776,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			if (qip in qowner && qowner[qip]==qprev[qip]) {
 				qbytes[qowner[qip]]+=cd[ip]+cu[ip]
 				k=ip SUBSEP qowner[qip]; own_d[k]+=cd[ip]; own_u[k]+=cu[ip]
+			} else if (qip in aowner && aowner[qip]==aprev[qip]) {
+				k=ip SUBSEP aowner[qip]; own_d[k]+=cd[ip]; own_u[k]+=cu[ip]
 			}
 		}
 		for (k in own_d) {
@@ -822,6 +844,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# Commit the successful sample, including an empty baseline.
 	mv "$DIR/ct.recent.new" "$DIR/ct.recent" || return 1
 	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
+	mv "$DIR/archive.owners.new" "$DIR/archive.owners" || return 1
 	mv "$DIR/quota.owners.new" "$DIR/quota.owners" || return 1
 	mv "$DIR/quota.day.new" "$DIR/quota.day" || return 1
 	if [ "$APPS" = 1 ]; then
