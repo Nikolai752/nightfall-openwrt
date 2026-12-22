@@ -306,7 +306,7 @@ function blockCard(overview = false) {
 	}
 
 	function load(force, afterWrite = false) {
-		if (!force && (idle(el) || busy || EDITING || open)) return;
+		if (!force && (idle(el) || (overview && el.classList.contains('nf-fold') && !el.classList.contains('nf-open')) || busy || EDITING || open)) return;
 		const id = ++request;
 		run([ 'list', 'access' ]).catch(() => null).then(r => {
 			if (id !== request) return;
@@ -328,7 +328,8 @@ function blockCard(overview = false) {
 		});
 	}
 
-	return { el, contains: n => el.contains(n), start: cardStarter(load, 20000, () => load(true)) };
+	el.addEventListener('nf-fold-change', () => { if (el.classList.contains('nf-open')) load(); });
+	return { el, contains: n => el.contains(n), start: cardStarter(load, 20000, () => overview ? load() : load(true)) };
 }
 
 /* ---------- extra cards ---------- */

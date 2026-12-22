@@ -102,7 +102,10 @@ forwards() {  # проброс портов из интернета (redirect) �
 		}
 		printf "]"
 	}'
-	pol=$($UCI -q show firewall 2>/dev/null | awk -F"[.=]" '/\.name=.wan.$/ { z = $2 } z && $2 == z && $3 == "input" { gsub(/\047/, "", $4); print $4; exit }')
+	pol=$("$UCI" -q show firewall 2>/dev/null | awk -F"[.=]" '
+		$0 ~ /=zone$/ {zone[$2]=1} $3=="name" {gsub(/\047/,"",$4); name[$2]=$4}
+		$3=="input" {gsub(/\047/,"",$4); input[$2]=toupper($4)}
+		END {for(s in zone) if(name[s]=="wan" && input[s] ~ /^(ACCEPT|REJECT|DROP)$/){print input[s]; exit}}')
 	printf ',"wan_input":"%s"}' "${pol:-}"
 }
 
@@ -188,7 +191,7 @@ ban)
 	printf '{"ok":true,"ip":"%s","hours":%s}\n' "$2" "$h" ;;
 unban)
 	valid_ip "$2" || { echo '{"ok":false,"error":"Некорректный адрес."}'; exit 1; }
-	$NFT delete element inet $BANT "$(set_of "$2")" "{ $2 }" 2>/dev/null
+	"$NFT" delete element inet "$BANT" "$(set_of "$2")" "{ $2 }" 2>/dev/null || { echo '{"ok":false,"error":"Не удалось снять блокировку адреса."}'; exit 1; }
 	printf '{"ok":true}\n' ;;
 bans)
 	printf '{"ok":true,"bans":['

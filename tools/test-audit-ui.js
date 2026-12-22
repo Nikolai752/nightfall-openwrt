@@ -19,4 +19,39 @@ const logCall=log.match(/E\('pre', \{ class: 'nfm-log-full' \}, [^\n]+?\)\s*$/m)
 const E=(tag,attrs,children)=>children;
 assert.deepStrictEqual(Function('E','x','return '+logCall)(E,[0,'info','demo',text]),[text]);
 assert(wifi.includes("E('td', {}, [ x.ssid ||"));
-console.log('PASS: shareable diagnostics and literal UI text');
+const series=bind(section(T+'overview/temperature.js.part','function seriesOf(','function tile('),'seriesOf',{});
+assert.deepStrictEqual(series({rows:[[1777777777,42]]},-1,600),{t:[],v:[]}); assert.deepStrictEqual(series({rows:[[1777777777,42]]},0,600).v,[42]);
+const h=bind(section(T+'theme/settings-panel.js.part','function h(','var refs'),'h',{document:{createElement:()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v}})}});
+assert(!('checked' in h('input',{checked:null}).attrs)); assert('checked' in h('input',{checked:'checked'}).attrs);
+const man=JSON.parse(src('luci-theme-nightfall/htdocs/luci-static/nightfall/manifest.json'));
+assert(man.shortcuts.find(s=>s.name==='Wi-Fi клиенты').url.endsWith('#wifi'));
+const devid=Function('baseclass','_',src(M+'nightfall-devid.js'))({extend:x=>x},x=>x);
+assert.equal(devid.identify('','Android-TV').kind,'tv');assert.equal(devid.identify('','Android Phone').kind,'phone');
+const updates=section(T+'theme/updates.js.part','function runUpdate(','var SNZKEY');
+assert(!updates.slice(updates.indexOf('.catch(function ()')).includes('finish(true'));
+assert(!/lastPct\s*[>=]+\s*\d+\)\s*return finish\(true/.test(updates));
+const disc=src(T+'overview/discovery.js.part');
+const clickText=disc.slice(disc.indexOf('click: ev2 =>')+6,disc.indexOf("} }, tr('Отключить интернет')")+1);
+async function tryBlock(reply){
+ const button={},el={hidden:false};let marked=false;
+ const click=Function('fs','BLOCKBIN','mac','name','el','mark','lastEv','tr','return '+clickText)(
+  {exec:()=>Promise.resolve(reply)},'/demo','02:00:00:00:00:01','demo',el,()=>{marked=true},[100],x=>x);
+ click({currentTarget:button});await new Promise(r=>setImmediate(r));return {marked,button,el};
+}
+const acc=src(T+'overview/access.js.part');
+assert(acc.indexOf("overview && el.classList.contains('nf-fold')")<acc.indexOf("run([ 'list', 'access' ])",acc.indexOf('function load(force')));
+assert(acc.includes("el.addEventListener('nf-fold-change'"));
+const colors=src('luci-app-nightfall-monitor/modules/monitor-styles/alerts-logs-diagnostics.js.part');
+const lum=h=>h.match(/[0-9a-f]{2}/g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+for(const k of ['crit','warn','info']){
+ const [,light]=colors.match(new RegExp('--nfm-log-'+k+':#([0-9a-f]{6})'));
+ assert((lum('efefef')+.05)/(lum(light)+.05)>4.5,k);
+}
+const radios=bind(section(M+'nightfall-monitor-wifi.js','function collectRadios(','function fetchWifiModel('),'collectRadios',{});
+(async()=>{
+ const fail=await tryBlock({code:0,stdout:'{"ok":false}'}), ok=await tryBlock({code:0,stdout:'{"ok":true}'}); assert(!fail.marked && !fail.el.hidden && !fail.button.disabled); assert(ok.marked && ok.el.hidden);
+ assert.deepStrictEqual(await radios(['main','guest'], s=>s==='main'?[s]:Promise.reject(Error())),['main']);
+ await assert.rejects(radios(['off'],()=>{throw Error('offline')}));
+ assert.deepStrictEqual(await radios([],()=>[]),[]);
+ console.log('PASS: private diagnostics, literal labels, partial radios, temperature history, display controls and status handling');
+})().catch(e=>{console.error(e);process.exitCode=1;});

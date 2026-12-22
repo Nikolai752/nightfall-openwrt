@@ -49,7 +49,7 @@
       "name": "Wi-Fi клиенты",
       "short_name": "Клиенты",
       "description": "Кто подключён и уровень сигнала",
-      "url": "/cgi-bin/luci/admin/status/nightfall-monitor#net",
+      "url": "/cgi-bin/luci/admin/status/nightfall-monitor#wifi",
       "icons": [
         {
           "src": "logo_192.png",

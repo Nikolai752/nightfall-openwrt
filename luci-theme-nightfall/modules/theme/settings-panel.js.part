@@ -1,6 +1,7 @@
 	function h(tag, attrs, kids) {
 		var el = document.createElement(tag);
 		Object.keys(attrs || {}).forEach(function (k) {
+			if (attrs[k] == null || (attrs[k] === false && ['checked','disabled','hidden','selected','multiple'].indexOf(k) >= 0)) return;
 			if (k === 'text') el.textContent = attrs[k];
 			else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]);
 			else el.setAttribute(k, attrs[k]);

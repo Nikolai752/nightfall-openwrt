@@ -226,16 +226,26 @@ return baseclass.extend({
 			const c = parseInt(ch, 10); if (c) return c <= 14 ? '2g' : '5g';
 			return null;
 		};
+		// Isolate each radio, including synchronous errors from a disappearing interface.
+		function collectRadios(radios, read) {
+			return Promise.all(radios.map(r => Promise.resolve().then(() => read(r)).then(
+				rows => ({ rows }), error => ({ error })
+			))).then(results => {
+				const ok = results.filter(r => Array.isArray(r.rows));
+				if (!ok.length && results.length) throw (results.find(r => r.error) || {}).error || Error('iwinfo');
+				return [].concat(...ok.map(r => r.rows));
+			});
+		}
 		function fetchWifiModel() {
-			return network.getWifiNetworks().then(nets => Promise.all((nets || []).map(n => {
+			return network.getWifiNetworks().then(nets => collectRadios(nets || [], n => {
 				const ifname = n.getIfname && n.getIfname();
-				if (!ifname) return [];
+				if (!ifname) return null;
 				const dev = n.getWifiDevice ? n.getWifiDevice() : null;
 				const band = bandOf(dev && dev.get ? dev.get('band') : null, (n.getChannel && n.getChannel()) || (dev && dev.get ? dev.get('channel') : null), n.getFrequency && n.getFrequency());
 				const ssid = (n.getActiveSSID && n.getActiveSSID()) || (n.getSSID && n.getSSID()) || ifname;
 				return Promise.resolve(n.getAssocList()).then(list =>
 					(list || []).map(c => Object.assign({}, c, { ssid: ssid, band: band })));
-			}))).then(lists => [].concat(...lists));
+			}));
 		}
 
 		function fetchWifiRaw() {
@@ -245,9 +255,9 @@ return baseclass.extend({
 					for (const i of (st[r].interfaces || []))
 						if (i.ifname && (!i.config || !i.config.mode || i.config.mode === 'ap'))
 							ifs.push({ ifname: i.ifname, ssid: (i.config || {}).ssid || i.ifname, band: bandOf((st[r].config || {}).band, (st[r].config || {}).channel, null) });
-				return Promise.all(ifs.map(i => callAssoc(i.ifname).then(list =>
-					(list || []).map(c => Object.assign({}, c, { ssid: i.ssid, band: i.band })))));
-			}).then(lists => [].concat(...lists));
+				return collectRadios(ifs, i => callAssoc(i.ifname).then(list =>
+					(list || []).map(c => Object.assign({}, c, { ssid: i.ssid, band: i.band }))));
+			});
 		}
 
 		function fetchWifi() {

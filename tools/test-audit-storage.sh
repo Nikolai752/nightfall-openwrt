@@ -41,11 +41,11 @@ if FAIL_COMMIT=1 sh "$G" tick; then exit 1; fi
 cmp "$NF_GUESTF" "$T/initial"
 sh "$G" tick
 grep -qx 'wireless.guest.disabled=1' "$APPLIED"
-! grep -q '^guest|' "$NF_GUESTF"
+if grep -q '^guest|' "$NF_GUESTF"; then exit 1; fi
 grep -q '^other|' "$NF_GUESTF"
 sh "$G" on guest 60 | grep -q '"ok":true'
 sh "$G" off guest | grep -q '"ok":true'
-! grep -q '^guest|' "$NF_GUESTF"
+if grep -q '^guest|' "$NF_GUESTF"; then exit 1; fi
 export NF_NORESTART=1 NF_CONF="$T/monitor.conf" NF_DEF="$PWD/luci-app-nightfall-monitor/root/usr/share/nightfall/nightfall-monitor.conf.default"
 cp "$NF_DEF" "$NF_CONF"
 sh "$L/nightfall-config" set CPU_MINUTES=8 >"$T/one" & p1=$!
@@ -63,3 +63,22 @@ python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["values"]["TG_P
 sh "$L/nightfall-config" set 'TG_PROXY=***' | grep -q '"ok":true'
 grep -q '^TG_PROXY=http://sample:example@localhost:80' "$NF_CONF"
 echo 'PASS: normal form saves preserve masked proxy'
+awk '/^newer\(\)/{v=1} v{print} v && /^}/{exit}' install-update.sh >"$T/newer"
+. "$T/newer"
+newer 1.2.3-test.100 1.2.3-test.99
+if newer 1.2.3-test.99 1.2.3-test.100; then exit 1; fi
+if newer 1.2.3-test.01 1.2.3-test.1; then exit 1; fi
+newer 1.2.3 1.2.3-test.9999
+if newer 1.2.3-test.5 1.2.3; then exit 1; fi
+if newer 1.2.3-any.2 1.2.3-any.1; then exit 1; fi
+awk '/^forwards\(\)/{v=1} v{print} v && /^}/{exit}' "$L/nightfall-sec" > "$T/forwards"
+. "$T/forwards"
+cat > "$T/policy" <<'EOT'
+#!/bin/sh
+printf "%s\n" 'firewall.@zone[0]=zone' "firewall.@zone[0].input='DROP'" "firewall.@zone[0].name='wan'"
+EOT
+chmod +x "$T/policy"; UCI="$T/policy"; forwards | grep -q '"wan_input":"DROP"'
+UCI=false; forwards | grep -q '"wan_input":""'
+if NF_NFT=false sh "$L/nightfall-sec" unban 203.0.113.91 > "$T/unban"; then exit 1; fi
+grep -q '"ok":false' "$T/unban"
+echo 'PASS: test version ordering, order-independent WAN policy and unban failure'

@@ -180,6 +180,11 @@ newer() {
 	awk -v a="$1" -v b="$2" 'BEGIN {
 		split(a,p,/[.-]/); split(b,q,/[.-]/)
 		for (i=1; i<=3; i++) if (p[i]+0 != q[i]+0) exit !(p[i]+0 > q[i]+0)
+		if (a ~ /^[0-9]+\.[0-9]+\.[0-9]+-test\.[0-9]+$/ && b ~ /^[0-9]+\.[0-9]+\.[0-9]+-test\.[0-9]+$/ && split(a,x,/-test\./)==2 && split(b,y,/-test\./)==2 && x[1]==y[1]) {
+			sub(/^0+/, "", x[2]); sub(/^0+/, "", y[2]);
+			if (length(x[2]) != length(y[2])) exit !(length(x[2]) > length(y[2]));
+			exit !(("v" x[2]) > ("v" y[2]));
+		}
 		exit !(a !~ /-/ && b ~ /-/)
 	}'
 }

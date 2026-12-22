@@ -33,7 +33,7 @@ function xcard(cls, title, body) {
 	head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0');
 	const toggle = ev => {
 		if (ev.target.closest && ev.target.closest('.nf-grip, .nf-pin, .nf-size, .nf-rs')) return;
-		const m = foldLoad(); open = !open; m[key] = open ? 1 : 0; foldSave(m); paint(); window.dispatchEvent(new Event('resize'));
+		const m = foldLoad(); open = !open; m[key] = open ? 1 : 0; foldSave(m); paint(); el.dispatchEvent(new Event('nf-fold-change')); window.dispatchEvent(new Event('resize'));
 	};
 	head.addEventListener('click', toggle);
 	head.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === head) { ev.preventDefault(); toggle(ev); } });

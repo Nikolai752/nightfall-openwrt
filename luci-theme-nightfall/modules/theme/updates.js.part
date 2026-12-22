@@ -335,14 +335,12 @@
 				bar.style.width = lastPct + '%'; msg.textContent = trUpd(s.msg) || '…';
 				window.setTimeout(poll, 1500);
 			}).catch(function () {
-				/* во время перезагрузки rpcd ответа может не быть: если установка уже шла, считаем её завершённой */
+				/* rpcd may be restarting. Lost progress is not confirmation of installation. */
 				errs++;
-				if (errs >= 4 && lastPct >= 65) return finish(true, tr('Обновление, судя по всему, установлено (роутер перезапустил службу). Войдите снова.'), true);
 				if (errs >= 8) return finish(false, tr('Нет ответа от роутера. Обновите страницу и проверьте версию.'), false);
 				window.setTimeout(poll, 2000);
 			});
 		}
-		lsSet(SEENKEY, verInfo ? verInfo.version : null);
 		updExec('start').then(function () { window.setTimeout(poll, 1200); }).catch(function (e) {
 			finish(false, e && e.message === 'denied' ? tr('Нет прав на запуск обновления. Выйдите и войдите снова, затем повторите; если не помогло, обновите вручную (install-update.sh).') : tr('Не удалось запустить обновление.'), false);
 		});
