@@ -57,6 +57,21 @@ const fresh=(h)=>Function('S','h',freshness+';return S.history;')({},h);
 assert(fresh({now:900,ts:800,info:{step:60}}));assert(!fresh({now:900,ts:600}));assert(!fresh({now:900,ts:0}));assert(!fresh({now:899,ts:900}));
 const verdictSrc=section(M+'nightfall-monitor-overview.js','function updVerdict()','const cardsRow');
 const badge={},title={};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore:{toggleAttribute(){}},detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));
+// Exported configurations must survive a round trip, including long CSVs, signed coordinates and cell arrays.
+const defs=Function(section(T+'theme/preferences-sync.js.part','var DEFAULTS =','var BG_CATEGORIES')+';return {DEFAULTS,PRESETS,BGS}')();
+const tileIds=Object.fromEntries(defs.DEFAULTS.ovOrder.split(',').map(k=>[k,k]));
+const clean=bind(section(T+'theme/backup.js.part','function cleanPrefs(','function importPrefs('),'cleanPrefs',{...defs,TILE_NAMES:tileIds,LAYOUTS:[['std'],['min']]});
+assert.deepStrictEqual(clean(defs.DEFAULTS),defs.DEFAULTS);
+let custom={...defs.DEFAULTS, wxLat:'-55.321',wxLon:'-119.19',ovThrTemp:'66.5,91',ovOrder:defs.DEFAULTS.ovOrder.split(',').reverse().join(','),loginCells:['none','cpu','clients']};
+assert.deepStrictEqual(clean(custom),custom);
+assert.strictEqual(clean({mode:'unsupported',loginCells:['x'],wxLon:'181',nightFrom:'25:00',ovOrder:'cpu,cpu',ovThrCpu:'99,10'}),null);
+const air=bind(section(M+'nightfall-monitor-wifi.js','const NODFS5','const airLv'),'airModel',{});
+const allowed=(mhz,channel,flags=[])=>({mhz,channel,flags,restricted:false});
+const radio={dev:'radio0',ch:5,ghz:5.975,ht:'HE20',allowed:[allowed(5975,5),allowed(5995,9),allowed(5190,38),allowed(6015,13,['NO_IR'])]};
+const six=air(radio,[]); assert.strictEqual(six.band,'6g');assert.deepStrictEqual(six.col.map(x=>x.ch),[5,9]);assert.strictEqual(six.best.ch,5);
+assert.strictEqual(air({...radio,ht:'HE80'},[]).best,null);assert.strictEqual(air({...radio,ghz:0},[]).best,null);
+assert.strictEqual(air({...radio,allowed:[]},[]).best,null);assert.strictEqual(air({...radio,ghz:2.437,ch:6,allowed:[allowed(2437,6)]},[]).best.ch,6);
+
 const radios=bind(section(M+'nightfall-monitor-wifi.js','function collectRadios(','function fetchWifiModel('),'collectRadios',{});
 (async()=>{
  const fail=await tryBlock({code:0,stdout:'{"ok":false}'}), ok=await tryBlock({code:0,stdout:'{"ok":true}'}); assert(!fail.marked && !fail.el.hidden && !fail.button.disabled); assert(ok.marked && ok.el.hidden);

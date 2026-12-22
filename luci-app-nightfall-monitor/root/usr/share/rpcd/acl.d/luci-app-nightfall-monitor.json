@@ -70,6 +70,7 @@
 				],
 				"iwinfo": [
 					"assoclist",
+					"freqlist",
 					"devices",
 					"info"
 				],

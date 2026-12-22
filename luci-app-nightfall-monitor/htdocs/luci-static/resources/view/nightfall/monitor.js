@@ -48,6 +48,7 @@ const callBoard = rpc.declare({ object: 'system', method: 'board' });
 const callIfaces = rpc.declare({ object: 'network.interface', method: 'dump' });
 const callHints = rpc.declare({ object: 'luci-rpc', method: 'getHostHints' });
 const callWifi = rpc.declare({ object: 'network.wireless', method: 'status' });
+const callFreq = rpc.declare({ object: 'iwinfo', method: 'freqlist', params: [ 'device' ], expect: { results: [] } });
 const callAssoc = rpc.declare({ object: 'iwinfo', method: 'assoclist', params: [ 'device', 'mac' ], expect: { results: [] } });
 const callReboot = rpc.declare({ object: 'system', method: 'reboot' });
 const callInitList = rpc.declare({ object: 'luci', method: 'getInitList', params: [ 'name' ], expect: { '': {} } });
@@ -196,7 +197,7 @@ return view.extend({
 			renderWHeat, renderAir } = WifiPanel.build({
 			S, T, card, ui, network, Format,
 			MISSING, SVG, hints, devName, devId, devIcon,
-			monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, fmtTs, fmtDur,
+			monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, callFreq, fmtTs, fmtDur,
 			onTab
 		});
 		const { appsTab, renderAppTraffic, invalidateAppTraffic } = AppsPanel.build({

@@ -6,7 +6,7 @@ const BANDS = { '2g': _('2,4 ГГц'), '5g': _('5 ГГц'), '6g': _('6 ГГц'),
 return baseclass.extend({
 	build({ S, T, card, ui, network, Format,
 		MISSING, SVG, hints, devName, devId, devIcon,
-		monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, fmtTs, fmtDur,
+		monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, callFreq, fmtTs, fmtDur,
 		onTab }) {
 		const { NF_LOC, nf0, nf1 } = Format;
 
@@ -152,14 +152,29 @@ return baseclass.extend({
 		function scanAir() {
 			if (S.airBusy) return;
 			S.airBusy = true; renderAir();
-			callHistory([ 'airscan' ]).then(r => { S.air = r || false; S.airT = Date.now(); }).catch(() => { S.air = false; }).then(() => { S.airBusy = false; renderAir(); });
+			callHistory([ 'airscan' ]).then(async r => {
+				if (r && Array.isArray(r.radios)) await Promise.all(r.radios.map(async rd => {
+					try { rd.allowed = await callFreq(rd.dev); } catch (_) { rd.allowed = []; }
+				}));
+				S.air = r || false; S.airT = Date.now();
+			}).catch(() => { S.air = false; }).then(() => { S.airBusy = false; renderAir(); });
 		}
 		const NODFS5 = [ 36, 40, 44, 48, 149, 153, 157, 161, 165 ];
 		function airModel(rd, aps) {
-			const own = +rd.ch || 0, g = +rd.ghz || 0, band = g ? (g < 3 ? '2g' : g < 5.9 ? '5g' : '6g') : (own && own <= 14 ? '2g' : '5g');
+			const own = +rd.ch || 0, g = +rd.ghz || 0;
+			const bandOf = mhz => mhz >= 2400 && mhz <= 2500 ? '2g' : mhz >= 4900 && mhz < 5925 ? '5g' : mhz >= 5925 && mhz <= 7125 ? '6g' : '?';
+			const band = bandOf(g * 1000);
+			// Regdomain, usable primary and channel width must be confirmed. A scan alone proves none of them.
+			const width20 = /^(?:NOHT|(?:HT|VHT|HE|EHT)20)$/i.test(rd.ht || '');
+			const supported = (Array.isArray(rd.allowed) ? rd.allowed : []).filter(f => {
+				if (band === '?' || !f || bandOf(+f.mhz) !== band || f.restricted !== false || !Array.isArray(f.flags)) return false;
+				if (f.flags.some(flag => /radar|no.?ir|disabled|no.?20|passive/i.test(String(flag)))) return false;
+				const ch=+f.channel;
+				return band==='2g' ? [1,6,11].includes(ch) : band==='5g' ? NODFS5.includes(ch) : ch>=1 && ch<=233 && (ch-1)%4===0;
+			}).map(f => +f.channel);
 			const nets = aps.filter(a => a[0] === rd.dev && a[2] !== rd.bssid && a[3] > 0).map(a => ({ ssid: a[1], bssid: a[2], ch: +a[3], sig: +a[4] }));
 			const w = s => Math.min(1, Math.max(0.08, (s + 92) / 52));
-			const chans = band === '2g' ? Array.from({ length: 13 }, (_, i) => i + 1) : Array.from(new Set(NODFS5.concat(own || [], nets.map(x => x.ch)))).sort((a, b) => a - b);
+			const chans = band === '2g' ? Array.from({ length: 13 }, (_, i) => i + 1) : Array.from(new Set(supported.concat(own || [], nets.map(x => x.ch)))).sort((a, b) => a - b);
 			const col = chans.map(c => {
 				let load = 0, k = 0;
 				for (const x of nets) {
@@ -168,7 +183,7 @@ return baseclass.extend({
 				}
 				return { ch: c, load, k };
 			});
-			const pool = col.filter(x => band === '2g' ? [ 1, 6, 11 ].includes(x.ch) : NODFS5.includes(x.ch));
+			const pool = width20 ? col.filter(x => supported.includes(x.ch)) : [];
 			const best = pool.reduce((m, x) => !m || x.load < m.load - 0.05 || (Math.abs(x.load - m.load) <= 0.05 && x.ch === own) ? x : m, null);
 			return { band, own, nets, col, best, cur: col.find(x => x.ch === own) || null, ht: rd.ht || '', auto: rd.cfg === 'auto' };
 		}
