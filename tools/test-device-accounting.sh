@@ -121,6 +121,7 @@ while [ "$pass" -le "$NF_LOOPS" ]; do
   fi
   do_devices
   if [ "$pass" = 1 ]; then
+    if grep -q '^6 4194304 ' "$DIR/vpn.routes"; then fail "IPv4-only mark leaked into IPv6 selectors"; fi
     [ -s "$DIR/ct.state" ] || fail "после первого прохода ct.state пуст: AWK не прочитал NF_CT"
     grep -q '192.168.1.110>203.0.113.10' "$DIR/ct.state" || fail "ct.state не содержит соединение клиента 192.168.1.110"
     grep -q '192.168.1.214>198.51.100.7' "$DIR/ct.state" || fail "ct.state не содержит соединение клиента 192.168.1.214 после 40000-й строки"

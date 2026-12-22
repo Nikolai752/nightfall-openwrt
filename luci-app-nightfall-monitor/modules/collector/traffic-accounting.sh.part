@@ -138,8 +138,7 @@ tunnel_present=0
 for ti in $(ip -o link show 2>/dev/null | awk -F': ' '$0 ~ /<[^>]*UP[,>]/ { sub(/@.*/, "", $2); print $2 }'); do
 	vpn_tunnel_dev "$ti" && { tunnel_present=1; break; }
 done
-# Сохраняем selectors обеих семейств адресов: второй проход не должен стирать IPv4.
-: > "$DIR/vpn.rules"
+# Build each address family's selectors independently; only the resolved routes accumulate.
 for fam in 4 6; do
 	ip -"$fam" rule show 2>/dev/null | awk '
 		function hx(s,   i,c,n) { sub(/^0x/, "", s); s=tolower(s); n=0; for(i=1;i<=length(s);i++){ c=index("0123456789abcdef",substr(s,i,1))-1; if(c<0)return -1; n=n*16+c } return n }
@@ -156,7 +155,7 @@ for fam in 4 6; do
 			else policy=1
 		}
 		END { print "META",policy+0 }
-	' >> "$DIR/vpn.rules"
+	' > "$DIR/vpn.rules"
 	policy_unknown=0; vpn_rule_found=0
 	while read -r rv rm rt; do
 		[ "$rv" = META ] && { policy_unknown=$rm; continue; }

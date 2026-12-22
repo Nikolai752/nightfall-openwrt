@@ -109,10 +109,15 @@ return baseclass.extend({
 				const mac = ipMac[norm(ip)], k = monitorDeviceRowKey(ip, mac, routerIps.has(ip));
 				return rows[k] || (rows[k] = { k, mac, ip, rd: 0, ru: 0, dd: 0, du: 0 });
 			};
-			const fresh = dv.now - dv.ts <= 60;
+			const fresh = dv.ts > 0 && dv.now >= dv.ts && dv.now - dv.ts <= Math.max(60, 3 * (+((dv.info || {}).step) || 15));
 			if (fresh) for (const [ ip, d, u ] of dv.rate) { const r = row(ip); r.rd += trafficBytes(d); r.ru += trafficBytes(u); }
 			for (const [ ip, d, u ] of dv[S.devDay] || []) { const r = row(ip); r.dd += trafficBytes(d); r.du += trafficBytes(u); if (!r.ip || r.ip.indexOf(':') >= 0) r.ip = ip; }
 
+			// Detail cards always show today's bytes; the list may be displaying yesterday.
+			for (const [ ip, down, up ] of (dv.day || [])) {
+				const k = monitorDeviceRowKey(ip, ipMac[norm(ip)], routerIps.has(ip)), target = rows[k];
+				if (target) target.today = (target.today || 0) + trafficBytes(down) + trafficBytes(up);
+			}
 			const all = Object.values(rows).filter(r => r.rd + r.ru + r.dd + r.du > 0)
 				.sort((a, b) => (b.dd + b.du) - (a.dd + a.du) || (b.rd + b.ru) - (a.rd + a.ru));
 			S.devRows = all;
@@ -174,7 +179,7 @@ return baseclass.extend({
 				const days = {};
 				for (const x of (dd && dd.rows) || []) if (mine(x[1], x[4])) days[x[0]] = (days[x[0]] || 0) + asBytes(x[2]) + asBytes(x[3]);
 				const nowD = new Date(), today = ymdOf(nowD);
-				days[today] = (r.dd || 0) + (r.du || 0);
+				days[today] = r.today || 0;
 				const keys = []; for (let i = 13; i >= 0; i--) keys.push(ymdOf(new Date(nowD.getTime() - i * 86400000)));
 				const vals = keys.map(k => days[k] || 0), mx = Math.max(1, ...vals);
 				const total30 = Object.keys(days).filter(k => k >= ymdOf(new Date(nowD.getTime() - 29 * 86400000))).reduce((a, k) => a + days[k], 0);
@@ -186,7 +191,7 @@ return baseclass.extend({
 				const kids = [
 					E('div', { class: 'nfm-note-s' }, [ ip, mac ? ' · ' + mac : '', id && id.vendor ? ' · ' + id.vendor : '', id && id.priv ? _(' · частный MAC') : '' ].join('')),
 					E('div', { class: 'nfm-mon-sum' }, [
-						E('div', {}, [ E('span', {}, _('Сегодня')), E('b', {}, fmtBytes((r.dd || 0) + (r.du || 0))) ]),
+						E('div', {}, [ E('span', {}, _('Сегодня')), E('b', {}, fmtBytes(days[today])) ]),
 						E('div', {}, [ E('span', {}, _('Вчера')), E('b', {}, yest != null ? fmtBytes(yest) : '–') ]),
 						E('div', {}, [ E('span', {}, _('За 30 дней')), E('b', {}, fmtBytes(total30)) ]) ]),
 					E('div', { class: 'nfm-k', style: 'margin:12px 0 6px' }, _('Трафик за 14 дней')),

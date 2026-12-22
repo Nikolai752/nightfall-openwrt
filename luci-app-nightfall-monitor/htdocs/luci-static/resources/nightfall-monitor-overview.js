@@ -66,15 +66,17 @@ return baseclass.extend({
 		const detailsWrap = E('div', { hidden: '' }, [ alertsBox, hotBox ]);
 		vdMore.addEventListener('click', () => { const on = detailsWrap.hasAttribute('hidden'); detailsWrap.toggleAttribute('hidden', !on); vdMore.textContent = on ? _('Скрыть ▴') : _('Подробности ▾'); });
 		function updVerdict() {
-			const hot = !hotBox.hasAttribute('hidden'), al = alertsBox.hasAttribute('hidden') ? [] : Array.from(alertsBox.children);
-			const crit = hot || al.some(x => x.classList.contains('crit'));
+			const hot = !hotBox.hasAttribute('hidden');
+			const al = ((S.alerts && S.alerts.active) || []).filter(x => x && (!hot || (x[0] !== 'temp' && x[0] !== 'tempc')));
+			const crit = hot || al.some(x => x[2] === 'crit');
 			const n = al.length + (hot ? 1 : 0);
 			verdictBox.className = 'nfm-verdict ' + (crit ? 'bad' : n ? 'warn' : 'ok');
 			vdTitle.textContent = crit ? _('Требует внимания') : n ? _('Есть замечания') : _('Всё в порядке');
 			const tm = S.temps && S.temps.main != null ? _('температура ') + nf0.format(S.temps.main) + ' °C' : '', net = (T.wanMini && T.wanMini.textContent) || '';
-			vdSub.textContent = n ? (hot ? _('Процессор перегрет') : (al[0].querySelector('b') || {}).textContent || '') + (n > 1 ? _(' · и ещё ') + (n - 1) : '') : [ tm, net && net !== '–' ? _('интернет: ') + net : '' ].filter(Boolean).join(' · ');
-			vdMore.toggleAttribute('hidden', !n);
-			if (!n) { detailsWrap.setAttribute('hidden', ''); vdMore.textContent = _('Подробности ▾'); }
+			vdSub.textContent = n ? (hot ? _('Процессор перегрет') : String(al[0][3] || _('Предупреждение без описания'))) + (n > 1 ? _(' · и ещё ') + (n - 1) : '') : [ tm, net && net !== '–' ? _('интернет: ') + net : '' ].filter(Boolean).join(' · ');
+			const hasDetails = hot || !alertsBox.hasAttribute('hidden');
+			vdMore.toggleAttribute('hidden', !hasDetails);
+			if (!hasDetails) { detailsWrap.setAttribute('hidden', ''); vdMore.textContent = _('Подробности ▾'); }
 		}
 
 		const cardsRow = E('div', { class: 'nfm-grid nfm-g4' }, [
@@ -210,7 +212,7 @@ return baseclass.extend({
 				const key = String(x && x[0] || 'unknown') + ':' + String(x && x[1] || 0);
 				const title = String(x && x[3] != null && x[3] !== '' ? x[3] : _('Предупреждение без описания'));
 				return E('div', { class: 'nfm-alert' + (x[2] === 'crit' ? ' crit' : '') }, [
-					E('div', { class: 'nfm-alert-copy' }, [ E('b', {}, title), E('small', {}, _('с ') + (x && x[1] ? fmtTs(x[1]) : _('время неизвестно'))) ]),
+					E('div', { class: 'nfm-alert-copy' }, [ E('b', {}, [ title ]), E('small', {}, _('с ') + (x && x[1] ? fmtTs(x[1]) : _('время неизвестно'))) ]),
 					E('button', { type: 'button', class: 'nfm-alert-dismiss', title: _('Скрыть после просмотра'), click: () => {
 						dismissed[key] = Date.now();
 						try { window.localStorage.setItem('nfm_alerts_dismissed', JSON.stringify(dismissed)); } catch (e) {}

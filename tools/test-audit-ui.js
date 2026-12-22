@@ -47,6 +47,16 @@ for(const k of ['crit','warn','info']){
  const [,light]=colors.match(new RegExp('--nfm-log-'+k+':#([0-9a-f]{6})'));
  assert((lum('efefef')+.05)/(lum(light)+.05)>4.5,k);
 }
+// Period labels are fetched separately from the table filter; stale rate rows
+// do not stop the day ledger from being displayed.
+const rowSource=src(M+'nightfall-monitor-devices.js');
+assert(rowSource.includes('for (const [ ip, down, up ] of (dv.day || []))'));
+assert(rowSource.includes('days[today] = r.today || 0;'));
+const detail=src(M+'view/nightfall/devices.js'), freshness=detail.match(/const step = Number\(h && h\.info[^\n]+\n\s*S\.history = [^;]+;/)[0];
+const fresh=(h)=>Function('S','h',freshness+';return S.history;')({},h);
+assert(fresh({now:900,ts:800,info:{step:60}}));assert(!fresh({now:900,ts:600}));assert(!fresh({now:900,ts:0}));assert(!fresh({now:899,ts:900}));
+const verdictSrc=section(M+'nightfall-monitor-overview.js','function updVerdict()','const cardsRow');
+const badge={},title={};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore:{toggleAttribute(){}},detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));
 const radios=bind(section(M+'nightfall-monitor-wifi.js','function collectRadios(','function fetchWifiModel('),'collectRadios',{});
 (async()=>{
  const fail=await tryBlock({code:0,stdout:'{"ok":false}'}), ok=await tryBlock({code:0,stdout:'{"ok":true}'}); assert(!fail.marked && !fail.el.hidden && !fail.button.disabled); assert(ok.marked && ok.el.hidden);

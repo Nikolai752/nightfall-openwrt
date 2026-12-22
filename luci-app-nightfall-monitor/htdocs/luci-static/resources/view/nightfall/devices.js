@@ -672,10 +672,11 @@ return view.extend({
 					S.groups = g.groups;
 					if (S.filter && !S.groups.some(group => group.name === S.filter)) S.filter = null;
 				}
-				S.history = !!h;
+				const step = Number(h && h.info && h.info.step) || 15;
+				S.history = !!(h && h.ts > 0 && h.now >= h.ts && h.now - h.ts <= Math.max(60, 3 * step));
 				S.rate = {}; S.day = {};
 				if (h) {
-					(h.rate || []).forEach(r => { S.rate[r[0]] = [ r[1], r[2] ]; });
+					(S.history ? h.rate || [] : []).forEach(r => { S.rate[r[0]] = [ r[1], r[2] ]; });
 					(h.day || []).forEach(r => { S.day[r[0]] = [ r[1], r[2] ]; });
 				}
 				S.wifi = {}; S.sig = {};
