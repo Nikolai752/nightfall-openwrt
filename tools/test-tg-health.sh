@@ -236,7 +236,10 @@ mkdir -p "$T/col"; : > "$T/col/calls"
 cat > "$T/notify-stub" <<'SH'
 #!/bin/sh
 if [ "$1" = health ]; then
-	echo "$*" >> "$NF_COLCALLS"
+	# Measure actual overlap; four collector ticks can legitimately take >12 seconds on a busy runner.
+	mkdir "$NF_COLCALLS.active" 2>/dev/null || { echo overlap >> "$NF_COLCALLS.overlap"; exit 1; }
+	trap 'rmdir "$NF_COLCALLS.active"' EXIT
+	echo "$*" >> "$NF_COLCALLS"; date +%s >> "$NF_COLCALLS.starts"
 	sleep 3
 fi
 SH
@@ -247,7 +250,8 @@ run_col() { NF_COLCALLS="$2" NF_DIR="$T/col" NF_CONF="$1" NF_NOTIFY="$T/notify-s
 run_col "$T/col.conf" "$T/col/calls.on"; sleep 4
 c=$(grep -c '^health$' "$T/col/calls.on")
 [ "$c" -ge 1 ] || fail "сборщик не запустил проверку (вызовов: $c)"
-[ "$c" -le 2 ] || fail "проверки накладываются друг на друга (вызовов: $c, интервал 2 с, проверка длится 3 с)"
+[ ! -s "$T/col/calls.on.overlap" ] || fail "две фоновые проверки действительно работали одновременно"
+awk 'NR>1 && $1-prev<2 {exit 1} {prev=$1}' "$T/col/calls.on.starts" || fail "сборщик нарушил интервал 2 с"
 ok "сборщик: фоновая проверка health запускается и не накладывается ($c вызова)"
 printf 'TG=1\nTG_TOKEN=%s\nTG_CHAT=1\nTG_PROBE=0\n' "$TOKEN" > "$T/col.conf"; run_col "$T/col.conf" "$T/col/calls.off"; sleep 1
 [ ! -s "$T/col/calls.off" ] || fail "TG_PROBE=0 не отключил фоновую проверку"
