@@ -162,7 +162,9 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: |
+      - name: Install SDK host tools
+        run: |
           sudo apt-get -qq update
           sudo apt-get install -y --no-install-recommends build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync unzip zstd file
-          sh tools/test-sdk-apk.sh
+      - name: Build and inspect all three Nightfall APKs
+        run: sh tools/test-sdk-apk.sh

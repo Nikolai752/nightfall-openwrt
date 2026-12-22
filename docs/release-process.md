@@ -2,6 +2,8 @@
 
 **Без публикации:** `PO2LMO=$(sh tools/prepare-po2lmo.sh) sh tools/release-dry-run.sh HEAD` собирает архив из выбранного коммита во временном каталоге, проверяет содержимое, SHA‑256 и действующий трёхъязычный CHANGELOG; без установщика, ключей, тегов и загрузки. `sh tools/test-sdk-apk.sh --plan` показывает версию и хеш SDK без скачивания. [Примечания к v1.31.0](audit-v1.31.0.md#русский).
 
+**Проверка состава SDK без сети:** `sh tools/test-sdk-apk.sh --check-source` сверяет встроенный обновлятор побайтно. Для собственного feed сохраните корневой `install-update.sh` рядом с тремя папками пакетов; он не загружается во время сборки.
+
 Документ отражает фактическую реализацию в `.github/workflows/release.yml`, `.github/workflows/check.yml`, `.github/workflows/test-build.yml`, `build-release.sh` и `tools/check-release.sh`.
 
 ## 1. Подготовка изменений

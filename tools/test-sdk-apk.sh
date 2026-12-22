@@ -14,9 +14,20 @@ if [ "${1:-}" = --plan ]; then
 	printf '%s\n' "SDK: $base/$name" "SHA256: $sha" "Packages: $pkgs" "Build only: no installation, signing for release, upload or publication."
 	exit 0
 fi
+source_only=0
+if [ "${1:-}" = --check-source ]; then source_only=1; shift; fi
 parent=${1:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
 test -d "$parent"; work=$(mktemp -d "$parent/nightfall-sdk.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
+# This is a multi-package source feed. Keep its root-level, canonical updater
+# beside the package directories; copying just those directories loses it.
+feed="$work/nightfall-source"; mkdir "$feed"
+for p in $pkgs; do cp -a "$src/$p" "$feed/$p"; done
+cp -p "$src/install-update.sh" "$feed/"
+sh "$feed/luci-app-nightfall-monitor/modules/build.sh" "$work/preflight"
+cmp "$src/install-update.sh" "$work/preflight/root/usr/libexec/nightfall-update"
+printf 'Native feed assembly: canonical offline installer matches package updater.\n'
+[ "$source_only" = 0 ] || exit 0
 curl -fsSL --retry 3 "$base/$name" -o "$work/$name"
 (cd "$work"; printf '%s  %s\n' "$sha" "$name" | sha256sum -c -; tar -I unzstd -xf "$name")
 sdk="$work/${name%.tar.zst}"; cd "$sdk"
@@ -29,17 +40,29 @@ base_commit=$(awk '$1=="src-git" && $2=="--root=package" && $3=="base" { s=$4; s
 base_commit=${base_commit:-$release_commit}
 printf 'Core feed base: %s\n' "$base_commit"
 printf 'src-git --root=package base https://github.com/openwrt/openwrt.git^%s\nsrc-git packages https://github.com/openwrt/packages.git^%s\nsrc-git luci https://github.com/openwrt/luci.git^%s\n' "$base_commit" "$packages" "$luci" > feeds.conf
-./scripts/feeds update base packages luci
+printf 'src-link nightfall %s\n' "$feed" >> feeds.conf
+./scripts/feeds update base packages luci nightfall
 test "$(git -C feeds/base rev-parse HEAD)" = "$base_commit"
 test "$(git -C feeds/packages rev-parse HEAD)" = "$packages"
 test "$(git -C feeds/luci rev-parse HEAD)" = "$luci"
 ./scripts/feeds install -a
-for p in $pkgs; do cp -a "$src/$p" "package/$p"; done
-# Discovered package directories now exist; select only these three deliverables.
+for p in $pkgs; do test -f "package/feeds/nightfall/$p/Makefile"; done
+# Discovered feed packages now exist; select only these three deliverables.
 for p in $pkgs; do printf 'CONFIG_PACKAGE_%s=m\n' "$p" >> .config; done
 make defconfig
 for p in $pkgs; do
-	make -j2 "package/$p/compile" V=s
+	printf 'Compiling package/feeds/nightfall/%s and its real dependencies…\n' "$p"
+	log="$work/$p.compile.log"
+	if ! make -j2 "package/feeds/nightfall/$p/compile" V=s > "$log" 2>&1; then
+		printf 'SDK build failed: %s\n' "$p" >&2
+		# Keep Actions readable even if upstream dependencies print >100 MB.
+		awk '{ s=tolower($0); if (s ~ /fatal error:|(^|[ :])error:|failed to build|no such file|no rule to make|no space left|missing or empty module|permission denied|make.*\*\*\*/) lines[++n%24]=substr($0,1,420) }
+		     END { for(i=(n>24?n-23:1); i<=n; i++) print lines[i%24] }' "$log" >&2
+		tail -n 24 "$log" | cut -c1-420 >&2
+		df -h "$work" >&2
+		exit 1
+	fi
+	rm -f "$log"
 	apk=$(find bin -type f -name "$p-[0-9]*.apk" -size +0c | head -n 1)
 	test -n "$apk" || { echo "No APK artifact for $p" >&2; exit 1; }
 	staging_dir/host/bin/apk adbdump "$apk" > "$work/$p.adb"
