@@ -53,7 +53,6 @@ case "\$*" in *.sig) cp "$T/payload.sig" "\$out" && exit 0 ;; esac
 cp "$T/payload" "\$out" || exit 1
 if [ "\$mode" = tamper ]; then echo "# changed" >> "\$out"; fi
 exit 0
-exit 1
 CL
 		chmod +x "$T/bin/$c"
 	done
@@ -61,8 +60,7 @@ CL
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 run_install() {
-	rm -f "$T/clients.log" "$T/ran" 2>/dev/null
-	rm -f "$T/ran"
+	rm -f "$T/clients.log" "$T/ran"
 	mkdir -p "$T/iso"
 	fixture_installer "$ROOT/install.sh" "$T/iso/install.sh"
 	( cd "$T/work" && PATH="$T/bin:$PATH" NF_DL_TIMEOUT=2 NF_MIRRORS="https://ghfast.top/" \

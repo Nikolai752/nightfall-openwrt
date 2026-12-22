@@ -39,7 +39,7 @@ LOCK="$TMP/nightfall-update.lock"
 UI=0
 LOCKED=0
 state() {
-	[ "$UI" = 1 ] || return 0
+	[ "$UI" = 1 ] && [ "${CHECK:-0}" = 0 ] || return 0
 	msg=$(printf '%s' "$3" | sed 's/["\\]/ /g' | tr -d '[:cntrl:]')
 	st_tmp=$(mktemp "$ST.XXXXXX") || return 1
 	printf '{"state":"%s","pct":%s,"msg":"%s"}\n' "$1" "$2" "$msg" > "$st_tmp" && mv "$st_tmp" "$ST"
@@ -277,6 +277,7 @@ if [ "$UI" = 0 ] && [ -z "$FILE$WANT" ] && [ "$CHECK" = 0 ]; then
 fi
 
 if [ -n "$FILE" ]; then
+	[ "$CHECK" = 0 ] || die "--check несовместим с --file"
 	# Verify a private snapshot, including archives discovered beside the script.
 	ARCH="$WORK/nightfall-root.tar.gz"
 	cp "$FILE" "$ARCH" && cp "$FILE.sig" "$ARCH.sig" && verify "$ARCH" ||
@@ -437,6 +438,7 @@ rollback() {
 	[ "$ROLLBACK_ERROR" -eq 0 ]
 }
 
+{ # Parse the rest before extraction replaces the running nightfall-update.
 state installing 75 "Устанавливаю версию $NEW"
 if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
 	if rollback && [ "$(installed)" = "$OLD" ]; then
@@ -498,3 +500,4 @@ say "Выйдите из LuCI и войдите снова (права обно�
 say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
 exit 0
+}

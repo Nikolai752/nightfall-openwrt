@@ -97,7 +97,7 @@ jobs:
             exit 1
           }
       - name: Собрать закреплённую версию usign
-        run: echo "$(sh tools/prepare-usign.sh)" >> "$GITHUB_PATH"
+        run: sh tools/prepare-usign.sh >> "$GITHUB_PATH"
       - name: Подписать архив, установщик и версию
         env:
           SIGN_KEY: ${{ secrets.NIGHTFALL_SIGN_KEY }}

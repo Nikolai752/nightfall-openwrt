@@ -15,11 +15,11 @@ cmd_guest() {  # cmd_guest [ПРИПИСКА]
 		[ "$n" -lt 5 ] || break; n=$((n + 1))
 		if [ "$en" = 1 ]; then
 			if [ -n "$until" ]; then st="включена до $(date -d "@$until" +%H:%M 2>/dev/null)"; else st="включена, без таймера"; fi
-			rows="$rows[{\"text\":\"⏹ Выключить $ssid\",\"callback_data\":\"gs:off:$id\"}],"
+			rows="${rows}[{\"text\":\"⏹ Выключить $ssid\",\"callback_data\":\"gs:off:$id\"}],"
 			ic="🟢"
 		else
 			st="выключена"; ic="⚪"
-			rows="$rows[{\"text\":\"📶 $ssid · 1 ч\",\"callback_data\":\"gs:on:$id:60\"},{\"text\":\"4 ч\",\"callback_data\":\"gs:on:$id:240\"},{\"text\":\"Сутки\",\"callback_data\":\"gs:on:$id:1440\"}],"
+			rows="${rows}[{\"text\":\"📶 $ssid · 1 ч\",\"callback_data\":\"gs:on:$id:60\"},{\"text\":\"4 ч\",\"callback_data\":\"gs:on:$id:240\"},{\"text\":\"Сутки\",\"callback_data\":\"gs:on:$id:1440\"}],"
 		fi
 		txt="$txt$ic $ssid: $st
 "

@@ -47,9 +47,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 ### Как обновить роутер без доступа к GitHub?
 
-Скачайте из одного [релиза](https://github.com/Nikolai752/nightfall-openwrt/releases) три файла — `nightfall-root.tar.gz`, `.sha256` и `.sig`. Возьмите `install-update.sh` из исходников того же тега. Передайте все четыре файла в `/tmp` через WinSCP или SCP.
+Передайте в `/tmp` все пять файлов одного [стабильного релиза](https://github.com/Nikolai752/nightfall-openwrt/releases/latest), включая установщик и его подпись. Если с роутера нет доступа к GitHub, можно также воспользоваться командой для зеркал из доверенной копии [README](README.md).
 ```sh
 cd /tmp &&
+usign -V -m install-update.sh -p /etc/nightfall-release.pub -x install-update.sh.sig &&
 sha256sum -c nightfall-root.tar.gz.sha256 &&
 usign -V -m nightfall-root.tar.gz -p /etc/nightfall-release.pub -x /tmp/nightfall-root.tar.gz.sig &&
 sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz

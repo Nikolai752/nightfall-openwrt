@@ -55,7 +55,9 @@ ver="$NF_ROOT/www/luci-static/nightfall/version.json"
 cmp "$ver" "$T/good/latest.json"
 test "$(cat "$NF_TMP/nightfall-update.mirror")" = https://gh-proxy.com/
 echo '{"version":"1.9.9"}' > "$ver"
+echo '{"state":"idle"}' > "$NF_TMP/nightfall-update.status"
 sh "$T/nightfall-update" check | grep -q '"latest":"2.0.0","new":1'
+grep -q '"state":"idle"' "$NF_TMP/nightfall-update.status"
 sh "$T/nightfall-update" run
 cmp "$ver" "$T/good/latest.json"
 echo '{"version":"2.0.1"}' > "$ver"
