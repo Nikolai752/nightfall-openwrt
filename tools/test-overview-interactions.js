@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { checkCudy } = require('./test-cudy-views');
 const { installHistoryFixture, checkHistory } = require('./test-overview-wifi-history');
-module.exports = async function checkOverviewData(page, boot, mobile) {
+module.exports = async function checkOverviewData(page, boot, mobile, cudyOnly = false) {
 	const traffic = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js'), 'utf8');
 	await page.goto('http://t.local/page');
 	await page.evaluate(installHistoryFixture);
@@ -100,8 +100,13 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 		root.setAttribute('data-nf-hide', root.getAttribute('data-nf-hide') === '' ? ' ' : '');
 	});
 	await toggle.waitFor({ state: 'visible' });
-	await checkCudy(page, card, ['192.0.2.1','02:00:00:00:00:01'], ['192.0.2.2','02:00:00:00:00:02'], poll);
-	if (process.env.NF_CUDY_ONLY) return;
+	// Cudy advances the browser clock by over an hour to exercise expiry. Keep this
+	// on its own navigation; otherwise actual overviewDevHours TTL/cache state
+	// and native poll counters leak into unrelated Wi-Fi history assertions.
+	if (cudyOnly) {
+		await checkCudy(page, card, ['192.0.2.1','02:00:00:00:00:01'], ['192.0.2.2','02:00:00:00:00:02'], poll);
+		return;
+	}
 	await checkHistory(page, card, mobile);
 	if (mobile) return;
 	await day.locator('.nf-tile-v').filter({ hasText: /1[.,]00\s*МБ/ }).waitFor();

@@ -111,7 +111,7 @@ window.__mod = mod; mod.__init__();
 			if (u.pathname === '/c.css') return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(CSS) });
 			return r.fulfill({ status: 404, body: '' });
 		});
-		if (process.env.NF_CUDY_ONLY) { await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile'); await p.close(); continue; }
+		if (process.env.NF_CUDY_ONLY) { await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile', true); await p.close(); continue; }
 		if (process.env.NF_ACCESS_ONLY) { await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile'); await p.close(); continue; }
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT });

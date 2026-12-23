@@ -97,8 +97,11 @@ async function checkWifiClients(p, vn, vp, out) {
 			Math.max(...geometry.right) - Math.min(...geometry.right) <= 1, JSON.stringify(geometry));
 	};
 	try {
-		await checkCudy(p, p.locator('[data-nfm-wifi]'), ['192.0.2.10',mac('10')], ['192.0.2.41',mac('41')], () => p.evaluate(()=>document.querySelector('.nfm-ti[data-ic="wifi"]').click()));
-		if (process.env.NF_CUDY_ONLY) return;
+		// Run Cudy clock manipulation only in a dedicated smoke process.
+		if (process.env.NF_CUDY_ONLY) {
+			await checkCudy(p, p.locator('[data-nfm-wifi]'), ['192.0.2.10',mac('10')], ['192.0.2.41',mac('41')], () => p.evaluate(()=>document.querySelector('.nfm-ti[data-ic="wifi"]').click()));
+			return;
+		}
 		if (vn === 'desktop') {
 			assert(await table.isVisible() && !await list.isVisible());
 			assert.strictEqual(await table.locator('thead th:visible').count(), 6);
