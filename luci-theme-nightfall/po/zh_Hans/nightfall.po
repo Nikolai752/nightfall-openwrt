@@ -3992,3 +3992,9 @@ msgstr "请检查 DHCP 租约、网络连接和 nftables 规则。"
 
 msgid "Пауза на время"
 msgstr "定时暂停"
+
+msgid "Другие устройства"
+msgstr "其他设备"
+
+msgid "Сетевое оборудование"
+msgstr "网络设备"

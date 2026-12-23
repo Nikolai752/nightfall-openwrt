@@ -11,7 +11,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		const methods = ['elem','parse','attr','append','create'].map(k => luci.match(new RegExp('^\\t\\t'+k+'\\([^)]*\\) \\{[\\s\\S]*?^\\t\\t\\},','m'))[0]);
 		boot = boot.replace('window.E = E;', () => 'const dom25 = {'+methods.join('\n')+'}; E = dom25.create.bind(dom25); window.E = E;');
 	}
-	function fixture() {
+	function fixture(mode) {
 		localStorage.clear(); document.body.setAttribute('data-page','admin-status'); // landing alias
 		localStorage.setItem('nightfall-names-v1', JSON.stringify({'02:00:00:00:00:AF':'RE3000 5GHz'}));
 		const origExec = window.__exec, calls = window.__accessCalls = [];
@@ -25,8 +25,19 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		Object.assign(devs[7], { snoozed:true, from:'23:00', to:'07:00', quota:5120, used:2147483648 });
 		Object.assign(devs[8], { active:true, reason:'gmanual', group:'Семья' });
 		window.__relayClient = devs[4];
+		if (mode) {
+			devs.push({mac:'02:00:00:00:00:af',name:'Bridge radio',online:true,wifi:true,active:false});
+			devs.push({mac:'02:00:00:00:00:b0',ip:'192.0.2.50',name:'RE3000 management',online:true,wifi:false,active:true,reason:'manual'});
+			devs.push({mac:'02:00:00:00:00:b1',name:'Old bridge',online:true,wifi:true,active:false,shared:true});
+			window.__wdsAccessFixture = mode === 'mixed' ? {ok:true,ports:[['phy1-ap0.sta7','phy1-ap0','02:00:00:00:00:AF',5220]],members:[
+				['phy1-ap0.sta7','02:00:00:00:00:b0','192.0.2.50','REACHABLE']]} : {ok:false};
+		}
 		window.__overviewFixture = { module: n => n==='nightfall-devid' ? {identify: () => ({kind:'pc',priv:true,vendor:'Example'}), icon: () => '<svg viewBox="0 0 16 16"></svg>'} : {}, rpc: async () => ({}) };
 		window.__exec = async (c,args) => {
+			if (/nightfall-history$/.test(c) && args[0]==='wifi-wds' && mode) {
+				if(mode==='unavailable') await new Promise(resolve => { window.__finishWdsAccessRead=resolve; });
+				return JSON.stringify(window.__wdsAccessFixture);
+			}
 			if (!/nightfall-(block|wol)$/.test(c)) return origExec(c,args);
 			const [op,mac]=args; calls.push([...args]);
 			if (op==='list') return JSON.stringify({ok:true,devices:devs,hm:'0100',dow:'2',groups});
@@ -35,8 +46,8 @@ module.exports = async function checkAccess(p, boot, mobile) {
 			return JSON.stringify({ok:true});
 		};
 	}
-	async function start(monitor) {
-		await p.goto('http://t.local/page'); await p.evaluate(fixture);
+	async function start(monitor, mode = null) {
+		await p.goto('http://t.local/page'); await p.evaluate(fixture, mode);
 		if (mobile) await p.addStyleTag({content:css});
 		await p.addScriptTag({content:monitor ? boot.replace("[ 'admin', 'status', 'overview' ]","[ 'admin', 'status', 'nightfall-monitor' ]") : boot});
 	}
@@ -44,6 +55,7 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	const card=p.locator('#view .nf-access-overview'), toggle=card.locator(':scope > .cbi-title');
 	await toggle.click(); const rows=card.locator('.nf-access-summary'), first=rows.filter({hasText:'Ноутбук'}), search=card.getByRole('searchbox');
 	await first.waitFor(); assert.equal(await rows.count(),9);
+	assert.equal(await card.locator('.nf-access-section').count(),0,'no infrastructure evidence, keep the old layout');
 	assert(!/частный MAC|Отключить|⏰/.test(await first.innerText()));
 	const columns=card.locator('.nf-access-columns'), rule=loc=>loc.locator('.nf-access-policy');
 	assert.deepEqual(await columns.locator('span').allTextContents(),['Устройство','Доступ','Подключение','Действия']);
@@ -208,5 +220,55 @@ module.exports = async function checkAccess(p, boot, mobile) {
 	assert.deepEqual(await p.evaluate(()=>__accessCalls.filter(a=>a[0]!=='list')),[
 		['block',mac,'Ноутбук'],['unblock',mac,'Ноутбук'],['sadd',mac,'23:00','07:00','12345'],['quota',mac,'2048','Ноутбук']
 	]);
+	// Actual entry point with a mix of direct, legacy and transparent WDS.
+	await start(false,'mixed');
+	await toggle.click();
+	const row = suffix=>card.locator('[data-nf-access-key="row:02:00:00:00:00:'+suffix+'"]');
+	const wds = row('af'), mgmt = row('b0'), legacy = row('b1');
+	await wds.locator('.nf-access-link').getByText('WDS',{exact:true}).waitFor();
+	assert.equal(await rows.count(),12,'all original plus equipment interfaces kept');
+	assert.deepEqual(await card.locator('.nf-access-section span:first-child').allTextContents(),['Другие устройства','Сетевое оборудование']);
+	const partition = await card.locator('.nf-blk-b').evaluate(el=>{
+		let section=''; const parts={};
+		for(const e of el.children) {
+			if(e.classList.contains('nf-access-section')) section=e.firstElementChild.textContent;
+			if(e.classList.contains('nf-access-device')) (parts[section] ||= []).push(e.querySelector('.nf-access-summary').dataset.nfAccessKey);
+		}
+		return parts;
+	});
+	assert.equal(partition['Другие устройства'].length,10);
+	assert(partition['Другие устройства'].includes('row:02:00:00:00:00:b0'),'management-like name or same WDS port is not proof of infrastructure');
+	assert.deepEqual(new Set(partition['Сетевое оборудование']),new Set(['row:02:00:00:00:00:af','row:02:00:00:00:00:b1']));
+	assert.equal(await wds.locator('.nf-dv-t').textContent(),'RE3000 5GHz','user alias kept');
+	assert.equal(await wds.locator('.nf-access-link').textContent(),'WDS');
+	assert.equal(await legacy.locator('.nf-access-link').textContent(),'Ретранслятор');
+	assert.equal(await mgmt.locator('.nf-access-tag').textContent(),'Заблокирован');
+	assert.equal(await mgmt.locator('.nf-access-level').textContent(),'В сети');
+	for (const [skin,dark] of [['fluent',false],['fluent',true],['mac',false],['mac',true],['glass',false],['glass',true]]) {
+		await p.evaluate(([style,dark])=>{const h=document.documentElement; h.setAttribute('data-nf-style',style);h.setAttribute('data-darkmode',dark);h.setAttribute('data-nf-theme',dark?'dark':'light');h.setAttribute('data-nf-gtone',dark?'dark':'light');},[skin,dark]);
+		for (const h of await card.locator('.nf-access-section').all()) {
+			assert(await h.isVisible());
+			assert(await h.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.clientHeight>=22),'heading fits '+skin+' dark='+dark);
+		}
+	}
+	await card.getByRole('button',{name:/^Заблокированы/}).click();
+	assert(await mgmt.isVisible() && !await wds.count());
+	assert.equal(await card.locator('.nf-access-section').count(),0,'ordinary filtered results retain ordinary layout');
+	await card.getByRole('button',{name:/^Все/}).click();
+	await search.fill('192.0.2.50'); assert.equal(await rows.count(),1); assert(await mgmt.isVisible()); await search.fill('');
+	await legacy.click(); assert.equal(await legacy.locator('..').getByRole('button',{name:'Отключить',exact:true}).count(),0,'legacy shared blocking protection unchanged');
+	await wds.click(); assert.match(await card.locator('.nf-access-details').innerText(),/Блокировка общего адреса затронет других клиентов/);
+	assert(await wds.locator('..').getByRole('button',{name:'Расписание и лимит'}).isVisible());
+	await mgmt.click(); await card.getByRole('button',{name:'Вернуть',exact:true}).click();
+	await mgmt.getByText('Разрешён',{exact:true}).waitFor();
+	assert.deepEqual(await p.evaluate(()=>__accessCalls.filter(a=>a[0]!=='list')), [['unblock','02:00:00:00:00:b0','RE3000 management']],'management command uses its own MAC, not the radio');
+	await start(false,'unavailable');
+	await toggle.click(); await wds.waitFor();
+	assert.equal(await rows.count(),12); // optional WDS read is still held
+	await p.waitForFunction(()=>typeof window.__finishWdsAccessRead==='function');
+	await p.evaluate(()=>window.__finishWdsAccessRead());
+	assert.equal(await wds.locator('.nf-access-link').textContent(),'Wi-Fi');
+	assert.equal(await card.locator('.nf-access-section-count').last().textContent(),'1','failure does not invent WDS; known legacy remains');
+	console.log('WDS access grouping '+(mobile?'mobile':'desktop')+': mixed, six themes, independent actions, filter and unavailable topology OK');
 	console.log('Internet access '+(mobile?'mobile':'desktop')+': Overview and Monitor controls, rules, filters, six themes OK');
 };

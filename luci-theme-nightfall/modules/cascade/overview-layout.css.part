@@ -814,6 +814,14 @@ html #view .nf-access-overview .nf-access-policy.allowed .nf-access-tag { color:
 html #view .nf-access-overview .nf-access-device > .nf-blk-a { display:none; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:5px 7px; }
 html #view .nf-access-overview .nf-access-device.expanded > .nf-blk-a { display:flex; padding:0 4px 10px; }
 html #view .nf-access-overview .nf-access-group { font-size:.86em; color:var(--nf-text-dim); }
+html #view .nf-access-overview .nf-access-section {
+	display:flex; align-items:center; gap:7px; padding:7px 4px 3px; margin:5px 0 0;
+	border-top:1px solid color-mix(in srgb,var(--nf-text) 14%,transparent);
+	color:var(--nf-text); font-size:.86em; font-weight:600; line-height:1.4;
+}
+html #view .nf-access-overview .nf-access-section-count {
+	color:var(--nf-text-dim); font-size:.95em; font-variant-numeric:tabular-nums;
+}
 html #view .nf-access-overview .nf-access-clock i, html #view .nf-access-overview .nf-access-columns > span:last-child { display:none; }
 html #view .nf-access-overview .nf-access-device .nf-blk-sched { align-items:center; }
 html #view .nf-access-overview .nf-apps-f { display:flex; flex-wrap:wrap; gap:4px 18px; justify-content:space-between; align-items:flex-start; }

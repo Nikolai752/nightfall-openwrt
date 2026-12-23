@@ -1,5 +1,21 @@
 /* A short shared snapshot keeps the counter, card and list on the same device identities. */
 let wifiContext, wifiReadAt = 0;
+// Wi-Fi and access cards share only a brief local topology observation.
+// The access list must stay independent of host hints and device history.
+let nativeWdsPending, nativeWdsValue, nativeWdsReadAt = 0;
+function overviewNativeWds() {
+	if (nativeWdsPending) return nativeWdsPending;
+	if (nativeWdsReadAt && Date.now() - nativeWdsReadAt < 5000) return Promise.resolve(nativeWdsValue);
+	nativeWdsPending = fs.exec(HIST, [ 'wifi-wds' ]).then(r => {
+		const data = JSON.parse(r.stdout);
+		return data?.ok === true && Array.isArray(data.ports) && data.ports.length <= 32 ? data : null;
+	}).catch(() => null).then(data => {
+		nativeWdsValue = data;
+		nativeWdsReadAt = Date.now();
+		return data;
+	}).finally(() => { nativeWdsPending = null; });
+	return nativeWdsPending;
+}
 function overviewWifiContext() {
 	if (wifiContext && Date.now() - wifiReadAt < 5000) return wifiContext;
 	wifiReadAt = Date.now();
@@ -7,7 +23,7 @@ function overviewWifiContext() {
 		L.require('nightfall-monitor-traffic').catch(() => null),
 		L.resolveDefault(callHints(), {}),
 		fs.exec(HIST, [ 'devices' ]).then(r => JSON.parse(r.stdout)).catch(() => null),
-		fs.exec(HIST, [ 'wifi-wds' ]).then(r => JSON.parse(r.stdout)).catch(() => null)
+		overviewNativeWds()
 	]).then(([ api, hints, data, wds ]) => {
 		// Device history, names and the optional monitor package enrich associations; none is a prerequisite.
 		const dv = Object.assign({}, data, {
