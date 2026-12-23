@@ -285,8 +285,13 @@ def archive_case(f, roots):
         verify(len(daily)==503 and tuple(sum(r[q] for r in daily) for q in (3,4))==total,"503 daily rows and all bytes")
         verify(len(obj["apps","archive","20261221"]["iphist"])==503 and len(obj["devdaily",]["rows"])==42, "legacy archives")
         results.append(obj)
-    verify(results[0]==results[1],"seven history API responses")
-    print("History: 503 synthetic rows, 10 unchanged files, double restore, 7 equivalent history views.")
+    # The device chart now exposes the calendar day from the router. Require
+    # that exact addition, while still comparing every pre-existing field.
+    expected, actual = results
+    expected["devices",]["today"] = (usb/"day.date").read_text().strip()
+    for view in views:
+        verify(expected[view] == actual[view], "history API response: " + " ".join(view))
+    print("History: 503 synthetic rows, 10 unchanged files, double restore, 7 views including the router day.")
 
 
 if __name__ == "__main__":
