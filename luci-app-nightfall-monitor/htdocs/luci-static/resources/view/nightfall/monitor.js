@@ -193,7 +193,7 @@ return view.extend({
 			S, T, card, fs, Format, MISSING,
 			fmtDur, fmtTs, trEv, trBlkReason
 		});
-		const { wifiTab, fetchWifi, renderClients, wifiDisplayRows, renderWifiExtra, renderWq,
+		const { wifiTab, fetchWifi, updateNativeWds, renderClients, wifiDisplayRows, renderWifiExtra, renderWq,
 			renderWHeat, renderAir } = WifiPanel.build({
 			S, T, card, ui, network, Format,
 			MISSING, SVG, hints, devName, devId, devIcon,
@@ -243,7 +243,7 @@ return view.extend({
 			[ 'settings', _('Настройки'), _('Настр.') ]
 		].map(([ k, full, compact ]) => tabBtns[k] = E('button', {
 			class: 'nfm-tab nfm-ti', 'data-ic': k, role: 'tab', title: full, 'aria-label': full,
-			click: () => { S.tab = k; if (topDeviceHeader) topDeviceHeader.hidden = k === 'tg'; refresh(); if (k === 'tg') loadTgHealth(true); }
+			click: () => { S.tab = k; if (topDeviceHeader) topDeviceHeader.hidden = k === 'tg'; refresh(); if (k === 'wifi' && !S.paused) updateNativeWds(); if (k === 'tg') loadTgHealth(true); }
 		}, compact || full)));
 
 		const { svcs, renderServices } = Services.build({
@@ -390,7 +390,7 @@ return view.extend({
 
 		const runTick = createTick({
 			onTab, refreshIdentityNames, invalidateAppTraffic, setMode, ensureTgConfig, loadTgHealth,
-			loadDisks, fetchWifi, pill, refresh
+			loadDisks, fetchWifi, updateNativeWds, pill, refresh
 		});
 
 		refresh();

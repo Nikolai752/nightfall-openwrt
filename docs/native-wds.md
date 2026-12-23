@@ -1,6 +1,6 @@
 # Прозрачный WDS / Native WDS / 原生 WDS
 
-**Русский.** На главном OpenWrt с четырёхадресным WDS карточка **Статус → Обзор → Wi‑Fi сейчас** и вкладка **Монитор ресурсов → Wi‑Fi-клиенты** показывают устройства за каждым подтверждённым портом WDS. Например, если таблица моста относит MAC телефона к порту WDS, а таблица соседей LAN подтверждает его IPv4 или IPv6, телефон виден даже без записи DHCP. Кружок открывает подробности; строка моста в Обзоре управляет раскрытием. Пароль, Python, прошивка определённого производителя, Интернет и установка на репитер не нужны.
+**Русский.** На главном OpenWrt с четырёхадресным WDS карточка **Статус → Обзор → Wi‑Fi сейчас** и вкладка **Монитор ресурсов → Wi‑Fi-клиенты** показывают устройства за каждым подтверждённым портом WDS. Например, если таблица моста относит MAC телефона к порту WDS, а таблица соседей LAN подтверждает его IPv4 или IPv6, телефон виден даже без записи DHCP. В Мониторе список запрашивается сразу при открытии вкладки, без ожидания общего опроса. Кружок открывает подробности; строка моста в Обзоре управляет раскрытием. Пароль, Python, прошивка определённого производителя, Интернет и установка на репитер не нужны.
 
 **English.** The Overview Wi-Fi card and Resource Monitor Wi-Fi client list group verified addresses by native four-address WDS port. Bridge forwarding entries identify the path; ARP/NDP on the same LAN verifies the client address. Multiple addresses belonging to one MAC share one row, even without DHCP. A client on a physical LAN port is not a WDS client. If the driver does not identify a unique peer MAC, a named bridge-port group is used instead of inventing a device. STALE means recently seen, not necessarily online. Unsupported or incomplete observations are omitted; existing direct stations and legacy relay detection remain available.
 
@@ -21,6 +21,6 @@
 ## В разработке / Unreleased / 未发布
 
 - RU: «Wi‑Fi сейчас» и «Wi‑Fi-клиенты» показывают адреса за прозрачным WDS-мостом OpenWrt без DHCP-аренды, если их подтверждают порт моста и ARP/NDP. Данные разных радиоклиентов не объединяются по имени; сигнал репитера не подставляется клиенту.
-- EN: Both Wi-Fi views now group confirmed IPv4/IPv6 endpoints behind native OpenWrt WDS, even without a DHCP lease. No inferred client RSSI or traffic-accounting changes.
-- 中文：概览及资源监控可显示原生 WDS 网桥后经确认的 IPv4/IPv6 设备，无需 DHCP 租约；不推测终端信号，不改变流量统计。
+- EN: Both Wi-Fi views now group confirmed IPv4/IPv6 endpoints behind native OpenWrt WDS, even without a DHCP lease. The monitor loads WDS on tab entry. No inferred client RSSI or traffic-accounting changes.
+- 中文：概览及资源监控可显示原生 WDS 网桥后经确认的 IPv4/IPv6 设备，无需 DHCP 租约；打开资源监控标签页时即读取 WDS 列表，不推测终端信号，不改变流量统计。
 

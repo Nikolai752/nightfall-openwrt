@@ -26,6 +26,20 @@ return baseclass.extend({
 			const dv = S.devs || {};
 			return monitorBuildWifiDisplayRows(S.wifi || [], hints, dv.neigh || [], dv.leases || [], S.wds);
 		}
+		// First entry and the normal poll share one bounded local read. Do not start
+		// another full collector tick (or wait for the other panels) to list WDS.
+		let wdsPending = null;
+		function updateNativeWds() {
+			if (wdsPending) return wdsPending;
+			const now = Date.now();
+			if (now - (S.at.nativeWds || 0) < 10000) return Promise.resolve();
+			S.at.nativeWds = now;
+			wdsPending = callHistory([ 'wifi-wds' ]).then(snapshot => {
+				S.wds = snapshot && snapshot.ok === true ? snapshot : null;
+				if (onTab('wifi')) renderClients();
+			}).finally(() => { wdsPending = null; });
+			return wdsPending;
+		}
 		function renderWifiExtra() {
 			const cl = wifiDisplayRows(), R = S.wq;
 			const bands = {};
@@ -413,8 +427,8 @@ return baseclass.extend({
 		}
 
 		function renderClients() {
-			const clients = S.wifi ? wifiDisplayRows() : [];
-			T.wifiMini.textContent = S.wifi ? nf0.format(clients.filter(r => !r.wdsKey || r.mac).length) : '–';
+			const clients = S.wifi || S.wds ? wifiDisplayRows() : [];
+			T.wifiMini.textContent = (S.wifi || clients.length) ? nf0.format(clients.filter(r => !r.wdsKey || r.mac).length) : '–';
 			if (!onTab('wifi')) return;
 
 			const upstreamNames = new Map(clients.filter(c => c.proxyStation && (c.displayName || c.ip))
@@ -440,10 +454,10 @@ return baseclass.extend({
 				wide.push(E('tr', { class: 'nfm-click', 'data-mac': key, title: _('Показать сигнал в динамике'), role: 'button', tabindex: '0', 'aria-haspopup': 'dialog',
 					click: open, keydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } } }, [
 					E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ name, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, c.proxy ? c.ip + ' · ' + mac : mac) : '' ])),
-					E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, c.wds ? _('За WDS-мостом') : _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
+					E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.wds && c.proxy ? '' : c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, c.wds ? _('За WDS-мостом') : _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, c.wds ? ['WDS', BANDS[c.wdsBand]].filter(Boolean).join(' · ') : _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
 					E('td', { 'data-l': _('Сигнал') }, E('span', { class: 'nfm-client-value nfm-client-signal-value' }, signal == null ? '—' : signalValue(signal))),
 					E('td', { class: 'r', 'data-l': _('↓ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.tx))), E('td', { class: 'r', 'data-l': _('↑ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.rx))),
-					E('td', { class: 'r', 'data-l': _('В сети') }, E('span', { class: 'nfm-client-value' }, c.proxy ? (reachable(c) ? _('через ретранслятор · доступен') : _('через ретранслятор · не подтверждён')) : c.connected_time != null ? fmtDur(c.connected_time) : '–')) ]));
+					E('td', { class: 'r', 'data-l': _('В сети') }, E('span', { class: 'nfm-client-value' }, c.wds && c.proxy ? (reachable(c) ? _('Доступен') : _('Не подтверждён')) : c.proxy ? (reachable(c) ? _('через ретранслятор · доступен') : _('через ретранслятор · не подтверждён')) : c.connected_time != null ? fmtDur(c.connected_time) : '–')) ]));
 				const net = c.proxy ? via : networkLabel(c), rates = c.proxy ? '' : linkLabel(c);
 				compact.push(E('li', {}, E('button', { type: 'button', class: 'nfm-wifi-item', 'data-mac': key, 'aria-haspopup': 'dialog', click: open }, [
 					E('span', { class: 'nfm-wifi-name' }, name),
@@ -462,7 +476,7 @@ return baseclass.extend({
 			}
 		}
 
-		return { wifiTab, fetchWifi, renderClients, wifiDisplayRows, renderWifiExtra, renderWq,
+		return { wifiTab, fetchWifi, updateNativeWds, renderClients, wifiDisplayRows, renderWifiExtra, renderWq,
 			renderWHeat, renderAir };
 	}
 });
