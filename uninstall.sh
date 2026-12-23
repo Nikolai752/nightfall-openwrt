@@ -163,7 +163,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned etc/init.d nightfall-collector
 	remove_owned etc/sysctl.d 99-nightfall-acct.conf
 	remove_owned etc/uci-defaults 30_luci-theme-nightfall 40_nightfall-collector 41_luci-i18n-nightfall-zh-cn
-	remove_owned usr/libexec nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wol
+	remove_owned usr/libexec nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wds nightfall-wol
 	remove_owned www/luci-static nightfall-dark nightfall-light
 	remove_owned etc nightfall-release.pub
 	# Exact legacy installer names and private transient runtime. Backup archives stay.

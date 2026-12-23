@@ -385,3 +385,5 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 Тема, монитор и DNS Observer распространяются по [Apache License 2.0](LICENSE). Авторские уведомления приведены в [NOTICE](NOTICE), условия musl для статической сборки — в [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT).
 
 [Как внести изменения](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)
+
+[Устройства за прозрачным WDS-мостом OpenWrt](docs/native-wds.md)

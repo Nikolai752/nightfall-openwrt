@@ -93,7 +93,7 @@ const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'requi
 window.__mod = mod; mod.__init__();
 `;
 (async () => {
-	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch();
+	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? {executablePath:process.env.NF_TEST_BROWSER_EXEC} : {});
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
 		appFixture = initialAppsFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');

@@ -96,6 +96,19 @@ async function checkWifiClients(p, vn, vp, out) {
 			Math.max(...geometry.right) - Math.min(...geometry.right) <= 1, JSON.stringify(geometry));
 	};
 	try {
+		await p.evaluate(() => {
+			const s=window.__mod._state;
+			s.wds={ok:true,ports:[['phy1-ap0.sta7','phy1-ap0','',5220]],
+				members:[['phy1-ap0.sta7','02:00:00:00:00:66','192.0.2.66','REACHABLE'],
+					['phy1-ap0.sta7','02:00:00:00:00:66','2001:db8::66','STALE']]};
+			document.querySelector('.nfm-ti[data-ic="wifi"]').click();
+		});
+		const wdsDevice = vn==='desktop' ? table.locator('tr[data-mac="'+mac('66')+'"]') : button('66');
+		await wdsDevice.click();
+		await p.locator('#mock-modal').getByText(/192[.]0[.]2[.]66, 2001:db8::66/).waitFor();
+		await p.locator('#mock-modal').getByText('Сигнал самого клиента здесь не измеряется.').waitFor();
+		await p.locator('#mock-modal').getByRole('button',{name:'Закрыть'}).click();
+		await p.evaluate(() => {delete window.__mod._state.wds;document.querySelector('.nfm-ti[data-ic="wifi"]').click();});
 		if (vn === 'desktop') {
 			assert(await table.isVisible() && !await list.isVisible());
 			assert.strictEqual(await table.locator('thead th:visible').count(), 6);

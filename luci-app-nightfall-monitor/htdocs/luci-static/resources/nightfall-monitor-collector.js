@@ -181,6 +181,7 @@ return baseclass.extend({
 				if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
 				if (onTab('net', 'devs', 'overview', 'wifi', 'apps') && due('devs', DEVICES_EVERY * INTERVAL)) jobs.push(callHistory([ 'devices' ]).then(r => { S.devs = r; refreshIdentityNames(); if (S.tab === 'apps') invalidateAppTraffic(); }));
 				if (due('mode', 60)) jobs.push(callHistory([ 'mode' ]).then(setMode));
+				if (onTab('wifi') && due('nativeWds', 10)) jobs.push(callHistory([ 'wifi-wds' ]).then(r => { S.wds = r || null; }));
 				if (onTab('hist', 'log') && due('hist', HIST_EVERY * INTERVAL)) jobs.push(callHistory([ 'series', RANGES[S.range][0] ]).then(r => { S.hist = r; }));
 				if (S.tab === 'hist' && due('tr', 300)) jobs.push(callHistory([ 'traffic' ]).then(r => { S.tr = r; }));
 				if (S.tab === 'hist' && due('day', 60)) jobs.push(Promise.all([ callHistory([ 'series', 'coarse' ]), callHistory([ 'devices' ]) ]).then(r => { S.day = { h: r[0], d: r[1] }; }));

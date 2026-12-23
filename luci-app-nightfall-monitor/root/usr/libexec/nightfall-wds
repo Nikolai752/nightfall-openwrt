@@ -1,0 +1,92 @@
+#!/bin/sh
+# Local display-only topology: no network probes, configuration changes or daemon.
+# A LAN neighbour alone does not establish a wireless path; FDB alone does not
+# prove an address, Wi-Fi association, online status or downstream radio band.
+set -f
+fail() { printf '%s\n' '{"ok":false,"ports":[],"members":[]}'; exit 0; }
+none() { printf '%s\n' '{"ok":true,"ports":[],"members":[]}'; exit 0; }
+[ "$#" -eq 0 ] || fail
+sys=${NF_WDS_SYSFS:-/sys/class/net}
+# Most installations have no WDS port; avoid even a ubus/iw call in that case.
+set +f
+set -- "$sys"/*/brif/*.sta[0-9]*/port_no
+[ -r "$1" ] || none
+s=$(ubus -S call network.interface.lan status 2>/dev/null) || fail
+[ "$(printf '%s' "$s" | jsonfilter -e '@.up' 2>/dev/null)" = true ] || fail
+br=$(printf '%s' "$s" | jsonfilter -e '@.l3_device' 2>/dev/null) || br=
+[ -n "$br" ] || br=$(printf '%s' "$s" | jsonfilter -e '@.device' 2>/dev/null) || fail
+case "$br" in ''|-*|*[![:alnum:]_.:-]*) fail ;; esac
+[ "${#br}" -le 15 ] && [ -d "$sys/$br/brif" ] || fail
+# Only a real four-address AP/VLAN port, on this LAN bridge, is authoritative.
+# Do not assume the first MAC in the port FDB is the peer.
+ports=$(
+  count=0
+  for f in "$sys/$br"/brif/*.sta[0-9]*/port_no; do
+    [ -r "$f" ] || continue
+    path=${f%/port_no}; vif=${path##*/}; base=${vif%.sta*}; idx=${vif##*.sta}
+    case "$vif:$idx" in -*|*[![:alnum:]_.:-]*|*:) continue ;; esac
+    case "$idx" in *[!0-9]*) continue ;; esac
+    [ ${#vif} -le 15 ] || continue
+    num=$(cat "$f") || continue
+    hex=${num#0x}; case "$hex" in ''|*[!0-9a-fA-F]*) continue ;; esac
+    [ "${#hex}" -le 4 ] || continue
+    n=$((0x$hex)); [ "$n" -gt 0 ] || continue
+    iw dev "$vif" info 2>/dev/null | awk '$1=="type" && $2=="AP/VLAN"{ok=1} END{exit !ok}' || continue
+    count=$((count+1)); [ "$count" -le 32 ] || { printf '!\n'; break; }
+    peer=$(iw dev "$vif" station dump 2>/dev/null | awk -v d="$vif)" '$1=="Station" && $3=="(on" && $4==d { seen[tolower($2)]=1 } END{for(m in seen){p=m;n++} if(n==1)print p}')
+    freq=$(iw dev "$base" info 2>/dev/null | awk '$1=="channel" && $4=="MHz)," {gsub(/[^0-9]/,"",$3);print $3;exit}')
+    printf 'P %s %s %s %s %s %s\n' "$n" "$vif" "$base" "${peer:--}" "${freq:-0}" "$idx"
+  done
+)
+[ -n "$ports" ] || none
+{
+  printf '%s\n' "$ports"
+  printf '!FDB\n'
+  brctl showmacs "$br" 2>/dev/null || echo '!FAIL'
+  printf '!NEIGH\n'
+  ip -4 neigh show dev "$br" 2>/dev/null || echo '!FAIL'
+  ip -6 neigh show dev "$br" 2>/dev/null || echo '!FAIL'
+} | awk -v br="$br" '
+function macok(m, p,j) {
+ if(split(m,p,":")!=6 || m=="00:00:00:00:00:00" || substr(m,2,1)!~/[02468ace]/)return 0
+ for(j=1;j<=6;j++)if(p[j]!~/^[0-9a-f][0-9a-f]$/)return 0
+ return 1
+}
+function ipok(x, a,k,j) {
+ if(index(x,":"))return length(x)<=39 && x~/^[a-f0-9:]+$/ && x !~ /^(ff|fe[89ab]|::1$|::$)/
+ if(split(x,a,".")!=4 || a[1]+0==0 || a[1]+0==127 || a[1]+0>=224)return 0
+ for(j=1;j<=4;j++)if(a[j]!~/^[0-9]+$/ || length(a[j])>3 || a[j]+0>255)return 0
+ return 1
+}
+$0=="!FAIL"||$0=="!" {bad=1;next}
+$0=="!FDB"{stage=1;next} $0=="!NEIGH"{stage=2;next}
+{ bytes+=length($0)+1; if(bytes>1048576 || NR>8192 || length($0)>1024){bad=1;next} }
+!stage && $1=="P" { if($2 in port)bad=1; port[$2]=$3; parent[$2]=$4; m=tolower($5); peer[$2]=macok(m)?m:""; freq[$2]=($6>0 && $6<=7125)?int($6):0; next }
+stage==1 && NF && $1!="port" {
+ if($1!~/^[0-9]+$/ || ($3!="yes" && $3!="no")){bad=1;next}
+ m=tolower($2);if(!macok(m))next
+ if($3=="yes" || (m in owner && owner[m]!=$1))amb[m]=1
+ owner[m]=$1;next
+}
+stage==2 && NF {
+ a=tolower($1);if(!ipok(a))next
+ m="";st="";router=0
+ for(j=2;j<=NF;j++){
+  if($j=="dev" && $(j+1)!=br){bad=1;next}
+  if($j=="router"||$j=="proxy")router=1
+  if($j=="lladdr")m=tolower($(j+1))
+  if($j~/^(REACHABLE|DELAY|PROBE|STALE)$/)st=$j
+ }
+ if(!macok(m) || !st || router)next
+ if(a in seen && seen[a]!=m)ambip[a]=1
+ seen[a]=m; state[a]=st
+}
+END {
+ if(bad){print "{\"ok\":false,\"ports\":[],\"members\":[]}";exit}
+ printf "{\"ok\":true,\"ports\":["
+ for(i in port)printf "%s[\"%s\",\"%s\",\"%s\",%d]",(c++?",":""),port[i],parent[i],peer[i],freq[i]
+ printf "],\"members\":["
+ c=0; for(a in seen){m=seen[a];p=owner[m];if(!ambip[a] && !amb[m] && (p in port) && peer[p]!=m)
+   printf "%s[\"%s\",\"%s\",\"%s\",\"%s\"]",(c++?",":""),port[p],m,a,state[a]}
+ print "]}"
+}'

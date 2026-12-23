@@ -348,3 +348,5 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 主题、监视器和 DNS Observer 采用 [Apache License 2.0](LICENSE)。作者声明见 [NOTICE](NOTICE)，静态运行库的许可信息见 [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT)。
 
 [参与贡献](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)
+
+[OpenWrt WDS 网桥后的设备](docs/native-wds.md)

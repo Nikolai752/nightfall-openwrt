@@ -292,7 +292,75 @@ function monitorIsInfrastructureName(name) {
 		|| /^re\d{3,5}$/i.test(value);
 }
 
-function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
+// The local AP sees the far side of a transparent WDS bridge as ordinary LAN
+// neighbours. Group only bridge-port + FDB + LAN-neighbour evidence supplied by
+// the read-only helper. Never feed these display rows back into accounting.
+function monitorAddWdsRows(direct, inferred, snapshot, dhcp, endpointName) {
+	const original = direct.concat(inferred);
+	if (!snapshot || snapshot.ok !== true || !Array.isArray(snapshot.ports) || !Array.isArray(snapshot.members) ||
+	    snapshot.ports.length > 32 || snapshot.members.length > 8192) return original;
+	const macOf = m => /^(?:[\da-f]{2}:){5}[\da-f]{2}$/i.test(m || '') ? m.toUpperCase() : '';
+	const ports = new Map(), peers = new Set(), active = new Set(direct.map(r => macOf(r.mac)));
+	for (const p of snapshot.ports) {
+		if (!Array.isArray(p) || p.length !== 4 || !/^[\w.:-]{1,15}$/.test(p[0]) ||
+		    !/^\d+$/.test(String(p[0]).slice(String(p[1]).length + 4)) || !p[0].startsWith(p[1] + '.sta') || ports.has(p[0])) return original;
+		// If nl80211 doesn't expose the peer MAC, a row explicitly from this
+		// AP/VLAN is still a valid peer observation. Never guess from a name/OUI.
+		const vifs = new Set(direct.filter(r => r.dev === p[0]).map(r => macOf(r.mac)).filter(Boolean));
+		const reported = macOf(p[2]), peer = reported || (vifs.size === 1 ? [...vifs][0] : '');
+		if ((reported && vifs.size && (!vifs.has(reported) || vifs.size !== 1)) || (peer && peers.has(peer))) return original;
+		if (peer) peers.add(peer);
+		const freq = Number(p[3]), band = freq >= 5925 ? '6g' : freq >= 4900 ? '5g' : freq >= 2400 && freq < 2500 ? '2g' : '';
+		ports.set(p[0], { port: p[0], parent: p[1], peer, band, key: peer || 'WDS:' + p[0].toUpperCase(), clients: [] });
+	}
+	if (!ports.size) return original;
+	const owners = new Map(), conflicts = new Set(), addresses = new Map(), badIp = new Set();
+	for (const item of snapshot.members) {
+		if (!Array.isArray(item)) continue;
+		const [port, raw, ip, state] = item, mac = macOf(raw);
+		if (!ports.has(port) || !mac || !ip || typeof ip !== 'string' || !/^[0-9a-f:.]+$/i.test(ip) ||
+		    !/^(?:REACHABLE|DELAY|PROBE|STALE)$/.test(state) || peers.has(mac)) continue;
+		const k = normalizeMonitorIp(ip);
+		if (addresses.has(k) && addresses.get(k) !== mac) badIp.add(k);
+		addresses.set(k, mac);
+		if (dhcp.ambiguous[k] || (dhcp.ipMac[k] && dhcp.ipMac[k] !== mac)) { badIp.add(k); continue; }
+		if (active.has(mac)) continue; // a fresh direct Wi-Fi association wins over learned FDB state after roaming
+		if (!owners.has(mac)) owners.set(mac, { port, ips: new Map() });
+		const o = owners.get(mac);
+		if (o.port !== port) conflicts.add(mac);
+		o.ips.set(k, { ip, state });
+	}
+	const nativeMacs = new Set();
+	for (const [mac, owner] of owners) {
+		if (conflicts.has(mac)) continue;
+		const ips = [...owner.ips].filter(([k]) => !badIp.has(k)).map(([,v]) => v)
+			.sort((a,b) => Number(a.ip.includes(':')) - Number(b.ip.includes(':')) ||
+				Number(a.state === 'STALE') - Number(b.state === 'STALE') || a.ip.localeCompare(b.ip));
+		if (!ips.length) continue;
+		const p = ports.get(owner.port), primary = ips[0];
+		nativeMacs.add(mac);
+		p.clients.push({ mac, ip: primary.ip, wdsIps: ips.map(v => v.ip), wds: true, displayName: endpointName(mac) || primary.ip,
+			ssid: _('За WDS-мостом'), band: 'proxy', proxy: true, upstream: p.key,
+			proxyState: (ips.find(v => v.state !== 'STALE') || primary).state, signal:null, rx:null, tx:null, connected_time:null });
+	}
+	const roots = direct.filter(r => !peers.has(macOf(r.mac))), children = inferred.filter(r =>
+		!nativeMacs.has(macOf(r.mac)) && !peers.has(macOf(r.mac)) && !peers.has(macOf(r.upstream)));
+	for (const p of ports.values()) {
+		const candidates = p.peer ? direct.filter(r => macOf(r.mac) === p.peer) : [];
+		const actual = candidates.find(r => r.dev === p.port) || candidates.find(r => r.dev === p.parent);
+		// Never use a candidate observed on another radio for signal, rate or band.
+		const b = !p.band ? '' : p.band === '2g' ? _('2,4 ГГц') : p.band === '5g' ? _('5 ГГц') : _('6 ГГц');
+		const root = Object.assign({}, actual || {}, { mac:p.peer, wdsKey:p.key, wdsPort:p.port, wds:true, proxyStation:true,
+			dev:p.port, displayName:(p.peer && monitorCustomDeviceName(p.peer)) || 'WDS · ' + p.port,
+			band:b || (actual && actual.band) || '', wdsBand:p.band });
+		roots.push(root);
+		p.clients.sort((a,b) => a.ip.localeCompare(b.ip, undefined, { numeric:true }));
+		children.push(...p.clients);
+	}
+	return roots.concat(children);
+}
+
+function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases, wds) {
 	const direct = (wifi || []).map(row => Object.assign({}, row));
 	const directMacs = new Set(direct.map(row => String(row.mac || '').toUpperCase()).filter(Boolean));
 	const identities = monitorBuildIpMacMap(hints, neighbours, direct, leases);
@@ -342,7 +410,7 @@ function monitorBuildWifiDisplayRows(wifi, hints, neighbours, leases) {
 			connected_time: null
 		});
 	}
-	return enriched.concat(inferred);
+	return monitorAddWdsRows(enriched, inferred, wds, dhcp, endpointName);
 }
 
 function sumMonitorAppDeviceTraffic(data, fromDate, hints, neighbours, wifi, routerIps, leases) {

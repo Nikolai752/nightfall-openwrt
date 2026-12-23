@@ -29,6 +29,7 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 		};
 		const exec = window.__exec;
 		window.__exec = async (c, a) => {
+			if (c.endsWith('/nightfall-history') && a[0] === 'wifi-wds') return JSON.stringify(window.__wdsFixture || {ok:true,ports:[],members:[]});
 			if (c.endsWith('/nightfall-history') && a[0] === 'devices') return JSON.stringify({
 				neigh: [['192.0.2.2', relay, 'REACHABLE'], ['192.0.2.1', relay, 'REACHABLE']],
 				leases: [['192.0.2.2', child, 'Tablet'], ['2001:db8::2', child, 'Tablet'], ['192.0.2.1', '02:00:00:00:00:11', 'RE3000']],
@@ -100,6 +101,26 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 	});
 	await toggle.waitFor({ state: 'visible' });
 	await checkHistory(page, card, mobile);
+	// Use the real history RPC boundary, Wi-Fi renderer, group toggle and device modal.
+	await page.evaluate(() => {
+		const now=Date.now.bind(Date); window.__wdsOffset=6000; Date.now=()=>now()+window.__wdsOffset;
+		window.__wdsFixture={ok:true,ports:[['phy1-ap0.sta7','phy1-ap0','',5220]],
+			members:[['phy1-ap0.sta7','02:00:00:00:00:66','192.0.2.66','REACHABLE'],
+				['phy1-ap0.sta7','02:00:00:00:00:66','2001:db8::66','STALE']]};
+		document.activeElement.blur();
+	});
+	await poll('ok');
+	const wdsToggle = card.getByRole('button',{name:/WDS · phy1-ap0.sta7/}).last();
+	const wdsRow = card.locator('.nf-sta-w.nf-relay').filter({hasText:'192.0.2.66'});
+	await wdsRow.waitFor(); await wdsToggle.click(); await wdsRow.waitFor({state:'hidden'});
+	await wdsToggle.click(); await wdsRow.getByRole('button').click();
+	const wdsDialog=page.locator('.nf-w-detail');
+	await wdsDialog.getByText('192.0.2.66 · 2001:db8::66',{exact:true}).waitFor();
+	assert(!/дБм/.test(await wdsDialog.locator('.nf-sta-d').innerText()), 'no downstream signal is inferred');
+	await wdsDialog.locator('.nf-dlg-x').click();
+	await page.evaluate(() => {window.__wdsFixture=null;window.__wdsOffset+=6000;document.activeElement.blur();});
+	await poll('ok');
+
 	if (mobile) return;
 	await day.locator('.nf-tile-v').filter({ hasText: /1[.,]00\s*МБ/ }).waitFor();
 	await day.click();
