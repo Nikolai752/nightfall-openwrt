@@ -82,6 +82,54 @@ neigh_json() {  # соседи по сети: «адрес → MAC» (IPv4 и IP
 	printf ']'
 }
 
+# On-demand display-only NDP sample for an imported Cudy client snapshot.
+# Never infer LAN from a prefix or the interface name. The existing devices
+# response deliberately remains unchanged.
+cudy_neighbours6() {
+	err='{"ok":false,"rows":[],"ipv4":[]}'
+	[ "$#" -eq 0 ] || { printf '%s\n' "$err"; return 1; }
+	status=$(ubus -S call network.interface.lan status 2>/dev/null) || { printf '%s\n' "$err"; return; }
+	up=$(printf '%s' "$status" | jsonfilter -e '@.up' 2>/dev/null) || { printf '%s\n' "$err"; return; }
+	[ "$up" = true ] || { printf '%s\n' "$err"; return; }
+	dev=$(printf '%s' "$status" | jsonfilter -e '@.l3_device' 2>/dev/null) || dev=
+	[ -n "$dev" ] || dev=$(printf '%s' "$status" | jsonfilter -e '@.device' 2>/dev/null) || dev=
+	case "$dev" in ''|-*|*[!a-zA-Z0-9_.:-]*) printf '%s\n' "$err"; return ;; esac
+	[ "${#dev}" -le 15 ] || { printf '%s\n' "$err"; return; }
+
+	# Keep both complete sets or neither, so the cap cannot silently hide
+	# contradictory records or evidence of a shared proxy MAC.
+	parse='
+		function validmac(m, a,n,i) {
+			n=split(m,a,":"); if(n!=6)return 0
+			for(i=1;i<=n;i++) if(a[i]!~/^[[:xdigit:]][[:xdigit:]]$/)return 0
+			return 1
+		}
+		{ bytes+=length($0)+1; if(bytes>262144)bad=1 }
+		NF {
+			if (bad || ++n>1024 || length($0)>512) { bad=1; next }
+			ip=$1
+			if (family==6 ? ip!~/^[[:xdigit:]:]+$/ || index(ip,":")==0 : ip!~/^[0-9.]+$/) { bad=1; next }
+			m=""; router=0; state="UNKNOWN"
+			for (i=2; i<=NF; i++) {
+				if ($i=="dev" && $(i+1)!=device) {bad=1;next}
+				if ($i=="lladdr") {m=tolower($(i+1)); if(!validmac(m))m=""}
+				if ($i=="router" || $i=="proxy") router=1
+				if ($i~/^(REACHABLE|STALE|DELAY|PROBE|FAILED|INCOMPLETE|PERMANENT|NOARP|NONE)$/) state=$i
+			}
+			if(router)state="ROUTER"
+			rows=rows sprintf("%s[\"%s\",\"%s\",\"%s\",\"lan\"]", (count++?",":""),ip,m,state)
+		}
+		END {if(bad)exit 1;printf "[%s]",rows}
+	'
+	# Stream raw input through AWK instead of capturing the entire table.
+	# A marker on IP command failure is rejected even after partial output.
+	rows=$({ ip -6 neigh show dev "$dev" 2>/dev/null || printf '\n!NF_QUERY_FAILED!\n'; } |
+		awk -v device="$dev" -v family=6 "$parse") || { printf '%s\n' "$err"; return; }
+	ipv4=$({ ip -4 neigh show dev "$dev" 2>/dev/null || printf '\n!NF_QUERY_FAILED!\n'; } |
+		awk -v device="$dev" -v family=4 "$parse") || { printf '%s\n' "$err"; return; }
+	printf '{"ok":true,"rows":%s,"ipv4":%s}\n' "$rows" "$ipv4"
+}
+
 leases_json() {
 	f=${NF_LEASES:-/tmp/dhcp.leases}
 	printf '['
@@ -170,6 +218,9 @@ temps)
 				printf "]" }'
 	else printf '[],"rows":[]'; fi
 	printf '}\n' ;;
+cudy-neighbours6)
+	shift
+	cudy_neighbours6 "$@" ;;
 devices)
 	ts=0; [ -r "$DIR/dev.rate" ] && read -r ts < "$DIR/dev.rate"
 	day=$(cat "$DIR/day.date" 2>/dev/null)
@@ -427,6 +478,6 @@ alerts)
 	printf ',"info":'; info_json
 	printf '}\n' ;;
 *)
-	echo "usage: nightfall-history series fine|coarse|long | temps fine|coarse | devices | apps | channel | journal | speed | wifi [MAC] | wifi-hr [MAC] | devhr | devdaily | known | extip | procmem [ЧАСОВ] | wifi-check | airscan | traffic | alerts" >&2
+	echo "usage: nightfall-history series fine|coarse|long | temps fine|coarse | devices | cudy-neighbours6 | apps | channel | journal | speed | wifi [MAC] | wifi-hr [MAC] | devhr | devdaily | known | extip | procmem [ЧАСОВ] | wifi-check | airscan | traffic | alerts" >&2
 	exit 1 ;;
 esac

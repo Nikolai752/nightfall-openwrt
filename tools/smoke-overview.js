@@ -1,6 +1,7 @@
 // Браузерный тест страницы «Статус → Обзор» (v1.26.0): запускает настоящий nightfall-overview.js с имитацией LuCI и проверяет
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
+const { loader: cudyLoader } = require('./test-cudy-views');
 const checkOverviewAccess = require('./test-overview-access');
 const checkOverviewData = require('./test-overview-interactions');
 const ROOT = path.join(__dirname, '..');
@@ -21,6 +22,7 @@ const initialAppsFixture = () => ({ enabled: true, lite: false, observer_support
 let appFixture = initialAppsFixture();
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
+	if (n === 'nightfall-history' && args[0] === 'cudy-neighbours6') return JSON.stringify({ ok: true, rows: [['2001:db8::83','02:00:00:00:00:83','REACHABLE','lan'], ['2001:db8::84','02:00:00:00:00:84','STALE','lan']], ipv4: [['192.0.2.83','02:00:00:00:00:83','REACHABLE','lan']] });
 	if (n === 'nightfall-stats') {
 		try {
 			let raw = '';
@@ -80,7 +82,7 @@ window.E = E;
 const translations = { 'DNS Observer': 'DNS 观察器', 'Collector': '流量采集器', 'VPN / Direct': 'VPN / 直连' };
 window._ = s => translations[s] || s;
 const ok = v => Promise.resolve(v);
-window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: name => ok(window.__overviewFixture ? window.__overviewFixture.module(name) : {}), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
+window.L = { env: { dispatchpath: [ 'admin', 'status', 'overview' ] }, require: name => ok(CUDY_MODULES[name] || (window.__overviewFixture ? window.__overviewFixture.module(name) : {})), resolveDefault: (p, d) => Promise.resolve(p).catch(() => d) };
 window.Nightfall = { set() {}, layout() {}, prefs: () => ({}) };
 const baseclass = { extend: o => o };
 const fs = {
@@ -93,7 +95,7 @@ const mod = (new Function('baseclass', 'fs', 'rpc', 'NfQr', SRC.replace(/^'requi
 window.__mod = mod; mod.__init__();
 `;
 (async () => {
-	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch();
+	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? { executablePath: process.env.NF_TEST_BROWSER_EXEC } : {});
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
 		appFixture = initialAppsFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
@@ -109,9 +111,10 @@ window.__mod = mod; mod.__init__();
 			if (u.pathname === '/c.css') return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(CSS) });
 			return r.fulfill({ status: 404, body: '' });
 		});
-		if (process.env.NF_ACCESS_ONLY) { await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile'); await p.close(); continue; }
+		if (process.env.NF_CUDY_ONLY) { await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile'); await p.close(); continue; }
+		if (process.env.NF_ACCESS_ONLY) { await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile'); await p.close(); continue; }
 		await p.goto('http://t.local/page');
-		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT });
 		await p.waitForTimeout(3500);
 		const fanLine = p.locator('.nf-tile[data-tile="temp"] .nf-tile-fan');
 		const fanIcon = fanLine.locator('.nf-tile-fan-icon');
@@ -340,7 +343,7 @@ window.__mod = mod; mod.__init__();
 		appFixture = { enabled: true, lite: false, observer_supported: false, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200, 0, 150 ]], hist: [],
 			now: 100, steerActive: true };
 		await p.goto('http://t.local/page');
-		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT });
 		await p.waitForTimeout(3000);
 		if (await foldWifiHeader.getAttribute('aria-expanded') !== 'false' || await foldWifiBody.isVisible())
 			bad(vn + ': карточка Wi-Fi не запомнила закрытое состояние после перезагрузки');
@@ -357,14 +360,14 @@ window.__mod = mod; mod.__init__();
 		if (!unsupportedText.includes('недоступен на этой архитектуре') || !unsupportedClass.includes(' off')) bad(vn + ': Observer on non-AArch64 must be informational, not red: ' + unsupportedText + ' / ' + unsupportedClass);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'Unknown app', 'Unknown', 100, 200 ]], hist: [[ '20261211', '192.168.1.10', 'YouTube', 'VPN', 9000, 9000 ]] };
 		await p.goto('http://t.local/page');
-		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT });
 		await p.waitForTimeout(3000);
 		const staleHealth = await p.locator('.nf-apps .nf-app-health').innerText().catch(() => '');
 		if (!staleHealth.includes('маршрут не определён') || staleHealth.includes('учёт активен сегодня')) bad(vn + ': исторический VPN или Unknown ошибочно подтвердил сегодняшнюю маршрутизацию: ' + staleHealth);
 		appFixture = { enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ]], hist: [] };
 		if (errs.length) bad(vn + ': ошибки страницы: ' + errs.slice(0, 3).join(' | '));
-		await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
-		await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
+		await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile');
+		await checkOverviewData(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + cudyLoader + BOOT, vn === 'mobile');
 		await p.close();
 	}
 	await b.close();

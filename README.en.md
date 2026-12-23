@@ -99,6 +99,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - "Now" strip: internet, WAN traffic, CPU, temperature, memory. Tiles expand into charts for an hour, a day or a week.
 - Cards: router health, Wi-Fi clients and signal level, event feed, top devices by traffic, **traffic by application**, quick actions. Cards can be dragged, pinned and hidden; on wide screens they use two columns.
 - **Wi-Fi now:** select a repeater name for its clients, or a device’s avatar for its history. Pick a signal sample from the past hour or a traffic bar from the past 24 hours to read the time and values; download and upload are separate. A client behind a repeater shows the router-to-repeater signal, not the client’s signal. Charts refresh only while the panel is open.
+- **In development:** manual Cudy RE3000 v1.0 client snapshot in Wi-Fi now and Resource Monitor → Wi-Fi. [Instructions and limitations](docs/cudy-re3000.md#english) · [Unreleased changes](docs/CHANGELOG-unreleased.md#english).
 - Expand a row in LuCI’s Associated Stations list for details. On phones, active DHCP and DHCPv6 leases show addresses and expiry without rows of empty fields. The Network → Wireless and DHCP configuration pages are unchanged.
 
 **Resource Monitor** (Status → Resource Monitor)

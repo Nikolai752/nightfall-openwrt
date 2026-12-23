@@ -1,0 +1,132 @@
+// Synthetic clipboard selection through the real Overview and Resource Monitor UIs.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const modules = ['nightfall-cudy','nightfall-cudy-ipv6','nightfall-cudy-view'];
+const src = Object.fromEntries(modules.map(n => [n, fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources', n+'.js'), 'utf8')]));
+// Keep the dynamic dependency boundary faithful to LuCI. Evaluate the actual
+// module source, in dependency order, with only baseclass mocked.
+const loader = `const CUDY_MODULES = (() => {
+    const sources = ${JSON.stringify(src)}, loaded = {};
+    for (const [name, source] of Object.entries(sources)) {
+        const args = ['baseclass'], values = [{ extend: o => o }];
+        for (const [, id, alias] of source.matchAll(/^'require (nightfall-cudy[\\w-]*) as (\\w+)';/gm)) {
+            if (!loaded[id]) throw Error('Cudy fixture missing dependency ' + id);
+            args.push(alias); values.push(loaded[id]);
+        }
+        loaded[name] = new Function(...args, source)(...values);
+    }
+    return loaded;
+})();\n`;
+const KEY = 'nightfall.cudy.clients.v1';
+const mac = n => '02:00:00:00:00:' + n;
+function cells(i, name, ip, address) {
+    const band = i % 2 ? '5 ГГц' : '2,4 ГГц';
+    const fields = [String(i), name + 'Wi-Fi ' + band, name + '\n' + ip, ip + '\n' + address,
+        '0,00 Кбит/с', '0,00 Кбит/с', '-' + (50+i) + ' дБм', '03:04:05'];
+    // Stock table repeats desktop/mobile values.
+    return fields.flatMap(x => [x, x]);
+}
+function makeTable(direct, proxy) {
+    const rows = [cells(1,'DuplicateDirect',direct[0],direct[1]), cells(2,'DuplicateProxy',proxy[0],proxy[1])];
+    for (let i=3;i<=6;i++) rows.push(cells(i,'SnapshotClient'+i,'192.0.2.'+(80+i),mac('8'+i)));
+    const html = '<table><tbody>'+rows.map(r=>'<tr>'+r.map(s=>'<td>'+s.replaceAll('\n','<br>')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    return html;
+}
+async function checkCudy(page, card, direct, proxy, redraw) {
+    const panel = card.locator('details.nf-cudy-snapshot');
+    const external = [];
+    const request = r => { if (!r.url().startsWith('http://t.local/')) external.push(r.url()); };
+    page.on('request', request);
+    try {
+        await panel.waitFor({state:'attached'});
+        await page.evaluate(()=>{window.__cudyExec=window.__exec;window.__cudyExecCalls=[];window.__exec=(c,a)=>{window.__cudyExecCalls.push([c,a]);return window.__cudyExec(c,a);};});
+        if (!await panel.evaluate(e=>e.open)) await panel.locator(':scope > summary').click();
+        const paste = panel.locator('textarea'), apply = panel.getByRole('button',{name:'Применить снимок',exact:true});
+        const clear = panel.getByRole('button',{name:'Удалить снимок',exact:true});
+        const table = makeTable(direct, proxy);
+        const overview = await card.evaluate(e=>e.classList.contains('nf-wifi'));
+        if (overview) {
+            await page.clock.install();
+            const heading = card.locator(':scope > .cbi-title');
+            await heading.click(); assert(!await panel.isVisible(),'folded Wi-Fi must hide the open importer');
+            await heading.click(); assert(await panel.isVisible() && await panel.evaluate(e=>e.open),'unfold Wi-Fi preserves importer state');
+        }
+        const send = async html => paste.evaluate((el,html)=>{
+            const ev = new Event('paste',{bubbles:true,cancelable:true});
+            Object.defineProperty(ev,'clipboardData',{value:{getData:t=>t==='text/html'?html:''}});
+            el.dispatchEvent(ev);
+        },html);
+        await send('<form></form>'+table);
+        assert(await apply.isDisabled());
+        await send(table);
+        assert(!await apply.isDisabled());
+        assert.match(await panel.innerText(),/К импорту: 6/);
+        assert.equal(await page.evaluate(()=>window.__cudyExecCalls.filter(([,a])=>a?.[0]==='cudy-neighbours6').length),0,'no Cudy-specific LAN read before import');
+        await apply.click();
+        await redraw();
+        await panel.getByText('Клиентов в снимке: 6',{exact:false}).waitFor();
+        const storage = () => page.evaluate(k=>JSON.parse(sessionStorage.getItem(k)),KEY);
+        assert.equal((await storage()).rows.length,6);
+        const extras = panel.locator('details.nf-cudy-only');
+        await panel.getByText('SnapshotClient3',{exact:false}).first().waitFor();
+        assert.equal(await extras.count(),4,'direct and already identified relay clients must not duplicate');
+        assert.equal(await panel.getByText('DuplicateDirect',{exact:false}).count(),0);
+        assert.equal(await panel.getByText('DuplicateProxy',{exact:false}).count(),0);
+        assert.match(await card.innerText(),/По снимку RE3000.*-52 дБм/);
+        assert.doesNotMatch(await card.innerText(),/По снимку RE3000.*-51 дБм/);
+        await extras.first().locator('summary').click();
+        const facts = extras.first().locator('.nf-cudy-facts');
+        await facts.waitFor();
+        const copy = await facts.innerText();
+        assert.match(copy,/-53 дБм/); assert.match(copy,/192\.0\.2\.83/);
+        assert.match(copy,/Было подключено: 3 ч 4 мин/);
+        await facts.getByText('IPv6 по данным LAN роутера: 2001:db8::83',{exact:true}).waitFor();
+        await extras.nth(1).locator('summary').click();
+        await extras.nth(1).locator('.nf-cudy-facts').getByText('IPv6 по данным LAN роутера: Не подтверждён',{exact:true}).waitFor();
+        assert.doesNotMatch(copy,/offline|не в сети/i);
+        // A regular UI poll must retain the snapshot; clock advances without waiting six minutes.
+        await redraw(); assert.equal((await storage()).rows.length,6);
+        if (overview) {
+            // Focus a native Overview control with keyboard-visible focus. Polling
+            // is intentionally paused; the independent snapshot expiry timer must
+            // remove Cudy badges rather than recreate the focused native row.
+            const native = card.locator('.nf-wifi-detail-trigger').first();
+            await native.focus(); await native.press('Tab'); await page.keyboard.press('Shift+Tab');
+            assert(await native.evaluate(e=>e===document.activeElement && e.matches(':focus-visible')));
+            await page.clock.fastForward(300001);
+            await panel.getByText('Снимок устарел.',{exact:false}).first().waitFor();
+            assert(await native.evaluate(e=>e===document.activeElement),'expiry moved native keyboard focus');
+            assert.doesNotMatch(await card.innerText(),/По снимку RE3000/,'paused Overview keeps expired Cudy badge');
+            await page.clock.fastForward(3300000);
+            await page.clock.setSystemTime(new Date());
+        } else {
+            await page.evaluate(()=>{window.__cudyClock=Date.now; Date.now=()=>window.__cudyClock()+300001;});
+            await redraw();
+        }
+        if (!overview) {
+            await panel.getByText('Снимок устарел.',{exact:false}).first().waitFor();
+            assert.equal(await extras.count(),0);
+            await page.evaluate(()=>{Date.now=()=>window.__cudyClock()+3600001;});
+            await redraw();
+            await page.evaluate(()=>{Date.now=window.__cudyClock; delete window.__cudyClock;});
+        }
+        await panel.getByText('Снимка нет',{exact:true}).waitFor();
+        assert.equal(await extras.count(),0);
+        assert.equal(await storage(),null);
+        await send(table); await apply.click(); await redraw();
+        assert.equal((await storage()).rows.length,6);
+        await clear.click(); await redraw();
+        assert.equal(await storage(),null); assert.equal(await extras.count(),0);
+        const calls = await page.evaluate(()=>window.__cudyExecCalls);
+        assert(calls.some(([,a])=>a?.[0]==='cudy-neighbours6'),'confirmed IPv6 requires router evidence');
+        assert(calls.filter(([,a])=>a?.[0]==='cudy-neighbours6').every(([,a])=>a.length===1),'no clipboard or IP/MAC submitted in Cudy-specific read');
+        assert.doesNotMatch(JSON.stringify(calls),/SnapshotClient|DuplicateDirect|DuplicateProxy/);
+        assert.deepEqual(external,[],'no external Cudy/clipboard requests');
+        console.log('Cudy UI snapshot OK: '+(await page.viewportSize()).width+'px');
+    } finally {
+        await page.evaluate(k=>{ if(window.__cudyClock) {Date.now=window.__cudyClock;delete window.__cudyClock;} sessionStorage.removeItem(k); if(window.__cudyExec){window.__exec=window.__cudyExec;delete window.__cudyExec;delete window.__cudyExecCalls;} }, KEY);
+        page.off('request',request);
+    }
+}
+module.exports={loader,checkCudy};

@@ -12,6 +12,16 @@ return baseclass.extend({
 
 		const wifiBody = E('tbody'), wifiList = E('ul', { class: 'nfm-wifi-list', role: 'list' });
 
+		const snapshotHost = E('div');
+		let snapshotView, triedSnapshot = false;
+		function prepareSnapshot() {
+			if (triedSnapshot) return; triedSnapshot = true;
+			Promise.resolve().then(() => L.require('nightfall-cudy-view')).then(module => {
+				if (!module || typeof module.mount !== 'function') return;
+				snapshotView = module.mount(snapshotHost, () => callHistory([ 'cudy-neighbours6' ]), renderClients);
+				renderClients();
+			}).catch(() => { /* Optional display source; keep native Wi-Fi usable. */ });
+		}
 		const wqBody = E('div', { class: 'nfm-wq' });
 
 		const wbBox = E('div'), wrBox = E('div'), wjBox = E('div', { class: 'nfm-evlist' });
@@ -222,7 +232,7 @@ return baseclass.extend({
 					E('span', { class: 'nfm-note-s nfm-wifi-tap' }, _('Нажмите на устройство')) ], E('div', {}, [
 					E('div', { class: 'nfm-wifi-wide' }, E('table', { class: 'nfm-table nfm-clients-table' }, [
 						E('thead', {}, E('tr', {}, [ E('th', {}, _('Устройство')), E('th', {}, _('Сеть')), E('th', {}, _('Сигнал')),
-							E('th', { class: 'r' }, _('↓ линк')), E('th', { class: 'r' }, _('↑ линк')), E('th', { class: 'r' }, _('В сети')) ])), wifiBody ])), wifiList ]))
+							E('th', { class: 'r' }, _('↓ линк')), E('th', { class: 'r' }, _('↑ линк')), E('th', { class: 'r' }, _('В сети')) ])), wifiBody ])), wifiList, snapshotHost ]))
 			]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Диапазоны: 2,4 и 5 ГГц'), wbBox) ]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Рекомендации'), wrBox) ]),
@@ -383,7 +393,7 @@ return baseclass.extend({
 				!c.proxy && linkLabel(c), !c.proxy && c.connected_time != null && Number.isFinite(+c.connected_time) && +c.connected_time >= 0 ? _('В сети') + ': ' + fmtDur(+c.connected_time) : '',
 				c.proxy && via, c.proxy && c.upstream && _('Сигнал ретранслятора') + ': ' + c.upstream ].filter(Boolean);
 			ui.showModal(label, [ E('div', { class: 'nfm nfm-wd' }, [
-				facts.length ? E('div', { class: 'nfm-note-s nfm-wifi-facts' }, facts.join(' · ')) : '', body
+				facts.length ? E('div', { class: 'nfm-note-s nfm-wifi-facts' }, facts.join(' · ')) : '', (snapshotView && snapshotView.detail(mac)) || '', body
 			]), E('div', { class: 'button-row' }, [ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ]) ]);
 			callHistory([ 'wifi', (c.upstream || mac).toLowerCase() ]).then(r => {
 				if (!r) { body.replaceChildren(E('div', { class: 'nfm-hint' }, MISSING)); return; }
@@ -415,6 +425,8 @@ return baseclass.extend({
 			const clients = S.wifi ? wifiDisplayRows() : [];
 			T.wifiMini.textContent = S.wifi ? nf0.format(clients.length) : '–';
 			if (!onTab('wifi')) return;
+			prepareSnapshot();
+			if (snapshotView) snapshotView.sync(clients, S.devs && S.devs.leases);
 
 			const upstreamNames = new Map(clients.filter(c => c.proxyStation && (c.displayName || c.ip))
 				.map(c => [ String(c.mac).toUpperCase(), c.displayName || c.ip ]));
@@ -428,15 +440,16 @@ return baseclass.extend({
 				const name = c.displayName || (!c.proxyStation && (h.name || (h.ipaddrs || [])[0] || c.ip)) || mac;
 				const upstream = c.proxy && upstreamNames.get(String(c.upstream).toUpperCase());
 				const via = c.proxy ? (upstream ? _('Через %s').format(upstream) : _('За ретранслятором')) : '';
+				const source = (snapshotView && snapshotView.badge(mac, name)) || '';
 				const signal = signalOf(c), open = () => wifiDialog(mac, name, c, via);
 				wide.push(E('tr', { class: 'nfm-click', 'data-mac': mac, title: _('Показать сигнал в динамике'), role: 'button', tabindex: '0', 'aria-haspopup': 'dialog',
 					click: open, keydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } } }, [
 					E('td', {}, E('span', { class: 'nfm-client-value nfm-client-device' }, [ name, (c.displayName || (!c.proxyStation && h.name)) ? E('span', { class: 'nfm-chip' }, c.proxy ? c.ip + ' · ' + mac : mac) : '' ])),
 					E('td', { 'data-l': _('Сеть') }, E('span', { class: 'nfm-client-value' }, [ c.ssid, c.proxy ? E('span', { class: 'nfm-chip' }, _('за точкой доступа')) : c.proxyStation ? E('span', { class: 'nfm-chip' }, _('точка доступа / мост')) : c.band ? E('span', { class: 'nfm-chip' }, BANDS[c.band] || c.band) : '' ])),
-					E('td', { 'data-l': _('Сигнал') }, E('span', { class: 'nfm-client-value nfm-client-signal-value' }, signal == null ? '—' : signalValue(signal))),
+					E('td', { 'data-l': _('Сигнал') }, E('span', { class: 'nfm-client-value nfm-client-signal-value' }, signal == null ? (source || '—') : signalValue(signal))),
 					E('td', { class: 'r', 'data-l': _('↓ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.tx))), E('td', { class: 'r', 'data-l': _('↑ линк') }, E('span', { class: 'nfm-client-value' }, c.proxy ? '—' : link(c.rx))),
 					E('td', { class: 'r', 'data-l': _('В сети') }, E('span', { class: 'nfm-client-value' }, c.proxy ? (reachable(c) ? _('через ретранслятор · доступен') : _('через ретранслятор · не подтверждён')) : c.connected_time != null ? fmtDur(c.connected_time) : '–')) ]));
-				const net = c.proxy ? via : networkLabel(c), rates = c.proxy ? '' : linkLabel(c);
+				const net = c.proxy ? [ via, source ].filter(Boolean).join(' · ') : networkLabel(c), rates = c.proxy ? '' : linkLabel(c);
 				compact.push(E('li', {}, E('button', { type: 'button', class: 'nfm-wifi-item', 'data-mac': mac, 'aria-haspopup': 'dialog', click: open }, [
 					E('span', { class: 'nfm-wifi-name' }, name),
 					c.proxy ? E('span', { class: 'nfm-wifi-state' + (reachable(c) ? ' reachable' : '') }, reachable(c) ? _('Доступен') : _('Не подтверждён')) :

@@ -27,6 +27,9 @@
 				"/usr/libexec/nightfall-history devices": [
 					"exec"
 				],
+				"/usr/libexec/nightfall-history cudy-neighbours6": [
+					"exec"
+				],
 				"/usr/libexec/nightfall-history channel": [
 					"exec"
 				],

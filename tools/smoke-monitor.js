@@ -1,6 +1,7 @@
 // Браузерный тест «Монитора ресурсов»: подставляет вместо LuCI имитацию и запускает настоящие скрипты роутера
 // (nightfall-stats, nightfall-sec, nightfall-diag) на заглушках; открывает каждую вкладку и проверяет, что она рисуется без ошибок.
 const { chromium } = require('playwright'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
+const { loader: cudyLoader } = require('./test-cudy-views');
 const { checkWifiClients, wifiHistoryFixture } = require('./smoke-monitor-wifi');
 const THEME_SRC = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js'), 'utf8');
 const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('\n\t];', PRESET_START) + 4;
@@ -57,6 +58,7 @@ const run = (script, args, extra) => { try { return cp.execFileSync('sh', [path.
 let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const EXEC = async (cmd, args) => {
 	const n = path.basename(cmd);
+	if (n === 'nightfall-history' && args[0] === 'cudy-neighbours6') return JSON.stringify({ ok: true, rows: [['2001:db8::83','02:00:00:00:00:83','REACHABLE','lan'], ['2001:db8::84','02:00:00:00:00:84','STALE','lan']], ipv4: [['192.0.2.83','02:00:00:00:00:83','REACHABLE','lan']] });
 	if (n === 'nightfall-stats') {
 		const raw = run('nightfall-stats', args);
 		try {
@@ -197,7 +199,7 @@ function SVG(tag, attrs, children) {
 }
 window.SVG = SVG;
 const ok = v => Promise.resolve(v);
-window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
+window.L = { resolveDefault: (p, d) => Promise.resolve(p).catch(() => d), require: n => CUDY_MODULES[n] ? ok(CUDY_MODULES[n]) : /overview/.test(n) ? ok({ blockCard: () => ({ el: E('div', { class: 'cbi-section' }, [ E('h3', {}, 'Доступ в интернет'), E('div', {}, 'карточка') ]), start() {} }) }) : ok({ identify: () => null, parseUA: () => null }), bind: (f, o) => f.bind(o) };
 const viewM = { extend: o => o };
 const rpcM = { declare: spec => (...a) => ok(spec.object === 'system' ? { model: 'Тестовый роутер', hostname: 'test' } : spec.object === 'luci' && spec.method === 'getInitList' ? { uhttpd: { enabled: true }, sysfixtime: { enabled: true }, example_script: { enabled: false } } : spec.object === 'service' && spec.method === 'list' ? { uhttpd: { instances: { main: { running: true } } } } : spec.object === 'network.interface' ? { interface: [] } : spec.object === 'luci-rpc' ? {} : spec.expect && Array.isArray(spec.expect.results) ? [] : {}) };
 window.__historyAppCalls = { exec: [], exec_direct: [] };
@@ -289,10 +291,10 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			return r.fulfill({ status: 404, body: '' });
 		});
 		await p.goto('http://t.local/page');
-		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst MODULES = ' + JSON.stringify(MODULES) + ';\n' + BOOT });
+		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst MODULES = ' + JSON.stringify(MODULES) + ';\n' + cudyLoader + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
-		if (process.env.NF_WIFI_ONLY) {
+		if (process.env.NF_WIFI_ONLY || process.env.NF_CUDY_ONLY) {
 			await p.waitForFunction(() => window.__mod._state.last);
 			await checkWifiClients(p, vn, vp, OUT);
 			if (errs.length) bad(vn + ': ' + errs.join('; '));

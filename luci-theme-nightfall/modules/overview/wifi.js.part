@@ -96,8 +96,27 @@ async function readWifiStations() {
 function wifiCard() {
 	const body = E('div', { class: 'nf-wifi-b' }, E('div', { class: 'nf-empty' }, tr('Ищу подключённые устройства…')));
 	const el = xcard('nf-wifi', tr('Wi‑Fi сейчас'), body), heading = el.querySelector('.cbi-title');
-	const controls = new WeakMap();
-	let context, active = false, loading = false;
+	const controls = new WeakMap(), snapshotHost = E('div');
+	el.appendChild(snapshotHost);
+	let context, latest, snapshotView, triedSnapshot = false, active = false, loading = false;
+	// The theme also runs without the optional monitor package.
+	function prepareSnapshot() {
+		if (triedSnapshot) return; triedSnapshot = true;
+		Promise.resolve().then(() => L.require('nightfall-cudy-view')).then(module => {
+			if (!module || typeof module.mount !== 'function') return;
+			const repaint = () => {
+				if (latest && context && !paused()) { render(latest, context); return; }
+				// An open dialog or focused control must not be re-created, but its source badge must still expire.
+				for (const n of body.querySelectorAll('.nf-cudy-row-label')) {
+					const label = snapshotView && snapshotView.badge(n.dataset.mac, n.dataset.name);
+					n.textContent = label ? ' · ' + label : '';
+				}
+			};
+			snapshotView = module.mount(snapshotHost, () => fs.exec(HIST, [ 'cudy-neighbours6' ])
+				.then(result => JSON.parse(result.stdout)), repaint);
+			repaint();
+		}).catch(() => { /* Theme-only, older or unavailable monitor: native rows still work. */ });
+	}
 	// Check again after RPC: a keyboard user may have focused a control in the meantime.
 	const paused = () => EDITING || active || (body.contains(document.activeElement) && document.activeElement.matches(':focus-visible'));
 	const collapsed = new Set();
@@ -155,6 +174,7 @@ function wifiCard() {
 			kv(tr('Режим'), s.he ? 'Wi-Fi 6' : s.vht ? 'Wi-Fi 5' : s.ht ? 'Wi-Fi 4' : '');
 		}
 		if (ips.length && dv.day) { kv(tr('С полуночи ↓'), dayBytes(1)); kv(tr('С полуночи ↑'), dayBytes(2)); }
+		const source = snapshotView && snapshotView.detail(mac);
 		const charts = E('div', { class: 'nf-wcharts' }, tr('Загружаю историю…'));
 		const rename = E('button', { class: 'nf-qa nf-rn', type: 'button', click: () => editName(title, mac, host(s), () => {
 			const name = label(s);
@@ -165,7 +185,7 @@ function wifiCard() {
 		}) }, loadNames()[mac] ? tr('Изменить имя') : tr('Дать имя'));
 		const dialog = E('div', { class: 'nf-dlg nf-w-detail', role: 'dialog', 'aria-modal': 'true', 'aria-label': label(s) }, [
 			E('div', { class: 'nf-dlg-h' }, [ title, closeBtn ]),
-			E('div', { class: 'nf-w-detail-scroll' }, [ stats, charts, rename ])
+			E('div', { class: 'nf-w-detail-scroll' }, [ stats, source || '', charts, rename ])
 		]);
 		let stopHistory;
 		function close() {
@@ -193,8 +213,9 @@ function wifiCard() {
 
 	function render(wifi, ctx) {
 		if (paused()) return;
-		context = ctx;
+		context = ctx; latest = wifi;
 		const list = ctx.rows(wifi.stations);
+		if (snapshotView) snapshotView.sync(list, ctx.dv.leases);
 		if (!list.length) { replaceRows(E('div', { class: 'nf-empty' }, wifi.partial ? wifiPartialLabel() : tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
 		const groups = new Map(), ordered = [];
 		for (const s of list.filter(x => !x.proxy).sort((a,b) => b.signal - a.signal)) {
@@ -207,6 +228,7 @@ function wifiCard() {
 			const lv = signalLevel(s.signal), n = !s.signal ? 0 : s.signal >= -60 ? 4 : s.signal >= -67 ? 3 : s.signal >= -75 ? 2 : 1;
 			const sub = s.proxy ? (shown === s.ip ? '' : s.ip + ' · ') + tr('через ') + (relay ? label(relay) : s.upstream) :
 				[ s.band || s.ssid, '↓ ' + rate(s.tx), '↑ ' + rate(s.rx) ].filter(Boolean).join(' · ');
+			const source = (snapshotView && snapshotView.badge(mac, shown)) || '';
 			const group = !s.proxy && groups.get(mac);
 			const detail = E('button', { type: 'button', class: 'nf-av nf-wifi-detail-trigger',
 				'aria-haspopup': 'dialog', 'aria-label': tr('Подробнее') + ' · ' + shown }, shown.charAt(0));
@@ -223,7 +245,8 @@ function wifiCard() {
 				s.proxy ? E('span', { class: 'nf-sig nf-relay-state' }, state(s)) : E('div', { class: 'nf-sig', 'data-l': lv[0] }, [
 					E('i', {}, [ 1, 2, 3, 4 ].map(k => E('s', { class: k <= n ? 'on' : '', style: 'height:' + (4 + k * 3) + 'px' }))),
 					E('span', {}, s.signal < 0 ? nf0.format(s.signal) + tr(' дБм') : '—') ]),
-				E('small', {}, sub)
+				E('small', {}, s.proxy ? [ sub, E('span', { class: 'nf-cudy-row-label', 'data-mac': mac, 'data-name': shown },
+					source ? ' · ' + source : '') ] : sub)
 			]);
 			detail.addEventListener('click', () => show(s, list, detail, row));
 			const wrap = E('div', { class: 'nf-sta-w' + (s.proxy ? ' nf-relay' : '') }, row);
@@ -250,16 +273,22 @@ function wifiCard() {
 	async function load() {
 		if (loading || paused() || idle(el)) return;
 		loading = true;
+		prepareSnapshot();
 		try {
 			const [ wifi, ctx ] = await Promise.all([ overviewWifiStations().catch(() => null), overviewWifiContext() ]);
 			if (paused()) return;
+			if (!wifi || !wifi.interfaces) { latest = null; if (snapshotView) snapshotView.sync([], ctx.dv.leases); }
 			if (!wifi) {
 				replaceRows(E('div', { class: 'nf-empty' }, tr('Не удалось получить данные Wi‑Fi')));
 			} else if (!wifi.interfaces) {
 				replaceRows(E('div', { class: 'nf-empty' }, [ E('b', {}, tr('Wi‑Fi не найден')), E('span', {}, tr('Беспроводные интерфейсы не настроены или выключены.')) ]));
 			} else render(wifi, ctx);
 		} catch (e) {
-			if (!paused()) replaceRows(E('div', { class: 'nf-empty' }, tr('Не удалось отобразить список клиентов Wi‑Fi')));
+			if (!paused()) {
+				latest = null;
+				if (snapshotView) snapshotView.sync([]);
+				replaceRows(E('div', { class: 'nf-empty' }, tr('Не удалось отобразить список клиентов Wi‑Fi')));
+			}
 		} finally {
 			loading = false;
 		}

@@ -2,6 +2,7 @@
 // No router is contacted; the restart confirmation is deliberately cancelled.
 const assert = require('assert');
 const path = require('path');
+const { checkCudy } = require('./test-cudy-views');
 const mac = n => '02:00:00:00:00:' + n;
 function wifiHistoryFixture(args, now) {
 	if (args[0] === 'wifi' && !args[1])
@@ -96,6 +97,8 @@ async function checkWifiClients(p, vn, vp, out) {
 			Math.max(...geometry.right) - Math.min(...geometry.right) <= 1, JSON.stringify(geometry));
 	};
 	try {
+		await checkCudy(p, p.locator('[data-nfm-wifi]'), ['192.0.2.10',mac('10')], ['192.0.2.41',mac('41')], () => p.evaluate(()=>document.querySelector('.nfm-ti[data-ic="wifi"]').click()));
+		if (process.env.NF_CUDY_ONLY) return;
 		if (vn === 'desktop') {
 			assert(await table.isVisible() && !await list.isVisible());
 			assert.strictEqual(await table.locator('thead th:visible').count(), 6);

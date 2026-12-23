@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { checkCudy } = require('./test-cudy-views');
 const { installHistoryFixture, checkHistory } = require('./test-overview-wifi-history');
 module.exports = async function checkOverviewData(page, boot, mobile) {
 	const traffic = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js'), 'utf8');
@@ -99,6 +100,8 @@ module.exports = async function checkOverviewData(page, boot, mobile) {
 		root.setAttribute('data-nf-hide', root.getAttribute('data-nf-hide') === '' ? ' ' : '');
 	});
 	await toggle.waitFor({ state: 'visible' });
+	await checkCudy(page, card, ['192.0.2.1','02:00:00:00:00:01'], ['192.0.2.2','02:00:00:00:00:02'], poll);
+	if (process.env.NF_CUDY_ONLY) return;
 	await checkHistory(page, card, mobile);
 	if (mobile) return;
 	await day.locator('.nf-tile-v').filter({ hasText: /1[.,]00\s*МБ/ }).waitFor();
