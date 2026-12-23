@@ -20,10 +20,10 @@
 
 ## Штатный список Wi-Fi / Stock wireless list / 原生无线列表
 
-**Русский.** В «Сеть → Беспроводная сеть → Подключённые клиенты» метка WDS добавляется только к подтверждённому MAC радиопира на том же AP/VLAN или родительском AP. Этот список по-прежнему показывает реальные ассоциации основной точки доступа; конечные устройства за мостом в него не добавляются. При отсутствии данных метка скрывается, управление Wi-Fi остаётся штатным. Если нужны собственные сигналы клиентов репитера, откройте его страницу беспроводной сети самостоятельно; удалённый сбор Nightfall не выполняет.
+**Русский.** В «Подключённых клиентах» Обзора (компактный список Nightfall) и «Сеть → Беспроводная сеть» (штатный список LuCI) метка WDS добавляется только к подтверждённому MAC радиопира на том же AP/VLAN или родительском AP. Этот список по-прежнему показывает реальные ассоциации основной точки доступа; конечные устройства за мостом в него не добавляются. При отсутствии данных метка скрывается, управление Wi-Fi остаётся штатным. Если нужны собственные сигналы клиентов репитера, откройте его страницу беспроводной сети самостоятельно; удалённый сбор Nightfall не выполняет.
 
-**English.** The stock Network → Wireless list marks a confirmed peer only when its MAC and AP interface match the local WDS evidence. It does not insert downstream endpoints or modify the stock controls. When evidence is unavailable, the marker disappears. The repeater's own wireless page remains the source of its client signal measurements; Nightfall performs no remote polling.
+**English.** The compact Overview list and stock Network → Wireless list mark a confirmed peer only when its MAC and AP interface match the local WDS evidence. It does not insert downstream endpoints or modify the stock controls. When evidence is unavailable, the marker disappears. The repeater's own wireless page remains the source of its client signal measurements; Nightfall performs no remote polling.
 
-**中文。** 原生「网络 → 无线」列表仅在无线对端 MAC 和 AP 接口与本地 WDS 证据相符时添加 WDS 标记。不添加网桥后的终端，也不修改原有控制。证据不可用时隐藏标记。中继器自身客户端的信号仍需在中继器的无线页面查看，Nightfall 不进行远程轮询。
+**中文。** 概览紧凑列表和原生「网络 → 无线」列表仅在无线对端 MAC 和 AP 接口与本地 WDS 证据相符时添加 WDS 标记。不添加网桥后的终端，也不修改原有控制。证据不可用时隐藏标记。中继器自身客户端的信号仍需在中继器的无线页面查看，Nightfall 不进行远程轮询。
 
 Вошло в **v1.31.1** / Included in **v1.31.1** / 已包含于 **v1.31.1**。

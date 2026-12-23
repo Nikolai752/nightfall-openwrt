@@ -8,7 +8,8 @@ return baseclass.extend({
 
 		const view = document.getElementById('view');
 		if (!view) return;
-		if (path === 'admin/network/wireless') { initWirelessWds(view); return; }
+		initWirelessWds(view);
+		if (path === 'admin/network/wireless') return;
 
 		let strip = null, extras = [], ready = false, timer = null;
 		const relayout = gridLayout(view);

@@ -139,9 +139,9 @@ function compactAssocClients(tb) {
 	return true;
 }
 
-/* Network → Wireless remains LuCI's own association list. Decorate only the
- * actual radio peer on its observed AP/VLAN or parent AP; never add FDB
- * endpoints, replace station content or change native disconnect actions. */
+/* The Overview compaction preserves association identity in data-nf-station;
+ * Network → Wireless retains the original LuCI cells. Both use the same
+ * confirmed peer+AP match, without adding FDB endpoints or changing actions. */
 function initWirelessWds(view) {
 	let ports = [], pending = false;
 	const table = () => view.querySelector('#wifi_assoclist_table');
@@ -151,12 +151,24 @@ function initWirelessWds(view) {
 		for (const r of tb.querySelectorAll('.tr:not(.table-titles):not(.placeholder), tr:not(.table-titles):not(.placeholder)')) {
 			const c = r.children;
 			if (c.length < 5) continue;
-			const ap = c[0].querySelector('.ifacebadge[data-ifname]'), mac = nameKey(c[1].textContent.trim());
 			const old = c[0].querySelector('.nf-wds-badge');
-			const peer = ap && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac) &&
-				ports.some(p => nameKey(p[2]) === mac && (p[0] === ap.dataset.ifname || p[1] === ap.dataset.ifname));
+			let iface, mac, target;
+			if (r.classList.contains('nf-ac-row')) {
+				// Do not parse the displayed hostname, SSID or hidden details.
+				let key;
+				try { key = JSON.parse(r.dataset.nfStation || 'null'); } catch (e) {}
+				if (Array.isArray(key) && key.length === 2 && typeof key[0] === 'string' && typeof key[1] === 'string' &&
+				    c[0].querySelector('.nf-ac-ssid')) {
+					iface = key[0]; mac = nameKey(key[1]); target = c[0];
+				}
+			} else {
+				const ap = c[0].querySelector('.ifacebadge[data-ifname]');
+				if (ap) { iface = ap.dataset.ifname; mac = nameKey(c[1].textContent.trim()); target = ap.querySelector(':scope > span') || ap; }
+			}
+			const peer = target && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac || '') &&
+				ports.some(p => nameKey(p[2]) === mac && (p[0] === iface || p[1] === iface));
 			if (!peer) { old?.remove(); continue; }
-			if (!old) (ap.querySelector(':scope > span') || ap).appendChild(
+			if (!old) target.appendChild(
 				E('span', { class: 'nf-wds-badge', title: tr('Подтверждённый WDS-мост') }, ['WDS']));
 		}
 	};
@@ -170,15 +182,19 @@ function initWirelessWds(view) {
 			paint();
 		}).finally(() => { pending = false; });
 	};
-	const observer = new MutationObserver(() => {
+	let started = false, previousTable = null;
+	const observer = new MutationObserver(muts => {
 		// Native polling can replace every row. Repaint from that same short
-		// snapshot; do not make a new router request for each DOM mutation.
+		// snapshot only when the association table itself actually changes.
 		if (!view.isConnected) { observer.disconnect(); return; }
-		paint();
-		if (!started && table()) { started = true; refresh(); }
+		const tb = table(), replaced = tb !== previousTable;
+		previousTable = tb;
+		if (tb && (replaced || muts.some(m => tb.contains(m.target)))) paint();
+		if (!started && tb) { started = true; refresh(); }
 	});
-	let started = !!table();
-	observer.observe(view, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['data-ifname']});
+	previousTable = table();
+	started = !!previousTable;
+	observer.observe(view, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['data-ifname','data-nf-station']});
 	refresh();
 	const timer = window.setInterval(() => {
 		if (!view.isConnected) { window.clearInterval(timer); observer.disconnect(); return; }

@@ -69,3 +69,5 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle:focus-visible { 
   border:1px solid color-mix(in srgb,var(--nf-accent) 40%,var(--nf-stroke));
   border-radius:5px; font-size:.8em; line-height:1.45; font-weight:600; white-space:nowrap;
 }
+/* Keep the compact table's SSID and WDS markers in the same column. */
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-row .nf-wds-badge { vertical-align:middle; }

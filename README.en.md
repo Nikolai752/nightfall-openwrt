@@ -364,4 +364,4 @@ The theme, monitor and DNS Observer use the [Apache License 2.0](LICENSE). See [
 
 [Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md)
 
-[Native OpenWrt WDS: downstream devices, wireless peer marker and separate network equipment](docs/native-wds.md). Supported since v1.31.1; no passwords, Python or repeater installation required.
+[Native OpenWrt WDS: downstream devices, association-list peer marker and separate network equipment](docs/native-wds.md). Supported since v1.31.1; no passwords, Python or repeater installation required.

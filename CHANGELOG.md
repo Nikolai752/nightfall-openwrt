@@ -2,7 +2,7 @@
 
 - **Wi-Fi сейчас.** Устройства за четырёхадресным WDS-мостом объединяются под подтверждённым радиопиром по таблице моста и ARP/NDP. IPv4 и IPv6 одного MAC показываются вместе; запись DHCP не обязательна. Путь при неизвестном пире показывается по имени WDS-интерфейса, неоднозначные адреса не приписываются клиентам.
 - **Монитор ресурсов → Wi-Fi-клиенты.** Подтверждённые устройства за WDS появляются сразу при открытии вкладки, запросы при переключении объединяются. Сигнал и скорость связи удалённого клиента не подменяются значениями радиолинка репитера. Старое распознавание ретрансляторов с подменой MAC сохранено.
-- **Доступ в интернет и беспроводная сеть.** В Обзоре сетевое оборудование выделено отдельно, в штатном списке «Сеть → Беспроводная сеть» подтверждённый радиопир получает метку WDS. Адреса управления остаются отдельными записями: правила, кнопки, действия, подсчёт трафика и история не изменены.
+- **Доступ в интернет и беспроводная сеть.** В Обзоре сетевое оборудование выделено отдельно, в «Подключённых клиентах» Обзора и штатной беспроводной таблице подтверждённый радиопир получает метку WDS. Адреса управления остаются отдельными записями: правила, кнопки, действия, подсчёт трафика и история не изменены.
 - **Совместимость и нагрузка.** Топология читается локально, без удалённого агента, паролей, Python и изменений настроек моста. При отсутствии сведений WDS сохраняется обычное отображение. Добавлены проверки смешанных сетей, IPv6, перехода между точками доступа, ошибочных ответов и интерфейса в настольном и мобильном видах.
 
 ### English
@@ -11,7 +11,7 @@
 
 - **Wi-Fi now.** Verified endpoints behind transparent four-address WDS are grouped by their bridge port and radio peer using the local forwarding table and LAN ARP/NDP. IPv4 and IPv6 aliases of a MAC appear together without requiring a DHCP lease. An unidentified peer is labelled by its WDS interface; ambiguous addresses are not attributed.
 - **Resource Monitor → Wi-Fi clients.** WDS devices load on tab entry and concurrent reads are shared. Remote client signal and link rate are not replaced with the repeater's radio measurements. Legacy proxy-MAC relay discovery remains available.
-- **Internet access and wireless settings.** Overview separates confirmed network equipment; the stock Network → Wireless client list marks confirmed radio peers with WDS. Management interfaces retain independent identities, controls and rules. Traffic accounting and stored history are unchanged.
+- **Internet access and wireless settings.** Overview separates confirmed network equipment; both the compact Overview and stock Network → Wireless association lists mark confirmed radio peers with WDS. Management interfaces retain independent identities, controls and rules. Traffic accounting and stored history are unchanged.
 - **Compatibility and overhead.** Local, read-only discovery needs no remote agent, password, Python or bridge configuration changes. Ordinary display remains available if WDS evidence is missing. Regression tests cover mixed networks, IPv6, roaming, missing data and desktop/phone interfaces.
 
 ### 中文
@@ -20,7 +20,7 @@
 
 - **实时 Wi-Fi：** 通过本地转发表和 LAN 的 ARP/NDP 记录，将透明四地址 WDS 网桥后的已确认设备归入对应端口及无线对端。同一 MAC 的 IPv4、IPv6 地址合并显示，无需 DHCP 租约。无法确认对端时显示 WDS 接口名；不归属有歧义的地址。
 - **资源监控 → Wi-Fi 客户端：** 打开标签页时立即读取 WDS 设备，并合并并发请求。不以中继器的无线链路数据冒充终端信号或速率。保留原有的共享 MAC 中继设备识别方式。
-- **互联网访问与无线设置：** 概览单独显示已确认的网络设备，原生「网络 → 无线」客户端列表为已确认的无线对端添加 WDS 标记。管理接口保持独立标识、按钮及访问规则，不改变流量统计和历史记录。
+- **互联网访问与无线设置：** 概览单独显示已确认的网络设备，概览的紧凑客户端列表及原生「网络 → 无线」列表为已确认的无线对端添加 WDS 标记。管理接口保持独立标识、按钮及访问规则，不改变流量统计和历史记录。
 - **兼容性与开销：** 本地只读识别，无需远程代理、密码、Python 或修改网桥配置。缺少 WDS 证据时保持普通显示。新增混合网络、IPv6、漫游、数据缺失及桌面和手机界面的回归测试。
 
 ## v1.31.0 · Мониторинг, трафик и надёжность управления
