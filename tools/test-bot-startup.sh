@@ -25,6 +25,39 @@ printf 'offset=-1\noffset=-1\noffset=-1\noffset=-1\noffset=43\n' > "$T/expected"
 diff -u "$T/expected" "$T/offsets"
 echo "ok: polling waits for queue synchronization"
 
+# OpenWrt builds without FEATURE_TR_CLASSES remove the literal characters
+# in [:space:]. Reproduce the broken Cudy response, then verify both offsets.
+REAL_TR=$(command -v tr); export REAL_TR
+cat > "$T/tr" <<'SH'
+#!/bin/sh
+if [ "$1" = -d ] && [ "$2" = '[:space:]' ]; then
+  exec "$REAL_TR" -d '[]:space'
+fi
+exec "$REAL_TR" "$@"
+SH
+chmod +x "$T/tr"
+[ "$(printf '%s' '{"ok":true,"result":[]}' | "$T/tr" -d '[:space:]')" = '{"ok"tru,"rult"}' ]
+cat > "$NF_NOTIFY" <<'SH'
+#!/bin/sh
+[ "$2" = getUpdates ] || exit 0
+printf '%s\n' "$4" >> "$T/offsets"
+case "$4" in
+  offset=-1) printf '%s\n' "$QUEUE" ;;
+  *) echo '{"ok":true,"result":[]}' ;;
+esac
+SH
+for offset in 0 43; do
+  case "$offset" in
+    0) QUEUE='{"ok":true,"result":[]}' ;;
+    43) QUEUE=$(printf '{ "ok":true,\r\n\t"result":[{"update_id":42,\n"message":{"text":"/menu"}}]}') ;;
+  esac
+  : > "$T/offsets"
+  QUEUE="$QUEUE" PATH="$T:$PATH" timeout 10 sh "$L/nightfall-bot"
+  printf 'offset=-1\noffset=%s\n' "$offset" > "$T/expected"
+  diff -u "$T/expected" "$T/offsets"
+done
+echo "ok: minimal BusyBox tr, empty and multiline startup queues"
+
 # Run several polls in one process. Only replace the single-poll test exit.
 export NF_PROC="$T" NF_NOSLEEP=1 NF_TG_STORE_LOCK="$T/lock"
 export NF_TG_STORE_LIB="$L/nightfall-tg-store-lib" NF_TG_STORE_BIN="$L/nightfall-tg-data-dir"
