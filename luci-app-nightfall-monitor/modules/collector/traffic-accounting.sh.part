@@ -320,7 +320,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			}
 			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
-			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
+			while ((getline l < obsf) > 0) {
+				if (split(l, a, "|") < 5 || a[3] !~ /^[0-9]+$/ || a[3] <= ts || a[5] == "") continue
+				mapadd(a[1], a[2], a[5], "observer", a[4])
+			}
 			close(obsf)
 			while ((getline l < steerf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts) mapadd(a[1], a[2], "", "steer") }
 			close(steerf)
@@ -482,7 +485,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		return "Unknown"
 	}
 	# One public IP can serve several unrelated apps (CDN/anycast). Never let the last DNS answer win.
-	function mapadd(ip, name, client, source, key) {
+	function mapadd(ip, name, client, source, host, key) {
 		ip = normip(ip)
 		if (ip == "" || name == "") return
 		# Steer has no client identity: conflicting domains cannot select a service.
@@ -495,6 +498,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# clients retain their individual IP key. dnsmasq remains a global fallback.
 		if (client != "") {
 			key = devicekey(client) SUBSEP ip
+			# Only a live media answer linked to a freshly resolved endpoint can
+			# refine a named dnsmasq flow. Never promote a global CDN address.
+			if (map_fresh && source == "observer" && name == "YouTube" && key ~ /^mac:/ &&
+			    tolower(host) ~ /(^|[.])googlevideo[.]com[.]?$/) video_answer[key] = 1
 			if (name !~ /^Прочее( ·|$)/) {
 				if (!(key in cam_known)) cam_known[key] = name
 				else if (cam_known[key] != name) cam_conflict[key] = 1
@@ -517,6 +524,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
 	function appof(ip, client, proto, port, key, i, raw, prefix, candidate, token) {
+		video_match = 0
 		chosen = ""
 		disagree = 0
 		late_ok = 0
@@ -557,6 +565,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (key in cam) {
 			chosen = "observer"
 			client_known = ((key in cam_known) && !(key in cam_conflict))
+			video_match = (client_known && (key in video_answer) && !(key in cam_fallback) &&
+			               (prefix == "" || prefix == "Google" || prefix == "YouTube"))
 			return cam[key]
 		}
 		if (ip in am) {
@@ -633,6 +643,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
 		if (fresh || !(flow in flowapp) ||
+		    (video_match && current == "YouTube" && origin[flow] == "dnsmasq" && flowapp[flow] == "Google" &&
+		     sdp[flow] == "443" && sp3[flow] ~ /^(tcp|udp)$/) ||
 		    ((current in managed) && flowapp[flow] ~ /^Прочее · [a-z0-9.-]+$/ && !disagree) ||
 		    (chosen=="ip" && current=="Ассистент" && flowapp[flow] ~ /^Прочее( ·|$)/) ||
 		    (origin[flow]=="relay" && chosen!="" && chosen!="relay") ||

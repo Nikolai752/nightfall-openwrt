@@ -3,7 +3,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 COLLECTOR="$ROOT/luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
-grep -Fq 'mapadd(a[1], a[2], a[5])' "$COLLECTOR" || { echo "FAIL: collector drops Observer client IP" >&2; exit 1; }
+grep -Fq 'mapadd(a[1], a[2], a[5], "observer", a[4])' "$COLLECTOR" || { echo "FAIL: collector drops Observer client IP or hostname" >&2; exit 1; }
 grep -Fq 'devicekey(client) SUBSEP ip' "$COLLECTOR" || { echo "FAIL: collector does not use resolved endpoint identity for Observer mappings" >&2; exit 1; }
 grep -Fq 'appforflow(key, tolower(dst), src, fresh)' "$COLLECTOR" || { echo "FAIL: collector does not preserve destination classification per conntrack flow" >&2; exit 1; }
 TMP=$(mktemp -d)
@@ -41,6 +41,32 @@ BEGIN {
   devmac[normip("192.168.7.191")] = "02:31:70:22:00:1E"
   devmac[normip("fd42:7a:1:1:276c:4695:2520:e8b4")] = "02:31:70:22:00:1E"
   devmac[normip("192.168.7.180")] = "02:31:70:22:00:1A"
+
+  # A later media answer may refine only a global Google label on this endpoint.
+  pc="192.168.7.191"; alias6="fd42:7a:1:1:276c:4695:2520:e8b4"; neighbor="192.168.7.180"
+  total=split("tcp udp neighbor unknown stale nonmedia suffix lookalike conflict fallback port other trusted global steer prefix",cases," ")
+  for (i=1; i<=total; i++) {
+    f="video-" cases[i]; mode=cases[i]; dst="198.51.100." i
+    map_fresh=(mode!="stale")
+    sp3[f]=(mode=="tcp"?"tcp":"udp"); sdp[f]=(mode=="port"?"5228":"443")
+    src=(mode=="unknown"?"192.168.7.111":pc)
+    original=(mode=="other"?"Netflix":"Google")
+    mapadd(dst,original,(mode=="trusted"?src:""))
+    mapfinish()
+    check_flow(f,dst,src,original,1)
+    if (mode=="trusted") {delete cam_known[devicekey(src),dst];delete cam[devicekey(src),dst]}
+    host=(mode=="nonmedia"?"youtube.com":mode=="suffix"?"googlevideo.com.evil":mode=="lookalike"?"notgooglevideo.com":"R1.GoogleVideo.COM.")
+    owner=(mode=="neighbor"?neighbor:mode=="unknown"?src:alias6)
+    if (mode=="global" || mode=="steer") mapadd(dst,"YouTube","",mode,host)
+    else mapadd(dst,"YouTube",owner,"observer",host)
+    if (mode=="conflict") mapadd(dst,"Google",pc,"observer","google.com")
+    if (mode=="fallback") mapadd(dst,"Прочее · example.org",pc,"observer","example.org")
+    if (mode=="prefix") exact[dst,"udp","443"]="OtherApp"
+    mapfinish()
+    promote=(mode=="tcp" || mode=="udp")
+    check_flow(f,dst,src,(promote?"YouTube":original),0)
+    if (origin[f] != ((promote || mode=="trusted")?"observer":"dnsmasq")) failed++
+  }
 
   # DNS answer was observed while Redmi Pad used IPv6; conntrack later reports its IPv4.
   mapadd("74.125.100.241", "YouTube", "fd42:7a:1:1:276c:4695:2520:e8b4")

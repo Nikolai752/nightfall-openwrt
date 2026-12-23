@@ -339,6 +339,45 @@ late_sample 2 98 104
 grep -Fxq '192.168.1.122|RustDesk|Direct|98|2' "$DIR/apps.day" || fail "Observer correction with idle counters"
 ok "Late DNS transfers only once, preserving route, byte totals and original snapshot"
 
+# A long-lived QUIC flow starts under a global Google answer. A different
+# client shares the CDN. Only future deltas for the verified owner can move.
+(
+  DIR="$TMP/late-video"; mkdir "$DIR" || exit 1
+  DEVICE_MAP="$DIR/device.ipmac.map"; DEVICE_MAP_BIN="$TMP/bin/video-map"
+  cat > "$DEVICE_MAP_BIN" <<'MAP'
+#!/bin/sh
+echo '192.168.1.214|02:00:00:00:00:01'
+echo '2001:0db8:0001:1008:0000:0000:0000:0002|02:00:00:00:00:01'
+echo '192.168.1.110|02:00:00:00:00:02'
+MAP
+  chmod +x "$DEVICE_MAP_BIN"
+  now=$NOW; dtm=15
+  video_sample() {
+    now=$((now+15))
+    cat > "$CT" <<ROWS
+ipv4 2 udp 17 30 src=192.168.1.214 dst=203.0.113.77 sport=56866 dport=443 bytes=$2 bytes=$1 mark=4194304 id=41
+ipv4 2 tcp 6 300 ESTABLISHED src=192.168.1.110 dst=203.0.113.77 sport=44001 dport=443 bytes=$2 bytes=$1 mark=0 id=42
+ROWS
+    do_devices || fail "video sample $1"
+  }
+  echo "203.0.113.77|Google|$((now-19789))|google.com" > "$DIR/dns.map"
+  video_sample 100 10
+  echo "203.0.113.77|YouTube|$((now+15))|r1.googlevideo.com|2001:db8:1:1008::2" > "$DIR/dns-observer.apps.map"
+  video_sample 200 20
+  grep -Fxq '192.168.1.214|Google|VPN|100|10' "$DIR/apps.day" || fail "expired media answer"
+  echo "203.0.113.77|YouTube|$((now+20))|r1.googlevideo.com|2001:db8:1:1008::2" > "$DIR/dns-observer.apps.map"
+  echo "203.0.113.77|YouTube|$((now+20))|r1.googlevideo.com" > "$DIR/steer-dns.apps.map"
+  video_sample 43047917 30
+  grep -Fxq '192.168.1.214|YouTube|VPN|43047717|10|0|43047727' "$DIR/apps.day" || fail "late video delta: $(cat "$DIR/apps.day")"
+  video_sample 43048017 40
+  grep -Fxq '192.168.1.214|Google|VPN|100|10' "$DIR/apps.day" || fail "historical Google bytes changed"
+  grep -Fxq '192.168.1.214|YouTube|VPN|43047817|20|0|43047727' "$DIR/apps.day" || fail "media label lost after TTL"
+  grep -Fxq '192.168.1.110|Google|Direct|43047917|30|0|43047727' "$DIR/apps.day" || fail "shared CDN leaked to neighbor"
+  grep -Fxq '192.168.1.214|203.0.113.77|VPN|43047917|30' "$DIR/apps.ip.day" || fail "video IP totals"
+  grep -Fxq '192.168.1.214 43047917 30' "$DIR/dev.day" || fail "video device totals"
+) || fail "late Google video accounting"
+ok "Observer media confirmation, IPv6 alias, shared CDN, expiry and unchanged past bytes"
+
 # Repeated compaction must conserve both directions and Steer subsets per client, route and class.
 compact="$TMP/compact"
 mkdir -p "$compact"
