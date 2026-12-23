@@ -2,6 +2,7 @@
 // строку-вывод, меню «Вид», режим раскладки (значки перетаскивания видны только в нём) и свёрнутые карточки.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path'); const os = require('os'); const cp = require('child_process');
 const checkOverviewAccess = require('./test-overview-access');
+const checkWirelessWds = require('./test-wireless-wds');
 const checkOverviewData = require('./test-overview-interactions');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
@@ -109,6 +110,7 @@ window.__mod = mod; mod.__init__();
 			if (u.pathname === '/c.css') return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(CSS) });
 			return r.fulfill({ status: 404, body: '' });
 		});
+		await checkWirelessWds(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile');
 		if (process.env.NF_ACCESS_ONLY) { await checkOverviewAccess(p, 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT, vn === 'mobile'); await p.close(); continue; }
 		await p.goto('http://t.local/page');
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\n' + BOOT });

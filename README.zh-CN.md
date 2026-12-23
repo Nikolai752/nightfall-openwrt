@@ -349,4 +349,4 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 
 [参与贡献](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)
 
-[OpenWrt WDS 网桥后的设备](docs/native-wds.md)
+[原生 OpenWrt WDS：网桥后设备、无线对端标记及网络设备分组](docs/native-wds.md)。自 v1.31.1 起支持，无需密码、Python 或在中继器安装组件。

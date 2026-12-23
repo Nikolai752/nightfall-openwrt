@@ -386,4 +386,4 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 [Как внести изменения](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)
 
-[Устройства за прозрачным WDS-мостом OpenWrt](docs/native-wds.md)
+[Прозрачный WDS OpenWrt: устройства за мостом, метка в беспроводной сети и отдельный раздел оборудования](docs/native-wds.md). Поддержка с v1.31.1; не требует паролей, Python или установки на репитер.

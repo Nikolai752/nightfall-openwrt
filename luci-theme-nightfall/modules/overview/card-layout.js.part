@@ -139,6 +139,53 @@ function compactAssocClients(tb) {
 	return true;
 }
 
+/* Network → Wireless remains LuCI's own association list. Decorate only the
+ * actual radio peer on its observed AP/VLAN or parent AP; never add FDB
+ * endpoints, replace station content or change native disconnect actions. */
+function initWirelessWds(view) {
+	let ports = [], pending = false;
+	const table = () => view.querySelector('#wifi_assoclist_table');
+	const paint = () => {
+		const tb = table();
+		if (!tb) return;
+		for (const r of tb.querySelectorAll('.tr:not(.table-titles):not(.placeholder), tr:not(.table-titles):not(.placeholder)')) {
+			const c = r.children;
+			if (c.length < 5) continue;
+			const ap = c[0].querySelector('.ifacebadge[data-ifname]'), mac = nameKey(c[1].textContent.trim());
+			const old = c[0].querySelector('.nf-wds-badge');
+			const peer = ap && /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac) &&
+				ports.some(p => nameKey(p[2]) === mac && (p[0] === ap.dataset.ifname || p[1] === ap.dataset.ifname));
+			if (!peer) { old?.remove(); continue; }
+			if (!old) (ap.querySelector(':scope > span') || ap).appendChild(
+				E('span', { class: 'nf-wds-badge', title: tr('Подтверждённый WDS-мост') }, ['WDS']));
+		}
+	};
+	const refresh = () => {
+		if (pending || document.hidden || !table()) return;
+		pending = true;
+		overviewNativeWds().then(data => {
+			ports = (data?.ports || []).filter(p => Array.isArray(p) && p.length === 4 &&
+				typeof p[0] === 'string' && typeof p[1] === 'string' && p[0].startsWith(p[1] + '.sta') &&
+				/^\d+$/.test(p[0].slice(p[1].length + 4)));
+			paint();
+		}).finally(() => { pending = false; });
+	};
+	const observer = new MutationObserver(() => {
+		// Native polling can replace every row. Repaint from that same short
+		// snapshot; do not make a new router request for each DOM mutation.
+		if (!view.isConnected) { observer.disconnect(); return; }
+		paint();
+		if (!started && table()) { started = true; refresh(); }
+	});
+	let started = !!table();
+	observer.observe(view, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:['data-ifname']});
+	refresh();
+	const timer = window.setInterval(() => {
+		if (!view.isConnected) { window.clearInterval(timer); observer.disconnect(); return; }
+		refresh();
+	}, 10000);
+}
+
 /* «Подключённые клиенты»: имя узла в первой строке, ниже IP и MAC (отдельный столбец MAC скрывается) */
 function decorateHosts(view) {
 	view.querySelectorAll('#wifi_assoclist_table').forEach(tb => {

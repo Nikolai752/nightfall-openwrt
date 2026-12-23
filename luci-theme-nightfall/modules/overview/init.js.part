@@ -4,10 +4,11 @@ return baseclass.extend({
 	blockCard: blockCard,   /* карточка «Доступ в интернет» целиком, её же показывает вкладка «Устройства» монитора */
 	__init__() {
 		const path = (L.env.dispatchpath || []).join('/');
-		if (path !== 'admin/status/overview') return;
+		if (path !== 'admin/status/overview' && path !== 'admin/network/wireless') return;
 
 		const view = document.getElementById('view');
 		if (!view) return;
+		if (path === 'admin/network/wireless') { initWirelessWds(view); return; }
 
 		let strip = null, extras = [], ready = false, timer = null;
 		const relayout = gridLayout(view);

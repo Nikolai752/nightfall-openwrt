@@ -18,11 +18,12 @@
 
 `ports`: [WDS-интерфейс, родительский AP, MAC радиопира либо пусто, частота в МГц либо 0]; `members`: [WDS-интерфейс, MAC, IP, состояние соседа]. Если ни один подходящий порт не найден, дополнительных запросов к сетевым службам не требуется. Нужен мост непосредственно на интерфейсе LAN; нет попыток угадать VLAN или маршрутизируемые/NAT-адреса.
 
-**Optional remote measurements (design only).** For occasional verification, the repeater's normal authenticated LuCI Wireless page already shows its own associated stations. No remote polling is enabled or required. If a separate telemetry feature is implemented, use an explicitly provisioned read-only account on the repeater with a purpose-limited RPC method returning only station fields, authenticated transport with the repeater identity verified, and bounded, short-lived samples (one per AP, not per client). Join only a fresh sample from the configured repeater to the same locally verified endpoint MAC. Never use a router administrator password, a generic shell/exec RPC, or plaintext HTTP. When identity, freshness or source is uncertain, leave the signal blank. This PR does not provide that optional service.
+## Штатный список Wi-Fi / Stock wireless list / 原生无线列表
 
-## В разработке / Unreleased / 未发布
+**Русский.** В «Сеть → Беспроводная сеть → Подключённые клиенты» метка WDS добавляется только к подтверждённому MAC радиопира на том же AP/VLAN или родительском AP. Этот список по-прежнему показывает реальные ассоциации основной точки доступа; конечные устройства за мостом в него не добавляются. При отсутствии данных метка скрывается, управление Wi-Fi остаётся штатным. Если нужны собственные сигналы клиентов репитера, откройте его страницу беспроводной сети самостоятельно; удалённый сбор Nightfall не выполняет.
 
-- RU: «Wi‑Fi сейчас» и «Wi‑Fi-клиенты» показывают адреса за прозрачным WDS-мостом OpenWrt без DHCP-аренды, если их подтверждают порт моста и ARP/NDP. В «Доступе в интернет» известное сетевое оборудование выделено отдельно. Данные разных радиоклиентов не объединяются по имени; сигнал репитера не подставляется клиенту.
-- EN: Both Wi-Fi views now group confirmed IPv4/IPv6 endpoints behind native OpenWrt WDS, even without a DHCP lease. The monitor loads WDS on tab entry. No inferred client RSSI or traffic-accounting changes.
-- 中文：概览及资源监控可显示原生 WDS 网桥后经确认的 IPv4/IPv6 设备，无需 DHCP 租约；打开资源监控标签页时即读取 WDS 列表，不推测终端信号，不改变流量统计。
+**English.** The stock Network → Wireless list marks a confirmed peer only when its MAC and AP interface match the local WDS evidence. It does not insert downstream endpoints or modify the stock controls. When evidence is unavailable, the marker disappears. The repeater's own wireless page remains the source of its client signal measurements; Nightfall performs no remote polling.
 
+**中文。** 原生「网络 → 无线」列表仅在无线对端 MAC 和 AP 接口与本地 WDS 证据相符时添加 WDS 标记。不添加网桥后的终端，也不修改原有控制。证据不可用时隐藏标记。中继器自身客户端的信号仍需在中继器的无线页面查看，Nightfall 不进行远程轮询。
+
+Вошло в **v1.31.1** / Included in **v1.31.1** / 已包含于 **v1.31.1**。
