@@ -19,7 +19,13 @@ function install({ source, route, requested }) {
 		else if (value instanceof Node) el.append(value); else if (value != null) el.innerHTML = String(value);
 		return el;
 	};
-	const mod = new Function('baseclass','fs','rpc','NfQr',source)({ extend: v => v }, {}, { declare: () => () => Promise.resolve({}) }, {});
+	// This layout-only fixture has no WDS topology. Supply the newly used
+	// read-only boundary explicitly instead of an empty fs mock.
+	const fs = { exec: (file,args) => {
+		if (file !== '/usr/libexec/nightfall-history' || args.join() !== 'wifi-wds') throw Error('Unexpected layout-test command');
+		return Promise.resolve({code:0, stdout:JSON.stringify({ok:true,ports:[],members:[]}), stderr:''});
+	} };
+	const mod = new Function('baseclass','fs','rpc','NfQr',source)({ extend: v => v }, fs, { declare: () => () => Promise.resolve({}) }, {});
 	mod.__init__();
 	const mount = document.getElementById('stations');
 	window.clicks = 0;
@@ -70,7 +76,7 @@ module.exports = async function checkStations(browser) {
 			if (route==='admin-network-wireless') {
 				assert.equal(await table.locator('.nf-ac-row,.nf-ac-toggle,.nf-ac-head,.nf-host').count(),0,'no overview decorator on wireless settings');
 				assert(await table.locator('.cbi-button').first().isVisible(),'stock disconnect remains visible');
-				assert.equal(await table.locator('.ifacebadge[data-ifname]').count(),4); continue;
+				assert.equal(await table.locator('.ifacebadge[data-ifname]').count(),4); assert.equal(await table.locator('.nf-wds-badge').count(),0); assert.deepEqual(errors,[]); continue;
 			}
 			await first.waitFor(); assert.equal(await table.locator('.nf-ac-row').count(),4);
 			assert.equal(await first.evaluate(el=>getComputedStyle(el).display),'grid', `${width}px data-page=${JSON.stringify(requested)}: decorated row must use CSS even via the LuCI firstchild route`);
@@ -80,6 +86,7 @@ module.exports = async function checkStations(browser) {
 			assert.match(await first.innerText(),/72,2\s+Мбит/); assert.match(await first.innerText(),/-48\s+дБм/);
 			assert.equal((await table.locator('.nf-ac-row').last().locator('.nf-ac-reading').innerText()).trim(),'—','no zero made into excellent RSSI');
 			assert.equal(await table.locator('.nf-ac-facts').count(),0,'no hidden details constructed for closed clients');
+			assert.equal(await table.locator('.nf-wds-badge').count(),0,'empty topology preserves existing rows');
 			const rowHeight=await first.evaluate(e=>e.getBoundingClientRect().height);
 			for (const [style,dark,tone] of [['fluent',false,''],['fluent',true,''],['mac',false,''],['mac',true,''],['glass',false,'light'],['glass',true,'dark']]) {
 				await p.evaluate(([style,dark,tone])=>{const h=document.documentElement; h.setAttribute('data-darkmode',dark); h.setAttribute('data-nf-style',style); h.setAttribute('data-nf-glass',style==='glass'?'on':'off'); h.setAttribute('data-nf-gtone',tone); },[style,dark,tone]);
