@@ -149,6 +149,22 @@ async function main() {
 		const stockHead=['№','Имя хоста','Имя хоста','','IP- или MAC-адрес','Скорость в реальном времени','Сигнал','Продолжительность','Действие'];
 		const typedTsv=[stockHead,['1','LabelWi-Fi 5 GHz','Other 192.0.2.41 Other 192.0.2.41','','192.0.2.41 02:CA:00:00:00:01 192.0.2.41 02:CA:00:00:00:01','0 kbps 0 kbps','-51 dBm','00:02:01','Edit']];
 		assert.deepEqual(await parse('',tsv(typedTsv)),[{...observed[0],name:''}]);
+		const englishHead=['#','Host Name','Host Name','','IP or MAC Address','Rate','Signal','Time','Operation'];
+		const en=typedTsv[1].slice(); en[1]='Unknown category label';en[2]='Known client 192.0.2.41 Known client 192.0.2.41';
+		assert.deepEqual(await parse('',tsv([englishHead,en])),[{...observed[0],name:'Known client',band:'',rssi:null}]);
+		await assert.rejects(parse('',tsv([englishHead,en.map((v,i)=>i===4?'malformed':v)])));
+		const englishFixture=fs.readFileSync(path.join(__dirname,'fixtures/cudy-re3000-stock-2533-english-worker.html'),'utf8');
+		const englishTable=await p.evaluate(html=>{const t=document.createElement('template');t.innerHTML=html;return t.content.querySelector('table').outerHTML;},englishFixture);
+		const englishRows=await parse(englishTable,'');
+		assert.deepEqual(englishRows.map(r=>r.ip),Array.from({length:7},(_,i)=>'192.0.2.'+(61+i)));
+		assert.equal(englishRows.filter(r=>r.name==='Guest').length,4);
+		assert.equal(englishRows[0].name,'Example A');
+		assert(englishRows.every(r=>r.band===''&&r.rssi===null));
+		assert.deepEqual(englishRows.map(r=>r.seconds),[181,182,183,184,185,186,187]);
+		assert.deepEqual(await parse(englishTable.replace(/<thead>[^]*?<\/thead>/,''),''),englishRows);
+		await assert.rejects(parse(englishFixture,''));
+
+
 		const noIp=typedTsv[1].slice(); noIp[4]='02:CA:00:00:00:01 02:CA:00:00:00:01';
 		noIp[6]='-51 dBm';
 		assert.deepEqual(await parse('',tsv([stockHead,noIp])),[{...observed[0],ip:'',name:''}]);

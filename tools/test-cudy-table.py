@@ -218,6 +218,41 @@ class Tests(unittest.TestCase):
         varied = varied.replace("-51 дБм", "-52 дБм", 1).replace("00:02:01", "00:02:02", 1)
         self.assertEqual(table.parse_table(varied), [dict(expected[0], name="", rssi=None, seconds=None)] + expected[1:])
 
+    def test_stock_english_rate_operation_and_display_label(self):
+        import re
+        payload = (ROOT / "tools/fixtures/cudy-re3000-stock-2533-mobile-pairs.html").read_text(encoding="utf-8")
+        english = (payload.replace("Имя хоста", "Host Name").replace("IP- или MAC-адрес", "IP / MAC")
+                   .replace("Скорость в реальном времени", "Real-Time Rate").replace("Сигнал", "Signal")
+                   .replace("Продолжительность", "Duration").replace("Действие", "Operation"))
+        unknown = re.sub(r"<span>Wi-Fi [^<]+</span>", "<span>Unclassified link</span>", english)
+        result = table.parse_table(unknown)
+        names = ["Планшет тест", "Laptop A", "Guest", "Guest", "Music Box", "Guest", "Guest"]
+        self.assertEqual(len(result), 7)
+        self.assertEqual([r["name"] for r in result], names)
+        self.assertEqual([r["mac"] for r in result], [f"02:CA:00:00:00:{i:02d}" for i in range(1,8)])
+        self.assertEqual([r["ip"] for r in result], [f"192.0.2.{i}" for i in range(41,48)])
+        self.assertTrue(all(r["band"] == "" and r["rssi"] is None for r in result))
+        self.assertEqual(table.parse_table(unknown.replace("Real-Time Rate", "Rate (Real Time)").replace(
+                         "Operation", "Operations")), result)
+        self.assert_invalid(unknown.replace("Real-Time Rate", "Rate"))
+        self.assert_invalid(unknown.replace("Operation", "Unrecognized header"))
+        linked = unknown.replace("<span>Unclassified link</span>", "<span>5G WiFi</span>")
+        self.assertTrue(all(r["band"] == "5g" for r in table.parse_table(linked)))
+        self.assertTrue(all(r["band"] == "5g" for r in table.parse_table(linked.replace("5G WiFi", "WLAN 5 GHz"))))
+        self.assertTrue(all(r["band"] == "" for r in table.parse_table(linked.replace("5G WiFi", "5G"))))
+        wrong = linked.replace("<span>Планшет тест</span><span>5G WiFi</span>",
+                               "<span>Unrelated label</span><span>5G WiFi</span>")
+        self.assertEqual(table.parse_table(wrong)[0]["band"], "")
+        self.assertEqual(table.parse_table(wrong)[0]["name"], names[0])
+
+    def test_stock_english_worker_shared_fixture(self):
+        payload = (ROOT / "tools/fixtures/cudy-re3000-stock-2533-english-worker.html").read_text(encoding="utf-8")
+        names = ["Example A", "Example B", "Guest", "Guest", "Example E", "Guest", "Guest"]
+        expected = [dict(mac=f"02:BC:00:00:00:{i+1:02d}", ip=f"192.0.2.{i+61}",
+                         name=name, band="", rssi=None, seconds=181+i)
+                    for i, name in enumerate(names)]
+        self.assertEqual(table.parse_table(payload), expected)
+
     def test_stock_primary_ip_and_client_evidence(self):
         cells = [["1"], ["Phone Wi-Fi 5 GHz"], ["Phone 192.0.2.41"], [],
                  ["02:CA:00:00:00:01"], [], [], [], []]

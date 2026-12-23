@@ -36,9 +36,11 @@ function cells(i, name, ip, address) {
 function makeTable(direct, proxy) {
     const rows = [cells(1,'DuplicateDirect',direct[0],direct[1]), cells(2,'DuplicateProxy',proxy[0],proxy[1])];
     for (let i=3;i<=6;i++) rows.push(cells(i,'SnapshotClient'+i,'192.0.2.'+(80+i),mac('8'+i)));
-    // Match the nine-column stock table without its heading: the browser can
-    // copy just client rows. The fourth cell is an icon, ninth an action.
-    const html = '<table><tbody><tr></tr>'+rows.map(r=>{
+    // English stock header as served by the authenticated endpoint.
+    // Last client has an unrecognized type label, but valid identity and duration.
+    rows[5][2]=rows[5][3]='Unknown device category';
+    const heads=['#','Host Name','Host Name','','IP or MAC Address','Rate','Signal','Time','Operation'];
+    const html = '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody><tr></tr>'+rows.map(r=>{
         const pair=(a,b)=>'<td><div><p class="hidden-xs">'+a.replaceAll('\n','<br>')+
             '</p><p class="visible-xs">'+b.replaceAll('\n','<br>')+'</p></div><div></div></td>';
         return '<tr>'+pair(r[0],r[1])+pair(r[2],r[3])+'<td><div class="visible-xs">'+[r[4],r[5]].map(x=>x.replaceAll('\n','<br>')).join('<br>')+'</div><div></div></td><td><div><svg><title>unrelated icon</title></svg></div></td>'+
@@ -89,6 +91,7 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         await panel.getByText('Клиентов в снимке: 6',{exact:false}).waitFor();
         const storage = () => page.evaluate(k=>JSON.parse(sessionStorage.getItem(k)),KEY);
         assert.equal((await storage()).rows.length,6);
+        assert.equal((await storage()).rows.find(r=>r.name==='SnapshotClient6').band,'');
         const extras = panel.locator('details.nf-cudy-only');
         await panel.getByText('SnapshotClient3',{exact:false}).first().waitFor();
         assert.equal(await extras.count(),4,'direct and already identified relay clients must not duplicate');

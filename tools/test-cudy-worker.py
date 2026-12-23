@@ -271,6 +271,28 @@ class WorkerTests(unittest.TestCase):
                     self.assertNotIn(secret, json.dumps(seven))
                     self.assertNotIn(secret, json.dumps(conflict))
                     self.assertNotIn(secret, self.settings.cache.read_text())
+                # The stock worker requests English; the authenticated page may differ
+                # from the device owner's browser. This fixture has two possible text
+                # labels but exactly one primary MAC/IP per client; no explicit band.
+                english_page = Path(__file__).with_name('fixtures').joinpath(
+                    'cudy-re3000-stock-2533-english-worker.html').read_text(encoding='utf-8')
+                fixture.PAGE = english_page
+                self.assertEqual(service.once(), 120 if native_http else 60)
+                english = rpc(self.settings, 'status', b'{}')
+                expected_names = ('Example A','Example B','Guest','Guest','Example E','Guest','Guest')
+                self.assertEqual(english['state'], 'ok')
+                self.assertEqual([(r['name'],r['ip'],r['mac'],r['band'],r['rssi'],r['seconds'])
+                                  for r in english['rows']],
+                    [(name,f'192.0.2.{61+i}',f'02:BC:00:00:00:{i+1:02X}','',None,181+i)
+                     for i,name in enumerate(expected_names)])
+                self.assertEqual(repeater.login_count, 1)
+                # Same IPv4 for two distinct hardware identities still invalidates the batch.
+                fixture.PAGE = english_page.replace('192.0.2.62','192.0.2.61')
+                service.once()
+                bad_owner = rpc(self.settings, 'status', b'{}')
+                self.assertEqual((bad_owner['state'],bad_owner['error'],bad_owner['detail']),
+                                 ('stale','parse','identity_conflict'))
+                self.assertNotIn('rows',bad_owner)
                 # Go through the same authenticated transport and real parser,
                 # then the read-only RPC, using malformed/oversize loopback replies.
                 fixture.PAGE = TABLE.replace('</table>', '<tr><td>'+fixture.PASSWORD+'</td></tr></table>')

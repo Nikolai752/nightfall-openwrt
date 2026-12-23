@@ -35,10 +35,12 @@ MARKUP = re.compile(r"""[<>&"'`]""")
 HEADER_MAC = re.compile(r"(?<![A-Za-z0-9_])mac(?![A-Za-z0-9_])", re.I)
 HEADER_IP = re.compile(r"(?<![A-Za-z0-9_])ip(?:v4)?(?![A-Za-z0-9_])", re.I)
 HEADER_CLIENT = re.compile(r"(?:client|device|host|name|signal|duration|connection|speed|uptime|имя|назван|устройств|клиент|подключ|сигнал|скорост|врем|длител|客户端|设备|连接|信号|上线|时间|终端|速率|速度|持续)", re.I)
-ACTION_HEADER = re.compile(r"(?:action(?:s)?|действи(?:е|я)|操作)", re.I)
+ACTION_HEADER = re.compile(r"(?:action(?:s)?|operation(?:s)?|действи(?:е|я)|操作)", re.I)
 ICON_STATUS = re.compile(r"(?:station|sta|станция|站点|终端|online|offline|в сети|не в сети|在线|离线)", re.I)
 HOST_HEADER = re.compile(r"(?:host\s*name|device\s*name|имя\s+хоста|имя\s+устройства|主机名|设备名(?:称)?)", re.I)
 SPEED_HEADER = re.compile(r"(?:speed|скорость|速率|速度)", re.I)
+RATE_HEADER = re.compile(r"(?<![A-Za-z0-9_])rate(?![A-Za-z0-9_])", re.I)
+TIME_HEADER = re.compile(r"(?<![A-Za-z0-9_])time(?![A-Za-z0-9_])", re.I)
 SIGNAL_HEADER = re.compile(r"(?:signal|сигнал|信号)", re.I)
 DURATION_HEADER = re.compile(r"(?:duration|online\s*time|uptime|продолжительность|время\s+подключения|连接时长|在线时长|在线时间)", re.I)
 PLACEHOLDER = re.compile(
@@ -169,7 +171,8 @@ def stock_header(cells):
         return " ".join(cells[index])
     return (HOST_HEADER.search(text(1)) and HOST_HEADER.search(text(2))
             and not cells[3] and HEADER_IP.search(text(4)) and HEADER_MAC.search(text(4))
-            and SPEED_HEADER.search(text(5)) and SIGNAL_HEADER.search(text(6))
+            and (SPEED_HEADER.search(text(5)) or RATE_HEADER.search(text(5)) and TIME_HEADER.search(text(5)))
+            and SIGNAL_HEADER.search(text(6))
             and DURATION_HEADER.search(text(7)) and cells[8]
             and all(ACTION_HEADER.fullmatch(v) for v in cells[8]))
 
@@ -182,6 +185,7 @@ MAC_TOKEN = re.compile(r"(?:[0-9a-f]{2}\s*:\s*){5}[0-9a-f]{2}|(?:[0-9a-f]{2}\s*-
 ADDRESS_TOKEN = re.compile(rf"(?:{MAC_TOKEN.pattern})|(?:{IP_TOKEN.pattern})", re.I)
 IP_FRAGMENT = re.compile(r"[0-9]+\s*\.\s*[0-9]+\s*\.")
 WIFI_MARKER = re.compile(r"wi[\s\-‐‑–]?fi\s*(2[.,]4|5|6)\s*(?:ггц|ghz)", re.I)
+EN_LINKED_BAND = re.compile(r"(?:wireless|wlan)\s*(2[.,]4|5|6)\s*(?:ghz|ггц)|(?:wi[\s\-‐‑–]?fi)\s*(2[.,]4|5|6)\s*(?:ghz|ггц)", re.I)
 
 
 def compact(s):
@@ -233,6 +237,7 @@ def parse_stock_row(cells):
     primary_ip = single(primary_ips, "")
     display_ips = set()
     names, bands, signals, times = set(), set(), set(), set()
+    untyped_names, display_names, paired_names = set(), set(), set()
     wired = False
     for v in cells[1]:
         if EMPTY.fullmatch(v):
@@ -250,7 +255,7 @@ def parse_stock_row(cells):
                 display_name(names, v[pos:m.start()])
                 bands.add(band_value(m[1]))
                 pos = m.end()
-            display_name(names, v[pos:])
+            display_name(names if pos else untyped_names, v[pos:])
     # Two consecutive mobile NAME + IP presentations may live in the same
     # paragraph. Split every occurrence, compare all address tokens, and only
     # treat the leftover text as a non-authoritative display label.
@@ -273,18 +278,37 @@ def parse_stock_row(cells):
             if (before and len(before[1] + first) <= 3 and int(before[1] + first) <= 255
                     or after and len(last + after[1]) <= 3 and int(last + after[1]) <= 255):
                 invalid("row_format")
-            display_name(names, rest)
+            display_name(display_names, rest)
+            if primary_ip and address == primary_ip:
+                display_name(paired_names, rest)
             display_ips.add(address)
             pos = m.end()
         rest = v[pos:]
         if IP_FRAGMENT.search(rest) or MAC_TOKEN.search(rest):
             invalid("row_format")
-        display_name(names, rest)
+        display_name(display_names, rest)
     display_ip = single(display_ips, "")
     if primary_ip and display_ip and primary_ip != display_ip:
         invalid("identity_conflict")
     # The display column may corroborate, never invent the primary address.
     ip = primary_ip
+    # Prefer the unique display hostname adjacent to a corroborated IPv4.
+    # An unrecognized interface decoration in column 1 cannot erase it.
+    # Explicit, contradictory known labels still make the display ambiguous.
+    paired = next(iter(paired_names)) if len(paired_names) == 1 else ""
+    if paired and display_names == {paired}:
+        for label in untyped_names:
+            # Only a recognized explicit frequency label attached to the
+            # same corroborated hostname can normalize these English forms.
+            if label.startswith(paired):
+                suffix = label[len(paired):].strip()
+                m = BAND_PREFIX_WIFI.fullmatch(suffix) or EN_LINKED_BAND.fullmatch(suffix)
+                if m:
+                    bands.add(band_value(next(g for g in m.groups() if g)))
+        display = paired if not names or names == {paired} else ""
+    else:
+        all_names = names | untyped_names | display_names
+        display = next(iter(all_names)) if len(all_names) == 1 else ""
     band = single(bands, "")
     if wired and band:
         invalid("row_format")
@@ -316,7 +340,7 @@ def parse_stock_row(cells):
         invalid("row_format")
     # Display name and measurements are not identity. When alternates
     # disagree, omit the display value rather than picking a first/last item.
-    return dict(mac=mac, ip=ip, name=next(iter(names)) if len(names) == 1 else "",
+    return dict(mac=mac, ip=ip, name=display,
                 band=band, rssi=next(iter(signals)) if band and len(signals) == 1 else None,
                 seconds=next(iter(times)) if len(times) == 1 else None)
 

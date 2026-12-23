@@ -4,7 +4,7 @@
 
 ## Русский
 
-**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0 со штатной прошивкой 2.5.33. Формат таблицы и получение публичного ключа входа наблюдались на реальном аппарате этой модели; протокол входа взят из [опубликованной реализации Cudy Router](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py) для родственных новых прошивок. Полный автоматический сбор на RE3000 пока не подтверждён.
+**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0, штатная прошивка 2.5.33. На ней подтверждено получение авторизованной английской таблицы клиентов. Исправление прошло синтетические и браузерные тесты и разовый A/B на одном реальном ответе: прежний парсер отклонял его, новый передал в проверку worker все 6 из 6 клиентов с индивидуальными MAC/IP, именами, диапазоном, сигналом и длительностью. Кэш и установленный пакет не менялись; повторяющийся автоматический опрос и отображение после установки обновления предстоит проверить. Протокол входа основан на [опубликованной реализации Cudy Router](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
 
 ### Автоматическое получение данных
 
@@ -25,9 +25,7 @@
 - `identity_conflict`: противоречивые данные идентификации;
 - `empty_response`: пустой ответ.
 
-На реальном RE3000 v1.0 с прошивкой 2.5.33 в штатном ответе HTTP 200 обнаружены таблица из девяти столбцов, дублирующее отображение ячеек для мобильного и настольного интерфейсов, пустая служебная строка и поле пароля в том же ответе. Ранний тестовый парсер отклонял даже заполненную страницу из-за наличия поля пароля. Исправление разбирает только однозначно распознанную таблицу клиентов, не собирает значения полей ввода и не принимает страницу входа за список клиентов. Код HTTP 200 сам по себе не подтверждает успешное чтение. Воспроизведение новой структуры пройдено на синтетических данных; успешный полный автоматический опрос после исправления на физическом устройстве ещё не подтверждён.
-
-Дополнительная аппаратная сверка выявила ещё один ложный конфликт `identity_conflict`: в мобильной разметке повторялась пара «имя, IPv4» той же строки, хотя MAC и IPv4 каждого клиента были различны. Повтор одной и той же пары теперь нормализуется, различные MAC/IP по-прежнему проверяются строго, а одинаковое имя не служит ключом идентификации устройства. Полный опрос с последней правкой на физическом RE3000 пока не подтверждён.
+Реальная английская таблица содержит девять столбцов, включая скорость/длительность и служебные действия. В разметке есть отдельные мобильные и настольные представления, повтор одной пары «имя, IPv4», пустая служебная строка и поле пароля в том же ответе. Эти особенности прежний выбор схемы не учитывал. Исправление разбирает обе формы отображения, строго сверяет MAC и IP, не использует одинаковые имена как ключ идентификации и не угадывает неизвестные частоты или соответствующий RSSI. Значения полей ввода не считываются; HTTP 200 сам по себе не подтверждает успешный разбор.
 
 Передавайте разработчику только код ошибки и уточняющий код, если он выдан. Уточнение не содержит содержимого страницы, секретов, учётных данных, MAC/IP клиентов или имён. Для безопасного получения только этих полей через SSH на основном роутере:
 
@@ -53,7 +51,7 @@ IPv6 показывается только при однозначном под�
 
 ## English
 
-**Experimental, unreleased.** Intended for Cudy RE3000 v1.0, stock firmware 2.5.33. The client-table format and retrieval of the public login key have been observed on this model; the sign-in flow follows the [published Cudy Router implementation](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py) for related recent firmware. End-to-end automatic collection on the RE3000 has yet to be verified.
+**Experimental, unreleased.** Intended for Cudy RE3000 v1.0, stock firmware 2.5.33. Retrieval of an authenticated English client table has been confirmed on this model. The fix passed synthetic and browser tests and a one-off A/B on the same real response: the earlier parser rejected it, while the revised parser passed all 6 of 6 clients with individual MAC/IP, names, band, RSSI and duration to worker validation. The cache and installed package were unchanged; recurring automatic polling and display after installation still require testing. The sign-in flow follows the [published Cudy Router implementation](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
 
 ### Automatic collection
 
@@ -74,9 +72,7 @@ IPv6 показывается только при однозначном под�
 - `identity_conflict`: conflicting identity data;
 - `empty_response`: empty response.
 
-The actual stock RE3000 v1.0 firmware 2.5.33 returned HTTP 200 with a nine-column client table, duplicated mobile/desktop cell content, an empty housekeeping row and a password control in the same response. The early test parser rejected even a populated page because of the password control. The fix reads only an unambiguously recognized client table, never collects input values, and does not treat the login page as a client list. HTTP 200 alone does not establish a successful read. The new structure has been reproduced with synthetic data; a successful end-to-end poll after the fix on a physical device has not yet been confirmed.
-
-Further device verification found another false `identity_conflict`: the mobile markup repeated the same name/IPv4 pair within a row, although each client had a distinct MAC and IPv4. The repeated identical pair is now normalized; different MAC/IP values remain strictly checked, and identical names are not device identity keys. An end-to-end poll with the latest fix on the actual RE3000 has not yet been confirmed.
+The real English table has nine columns, including rate/duration and row operations. The markup contains separate mobile and desktop representations, repeated identical name/IPv4 pairs, an empty housekeeping row and a password control in the same response. The earlier schema selection missed these variations. The revised parser handles both representations, strictly checks MAC/IP identity, permits identical hostnames, and does not guess unknown bands or corresponding RSSI. Input values are not collected; HTTP 200 alone does not establish a successful parse.
 
 Share just the error code and detail code, if present. The detail contains no page content, secrets, credentials, client MAC/IP addresses or names. To extract only these fields over SSH on the main router:
 
@@ -102,7 +98,7 @@ Automatic sign-in settings remain in a private root-only directory on the main r
 
 ## 简体中文
 
-**实验性功能，尚未发布。** 目标设备为原厂固件 2.5.33 的 Cudy RE3000 v1.0。已在该型号实机上观察到客户端表格格式及登录公钥读取；登录流程参考适用于相关新版固件的[公开 Cudy Router 实现](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py)。尚未确认 RE3000 完整自动采集流程的实机运行效果。
+**实验性功能，尚未发布。** 目标设备为原厂固件 2.5.33 的 Cudy RE3000 v1.0。实机已确认可读取经身份验证的英文客户端表格。修正通过模拟、浏览器测试及同一实机响应上的一次 A/B 测试：旧版拒绝响应，修正版将全部 6 个客户端（6/6）的独立 MAC/IP、名称、频段、信号和时长传入 worker 验证。未更改缓存或已安装软件包；安装更新后的持续自动轮询及显示仍待验证。登录流程参考[公开 Cudy Router 实现](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py)。
 
 ### 自动采集
 
@@ -123,9 +119,7 @@ Automatic sign-in settings remain in a private root-only directory on the main r
 - `identity_conflict`：身份数据冲突；
 - `empty_response`：空响应。
 
-实际 RE3000 v1.0 原厂固件 2.5.33 返回的 HTTP 200 响应中存在九列表格、移动端与桌面端重复单元格内容、空白辅助行及同一响应中的密码输入框。早期测试解析器因密码输入框而拒绝了已填充的页面。修复仅解析明确识别的客户端表格，不采集输入框的值，也不会将登录页面当作客户端列表。HTTP 200 本身不代表读取成功。新结构已通过模拟数据复现验证；修复后的实机完整自动轮询尚未确认成功。
-
-进一步的实机核对发现另一种误报 `identity_conflict`：移动端标记在同一行重复了相同的“名称、IPv4”组合，但每个客户端的 MAC 和 IPv4 均不同。现在会规范化相同组合的重复显示，仍严格检查不同的 MAC/IP 值，不以相同名称作为设备身份键。最新修复后的 RE3000 实机完整轮询尚未确认成功。
+实机英文表格有九列，包括速率／时长及操作项。标记中包含独立移动端和桌面端表示、重复的相同“名称、IPv4”组合、空白辅助行及同一响应中的密码控件。旧版结构识别未考虑这些差异。修正版分别解析两种表示，严格核对 MAC/IP 身份，允许相同主机名，不猜测未知频段或相应 RSSI。不采集输入框的值；HTTP 200 本身不代表解析成功。
 
 请仅向开发者提供错误码及详细代码（若存在）。详细代码不包含网页内容、秘密、凭据、客户端 MAC/IP 或名称。在主路由器上通过 SSH 仅提取这些字段：
 

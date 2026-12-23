@@ -145,8 +145,8 @@ function isHeader(fields) {
 }
 function actionHeader(value) {
 	const label = normalized(value);
-	return /^(?:действие|действия|actions?|操作)$/i.test(label) ||
-		/^(действие|действия|actions?|操作) \1$/i.test(label);
+	return /^(?:действие|действия|actions?|operations?|操作)$/i.test(label) ||
+		/^(действие|действия|actions?|operations?|操作) \1$/i.test(label);
 }
 function actionFields(fields) {
 	return new Set(fields.flatMap((f,i)=>actionHeader(f) ? [i] : []));
@@ -200,8 +200,8 @@ function cellFields(cell) {
 function stockHeader(fields) {
 	return fields.length === 9 && /(?:host\s*name|device\s*name|имя\s+хоста|имя\s+устройства|主机名|设备名)/i.test(fields[1]) &&
 		/(?:host\s*name|device\s*name|имя\s+хоста|имя\s+устройства|主机名|设备名)/i.test(fields[2]) &&
-		!normalized(fields[3]) && isHeader([fields[4]]) && /(?:speed|скорость|速率|速度)/i.test(fields[5]) &&
-		/(?:signal|сигнал|信号)/i.test(fields[6]) && /(?:duration|online\s*time|uptime|продолжительность|время\s+подключения|连接时长|在线时长|在线时间)/i.test(fields[7]) && actionHeader(fields[8]);
+		!normalized(fields[3]) && isHeader([fields[4]]) && /(?:speed|rate|скорость|速率|速度)/i.test(fields[5]) &&
+		/(?:signal|сигнал|信号)/i.test(fields[6]) && /(?:duration|time|online\s*time|uptime|продолжительность|время\s+подключения|连接时长|在线时长|在线时间)/i.test(fields[7]) && actionHeader(fields[8]);
 }
 function typedStock(fields) {
 	const f = fields.map(cell=>cell.map(normalized).filter(Boolean).map(repeatedField));
@@ -218,9 +218,9 @@ function typedStock(fields) {
 		else if ((m=BAND_ONLY.exec(v))) bands.add(bandValue(m[1]));
 		else if (WIRED.test(v)) wired=true;
 		else if ((m=WIRED_SUFFIX.exec(v))) {wired=true;addName(m[1]);}
-		else invalid();
+		else { /* Unknown presentation label is not a hostname, band or wired evidence. */ }
 	}
-	if (!f[1].length || (wired && bands.size) || (!wired && !bands.size)) invalid();
+	if (wired && bands.size) invalid();
 	// Column 4 is authoritative; require structured pairs, never interpret a label as MAC.
 	for (const v of f[4]) {
 		if(EMPTY.test(v)) continue;
@@ -241,9 +241,9 @@ function typedStock(fields) {
 		const re=new RegExp('(?:^|\\s)('+IPV4+')(?=\\s|$)','g');
 		for(const m of v.matchAll(re)) {
 			const addr=ipValue(m[1]); if(!addr || ip && addr!==ip) invalid();shadow.add(addr);
-			addName(v.slice(end,m.index).trim()); end=m.index+m[0].length;count++;
+			if(ip) addName(v.slice(end,m.index).trim()); end=m.index+m[0].length;count++;
 		}
-		if(!count) addName(v); // presentation label only
+		if(!count) { /* Uncorroborated display column cannot supply a hostname. */ }
 		else if(v.slice(end).trim()) invalid();
 	}
 	single(shadow,'');
@@ -251,6 +251,9 @@ function typedStock(fields) {
 	if(!all(5,v=>SPEEDS.test(v)||EMPTY.test(v)) ||
 		!all(6,v=>SIGNAL.test(v)||EMPTY.test(v)) || !all(7,v=>TIME.test(v)||EMPTY.test(v))) invalid();
 	const band=single(bands,'');
+	const rawSignals=f[6].filter(v=>!EMPTY.test(v)).map(v=>Number(SIGNAL.exec(v)[1].replace('−','-')));
+	if(rawSignals.some(v=>!Number.isInteger(v)||v < -127||v > -1)) invalid();
+	if(!band&&!wired&&!rawSignals.length&&!f[7].some(v=>!EMPTY.test(v))) invalid();
 	const seed=[mac,ip,band ? (band==='2g'?'2.4 GHz':band==='5g'?'5 GHz':'6 GHz') : 'Ethernet'];
 	const presentationMetric=(col,key)=>{
 		const values=new Set(f[col].filter(v=>!EMPTY.test(v)).map(v=>parseRow([...seed,v])[key]));
@@ -258,7 +261,7 @@ function typedStock(fields) {
 	};
 	const metric={mac,ip,band,rssi:band?presentationMetric(6,'rssi'):null,seconds:presentationMetric(7,'seconds')};
 	// Different display labels are not conflicting network identities.
-	return {...metric,name:names.size===1 ? names.values().next().value : ''};
+	return {...metric,name:names.size===1 && (ip || !shadow.size) ? names.values().next().value : ''};
 }
 function stockRow(cells, known) {
 	if(cells.length!==9) {if(known && cells.length) invalid();return null;}
@@ -267,7 +270,7 @@ function stockRow(cells, known) {
 	for(const i of indices) fields[i]=cellFields(cells[i]);
 	// Without header, only positively recognized 9-column stock shape claims authority.
 	const candidate=known || fields[0].some(v=>INDEX.test(repeatedField(normalized(v)))) &&
-		fields[1].some(v=>/wi[\s\-‐‑–]?fi|ethernet/i.test(v)) &&
+		(fields[1].some(v=>/wi[\s\-‐‑–]?fi|ethernet/i.test(v)) || (fields[4].some(v=>new RegExp(MAC,'i').test(v)) && fields[5].some(v=>SPEEDS.test(normalized(v))) && fields[6].some(v=>SIGNAL.test(normalized(v))) && fields[7].some(v=>TIME.test(normalized(v))))) &&
 		(fields[4].some(v=>new RegExp(MAC,'i').test(v)) || (!new RegExp(MAC,'i').test(cells[3].textContent) &&
 		 fields[5].some(v=>SPEEDS.test(normalized(v))) && fields[6].some(v=>SIGNAL.test(normalized(v))) &&
 		 fields[7].some(v=>TIME.test(normalized(v)))));
