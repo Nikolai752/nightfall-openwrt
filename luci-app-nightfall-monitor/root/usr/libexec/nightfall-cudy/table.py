@@ -174,32 +174,151 @@ def stock_header(cells):
             and all(ACTION_HEADER.fullmatch(v) for v in cells[8]))
 
 
-def check_stock_row(cells, client):
-    """For the observed layout, identity must originate in the IP/MAC column."""
-    if len(cells) != 9 or not cells[0] or not all(INDEX.fullmatch(v) for v in cells[0]):
-        invalid("row_format")
-    if any(not (EMPTY.fullmatch(v) or ICON_STATUS.fullmatch(v)) for v in cells[3]):
-        invalid("row_format")
+# Match complete address tokens even if inline presentation tags introduced
+# whitespace around their separators. Any unmatched token in IP/MAC is an
+# error; host/IP display cannot hide a second, partially split address.
+IP_TOKEN = re.compile(r"(?<![0-9.])(?:[0-9]{1,10}\s*\.\s*){3}[0-9]{1,10}(?![0-9.])")
+MAC_TOKEN = re.compile(r"(?:[0-9a-f]{2}\s*:\s*){5}[0-9a-f]{2}|(?:[0-9a-f]{2}\s*-\s*){5}[0-9a-f]{2}", re.I)
+ADDRESS_TOKEN = re.compile(rf"(?:{MAC_TOKEN.pattern})|(?:{IP_TOKEN.pattern})", re.I)
+IP_FRAGMENT = re.compile(r"[0-9]+\s*\.\s*[0-9]+\s*\.")
+WIFI_MARKER = re.compile(r"wi[\s\-‐‑–]?fi\s*(2[.,]4|5|6)\s*(?:ггц|ghz)", re.I)
+
+
+def compact(s):
+    return re.sub(r"\s+", "", s)
+
+
+def display_name(values, s):
+    s = normalized(s)
+    if s and not EMPTY.fullmatch(s):
+        try:
+            values.add(name_value(s))
+        except TableError:
+            # An invalid/overlong display-only label cannot become identity.
+            values.add("")
+
+
+def stock_identity(cells):
     macs, ips = set(), set()
-    for v in cells[4]:
+    for v in cells:
         if EMPTY.fullmatch(v):
             continue
-        if (m := MAC_CELL.fullmatch(v)):
-            macs.add(mac_value(m[2]))
-            if m[1]:
-                ips.add(ip_value(m[1]))
-        elif re.fullmatch(IPV4, v):
-            ips.add(ip_value(v))
-        else:
+        pos = 0
+        for match in ADDRESS_TOKEN.finditer(v):
+            if v[pos:match.start()].strip():
+                invalid("row_format")
+            token = compact(match[0])
+            if MAC_RE.fullmatch(token):
+                macs.add(mac_value(token))
+            else:
+                ips.add(ip_value(token))
+            pos = match.end()
+        if not pos or v[pos:].strip():
             invalid("row_format")
-    if single(macs, "") != client["mac"] or ips and single(ips, "") != client["ip"]:
+    mac = single(macs, "")
+    if not mac:
+        invalid("row_format")
+    return mac, ips
+
+
+def parse_stock_row(cells):
+    """Typed parsing of the verified stock layout, without generic field inference."""
+    if len(cells) != 9 or not cells[0] or not all(INDEX.fullmatch(v) for v in cells[0]):
+        invalid("row_format")
+    single(set(cells[0]), "")
+    if any(not (EMPTY.fullmatch(v) or ICON_STATUS.fullmatch(v)) for v in cells[3]):
+        invalid("row_format")
+
+    mac, primary_ips = stock_identity(cells[4])
+    primary_ip = single(primary_ips, "")
+    display_ips = set()
+    names, bands, signals, times = set(), set(), set(), set()
+    wired = False
+    for v in cells[1]:
+        if EMPTY.fullmatch(v):
+            continue
+        if WIRED.fullmatch(v):
+            wired = True
+        elif (m := WIRED_SUFFIX.fullmatch(v)):
+            wired = True
+            display_name(names, m[1])
+        elif (m := BAND_ONLY.fullmatch(v) or BAND_PREFIX_WIFI.fullmatch(v)):
+            bands.add(band_value(m[1]))
+        else:
+            pos = 0
+            for m in WIFI_MARKER.finditer(v):
+                display_name(names, v[pos:m.start()])
+                bands.add(band_value(m[1]))
+                pos = m.end()
+            display_name(names, v[pos:])
+    # Two consecutive mobile NAME + IP presentations may live in the same
+    # paragraph. Split every occurrence, compare all address tokens, and only
+    # treat the leftover text as a non-authoritative display label.
+    for v in cells[2]:
+        if EMPTY.fullmatch(v):
+            continue
+        pos = 0
+        for m in IP_TOKEN.finditer(v):
+            rest = v[pos:m.start()]
+            if IP_FRAGMENT.search(rest) or MAC_TOKEN.search(rest):
+                invalid("row_format")
+            token = compact(m[0])
+            address = ip_value(token)
+            # If whitespace split an octet itself (not merely its separator),
+            # the visible token may look like a different, valid address.
+            # Do not silently accept the tail/prefix of a split octet.
+            first, _, _, last = address.split(".")
+            before = re.search(r"(?:^|\s)([0-9]{1,3})\s+$", rest)
+            after = re.match(r"\s+([0-9]{1,3})(?:\s|$)", v[m.end():])
+            if (before and len(before[1] + first) <= 3 and int(before[1] + first) <= 255
+                    or after and len(last + after[1]) <= 3 and int(last + after[1]) <= 255):
+                invalid("row_format")
+            display_name(names, rest)
+            display_ips.add(address)
+            pos = m.end()
+        rest = v[pos:]
+        if IP_FRAGMENT.search(rest) or MAC_TOKEN.search(rest):
+            invalid("row_format")
+        display_name(names, rest)
+    display_ip = single(display_ips, "")
+    if primary_ip and display_ip and primary_ip != display_ip:
         invalid("identity_conflict")
+    # The display column may corroborate, never invent the primary address.
+    ip = primary_ip
+    band = single(bands, "")
+    if wired and band:
+        invalid("row_format")
+
     if any(not (EMPTY.fullmatch(v) or SPEED.fullmatch(v) or SPEED_PAIR.fullmatch(v)) for v in cells[5]):
         invalid("row_format")
-    if any(not (EMPTY.fullmatch(v) or SIGNAL.fullmatch(v)) for v in cells[6]):
+    for v in cells[6]:
+        if EMPTY.fullmatch(v):
+            continue
+        m = SIGNAL.fullmatch(v)
+        if not m:
+            invalid("row_format")
+        signal = int(m[1].replace("−", "-"))
+        if not -127 <= signal <= -1:
+            invalid("row_format")
+        signals.add(signal)
+    for v in cells[7]:
+        if EMPTY.fullmatch(v):
+            continue
+        m = TIME.fullmatch(v)
+        if not m:
+            invalid("row_format")
+        days, hours = int(m[1] or "0"), int(m[2])
+        seconds = days * 86400 + hours * 3600 + int(m[3]) * 60 + int(m[4])
+        if (hours > 23 and m[1] is not None) or seconds > MAX_SECONDS:
+            invalid("row_format")
+        times.add(seconds)
+    if not (band or wired or signals or times):
         invalid("row_format")
-    if any(not (EMPTY.fullmatch(v) or TIME.fullmatch(v)) for v in cells[7]):
-        invalid("row_format")
+    # Display name and measurements are not identity. When alternates
+    # disagree, omit the display value rather than picking a first/last item.
+    return dict(mac=mac, ip=ip, name=next(iter(names)) if len(names) == 1 else "",
+                band=band, rssi=next(iter(signals)) if band and len(signals) == 1 else None,
+                seconds=next(iter(times)) if len(times) == 1 else None)
 
 
 def is_client_like(fields):
@@ -480,12 +599,9 @@ def parse_table(html: str) -> list[dict]:
                     cells = physical_rows[row_index]
                     if len(cells) != 9 or row_index in table["icon_form_rows"]:
                         invalid("row_format")
-                    # The unnamed icon/status column is not an identity source.
-                    # Its bounded labels are checked independently below.
-                    row = [field for i, cell in enumerate(cells) if i not in (3, 8) for field in cell]
-                client = parse_row(row)
-                if stock:
-                    check_stock_row(physical_rows[row_index], client)
+                    client = parse_stock_row(cells)
+                else:
+                    client = parse_row(row)
                 mac, ip = client["mac"], client["ip"]
                 if mac in clients and clients[mac] != client:
                     invalid("identity_conflict")

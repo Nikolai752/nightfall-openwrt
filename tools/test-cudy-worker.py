@@ -238,6 +238,39 @@ class WorkerTests(unittest.TestCase):
                                'example_editor_field', 'Редактор', '<td>'):
                     self.assertNotIn(secret, json.dumps(visible, ensure_ascii=False))
                     self.assertNotIn(secret, self.settings.cache.read_text())
+                # Five rows in the original stock template succeeded. The owner then
+                # observed the same NAME IPv4 pair twice in one mobile-only cell;
+                # same hostnames across distinct clients are routine. Exercise the
+                # complete service boundary, not just a parser example.
+                fixture.PAGE = Path(__file__).with_name('fixtures').joinpath(
+                    'cudy-re3000-stock-2533-mobile-pairs.html').read_text(encoding='utf-8')
+                self.assertEqual(service.once(), 120 if native_http else 60)
+                seven = rpc(self.settings, 'status', b'{}')
+                self.assertEqual(seven['state'], 'ok')
+                self.assertNotIn('error', seven)
+                self.assertEqual([(r['name'],r['ip'],r['mac'],r['band'],r['rssi'],r['seconds'])
+                                  for r in seven['rows']],
+                    [(name,f'192.0.2.{41+i}',f'02:CA:00:00:00:0{i+1}',band,signal,seconds)
+                     for i,(name,band,signal,seconds) in enumerate((
+                        ('Планшет тест','5g',-51,121),('Laptop A','5g',-55,86522),
+                        ('Guest','5g',-67,123),('Guest','2g',-69,124),('Music Box','2g',-73,125),
+                        ('Guest','2g',-55,126),('Guest','5g',-55,127)))])
+                self.assertEqual(repeater.login_count, 1)
+                # Change only the second IPv4 occurrence in one mobile name cell,
+                # leaving the designated IP/MAC cell untouched. Never publish the
+                # first address, the last address, or a stale active row on conflict.
+                fixture.PAGE = fixture.PAGE.replace(
+                    '192.0.2.41</span><br><span>Планшет тест</span><br><span>192.0.2.41',
+                    '192.0.2.41</span><br><span>Планшет тест</span><br><span>192.0.2.211', 1)
+                service.once()
+                conflict = rpc(self.settings, 'status', b'{}')
+                self.assertEqual((conflict['state'],conflict['error'],conflict['detail']),
+                                 ('stale','parse','identity_conflict'))
+                self.assertNotIn('rows', conflict)
+                for secret in (fixture.PASSWORD,fixture.TOKEN,fixture.NONCE,'SYNTHETIC_IGNORED_FIELD'):
+                    self.assertNotIn(secret, json.dumps(seven))
+                    self.assertNotIn(secret, json.dumps(conflict))
+                    self.assertNotIn(secret, self.settings.cache.read_text())
                 # Go through the same authenticated transport and real parser,
                 # then the read-only RPC, using malformed/oversize loopback replies.
                 fixture.PAGE = TABLE.replace('</table>', '<tr><td>'+fixture.PASSWORD+'</td></tr></table>')

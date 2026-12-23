@@ -193,6 +193,54 @@ class Tests(unittest.TestCase):
                                             "192.0.2.21"))
         self.assert_invalid(payload.replace('>00:01:01</p>', '>invalid time</p>', 1))
 
+    def test_stock_2533_mobile_name_ip_pairs(self):
+        payload = (ROOT / "tools/fixtures/cudy-re3000-stock-2533-mobile-pairs.html").read_text(encoding="utf-8")
+        names = ["Планшет тест", "Laptop A", "Guest", "Guest", "Music Box", "Guest", "Guest"]
+        bands = ["5g", "5g", "5g", "2g", "2g", "2g", "5g"]
+        signals = [-51, -55, -67, -69, -73, -55, -55]
+        seconds = [121, 86522, 123, 124, 125, 126, 127]
+        expected = [dict(mac=f"02:CA:00:00:00:{i+1:02d}", ip=f"192.0.2.{i+41}",
+                         name=name, band=bands[i], rssi=signals[i], seconds=seconds[i])
+                    for i, name in enumerate(names)]
+        self.assertEqual(table.parse_table(payload), expected)
+        # Both IP copies, including the second hidden-in-mobile pair, must
+        # agree with each other and the authoritative IP/MAC column.
+        pair = "<span>192.0.2.41</span><br><span>Планшет тест</span><br><span>192.0.2.41</span>"
+        self.assertIn(pair, payload)
+        self.assert_invalid(payload.replace(pair, pair.rsplit("192.0.2.41", 1)[0] + "192.0.2.99</span>", 1))
+        self.assert_invalid(payload.replace(pair, pair.rsplit("192.0.2.41", 1)[0] + "192.0.2.<span>99</span></span>", 1))
+        self.assertEqual(table.parse_table(payload.replace(pair, pair.rsplit("192.0.2.41", 1)[0]
+                         + "192.0.2.<span>41</span></span>", 1)), expected)
+        self.assert_invalid(payload.replace("192.0.2.42", "192.0.2.41"))
+        self.assert_invalid(payload.replace("02:CA:00:00:00:01</span></p><p class=", "02:CA:00:00:00:99</span></p><p class=", 1))
+        # Display-only alternate labels and measurements never decide identity.
+        varied = payload.replace("<span>Планшет тест</span>", "<span>Alternate</span>", 1)
+        varied = varied.replace("-51 дБм", "-52 дБм", 1).replace("00:02:01", "00:02:02", 1)
+        self.assertEqual(table.parse_table(varied), [dict(expected[0], name="", rssi=None, seconds=None)] + expected[1:])
+
+    def test_stock_primary_ip_and_client_evidence(self):
+        cells = [["1"], ["Phone Wi-Fi 5 GHz"], ["Phone 192.0.2.41"], [],
+                 ["02:CA:00:00:00:01"], [], [], [], []]
+        self.assertEqual(table.parse_stock_row(cells)["ip"], "")
+        cells[2] = ["Phone 192.0.2.41 Phone 192.0.2.42"]
+        with self.assertRaises(table.TableError):
+            table.parse_stock_row(cells)
+        cells[2] = ["Phone 192.0.2.41"]
+        cells[1] = ["Phone"]
+        with self.assertRaises(table.TableError):
+            table.parse_stock_row(cells)
+        cells[1] = ["Phone Wi-Fi 5 GHz"]
+        for primary, broken in (("2.0.2.41", "Phone 19 2.0.2.41"),
+                                ("192.0.2.4", "Phone 192.0.2.4 1"),
+                                ("192.0.2.41", "Phone 192.0.2 5.41")):
+            cells[4] = [primary + " 02:CA:00:00:00:01"]
+            cells[2] = [broken]
+            with self.assertRaises(table.TableError):
+                table.parse_stock_row(cells)
+        cells[4] = ["192.0.2.41 02:CA:00:00:00:01"]
+        cells[2] = ["Phone 192.0.2. 41"]
+        self.assertEqual(table.parse_stock_row(cells)["ip"], "192.0.2.41")
+
     def test_legacy_repeater_fields(self):
         # Six physical columns: separate iface, optional empty hostname,
         # combined IP/MAC and rate pair. Explicit Wi-Fi band, no RSSI.

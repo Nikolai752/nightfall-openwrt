@@ -27,11 +27,15 @@
 
 На реальном RE3000 v1.0 с прошивкой 2.5.33 в штатном ответе HTTP 200 обнаружены таблица из девяти столбцов, дублирующее отображение ячеек для мобильного и настольного интерфейсов, пустая служебная строка и поле пароля в том же ответе. Ранний тестовый парсер отклонял даже заполненную страницу из-за наличия поля пароля. Исправление разбирает только однозначно распознанную таблицу клиентов, не собирает значения полей ввода и не принимает страницу входа за список клиентов. Код HTTP 200 сам по себе не подтверждает успешное чтение. Воспроизведение новой структуры пройдено на синтетических данных; успешный полный автоматический опрос после исправления на физическом устройстве ещё не подтверждён.
 
+Дополнительная аппаратная сверка выявила ещё один ложный конфликт `identity_conflict`: в мобильной разметке повторялась пара «имя, IPv4» той же строки, хотя MAC и IPv4 каждого клиента были различны. Повтор одной и той же пары теперь нормализуется, различные MAC/IP по-прежнему проверяются строго, а одинаковое имя не служит ключом идентификации устройства. Полный опрос с последней правкой на физическом RE3000 пока не подтверждён.
+
 Передавайте разработчику только код ошибки и уточняющий код, если он выдан. Уточнение не содержит содержимого страницы, секретов, учётных данных, MAC/IP клиентов или имён. Для безопасного получения только этих полей через SSH на основном роутере:
 
 ```sh
 ubus call nightfall.cudy status | jsonfilter -e '@.error' -e '@.detail'
 ```
+
+Для временной остановки диагностики можно через SSH выполнить `/etc/init.d/nightfall-cudy stop`, а для возобновления — `/etc/init.d/nightfall-cudy start`. Эти команды управляют только необязательной службой Cudy и не забывают сохранённый пароль, в отличие от действия «Отключить и забыть пароль» (RPC `disable`).
 
 Не публикуйте полный JSON статуса, сырой ответ HTTP, журналы сеансов или файлы конфигурации.
 
@@ -72,11 +76,15 @@ IPv6 показывается только при однозначном под�
 
 The actual stock RE3000 v1.0 firmware 2.5.33 returned HTTP 200 with a nine-column client table, duplicated mobile/desktop cell content, an empty housekeeping row and a password control in the same response. The early test parser rejected even a populated page because of the password control. The fix reads only an unambiguously recognized client table, never collects input values, and does not treat the login page as a client list. HTTP 200 alone does not establish a successful read. The new structure has been reproduced with synthetic data; a successful end-to-end poll after the fix on a physical device has not yet been confirmed.
 
+Further device verification found another false `identity_conflict`: the mobile markup repeated the same name/IPv4 pair within a row, although each client had a distinct MAC and IPv4. The repeated identical pair is now normalized; different MAC/IP values remain strictly checked, and identical names are not device identity keys. An end-to-end poll with the latest fix on the actual RE3000 has not yet been confirmed.
+
 Share just the error code and detail code, if present. The detail contains no page content, secrets, credentials, client MAC/IP addresses or names. To extract only these fields over SSH on the main router:
 
 ```sh
 ubus call nightfall.cudy status | jsonfilter -e '@.error' -e '@.detail'
 ```
+
+For a temporary diagnostic pause over SSH, use `/etc/init.d/nightfall-cudy stop`; resume with `/etc/init.d/nightfall-cudy start`. These commands control only the optional Cudy service and retain the saved password, unlike Disable and forget password (RPC `disable`).
 
 Do not publish the entire status JSON, raw HTTP response, session logs or configuration files.
 
@@ -117,11 +125,15 @@ Automatic sign-in settings remain in a private root-only directory on the main r
 
 实际 RE3000 v1.0 原厂固件 2.5.33 返回的 HTTP 200 响应中存在九列表格、移动端与桌面端重复单元格内容、空白辅助行及同一响应中的密码输入框。早期测试解析器因密码输入框而拒绝了已填充的页面。修复仅解析明确识别的客户端表格，不采集输入框的值，也不会将登录页面当作客户端列表。HTTP 200 本身不代表读取成功。新结构已通过模拟数据复现验证；修复后的实机完整自动轮询尚未确认成功。
 
+进一步的实机核对发现另一种误报 `identity_conflict`：移动端标记在同一行重复了相同的“名称、IPv4”组合，但每个客户端的 MAC 和 IPv4 均不同。现在会规范化相同组合的重复显示，仍严格检查不同的 MAC/IP 值，不以相同名称作为设备身份键。最新修复后的 RE3000 实机完整轮询尚未确认成功。
+
 请仅向开发者提供错误码及详细代码（若存在）。详细代码不包含网页内容、秘密、凭据、客户端 MAC/IP 或名称。在主路由器上通过 SSH 仅提取这些字段：
 
 ```sh
 ubus call nightfall.cudy status | jsonfilter -e '@.error' -e '@.detail'
 ```
+
+通过 SSH 临时暂停诊断可运行 `/etc/init.d/nightfall-cudy stop`，恢复时运行 `/etc/init.d/nightfall-cudy start`。这些命令仅控制可选 Cudy 服务，并保留已保存的密码，不同于“禁用并忘记密码”（RPC `disable`）。
 
 请勿发布完整状态 JSON、原始 HTTP 响应、会话日志或配置文件。
 

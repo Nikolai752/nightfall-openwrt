@@ -41,7 +41,7 @@ function makeTable(direct, proxy) {
     const html = '<table><tbody><tr></tr>'+rows.map(r=>{
         const pair=(a,b)=>'<td><div><p class="hidden-xs">'+a.replaceAll('\n','<br>')+
             '</p><p class="visible-xs">'+b.replaceAll('\n','<br>')+'</p></div><div></div></td>';
-        return '<tr>'+pair(r[0],r[1])+pair(r[2],r[3])+pair(r[4],r[5])+'<td><div><svg><title>unrelated icon</title></svg></div></td>'+
+        return '<tr>'+pair(r[0],r[1])+pair(r[2],r[3])+'<td><div class="visible-xs">'+[r[4],r[5]].map(x=>x.replaceAll('\n','<br>')).join('<br>')+'</div><div></div></td><td><div><svg><title>unrelated icon</title></svg></div></td>'+
             pair(r[6],r[7])+pair('Up 0 kbps Down 0 kbps','Up 0 kbps Down 0 kbps')+
             pair(r[12],r[13])+pair(r[14],r[15])+'<td><button type="button">Подробности</button></td></tr>';
     }).join('')+'</tbody></table>';

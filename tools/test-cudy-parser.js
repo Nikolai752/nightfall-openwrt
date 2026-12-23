@@ -134,6 +134,31 @@ async function main() {
 		assert.deepEqual(observedRows.map(r=>r.seconds),[61,62,63,64,65]);
 		assert.doesNotMatch(JSON.stringify(observedRows),/SYNTHETIC_IGNORED_FIELD|unrelated icon label/);
 		await assert.rejects(parse(stockFixture,''));
+		const newFixture=fs.readFileSync(path.join(__dirname,'fixtures/cudy-re3000-stock-2533-mobile-pairs.html'),'utf8');
+		const selected=await p.evaluate(html=>{const t=document.createElement('template');t.innerHTML=html;return t.content.querySelector('table').outerHTML;},newFixture);
+		const observed=await parse(selected,'');
+		assert.deepEqual(observed.map(r=>r.ip),['192.0.2.41','192.0.2.42','192.0.2.43','192.0.2.44','192.0.2.45','192.0.2.46','192.0.2.47']);
+		assert.deepEqual(observed.map(r=>r.band),['5g','5g','5g','2g','2g','2g','5g']);
+		assert.deepEqual(observed.map(r=>r.rssi),[-51,-55,-67,-69,-73,-55,-55]);
+		assert.deepEqual(observed.map(r=>r.seconds),[121,86522,123,124,125,126,127]);
+		assert.equal(observed.filter(r=>r.name==='Guest').length,4);
+		await assert.rejects(parse(selected.replace('192.0.2.41</span><br><span>Планшет тест</span><br><span>192.0.2.41','192.0.2.41</span><br><span>Планшет тест</span><br><span>192.0.2.250'),''));
+		await assert.rejects(parse(selected.replace('02:CA:00:00:00:01</span></p><p class="visible-xs">','02:CA:00:00:00:09</span></p><p class="visible-xs">'),''));
+		assert.deepEqual(await parse(selected.replace(/<thead>[^]*?<\/thead>/,''),''),observed);
+		// Browser TSV has line breaks between field parts, represented here as spaces.
+		const stockHead=['№','Имя хоста','Имя хоста','','IP- или MAC-адрес','Скорость в реальном времени','Сигнал','Продолжительность','Действие'];
+		const typedTsv=[stockHead,['1','LabelWi-Fi 5 GHz','Other 192.0.2.41 Other 192.0.2.41','','192.0.2.41 02:CA:00:00:00:01 192.0.2.41 02:CA:00:00:00:01','0 kbps 0 kbps','-51 dBm','00:02:01','Edit']];
+		assert.deepEqual(await parse('',tsv(typedTsv)),[{...observed[0],name:''}]);
+		const noIp=typedTsv[1].slice(); noIp[4]='02:CA:00:00:00:01 02:CA:00:00:00:01';
+		noIp[6]='-51 dBm';
+		assert.deepEqual(await parse('',tsv([stockHead,noIp])),[{...observed[0],ip:'',name:''}]);
+		const noIpHtml=selected.replaceAll('192.0.2.41</span><br><span>02:CA:00:00:00:01','02:CA:00:00:00:01').replace('class="visible-xs">-51 дБм','class="visible-xs">-52 дБм');
+		const noIpRows=await parse(noIpHtml,'');
+		assert.equal(noIpRows[0].ip,'');assert.equal(noIpRows[0].rssi,null);
+
+		await assert.rejects(parse('',tsv([stockHead,typedTsv[1].map((v,i)=>i===4?'malformed':i===2?'02:CA:00:00:00:01 192.0.2.41':v)])));
+
+
 
 
 		assert.deepEqual(await parse(html(responsiveText),''),expected);
