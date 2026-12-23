@@ -307,7 +307,7 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 
 If a Wi-Fi interface does not respond, Overview warns you and keeps clients from the interfaces it could read. A successful empty list is different from a read failure. Clients behind a repeater depend on DHCP and neighbor information, and the signal shown for them is the router-to-repeater link. In Resource Monitor → Wi-Fi, a gap is a missing sample, not 0 dBm. Select a point to check its time. Points older than one hour are five-minute averages.
 
-An optional [manual client snapshot](docs/cudy-re3000.md#english) for Cudy RE3000 v1.0 is in development; it shows repeater-provided data, not live measurements.
+An optional [authenticated polling and manual client snapshot](docs/cudy-re3000.md#english) for Cudy RE3000 v1.0 is in development; it shows repeater-provided data, not live measurements.
 
 ### Can I add another domain or remove one address?
 

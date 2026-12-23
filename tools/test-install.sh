@@ -236,6 +236,14 @@ echo "== удаление: настоящий архив релиза =="
 rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
+for f in usr/libexec/nightfall-cudy-setup usr/libexec/nightfall-cudy-key usr/libexec/rpcd/nightfall.cudy usr/libexec/nightfall-cudy/worker.py usr/libexec/nightfall-cudy/key.py usr/libexec/nightfall-cudy/transport.py usr/libexec/nightfall-cudy/table.py usr/libexec/nightfall-cudy/settings.py usr/share/rpcd/acl.d/nightfall-cudy.json etc/init.d/nightfall-cudy; do
+  tar -xOf "$ARCH" "./$f" >/dev/null || fail "missing Cudy integration: $f"
+done
+if tar -tzf "$ARCH" | grep -Eq 'nightfall-cudy-private|nightfall-cudy/cache[.]json|__pycache__'; then
+  fail "private/temporary Cudy data in archive"
+fi
+pass "Cudy optional integration included without runtime data"
+
 tar -xOf "$ARCH" ./usr/share/nightfall/tar-managed | grep -qx nightfall-tar-v1 && pass "TAR ownership marker" || fail "no TAR ownership marker"
 for notice in LICENSE NOTICE LICENSES/musl-COPYRIGHT; do
   tar -xOf "$ARCH" "./usr/share/nightfall/licenses/${notice##*/}" > "$T/notice" || fail "missing $notice"

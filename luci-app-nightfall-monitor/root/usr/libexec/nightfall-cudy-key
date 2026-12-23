@@ -1,0 +1,5 @@
+#!/bin/sh
+# Inspect public login-key fingerprint only, without administrator credentials.
+[ "$#" -eq 1 ] || { printf '%s\n' 'Usage: /usr/libexec/nightfall-cudy-key LAN_IP' >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || { printf '%s\n' 'Optional Python 3 packages are required.' >&2; exit 1; }
+exec python3 -B -E -s /usr/libexec/nightfall-cudy/key.py "$1"

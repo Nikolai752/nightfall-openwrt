@@ -11,6 +11,11 @@ node tools/test-audit-ui.js || exit 1
 node tools/test-cudy-parser.js || exit 1
 node tools/test-cudy-ipv6.js || exit 1
 node tools/test-cudy-neighbours6.js || exit 1
+# Python is a host test dependency, never a mandatory router runtime dependency.
+for t in table transport rpc worker; do
+  PYTHONDONTWRITEBYTECODE=1 python3 "tools/test-cudy-$t.py" || exit 1
+done
+sh tools/test-cudy-package.sh || exit 1
 sh tools/test-block-commit.sh || exit 1
 sh tools/test-block-relay.sh || exit 1
 fail=0
@@ -83,11 +88,14 @@ fi
 
 echo "== sh -n =="
 for f in luci-app-nightfall-monitor/root/usr/libexec/* *.sh; do
+  [ -f "$f" ] || continue
   head -1 "$f" | grep -q 'sh' || continue
   sh -n "$f" 2>/dev/null || err "sh: $f"
 done
 
 sh -n luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector || err "sh: init nightfall-collector"
+sh -n luci-app-nightfall-monitor/root/etc/init.d/nightfall-cudy || err "sh: init nightfall-cudy"
+sh -n luci-app-nightfall-monitor/root/usr/libexec/rpcd/nightfall.cudy || err "sh: rpcd Cudy"
 sh -n tools/build-dns-observer-target.sh || err "sh: target Observer builder"
 grep -q '+nightfall-dns-observer' luci-app-nightfall-monitor/Makefile || err "монитор не зависит от пакета DNS Observer"
 grep -q 'TARGET_CC' nightfall-dns-observer/Makefile || err "пакет DNS Observer не использует target compiler"

@@ -1,0 +1,11 @@
+{
+	"nightfall-cudy": {
+		"description": "Allow reading Cudy client status and managing the optional integration with write access",
+		"read": {
+			"ubus": { "nightfall.cudy": ["status"] }
+		},
+		"write": {
+			"ubus": { "nightfall.cudy": ["configure", "disable"] }
+		}
+	}
+}

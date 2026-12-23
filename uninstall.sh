@@ -109,6 +109,10 @@ if [ "$THEME_ONLY" = 0 ]; then
 	if [ -z "$ROOT" ]; then
 		has nft && nft delete table inet nightfall 2>/dev/null
 		# 3. остановить сборщик и бота (в том числе процессы вне procd)
+		if [ -x /etc/init.d/nightfall-cudy ]; then
+			/etc/init.d/nightfall-cudy stop >/dev/null 2>&1 || :
+			/etc/init.d/nightfall-cudy disable >/dev/null 2>&1 || :
+		fi
 		if [ -x /etc/init.d/nightfall-collector ]; then
 			/etc/init.d/nightfall-collector stop 2>/dev/null
 			/etc/init.d/nightfall-collector disable 2>/dev/null
@@ -150,7 +154,8 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned usr/share/luci/menu.d luci-app-nightfall-monitor.json luci-theme-nightfall.json
 	remove_owned usr/share/nightfall/licenses LICENSE NOTICE musl-COPYRIGHT
 	remove_owned usr/share/nightfall/widgets status.html
-	remove_owned usr/share/rpcd/acl.d luci-app-nightfall-monitor.json
+	remove_owned usr/share/rpcd/acl.d luci-app-nightfall-monitor.json nightfall-cudy.json
+	remove_owned usr/libexec/rpcd nightfall.cudy
 	remove_owned www/luci-static/nightfall/backgrounds aurora-waves.css dots.css flat.css fogmount-underwater-live.css garland-rainglass-forest.css grid.css mesh-drift-neon.css rain-tod-weather.css scenes.css stars.css sunset-ocean.css
 	remove_owned www/luci-static/nightfall/icons alias.svg alias_disabled.svg amneziawg.svg bridge.svg bridge_disabled.svg ethernet.svg ethernet_disabled.svg port_down.svg port_pse_down.svg port_pse_up.svg port_up.svg signal-000-000.svg signal-000-025.svg signal-025-050.svg signal-050-075.svg signal-075-100.svg signal-none.svg switch.svg switch_disabled.svg tunnel.svg tunnel_disabled.svg vlan.svg vlan_disabled.svg vrf.svg vrf_disabled.svg wifi.svg wifi_disabled.svg wireguard.svg wireguard_disabled.svg
 	remove_owned www/luci-static/nightfall/seasons aurora.js autumn.js fogmount.js loader.js rain.js spring.js stars.js summer.js sunset-ocean.js underwater.js winter-landscape.js winter.js worlds.js
@@ -160,15 +165,18 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned usr/share/nightfall apps.list nightfall-monitor.conf.default observer-bundled.sha256 tar-managed write-lock.sh
 	remove_owned www/luci-static/nightfall CHANGELOG.md bg.json cascade.css logo.json logo.svg logo_180.png logo_192.png logo_48.png logo_512.png manifest.json mobile.css nightfall-empty.js nightfall.js prefs.json season-core.js version.json
 	remove_owned www/luci-static/resources menu-nightfall.js nightfall-cudy.js nightfall-cudy-view.js nightfall-cudy-ipv6.js nightfall-devid.js nightfall-monitor-apps.js nightfall-monitor-charts.js nightfall-monitor-collector.js nightfall-monitor-devices.js nightfall-monitor-diagnostics.js nightfall-monitor-format.js nightfall-monitor-history.js nightfall-monitor-logs.js nightfall-monitor-network.js nightfall-monitor-overview.js nightfall-monitor-processes.js nightfall-monitor-security.js nightfall-monitor-self.js nightfall-monitor-services.js nightfall-monitor-settings.js nightfall-monitor-styles.js nightfall-monitor-telegram-panel.js nightfall-monitor-telegram.js nightfall-monitor-traffic.js nightfall-monitor-wifi.js nightfall-netbar.js nightfall-overview.js nightfall-qr.js
-	remove_owned etc/init.d nightfall-collector
+	remove_owned etc/init.d nightfall-collector nightfall-cudy
 	remove_owned etc/sysctl.d 99-nightfall-acct.conf
 	remove_owned etc/uci-defaults 30_luci-theme-nightfall 40_nightfall-collector 41_luci-i18n-nightfall-zh-cn
-	remove_owned usr/libexec nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wol
+	remove_owned usr/libexec nightfall-cudy-setup nightfall-cudy-key nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wol
 	remove_owned www/luci-static nightfall-dark nightfall-light
 	remove_owned etc nightfall-release.pub
 	# Exact legacy installer names and private transient runtime. Backup archives stay.
 	remove_owned tmp nightfall-root.tar.gz nightfall-root.tar.gz.sha256 nightfall-root.tar.gz.sig nightfall-dns.log
 	rm -rf "$ROOT/tmp/nightfall"
+	# The optional integration's credentials and session cache are not retained
+	# after uninstall (even when other Nightfall configuration is preserved).
+	rm -rf "$ROOT/usr/libexec/nightfall-cudy" "$ROOT/etc/nightfall-cudy-private" "$ROOT/tmp/nightfall-cudy"
 	if [ "$WIPE" = 1 ]; then
 		remove_owned etc nightfall-monitor.conf nightfall-prefs.json nightfall-logo.json nightfall-bg.json nightfall-guest.list nightfall-block.list nightfall-block.log nightfall-groups.list nightfall-known.list nightfall-devices.list nightfall-device-map.list nightfall-apps.list nightfall-apps.prev nightfall-dns-keep-default-migrated-v1 nightfall-app-flow-cache-reset-v1 nightfall-journal.log
 	fi

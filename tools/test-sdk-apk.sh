@@ -88,5 +88,10 @@ for p in $pkgs; do
 		luci-theme-nightfall) marker=nightfall.js ;;
 	esac
 	grep -Fq "$marker" "$work/$p.adb"
+	if [ "$p" = luci-app-nightfall-monitor ]; then
+		for file in nightfall-cudy-setup nightfall-cudy-key nightfall.cudy nightfall-cudy.json worker.py key.py settings.py transport.py table.py; do
+			grep -Fq "$file" "$work/$p.adb" || { echo "Missing Cudy integration file: $file" >&2; exit 1; }
+		done
+	fi
 	printf 'Native APK built and inspected: %s\n' "$apk"
 done

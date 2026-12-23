@@ -1,0 +1,16 @@
+#!/bin/sh
+# rpcd executable plugin. Credentials arrive only as JSON on stdin.
+case "$1:$#" in
+list:1) printf '%s\n' '{"status":{},"configure":{"address":"","password":"","cert_sha256":"","mode":"","accept_http":false,"auth_key_sha256":""},"disable":{}}'; exit 0 ;;
+call:2)
+	case "$2" in status|configure|disable) ;; *) exit 1 ;; esac
+	# Browsing an unconfigured router never starts Python or touches the network.
+	if [ "$2" = status ] && [ ! -e /etc/nightfall-cudy-private/credentials.json ] && [ ! -L /etc/nightfall-cudy-private/credentials.json ]; then
+		printf '%s\n' '{"ok":true,"state":"disabled","enabled":false}'; exit 0
+	fi
+	if ! command -v python3 >/dev/null 2>&1; then
+		printf '%s\n' '{"ok":false,"state":"error","enabled":false,"error":"python_missing"}'; exit 0
+	fi
+	exec python3 -B -E -s /usr/libexec/nightfall-cudy/settings.py rpc "$2" ;;
+*) exit 1 ;;
+esac

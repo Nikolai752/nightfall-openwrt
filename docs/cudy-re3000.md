@@ -1,39 +1,75 @@
-# Cudy RE3000 v1.0 · Ручной снимок клиентов / Manual client snapshot / 手动客户端快照
+# Cudy RE3000 v1.0 · Клиенты репитера / Repeater clients / 中继器客户端
 
 [Русский](#русский) · [English](#english) · [简体中文](#简体中文) · [Документация / Documentation / 文档](README.md)
 
 ## Русский
 
-**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0 со штатной прошивкой 2.5.33. Проверки проводятся на синтетических данных; работа на реальном роутере ещё не подтверждена.
+**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0 со штатной прошивкой 2.5.33. Формат таблицы наблюдался на этой модели; протокол входа взят из [опубликованной реализации Cudy Router](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py) для родственных новых прошивок. Совместимость именно с RE3000 и работа на физическом оборудовании пока не подтверждены.
 
-1. Откройте штатный веб-интерфейс репитера и самостоятельно войдите в него. На странице «Устройства» (Devices) выделите и скопируйте только видимую таблицу клиентов, а не всю страницу.
-2. В Nightfall откройте «Статус → Обзор → Wi-Fi сейчас» или «Монитор ресурсов → Wi-Fi». В разделе импорта Cudy вставьте скопированную таблицу. Для обновления снимка повторите копирование из штатного интерфейса.
-3. Группа «Cudy RE3000» показывает данные самого репитера: диапазон Wi-Fi, уровень сигнала клиента (дБм), продолжительность подключения на момент импорта и IPv4, если они присутствуют в таблице. Это снимок, а не измерения в реальном времени. Текущее прямое Wi-Fi-подключение к роутеру имеет приоритет над данными репитера.
+### Автоматическое получение данных
 
-IPv6 не берётся из текста снимка. Адрес отображается только при подтверждённом сопоставлении актуальных LAN/NDP-данных с уникальным MAC клиента, а не общим MAC репитера. Иначе адрес остаётся неизвестным. Импорт не меняет статистику приложений и трафика, DNS Observer, правила доступа или блокировку IPv6.
+1. Опция отключена по умолчанию. На основном OpenWrt проверьте свободное место и наличие Python 3 и `cryptography`. Для OpenWrt 25.12 эти пакеты называются `python3` и [`python3-cryptography`](https://github.com/openwrt/packages/blob/openwrt-25.12/lang/python/python-cryptography/Makefile). Установите их через штатный менеджер пакетов, только если будете включать функцию. Ручной импорт их не требует.
+2. Откройте «Статус → Обзор → Wi-Fi сейчас» или «Монитор ресурсов → Wi-Fi», раздел Cudy. Введите локальный IPv4 репитера, способ подключения и пароль администратора только через доверенный HTTPS-интерфейс основного роутера. Если LuCI открыт по HTTP, используйте локальный SSH и команду `/usr/libexec/nightfall-cudy-setup`: пароль вводится скрытно, а не аргументом команды.
+3. Предпочтителен HTTPS до репитера: требуется действительный сертификат или отдельно проверенный отпечаток SHA-256 сертификата. Не отключайте проверку. Нет автоматического перехода на HTTP.
+4. Если репитер поддерживает только HTTP, отдельно выберите режим HTTP в доверенной изолированной LAN. При первичной настройке на проверенном прямом подключении узнайте и независимо сверьте SHA-256 отпечаток публичного DER SPKI ключа входа с помощью `/usr/libexec/nightfall-cudy-key ADDRESS` (вместо ADDRESS — IPv4 репитера). Не доверяйте отпечатку из непроверенного канала. При изменении ключа вход отклоняется. **HTTP не защищает административную cookie и прочие данные сессии, даже если используется штатное преобразование пароля и проверка ключа. SSH до основного роутера не шифрует участок между роутером и репитером.** В общей или недоверенной сети, либо без надёжной первичной сверки, используйте только ручной снимок.
+5. Служба считывает таблицу устройств штатным способом раз в 60 секунд по HTTPS или 120 секунд по HTTP. При временной ошибке увеличивает интервал до 15 минут; после отказа пароля или несовпадения ключа не повторяет вход до перенастройки. Она не меняет конфигурацию репитера. Смотрите источник, время последнего удачного чтения, состояние ошибки или устаревания. Неподдерживаемая форма входа или изменившийся сертификат/ключ не обходятся; режим можно отключить и удалить пароль.
 
-Не копируйте пароль, cookies, HAR, HTML-код страницы, токены или настройки репитера. Nightfall не входит в репитер автоматически, не опрашивает его в фоне и не отправляет снимок на роутер. Снимок хранится в текущей вкладке браузера: через 5 минут он считается устаревшим, через 1 час отбрасывается. Его можно удалить в любой момент. Не публикуйте таблицу со своими IP и MAC в Issues.
+### Ручной запасной вариант
+
+Самостоятельно войдите в веб-интерфейс Cudy, на странице «Устройства» (Devices) выделите и скопируйте только видимую таблицу клиентов. В Nightfall вставьте её в раздел ручного импорта Cudy и примените снимок. Не копируйте пароль, cookies, HAR, HTML-код страницы, токены или настройки репитера.
+
+Любой снимок отображает диапазон и сигнал клиента репитера, длительность подключения на момент чтения и IPv4, если они присутствуют в таблице. Это не непрерывное измерение. Прямое Wi-Fi-подключение к роутеру имеет приоритет; нулевые скорости не означают, что клиент отключён. Через 5 минут снимок не дополняет живой список, через час отбрасывается при следующей проверке. Ручной снимок хранится в текущей вкладке браузера; автоматический кэш находится в оперативной памяти основного роутера.
+
+IPv6 показывается только при однозначном подтверждении индивидуального адреса по актуальным LAN/NDP-данным и уникальному MAC клиента. Общий MAC репитера и спорные адреса не используются. Ни один режим не меняет статистику приложений и трафика, DNS Observer, правила доступа или блокировку IPv6.
+
+### Конфиденциальность
+
+Настройки автоматического входа хранятся локально на основном роутере в закрытом каталоге, доступном только root; пароль хранится в виде, позволяющем повторный вход. Nightfall не показывает его через чтение RPC и не включает в свой резервный архив или диагностику. Стандартный список сохраняемых файлов Nightfall для sysupgrade также не включает этот каталог. Это не защита от доступа root, полного образа диска и произвольно расширенного бэкапа (например, sysupgrade -c/-o): перед такими копиями проверьте `sysupgrade -l`, отключите интеграцию и забудьте пароль. Не публикуйте секреты, IP/MAC или таблицы сессий в Issues. При полном удалении Nightfall настройки входа и кэш Cudy удаляются.
 
 ## English
 
-**Experimental feature, not yet released.** Intended for Cudy RE3000 v1.0 running stock firmware 2.5.33. Tests use synthetic data; operation on physical hardware has not yet been confirmed.
+**Experimental, unreleased.** Intended for Cudy RE3000 v1.0, stock firmware 2.5.33. The client-table format was observed on this model; the sign-in flow follows the [published Cudy Router implementation](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py) for related recent firmware. The exact RE3000 sign-in and operation on physical hardware have yet to be verified.
 
-1. Open the repeater's stock web interface and sign in yourself. On the Devices page, select and copy only the visible client table, not the entire page.
-2. In Nightfall, open Status → Overview → Wi-Fi now or Resource Monitor → Wi-Fi. Paste the copied table into the Cudy import section. Copy it again from the stock interface to refresh the snapshot.
-3. The “Cudy RE3000” group displays the repeater's own readings: client Wi-Fi band, RSSI (dBm), connection duration at import and IPv4, when present in the table. These are snapshot values, not live measurements. A current direct Wi-Fi association with the router takes priority over repeater evidence.
+### Automatic collection
 
-IPv6 is not imported from the snapshot text. An address is shown only when current trusted LAN/NDP evidence matches the client's unique MAC, never the repeater's shared MAC. Otherwise the address remains unknown. Import does not alter application or traffic accounting, DNS Observer, access rules or IPv6 enforcement.
+1. Disabled by default. Check free space and install Python 3 and `cryptography` on the main OpenWrt router only if enabling this feature. The OpenWrt 25.12 packages are `python3` and [`python3-cryptography`](https://github.com/openwrt/packages/blob/openwrt-25.12/lang/python/python-cryptography/Makefile). Manual import does not require either.
+2. Open Status → Overview → Wi-Fi now or Resource Monitor → Wi-Fi, Cudy section. Enter the repeater's LAN IPv4, connection mode and administrator password only through the main router's trusted HTTPS interface. If LuCI uses HTTP, use local SSH and run `/usr/libexec/nightfall-cudy-setup`. Enter the password at the hidden prompt, never as a command argument.
+3. Prefer HTTPS to the repeater: a valid certificate or an independently verified certificate SHA-256 fingerprint is required. Do not disable validation. There is no automatic HTTP downgrade.
+4. For HTTP-only repeaters, explicitly opt in on a trusted isolated LAN. On a verified direct connection, use `/usr/libexec/nightfall-cudy-key ADDRESS` (replace ADDRESS with the repeater IPv4) to obtain the login public key's DER SPKI SHA-256 fingerprint and verify it independently. Do not trust a fingerprint from an unverified channel. A changed key prevents login. **HTTP leaves the admin session cookie and other session data unencrypted even when the ordinary password transformation and key verification are used. SSH to the main router does not encrypt the router-to-repeater link.** If the LAN is shared/untrusted or the initial key cannot be verified reliably, use manual import instead.
+5. The optional service reads the client table using ordinary authenticated requests every 60 seconds over HTTPS or every 120 seconds over HTTP. Transient errors back off to 15 minutes. A rejected password or key mismatch stops login attempts until reconfiguration. It does not configure the repeater. Check the source, last successful reading, stale/error status. An unsupported form or changed certificate/key is not bypassed. Disable the integration and forget the password at any time.
 
-Do not copy passwords, cookies, HAR files, page source HTML, tokens or repeater settings. Nightfall does not log in automatically, poll the repeater in the background or send the snapshot to the router. The snapshot stays in the current browser tab: it is stale after 5 minutes and discarded after 1 hour. Clear it manually at any time. Do not post a table containing your IP or MAC addresses in public issues.
+### Manual fallback
+
+Sign in to Cudy yourself and select and copy only the visible client table on Devices. Paste it into the manual import section in Nightfall and apply. Do not copy passwords, cookies, HAR, page-source HTML, tokens or settings.
+
+Both modes show access band, client RSSI, connection duration at capture and IPv4 where present. These are snapshots, not continuous measurements. A direct router association takes priority; zero transfer rates do not indicate that a client disconnected. After five minutes a snapshot no longer augments live data; after an hour it is discarded on next access. Manual data remains in the current browser tab; automatic cache remains in the main router's RAM.
+
+IPv6 requires a unique, current LAN/NDP match for the client's individual MAC; shared repeater MACs and conflicting owners are excluded. Neither mode alters traffic or application accounting, DNS Observer, access rules or IPv6 enforcement.
+
+### Privacy
+
+Automatic sign-in settings remain in a private root-only directory on the main router; the stored password permits subsequent sign-ins. Nightfall does not disclose it through read RPC, its backup archive or diagnostics. The normal Nightfall sysupgrade keep list also excludes this directory. This is not protection against root access, a full disk image or expanded backup modes (e.g. sysupgrade -c/-o): check `sysupgrade -l` and disable/forget the password before such backups. Never post credentials or live client/session data in Issues. Completely uninstalling Nightfall removes Cudy credentials and cache.
 
 ## 简体中文
 
-**实验性功能，尚未发布。** 目标设备为使用原厂固件 2.5.33 的 Cudy RE3000 v1.0。测试使用模拟数据，尚未确认实机运行效果。
+**实验性功能，尚未发布。** 目标设备为原厂固件 2.5.33 的 Cudy RE3000 v1.0。已观察到该型号的客户端表格格式；登录流程参考适用于相关新版固件的[公开 Cudy Router 实现](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py)。尚未确认该型号的实际登录兼容性及实机运行效果。
 
-1. 打开中继器的原厂网页管理界面并自行登录。在“设备”(Devices) 页面中仅选择并复制可见的客户端表格，不要复制整个网页。
-2. 在 Nightfall 中打开“状态 → 概览 → 当前 Wi-Fi”或“资源监控 → Wi-Fi”。将复制的表格粘贴到 Cudy 导入区域。需要刷新快照时，请重新从原厂界面复制表格。
-3. “Cudy RE3000”分组显示中继器自身提供的数据：客户端 Wi-Fi 频段、信号强度（dBm）、导入时的连接时长及 IPv4 地址（以表格中存在的数据为准）。这些是快照值，而非实时测量数据。路由器当前确认的直连 Wi-Fi 关联优先于中继器快照。
+### 自动采集
 
-不会从快照文本导入 IPv6。仅当当前可信 LAN/NDP 数据与客户端唯一的 MAC 地址匹配时才显示 IPv6 地址，不能使用中继器的共享 MAC；否则地址保持未知。导入不会改变应用或流量统计、DNS Observer、访问控制规则及 IPv6 封锁行为。
+1. 默认关闭。仅在需要自动采集时，检查主 OpenWrt 路由器剩余空间并通过包管理器安装 Python 3 和 `cryptography`。OpenWrt 25.12 的包名为 `python3` 及 [`python3-cryptography`](https://github.com/openwrt/packages/blob/openwrt-25.12/lang/python/python-cryptography/Makefile)。手动导入无需这些依赖。
+2. 打开“状态 → 概览 → 当前 Wi-Fi”或“资源监控 → Wi-Fi”中的 Cudy 区域。仅通过主路由器可信 HTTPS 界面输入中继器局域网 IPv4、连接方式及管理员密码。LuCI 使用 HTTP 时，通过本地 SSH 运行 `/usr/libexec/nightfall-cudy-setup`，在隐藏提示处输入密码，请勿将密码作为命令行参数。
+3. 优先使用到中继器的 HTTPS，要求有效证书或独立核验的 SHA-256 证书指纹。请勿关闭验证，系统不会自动降级至 HTTP。
+4. 仅支持 HTTP 的中继器，在可信隔离 LAN 环境中明确选择 HTTP 模式。首次在经过验证的直连环境中运行 `/usr/libexec/nightfall-cudy-key ADDRESS`（将 ADDRESS 替换为中继器 IPv4），获取并独立核验登录公钥 DER SPKI 的 SHA-256 指纹。请勿信任未经验证的渠道提供的指纹。密钥改变时拒绝登录。**即使使用正常密码转换及公钥验证，HTTP 仍不加密管理员会话 Cookie 和其他会话数据。到主路由器的 SSH 不会加密主路由器至中继器的链路。** 如果网络不可信或无法可靠核验初始密钥，请使用手动导入。
+5. 可选服务通过正常身份验证读取客户端表格，HTTPS 每 60 秒或 HTTP 每 120 秒一次。临时错误将间隔延长至 15 分钟；密码被拒绝或密钥不匹配时，重新配置前停止登录尝试。服务不更改中继器配置。查看来源、最后成功读取时间及过期或错误状态。不绕过不支持的登录表单、证书或密钥变更。可随时关闭集成并忘记密码。
 
-请勿复制密码、Cookie、HAR 文件、网页 HTML 源代码、令牌或中继器设置。Nightfall 不会自动登录、在后台轮询中继器或将快照发送至路由器。快照保存在当前浏览器标签页内：5 分钟后标记为过期，1 小时后丢弃。可随时手动清除。请勿在公开 Issue 中发布包含自己的 IP 或 MAC 地址的表格。
+### 手动备用方式
+
+自行登录 Cudy 后，在“设备”(Devices) 页面中仅选择和复制可见客户端表格，粘贴到 Nightfall 手动导入区域并应用。请勿复制密码、Cookie、HAR、网页源码 HTML、令牌或设置。
+
+两种模式显示客户端接入频段、信号强度、采集时连接时长及 IPv4（若存在）。这些是快照而非连续测量。主路由器确认的直连关联优先；零传输速率并不意味着离线。5 分钟后快照不再补充实时列表，1 小时后再次访问时丢弃。手动数据留在当前浏览器标签页；自动缓存留在主路由器 RAM。
+
+只有当前 LAN/NDP 能够唯一确认客户端独立 MAC 时才显示 IPv6；不采用中继器共享 MAC 或有冲突的归属信息。两种模式均不改变流量统计、应用统计、DNS Observer、访问控制或 IPv6 封锁。
+
+### 隐私
+
+自动登录设置保存在主路由器仅 root 可访问的私有目录；保存的密码可用于再次登录。Nightfall 不通过只读 RPC、自己的备份档案或诊断披露密码。Nightfall 的常规 sysupgrade 保留文件列表也不包含该目录。这无法防御 root 访问、完整磁盘镜像或任意扩展的备份模式（如 sysupgrade -c/-o）：此类备份前，请检查 `sysupgrade -l` 并关闭集成、忘记密码。请勿在公开 Issue 中发布密码、客户端 IP/MAC 或会话数据。完整卸载 Nightfall 会清除 Cudy 凭据及缓存。

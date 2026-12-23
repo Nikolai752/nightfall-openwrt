@@ -49,8 +49,8 @@ function single(set, empty) {
 	if (set.size > 1) invalid();
 	return set.size ? set.values().next().value : empty;
 }
-function canonicalRows(rows) {
-	if (!Array.isArray(rows) || !rows.length || rows.length > MAX_ROWS) invalid();
+function canonicalRows(rows, allowEmpty = false) {
+	if (!Array.isArray(rows) || (!rows.length && !allowEmpty) || rows.length > MAX_ROWS) invalid();
 	const result = new Map(), ips = new Map();
 	for (const r of rows) {
 		if (!r || typeof r !== 'object' || Array.isArray(r) ||
@@ -234,6 +234,7 @@ function textRows(text) {
 function clear() { sessionStorage.removeItem(KEY); }
 
 return baseclass.extend({
+	clean: function(rows) { return canonicalRows(rows, true); },
 	parseClipboard: function(html, text) {
 		if ((html != null && typeof html !== 'string') || (text != null && typeof text !== 'string') ||
 			(html || '').length > MAX_INPUT || (text || '').length > MAX_INPUT) invalid();

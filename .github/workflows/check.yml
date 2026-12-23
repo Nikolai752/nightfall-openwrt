@@ -27,9 +27,9 @@ jobs:
         run: |
           set -eu
           sh tools/prepare-usign.sh >> "$GITHUB_PATH"
-          if ! command -v shellcheck || ! command -v busybox; then
+          if ! command -v shellcheck || ! command -v busybox || ! /usr/bin/python3 -c "import cryptography" >/dev/null 2>&1; then
             sudo apt-get update
-            sudo apt-get install -y shellcheck busybox
+            sudo apt-get install -y shellcheck busybox python3-cryptography
           fi
 
       # Fast static checks and focused regression tests.
@@ -38,7 +38,11 @@ jobs:
 
       - name: ShellCheck and trust boundaries
         run: |
-          shellcheck -s sh -S error install*.sh uninstall.sh build-release.sh tools/prepare-*.sh luci-app-nightfall-monitor/root/usr/libexec/nightfall-*
+          set -- install*.sh uninstall.sh build-release.sh tools/prepare-*.sh
+          for f in luci-app-nightfall-monitor/root/usr/libexec/nightfall-*; do
+            [ ! -f "$f" ] || set -- "$@" "$f"
+          done
+          shellcheck -s sh -S error "$@" luci-app-nightfall-monitor/root/etc/init.d/nightfall-cudy luci-app-nightfall-monitor/root/usr/libexec/rpcd/nightfall.cudy
           sh tools/test-config-input.sh
           sh tools/test-bot-startup.sh
           sh tools/test-download-race.sh
@@ -124,6 +128,7 @@ jobs:
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
           node tools/smoke-overview.js
+          node tools/test-cudy-auto.js
           node tools/test-temp.js
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

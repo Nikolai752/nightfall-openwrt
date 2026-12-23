@@ -27,6 +27,22 @@ if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nig
 	echo "Nightfall TAR installation detected. Back up settings and remove the TAR installation before installing packages." >&2
 	exit 1
 fi
+if [ -z "$$root" ] && [ -x /etc/init.d/nightfall-cudy ]; then
+	/etc/init.d/nightfall-cudy stop >/dev/null 2>&1 || :
+fi
+exit 0
+endef
+
+# Runtime Python and cryptography are intentionally opt-in. The ordinary
+# monitor and manual snapshot work without these packages.
+define Package/luci-app-nightfall-monitor/prerm
+#!/bin/sh
+root="$${IPKG_INSTROOT:-}"
+if [ -z "$$root" ] && [ "$${PKG_UPGRADE:-0}" != 1 ]; then
+	/etc/init.d/nightfall-cudy stop >/dev/null 2>&1 || :
+	/etc/init.d/nightfall-cudy disable >/dev/null 2>&1 || :
+	rm -rf /etc/nightfall-cudy-private /tmp/nightfall-cudy
+fi
 exit 0
 endef
 

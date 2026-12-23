@@ -117,10 +117,15 @@ H="$STAGE/usr/share/ucode/luci/template/themes/nightfall/header.ut"
 [ -f CHANGELOG.md ] && cp CHANGELOG.md luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md
 [ -f CHANGELOG.md ] && cp CHANGELOG.md "$STAGE/www/luci-static/nightfall/CHANGELOG.md"
 # Права на исполнение (в git на Windows они теряются).
-chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
+chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/init.d/nightfall-cudy "$STAGE"/usr/libexec/rpcd/nightfall.cudy "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
+# Never package interpreter caches or any local runtime/credential data.
+find "$STAGE/usr/libexec/nightfall-cudy" -type d -name __pycache__ -prune -exec rm -rf {} +
+if [ -e "$STAGE/etc/nightfall-cudy-private" ] || [ -e "$STAGE/tmp/nightfall-cudy" ]; then
+	echo "ОШИБКА: архив содержит закрытые данные Cudy." >&2; exit 1
+fi
 
 # Reject incomplete staging trees before creating a release archive.
-for f in "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector; do
+for f in "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/init.d/nightfall-cudy "$STAGE"/usr/libexec/rpcd/nightfall.cudy; do
 	[ -f "$f" ] || continue
 	[ -s "$f" ] || { echo "ОШИБКА: пустой обязательный скрипт: $f" >&2; exit 1; }
 	sh -n "$f" || { echo "ОШИБКА: повреждённый shell-скрипт: $f" >&2; exit 1; }

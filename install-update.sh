@@ -376,6 +376,8 @@ awk '
   p=$0
   if (substr(p,1,1) == "/") bad=1
   if (substr(p,1,2) == "./") p=substr(p,3)
+  # This is runtime state, never a package-managed file (including rollback).
+  if (p ~ /^etc\/nightfall-cudy-private(\/|$)/ || p ~ /^tmp\/nightfall-cudy(\/|$)/) bad=1
   n=split(p, part, "/")
   for (i=1; i<=n; i++) if (part[i] == "..") bad=1
 }
@@ -444,7 +446,18 @@ state installing 65 "Сохраняю копию текущих файлов"
 if [ -z "$ROOT" ]; then ensure_base64; fi
 
 # --- остановить сборщик и бота перед заменой файлов ---
+CUDY_ENABLED=0
+restart_cudy() {
+	[ -z "$ROOT" ] && [ "$CUDY_ENABLED" = 1 ] || return 0
+	if [ -x /etc/init.d/nightfall-cudy ]; then
+		/etc/init.d/nightfall-cudy start >/dev/null 2>&1 || say "Cudy: не удалось возобновить опциональную службу."
+	fi
+}
 if [ -z "$ROOT" ]; then
+	if [ -x /etc/init.d/nightfall-cudy ]; then
+		/etc/init.d/nightfall-cudy enabled && CUDY_ENABLED=1
+		/etc/init.d/nightfall-cudy stop >/dev/null 2>&1 || :
+	fi
 	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
 	# procd stops asynchronously. Never signal unrelated or manually started processes.
 	waited=0
@@ -452,10 +465,10 @@ if [ -z "$ROOT" ]; then
 		running=0
 		for p in /proc/[0-9]*; do
 			cmd=$( { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null )
-			case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot "*|"sh /usr/libexec/nightfall-bot "*|"/usr/sbin/nightfall-dns-observer "*) running=1; break ;; esac
+			case "$cmd" in "/bin/sh /usr/libexec/nightfall-collector "*|"sh /usr/libexec/nightfall-collector "*|"/bin/sh /usr/libexec/nightfall-bot "*|"sh /usr/libexec/nightfall-bot "*|"/usr/sbin/nightfall-dns-observer "*|"/usr/bin/python3 -B -E -s /usr/libexec/nightfall-cudy/worker.py "*) running=1; break ;; esac
 		done
 		[ "$running" = 1 ] || break
-		[ "$waited" -lt 20 ] || die "Службы Nightfall ещё работают. Установка прервана до замены файлов."
+		[ "$waited" -lt 20 ] || { restart_cudy; die "Службы Nightfall ещё работают. Установка прервана до замены файлов."; }
 		sleep 1
 		waited=$((waited + 1))
 	done
@@ -471,6 +484,7 @@ if [ -s "$WORK/exist.list" ]; then
 	if ! tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
 		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		restart_cudy
 		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
 	fi
 fi
@@ -512,6 +526,7 @@ state installing 75 "Устанавливаю версию $NEW"
 if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
 	if rollback && [ "$(installed)" = "$OLD" ]; then
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+		restart_cudy
 		die "Ошибка установки, прежняя версия восстановлена." rolledback
 	fi
 	die "КРИТИЧЕСКАЯ ОШИБКА: откат не выполнен полностью. Требуется ручное восстановление." rollback_failed
@@ -520,7 +535,8 @@ fi
 # --- права и регистрация ---
 while IFS= read -r f; do
 	case "$f" in
-		usr/libexec/nightfall-*|etc/init.d/nightfall-collector)
+		usr/libexec/nightfall-*/?*) ;;
+		usr/libexec/nightfall-*|etc/init.d/nightfall-collector|etc/init.d/nightfall-cudy|usr/libexec/rpcd/nightfall.cudy)
 			[ -L "$ROOT/$f" ] || chmod 755 "$ROOT/$f" 2>/dev/null ;;
 	esac
 done < "$WORK/files.list"
@@ -557,6 +573,15 @@ if [ -z "$ROOT" ]; then
 		fi
 	else
 		die "Не удалось настроить Collector: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+	fi
+fi
+
+if [ -z "$ROOT" ] && [ "$CUDY_ENABLED" = 1 ]; then
+	if grep -Fxq 'etc/init.d/nightfall-cudy' "$WORK/files.list"; then
+		restart_cudy
+	else
+		/etc/init.d/nightfall-cudy disable >/dev/null 2>&1 || :
+		say "Cudy: служба отключена, поскольку выбранный архив не содержит интеграцию."
 	fi
 fi
 

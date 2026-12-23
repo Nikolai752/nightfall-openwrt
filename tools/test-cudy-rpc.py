@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Local-only tests for the executable RPC and settings boundary; no service or network calls."""
+import importlib.util
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import tempfile
+import unittest
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+BASE = ROOT / 'luci-app-nightfall-monitor/root/usr/libexec'
+SPEC = importlib.util.spec_from_file_location('settings', BASE / 'nightfall-cudy/settings.py')
+settings = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(settings)
+CONFIG = {'address': '192.168.10.2', 'password': 'synthetic secret', 'cert_sha256': 'a' * 64}
+ROW = {'mac': '02:00:00:00:00:01', 'ip': '192.168.10.3', 'name': 'Fixture', 'band': '5g', 'rssi': -60, 'seconds': 12}
+
+
+class SettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = pathlib.Path(self.tmp.name)
+        self.actions = []
+        self.now = 1800000000
+        self.fail = None
+        self.api = settings.Settings(self.root/'private', self.root/'cache', owner=os.getuid(),
+                                     controller=self.controller, clock=lambda: self.now,
+                                     dependency_check=lambda: True)
+
+    def controller(self, action):
+        self.actions.append(action)
+        return action != self.fail
+
+    def put(self, value):
+        self.api.cache_dir.mkdir(mode=0o700, exist_ok=True)
+        self.api.cache.write_text(json.dumps(value))
+        self.api.cache.chmod(0o600)
+
+    def configure(self):
+        out = self.api.configure(CONFIG)
+        self.assertEqual(out, {'ok':True,'state':'waiting','enabled':True,'address':CONFIG['address'],'mode':'https','pinConfigured':True,'authKeyConfigured':False})
+        self.assertEqual(self.actions, ['stop','enable','restart'])
+        self.assertEqual(stat.S_IMODE(self.api.config_dir.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(self.api.credentials.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(self.api.credentials.read_text()), dict(CONFIG,mode='https',auth_key_sha256=''))
+        self.assertNotIn(CONFIG['password'], json.dumps(out))
+        self.assertNotIn(CONFIG['cert_sha256'], json.dumps(out))
+
+    def test_api_contract(self):
+        self.assertEqual(self.api.status(), {'ok':True,'state':'disabled','enabled':False})
+        self.configure()
+        self.put({'state':'ok','observed':self.now,'rows':[ROW]})
+        self.assertEqual(self.api.status()['rows'], [ROW])
+        self.now += 300
+        stale = self.api.status()
+        self.assertEqual(stale['state'], 'stale'); self.assertNotIn('rows',stale)
+        self.now += 3300
+        expired = self.api.status()
+        self.assertEqual(expired['state'],'waiting'); self.assertNotIn('observed',expired); self.assertFalse(self.api.cache.exists())
+        self.put({'state':'ok','observed':self.now,'rows':[ROW]})
+        self.assertEqual(self.api.disable(), {'ok':True,'state':'disabled','enabled':False})
+        self.assertEqual(self.actions[-2:], ['stop','disable'])
+        self.assertFalse(self.api.credentials.exists()); self.assertFalse(self.api.cache.exists())
+
+    def test_invalid_input(self):
+        for addr in ('0.0.0.0','127.0.0.1','169.254.1.1','192.0.2.1','192.168.1.0','192.168.1.255','8.8.8.8','239.1.2.3','192.168.1.2:443','192.168.001.2','http://192.168.1.2','::1'):
+            self.assertEqual(self.api.configure(dict(CONFIG,address=addr))['error'], 'invalid_input',addr)
+        for bad in (dict(CONFIG,password=''),dict(CONFIG,password='x'*257),dict(CONFIG,password='x\n'),dict(CONFIG,password=1),dict(CONFIG,password='\ud800'),dict(CONFIG,cert_sha256='xyz'),dict(CONFIG,cert_sha256=1),dict(CONFIG,extra='x')):
+            self.assertEqual(self.api.configure(bad)['error'],'invalid_input')
+        self.assertEqual(settings.rpc(self.api,'configure',b'{"address":"192.168.1.2","address":"192.168.1.3"}')['error'],'invalid_input')
+        self.assertEqual(settings.rpc(self.api,'status',b'{"x":1}')['error'],'invalid_input')
+        self.assertEqual(settings.rpc(self.api,'disable',b'[]')['error'],'invalid_input')
+        self.assertEqual(settings.rpc(self.api,'configure',b'x'*9000)['error'],'invalid_input')
+        self.assertEqual(self.actions,[])
+        self.assertFalse(self.api.credentials.exists())
+
+    def test_explicit_http_mode(self):
+        key='b'*64
+        valid=dict(CONFIG,mode='http-lan',cert_sha256='',auth_key_sha256=key,accept_http=True)
+        for bad in (dict(valid,accept_http=False),dict(valid,accept_http='true'),dict(valid,auth_key_sha256=''),dict(valid,auth_key_sha256='zz'),dict(valid,cert_sha256='a'*64),dict(valid,mode='https'),dict(valid,mode='auto'),dict(valid,mode='HTTP-LAN')):
+            self.assertEqual(self.api.configure(bad)['error'],'invalid_input')
+        self.assertEqual(self.api.configure({k:v for k,v in valid.items() if k!='accept_http'})['error'],'invalid_input')
+        self.assertEqual(self.actions,[])
+        out=self.api.configure(valid)
+        self.assertTrue(out['ok']); self.assertEqual(out['mode'],'http-lan')
+        self.assertTrue(out['authKeyConfigured']); self.assertFalse(out['pinConfigured'])
+        self.assertNotIn(key,json.dumps(out)); self.assertNotIn(CONFIG['password'],json.dumps(out))
+        stored=json.loads(self.api.credentials.read_text())
+        self.assertEqual(stored,{k:v for k,v in valid.items() if k!='accept_http'})
+        self.assertEqual(self.api.status(),out)
+        self.put({'state':'ok','observed':self.now,'rows':[dict(ROW,name=key)]})
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        stored['accept_http']=True
+        self.api.credentials.write_text(json.dumps(stored))
+        self.assertEqual(self.api.status()['error'],'invalid_config')
+        # Previous HTTPS credentials without mode continue working.
+        self.api.credentials.write_text(json.dumps(CONFIG))
+        self.api.cache.unlink()
+        out=self.api.status(); self.assertTrue(out['ok']); self.assertEqual(out['mode'],'https')
+        self.assertTrue(out['pinConfigured']); self.assertFalse(out['authKeyConfigured'])
+
+    def test_rpc_and_lock(self):
+        encode=lambda v:json.dumps(v).encode()
+        out=settings.rpc(self.api,'configure',encode(CONFIG))
+        self.assertTrue(out['ok']); self.assertEqual(out['state'],'waiting')
+        self.assertEqual(settings.rpc(self.api,'status',b'{}'),out)
+        with self.api.locked():
+            denied=settings.rpc(self.api,'configure',encode(dict(CONFIG,password='other secret')))
+            self.assertFalse(denied['ok']); self.assertEqual(denied['error'],'settings_failed')
+            self.assertEqual(json.loads(self.api.credentials.read_text())['password'],CONFIG['password'])
+        self.put({'state':'error','error':'auth'})
+        status=settings.rpc(self.api,'status',b'{}')
+        self.assertFalse(status['ok']); self.assertNotIn('rows',status)
+        self.assertTrue(settings.rpc(self.api,'disable',b'{}')['ok'])
+
+    def test_failure_is_safe(self):
+        self.api.dependency_check=lambda:False
+        self.assertEqual(self.api.configure(CONFIG)['error'],'unavailable')
+        self.assertEqual(self.actions,[])
+        self.api.dependency_check=lambda:True
+        self.fail='stop'
+        self.assertEqual(self.api.configure(CONFIG)['error'],'stop_failed')
+        self.assertFalse(self.api.credentials.exists())
+        self.fail='restart'
+        out=self.api.configure(CONFIG)
+        self.assertEqual(out,{'ok':False,'state':'error','enabled':False,'error':'start_failed'})
+        self.assertFalse(self.api.credentials.exists())
+        self.assertEqual(self.actions[-5:],['stop','enable','restart','stop','disable'])
+
+    def test_cache_sanitized(self):
+        self.configure()
+        for row in (dict(ROW,name=CONFIG['password']),dict(ROW,name='<b>bad</b>'),dict(ROW,name='\u202eunsafe'),dict(ROW,name='x'*81),dict(ROW,rssi=True),dict(ROW,rssi=0),dict(ROW,mac='03:00:00:00:00:01'),dict(ROW,ip='255.1.2.3'),dict(ROW,seconds=-1),dict(ROW,band=''),dict(ROW,unexpected='x')):
+            self.put({'state':'ok','observed':self.now,'rows':[row]})
+            out=self.api.status(); self.assertEqual(out['error'],'invalid_cache',row); self.assertNotIn('rows',out)
+        self.put({'state':'ok','observed':self.now,'rows':[ROW,ROW]})
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.put({'state':'ok','observed':self.now+1,'rows':[ROW]})
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.put({'state':'ok','observed':self.now,'rows':[ROW],'password':CONFIG['password']})
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.put({'state':'error','observed':self.now,'rows':[],'error':CONFIG['password']})
+        out=self.api.status(); self.assertEqual(out['error'],'worker_error'); self.assertNotIn(CONFIG['password'],json.dumps(out))
+        self.put({'state':'error','error':'auth'})
+        self.assertEqual(self.api.status()['error'],'auth')
+
+    def test_strict_storage(self):
+        self.configure()
+        self.put({'state':'ok','observed':self.now,'rows':[ROW]})
+        self.api.cache.chmod(0o644)
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.api.cache.chmod(0o600); self.api.cache.write_bytes(b'x'*(settings.MAX_CACHE+1))
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.api.cache.unlink()
+        self.api.cache.symlink_to(self.api.credentials)
+        result=self.api.status(); self.assertEqual(result['error'],'invalid_cache'); self.assertNotIn(CONFIG['password'],json.dumps(result))
+        self.api.cache.unlink(); os.mkfifo(self.api.cache,0o600)
+        self.assertEqual(self.api.status()['error'],'invalid_cache')
+        self.api.cache.unlink()
+        self.api.credentials.chmod(0o644)
+        self.assertEqual(self.api.status()['error'],'invalid_config')
+        self.api.credentials.chmod(0o600)
+        self.api.config_dir.chmod(0o755)
+        self.assertEqual(self.api.status()['error'],'invalid_config')
+
+    def test_acl_list(self):
+        acl=json.loads((BASE.parent/'share/rpcd/acl.d/nightfall-cudy.json').read_text())['nightfall-cudy']
+        self.assertEqual(acl['read']['ubus']['nightfall.cudy'],['status'])
+        self.assertEqual(acl['write']['ubus']['nightfall.cudy'],['configure','disable'])
+        listing=subprocess.check_output(['/bin/sh',str(BASE/'rpcd/nightfall.cudy'),'list'],env={'PATH':'/absent'})
+        self.assertEqual(json.loads(listing),{'status':{},'configure':{'address':'','password':'','cert_sha256':'','mode':'','accept_http':False,'auth_key_sha256':''},'disable':{}})
+        self.assertTrue(os.access(BASE/'rpcd/nightfall.cudy',os.X_OK))
+        self.assertTrue(os.access(BASE/'nightfall-cudy-setup',os.X_OK))
+
+
+if __name__ == '__main__':
+    unittest.main()

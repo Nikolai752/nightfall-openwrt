@@ -9,7 +9,13 @@ const src = Object.fromEntries(modules.map(n => [n, fs.readFileSync(path.join(__
 const loader = `const CUDY_MODULES = (() => {
     const sources = ${JSON.stringify(src)}, loaded = {};
     for (const [name, source] of Object.entries(sources)) {
-        const args = ['baseclass'], values = [{ extend: o => o }];
+        const args = ['baseclass','rpc'], values = [{ extend: o => o }, { declare: spec => (...a) => {
+            if (spec.object === 'nightfall.cudy' || spec.object === 'session') {
+                if (window.__cudyRPC) return Promise.resolve(window.__cudyRPC(spec, a));
+                return Promise.resolve(spec.method === 'status' ? {enabled:false,state:'disabled'} : false);
+            }
+            return Promise.reject(Error('Unexpected Cudy service call'));
+        }}];
         for (const [, id, alias] of source.matchAll(/^'require (nightfall-cudy[\\w-]*) as (\\w+)';/gm)) {
             if (!loaded[id]) throw Error('Cudy fixture missing dependency ' + id);
             args.push(alias); values.push(loaded[id]);
@@ -42,6 +48,10 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         await panel.waitFor({state:'attached'});
         await page.evaluate(()=>{window.__cudyExec=window.__exec;window.__cudyExecCalls=[];window.__exec=(c,a)=>{window.__cudyExecCalls.push([c,a]);return window.__cudyExec(c,a);};});
         if (!await panel.evaluate(e=>e.open)) await panel.locator(':scope > summary').click();
+        await panel.getByText('Автоматический сбор выключен',{exact:true}).waitFor();
+        assert(await panel.getByText('Откройте Nightfall по HTTPS',{exact:false}).count() === 1);
+        assert(!await panel.locator('input[type=password]').isVisible(),'HTTP must not allow credential entry');
+        assert(!await panel.getByRole('button',{name:'Сохранить и включить'}).isVisible());
         const paste = panel.locator('textarea'), apply = panel.getByRole('button',{name:'Применить снимок',exact:true});
         const clear = panel.getByRole('button',{name:'Удалить снимок',exact:true});
         const table = makeTable(direct, proxy);
@@ -118,6 +128,29 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         assert.equal((await storage()).rows.length,6);
         await clear.click(); await redraw();
         assert.equal(await storage(),null); assert.equal(await extras.count(),0);
+        // Simulate sanitized backend status only: no real authentication/credentials.
+        const fixtures = [{mac:'02:00:00:00:00:95',name:'AutoFixture',ip:'192.0.2.95',band:'5g',rssi:-44,seconds:20}];
+        await page.evaluate(rows => {
+            window.__cudyAutoCalls=0;
+            window.__cudyRPC=(spec,args)=>{
+                if (spec.method === 'status') { window.__cudyAutoCalls++; return { enabled:true,state:window.__cudyAutoStale?'stale':'ok',observed:Math.floor(Date.now()/1000),rows }; }
+                throw Error('Read-only fixture: '+spec.method);
+            };
+        },fixtures);
+        if (!overview) await page.clock.install();
+        await page.clock.fastForward(61000);
+        await redraw();
+        await panel.getByText('AutoFixture',{exact:false}).first().waitFor();
+        assert.equal(await storage(),null,'automatic observations must not persist to storage');
+        assert.equal(await extras.count(),1);
+        const reads=await page.evaluate(()=>window.__cudyAutoCalls);
+        await redraw(); await redraw();
+        assert.equal(await page.evaluate(()=>window.__cudyAutoCalls),reads,'status RPC rate limit');
+        await page.evaluate(()=>window.__cudyAutoStale=true);
+        await page.clock.fastForward(61000); await redraw();
+        await panel.getByText('Автоматические данные устарели',{exact:false}).waitFor();
+        assert.equal(await extras.count(),0);
+        await page.evaluate(()=>{delete window.__cudyRPC;delete window.__cudyAutoStale;});
         const calls = await page.evaluate(()=>window.__cudyExecCalls);
         assert(calls.some(([,a])=>a?.[0]==='cudy-neighbours6'),'confirmed IPv6 requires router evidence');
         assert(calls.filter(([,a])=>a?.[0]==='cudy-neighbours6').every(([,a])=>a.length===1),'no clipboard or IP/MAC submitted in Cudy-specific read');

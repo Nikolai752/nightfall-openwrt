@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Isolated worker/route/cache/expiry checks: no device, credential store or external network."""
+import contextlib
+import io
+import importlib.util
+import json
+import os
+from pathlib import Path
+import stat
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
+        'luci-app-nightfall-monitor/root/usr/libexec/nightfall-cudy'))
+from key import main as key_main
+from settings import Settings, rpc, validate_config
+from worker import LinkError, Worker, lan_device
+
+
+ADDR = '192.168.89.42'
+MAC = '02:00:00:00:00:09'
+TABLE = '<table><tr><th>Device name</th><th>IP</th><th>MAC</th></tr><tr>' + ''.join(
+    '<td>' + x + '</td>' for x in ('1', 'Test tablet Wi-Fi 5 GHz', '192.0.2.9', MAC,
+                                    '-61 dBm', '0 Kbit/s', '00:01:02')) + '</tr></table>'
+EMPTY = '<table><tr><th>Device name</th><th>IP</th><th>MAC</th></tr></table>'
+LAN = {'up': True, 'l3_device': 'br-lan.test', 'ipv4-address': [{'address': '192.168.89.1', 'mask': 24}]}
+ROUTE = ADDR + ' dev br-lan.test src 192.168.89.1 uid 0\n   cache\n'
+PRIVATE_TEST_PASSWORD = 'not-an-account-credential/synthetic'
+
+
+class RemoteError(Exception):
+    code = 'auth_failed'
+
+
+class Mock:
+    def __init__(self):
+        self.payload = TABLE
+        self.reads = 0
+        self.cleared = 0
+
+    def read_table(self, password):
+        self.reads += 1
+        self.asserted = password == PRIVATE_TEST_PASSWORD
+        if isinstance(self.payload, Exception):
+            raise self.payload
+        return self.payload
+
+    def clear(self):
+        self.cleared += 1
+
+
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.time = 1900000000
+        self.settings = Settings(self.base / 'settings', self.base / 'cache', owner=os.getuid(),
+                                 clock=lambda: self.time, controller=lambda _: True)
+        self.settings.directory(self.settings.config_dir, create=True)
+        self.settings.save(validate_config({'address': ADDR, 'password': PRIVATE_TEST_PASSWORD}))
+        self.mock = Mock()
+        self.bindings = []
+        self.route = lambda _: 'br-lan.test'
+        def factory(config, dev):
+            self.bindings.append((dev, config['mode']))
+            return self.mock
+        self.worker = Worker(self.settings, lambda a: self.route(a), factory, lambda: self.time)
+
+    def test_inventory_and_no_secret_cache(self):
+        self.assertEqual(self.worker.once(), 60)
+        out = self.settings.status()
+        self.assertEqual(out['state'], 'ok')
+        self.assertTrue(self.mock.asserted)
+        self.assertEqual([(r['mac'],r['band'],r['rssi']) for r in out['rows']], [(MAC,'5g',-61)])
+        self.assertNotIn(PRIVATE_TEST_PASSWORD, self.settings.cache.read_text())
+        self.assertNotIn('<table>', self.settings.cache.read_text())
+        self.assertEqual(stat.S_IMODE(self.settings.cache.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.settings.cache_dir.stat().st_mode), 0o700)
+        self.mock.payload = EMPTY
+        self.assertEqual(self.worker.once(), 60)
+        self.assertEqual(self.settings.status()['rows'], [])
+        self.assertEqual(self.bindings, [('br-lan.test','https')])
+
+    def test_transient_and_rejected_auth(self):
+        self.worker.once()
+        self.mock.payload = RemoteError('never export the response, cookie or ' + PRIVATE_TEST_PASSWORD)
+        self.assertEqual(self.worker.once(), 900)
+        out = self.settings.status()
+        self.assertEqual(out['state'], 'stale')
+        self.assertEqual(out['error'], 'auth')
+        self.assertFalse(out.get('rows'))
+        self.assertNotIn(PRIVATE_TEST_PASSWORD, self.settings.cache.read_text())
+        self.assertEqual(self.worker.once(),900)
+        self.assertEqual(self.mock.reads,2)  # latch, no further attempts until reconfiguration
+        self.time += 3600
+        self.assertFalse(self.settings.status().get('rows'))
+
+    def test_address_change_or_deletion_discards_in_flight_response(self):
+        def changed(_):
+            self.settings.remove_file(self.settings.credentials)
+            return TABLE
+        self.mock.read_table = changed
+        self.worker.once()
+        self.assertFalse(self.settings.cache.exists())
+        self.assertIsNone(self.worker.once())
+
+    def test_invalid_and_offlink_do_not_send(self):
+        self.route = lambda _: (_ for _ in ()).throw(LinkError())
+        self.assertEqual(self.worker.once(),60)
+        self.assertEqual(self.worker.once(),120)
+        self.assertEqual(self.mock.reads,0)
+        self.settings.credentials.chmod(0o644)
+        self.assertEqual(self.worker.once(),900)
+        self.assertFalse(self.bindings)
+
+    def test_http_separate_flag_and_cadence(self):
+        self.settings.save(validate_config({'address':ADDR, 'mode':'http-lan',
+            'auth_key_sha256':'ab'*32, 'password':PRIVATE_TEST_PASSWORD, 'accept_http':True}))
+        self.assertEqual(self.worker.once(),120)
+        self.assertEqual(self.bindings, [('br-lan.test','http-lan')])
+
+    def test_route_scope_and_no_self_access(self):
+        def test(addr=ADDR,lan=LAN,route=ROUTE):
+            return lan_device(addr, lambda args: json.dumps(lan) if args[0]=='ubus' else route)
+        self.assertEqual(test(),'br-lan.test')
+        for addr in ('192.168.89.0','192.168.89.255','192.168.89.1','192.168.90.10',
+                     '127.0.0.1','203.0.113.8','link.test','192.168.89.42:443','10.0.0.1/9'):
+            with self.subTest(addr=addr), self.assertRaises(LinkError):
+                test(addr=addr)
+        for r in ('', 'local '+ADDR+' dev lo src '+ADDR, ADDR+' via 192.168.89.1 dev br-lan.test src 192.168.89.1',
+                  ADDR+' dev wg0 src 192.168.89.1',ADDR+' dev br-lan.test src 10.1.1.1'):
+            with self.subTest(r=r), self.assertRaises(LinkError):
+                test(route=r)
+        with self.assertRaises(LinkError):
+            test(lan=dict(LAN,up=False))
+
+    def test_settings_to_authenticated_loopback_to_visible_rows(self):
+        # Exercise the actual service boundary, worker, authorized HTTP client,
+        # parser and status together. Only OpenWrt topology, procd and the
+        # physical network endpoint are substituted by the loopback fixture.
+        path = Path(__file__).with_name('test-cudy-transport.py')
+        spec = importlib.util.spec_from_file_location('nf_transport_fixture', path)
+        fixture = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixture)
+        fixture.PAGE = TABLE
+        for native_http in (False, True):
+            with self.subTest(native_http=native_http), fixture.router(native_http=native_http) as (repeater, leaf, _, connects):
+                opts = {'address':fixture.ADDRESS, 'password':fixture.PASSWORD}
+                if native_http:
+                    pin = fixture.transport.inspect_http_key(fixture.ADDRESS, interface=fixture.LAN)
+                    opts.update(mode='http-lan', accept_http=True, auth_key_sha256=pin)
+                else:
+                    opts['cert_sha256'] = leaf
+                response = rpc(self.settings, 'configure', json.dumps(opts).encode())
+                self.assertTrue(response['ok'])
+                self.assertEqual(response['state'], 'waiting')
+                service = Worker(self.settings, route=lambda a: fixture.LAN, now=lambda: self.time)
+                self.assertEqual(service.once(), 120 if native_http else 60)
+                visible = rpc(self.settings, 'status', b'{}')
+                self.assertEqual(visible['state'], 'ok')
+                self.assertEqual([(r['name'], r['mac'], r['rssi']) for r in visible['rows']],
+                                 [('Test tablet', MAC, -61)])
+                self.assertTrue(repeater.proofs and all(repeater.proofs))
+                self.assertEqual(repeater.login_count, 1)
+                self.assertTrue(connects)
+                for secret in (fixture.PASSWORD,fixture.TOKEN,fixture.NONCE):
+                    self.assertNotIn(secret, json.dumps(visible))
+                    self.assertNotIn(secret, self.settings.cache.read_text())
+                self.assertEqual(rpc(self.settings, 'disable', b'{}')['state'], 'disabled')
+                self.assertIsNone(service.once())
+                self.assertFalse(self.settings.cache.exists())
+
+    def test_candidate_key_never_accepts_credentials(self):
+        seen = []
+        def inspect(address, *, interface):
+            seen.append((address, interface))
+            return 'ab'*32
+        with contextlib.redirect_stdout(io.StringIO()) as capture:
+            self.assertEqual(key_main([ADDR], route=lambda _: 'br-lan.test', inspect=inspect),0)
+        self.assertEqual(seen,[(ADDR,'br-lan.test')])
+        self.assertIn('Compare independently',capture.getvalue())
+        self.assertNotIn(PRIVATE_TEST_PASSWORD,capture.getvalue())
+        self.assertEqual(key_main([ADDR,'secret'],route=lambda _: 'bad',inspect=inspect),2)
+
+
+if __name__ == '__main__':
+    unittest.main()
