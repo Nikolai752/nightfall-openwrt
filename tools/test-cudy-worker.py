@@ -10,12 +10,14 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
         'luci-app-nightfall-monitor/root/usr/libexec/nightfall-cudy'))
 from key import main as key_main
 from settings import Settings, rpc, validate_config
 from worker import LinkError, Worker, lan_device
+from table import TableError
 
 
 ADDR = '192.168.89.42'
@@ -97,6 +99,68 @@ class WorkerTests(unittest.TestCase):
         self.time += 3600
         self.assertFalse(self.settings.status().get('rows'))
 
+    def test_parse_reasons_to_rpc(self):
+        for reason in ('table_size','table_shape','row_format','identity_conflict','empty_response',
+                       PRIVATE_TEST_PASSWORD,'<html>private response</html>',None,42,[]):
+            with self.subTest(reason=reason):
+                # Explicitly exercise the parser/worker exception contract. We
+                # set .reason independently so a malformed/older parser
+                # instance cannot inject anything into the cache or RPC.
+                err = TableError('table_shape')
+                err.reason = reason
+                with patch('worker.parse_table', side_effect=err):
+                    self.worker.once()
+                expected = reason if type(reason) is str and reason in {
+                    'table_size','table_shape','row_format','identity_conflict','empty_response'} else 'table_shape'
+                out = rpc(self.settings, 'status', b'{}')
+                self.assertEqual((out['state'],out['error'],out['detail']),('error','parse',expected))
+                self.assertNotIn('rows',out)
+                for data in (json.dumps(out),self.settings.cache.read_text()):
+                    self.assertNotIn(PRIVATE_TEST_PASSWORD,data)
+                    self.assertNotIn('<html>',data)
+        self.mock.payload = TABLE
+        self.assertEqual(self.worker.once(),60)
+        good=rpc(self.settings,'status',b'{}'); self.assertEqual(good['state'],'ok'); self.assertNotIn('detail',good)
+        for code,detail in (('response_limit','http_limit'),('no_clients','empty_response')):
+            err=RuntimeError(PRIVATE_TEST_PASSWORD); err.code=code; self.mock.payload=err
+            self.worker.once()
+            out=rpc(self.settings,'status',b'{}')
+            self.assertEqual((out['state'],out['error'],out['detail']),('stale','parse',detail))
+            self.assertNotIn('rows',out); self.assertNotIn(PRIVATE_TEST_PASSWORD,json.dumps(out))
+        self.mock.payload = RemoteError(PRIVATE_TEST_PASSWORD)
+        self.worker.once(); out=rpc(self.settings,'status',b'{}')
+        self.assertEqual(out['error'],'auth'); self.assertNotIn('detail',out)
+
+    def test_parser_payload_reasons_through_worker(self):
+        data_row=TABLE.split('</tr>',1)[1].removesuffix('</table>')
+        fixtures = [('', 'empty_response'),
+                    ('～'*50000, 'table_size'),
+                    ('<div>'+PRIVATE_TEST_PASSWORD+'</div>', 'table_shape'),
+                    (TABLE.replace('</table>','<tr><td>'+PRIVATE_TEST_PASSWORD+'</td></tr></table>'), 'row_format'),
+                    (TABLE.replace('</table>',data_row.replace('-61 dBm','-62 dBm')+'</table>'), 'identity_conflict')]
+        for markup,reason in fixtures:
+            with self.subTest(reason=reason):
+                self.mock.payload=markup
+                self.worker.once()
+                out=rpc(self.settings,'status',b'{}')
+                self.assertEqual((out['state'],out['error'],out['detail']),('error','parse',reason))
+                self.assertNotIn(PRIVATE_TEST_PASSWORD,json.dumps(out))
+                self.assertNotIn(PRIVATE_TEST_PASSWORD,self.settings.cache.read_text())
+                self.assertNotIn('rows',out)
+
+    def test_reconfigure_discards_pending_parse_detail(self):
+        self.worker.once()
+        def changed(_):
+            response=rpc(self.settings,'configure',json.dumps({'address':ADDR,'password':'new synthetic password'}).encode())
+            self.assertTrue(response['ok']); self.assertEqual(response['state'],'waiting')
+            err=RuntimeError(PRIVATE_TEST_PASSWORD); err.code='response_limit'
+            raise err
+        self.mock.read_table=changed
+        self.worker.once()
+        self.assertFalse(self.settings.cache.exists())
+        out=rpc(self.settings,'status',b'{}')
+        self.assertEqual(out['state'],'waiting'); self.assertNotIn('detail',out); self.assertNotIn('observed',out)
+
     def test_address_change_or_deletion_discards_in_flight_response(self):
         def changed(_):
             self.settings.remove_file(self.settings.credentials)
@@ -144,9 +208,11 @@ class WorkerTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('nf_transport_fixture', path)
         fixture = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(fixture)
-        fixture.PAGE = TABLE
+        stock = Path(__file__).with_name('fixtures').joinpath('cudy-re3000-stock-2533.html').read_text(encoding='utf-8')
+        fixture.PAGE = stock
         for native_http in (False, True):
             with self.subTest(native_http=native_http), fixture.router(native_http=native_http) as (repeater, leaf, _, connects):
+                fixture.PAGE = stock
                 opts = {'address':fixture.ADDRESS, 'password':fixture.PASSWORD}
                 if native_http:
                     pin = fixture.transport.inspect_http_key(fixture.ADDRESS, interface=fixture.LAN)
@@ -160,14 +226,33 @@ class WorkerTests(unittest.TestCase):
                 self.assertEqual(service.once(), 120 if native_http else 60)
                 visible = rpc(self.settings, 'status', b'{}')
                 self.assertEqual(visible['state'], 'ok')
-                self.assertEqual([(r['name'], r['mac'], r['rssi']) for r in visible['rows']],
-                                 [('Test tablet', MAC, -61)])
+                names = ('Планшет', 'Phone', 'Test-TV', '测试终端', 'Guest')
+                self.assertEqual([(r['name'], r['mac'], r['ip'], r['band'], r['rssi'], r['seconds'])
+                                  for r in visible['rows']],
+                                 [(name, f'02:00:00:00:00:{21+i}', f'192.0.2.{21+i}', '5g', -60-i, 61+i)
+                                  for i,name in enumerate(names)])
                 self.assertTrue(repeater.proofs and all(repeater.proofs))
                 self.assertEqual(repeater.login_count, 1)
                 self.assertTrue(connects)
-                for secret in (fixture.PASSWORD,fixture.TOKEN,fixture.NONCE):
-                    self.assertNotIn(secret, json.dumps(visible))
+                for secret in (fixture.PASSWORD, fixture.TOKEN, fixture.NONCE, 'SYNTHETIC_IGNORED_FIELD',
+                               'example_editor_field', 'Редактор', '<td>'):
+                    self.assertNotIn(secret, json.dumps(visible, ensure_ascii=False))
                     self.assertNotIn(secret, self.settings.cache.read_text())
+                # Go through the same authenticated transport and real parser,
+                # then the read-only RPC, using malformed/oversize loopback replies.
+                fixture.PAGE = TABLE.replace('</table>', '<tr><td>'+fixture.PASSWORD+'</td></tr></table>')
+                service.once()
+                malformed = rpc(self.settings, 'status', b'{}')
+                self.assertEqual((malformed['state'],malformed['error'],malformed['detail']),('stale','parse','row_format'))
+                self.assertNotIn('rows',malformed)
+                repeater.mode = 'oversize'
+                service.once()
+                overlimit = rpc(self.settings, 'status', b'{}')
+                self.assertEqual((overlimit['state'],overlimit['error'],overlimit['detail']),('stale','parse','http_limit'))
+                for secret in (fixture.PASSWORD,fixture.TOKEN,fixture.NONCE):
+                    self.assertNotIn(secret,json.dumps(malformed))
+                    self.assertNotIn(secret,json.dumps(overlimit))
+                    self.assertNotIn(secret,self.settings.cache.read_text())
                 self.assertEqual(rpc(self.settings, 'disable', b'{}')['state'], 'disabled')
                 self.assertIsNone(service.once())
                 self.assertFalse(self.settings.cache.exists())

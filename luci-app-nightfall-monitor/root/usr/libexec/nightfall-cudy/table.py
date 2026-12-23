@@ -20,9 +20,12 @@ MAC_CELL = re.compile(rf"(?:({IPV4})\s+)?({MAC})", re.I)
 IP_SUFFIX = re.compile(rf"(?:(.*?)\s+)?({IPV4})")
 WIFI_SUFFIX = re.compile(r"(.*?)wi[\s\-‐‑–]?fi\s*(2[.,]4|5|6)\s*(?:ггц|ghz)", re.I)
 BAND_ONLY = re.compile(r"(2[.,]4|5|6)\s*(?:ггц|ghz)", re.I)
+# Legacy extender interface labels are separate from the hostname.
+BAND_PREFIX_WIFI = re.compile(r"(2[.,]4|5|6)\s*(?:g|ghz|ггц)\s*wi[\s\-‐‑–]?fi", re.I)
 SIGNAL = re.compile(r"([+\-−]?[0-9]{1,3})\s*(?:дбм|dbm)", re.I)
 TIME = re.compile(r"(?:([0-9]{1,4})\s*(?:день|дня|дней|дн\.?|days?|d|天)\s*)?([0-9]{1,2}):([0-5][0-9]):([0-5][0-9])", re.I)
 SPEED = re.compile(r"[0-9]{1,10}(?:[.,][0-9]{1,6})?\s*(?:[кмг]?бит\s*/\s*с|[kmg]?b(?:it)?\s*(?:p|/\s*)s|[千兆吉]?比特\s*/\s*秒)", re.I)
+SPEED_PAIR = re.compile(rf"(?:up(?:\s*:\s*|\s+))?{SPEED.pattern}\s+(?:down(?:\s*:\s*|\s+))?{SPEED.pattern}", re.I)
 WIRED = re.compile(r"(?:ethernet|wired|lan|кабель|проводн(?:ой|ая|ое)|有线|以太网)", re.I)
 WIRED_SUFFIX = re.compile(r"(.*?)(?:有线|以太网)")
 EMPTY = re.compile(r"(?:[-–—]+|\*|n/a)", re.I)
@@ -32,6 +35,12 @@ MARKUP = re.compile(r"""[<>&"'`]""")
 HEADER_MAC = re.compile(r"(?<![A-Za-z0-9_])mac(?![A-Za-z0-9_])", re.I)
 HEADER_IP = re.compile(r"(?<![A-Za-z0-9_])ip(?:v4)?(?![A-Za-z0-9_])", re.I)
 HEADER_CLIENT = re.compile(r"(?:client|device|host|name|signal|duration|connection|speed|uptime|имя|назван|устройств|клиент|подключ|сигнал|скорост|врем|длител|客户端|设备|连接|信号|上线|时间|终端|速率|速度|持续)", re.I)
+ACTION_HEADER = re.compile(r"(?:action(?:s)?|действи(?:е|я)|操作)", re.I)
+ICON_STATUS = re.compile(r"(?:station|sta|станция|站点|终端|online|offline|в сети|не в сети|在线|离线)", re.I)
+HOST_HEADER = re.compile(r"(?:host\s*name|device\s*name|имя\s+хоста|имя\s+устройства|主机名|设备名(?:称)?)", re.I)
+SPEED_HEADER = re.compile(r"(?:speed|скорость|速率|速度)", re.I)
+SIGNAL_HEADER = re.compile(r"(?:signal|сигнал|信号)", re.I)
+DURATION_HEADER = re.compile(r"(?:duration|online\s*time|uptime|продолжительность|время\s+подключения|连接时长|在线时长|在线时间)", re.I)
 PLACEHOLDER = re.compile(
     r"(?:no (?:devices?|clients?|data|records?)(?: found| available)?|нет (?:данных|клиентов|устройств)|暂无(?:数据|设备|客户端)|无(?:数据|设备|客户端))", re.I
 )
@@ -40,9 +49,15 @@ PLACEHOLDER = re.compile(
 class TableError(ValueError):
     """Generic malformed/ambiguous response; never includes source content."""
 
+    def __init__(self, reason="table_shape"):
+        self.reason = reason if reason in (
+            "table_size", "table_shape", "row_format", "identity_conflict", "empty_response"
+        ) else "table_shape"
+        super().__init__("Invalid Cudy client table")
 
-def invalid():
-    raise TableError("Invalid Cudy client table")
+
+def invalid(reason="table_shape"):
+    raise TableError(reason)
 
 
 def normalized(s):
@@ -52,25 +67,25 @@ def normalized(s):
 def name_value(s):
     n = normalized(MARKUP.sub("", normalized(s)))
     if len(n.encode("utf-16-le")) // 2 > MAX_NAME:
-        invalid()
+        invalid("row_format")
     return n
 
 
 def mac_value(s):
     if not MAC_RE.fullmatch(s):
-        invalid()
+        invalid("row_format")
     m = s.replace("-", ":").upper()
     if int(m[:2], 16) & 1 or m == "00:00:00:00:00:00":
-        invalid()
+        invalid("row_format")
     return m
 
 
 def ip_value(s):
     if not re.fullmatch(IPV4, s):
-        invalid()
+        invalid("row_format")
     parts = s.split(".")
     if any(int(p) > 255 or str(int(p)) != p for p in parts) or not 1 <= int(parts[0]) <= 223:
-        invalid()
+        invalid("row_format")
     return s
 
 
@@ -80,7 +95,7 @@ def band_value(s):
 
 def single(values, default):
     if len(values) > 1:
-        invalid()
+        invalid("identity_conflict")
     return next(iter(values), default)
 
 
@@ -96,11 +111,11 @@ def parse_row(fields):
     for field in values:
         if i < 2 and INDEX.fullmatch(field):
             if index and field != index:
-                invalid()
+                invalid("identity_conflict")
             index, i = field, i + 1
             continue
         i = MAX_FIELDS
-        if EMPTY.fullmatch(field) or SPEED.fullmatch(field):
+        if EMPTY.fullmatch(field) or SPEED.fullmatch(field) or SPEED_PAIR.fullmatch(field):
             continue
         if (m := MAC_CELL.fullmatch(field)):
             macs.add(mac_value(m[2]))
@@ -109,7 +124,7 @@ def parse_row(fields):
         elif (m := WIFI_SUFFIX.fullmatch(field)):
             bands.add(band_value(m[2]))
             name(m[1])
-        elif (m := BAND_ONLY.fullmatch(field)):
+        elif (m := BAND_ONLY.fullmatch(field) or BAND_PREFIX_WIFI.fullmatch(field)):
             bands.add(band_value(m[1]))
         elif WIRED.fullmatch(field):
             wired = True
@@ -122,13 +137,13 @@ def parse_row(fields):
         elif (m := SIGNAL.fullmatch(field)):
             signal = int(m[1].replace("−", "-"))
             if not -127 <= signal <= -1:
-                invalid()
+                invalid("row_format")
             signals.add(signal)
         elif (m := TIME.fullmatch(field)):
             days, hours = int(m[1] or "0"), int(m[2])
             seconds = days * 86400 + hours * 3600 + int(m[3]) * 60 + int(m[4])
             if (hours > 23 and m[1] is not None) or seconds > MAX_SECONDS:
-                invalid()
+                invalid("row_format")
             times.add(seconds)
         else:
             name(field)
@@ -136,7 +151,7 @@ def parse_row(fields):
     mac, ip, band = single(macs, ""), single(ips, ""), single(bands, "")
     rssi, seconds = single(signals, None), single(times, None)
     if not mac or wired and band or len(values) < 3 or not (band or wired or rssi is not None or seconds is not None):
-        invalid()
+        invalid("row_format")
     return dict(mac=mac, ip=ip, name=single(names, ""), band=band,
                 rssi=rssi if band else None, seconds=seconds)
 
@@ -146,17 +161,60 @@ def is_header(fields):
     return bool(HEADER_MAC.search(s) and HEADER_IP.search(s) and not MAC_RE.search(s))
 
 
+def stock_header(cells):
+    """Recognize the independently observed nine-column stock RE3000 layout."""
+    if len(cells) != 9:
+        return False
+    def text(index):
+        return " ".join(cells[index])
+    return (HOST_HEADER.search(text(1)) and HOST_HEADER.search(text(2))
+            and not cells[3] and HEADER_IP.search(text(4)) and HEADER_MAC.search(text(4))
+            and SPEED_HEADER.search(text(5)) and SIGNAL_HEADER.search(text(6))
+            and DURATION_HEADER.search(text(7)) and cells[8]
+            and all(ACTION_HEADER.fullmatch(v) for v in cells[8]))
+
+
+def check_stock_row(cells, client):
+    """For the observed layout, identity must originate in the IP/MAC column."""
+    if len(cells) != 9 or not cells[0] or not all(INDEX.fullmatch(v) for v in cells[0]):
+        invalid("row_format")
+    if any(not (EMPTY.fullmatch(v) or ICON_STATUS.fullmatch(v)) for v in cells[3]):
+        invalid("row_format")
+    macs, ips = set(), set()
+    for v in cells[4]:
+        if EMPTY.fullmatch(v):
+            continue
+        if (m := MAC_CELL.fullmatch(v)):
+            macs.add(mac_value(m[2]))
+            if m[1]:
+                ips.add(ip_value(m[1]))
+        elif re.fullmatch(IPV4, v):
+            ips.add(ip_value(v))
+        else:
+            invalid("row_format")
+    if single(macs, "") != client["mac"] or ips and single(ips, "") != client["ip"]:
+        invalid("identity_conflict")
+    if any(not (EMPTY.fullmatch(v) or SPEED.fullmatch(v) or SPEED_PAIR.fullmatch(v)) for v in cells[5]):
+        invalid("row_format")
+    if any(not (EMPTY.fullmatch(v) or SIGNAL.fullmatch(v)) for v in cells[6]):
+        invalid("row_format")
+    if any(not (EMPTY.fullmatch(v) or TIME.fullmatch(v)) for v in cells[7]):
+        invalid("row_format")
+
+
 def is_client_like(fields):
     values = [normalized(s) for s in fields]
     return (any(MAC_CELL.fullmatch(v) for v in values) and
-            any(WIFI_SUFFIX.fullmatch(v) or BAND_ONLY.fullmatch(v) or
+            any(WIFI_SUFFIX.fullmatch(v) or BAND_ONLY.fullmatch(v) or BAND_PREFIX_WIFI.fullmatch(v) or
                 WIRED.fullmatch(v) or WIRED_SUFFIX.fullmatch(v) or
                 SIGNAL.fullmatch(v) or TIME.fullmatch(v) for v in values))
 
 
 VOID = frozenset("area base br col embed hr img input link meta param source track wbr".split())
 SKIP = frozenset("script style template svg object noscript select textarea button iframe".split())
-BLOCK = frozenset(("div", "p", "br"))
+BLOCK = frozenset(("div", "p", "br", "span"))
+RESPONSIVE_TAGS = frozenset(("div", "p", "span"))
+RESPONSIVE_CLASSES = frozenset(("visible-xs", "hidden-xs", "visible-xs-block", "visible-xs-inline", "visible-xs-inline-block"))
 
 
 class _TableParser(HTMLParser):
@@ -166,15 +224,23 @@ class _TableParser(HTMLParser):
         self.table = self.row = self.cell = None
         self.depth = 0
         self.skip = []
+        self.skip_dialog = False
         self.login = False
+        self.any_password = False
+        self.native_login = False
+        self.password_in_table = False
         self.loose = None
         self.cell_length = 0
+        self.cell_count = 0
+        self.variants = []
+        self.frames = []
+        self.cell_tags = []
         self.rows_seen = 0
 
-    def _new_table(self):
+    def _new_table(self, explicit=True):
         if len(self.candidates) >= MAX_TABLES:
-            invalid()
-        table = {"rows": [], "bad": False}
+            invalid("table_size")
+        table = {"rows": [], "bad": False, "explicit": explicit, "action_password_rows": set(), "icon_form_rows": set()}
         self.candidates.append(table)
         return table
 
@@ -182,8 +248,8 @@ class _TableParser(HTMLParser):
         if self.cell is not None and not self.skip and self.depth <= 1:
             self.cell_length += len(text)
             if self.cell_length > MAX_CELL:
-                invalid()
-            self.cell.append(text)
+                invalid("table_size")
+            (self.frames[-1][1] if self.frames else self.cell).append(text)
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -191,15 +257,40 @@ class _TableParser(HTMLParser):
             self.handle_endtag(tag)
 
     def handle_starttag(self, tag, attrs):
-        # Do not read value/title/alt/data attributes, even in visible cells.
-        # Only the presence of a password field is relevant to authentication.
-        if tag == "input" and any(k == "type" and (v or "").lower() == "password" for k, v in attrs):
-            self.login = True
+        # Only the presence of a password input is relevant to authentication.
+        # A stock client page may include a non-table modal editor. Skip its
+        # complete subtree, never reading any input values, even in attributes.
+        # A stock icon/status cell is display-only, never a form editor.
+        if (tag in ("form", "input", "select", "textarea", "button") and self.depth == 1
+                and self.table is not None and self.row is not None and self.cell is not None and self.cell_count == 4):
+            self.table["icon_form_rows"].add(len(self.table["rows"]))
+        if tag == "input":
+            # Never collect the name or value. Check only the known native login
+            # field names as fixed booleans, even inside a modal.
+            if any(k == "name" and (v or "").lower() in ("luci_password", "luci_username") for k, v in attrs):
+                self.native_login = True
+            if any(k == "type" and (v or "").lower() == "password" for k, v in attrs):
+                self.any_password = True
+                if not self.skip_dialog:
+                    self.login = True
+                    if self.depth or self.row is not None:
+                        if self.depth == 1 and self.table is not None and self.row is not None and self.cell is not None and self.cell_count == 9:
+                            # Possible stock action editor, not evidence that
+                            # this is a client table. Validate its header/row
+                            # position only after the table is complete.
+                            self.table["action_password_rows"].add(len(self.table["rows"]))
+                        else:
+                            self.password_in_table = True
         if self.skip:
             if tag not in VOID:
                 if len(self.skip) >= 64:
-                    invalid()
+                    invalid("table_size")
                 self.skip.append(tag)
+            return
+        if not self.depth and self.row is None and (tag == "dialog" or tag == "div" and any(
+                k == "class" and {"modal", "modal-dialog"}.intersection((v or "").split()) for k, v in attrs)):
+            self.skip_dialog = True
+            self.skip.append(tag)
             return
         if tag in SKIP or (tag not in ("tr", "td", "th", "table", "tbody", "thead", "tfoot") and
                           any(k == "hidden" or k == "aria-hidden" and v == "true" for k, v in attrs)):
@@ -223,16 +314,37 @@ class _TableParser(HTMLParser):
                 invalid()
             if not self.depth:
                 if self.loose is None:
-                    self.loose = self._new_table()
+                    self.loose = self._new_table(explicit=False)
                 self.table = self.loose
             self.rows_seen += 1
             if self.rows_seen > MAX_ROWS + 1:
-                invalid()
+                invalid("table_size")
             self.row = []
+            self.cell_count = 0
         elif tag in ("td", "th"):
-            if self.row is None or self.cell is not None or len(self.row) >= MAX_FIELDS:
+            if self.row is None or self.cell is not None:
                 invalid()
+            if self.cell_count >= MAX_FIELDS:
+                invalid("table_size")
             self.cell, self.cell_length = [], 0
+            self.cell_count += 1
+            self.variants, self.frames, self.cell_tags = [], [], []
+        elif self.cell is not None and tag not in VOID:
+            if len(self.cell_tags) >= 24:
+                invalid("table_size")
+            direct_div = tag == "div" and not self.cell_tags
+            responsive = tag in RESPONSIVE_TAGS and any(
+                k == "class" and RESPONSIVE_CLASSES.intersection((v or "").split()) for k, v in attrs)
+            self.cell_tags.append(tag)
+            if direct_div or responsive:
+                # The stock 2.5.33 TD has two direct DIVs. Each may contain
+                # nested mobile/desktop copies. Never concatenate alternatives;
+                # preserve distinct structural fields for conflict validation.
+                if len(self.variants) + len(self.frames) >= 8:
+                    invalid("table_size")
+                self.frames.append((len(self.cell_tags), []))
+            elif tag in BLOCK:
+                self._add_text(" ")
         elif tag in BLOCK:
             self._add_text(" ")
 
@@ -240,6 +352,8 @@ class _TableParser(HTMLParser):
         if self.skip:
             if self.skip[-1] == tag:
                 self.skip.pop()
+                if not self.skip:
+                    self.skip_dialog = False
             return
         if tag == "table":
             if self.depth <= 0:
@@ -252,10 +366,27 @@ class _TableParser(HTMLParser):
             return
         if self.depth > 1:
             return
-        if tag in ("td", "th"):
-            if self.cell is None or self.row is None:
+        if self.cell is not None and tag not in ("td", "th", "tr"):
+            if tag in VOID:
+                return
+            if not self.cell_tags or self.cell_tags[-1] != tag:
                 invalid()
-            self.row.append("".join(self.cell))
+            if self.frames and self.frames[-1][0] == len(self.cell_tags):
+                self.variants.append("".join(self.frames.pop()[1]))
+            elif tag in BLOCK:
+                self._add_text(" ")
+            self.cell_tags.pop()
+            return
+        if tag in ("td", "th"):
+            if self.cell is None or self.row is None or self.cell_tags or self.frames:
+                invalid()
+            # Keep responsive renderings separate and de-duplicate exact copies.
+            # Non-identical copies still reach the row validator, which rejects
+            # conflicting normalized identities, names, bands and measurements.
+            chunks = list(dict.fromkeys(normalized(s) for s in ["".join(self.cell)] + self.variants if normalized(s)))
+            if sum(map(len, self.row)) + len(chunks) > MAX_FIELDS:
+                invalid("table_size")
+            self.row.append(chunks)
             self.cell = None
         elif tag == "tr":
             if self.row is None or self.cell is not None or self.table is None:
@@ -280,44 +411,100 @@ def parse_table(html: str) -> list[dict]:
         invalid()
     try:
         # UTF-8 bytes, not Python codepoints; surrogate input is malformed.
-        if not html or len(html) > MAX_HTML or len(html.encode("utf-8")) > MAX_HTML:
-            invalid()
+        if not html:
+            invalid("empty_response")
+        if len(html) > MAX_HTML or len(html.encode("utf-8")) > MAX_HTML:
+            invalid("table_size")
         parser = _TableParser()
         parser.feed(html)
         parser.close()
-        if parser.login or parser.depth or parser.row is not None or parser.cell is not None or parser.skip:
+        if parser.native_login or parser.password_in_table or parser.depth or parser.row is not None or parser.cell is not None or parser.skip:
             invalid()
 
         candidates = []
         for table in parser.candidates:
-            rows = table["rows"]
-            header = any(is_header(row) and HEADER_CLIENT.search(' '.join(row)) for row in rows)
+            physical_rows = table["rows"]
+            rows = [[field for cell in row for field in cell] for row in physical_rows]
+            headers = [i for i, row in enumerate(rows)
+                       if is_header(row) and HEADER_CLIENT.search(" ".join(row))]
+            header = bool(headers)
+            stock = any(stock_header(physical_rows[h]) for h in headers)
             plausible = header or any(is_client_like(row) for row in rows)
+            if table["action_password_rows"] and (not table["explicit"] or not stock or
+                    any(i in headers or i >= len(rows) or not any(rows[i])
+                        for i in table["action_password_rows"])):
+                invalid()
             if not plausible:
                 continue
             if table["bad"]:
                 invalid()
+            # An explicitly labelled final action column contains controls,
+            # not a client name. Require matching physical column counts; a
+            # structural mismatch must never silently discard the final field.
+            action_shapes = set()
+            for h in headers:
+                cells = physical_rows[h]
+                action_cols = [i for i, cell in enumerate(cells)
+                               if cell and all(ACTION_HEADER.fullmatch(v) for v in cell)]
+                if action_cols:
+                    if action_cols != [len(cells) - 1]:
+                        invalid()
+                    action_shapes.add(len(cells))
+            if len(action_shapes) > 1:
+                invalid()
+            action_width = next(iter(action_shapes), None)
             clients, ips = {}, {}
             count = 0
-            for row in rows:
+            for row_index, row in enumerate(rows):
                 text = normalized(" ".join(row))
                 if not text or is_header(row) or (header and PLACEHOLDER.fullmatch(text)):
+                    if row_index in table["action_password_rows"]:
+                        invalid()
                     continue
+                if action_width is not None:
+                    cells = physical_rows[row_index]
+                    if len(cells) != action_width:
+                        invalid()
+                    action = cells[-1]
+                    # If the purported action column actually contains client
+                    # address, band or measurements, the schema is ambiguous.
+                    if any(MAC_RE.search(v) or re.search(IPV4, v) or WIFI_SUFFIX.fullmatch(v)
+                           or BAND_ONLY.fullmatch(v) or BAND_PREFIX_WIFI.fullmatch(v)
+                           or SIGNAL.fullmatch(v) or TIME.fullmatch(v) for v in action):
+                        invalid("row_format")
+                    row = [field for cell in cells[:-1] for field in cell]
                 count += 1
                 if count > MAX_ROWS:
-                    invalid()
+                    invalid("table_size")
+                if stock:
+                    cells = physical_rows[row_index]
+                    if len(cells) != 9 or row_index in table["icon_form_rows"]:
+                        invalid("row_format")
+                    # The unnamed icon/status column is not an identity source.
+                    # Its bounded labels are checked independently below.
+                    row = [field for i, cell in enumerate(cells) if i not in (3, 8) for field in cell]
                 client = parse_row(row)
+                if stock:
+                    check_stock_row(physical_rows[row_index], client)
                 mac, ip = client["mac"], client["ip"]
                 if mac in clients and clients[mac] != client:
-                    invalid()
+                    invalid("identity_conflict")
                 if ip and ip in ips and ips[ip] != mac:
-                    invalid()
+                    invalid("identity_conflict")
                 clients[mac] = client
                 if ip:
                     ips[ip] = mac
             if not clients and not header:
                 invalid()
             if len(clients) > MAX_ROWS:
+                invalid("table_size")
+            # A nameless/non-login password control can be part of the stock
+            # editor even without a modal class. Allow only when an explicit
+            # table matches the observed nine-column header and nonempty
+            # client rows validate; never accept an empty/password response.
+            if parser.any_password and not clients:
+                invalid()
+            if parser.login and not (table["explicit"] and clients and stock):
                 invalid()
             candidates.append(list(clients.values()))
         if len(candidates) != 1:

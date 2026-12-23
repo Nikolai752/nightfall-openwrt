@@ -148,6 +148,44 @@ class SettingsTests(unittest.TestCase):
         self.put({'state':'error','error':'auth'})
         self.assertEqual(self.api.status()['error'],'auth')
 
+    def test_parse_detail_allowlist_and_lifecycle(self):
+        self.configure()
+        for detail in ('http_limit','table_size','table_shape','row_format','identity_conflict','empty_response'):
+            with self.subTest(detail=detail):
+                self.put({'state':'error','error':'parse','detail':detail})
+                out=settings.rpc(self.api,'status',b'{}')
+                self.assertEqual((out['error'],out['detail']),('parse',detail))
+                self.assertNotIn('rows',out)
+        self.put({'state':'error','error':'parse'})
+        self.assertNotIn('detail',settings.rpc(self.api,'status',b'{}'))
+        for invalid in (None,123,True,[],{},CONFIG['password'],CONFIG['cert_sha256'],'192.168.10.2','<table>secret</table>','row_format\nsecret','TABLE_SHAPE'):
+            with self.subTest(invalid=invalid):
+                self.put({'state':'error','error':'parse','detail':invalid})
+                out=settings.rpc(self.api,'status',b'{}')
+                self.assertEqual(out['error'],'invalid_cache')
+                self.assertNotIn('detail',out)
+                self.assertNotIn(CONFIG['password'],json.dumps(out))
+                self.assertNotIn(CONFIG['cert_sha256'],json.dumps(out))
+        for cache in ({'state':'error','error':'auth','detail':'row_format'},
+                      {'state':'error','detail':'table_shape'},
+                      {'state':'ok','error':'parse','detail':'table_shape','observed':self.now,'rows':[ROW]},
+                      {'state':'waiting','error':'parse','detail':'table_size'}):
+            self.put(cache)
+            out=settings.rpc(self.api,'status',b'{}')
+            self.assertEqual(out['error'],'invalid_cache'); self.assertNotIn('detail',out); self.assertNotIn('rows',out)
+        self.put({'state':'stale','error':'parse','detail':'identity_conflict','observed':self.now})
+        out=settings.rpc(self.api,'status',b'{}'); self.assertEqual(out['detail'],'identity_conflict'); self.assertNotIn('rows',out)
+        self.now += 3600
+        out=settings.rpc(self.api,'status',b'{}'); self.assertEqual(out['state'],'waiting'); self.assertNotIn('detail',out)
+        self.assertFalse(self.api.cache.exists())
+        self.put({'state':'error','error':'parse','detail':'table_size'})
+        out=settings.rpc(self.api,'configure',json.dumps(CONFIG).encode())
+        self.assertTrue(out['ok']); self.assertFalse(self.api.cache.exists()); self.assertNotIn('detail',out)
+        self.assertNotIn('detail',settings.rpc(self.api,'status',b'{}'))
+        self.put({'state':'error','error':'parse','detail':'http_limit'})
+        self.assertTrue(settings.rpc(self.api,'disable',b'{}')['ok']); self.assertFalse(self.api.cache.exists())
+        self.assertNotIn('detail',settings.rpc(self.api,'status',b'{}'))
+
     def test_strict_storage(self):
         self.configure()
         self.put({'state':'ok','observed':self.now,'rows':[ROW]})

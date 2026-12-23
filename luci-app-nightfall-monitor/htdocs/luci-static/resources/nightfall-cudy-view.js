@@ -14,11 +14,18 @@ const words = {
 	autoTitle: ['Автоматическое получение данных', 'Automatic collection', '自动获取'],
 	autoDisabled: ['Автоматический сбор выключен', 'Automatic collection is disabled', '自动收集已禁用'],
 	autoWaiting: ['Ожидание данных репитера', 'Waiting for extender data', '正在等待中继器数据'],
-	autoError: ['Не удалось получить подтверждённые данные RE3000. Проверьте адрес, сертификат и настройки.', 'Could not obtain confirmed RE3000 data. Check address, certificate and settings.', '无法获取已确认的 RE3000 数据。请检查地址、证书与设置。'],
+	autoError: ['Не удалось получить подтверждённые данные RE3000.', 'Could not obtain confirmed RE3000 data.', '无法获取已确认的 RE3000 数据。'],
 	autoAuthError: ['Вход отклонён репитером.', 'The extender rejected the login.', '中继器拒绝登录。'],
 	autoNetworkError: ['Нет связи с RE3000 по выбранному протоколу.', 'No connection to RE3000 using the selected protocol.', '无法通过所选协议连接 RE3000。'],
 	autoCertError: ['Не прошла проверка сертификата или ключа входа. Не отключайте проверку.', 'Certificate or login key validation failed. Do not disable validation.', '证书或登录密钥验证失败，请勿禁用验证。'],
 	autoUnsupported: ['Эта версия интерфейса RE3000 пока не распознана. Используйте ручной импорт.', 'This version of the RE3000 interface is not recognized. Use manual import.', '暂不识别此版本的 RE3000 界面，请手动导入。'],
+	autoParse: ['Не удалось прочитать или распознать таблицу клиентов. Это не сообщение о неверном пароле; доступен ручной импорт.', 'Could not read or recognize the client table. This is not an incorrect-password message; manual import is available.', '无法读取或识别客户端表格。这不是密码错误提示，仍可手动导入。'],
+	parseHttpLimit: ['Ответ превысил допустимый размер.', 'Response exceeded the size limit.', '响应超过大小限制。'],
+	parseTableSize: ['Таблица превысила допустимый размер.', 'Table exceeded the size limit.', '表格超过大小限制。'],
+	parseTableShape: ['Неизвестная структура таблицы.', 'Unrecognized table structure.', '无法识别表格结构。'],
+	parseRow: ['Неизвестный формат записи клиента.', 'Unrecognized client row format.', '无法识别客户端记录格式。'],
+	parseConflict: ['Противоречивые сведения об IP/MAC.', 'Conflicting IP/MAC information.', 'IP/MAC 信息冲突。'],
+	parseEmpty: ['Пустой ответ репитера.', 'Empty extender response.', '中继器响应为空。'],
 	autoDeps: ['Для автоматического опроса требуются дополнительные пакеты на основном роутере. См. инструкцию Nightfall.', 'Automatic collection requires optional packages on the main router. See the Nightfall instructions.', '自动收集需要主路由器安装可选软件包，请参阅 Nightfall 说明。'],
 	autoMissing: ['Сервис автоматического сбора недоступен. Ручной импорт остаётся доступен.', 'Automatic collection service is unavailable. Manual import remains available.', '自动收集服务不可用，仍可手动导入。'],
 	autoStale: ['Автоматические данные устарели', 'Automatic data is stale', '自动数据已过期'],
@@ -253,7 +260,7 @@ function mount(host, readEvidence, changed) {
 	autoStatus.setAttribute('role','status'); autoFeedback.setAttribute('role','status');
 	auto.append(autoLabel, autoStatus, autoNote, autoHint);
 	let checkedAt = null, autoReading = false, autoAction = false, autoGeneration = 0, permissions = null;
-	let service = null, statusKey = 'autoMissing', reason = '', permissionTask = false;
+	let service = null, statusKey = 'autoMissing', reason = '', parseDetail = '', permissionTask = false;
 	const secure = () => window.isSecureContext === true && location.protocol === 'https:';
 	const editor = el('div'); editor.hidden = true;
 	const makeInput = (type, key) => {
@@ -288,6 +295,7 @@ function mount(host, readEvidence, changed) {
 			(service?.enabled ? ' · ' + (service.mode === 'http-lan' ? text('autoHttp') : 'HTTPS') : '') +
 			(fresh ? ' · ' + time(automatic.at) : '') +
 			(reason && !fresh ? ' · ' + text(reason) : '') +
+			(parseDetail && !fresh ? ' · ' + text(parseDetail) : '') +
 			(!fresh && service?.enabled && snapshot && Date.now()-snapshot.at < 300000 ? '. ' + text('autoFallback') : '');
 		autoHint.textContent = !secure() ? text('autoHttps') :
 			permissions && !permissions.write ? text('autoReadonly') : '';
@@ -298,7 +306,7 @@ function mount(host, readEvidence, changed) {
 	}
 	function selectAuto(value) {
 		const old = automatic;
-		automatic = null; service = null; statusKey = 'autoMissing'; reason = '';
+		automatic = null; service = null; statusKey = 'autoMissing'; reason = ''; parseDetail = '';
 		if (value && typeof value === 'object' && typeof value.enabled === 'boolean' &&
 		    ['disabled','waiting','ok','stale','error'].includes(value.state)) {
 			service = { enabled: value.enabled, mode: value.mode === 'http-lan' ? 'http-lan' : 'https' };
@@ -307,8 +315,12 @@ function mount(host, readEvidence, changed) {
 				reason = new Map([
 					['auth','autoAuthError'],['network','autoNetworkError'],['timeout','autoNetworkError'],
 					['tls','autoCertError'],['pin','autoCertError'],['unsupported','autoUnsupported'],
-					['parse','autoUnsupported'],['unavailable','autoDeps']
+					['parse','autoParse'],['unavailable','autoDeps']
 				]).get(value.error) || '';
+				if (value.error === 'parse') parseDetail = new Map([
+					['http_limit','parseHttpLimit'],['table_size','parseTableSize'],['table_shape','parseTableShape'],
+					['row_format','parseRow'],['identity_conflict','parseConflict'],['empty_response','parseEmpty']
+				]).get(value.detail) || '';
 			}
 			if (value.enabled && value.state === 'ok' && Number.isSafeInteger(value.observed)) {
 				const at = value.observed * 1000, age = Date.now() - at;

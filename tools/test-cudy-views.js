@@ -36,7 +36,15 @@ function cells(i, name, ip, address) {
 function makeTable(direct, proxy) {
     const rows = [cells(1,'DuplicateDirect',direct[0],direct[1]), cells(2,'DuplicateProxy',proxy[0],proxy[1])];
     for (let i=3;i<=6;i++) rows.push(cells(i,'SnapshotClient'+i,'192.0.2.'+(80+i),mac('8'+i)));
-    const html = '<table><tbody>'+rows.map(r=>'<tr>'+r.map(s=>'<td>'+s.replaceAll('\n','<br>')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+    // Match the nine-column stock table without its heading: the browser can
+    // copy just client rows. The fourth cell is an icon, ninth an action.
+    const html = '<table><tbody><tr></tr>'+rows.map(r=>{
+        const pair=(a,b)=>'<td><div><p class="hidden-xs">'+a.replaceAll('\n','<br>')+
+            '</p><p class="visible-xs">'+b.replaceAll('\n','<br>')+'</p></div><div></div></td>';
+        return '<tr>'+pair(r[0],r[1])+pair(r[2],r[3])+pair(r[4],r[5])+'<td><div><svg><title>unrelated icon</title></svg></div></td>'+
+            pair(r[6],r[7])+pair('Up 0 kbps Down 0 kbps','Up 0 kbps Down 0 kbps')+
+            pair(r[12],r[13])+pair(r[14],r[15])+'<td><button type="button">Подробности</button></td></tr>';
+    }).join('')+'</tbody></table>';
     return html;
 }
 async function checkCudy(page, card, direct, proxy, redraw) {
@@ -69,6 +77,9 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         },html);
         await send('<form></form>'+table);
         assert(await apply.isDisabled());
+        await send(table+'<div><input type="password" value="synthetic-placeholder"></div>');
+        assert(await apply.isDisabled());
+
         await send(table);
         assert(!await apply.isDisabled());
         assert.match(await panel.innerText(),/К импорту: 6/);
@@ -150,6 +161,13 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         await page.clock.fastForward(61000); await redraw();
         await panel.getByText('Автоматические данные устарели',{exact:false}).waitFor();
         assert.equal(await extras.count(),0);
+        await page.evaluate(()=> { window.__cudyRPC=()=>({enabled:true,state:'error',error:'parse',detail:'row_format'}); });
+        await page.clock.fastForward(61000); await redraw();
+        await panel.getByText('Не удалось прочитать или распознать таблицу клиентов.',{exact:false}).waitFor();
+        await panel.getByText('Неизвестный формат записи клиента.',{exact:false}).waitFor();
+        await page.evaluate(()=> { window.__cudyRPC=()=>({enabled:true,state:'error',error:'parse',detail:'unrecognized private diagnostic'}); });
+        await page.clock.fastForward(61000); await redraw();
+        assert.doesNotMatch(await panel.innerText(),/unrecognized private diagnostic/);
         await page.evaluate(()=>{delete window.__cudyRPC;delete window.__cudyAutoStale;});
         const calls = await page.evaluate(()=>window.__cudyExecCalls);
         assert(calls.some(([,a])=>a?.[0]==='cudy-neighbours6'),'confirmed IPv6 requires router evidence');

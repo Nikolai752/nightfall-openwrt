@@ -131,6 +131,7 @@ jobs:
           # Cudy expiry tests advance the virtual clock by hours; isolate them from native history and polling tests.
           NF_CUDY_ONLY=1 node tools/smoke-monitor.js
           NF_CUDY_ONLY=1 node tools/smoke-overview.js
+          NF_CUDY_HTML_TEST=1 node tools/test-cudy-parser.js
           node tools/test-cudy-auto.js
           node tools/test-temp.js
 

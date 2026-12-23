@@ -29,6 +29,24 @@ const multilingual = [
 	{mac:'02:00:00:00:00:13',ip:'192.0.2.13',name:'测试设备',band:'2g',rssi:-62,seconds:183845},
 	{mac:'02:00:00:00:00:14',ip:'192.0.2.14',name:'台式机',band:'',rssi:null,seconds:11045}
 ];
+// Firmware 2.5.33 responsive table shape: duplicated values within one <td>.
+const doubled = rows => rows.map(row=>Array.from({length:row.length/2},(_,i)=>row[i*2]+' '+row[i*2+1]));
+const responsiveRows = rows => '<table><thead><tr>'+['№','Имя хоста','Имя хоста','IP- или MAC-адрес','Скорость в реальном времени','Скорость','Сигнал','Продолжительность','Действие'].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+
+	rows.map(row=>'<tr>'+Array.from({length:row.length/2},(_,i)=>{
+		const a = i===4 ? 'Up 0 kbps Down 0 kbps' : row[i*2], b = i===4 ? a : row[i*2+1];
+		const tag = i%2 ? 'div' : 'p';
+		return '<td><'+tag+' class="hidden-xs">'+a.replaceAll('\n','<br>')+'</'+tag+'><span class="visible-xs">'+b.replaceAll('\n','<br>')+'</span></td>';
+	}).join('')+'<td><button type="button">Подробности</button></td></tr>').join('')+'</tbody></table>';
+const stockTable = rows => '<table><tbody><tr></tr>'+rows.map(r=>{
+	const pair=(x,y)=>
+		'<td><div class="visible-xs">'+x.replaceAll('\n','<br>')+'</div><div class="hidden-xs">'+y.replaceAll('\n','<br>')+'</div></td>';
+	return '<tr>'+pair(r[0],r[1])+pair(r[2],r[3])+pair(r[4],r[5])+
+		'<td><span>Station</span></td>'+pair(r[6],r[7])+pair('Up 0 kbps Down 0 kbps','Up 0 kbps Down 0 kbps')+
+		pair(r[12],r[13])+pair(r[14],r[15])+'<td><button type="button">Подробности</button></td></tr>';
+}).join('')+'</tbody></table>';
+const responsiveText = doubled([a,b]);
+responsiveText[0][4] = 'Up 0 kbps Down 0 kbps';
+responsiveText[1][4] = 'Up 0 kbps Down 0 kbps Up 0 kbps Down 0 kbps';
 const html = rows => '<table><tbody>'+rows.map(r=>'<tr>'+r.map(s=>'<td>'+s.replaceAll('\n','<br>')+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 const tsv = rows=>rows.map(r=>r.map(s=>s.includes('\n')?'"'+s+'"':s).join('\t')).join('\n');
 const plain = rows=>rows.flat().join('\n\n');
@@ -41,6 +59,12 @@ function testNode() {
 	const api = new Function('baseclass','sessionStorage',source)({extend:x=>x}, storage);
 	assert.deepEqual(api.parseClipboard('',plain([a,b])),expected);
 	assert.deepEqual(api.parseClipboard('',tsv([a,b])),expected);
+	assert.deepEqual(api.parseClipboard('',tsv(responsiveText)),expected);
+	assert.deepEqual(api.parseClipboard('',plain(responsiveText)),expected);
+	const header=['№','Имя хоста','Имя хоста','IP- или MAC-адрес','Скорость в реальном времени','Скорость','Сигнал','Продолжительность','Действие'];
+	assert.deepEqual(api.parseClipboard('',tsv([header,...responsiveText.map(row=>[...row,'Подробности'])])),expected);
+	assert.throws(()=>api.parseClipboard('',tsv([header,[...responsiveText[0],'192.0.2.250']])));
+
 	assert.deepEqual(api.parseClipboard('',plain([['MAC/IP','Имя'],c,d,e])),multilingual);
 	assert.deepEqual(api.parseClipboard('',tsv([c,d,e])),multilingual);
 	assert.deepEqual(api.parseClipboard('',tsv([a,a])),[expected[0]]);
@@ -76,6 +100,47 @@ async function main() {
 		await p.evaluate(s=>window.api=new Function('baseclass',s)({extend:x=>x}),source);
 		const parse = (h,t)=>p.evaluate(([h,t])=>api.parseClipboard(h,t),[h,t]);
 		assert.deepEqual(await parse(html([a,b]),''),expected);
+		assert.deepEqual(await parse(responsiveRows([a,b]),''),expected);
+		assert.deepEqual(await parse(stockTable([a,b]),''),expected);
+		await assert.rejects(parse(stockTable([a]).replace('<span>Station</span>','<span>192.0.2.240</span>'),''));
+		await assert.rejects(parse(stockTable([a]).replace('class="hidden-xs">192.0.2.10<br>02:00:00:00:00:10','class="hidden-xs">192.0.2.10<br>02:00:00:00:00:09'),''));
+		// Browser-style fragment of only the selected table, surrounded in the
+		// original DOM by an unrelated password input. Never copy the whole page.
+		const selection = await p.evaluate(tableHTML=>{
+			document.body.innerHTML='<div><input type="password" value="synthetic-placeholder"></div>'+tableHTML;
+			const range=document.createRange(), table=document.querySelector('table');
+			range.selectNode(table);
+			const container=document.createElement('div'); container.appendChild(range.cloneContents());
+			const result={selected:container.innerHTML,whole:document.body.innerHTML};
+			document.body.replaceChildren(); return result;
+		},stockTable([a,b]));
+		assert.deepEqual(await parse(selection.selected,''),expected);
+		await assert.rejects(parse(selection.whole,''));
+		await assert.rejects(parse('<input type="password" value="synthetic-placeholder">',''));
+		// Shared synthetic full response reproduces the observed nested wrappers
+		// and includes a sibling editor. The clipboard must contain only the table.
+		const stockFixture = fs.readFileSync(path.join(__dirname,'fixtures/cudy-re3000-stock-2533.html'),'utf8');
+		const selectedFixture=await p.evaluate(html=>{
+			const holder=document.createElement('template'); holder.innerHTML=html;
+			const table=holder.content.querySelector('table');
+			const range=document.createRange(); range.selectNode(table);
+			const container=document.createElement('div'); container.appendChild(range.cloneContents());
+			return container.innerHTML;
+		},stockFixture);
+		const observedRows=await parse(selectedFixture,'');
+		assert.equal(observedRows.length,5);
+		assert.deepEqual(observedRows.map(r=>r.ip),['192.0.2.21','192.0.2.22','192.0.2.23','192.0.2.24','192.0.2.25']);
+		assert.deepEqual(observedRows.map(r=>r.rssi),[-60,-61,-62,-63,-64]);
+		assert.deepEqual(observedRows.map(r=>r.seconds),[61,62,63,64,65]);
+		assert.doesNotMatch(JSON.stringify(observedRows),/SYNTHETIC_IGNORED_FIELD|unrelated icon label/);
+		await assert.rejects(parse(stockFixture,''));
+
+
+		assert.deepEqual(await parse(html(responsiveText),''),expected);
+		await assert.rejects(parse(responsiveRows([a]).replace('class="visible-xs">192.0.2.10<br>02:00:00:00:00:10','class="visible-xs">192.0.2.10<br>02:00:00:00:00:20'),''));
+		await assert.rejects(parse(responsiveRows([a]).replace('<td><button type="button">Подробности','<td><button type="button">192.0.2.250'),''));
+		await assert.rejects(parse(html([a]).replace('<td>1</td>','<td><button>1</button></td>'),''));
+
 		assert.deepEqual(await parse(html([c,d,e]),''),multilingual);
 		assert.deepEqual(await parse('',plain([a,b])),expected);
 		assert.deepEqual(await parse('',tsv([a,b])),expected);

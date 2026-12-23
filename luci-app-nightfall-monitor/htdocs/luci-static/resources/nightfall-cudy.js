@@ -16,6 +16,11 @@ const BAND_ONLY = /^(2[.,]4|5|6)\s*(?:ггц|ghz)$/i;
 const SIGNAL = /^([+\-−]?\d{1,3})\s*(?:дбм|dbm)$/i;
 const TIME = /^(?:(\d{1,4})\s*(?:день|дня|дней|дн\.?|days?|d|天)\s*)?(\d{1,2}):([0-5]\d):([0-5]\d)$/i;
 const SPEED = /^\d{1,10}(?:[.,]\d{1,6})?\s*(?:[кмг]?бит\s*\/\s*с|[kmg]?b(?:it)?\s*(?:p|\/\s*)s|[千兆吉]?比特\s*\/\s*秒)$/i;
+// Some firmware layouts show both uplink/downlink counters inside one cell.
+const SPEED_LABEL = '(?:up|down|upload|download|↑|↓|上传|下载|отдача|загрузка)';
+const SPEED_VALUE = SPEED.source.slice(1, -1);
+const SPEED_GROUP = '(?:' + SPEED_LABEL + '\\s*[:：]?\\s*)?' + SPEED_VALUE;
+const SPEEDS = new RegExp('^' + SPEED_GROUP + '(?:\\s+' + SPEED_GROUP + ')*$', 'i');
 const WIRED = /^(?:ethernet|wired|lan|кабель|проводн(?:ой|ая|ое)|有线|以太网)$/i;
 const WIRED_SUFFIX = /^(.*?)(?:有线|以太网)$/;
 const EMPTY = /^(?:[-–—]+|\*|n\/a)$/i;
@@ -70,9 +75,19 @@ function canonicalRows(rows, allowEmpty = false) {
 	}
 	return Array.from(result.values());
 }
+function repeatedField(field) {
+	// Text-only copy can flatten the two *identical* responsive presentations
+	// to one cell. Collapse only a known structured half, never an arbitrary name.
+	const words = field.split(' ');
+	if (words.length % 2 !== 0 || words.length < 2) return field;
+	const middle = words.length / 2, a = words.slice(0,middle).join(' '), b = words.slice(middle).join(' ');
+	if (a !== b) return field;
+	return INDEX.test(a) || MAC_CELL.test(a) || SIGNAL.test(a) || TIME.test(a) || SPEEDS.test(a) ||
+		IP_SUFFIX.test(a) || WIFI_SUFFIX.test(a) || BAND_ONLY.test(a) || WIRED.test(a) ? a : field;
+}
 function parseRow(fields) {
 	if (fields.length > MAX_FIELDS || fields.some(s => s.length > MAX_CELL)) invalid();
-	const values = fields.map(normalized).filter(Boolean);
+	const values = fields.map(normalized).filter(Boolean).map(repeatedField);
 	const macs = new Set(), ips = new Set(), names = new Set(), bands = new Set(), signals = new Set(), times = new Set();
 	let wired = false, i = 0, index = '';
 	const name = s => { if (s && !EMPTY.test(s)) names.add(nameValue(s)); };
@@ -84,7 +99,7 @@ function parseRow(fields) {
 			index = field; i++; continue;
 		}
 		i = MAX_FIELDS;
-		if (EMPTY.test(field) || SPEED.test(field)) continue;
+		if (EMPTY.test(field) || SPEEDS.test(field)) continue;
 		if ((m = MAC_CELL.exec(field))) {
 			const mac = macValue(m[2]);
 			if (!mac) invalid();
@@ -112,6 +127,8 @@ function parseRow(fields) {
 			if (sec > MAX_SECONDS) invalid();
 			times.add(sec); continue;
 		}
+		// Reject malformed combined identities, rather than silently treating them as a name.
+		if (new RegExp(MAC,'i').test(field) || new RegExp(IPV4).test(field)) invalid();
 		// Unexpected fragments cannot be concatenated with another record.
 		// A name is accepted only when all of the duplicated variants agree.
 		name(field);
@@ -126,20 +143,34 @@ function isHeader(fields) {
 	return /(?:^|\W)mac(?:\W|$)/i.test(s) && /(?:^|\W)ip(?:v4)?(?:\W|$)/i.test(s)
 		&& !new RegExp(MAC, 'i').test(s);
 }
+function actionHeader(value) {
+	const label = normalized(value);
+	return /^(?:действие|действия|actions?|操作)$/i.test(label) ||
+		/^(действие|действия|actions?|操作) \1$/i.test(label);
+}
+function actionFields(fields) {
+	return new Set(fields.flatMap((f,i)=>actionHeader(f) ? [i] : []));
+}
+function actionText(value) {
+	if (value.length > MAX_CELL || new RegExp(MAC,'i').test(value) || new RegExp(IPV4).test(value)) invalid();
+}
 function parseRows(rows) {
 	if (rows.length > MAX_ROWS + 1) invalid();
-	const clean = [];
+	const clean = []; let actions = new Set(), width = 0;
 	for (const fields of rows) {
 		if (fields.length > MAX_FIELDS || fields.some(s => s.length > MAX_CELL)) invalid();
-		if (!fields.some(s => s.trim()) || isHeader(fields)) continue;
-		clean.push(parseRow(fields));
+		if (!fields.some(s => s.trim())) continue;
+		if (isHeader(fields)) { actions = actionFields(fields); width = fields.length; continue; }
+		if (actions.size && fields.length !== width) invalid();
+		clean.push(parseRow(fields.filter((f,i)=>{ if (!actions.has(i)) return true; actionText(f); return false; })));
 	}
 	return canonicalRows(clean);
 }
 
 const TEXT_TAGS = new Set(['DIV','SPAN','P','BR','B','STRONG','I','EM','SMALL','BIG','S','U','A','FONT','LABEL','CODE','WBR','IMG','SVG']);
-function cellText(cell) {
-	const parts = [];
+function cellFields(cell) {
+	let parts = []; const fields = [];
+	const flush = () => { const v = parts.join(''); if (v.trim()) fields.push(v); parts = []; };
 	function walk(node, depth) {
 		if (depth > 24) invalid();
 		if (node.nodeType === 3) { parts.push(node.nodeValue); return; }
@@ -148,12 +179,40 @@ function cellText(cell) {
 		const tag = node.tagName.toUpperCase();
 		// Icons and images do not contain client data; ignore entire subtree.
 		if (tag === 'IMG' || tag === 'SVG') return;
+		// A single table cell may contain both Bootstrap responsive versions.
+		// They are independent copies of the displayed field, not joined text.
+		const responsive = /(?:^|\s)(?:hidden-xs|visible-xs(?:-block|-inline|-inline-block)?)(?:\s|$)/.test(node.getAttribute('class') || '');
+		if (responsive) flush();
 		if (tag === 'BR' || tag === 'DIV' || tag === 'P') parts.push(' ');
 		for (const child of node.childNodes) walk(child, depth + 1);
 		if (tag === 'DIV' || tag === 'P') parts.push(' ');
+		if (responsive) flush();
 	}
 	for (const child of cell.childNodes) walk(child, 0);
-	return parts.join('');
+	flush(); return fields;
+}
+// The observed stock 2.5.33 table has nine columns, including an icon
+// column and an action column. A normal browser selection may exclude the
+// header. Only this positively recognized shape permits skipping those two
+// auxiliary cells; identity in them is still rejected.
+function stockRow(cells) {
+	if (cells.length !== 9) return null;
+	const indices = [0,1,2,4,5,6,7];
+	let fields;
+	try { fields = new Map(indices.map(i => [i,cellFields(cells[i]).map(normalized).filter(Boolean).map(repeatedField)])); }
+	catch (_) { return null; } // Not the known stock shape; normal parsing retains its own validation.
+	const all = (i,fn) => fields.get(i).length > 0 && fields.get(i).every(fn);
+	if (!all(0, v=>INDEX.test(v)) ||
+		!all(1,v=>WIFI_SUFFIX.test(v) || BAND_ONLY.test(v) || WIRED.test(v) || WIRED_SUFFIX.test(v)) ||
+		!all(2,v=>IP_SUFFIX.test(v)) || !all(4,v=>MAC_CELL.test(v)) ||
+		!all(5,v=>SPEEDS.test(v)) || !all(6,v=>SIGNAL.test(v) || EMPTY.test(v)) ||
+		!all(7,v=>TIME.test(v) || EMPTY.test(v))) return null;
+	// Never silently omit a button with ambiguous identity or unexpected
+	// form controls in the copied fragment. The icon cell itself must also
+	// be composed of the allowed inert text/icon elements.
+	cellFields(cells[3]);
+	actionText(cells[3].textContent); actionText(cells[8].textContent);
+	return indices.flatMap(i=>fields.get(i));
 }
 function htmlRows(html) {
 	// HTMLTemplateElement.content belongs to a separate inert document. It is
@@ -163,7 +222,7 @@ function htmlRows(html) {
 	const root = template.content, tables = root.querySelectorAll('table');
 	if (tables.length !== 1) invalid();
 	const table = tables[0];
-	if (root.querySelector('script,style,link,iframe,object,embed,form,input,button,textarea,template')) invalid();
+	if (root.querySelector('script,style,link,iframe,object,embed,form,input,textarea,template')) invalid();
 	// Browser clipboard wrappers are allowed, but not full-page text, forms,
 	// styles/scripts or sibling content. Metadata is never read.
 	function wrapper(node, depth) {
@@ -174,12 +233,28 @@ function htmlRows(html) {
 		for (const n of node.childNodes) wrapper(n, depth + 1);
 	}
 	for (const n of root.childNodes) wrapper(n, 0);
-	const rows = [];
+	const rows = []; let actions = new Set();
 	for (const row of table.rows) {
 		if (row.cells.length > MAX_FIELDS) invalid();
-		// Ignore true table headers, but not data cells carrying header-like words.
-		if (row.cells.length && Array.from(row.cells).every(c => c.tagName === 'TH')) continue;
-		rows.push(Array.from(row.cells, cellText));
+		// Only explicit labelled action columns may be omitted. Never treat a button
+		// in a data cell as table content. HTML still has the same inert boundary.
+		const cells = Array.from(row.cells);
+		const heads = cells.map(c => normalized(c.textContent));
+		if (cells.length && (cells.every(c => c.tagName === 'TH') || isHeader(heads))) {
+			actions = actionFields(heads);
+			continue;
+		}
+		const stock = stockRow(cells);
+		if (stock) rows.push(stock);
+		else {
+			if (cells.some((c,i) => !actions.has(i) && c.querySelector('button'))) invalid();
+			rows.push(cells.flatMap((c,i) => {
+				if (!actions.has(i)) return cellFields(c);
+				// A mislabeled address column must not hide an identity conflict.
+				actionText(c.textContent);
+				return [];
+			}));
+		}
 		if (rows.length > MAX_ROWS + 1) invalid();
 	}
 	return rows;
@@ -212,7 +287,7 @@ function textRows(text) {
 	}
 	// The stock UI's plain-text copied selection can be an ordinal-led series
 	// of cells separated by blank lines, with embedded single newlines.
-	const cells = text.split(/\n(?:[ \t]*\n)+/).map(s => s.trim()).filter(Boolean);
+	const cells = text.split(/\n(?:[ \t]*\n)+/).map(s => repeatedField(normalized(s))).filter(Boolean);
 	if (cells.length < 2 || cells.length > MAX_ROWS * MAX_FIELDS) invalid();
 	const rows = []; let row = [], index = '';
 	const first = cells.findIndex(c => INDEX.test(c));
@@ -220,6 +295,7 @@ function textRows(text) {
 	if (first > 0) {
 		const header = cells.slice(0, first);
 		if (header.length > MAX_FIELDS || header.some(s => s.length > MAX_CELL) || !isHeader(header)) invalid();
+		rows.push(header);
 	}
 	for (const cell of cells.slice(first)) {
 		if (INDEX.test(cell)) {

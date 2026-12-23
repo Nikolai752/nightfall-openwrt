@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 
-from settings import MAX_REQUEST, PRIVATE, Settings, safe_rows, validate_config
+from settings import MAX_REQUEST, PARSE_DETAILS, PRIVATE, Settings, safe_rows, validate_config
 from table import TableError, parse_table
 
 PERIOD = 60
@@ -168,6 +168,7 @@ class Worker:
             self.generation, self.blocked, self.observed, self.failures = gen, None, 0, 0
         if self.blocked:
             return 900
+        detail = None
         try:
             interface = self.route(config['address'])
             if self.peer != interface or self.session is None:
@@ -181,10 +182,17 @@ class Worker:
         except LinkError:
             self.forget()  # do not reuse an old interface/session if LAN is reconfigured
             code = 'network'
-        except TableError:
+        except TableError as exc:
             code = 'parse'
+            reason = getattr(exc, 'reason', None)
+            detail = reason if type(reason) is str and reason in PARSE_DETAILS else 'table_shape'
         except Exception as exc:
-            code = ERRORS.get(getattr(exc, 'code', ''), 'worker_error')
+            transport_code = getattr(exc, 'code', None)
+            code = ERRORS.get(transport_code, 'worker_error') if type(transport_code) is str else 'worker_error'
+            if transport_code == 'response_limit':
+                detail = 'http_limit'
+            elif transport_code == 'no_clients':
+                detail = 'empty_response'
         else:
             observed = int(self.now())
             self.publish({'state': 'ok', 'observed': observed, 'rows': rows})
@@ -195,6 +203,8 @@ class Worker:
             self.blocked = code
             self.forget()
         result = {'state': 'stale' if self.observed else 'error', 'error': code}
+        if code == 'parse' and detail in PARSE_DETAILS:
+            result['detail'] = detail
         if self.observed:
             result['observed'] = self.observed
         self.publish(result)

@@ -26,6 +26,8 @@ MAX_CACHE = 128 * 1024
 PRIVATE = tuple(ipaddress.IPv4Network(x) for x in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
 SAFE_ERRORS = frozenset(('auth', 'network', 'tls', 'pin', 'timeout', 'parse', 'unsupported',
                          'http', 'unavailable', 'config', 'stopped', 'worker_error'))
+PARSE_DETAILS = frozenset(('http_limit', 'table_size', 'table_shape', 'row_format',
+                           'identity_conflict', 'empty_response'))
 MAC = re.compile(r'(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\Z')
 PIN = re.compile(r'[0-9a-fA-F]{64}\Z')
 NAME_UNSAFE = re.compile(r'[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff<>&"\'`]')
@@ -232,11 +234,15 @@ class Settings:
         except Exception:
             return dict(out, ok=False, state='error', error='invalid_cache')
         try:
-            require(type(cache) is dict and set(cache) <= {'state', 'observed', 'error', 'rows'} and 'state' in cache)
+            require(type(cache) is dict and set(cache) <= {'state', 'observed', 'error', 'rows', 'detail'} and 'state' in cache)
             state = cache['state']
             require(type(state) is str and state in ('waiting', 'ok', 'stale', 'error'))
             observed, error, rows = cache.get('observed'), cache.get('error'), cache.get('rows', [])
             require(error is None or type(error) is str)
+            if 'detail' in cache:
+                detail = cache['detail']
+                require(error == 'parse' and state in ('error', 'stale') and
+                        type(detail) is str and detail in PARSE_DETAILS)
             require(observed is None or type(observed) is int and 0 < observed <= int(self.clock()))
             require(state not in ('ok', 'stale') or observed is not None)
             cleaned = safe_rows(rows, config)
@@ -252,6 +258,8 @@ class Settings:
                 out['rows'] = cleaned
             if error is not None:
                 out['error'] = error if error in SAFE_ERRORS else 'worker_error'
+            if 'detail' in cache:
+                out['detail'] = detail  # validated exact enum, never exception or response text
             return out
         except Exception:
             return dict(out, ok=False, state='error', error='invalid_cache')
