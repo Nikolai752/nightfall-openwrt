@@ -34,6 +34,12 @@ check(all.categories.find(x => x.name === 'Социальные сети').total
 check(all.categories.find(x => x.name === 'CDN и инфраструктура').total === 950, 'shared CDN stays infrastructure, not a social app');
 check(all.categories.find(x => x.name === 'Реклама и аналитика').total === 105, 'ad and analytics classification');
 check(all.categories.find(x => x.name === 'Не определено').total === 425, 'missing DNS and uncertain domains remain unclassified');
+const sharedIp = '192.0.2.10', ownerA = '02:00:00:00:00:11', ownerB = '02:00:00:00:00:22';
+const owners = [['20261117',sharedIp,700,50,ownerA],['20261117',sharedIp,450,30,ownerB],
+  ['20261117',sharedIp,33,11,'?'],['20261116',sharedIp,42,8,ownerA]];
+const shared = {hist:[['20261117',sharedIp,'Google','VPN',1183,91],['20261116',sharedIp,'Google','VPN',42,8]]};
+check(api.sumMonitorDeviceApps(shared,new Set(),owners,ownerA)[0][1]===50,'only the exclusively owned previous day counts for A');
+check(api.sumMonitorDeviceApps(shared,new Set([sharedIp]),owners,ownerB).length===0,'B cannot inherit the shared daily aggregate');
 const deviceApps = api.sumMonitorDeviceApps({
   day: [
     ['192.0.2.10', 'YouTube', 'Direct', 1000, 100],
@@ -101,32 +107,32 @@ const ambiguousDaily = api.sumMonitorDeviceDailyTraffic([['192.0.2.10', 50, 10]]
   '11:22:33:44:55:66': { ipaddrs: ['192.0.2.10'] }
 }, [], [], { has: () => false });
 check(ambiguousDaily.length === 1 && !ambiguousDaily[0].mac, 'ambiguous IP is not attributed to an arbitrary MAC');
-const repeaterMac = 'DE:0D:AB:73:AA:8E';
+const repeaterMac = '02:31:70:22:00:1D';
 const behindRepeater = api.sumMonitorDeviceDailyTraffic([
-  ['192.168.1.110', 14000000000, 400000000],
-  ['192.168.1.191', 23000000000, 400000000],
-  ['192.168.1.180', 5000000000, 80000000],
-  ['192.168.1.132', 4700000000, 370000000]
+  ['192.168.7.110', 14000000000, 400000000],
+  ['192.168.7.191', 23000000000, 400000000],
+  ['192.168.7.180', 5000000000, 80000000],
+  ['192.168.7.132', 4700000000, 370000000]
 ], {
-  '34:10:BE:8B:C4:5D': { ipaddrs: ['192.168.1.110'] },
-  'DE:4D:0A:58:83:C1': { ipaddrs: ['192.168.1.191'] },
-  '9C:FC:28:99:43:A0': { ipaddrs: ['192.168.1.180'] },
-  '60:3D:61:C4:8A:A4': { ipaddrs: ['192.168.1.132'] }
+  '02:31:70:22:00:15': { ipaddrs: ['192.168.7.110'] },
+  '02:31:70:22:00:1E': { ipaddrs: ['192.168.7.191'] },
+  '02:31:70:22:00:1A': { ipaddrs: ['192.168.7.180'] },
+  '02:31:70:22:00:19': { ipaddrs: ['192.168.7.132'] }
 }, [
-  ['192.168.1.110', repeaterMac],
-  ['192.168.1.191', repeaterMac],
-  ['192.168.1.180', repeaterMac],
-  ['192.168.1.132', repeaterMac]
+  ['192.168.7.110', repeaterMac],
+  ['192.168.7.191', repeaterMac],
+  ['192.168.7.180', repeaterMac],
+  ['192.168.7.132', repeaterMac]
 ], [{ mac: repeaterMac }], { has: () => false });
 check(behindRepeater.length === 4, 'repeater MAC shared by several downstream IPs does not merge their traffic');
 check(behindRepeater.every(row => row.mac !== repeaterMac), 'shared repeater MAC never replaces per-IP DHCP identities');
-check(behindRepeater.find(row => row.ip === '192.168.1.110').mac === '34:10:BE:8B:C4:5D', 'DHCP identity wins over repeater proxy neighbour');
+check(behindRepeater.find(row => row.ip === '192.168.7.110').mac === '02:31:70:22:00:15', 'DHCP identity wins over repeater proxy neighbour');
 const unknownBehindRepeater = api.sumMonitorDeviceDailyTraffic([
-  ['192.168.1.174', 2000, 100],
-  ['192.168.1.185', 3000, 200]
+  ['192.168.7.174', 2000, 100],
+  ['192.168.7.185', 3000, 200]
 ], {}, [
-  ['192.168.1.174', repeaterMac],
-  ['192.168.1.185', repeaterMac]
+  ['192.168.7.174', repeaterMac],
+  ['192.168.7.185', repeaterMac]
 ], [{ mac: repeaterMac }], { has: () => false });
 check(unknownBehindRepeater.length === 2 && unknownBehindRepeater.every(row => !row.mac), 'unknown downstream clients remain separate by IP when only a shared repeater MAC is visible');
 const singleNeighbour = api.sumMonitorDeviceDailyTraffic([['192.0.2.50', 100, 20]], {}, [['192.0.2.50', 'AA:BB:CC:DD:EE:01']], [], { has: () => false });
@@ -135,6 +141,7 @@ const oldIpSet = new Set(['192.0.2.20']);
 check(api.monitorDeviceOwnsHistoricalRow('AA:BB:CC:DD:EE:FF', oldIpSet, '192.0.2.99', 'aa:bb:cc:dd:ee:ff'), 'historical row follows exact MAC after the device changes IP');
 check(!api.monitorDeviceOwnsHistoricalRow('AA:BB:CC:DD:EE:FF', oldIpSet, '192.0.2.20', '11:22:33:44:55:66'), 'different historical MAC never matches merely because IP is reused');
 check(api.monitorDeviceOwnsHistoricalRow('AA:BB:CC:DD:EE:FF', oldIpSet, '192.0.2.20', '-'), 'legacy history without MAC may use the known IP fallback');
+check(!api.monitorDeviceOwnsHistoricalRow('AA:BB:CC:DD:EE:FF', oldIpSet, '192.0.2.20', '?'), 'an uncertain interval is never assigned to the current DHCP client');
 check(!api.monitorDeviceOwnsHistoricalRow('', oldIpSet, '192.0.2.20', '11:22:33:44:55:66'), 'MAC-tagged history is not assigned to a MAC-less row by IP fallback');
 const one = api.sumMonitorAppTraffic(data, 7, '192.0.2.10');
 check(one.routes.VPN === 730, 'device filter VPN');

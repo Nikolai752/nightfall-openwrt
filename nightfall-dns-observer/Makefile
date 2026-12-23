@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=nightfall-dns-observer
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=Apache-2.0
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 
@@ -16,6 +16,16 @@ define Package/nightfall-dns-observer
   DEPENDS:=+libc
 endef
 
+define Package/nightfall-dns-observer/preinst
+#!/bin/sh
+root="$${IPKG_INSTROOT:-}"
+if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nightfall/observer-bundled.sha256" ]; then
+	echo "Nightfall TAR installation detected. Back up settings and remove the TAR installation before installing packages." >&2
+	exit 1
+fi
+exit 0
+endef
+
 define Package/nightfall-dns-observer/description
   Passively observes UDP DNS responses on a LAN bridge and keeps a bounded,
   TTL-aware map of IP addresses, hostnames and client endpoints. It does not
@@ -27,9 +37,14 @@ define Build/Prepare
 	$(CP) ./src/nightfall-dns-observer.c $(PKG_BUILD_DIR)/
 endef
 
+# Keep the package's original minimum of 2; retain SDK level 3 when present.
+# Supply one definition even if both the compiler and preprocessor flags have it.
+NF_COMPILE_FLAGS = $(filter-out -D_FORTIFY_SOURCE%,$(TARGET_CPPFLAGS) $(TARGET_CFLAGS))
+NF_FORTIFY = $(if $(filter -D_FORTIFY_SOURCE=3,$(TARGET_CPPFLAGS) $(TARGET_CFLAGS)),-D_FORTIFY_SOURCE=3,-D_FORTIFY_SOURCE=2)
+
 define Build/Compile
-	$(TARGET_CC) $(TARGET_CFLAGS) -std=c99 -Os -Wall -Wextra -Werror \
-		-fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+	$(TARGET_CC) $(NF_COMPILE_FLAGS) -std=c99 -Os -Wall -Wextra -Werror \
+		-fstack-protector-strong -U_FORTIFY_SOURCE $(NF_FORTIFY) \
 		$(TARGET_LDFLAGS) -o $(PKG_BUILD_DIR)/nightfall-dns-observer \
 		$(PKG_BUILD_DIR)/nightfall-dns-observer.c
 endef

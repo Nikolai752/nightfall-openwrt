@@ -81,9 +81,18 @@ case "$out" in *v2.0.0*v1.9.0*) pass "--list показывает версии" 
 
 echo "== установка с нуля =="
 R=$T/r1
+mkdir -p "$R/usr/libexec" "$R/lib/apk/db"
+echo doctor > "$R/usr/libexec/nightfall-doctor"
+chmod 700 "$R/usr/libexec/nightfall-doctor"
+for pkg in nightfall-dns-observer luci-app-nightfall-monitor luci-theme-nightfall; do
+	echo "P:$pkg" > "$R/lib/apk/db/installed"
+	if run "$R" >/dev/null || [ -f "$R/usr/libexec/nightfall-collector" ]; then fail "TAR wrote over $pkg"; else pass "refused TAR over $pkg"; fi
+done
+: > "$R/lib/apk/db/installed"
 out=$(run "$R"); echo "$out" | sed 's/^/   | /'
 [ "$(ver "$R")" = 2.0.0 ] && pass "ставится последняя версия 2.0.0" || fail "версия после установки: $(ver "$R")"
 echo "$out" | grep -q "Установлена версия 2.0.0" && pass "в конце сказано, какая версия установлена" || fail "нет строки об установленной версии"
+[ "$(stat -c %a "$R/usr/libexec/nightfall-doctor")" = 700 ] && pass "Doctor mode preserved" || fail "Doctor mode"
 [ -x "$R/usr/libexec/nightfall-config" ] && pass "скрипты исполняемые" || fail "нет прав на исполнение"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" ] && pass "перевод темы zh_Hans установлен" || fail "нет LMO каталога темы"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" ] && pass "перевод монитора zh_Hans установлен" || fail "нет LMO каталога монитора"
@@ -227,6 +236,7 @@ echo "== удаление: настоящий архив релиза =="
 rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
+tar -xOf "$ARCH" ./usr/share/nightfall/tar-managed | grep -qx nightfall-tar-v1 && pass "TAR ownership marker" || fail "no TAR ownership marker"
 for notice in LICENSE NOTICE LICENSES/musl-COPYRIGHT; do
   tar -xOf "$ARCH" "./usr/share/nightfall/licenses/${notice##*/}" > "$T/notice" || fail "missing $notice"
   cmp "$notice" "$T/notice" || fail "archive differs from $notice"

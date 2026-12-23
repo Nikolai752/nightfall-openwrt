@@ -1,4 +1,39 @@
 fails=0
+recovery_pending=0
+# Сотые доли секунды от загрузки роутера. Перевод часов по NTP не меняет порог.
+poll_clock() {
+	if read -r poll_up _ 2>/dev/null < "$PROC/uptime"; then
+		case "$poll_up" in
+			*.[0-9][0-9]) poll_now=$(( ${poll_up%.*} * 100 + 1${poll_up#*.} - 100 )) ;;
+			*) poll_now=$(( ${poll_up%.*} * 100 )) ;;
+		esac
+	else
+		poll_now=$(( $(date +%s) * 100 ))
+	fi
+}
+
+poll_updates() {
+	poll_clock
+	if [ "$fails" -eq 0 ]; then
+		# Включаем в простой время ожидания первого неудачного запроса.
+		poll_start=$poll_now
+		poll_timeout=30
+	else
+		# После ошибки не добавляем к простою обычные 30 секунд ожидания команды.
+		poll_timeout=1
+	fi
+	if [ $((poll_now - poll_start)) -le 6000 ]; then
+		r=$(NF_TMO=45 "$NOTIFY" raw getUpdates -d "offset=$off" -d "timeout=$poll_timeout" -d 'allowed_updates=["message","callback_query","widget_query"]' 2>/dev/null) || return 1
+		case "$r" in '{"ok":true,"result":['*']}') ;; *) return 1 ;; esac
+		[ "$fails" -gt 0 ] || return 0
+		# Порог мог пройти во время самого запроса. Не выполняем даже первую пачку.
+		poll_clock
+		[ $((poll_now - poll_start)) -gt 6000 ] || return 0
+	fi
+	skip_queue || return 1
+	recovery_pending=1
+}
+
 # Пульс бота хранится рядом с историей API: USB при наличии, иначе /tmp.
 hb() {
 	tg_store_lock || return 0
@@ -16,10 +51,11 @@ hb() {
 while :; do
 	upd_done
 	upd_auto
-	r=$(NF_TMO=45 "$NOTIFY" raw getUpdates -d "offset=$off" -d timeout=30 -d 'allowed_updates=["message","callback_query","widget_query"]' 2>/dev/null)
-	case "$r" in
-	*'"ok":true'*)
+	if poll_updates; then
 		fails=0; hb 1
+		if [ "$recovery_pending" = 1 ]; then
+			"$NOTIFY" reply "✅ $HOST: связь с Telegram восстановлена. Команды и нажатия кнопок за время сбоя пропущены. Если действие ещё нужно, повторите его." >/dev/null 2>&1 && recovery_pending=0
+		fi
 		printf '%s' "$r" | parse > "$DIR/bot.upd"
 		while IFS='|' read -r id chat frm cb dt mid wq txt; do
 			[ -n "$id" ] || continue
@@ -62,11 +98,11 @@ while :; do
 			elif [ -n "$SHOWN" ] && [ -n "$OLD" ]; then
 				purge $OLD
 			fi
-		done < "$DIR/bot.upd" ;;
-	*)
+		done < "$DIR/bot.upd"
+	else
 		fails=$((fails + 1)); hb 0; d=$((fails * 10)); [ "$d" -le 120 ] || d=120
 		printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$r" | head -c 300 | tr -d '\n')" > "$DIR/bot.err"   # последняя ошибка: смотреть командой cat /tmp/nightfall/bot.err
-		[ -n "$NF_NOSLEEP" ] || sleep "$d" ;;
-	esac
+		[ -n "$NF_NOSLEEP" ] || sleep "$d"
+	fi
 	[ -n "$NF_ONCE" ] && break
 done

@@ -15,7 +15,7 @@ echo "$out" | node -e 'JSON.parse(require("fs").readFileSync(0,"utf8"))' 2>/dev/
 want "неудачных входов по SSH: 3" '"failed_ssh":3' "$out"
 want "неудачных входов в LuCI: 1" '"failed_luci":1' "$out"
 want "самый частый адрес-нарушитель" '["203.0.113.5",2]' "$out"
-want "успешный вход виден" '"ssh",1,"root","192.168.1.10"' "$out"
+want "успешный вход виден" '"ssh",1,"root","192.168.7.10"' "$out"
 want "LuCI: вход отмечен" '"luci",0,"root","203.0.113.9"' "$out"
 printf '%s' "$out" | node -e '
 const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
@@ -26,7 +26,7 @@ want "порт 22 слушает dropbear на всех адресах" '["tcp",
 want "порт 8080 слушает только локально" '["tcp",8080,"local"' "$out"
 want "порт 80 по IPv6 — uhttpd" '["tcp",80,"all","uhttpd"]' "$out"
 want "UDP 53 виден" '["udp",53,"all"' "$out"
-want "проброс порта из интернета" '["Web","tcp","8080","192.168.1.5","80"]' "$out"
+want "проброс порта из интернета" '["Web","tcp","8080","192.168.7.5","80"]' "$out"
 nowant "выключенный проброс не показывается" "Off" "$out"
 want "проверка: пустой пароль root" '["bad","Пароль root не задан' "$out"
 want "проверка: сеть без пароля" '["bad","Сеть «Guest» без пароля' "$out"
@@ -55,7 +55,7 @@ NF_UCI_BASE="$T/uci" NF_UCI="$AUTH_UCI" NF_TEST_PA=off NF_TEST_RPA=on sh "$S" su
 want "SSH: PasswordAuth off выключает парольную аутентификацию" '["ok","SSH: парольный вход root выключен (PasswordAuth)' "$(cat "$T/auth-all-off.json")"
 want "проверка: LuCI по http" '["warn","LuCI доступен по http' "$out"
 want "политика входящего на WAN" '"wan_input":"REJECT"' "$out"
-nowant "соединение ESTABLISHED не считается портом" '50000' "$(echo "$out" | sed 's/"ssh",1,"root","192.168.1.10"//')"
+nowant "соединение ESTABLISHED не считается портом" '50000' "$(echo "$out" | sed 's/"ssh",1,"root","192.168.7.10"//')"
 u=$(sh "$S" updates)
 want "updates: версия темы" '"installed":"1.0.0"' "$u"
 want "updates: есть новая" '"new":1' "$u"
@@ -63,12 +63,12 @@ NF_LOGREAD=true sh "$S" summary >/dev/null && { ok=$((ok + 1)); echo "ok  пус
 # быстрая диагностика: шлюз, интернет, DNS (заглушки команд)
 D="$PWD/luci-app-nightfall-monitor/root/usr/libexec/nightfall-diag"
 mkdir -p "$T/bin"
-printf '#!/bin/sh\necho "default via 192.168.1.1 dev eth0"\n' > "$T/bin/ip"
+printf '#!/bin/sh\necho "default via 192.168.7.1 dev eth0"\n' > "$T/bin/ip"
 printf '#!/bin/sh\necho "round-trip min/avg/max = 9.0/12.4/15.0 ms"\n' > "$T/bin/ping"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/nslookup"
 chmod +x "$T/bin/ip" "$T/bin/ping" "$T/bin/nslookup"
 c=$(PATH="$T/bin:$PATH" sh "$D" check)
-want "check: шлюз отвечает" "✅ Шлюз 192.168.1.1: 12 мс" "$c"
+want "check: шлюз отвечает" "✅ Шлюз 192.168.7.1: 12 мс" "$c"
 want "check: интернет отвечает" "✅ Интернет: 1.1.1.1 — 12 мс" "$c"
 want "check: DNS разрешается" "✅ DNS: ya.ru разрешается" "$c"
 printf '#!/bin/sh\nexit 1\n' > "$T/bin/ping"; printf '#!/bin/sh\nexit 1\n' > "$T/bin/nslookup"
@@ -92,7 +92,7 @@ b=$(NF_NFT="$T/nft" sh "$S" ban 203.0.113.5 2)
 want "ban: внешний адрес закрывается" '"ok":true,"ip":"203.0.113.5","hours":2' "$b"
 want "ban: таблица nft создана" "add rule inet nightfall_ban input ip saddr @b4 drop" "$(cat $NFT_LOG)"
 want "ban: адрес добавлен на 2 часа" "add element inet nightfall_ban b4 { 203.0.113.5 timeout 2h }" "$(cat $NFT_LOG)"
-b=$(NF_NFT="$T/nft" sh "$S" ban 192.168.1.10); want "ban: локальный адрес нельзя" '"ok":false' "$b"
+b=$(NF_NFT="$T/nft" sh "$S" ban 192.168.7.10); want "ban: локальный адрес нельзя" '"ok":false' "$b"
 b=$(NF_NFT="$T/nft" sh "$S" ban 10.0.0.5); want "ban: 10.x нельзя" '"ok":false' "$b"
 b=$(NF_NFT="$T/nft" sh "$S" ban 127.0.0.1); want "ban: loopback нельзя" '"ok":false' "$b"
 b=$(NF_NFT="$T/nft" sh "$S" ban 'a;rm -rf /'); want "ban: мусор вместо адреса отклоняется" '"ok":false' "$b"
@@ -131,7 +131,7 @@ echo "$d" | node -e 'JSON.parse(require("fs").readFileSync(0,"utf8"))' 2>/dev/nu
 want "dns: всего запросов" '"total":6' "$d"
 want "dns: сайты сводятся к основному домену" '["youtube.com",2]' "$d"
 want "dns: bbc.co.uk учитывается как bbc.co.uk" '["bbc.co.uk",1]' "$d"
-want "dns: клиент 192.168.1.11 — 3 запроса" '["192.168.1.11",3]' "$d"
+want "dns: клиент 192.168.7.11 — 3 запроса" '["192.168.7.11",3]' "$d"
 want "dns: NXDOMAIN посчитан" '"nx":2' "$d"
 want "dns: список NXDOMAIN" '["nope.example.org",2]' "$d"
 want "dns: типы запросов" '["A",5]' "$d"
@@ -139,9 +139,9 @@ nowant "dns: чужие службы не считаются" "fake.test" "$d"
 d=$(NF_LOGREAD=true NF_UCI="$T/uci_off" sh "$N" top); want "dns: без запросов и без журнала — выключено" '"enabled":false' "$d"
 
 # маршрут с потерями и bufferbloat (заглушки)
-printf '#!/bin/sh\ncat <<X\ntraceroute to 1.1.1.1\n 1  192.168.1.1  0.5 ms  0.4 ms  0.4 ms\n 2  * * *\n 3  10.0.0.1  5.0 ms  * 7.0 ms\nX\n' > "$T/bin/traceroute"; chmod +x "$T/bin/traceroute"
+printf '#!/bin/sh\ncat <<X\ntraceroute to 1.1.1.1\n 1  192.168.7.1  0.5 ms  0.4 ms  0.4 ms\n 2  * * *\n 3  10.0.0.1  5.0 ms  * 7.0 ms\nX\n' > "$T/bin/traceroute"; chmod +x "$T/bin/traceroute"
 r=$(PATH="$T/bin:$PATH" sh "$D" route 1.1.1.1)
-want "route: первый узел без потерь" "192.168.1.1           0%" "$r"
+want "route: первый узел без потерь" "192.168.7.1           0%" "$r"
 want "route: молчащий узел 100%" "100%" "$r"
 want "route: частичные потери 33%" " 33%" "$r"
 printf '#!/bin/sh\nn=$(cat "$NF_CNT" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "$NF_CNT"\n[ "$n" = 1 ] && echo "round-trip min/avg/max = 10.0/12.0/15.0 ms" || echo "round-trip min/avg/max = 100.0/190.0/300.0 ms"\n' > "$T/bin/pingb"
@@ -175,10 +175,10 @@ want "procmem: выдача содержит обе свежие точки" '[[
 want "procmem: вторая точка с двумя программами" '[["dnsmasq",9000],["uhttpd",3000]]' "$pj"
 nowant "procmem: старая точка отфильтрована" '"old"' "$pj"
 # Соседняя таблица отдаёт состояние записи вместе с MAC: REACHABLE/STALE нельзя смешивать.
-printf '192.168.1.191 dev br-lan lladdr de:0d:ab:73:aa:8e REACHABLE\n192.168.1.192 dev br-lan lladdr de:0d:ab:73:aa:8e STALE\n192.168.1.193 dev br-lan FAILED\n' > "$T/neigh.txt"
+printf '192.168.7.191 dev br-lan lladdr 02:31:70:22:00:1d REACHABLE\n192.168.7.192 dev br-lan lladdr 02:31:70:22:00:1d STALE\n192.168.7.193 dev br-lan FAILED\n' > "$T/neigh.txt"
 nj=$(NF_DIR="$T/pm" NF_NEIGH="$T/neigh.txt" sh "$H" devices)
-want "devices: MAC прокси и состояние REACHABLE сохранены" '["192.168.1.191","de:0d:ab:73:aa:8e","REACHABLE"]' "$nj"
-want "devices: состояние STALE не теряется" '["192.168.1.192","de:0d:ab:73:aa:8e","STALE"]' "$nj"
-nowant "devices: FAILED сосед не выдаётся как доступный" '192.168.1.193' "$nj"
+want "devices: MAC прокси и состояние REACHABLE сохранены" '["192.168.7.191","02:31:70:22:00:1d","REACHABLE"]' "$nj"
+want "devices: состояние STALE не теряется" '["192.168.7.192","02:31:70:22:00:1d","STALE"]' "$nj"
+nowant "devices: FAILED сосед не выдаётся как доступный" '192.168.7.193' "$nj"
 
 echo; echo "ИТОГО: ok=$ok, ошибок=$bad"; [ "$bad" = 0 ]

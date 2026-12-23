@@ -43,10 +43,10 @@ const OUI = {
 /* вид устройства: [шаблон имени узла, код] — первый совпавший побеждает */
 const KIND_RE = [
 	[ /ipad|tablet|galaxy-?tab|\bsm-t\d|mi-?pad|lenovo-?tab|matepad|планшет|平板/i, 'tablet' ],
+	[ /\btv\b|-tv|tv-|bravia|webos|roku|chromecast|firetv|fire-?stick|shield|appletv|apple-?tv|smarttv|tizen|android-?tv|mi-?box|телевизор|电视|(?:^|[^а-яёa-z])тв(?:[^а-яёa-z]|$)/i, 'tv' ],
 	[ /iphone|android|galaxy|\bsm-[a-z]\d|pixel|redmi|xiaomi|poco|huawei|honor|oneplus|realme|oppo|vivo|phone|\bmi-?\d|nothing|телефон|смартфон|мобильн|手机|电话/i, 'phone' ],
 	[ /watch|band|fitbit|garmin|часы|браслет|手表|手环/i, 'watch' ],
 	[ /playstation|\bps[345]\b|xbox|nintendo|switch-?\d?|steamdeck|steam-?deck/i, 'console' ],
-	[ /\btv\b|-tv|tv-|bravia|webos|roku|chromecast|firetv|fire-?stick|shield|appletv|apple-?tv|smarttv|tizen|android-?tv|mi-?box|телевизор|电视|(?:^|[^а-яёa-z])тв(?:[^а-яёa-z]|$)/i, 'tv' ],
 	[ /print|laserjet|deskjet|officejet|epson|canon|brother|pixma|mfp|принтер|мфу|打印机|复印机/i, 'printer' ],
 	[ /cam|hikvision|ezviz|imou|reolink|dahua|tapo-?c|doorbell|камера|видеоняня|звонок|摄像头|相机/i, 'camera' ],
 	[ /echo|alexa|homepod|sonos|yandex|station|jbl|speaker|google-?home|nest-?(mini|audio)|колонка|алиса|音箱|音响/i, 'speaker' ],

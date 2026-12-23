@@ -6,6 +6,8 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 
 > The project's main hardware test configuration is **Cudy WR3000U-256MB 1.0 (WR3000U v1) running OpenWrt 25.12.6**. Previous test builds were used on this device to check the collector, Telegram bot and notifications, device and application statistics, USB history persistence, and backup creation and restoration. This does not constitute full hardware certification of every v1.30.0 component. Nightfall is not limited to Cudy devices, but hardware compatibility with other models has not yet been confirmed.
 
+The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment affects traffic totals, how Telegram acknowledges daily reports, and which actions are available to read-only users.
+
 ## Contents
 
 - [Installation and updates](#installation-and-updates)
@@ -90,6 +92,10 @@ The browser may still be using an old CSS file. Hard-refresh the page (**Ctrl+F5
 ---
 
 ## Telegram
+
+### Will the bot run commands queued during an outage?
+
+If the bot stays running and reconnects within 60 seconds, it processes the queue. After a longer outage it skips the queue and announces that it has reconnected. Send any commands you still need again. The bot always skips the queue on startup.
 
 ### The bot reported a rollback or has not delivered an update result. Should I install again?
 

@@ -30,6 +30,8 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
+[Monitoring and access changes in v1.31.0](docs/audit-v1.31.0.md#english)
+
 ## Nightfall at a glance
 
 | Feature | What Nightfall offers |
@@ -125,6 +127,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - How much YouTube, Telegram, Netflix, Google, Yandex and other services downloaded: today, 7 and 30 days, in total or per device. Details below.
 
 **Telegram notifications and bot**
+- After more than 60 seconds offline, the bot skips queued commands and button presses. Repeat any action you still need after the bot announces it has reconnected.
 - Messages about lost and restored internet, overheating, low memory, reboots and new devices; a button-driven bot (status, clients, traffic, device blocking, reboot) and a daily report. Details below.
 
 **Look.** Windows 11, Liquid Glass and macOS styles, one-tap presets (Night, Aurora, Graphite, Sakura), a **custom theme editor** (colours, corner radius, font, shadows; share a theme as a text code NF1:…), chart styles (area, line, bars, steps, 10 palettes), line icons for devices and apps. Overview cards can be dragged and **resized by their corner**. The login screen offers time-of-day, rain, sunset, animations and **your own photo** (kept on the router in `/etc/nightfall-bg.json`).

@@ -26,6 +26,15 @@ grep -Fq 'nightfall-telegram-route' "$TGACL"
 node - "$TGACL" <<'NODE'
 const fs = require('fs');
 const acl = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))['luci-app-nightfall-monitor'];
+// rpcd checks the canonical binary first, then its complete argument string.
+for (const n of ['config','update','guest','wol','block','sec','notify','apps','diag','backup','tg-provision','telegram-route']) {
+ const p='/usr/libexec/nightfall-'+n;
+ if(acl.read.file[p] || !acl.write.file[p]) throw Error('mixed helper must be write-only without arguments: '+n);
+}
+for (const read of ['config get-view','update status','notify health-cached','block list','sec summary','guest status','apps status']) {
+ if(!acl.read.file['/usr/libexec/nightfall-'+read]) throw Error('missing allowed viewer action '+read);
+}
+if(!acl.read.ubus.file.includes('exec') || acl.read.uci?.includes('wireless')) throw Error('viewer capability mismatch');
 if (!acl.write?.ubus?.file?.includes('exec')) throw new Error('write ACL missing ubus.file.exec');
 if (!acl.write?.file?.['/usr/libexec/nightfall-notify']?.includes('exec')) throw new Error('write ACL missing nightfall-notify file.exec');
 NODE

@@ -13,8 +13,34 @@ now=$(date +%s)
 
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
 valid() { case "$1" in ''|*[!A-Za-z0-9_.@\[\]-]*) return 1 ;; esac; [ "$($UCI -q get "wireless.$1" 2>/dev/null)" = "wifi-iface" ]; }
-reload() { ( $WIFI reload >/dev/null 2>&1 & ); }
-drop() { [ -f "$LIST" ] || return 0; awk -F"|" -v id="$1" '$1 != id' "$LIST" > "$LIST.tmp" 2>/dev/null; mv "$LIST.tmp" "$LIST"; [ -s "$LIST" ] || rm -f "$LIST"; }
+reload() { ( "$WIFI" reload 9>&- >/dev/null 2>&1 & ); }
+nf_mutation_cleanup() {
+	[ -z "${work:-}" ] || rm -f "$work/wireless" "$work/state"
+	[ -z "${work:-}" ] || rmdir "$work" 2>/dev/null || :
+	[ -z "${tmp:-}" ] || rm -f "$tmp"
+}
+begin() {
+	. "$(dirname "$0")/../share/nightfall/write-lock.sh" || fail "не удалось открыть блокировку"
+	base=${NF_GUEST_LOCKDIR:-${NF_DIR:-/tmp/nightfall}/guest-writer}
+	nf_guard_acquire "$base" || fail "настройки заняты"
+	[ ! -e "$LIST" ] || [ -f "$LIST" ] || fail "недоступен файл таймеров"
+	work=$(mktemp -d "$base/work.XXXXXX") || fail "не удалось сохранить настройки"
+	tmp=$(mktemp "$LIST.XXXXXX") || fail "не удалось сохранить таймер"
+}
+timer() {
+	# Rebuild from the previously committed file in the same directory.
+	if [ -f "$LIST" ]; then awk -F'|' -v id="$1" '$1 != id' "$LIST" >"$tmp" || return 1
+	else : > "$tmp" || return 1; fi
+	[ -z "$2" ] || printf '%s|%s\n' "$1" "$2" >> "$tmp" || return 1
+	if [ -s "$tmp" ]; then mv "$tmp" "$LIST"; else rm -f "$LIST"; fi
+}
+set_disabled() {
+	# Do not inadvertently commit other edits pending in LuCI.
+	pending=$("$UCI" -q changes wireless) && [ -z "$pending" ] &&
+	"$UCI" -t "$work" set "wireless.$1.disabled=$2" &&
+	"$UCI" -t "$work" commit wireless
+}
+
 
 case "$1" in
 status)
@@ -25,13 +51,21 @@ on)
 	valid "$2" || fail "сеть не найдена"
 	m=$3; case "$m" in ''|*[!0-9]*) fail "неверное время" ;; esac
 	[ "$m" -ge 1 ] && [ "$m" -le 1440 ] || fail "время от 1 до 1440 минут"
-	$UCI set "wireless.$2.disabled=0" && $UCI commit wireless || fail "не удалось сохранить настройки"
-	drop "$2"; printf '%s|%s\n' "$2" $((now + m * 60)) >> "$LIST"
+	begin
+	[ ! -f "$LIST" ] || cp "$LIST" "$work/state" || fail "не удалось прочитать таймер"
+	timer "$2" "$((now + m * 60))" || fail "не удалось сохранить таймер"
+	if ! set_disabled "$2" 0; then
+		# The interface was not enabled; restore the previous timer atomically.
+		if [ -f "$work/state" ]; then cp "$work/state" "$tmp" && mv "$tmp" "$LIST" || fail "не удалось вернуть таймер"; else rm -f "$LIST"; fi
+		fail "не удалось сохранить настройки"
+	fi
 	reload; printf '{"ok":true,"until":%s}\n' $((now + m * 60)) ;;
 off)
 	valid "$2" || fail "сеть не найдена"
-	$UCI set "wireless.$2.disabled=1" && $UCI commit wireless || fail "не удалось сохранить настройки"
-	drop "$2"; reload; printf '{"ok":true}\n' ;;
+	begin
+	set_disabled "$2" 1 || fail "не удалось сохранить настройки"
+	reload; timer "$2" "" || fail "не удалось сохранить таймер"
+	printf '{"ok":true}\n' ;;
 cands)
 	# сети, которыми можно управлять по таймеру (те же, что в окне QR-кодов): «ID|SSID|включена 1/0|выключится в»
 	$UCI -q show wireless 2>/dev/null | awk -v list="$LIST" '
@@ -57,13 +91,15 @@ cands)
 tick)
 	[ -r "$LIST" ] || exit 0
 	[ "$now" -gt 1700000000 ] || exit 0
-	ch=0
+	begin; rc=0; ch=0
 	while IFS='|' read -r id until; do
 		[ -n "$id" ] || continue
 		case "$until" in ''|*[!0-9]*) continue ;; esac
-		if [ "$now" -ge "$until" ] && valid "$id"; then $UCI set "wireless.$id.disabled=1"; drop "$id"; ch=1; fi
+		if [ "$now" -ge "$until" ] && valid "$id"; then
+			if set_disabled "$id" 1; then ch=1; timer "$id" "" || rc=1; else rc=1; fi
+		fi
 	done < "$LIST"
-	[ "$ch" = 1 ] && { $UCI commit wireless; reload; } ;;
+	[ "$ch" = 0 ] || reload; exit "$rc" ;;
 *)
 	echo "usage: nightfall-guest status|cands|on ID МИН|off ID|tick" >&2; exit 1 ;;
 esac

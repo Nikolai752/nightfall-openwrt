@@ -19,10 +19,13 @@ function newDevBanner() {
 			const acts = [ E('button', { type: 'button', class: 'nf-linkbtn', click: () => { mark(Math.ceil(lastEv[0])); el.hidden = true; } }, tr('Это моё')) ];
 			if (mac) acts.push(E('button', { type: 'button', class: 'nf-linkbtn nf-bad', click: ev2 => {
 				const b = ev2.currentTarget; b.disabled = true;
-				fs.exec(BLOCKBIN, [ 'block', mac, name === 'без имени' ? '' : name ]).then(() => { mark(Math.ceil(lastEv[0])); el.hidden = true; }).catch(() => { b.disabled = false; });
+				fs.exec(BLOCKBIN, [ 'block', mac, name === 'без имени' ? '' : name ]).then(res => {
+					if (!res || res.code || JSON.parse(res.stdout || '{}').ok !== true) throw Error();
+					mark(Math.ceil(lastEv[0])); el.hidden = true;
+				}).catch(() => { b.disabled = false; b.textContent = tr('Не получилось. Повторить?'); });
 			} }, tr('Отключить интернет')));
 			el.replaceChildren(E('span', { class: 'nf-newdev-i', 'aria-hidden': 'true' }, '🆕'),
-				E('div', { class: 'nf-newdev-t' }, [ E('b', {}, ev.length > 1 ? tr('Новых устройств: %s. Последнее:').format(ev.length) : tr('Новое устройство в сети')), E('span', {}, txt.replace(/\s*\(частный.*$/, '').replace(/^без имени,/, tr('без имени') + ',')) , priv ? E('span', { class: 'nf-newdev-n' }, tr('Частный адрес Wi-Fi: у телефона он может меняться.')) : '' ]),
+				E('div', { class: 'nf-newdev-t' }, [ E('b', {}, ev.length > 1 ? tr('Новых устройств: %s. Последнее:').format(ev.length) : tr('Новое устройство в сети')), E('span', {}, [ txt.replace(/\s*\(частный.*$/, '').replace(/^без имени,/, tr('без имени') + ',') ]) , priv ? E('span', { class: 'nf-newdev-n' }, tr('Частный адрес Wi-Fi: у телефона он может меняться.')) : '' ]),
 				E('div', { class: 'nf-newdev-a' }, acts));
 			el.hidden = false;
 		}).catch(() => {});

@@ -53,6 +53,16 @@ want "off убирает всё расписание" '"ok":true' "$(run sched $
 chk 6 1100 - "после off окон нет"
 
 echo "== группы =="
+run gadd Duplicate >/dev/null
+old_gid=$(awk -F'|' '$1=="Duplicate" {print $9}' "$NF_GROUPS")
+want "first group id" 32 "${#old_gid}"
+run gdel Duplicate >/dev/null
+run gadd Duplicate >/dev/null
+want "reject stale group incarnation" '"ok":false' "$(run gblock Duplicate "$old_gid" 0)"
+new_gid=$(awk -F'|' '$1=="Duplicate" {print $9}' "$NF_GROUPS")
+want "accept current group" '"ok":true' "$(run gblock Duplicate "$new_gid" 0)"
+want "reject stale group state" '"ok":false' "$(run gunblock Duplicate "$new_gid" 0)"
+run gdel Duplicate >/dev/null
 want "gadd" '"ok":true' "$(run gadd Дети)"
 want "meta: устройство в группу" '"ok":true' "$(run meta $M Тест phone Дети)"
 want "gsched с днями" '"ok":true' "$(run gsched Дети 20:00 22:00 12345)"
@@ -116,6 +126,27 @@ export NF_NEIGH=$T/neigh NF_WIFI=$T/wifi NF_PORTMAP=$T/ports NF_IP=true NF_PING=
 r=$(run list)
 want "LAN-порт добавлен в JSON" '"connection":"LAN4"' "$r"
 unset NF_NEIGH NF_WIFI NF_PORTMAP NF_IP NF_PING
+
+# пауза на время
+P=aa:bb:cc:dd:ee:09
+export NF_EPOCH=1000000
+want "пауза: неверная длительность" "числом минут" "$(run pause $P abc)"
+want "пауза: больше суток нельзя" "от 1 до 1440" "$(run pause $P 2000)"
+want "пауза на час" '"ok":true' "$(run pause $P 60)"
+want "пауза записана до нужного времени" "$P|1003600" "$(cat $NF_DIR/pause.list)"
+want "list: причина pause" '"reason":"pause"' "$(run list)"
+want "list: остаток паузы" '"pauseLeft":3600' "$(run list)"
+want "unblock снимает паузу" '"ok":true' "$(run unblock $P)"
+[ -s "$NF_DIR/pause.list" ] && want "паузы не осталось" "пусто" "$(cat $NF_DIR/pause.list)" || want "паузы не осталось" "да" "да"
+run pause $P 1 >/dev/null
+export NF_EPOCH=1000061
+run apply >/dev/null 2>&1
+[ -s "$NF_DIR/pause.list" ] && want "просроченная пауза убрана" "пусто" "$(cat $NF_DIR/pause.list)" || want "просроченная пауза убрана" "да" "да"
+unset NF_EPOCH
+want "schedule after pause" '"ok":true' "$(run sched "$P" 11:00 13:00 Tablet 1)"
+NF_DOW=1 NF_NOW=1200 run pause "$P" 60 >/dev/null
+NF_DOW=1 NF_NOW=1200 run unblock "$P" >/dev/null
+want "pause cancellation keeps active schedule" "$P|sched|" "$(cat "$NF_DIR/block.state")"
 
 echo; echo "ИТОГО: ok=$ok, ошибок=$bad"
 [ "$bad" -eq 0 ]

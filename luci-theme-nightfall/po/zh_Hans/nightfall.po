@@ -3989,3 +3989,6 @@ msgstr "规则应用情况"
 
 msgid "Проверьте аренду DHCP, подключение и правила nftables."
 msgstr "请检查 DHCP 租约、网络连接和 nftables 规则。"
+
+msgid "Пауза на время"
+msgstr "定时暂停"

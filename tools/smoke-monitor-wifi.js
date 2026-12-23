@@ -142,7 +142,10 @@ async function checkWifiClients(p, vn, vp, out) {
 			assert.equal(await modal.getByRole('slider').getAttribute('aria-valuemax'),'1');
 			assert((await modal.getByRole('slider').getAttribute('aria-valuetext')).includes('-103 дБм'));
 			assert((await modal.innerText()).includes('Сигнал ретранслятора: ' + mac('30')), 'proxy graph must identify the upstream station');
-			await modal.getByRole('button', { name: 'Закрыть' }).click();
+			const close = modal.getByRole('button', { name: 'Закрыть' });
+			const footer = await close.evaluate(el => { const r = el.getBoundingClientRect(); return { t:r.top, b:r.bottom, h:innerHeight }; });
+			assert(footer.t >= -1 && footer.b <= footer.h + 1, 'Wi-Fi close button outside mobile viewport: ' + JSON.stringify(footer));
+			await close.click();
 			await p.locator('.nfm-quick-trigger').click();
 			assert.strictEqual(await p.getByRole('button', { name: 'Перезапустить Wi-Fi', exact: true }).count(), 1);
 			await p.getByRole('button', { name: 'Перезапустить Wi-Fi', exact: true }).click();

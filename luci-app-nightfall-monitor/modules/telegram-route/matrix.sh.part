@@ -3,7 +3,7 @@ matrix_status() {
 	printf '{"ok":true,"state":"idle","done":0,"total":0,"results":[]}\n'
 }
 matrix_write() {
-	tmp="$MATRIX_STATE.tmp.$"
+	tmp="$MATRIX_STATE.tmp.$$"
 	printf '{"ok":true,"state":"%s","done":%s,"total":%s,"restore_ok":%s,"results":[%s],"error":"%s"}\n' \
 		"$MATRIX_PHASE" "$MATRIX_DONE" "$MATRIX_TOTAL" "$MATRIX_RESTORE_OK" "$MATRIX_RESULTS" "$(esc "$MATRIX_ERROR")" > "$tmp" &&
 		mv "$tmp" "$MATRIX_STATE"
@@ -52,13 +52,17 @@ matrix_cleanup() {
 	rm -rf "$MATRIX_LOCK"
 }
 matrix_worker() {
-	MATRIX_WORK=$(mktemp -d /tmp/nightfall-tg-matrix.XXXXXX) || exit 1
+	MATRIX_WORK=
 	MATRIX_PHASE=running; MATRIX_DONE=0; MATRIX_TOTAL=0; MATRIX_RESULTS=
 	MATRIX_ERROR=; MATRIX_RESTORE_OK=false; MATRIX_RESTORE_DONE=1
 	MATRIX_ORIG_ACTIVE=false; MATRIX_ORIG_BLOCKED=false; MATRIX_ORIG_OUTPUT=
 	trap 'matrix_cleanup' EXIT
 	trap 'exit 130' INT TERM HUP
 	umask 077
+	printf '%s\n' "$$" > "$MATRIX_LOCK/pid" || { MATRIX_PHASE=failed; MATRIX_ERROR="Не удалось записать PID проверки"; matrix_write; exit 1; }
+	MATRIX_WORK=$(mktemp -d /tmp/nightfall-tg-matrix.XXXXXX) || {
+		MATRIX_PHASE=failed; MATRIX_ERROR="Не удалось создать временный каталог проверки"; matrix_write; exit 1
+	}
 	status_json=$("$0" status 2>/dev/null)
 	printf '%s' "$status_json" > "$MATRIX_WORK/original-status.json"
 	"$JSONFILTER" -i "$MATRIX_WORK/original-status.json" -e '@.ok' 2>/dev/null | grep -qx true || {
@@ -138,6 +142,5 @@ matrix_start() {
 	MATRIX_ERROR=; MATRIX_RESTORE_OK=false
 	matrix_write || { rm -rf "$MATRIX_LOCK"; err "Не удалось записать состояние проверки"; return 1; }
 	NF_TG_MATRIX_INTERNAL=1 "$0" matrix-worker </dev/null >/dev/null 2>&1 &
-	echo "$!" > "$MATRIX_LOCK/pid"
 	matrix_status
 }

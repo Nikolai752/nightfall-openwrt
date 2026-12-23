@@ -53,7 +53,7 @@ function tempCard() {
 
 	function seriesOf(d, idx, win) {
 		const t = [], v = [];
-		if (!d || !Array.isArray(d.rows) || !d.rows.length) return { t, v };
+		if (!d || idx < 0 || !Array.isArray(d.rows) || !d.rows.length) return { t, v };
 		const end = d.rows[d.rows.length - 1][0];
 		for (const r of d.rows) {
 			if (end - r[0] > win) continue;

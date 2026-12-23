@@ -1,5 +1,9 @@
 # Nightfall release process
 
+**No publication:** `PO2LMO=$(sh tools/prepare-po2lmo.sh) sh tools/release-dry-run.sh HEAD` builds the committed source in scratch and validates the payload, SHA‑256 and current trilingual changelog. No installer, keys, tags or uploads. `sh tools/test-sdk-apk.sh --plan` lists the pinned SDK without downloading it. [Draft changes](audit-v1.31.0.md#english).
+
+**Offline SDK source check:** `sh tools/test-sdk-apk.sh --check-source` compares the packaged updater byte for byte. Keep the root `install-update.sh` alongside the three package directories in a custom feed; the build does not download the installer.
+
 This document reflects the implementation in `.github/workflows/release.yml`, `.github/workflows/check.yml`, `.github/workflows/test-build.yml`, `build-release.sh`, and `tools/check-release.sh`.
 
 ## 1. Prepare changes

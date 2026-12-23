@@ -49,14 +49,19 @@ async function start(page, dark = false) {
 			quota:i===0?100:0, used:i===0?2097152:0, group:i===0||i===3?'Семья':(i===4?'Гости':''),
 			wifi:i===2, connection:i===1?'LAN4':(i===2?'LAN2':''), active:i===4, reason:i===4?'sched':'',
 			...(i===0?{from:'02:00',to:'06:00',days:'12345'}:{}) }));
-		const history = { rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
+		// Deterministic router timestamps, independent of the host clock.
+		const history = { now:10000, ts:9990, today:'20261222', info:{step:15}, rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
 		const calls = [];
 		const fs = { exec: async (cmd, args) => {
 			calls.push([ cmd, ...args ]);
 			const [op,key,...v] = args;
 			const d = devices.find(x=>x.mac===key);
 			let reply = {ok:true};
-			if (cmd.endsWith('nightfall-history')) reply = history;
+			if (cmd.endsWith('nightfall-history')) {
+				if (op === 'known') reply = {now:10000,rows:[[mac(1),'Old',8000],[mac(0),'New',9500]]};
+				else if (op === 'devdaily') reply = {now:10000,rows:[['20261221','192.0.2.7',1048576,0,mac(0)],['20261221','192.0.2.1',2097152,0,mac(1)]]};
+				else reply = history;
+			}
 			else if (op === 'list') reply = {ok:true, devices};
 			else if (op === 'groups') {
 				if (window.failGroups) throw new Error('groups unavailable');
@@ -66,6 +71,7 @@ async function start(page, dark = false) {
 			else if (op === 'block' || op === 'unblock') { d.manual = d.active = op === 'block'; d.reason = d.active ? 'manual' : ''; }
 			else if (op === 'quota') d.quota = +v[0] || 0;
 			else if (op === 'sadd') d.rules = v[0]+'-'+v[1]+'@'+v[2];
+			else if (op === 'pause') { d.active = true; d.reason = 'pause'; d.pauseLeft = 3600; }
 			else if (op === 'gdel') groups.splice(groups.findIndex(g=>g.name===key),1);
 			else throw new Error('Unexpected mocked command: '+args);
 			return {stdout:JSON.stringify(reply)};
@@ -121,6 +127,11 @@ async function run(browser, width, deep) {
 		assert.match(await row(page,'03').innerText(), /Не определено/);
 		assert.doesNotMatch(await page.locator('.nf-dv-list').innerText(), /кабель/i);
 		assert.match(await first.locator('.nf-dv-traffic').innerText(), /Сейчас[\s\S]*6,0 Мбит\/с[\s\S]*4,0 Мбит\/с[\s\S]*Сегодня[\s\S]*2,0 МБ[\s\S]*1,0 МБ/);
+		await page.evaluate(async () => { window.__devicesTest.history.ts=9900; await window.__devTick(); });
+		assert.match(await page.locator('.nf-dv-live').innerText(),/↓ —[\s\S]*↑ —/);
+		assert.match(await first.locator('.nf-dv-traffic').innerText(),/Сейчас[\s\S]*↓ —[\s\S]*↑ —[\s\S]*Сегодня[\s\S]*2,0 МБ[\s\S]*1,0 МБ/);
+		await page.evaluate(async () => { window.__devicesTest.history.ts=9990; await window.__devTick(); });
+		assert.match(await first.locator('.nf-dv-traffic').innerText(),/6,0 Мбит\/с/);
 		await search.fill('192.0.2.2'); assert.equal(await page.locator('.nf-dv-item').count(), 1);
 		await search.fill('нет-такого'); assert.match(await page.locator('.nf-dv-list').innerText(), /Ничего не найдено/);
 		await search.fill(''); assert(await active(search));
@@ -135,11 +146,14 @@ async function run(browser, width, deep) {
 		const card = panel(page), close = card.getByRole('button', {name:'Закрыть'});
 		assert(await active(close));
 		await assertStationary(page, before, 'opening must not move the list at '+width);
-		assert.equal(await page.locator('dialog[open]').count(), Number(mobile));
+		assert.equal(await page.locator('dialog[open]').count(), 1, 'device opens in a window at every width');
+		const box = await page.locator('dialog[open]').boundingBox();
+		assert(Math.abs(box.x + box.width / 2 - width / 2) < 12, 'window is centered at '+width);
+		if (!mobile) assert(box.y > 0 && box.y + box.height < 765, 'window floats on desktop');
 		assert.match(await card.locator('.nf-dv-kv').innerText(), /Wi-Fi · -54 дБм/);
 		assert.equal(await first.getAttribute('aria-expanded'), 'true');
 		assert(await card.getByRole('textbox',{name:'Имя устройства'}).isHidden());
-		assert(await card.getByRole('button',{name:'Отключить интернет'}).isHidden());
+		assert(await card.getByRole('button',{name:'Отключить интернет'}).isVisible());
 		if (deep) {
 			await card.getByText('Имя и группа',{exact:true}).click();
 			const field = card.getByRole('textbox',{name:'Имя устройства'});
@@ -155,11 +169,17 @@ async function run(browser, width, deep) {
 			await page.evaluate(() => __devTick());
 			assert.equal(await timer.inputValue(), '22:30');
 			assert(await active(timer));
-			assert(await page.evaluate(() => __devicesTest.calls.every(c=>['list','groups','devices'].includes(c[1]))), 'viewing and drafting do not mutate router settings');
+			assert(await page.evaluate(() => __devicesTest.calls.every(c=>['list','groups','devices','known','devdaily'].includes(c[1]))), 'viewing and drafting do not mutate router settings');
 			await card.getByRole('button',{name:'Отключить интернет',exact:true}).click();
 			await card.getByRole('button',{name:'Вернуть интернет',exact:true}).click();
 			await card.getByRole('button',{name:'Добавить окно',exact:true}).click();
 			await card.getByText('22:30–07:00 · каждый день',{exact:true}).waitFor();
+			await card.getByRole('button',{name:'Отключить на 1 час',exact:true}).click();
+			await card.getByText(/Пауза, осталось минут: 60/).waitFor();
+			assert(await card.getByRole('button',{name:'Отключить на 1 час',exact:true}).isHidden());
+			assert(await page.evaluate(()=>__devicesTest.calls.some(c=>c[1]==='pause' && c[3]==='60')));
+			await card.getByRole('button',{name:'Вернуть интернет',exact:true}).click();
+			await card.getByRole('button',{name:'Отключить интернет',exact:true}).waitFor();
 			const limit = card.getByRole('spinbutton',{name:'Лимит в сутки, МБ'});
 			await limit.fill('150');
 			await card.locator('.nf-dv-disclosure').last().getByRole('button',{name:'Сохранить',exact:true}).click();
@@ -180,13 +200,14 @@ async function run(browser, width, deep) {
 				Object.assign(__devicesTest.devices[0], { upstream:'', active:false, manual:false, enforcement:'none' });
 				await __devTick();
 			});
-			assert.deepEqual(await page.evaluate(()=>__devicesTest.calls.filter(c=>['block','unblock','quota','sadd'].includes(c[1])).map(c=>c.slice(1))), [
+			assert.deepEqual(await page.evaluate(()=>__devicesTest.calls.filter(c=>['block','unblock','quota','sadd','pause'].includes(c[1])).map(c=>c.slice(1))), [
 				['block','02:00:00:00:00:00','iPhone <em>Семья</em>'], ['unblock','02:00:00:00:00:00'],
 				['sadd','02:00:00:00:00:00','22:30','07:00',''],
+				['pause','02:00:00:00:00:00','60'], ['unblock','02:00:00:00:00:00'],
 				['quota','02:00:00:00:00:00','150','iPhone <em>Семья</em>']
 			]);
 		}
-		if (mobile) await page.keyboard.press('Escape');
+		if (mobile || width === 900) await page.keyboard.press('Escape');
 		else await close.click();
 		assert.equal(await page.locator('dialog[open]').count(), 0);
 		assert(await active(first), 'closing returns focus to original device');
@@ -236,6 +257,30 @@ async function run(browser, width, deep) {
 }
 
 async function checkDevices(browser) {
+	const replay = await browser.newPage({ timezoneId:'Pacific/Honolulu' });
+	try {
+		await start(replay);
+		await row(replay,'00').click();
+		const card = panel(replay), days = card.locator('.nf-dv-week > span');
+		assert.equal(await days.count(),7);
+		assert.match(await days.nth(5).innerText(),/1,0 МБ/);
+		assert.match(await days.last().innerText(),/вт/i);
+		const curve = card.locator('.nf-dv-spark path').nth(1);
+		const before = await curve.getAttribute('d');
+		assert(before);
+		await replay.evaluate(async () => {
+			const {devices,history}=__devicesTest;
+			devices[0].online=false;devices[5].online=true;devices[5].ip=devices[0].ip;
+			await __devTick();
+			history.ts+=15;history.now+=15;await __devTick();
+		});
+		assert.match(await curve.getAttribute('d'),/^M258\.3 /,'old MAC retains its original point');
+		await replay.keyboard.press('Escape');
+		await row(replay,'05').click();
+		assert.match(await curve.getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'the new MAC cannot inherit an earlier point');
+		await replay.evaluate(async () => { __devicesTest.history.now+=200; await __devTick(); });
+		assert.equal(await curve.getAttribute('d'),'','old samples expire even after a polling gap');
+	} finally { await replay.close(); }
 	const page = await browser.newPage();
 	try {
 		await page.evaluate(() => { window.failGroups = true; });

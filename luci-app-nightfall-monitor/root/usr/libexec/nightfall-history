@@ -14,7 +14,7 @@ export NF_RULES_USER
 
 info_json() {
 	printf '{'
-	[ -r "$DIR/info" ] && awk '{ i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
+	[ -r "$DIR/info" ] && awk '/^(persist_dir|journal_file|targets)=/ {next} { i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
 		printf "%s\"%s\":\"%s\"", (n++ ? "," : ""), substr($0, 1, i - 1), v }' "$DIR/info"
 	printf '}'
 }
@@ -156,7 +156,12 @@ mode)   # режим сборщика: full (мощный) или lite, и ег�
 temps)
 	# температуры всех датчиков: {"names":[…],"rows":[[время, °C по датчикам в порядке names (-1 — нет замера)],…]}
 	case "$2" in coarse) f=temps.coarse; lim=2016 ;; *) f=temps.fine; lim=400 ;; esac
-	printf '{"mode":"%s","now":%s,"range":"%s","step":%s,"names":' "$(sed -n 's/^mode=//p' "$DIR/info" 2>/dev/null | head -n 1)" "$now" "${2:-fine}" "$([ "$f" = temps.coarse ] && echo 300 || echo "$(sed -n 's/^step=//p' "$DIR/info" 2>/dev/null | head -n 1)")"
+	step=300
+	if [ "$f" = temps.fine ]; then
+		step=$(sed -n 's/^step=//p' "$DIR/info" 2>/dev/null | head -n 1)
+		case "$step" in ''|*[!0-9]*|0[0-9]*) step=0 ;; esac
+	fi
+	printf '{"mode":"%s","now":%s,"range":"%s","step":%s,"names":' "$(sed -n 's/^mode=//p' "$DIR/info" 2>/dev/null | head -n 1)" "$now" "${2:-fine}" "$step"
 	if [ -r "$DIR/$f" ]; then
 		tail -n "$lim" "$DIR/$f" | awk '
 			{ r++; ts[r] = $1; for (i = 2; i <= NF; i++) { j = index($i, ":"); k = substr($i, 1, j - 1); if (!(k in id)) { id[k] = ++nn; nm[nn] = k } v[r, id[k]] = substr($i, j + 1) } }
@@ -167,7 +172,9 @@ temps)
 	printf '}\n' ;;
 devices)
 	ts=0; [ -r "$DIR/dev.rate" ] && read -r ts < "$DIR/dev.rate"
-	printf '{"now":%s,"ts":%s,"rate":' "$now" "${ts:-0}"
+	day=$(cat "$DIR/day.date" 2>/dev/null)
+	case "$day" in ''|*[!0-9]*) day=$(date +%Y%m%d) ;; esac
+	printf '{"now":%s,"ts":%s,"today":"%s","rate":' "$now" "${ts:-0}" "$day"
 	devs_json "$DIR/dev.rate" 1
 	printf ',"day":'; devs_json "$DIR/dev.day"
 	printf ',"yday":'; devs_json "$DIR/dev.yday"

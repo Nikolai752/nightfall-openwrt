@@ -137,6 +137,14 @@ static void cache_prune(struct cache *c, uint64_t now) {
     }
 }
 
+/* A poll can wake once per ordinary data frame. TTLs have one-second resolution. */
+static int prune_once(struct cache *c, uint64_t now, uint64_t *last) {
+    if (*last == now) return 0;
+    *last = now;
+    cache_prune(c, now);
+    return 1;
+}
+
 static void cache_add(struct cache *c, const char *ip, const char *host, const char *client, const char *mac, uint32_t ttl, uint64_t now) {
     struct entry *e;
     if (!ttl || !ip[0] || !host[0] || !client[0]) return;
@@ -456,7 +464,9 @@ static int test_cache(void) {
     cache_add(&c, "1.2.3.4", "b.example", "192.0.2.10", "02:00:00:00:00:10", 20, 1001);
     cache_add(&c, "1.2.3.4", "a.example", "192.0.2.11", "02:00:00:00:00:11", 20, 1001);
     if (c.count != 3) return 1;
-    cache_prune(&c, 1022);
+    uint64_t last = 0;
+    if (!prune_once(&c, 1022, &last)) return 1;
+    for (unsigned i = 0; i < 100; ++i) if (prune_once(&c, 1022, &last)) return 1;
     if (c.count != 1) return 1;
     cache_prune(&c, 1062);
     if (c.count != 0) return 1;
@@ -585,7 +595,7 @@ int main(int argc, char **argv) {
     struct sockaddr_ll sa;
     struct cache cache = {0};
     uint8_t buf[65536];
-    uint64_t last_flush, now;
+    uint64_t last_flush, last_prune, now;
     if (argc < 2 || argc > 3) {
         fprintf(stderr, "Usage: %s <interface> [map-path]\nDefault map: /tmp/nightfall/dns-observer.map\n", argv[0]);
         return 2;
@@ -609,7 +619,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Map format: IP|hostname|expires_epoch|client_ip|client_mac; UDP DNS only (53/5300).\n");
     v6_dirty = 1; /* do not inherit bindings from a previous interface */
     if (v6_flush(map_path,now)) perror("IPv6 map");
-    last_flush = now;
+    last_flush = last_prune = now;
     while (!stopping) {
         struct pollfd pfd; int pr;
         pfd.fd = fd; pfd.events = POLLIN; pfd.revents = 0;
@@ -624,7 +634,8 @@ int main(int argc, char **argv) {
                 if (got > 0) dns_responses++;
             } else if (n < 0 && errno != EINTR) perror("recv");
         } else if (pr < 0 && errno != EINTR) { perror("poll"); break; }
-        if (now > last_flush) cache_prune(&cache, now);
+        (void)prune_once(&cache, now, &last_prune);
+        if (now < last_flush) last_flush = now;
         if (now >= last_flush + DEFAULT_FLUSH_SECONDS) {
             if (cache_flush(&cache, map_path, now) != 0) perror("cache flush");
             if (v6_flush(map_path,now)) perror("IPv6 map");

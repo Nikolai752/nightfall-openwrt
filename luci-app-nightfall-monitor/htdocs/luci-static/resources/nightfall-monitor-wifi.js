@@ -6,7 +6,7 @@ const BANDS = { '2g': _('2,4 ГГц'), '5g': _('5 ГГц'), '6g': _('6 ГГц'),
 return baseclass.extend({
 	build({ S, T, card, ui, network, Format,
 		MISSING, SVG, hints, devName, devId, devIcon,
-		monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, fmtTs, fmtDur,
+		monitorBuildWifiDisplayRows, callHistory, callWifi, callAssoc, callFreq, fmtTs, fmtDur,
 		onTab }) {
 		const { NF_LOC, nf0, nf1 } = Format;
 
@@ -152,14 +152,29 @@ return baseclass.extend({
 		function scanAir() {
 			if (S.airBusy) return;
 			S.airBusy = true; renderAir();
-			callHistory([ 'airscan' ]).then(r => { S.air = r || false; S.airT = Date.now(); }).catch(() => { S.air = false; }).then(() => { S.airBusy = false; renderAir(); });
+			callHistory([ 'airscan' ]).then(async r => {
+				if (r && Array.isArray(r.radios)) await Promise.all(r.radios.map(async rd => {
+					try { rd.allowed = await callFreq(rd.dev); } catch (_) { rd.allowed = []; }
+				}));
+				S.air = r || false; S.airT = Date.now();
+			}).catch(() => { S.air = false; }).then(() => { S.airBusy = false; renderAir(); });
 		}
 		const NODFS5 = [ 36, 40, 44, 48, 149, 153, 157, 161, 165 ];
 		function airModel(rd, aps) {
-			const own = +rd.ch || 0, g = +rd.ghz || 0, band = g ? (g < 3 ? '2g' : g < 5.9 ? '5g' : '6g') : (own && own <= 14 ? '2g' : '5g');
+			const own = +rd.ch || 0, g = +rd.ghz || 0;
+			const bandOf = mhz => mhz >= 2400 && mhz <= 2500 ? '2g' : mhz >= 4900 && mhz < 5925 ? '5g' : mhz >= 5925 && mhz <= 7125 ? '6g' : '?';
+			const band = bandOf(g * 1000);
+			// Regdomain, usable primary and channel width must be confirmed. A scan alone proves none of them.
+			const width20 = /^(?:NOHT|(?:HT|VHT|HE|EHT)20)$/i.test(rd.ht || '');
+			const supported = (Array.isArray(rd.allowed) ? rd.allowed : []).filter(f => {
+				if (band === '?' || !f || bandOf(+f.mhz) !== band || f.restricted !== false || !Array.isArray(f.flags)) return false;
+				if (f.flags.some(flag => /radar|no.?ir|disabled|no.?20|passive/i.test(String(flag)))) return false;
+				const ch=+f.channel;
+				return band==='2g' ? [1,6,11].includes(ch) : band==='5g' ? NODFS5.includes(ch) : ch>=1 && ch<=233 && (ch-1)%4===0;
+			}).map(f => +f.channel);
 			const nets = aps.filter(a => a[0] === rd.dev && a[2] !== rd.bssid && a[3] > 0).map(a => ({ ssid: a[1], bssid: a[2], ch: +a[3], sig: +a[4] }));
 			const w = s => Math.min(1, Math.max(0.08, (s + 92) / 52));
-			const chans = band === '2g' ? Array.from({ length: 13 }, (_, i) => i + 1) : Array.from(new Set(NODFS5.concat(own || [], nets.map(x => x.ch)))).sort((a, b) => a - b);
+			const chans = band === '2g' ? Array.from({ length: 13 }, (_, i) => i + 1) : Array.from(new Set(supported.concat(own || [], nets.map(x => x.ch)))).sort((a, b) => a - b);
 			const col = chans.map(c => {
 				let load = 0, k = 0;
 				for (const x of nets) {
@@ -168,7 +183,7 @@ return baseclass.extend({
 				}
 				return { ch: c, load, k };
 			});
-			const pool = col.filter(x => band === '2g' ? [ 1, 6, 11 ].includes(x.ch) : NODFS5.includes(x.ch));
+			const pool = width20 ? col.filter(x => supported.includes(x.ch)) : [];
 			const best = pool.reduce((m, x) => !m || x.load < m.load - 0.05 || (Math.abs(x.load - m.load) <= 0.05 && x.ch === own) ? x : m, null);
 			return { band, own, nets, col, best, cur: col.find(x => x.ch === own) || null, ht: rd.ht || '', auto: rd.cfg === 'auto' };
 		}
@@ -192,10 +207,10 @@ return baseclass.extend({
 				else verdict = [ _('Канал '), E('b', {}, String(m.own)), _(' загружен (сетей на нём: ') + m.cur.k + _(', нагрузка ') + nf1.format(m.cur.load) + _('). Свободнее канал '), E('b', {}, String(m.best.ch)), _(' (нагрузка ') + nf1.format(m.best.load) + _('). Сменить: «Сеть → Беспроводная сеть → Изменить → Канал».') + (m.auto ? _(' Сейчас стоит «auto»: роутер выбирает сам, но не всегда удачно.') : '') ];
 				const top = m.nets.slice().sort((a, b) => b.sig - a.sig).slice(0, 8);
 				return E('div', { class: 'nfm-air-r' }, [
-					E('h4', {}, [ BANDS[m.band] || m.band, E('small', {}, rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '')) ]),
+					E('h4', {}, [ BANDS[m.band] || m.band, E('small', {}, [ rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '') ]) ]),
 					bars, xs, E('div', { class: 'nfm-air-v' }, verdict),
 					top.length ? E('table', { class: 'nfm-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Соседняя сеть')), E('th', { class: 'r' }, _('Канал')), E('th', { class: 'r' }, _('Сигнал')) ])),
-						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, x.ssid || E('i', {}, _('скрытая сеть'))), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) : E('div', { class: 'nfm-note-s' }, _('Соседних сетей не найдено.')) ]);
+						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, [ x.ssid || E('i', {}, _('скрытая сеть')) ]), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) : E('div', { class: 'nfm-note-s' }, _('Соседних сетей не найдено.')) ]);
 			});
 			airBody.replaceChildren(...secs, E('div', { class: 'nfm-note-s' }, _('Нагрузка считается по числу соседних сетей и их силе; на 2,4 ГГц учитывается наложение соседних каналов, поэтому советуются только 1, 6 и 11. На 5 ГГц советуются каналы без радиолокационного режима (DFS). Измерено ') + new Date(S.airT).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit' }) + '. ' + _('Каналы выше 6 ГГц и ширина канала 80/160 МГц в расчёте упрощены.')), E('div', { style: 'margin-top:8px' }, airBtn));
 		}
@@ -226,16 +241,26 @@ return baseclass.extend({
 			const c = parseInt(ch, 10); if (c) return c <= 14 ? '2g' : '5g';
 			return null;
 		};
+		// Isolate each radio, including synchronous errors from a disappearing interface.
+		function collectRadios(radios, read) {
+			return Promise.all(radios.map(r => Promise.resolve().then(() => read(r)).then(
+				rows => ({ rows }), error => ({ error })
+			))).then(results => {
+				const ok = results.filter(r => Array.isArray(r.rows));
+				if (!ok.length && results.length) throw (results.find(r => r.error) || {}).error || Error('iwinfo');
+				return [].concat(...ok.map(r => r.rows));
+			});
+		}
 		function fetchWifiModel() {
-			return network.getWifiNetworks().then(nets => Promise.all((nets || []).map(n => {
+			return network.getWifiNetworks().then(nets => collectRadios(nets || [], n => {
 				const ifname = n.getIfname && n.getIfname();
-				if (!ifname) return [];
+				if (!ifname) return null;
 				const dev = n.getWifiDevice ? n.getWifiDevice() : null;
 				const band = bandOf(dev && dev.get ? dev.get('band') : null, (n.getChannel && n.getChannel()) || (dev && dev.get ? dev.get('channel') : null), n.getFrequency && n.getFrequency());
 				const ssid = (n.getActiveSSID && n.getActiveSSID()) || (n.getSSID && n.getSSID()) || ifname;
 				return Promise.resolve(n.getAssocList()).then(list =>
 					(list || []).map(c => Object.assign({}, c, { ssid: ssid, band: band })));
-			}))).then(lists => [].concat(...lists));
+			}));
 		}
 
 		function fetchWifiRaw() {
@@ -245,9 +270,9 @@ return baseclass.extend({
 					for (const i of (st[r].interfaces || []))
 						if (i.ifname && (!i.config || !i.config.mode || i.config.mode === 'ap'))
 							ifs.push({ ifname: i.ifname, ssid: (i.config || {}).ssid || i.ifname, band: bandOf((st[r].config || {}).band, (st[r].config || {}).channel, null) });
-				return Promise.all(ifs.map(i => callAssoc(i.ifname).then(list =>
-					(list || []).map(c => Object.assign({}, c, { ssid: i.ssid, band: i.band })))));
-			}).then(lists => [].concat(...lists));
+				return collectRadios(ifs, i => callAssoc(i.ifname).then(list =>
+					(list || []).map(c => Object.assign({}, c, { ssid: i.ssid, band: i.band }))));
+			});
 		}
 
 		function fetchWifi() {

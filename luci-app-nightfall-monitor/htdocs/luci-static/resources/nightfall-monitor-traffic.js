@@ -164,7 +164,15 @@ function sumMonitorDestinationTraffic(data, days, deviceIps) {
 	return Object.values(rows).sort((a, b) => b.total - a.total);
 }
 
-function sumMonitorDeviceApps(data, deviceIps) {
+function sumMonitorDeviceApps(data, deviceIps, history, mac) {
+	// IP-only app aggregates cannot be split between multiple owners.
+	// Keep the legacy two-argument API for non-personal, IP-only summaries.
+	const owners = new Map(), personal = !!mac && Array.isArray(history);
+	const key = (day, ip) => day + '|' + normalizeMonitorIp(ip);
+	if (personal) for (const row of history) {
+		const k = key(row[0], row[1]), owner = String(row[4] || '?').toUpperCase();
+		owners.set(k, owners.has(k) && owners.get(k) !== owner ? '?' : owner);
+	}
 	const ips = new Set();
 	if (deviceIps && typeof deviceIps.forEach === 'function')
 		deviceIps.forEach(ip => ips.add(normalizeMonitorIp(ip)));
@@ -187,7 +195,8 @@ function sumMonitorDeviceApps(data, deviceIps) {
 	}
 	/* apps.hist: [date, ip, app, route, down, up] */
 	for (const row of data && data.hist || []) {
-		if (!ips.has(normalizeMonitorIp(row[1]))) continue;
+		if (personal ? owners.get(key(row[0], row[1])) !== String(mac).toUpperCase()
+			: !ips.has(normalizeMonitorIp(row[1]))) continue;
 		if (row.length >= 6) add(row[2], row[4], row[5]);
 		else add(row[2], row[3], row[4]);
 	}
@@ -373,6 +382,7 @@ function monitorDeviceOwnsHistoricalRow(deviceMac, deviceIps, rowIp, rowMac) {
 	const mac = String(deviceMac || '').toUpperCase();
 	const historicalMac = String(rowMac || '').toUpperCase();
 	/* Наличие MAC в архиве запрещает fallback по IP: адрес мог перейти другому клиенту. */
+	if (historicalMac === '?') return !mac && !!deviceIps && deviceIps.has(normalizeMonitorIp(rowIp));
 	if (historicalMac && historicalMac !== '-') return !!mac && historicalMac === mac;
 	return !!rowIp && !!deviceIps && deviceIps.has(normalizeMonitorIp(rowIp));
 }

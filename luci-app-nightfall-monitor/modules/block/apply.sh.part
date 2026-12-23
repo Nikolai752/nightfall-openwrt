@@ -15,7 +15,9 @@ install_rules() {
 
 render_rules() {
 	printf 'add table inet nightfall\ndelete table inet nightfall\ntable inet nightfall {\n' || return 1
-	printf '\tset blocked {\n\t\ttype ether_addr\n\t\telements = { %s }\n\t}\n' "$macs" || return 1
+	printf '\tset blocked {\n\t\ttype ether_addr\n' || return 1
+	if [ -n "$timed" ]; then printf '\t\tflags timeout\n' || return 1; fi
+	printf '\t\telements = { %s }\n\t}\n' "$macs" || return 1
 	if [ -n "$relay4_elements" ]; then
 		printf '\tset blocked_relay4 {\n\t\ttype ifname . ether_addr . ipv4_addr\n\t\tflags timeout\n\t\telements = { %s }\n\t}\n' "$relay4_elements" || return 1
 		printf '\tset relay_local4 {\n\t\ttype ipv4_addr\n\t\tflags interval\n\t\tauto-merge\n\t\telements = { %s }\n\t}\n' "$relay4_nets" || return 1
@@ -28,8 +30,10 @@ render_rules() {
 }
 
 apply() {
+	local timed="" left elem
 	macs=""; new=""; snapshot=""
 	cands=$( { [ -r "$LIST" ] && cut -d'|' -f1 "$LIST"; [ -s "$GLIST" ] && [ -r "$DEVF" ] && awk -F'|' 'NR == FNR { g[$1] = 1; next } $4 in g { print $1 }' "$GLIST" "$DEVF"; } 2>/dev/null | sort -u )
+	[ ! -s "$PAUSE" ] || cands=$( { printf '%s\n' "$cands"; cut -d'|' -f1 "$PAUSE"; } | awk 'NF' | sort -u )
 	if [ -n "$cands" ]; then
 		wm=$(wifi_macs); answers=
 		snapshot=$(device_snapshot policy) || return 1
@@ -54,7 +58,15 @@ apply() {
 		rs=$(reason_all "$m")
 		[ -n "$rs" ] || continue
 		nm=$R_NAME; [ -n "$nm" ] || nm=$(dev_name "$m")
-		macs="${macs:+$macs, }$m"
+		# Let the kernel release a pause even if the collector stops. Never
+		# shorten a simultaneous schedule, manual rule or quota.
+		elem=$m
+		if [ "$rs" = pause ] && [ -z "$(reason_all "$m" permanent)" ]; then
+			left=$(pause_left "$m")
+			[ "$left" -gt 0 ] || continue
+			elem="$m timeout ${left}s"; timed=1
+		fi
+		macs="${macs:+$macs, }$elem"
 		new="$new$m|$rs|$nm
 "
 	done
@@ -72,7 +84,7 @@ apply() {
 		printf '%s' "$new" | while IFS='|' read -r m rs nm; do
 			[ -n "$m" ] || continue
 			grep -q "^$m|" "$previous" && continue
-			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа отключена вручную" ;; quota) why="лимит трафика" ;; *) why="расписание" ;; esac
+			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа отключена вручную" ;; pause) why="пауза по времени" ;; quota) why="лимит трафика" ;; *) why="расписание" ;; esac
 			logev "$m" "$nm" on "$why"
 			if [ "$rs" = quota ] && [ -x "$NOTIFY" ]; then
 				k=$(printf '%s' "$m" | tr -d ':')
@@ -82,10 +94,11 @@ apply() {
 		while IFS='|' read -r m rs nm; do
 			[ -n "$m" ] || continue
 			printf '%s' "$new" | grep -q "^$m|" && continue
-			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа возвращена" ;; quota) why="новые сутки или возвращён" ;; *) why="расписание закончилось или возвращён" ;; esac
+			case "$rs" in manual) why="вручную (${NF_BY:-интерфейс})" ;; gmanual) why="группа возвращена" ;; pause) why="пауза закончилась или снята" ;; quota) why="новые сутки или возвращён" ;; *) why="расписание закончилось или возвращён" ;; esac
 			logev "$m" "$nm" off "$why"
 		done < "$previous"
 	fi
+	set_pause ""   # после успешного применения убираем закончившиеся паузы
 	return 0
 }
 

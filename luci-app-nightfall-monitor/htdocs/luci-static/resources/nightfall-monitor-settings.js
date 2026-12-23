@@ -391,28 +391,25 @@ return baseclass.extend({
 		}
 
 		function buildDiag(hd, cfg) {
-			const d = S.last || {}, out = [], h = hd || {}, info = h.info || {};
-			const rel = board.release || {};
-			const fm = kb => fmtMB(kb);
+			// A shareable report is an allowlist, not a settings dump with a few redactions.
+			const out = [], d = S.last || {}, h = hd || {}, info = h.info || {};
+			const ver = x => /^[0-9]+(?:[.-][0-9A-Za-z]+){1,5}$/.test(String(x || '')) ? String(x) : '–';
+			const num = x => Number.isFinite(x) ? String(x) : '–';
 			out.push(_('Nightfall monitor — диагностика, ') + new Date().toLocaleString(NF_LOC));
-			out.push(_('Модель: %s · %s · ядро %s').format(board.model || '?', rel.description || rel.version || 'OpenWrt', board.kernel || '?'));
-			if (d.up != null) out.push(_('Аптайм: %s · нагрузка %s').format(fmtUptime(d.up), (d.load || []).map(v => nf2.format(v)).join(' / ')));
-			if (S.cpuNow) out.push(_('Процессор: %s яд., %s%% (программы %s%%, система %s%%, прерывания %s%%, ожидание диска %s%%)').format((d.cpu || []).length - 1, nf0.format(S.cpuNow.pct), nf0.format(S.cpuNow.apps), nf0.format(S.cpuNow.sys), nf1.format(S.cpuNow.irq), nf1.format(S.cpuNow.io)));
-			if (d.temps) out.push(_('Температуры (как отдаёт система): ') + (d.temps.length ? d.temps.map(t => `${t[0]}=${nf1.format(t[1] / 1000)}°C`).join(', ') : _('датчиков нет')));
-			if (d.mem) out.push(_('Память: занято %s из %s, кеш %s, swap %s из %s').format(fm(d.mem.total - d.mem.avail), fm(d.mem.total), fm(d.mem.cached + d.mem.buffers), fm(d.mem.swap - d.mem.swapfree), fm(d.mem.swap)));
-			if (d.flash) out.push(_('Флеш: %s из %s · /tmp %s').format(fm(d.flash[1]), fm(d.flash[0]), d.tmp ? fm(d.tmp[1]) : '–'));
-			if (d.ct) out.push(_('Соединения: %s из %s').format(d.ct[0], d.ct[1]));
-			out.push(_('Интерфейсы (сейчас): ') + (d.net || []).map(n => { const r = (S.rates || {})[n[0]] || { rx: 0, tx: 0 }; return `${n[0]} ↓${rateText(r.rx)} ↑${rateText(r.tx)}`; }).join('; '));
+			out.push('OpenWrt ' + ver((board.release || {}).version) + ' · Linux ' + ver(board.kernel));
+			if (d.up != null) out.push(_('Аптайм: %s · нагрузка %s').format(fmtUptime(+d.up || 0), (d.load || []).map(x => nf2.format(+x || 0)).join(' / ')));
+			if (d.mem) out.push(_('Память: занято %s из %s, кеш %s, swap %s из %s').format(fmtMB(d.mem.total - d.mem.avail), fmtMB(d.mem.total), fmtMB(d.mem.cached + d.mem.buffers), fmtMB(d.mem.swap - d.mem.swapfree), fmtMB(d.mem.swap)));
+			if (d.flash) out.push(_('Флеш: %s из %s · /tmp %s').format(fmtMB(d.flash[1]), fmtMB(d.flash[0]), d.tmp ? fmtMB(d.tmp[1]) : '–'));
+			if (d.ct) out.push(_('Соединения: %s из %s').format(num(d.ct[0]), num(d.ct[1])));
 			out.push(_('Wi-Fi клиентов: %s').format(S.wifi ? S.wifi.length : '–'));
-			out.push(_('Сборщик: %s · WAN %s · шлюз %s · проверка %s · conntrack_acct=%s · flow offloading=%s · история сохраняется: %s').format(info.started ? _('работает') : _('НЕ ЗАПУЩЕН (данных нет)'), info.wan_dev || '–', info.gateway || '–', info.targets || '–', info.acct || '–', info.offload || '–', info.persist === '1' ? _('да') : _('нет')));
+			out.push('Collector: ' + (info.started ? 'on' : '–') + '; persistence: ' + (info.persist === '1' ? 'on' : 'off'));
 			const last = (h.rows || []).slice(-1)[0];
-			if (last) out.push(_('Последний замер: CPU %s%%, память %s%%, температура %s, задержка шлюз %s / интернет %s').format(last[1], last[2], last[3] < 0 ? _('н/д') : last[3] + '°C', last[6] < 0 ? _('нет') : last[6] + _(' мс'), last[7] < 0 ? _('нет') : last[7] + _(' мс')));
-			if (cfg && cfg.values) out.push(_('Настройки: ') + Object.keys(cfg.values).map(k => `${k}=${cfg.values[k]}`).join(' '));
-			const act = h.active || [];
-			out.push(_('Активные предупреждения: ') + (act.length ? act.map(a => a[3]).join('; ') : _('нет')));
-			const evs = (h.events || []).slice(-10);
-			if (evs.length) out.push(_('Последние события:\n') + evs.map(e => `  ${fmtTs(e[0])} [${e[1]}] ${e[2]}`).join('\n'));
-			if (S.full) out.push(_('Программы по памяти: ') + groupedProcs().sort((a, b) => b.rss - a.rss).slice(0, 6).map(e => `${e.label} ${fmtMB(e.rss)}`).join(', '));
+			if (last) out.push(_('Последний замер: CPU %s%%, память %s%%, температура %s, задержка шлюз %s / интернет %s').format(num(last[1]), num(last[2]), last[3] < 0 ? '–' : num(last[3]) + '°C', last[6] < 0 ? '–' : num(last[6]), last[7] < 0 ? '–' : num(last[7])));
+			const v = cfg && cfg.values || {};
+			const allowed = [ 'TEMP_WARN','TEMP_CRIT','CPU_MAX_PCT','MEM_MIN_PCT','HIST_DAYS','PERSIST_HOURS','LITE','APPS','WIFI_HIST','JOURNAL','DNS_KEEP_HOURS' ];
+			out.push(_('Настройки: ') + allowed.filter(k => /^\d{1,3}$/.test(v[k])).map(k => k + '=' + v[k]).join(' '));
+			out.push(_('Активные предупреждения: ') + (h.active || []).length);
+			// Free-form event, service, sensor, device and interface names may contain identifiers.
 			return out.join('\n');
 		}
 
@@ -428,7 +425,7 @@ return baseclass.extend({
 					setTimeout(() => URL.revokeObjectURL(url), 30000);
 					return;
 				}
-				const ta = E('textarea', { class: 'nfm-diag', readonly: '' }, text);
+				const ta = E('textarea', { class: 'nfm-diag', readonly: '' }, [ text ]);
 				const fallback = () => {
 					ui.showModal(_('Диагностика'), [
 						E('p', {}, _('Автоматически скопировать не удалось. Выделите текст и скопируйте вручную (Ctrl+C).')), ta,
@@ -437,7 +434,7 @@ return baseclass.extend({
 				};
 				const ok = () => ui.addNotification(null, E('p', {}, _('Диагностика скопирована в буфер обмена. IP- и MAC-адреса устройств в неё не входят.')), 'success');
 				const legacy = () => {
-					const t = E('textarea', { style: 'position:fixed;opacity:0' }, text);
+					const t = E('textarea', { style: 'position:fixed;opacity:0' }, [ text ]);
 					document.body.appendChild(t); t.select();
 					let res = false;
 					try { res = document.execCommand('copy'); } catch (e) {}
@@ -453,11 +450,12 @@ return baseclass.extend({
 		function renderFlash() {
 			const i = (S.hist && S.hist.info) || (S.jrn && S.jrn.info) || (S.spd && S.spd.info) || null;
 			if (!i) { flashBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю…'))); return; }
+			const storagePath = ((S.cfg && S.cfg.values) || {}).PERSIST_DIR || '…';
 			const hrs = +i.persist_hours || 6, kb = +i.persist_kb || 0;
 			const rows = [
 				[ _('Графики и события'), _('в памяти роутера (/tmp), на флеш-память не пишутся') ],
 				[ _('Журнал обрывов и перезагрузок'), i.journal === '1' ? _('на флеш, одна короткая запись на событие, не больше 200 строк') : _('выключен') ],
-				[ _('Сохранение между перезагрузками'), i.persist === '1' ? _('в %s раз в %s ч').format(i.persist_dir, hrs) + (kb ? _(', до %s КБ за раз').format(nf0.format(kb)) : '') + _(', неизменённые файлы пропускаются') : _('выключено, история обнуляется при перезагрузке') ]
+				[ _('Сохранение между перезагрузками'), i.persist === '1' ? _('в %s раз в %s ч').format(storagePath, hrs) + (kb ? _(', до %s КБ за раз').format(nf0.format(kb)) : '') + _(', неизменённые файлы пропускаются') : _('выключено, история обнуляется при перезагрузке') ]
 			];
 			const est = i.persist === '1' && kb ? kb * 24 / hrs : 0;
 			flashBox.replaceChildren(
@@ -466,7 +464,7 @@ return baseclass.extend({
 					_('Проверьте, подключён ли накопитель, существует ли папка и есть ли права на запись. После исправления сборщик повторит сохранение автоматически.')
 				]) ] : []),
 				...(i.persist_blocked === '1' ? [ E('div', { class: 'nfm-hint', style: 'border-color:#e5484d' }, [ E('b', { class: 'nfm-warn' }, _('Запись заблокирована. ')),
-					_('Папка %s находится на встроенной флеш-памяти роутера, её нельзя изнашивать. Укажите папку на USB или SD-карте. Если это eMMC, SSD или SD-карта, которую можно писать, поставьте «Разрешить сохранение на встроенный накопитель» в 1.').format(i.persist_dir) ]) ] : []),
+					_('Папка %s находится на встроенной флеш-памяти роутера, её нельзя изнашивать. Укажите папку на USB или SD-карте. Если это eMMC, SSD или SD-карта, которую можно писать, поставьте «Разрешить сохранение на встроенный накопитель» в 1.').format(storagePath) ]) ] : []),
 				E('div', { class: 'nfm-lst' }, rows.map(([ a, b ]) => E('div', {}, [ E('b', {}, a), E('div', { class: 'nfm-note-s' }, b) ]))),
 				E('div', { class: 'nfm-note-s', style: 'margin-top:10px' }, est
 					? _('Оценка записи на накопитель: около %s %s в сутки.').format(nf0.format(est / 1024 > 1 ? est / 1024 : est), est / 1024 > 1 ? _('МБ') : _('КБ'))

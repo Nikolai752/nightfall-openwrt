@@ -212,7 +212,14 @@ const fsM = {
 	},
 	read: () => ok(''), stat: () => ok(null), lines: () => ok([])
 };
-const uiM = { addNotification() {}, showModal(t, c) { const d = document.createElement('div'); d.id = 'mock-modal'; d.append(t); [].concat(c).forEach(x => d.append(x)); document.body.append(d); }, hideModal() { const d = document.getElementById('mock-modal'); if (d) d.remove(); }, tabs: {}, createHandlerFn: f => f };
+// Match LuCI's overlay, heading and .modal geometry: appending a bare panel
+// below the page makes WebKit scroll the page instead of the dialog body.
+const uiM = { addNotification() {}, showModal(t, c) {
+	const overlay = document.getElementById('modal_overlay') || document.createElement('div');
+	overlay.id = 'modal_overlay'; const d = document.createElement('div'); d.id = 'mock-modal'; d.className = 'modal';
+	const h = document.createElement('h4'); h.append(t); d.append(h); [].concat(c).forEach(x => d.append(x));
+	overlay.replaceChildren(d); document.body.append(overlay); document.body.classList.add('modal-overlay-active'); return d;
+}, hideModal() { document.getElementById('modal_overlay')?.remove(); document.body.classList.remove('modal-overlay-active'); }, tabs: {}, createHandlerFn: f => f };
 // Smoke-тест проверяет статичный набор фикстур. Таймер LuCI-поллинга здесь отключён:
 // периодический rerender заменял DOM вкладок во время Playwright click и вызывал случайные таймауты.
 // Polling остаётся управляемым: тест запускает один tick после каждого переключения вкладки.
@@ -1283,7 +1290,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (/NaN|undefined|не число Б/.test(mt)) bad(vn + ': карточка устройства содержит нечисловой трафик');
 				if (!/МБ|ГБ|КБ|Б/.test(mt)) bad(vn + ': карточка устройства не отформатировала объём трафика');
 				await p.screenshot({ path: path.join(OUT, 'monitor-devcard-' + vn + '.png') });
-				await p.evaluate(() => { const d = document.getElementById('mock-modal'); if (d) d.remove(); });
+				await p.evaluate(() => { document.getElementById('modal_overlay')?.remove(); document.body.classList.remove('modal-overlay-active'); });
 			}
 			if (k === 'devs') await p.screenshot({ path: path.join(OUT, 'monitor-devs-' + vn + '.png') });
 		}

@@ -227,11 +227,13 @@ cat > "$T/list-block" <<'SH'
 case "$1" in
 list) echo '{"ok":true,"devices":[{"mac":"00:00:00:00:00:01","name":"One","enforcement":"pending","manual":true,"upstream":"02:00:00:00:00:01","online":true},{"mac":"00:00:00:00:00:02","name":"Two","active":true,"enforcement":"ipv4","online":true},{"mac":"00:00:00:00:00:03","name":"Three","online":false},{"mac":"00:00:00:00:00:04","name":"Four","online":false}]}' ;;
 block|unblock) echo "$1" > "$0.action"; echo '{"ok":true}' ;;
-groups) echo '{"ok":true,"groups":[{"name":"First","manual":true},{"name":"Second","manual":false}]}' ;;
+groups) if [ -f "$0.order" ]; then cat "$0.order"; else echo '{"ok":true,"groups":[{"name":"First","manual":true},{"name":"Second","manual":false}]}'; fi ;;
+gblock|gunblock) printf '%s|%s\n' "$1" "$2" >> "$0.groups"; echo '{"ok":true}' ;;
 esac
 SH
 chmod +x "$T/list-block"
-for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000000003 wk:000000000004'; do
+first_key=$(printf First | sha256sum | cut -c1-32); second_key=$(printf Second | sha256sum | cut -c1-32)
+for spec in 'block tb:000000000001 tb:000000000002' "gr gt:v1.$first_key.0 gt:v1.$second_key.1" 'wk wk:000000000003 wk:000000000004'; do
 	set -- $spec
 	upd cb 111 111 "$1"; NF_TEST_BLOCKBIN="$T/list-block" runbot
 	keyboard=$(sed -n 's/^.*\[reply_markup=\({.*}\)\] STDIN .*$/\1/p' "$T/calls" | tail -n 1)
@@ -241,6 +243,12 @@ for spec in 'block tb:000000000001 tb:000000000002' 'gr gt:0 gt:1' 'wk wk:000000
 		bad "$1: кнопки пропали или клавиатура невалидна без paste"
 	fi
 done
+printf '%s\n' '{"groups":[{"name":"Second","manual":false},{"name":"First","manual":true}]}' > "$T/list-block.order"
+upd cb 111 111 "gt:v1.$first_key.0"; NF_TEST_BLOCKBIN="$T/list-block" runbot
+printf '%s\n' '{"groups":[{"name":"Second","manual":false}]}' > "$T/list-block.order"
+upd cb 111 111 "gt:v1.$first_key.0"; NF_TEST_BLOCKBIN="$T/list-block" runbot
+upd cb 111 111 "gt:0"; NF_TEST_BLOCKBIN="$T/list-block" runbot
+[ "$(cat "$T/list-block.groups")" = 'gunblock|First' ] && ok "Группы: перестановка, удаление и устаревшие кнопки не переключают соседа" || bad "Группы: нестабильная кнопка"
 upd cb 111 111 'tb:000000000001'; NF_TEST_BLOCKBIN="$T/list-block" runbot
 if grep -qx unblock "$T/list-block.action" && grep -q '⚠️ One · IPv4' "$T/calls" &&
    grep -q '🔴 Two · IPv4' "$T/calls" && grep -q 'IPv6 не блокируется' "$T/calls"; then

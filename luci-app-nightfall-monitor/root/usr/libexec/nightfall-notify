@@ -245,14 +245,16 @@ tg_outage() {  # сериализует чтение и изменение со�
 }
 
 case "$1" in
-send)
-	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit 0
+send|send-report)
+	# General alerts may be intentionally skipped; reports require acknowledged delivery.
+	skipped=0; [ "$1" != send-report ] || skipped=1
+	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit "$skipped"
 	mkdir -p "$DIR"; now=$(date +%s); rf="$DIR/tg.rate"; cnt=0
 	if [ -f "$rf" ]; then
 		awk -v n="$now" '$1 > n - 3600' "$rf" > "$rf.t" && mv "$rf.t" "$rf"
 		cnt=$(wc -l < "$rf" | tr -d ' ')
 	fi
-	[ "${cnt:-0}" -lt 30 ] || exit 0
+	[ "${cnt:-0}" -lt 30 ] || exit "$skipped"
 	echo "$now" >> "$rf"
 	# сразу после загрузки сеть может быть ещё не готова: до трёх попыток
 	for try in 1 2 3; do post "$HOST: $2" "$3" && exit 0; [ -n "$NF_NOSLEEP" ] || sleep 20; done
@@ -303,7 +305,8 @@ test)
 	[ -n "$CHAT" ] || fail "не указан chat id"
 	if post "✅ $HOST: проверка связи. Уведомления Nightfall работают."; then printf '{"ok":true}\n'
 	else fail "$(explain "$RESP")"; fi ;;
-health)     # проверка доступности Bot API через текущий маршрут (getMe); маршрут не меняет, в Telegram ничего не пишет
+health|health-cached)     # проверка доступности Bot API через текущий маршрут (getMe); маршрут не меняет, в Telegram ничего не пишет
+	health_kind=$1
 	if [ -d "$MATRIX_LOCK" ] && [ "$NF_TG_MATRIX_INTERNAL" != 1 ]; then
 		echo '{"ok":true,"api":null,"skipped":true,"error":"Идёт проверка всех VPN-выходов"}'
 		exit 0
@@ -317,10 +320,13 @@ health)     # проверка доступности Bot API через тек�
 	last=$(tail -n 1 "$HEALTH_LOG" 2>/dev/null)
 	lt=$(printf '%s' "$last" | awk '{print $1}')
 	case "$lt" in ''|*[!0-9]*) lt=0 ;; esac
-	if [ "$2" != force ] && [ "$lt" -gt 0 ] && [ $((now - lt)) -lt 10 ]; then
+	if [ "$lt" -gt 0 ] && { [ "$health_kind" = health-cached ] || { [ "$2" != force ] && [ $((now - lt)) -lt 10 ]; }; }; then
 		printf '%s\n' "$last" | awk -v n="$now" 'function v(x) { return (x == "" ? -1 : x + 0) } { printf "{\"ok\":true,\"api\":%s,\"ms\":%d,\"parts\":[%d,%d,%d,%d],\"ts\":%s,\"cached\":true}\n", ($2 == 1 ? "true" : "false"), $3, v($4), v($5), v($6), v($7), $1 }'
 		tg_store_unlock
 		exit 0
+	fi
+	if [ "$health_kind" = health-cached ]; then
+		tg_store_unlock; echo '{"ok":true,"api":null,"cached":true,"ts":0}'; exit 0
 	fi
 	tg_store_unlock
 	TG_HEALTH=1; NF_TMO=8; NF_SRC=health; export NF_TMO NF_SRC

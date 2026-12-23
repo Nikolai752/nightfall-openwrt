@@ -59,6 +59,7 @@ nightfall-block.log
 nightfall-devices.list
 nightfall-groups.list
 nightfall-known.list
+nightfall-guest.list
 nightfall-apps.list
 nightfall-journal.log
 nightfall-release.pub
@@ -147,7 +148,7 @@ base64_decode() {
 say() { printf '%s\n' "$*"; }
 allowed() {
  case "$1" in
-  nightfall-monitor.conf|nightfall-prefs.json|nightfall-logo.json|nightfall-bg.json|nightfall-block.list|nightfall-block.log|nightfall-devices.list|nightfall-groups.list|nightfall-known.list|nightfall-apps.list|nightfall-journal.log|nightfall-release.pub) return 0 ;;
+  nightfall-monitor.conf|nightfall-prefs.json|nightfall-logo.json|nightfall-bg.json|nightfall-block.list|nightfall-block.log|nightfall-devices.list|nightfall-groups.list|nightfall-known.list|nightfall-guest.list|nightfall-apps.list|nightfall-journal.log|nightfall-release.pub) return 0 ;;
   *) return 1 ;;
  esac
 }
@@ -368,7 +369,10 @@ download_chunk() {
  # Не использовать конвейер tail | head | base64: в POSIX shell код возврата
  # конвейера скрывает ошибки ранних команд. Проверяем каждый этап отдельно.
  DOWNLOAD_TMP=$(mktemp -d "$TMP/nightfall-download.XXXXXX") || fail "не удалось подготовить временный блок"
- tail -c "+$((offset + 1))" "$archive" > "$DOWNLOAD_TMP/tail" 2>/dev/null || fail "не удалось прочитать архив"
+ # Read at most 7 aligned 4 KiB blocks, independent of archive size.
+ prefix=$((offset % 4096)); blocks=$(((prefix + wanted + 4095) / 4096))
+ dd if="$archive" of="$DOWNLOAD_TMP/window" bs=4096 skip=$((offset / 4096)) count="$blocks" 2>/dev/null || fail "не удалось прочитать архив"
+ tail -c "+$((prefix + 1))" "$DOWNLOAD_TMP/window" > "$DOWNLOAD_TMP/tail" 2>/dev/null || fail "не удалось выделить блок архива"
  tail_size=$(wc -c < "$DOWNLOAD_TMP/tail" | tr -d ' ') || fail "не удалось проверить прочитанный блок"
  [ "$tail_size" -ge "$wanted" ] || fail "архив изменился или прочитан не полностью"
  head -c "$wanted" "$DOWNLOAD_TMP/tail" > "$DOWNLOAD_TMP/chunk" 2>/dev/null || fail "не удалось выделить блок архива"

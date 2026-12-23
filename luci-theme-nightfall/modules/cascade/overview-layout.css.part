@@ -358,29 +358,7 @@ html .nf-quick-b .nf-qnote { grid-column: 1 / -1; }
 }
 
 
-/* v1.26.7: four always-visible compact actions; keep the existing card footprint. */
-html .nf-quick-b.nf-quick-b-four {
-	display: grid !important;
-	grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-	align-items: center !important;
-	gap: 8px !important;
-}
-html .nf-quick-b-four > .nf-qa {
-	display: inline-flex !important;
-	width: 100% !important;
-	min-width: 0 !important;
-	min-height: 40px !important;
-	height: 40px !important;
-	flex: initial !important;
-	align-items: center !important;
-	justify-content: center !important;
-	gap: 7px !important;
-	padding: 0 9px !important;
-	border-radius: 11px !important;
-	white-space: nowrap !important;
-	font-size: 12px !important;
-	line-height: 1.15 !important;
-}
+/* Four-action toolbar: one grid definition for all six palettes. */
 html .nf-quick-b-four .nf-qa-icon {
 	display: block;
 	width: 17px;
@@ -404,17 +382,7 @@ html .nf-quick-b-four .nf-qnote {
 	min-height: 0;
 	font-size: 11px;
 }
-@media (max-width: 760px) {
-	html .nf-quick-b.nf-quick-b-four { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-	html .nf-quick-b-four > .nf-qa { min-height: 38px !important; height: 38px !important; }
-}
-@media (max-width: 380px) {
-	html .nf-quick-b.nf-quick-b-four { grid-template-columns: minmax(0, 1fr) !important; }
-	html .nf-quick-b-four > .nf-qa { justify-content: flex-start !important; padding: 0 12px !important; }
-}
 
-
-/* v1.26.8: readable four-action grid and truly centered login progress. */
 html .nf-quick-b.nf-quick-b-four {
 	display: grid !important;
 	grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -424,6 +392,10 @@ html .nf-quick-b.nf-quick-b-four {
 	min-width: 0;
 }
 html .nf-quick-b-four > .nf-qa {
+	display: inline-flex !important;
+	flex: initial !important;
+	align-items: center !important;
+	border-radius: 11px !important;
 	box-sizing: border-box !important;
 	width: 100% !important;
 	min-width: 0 !important;

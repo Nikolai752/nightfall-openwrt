@@ -52,6 +52,7 @@ jobs:
         run: |
           VERSION="$(node -p "require('./luci-theme-nightfall/htdocs/luci-static/nightfall/version.json').version")"
           sh tools/check-release.sh "v$VERSION"
+          sh tools/release-dry-run.sh HEAD
 
       # Functional tests run against isolated temporary roots; no router or Telegram account required.
       - name: Проверка службы и скриптов мониторинга
@@ -132,3 +133,38 @@ jobs:
           path: tools/out/
           if-no-files-found: warn
           retention-days: 7
+
+  mobile-webkit:
+    name: WebKit · Wi-Fi and access panels (desktop + phone)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - run: |
+          sh luci-app-nightfall-monitor/modules/build.sh
+          sh luci-theme-nightfall/modules/build.sh
+          # Keep the existing Chromium baseline above and also test a current WebKit.
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps webkit
+          NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
+          NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
+
+  native-apk:
+    name: Native OpenWrt SDK · three installable APKs (build only)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install SDK host tools
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get install -y --no-install-recommends build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync unzip zstd file
+      - name: Build and inspect all three Nightfall APKs
+        run: sh tools/test-sdk-apk.sh

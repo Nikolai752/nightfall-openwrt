@@ -43,7 +43,7 @@ persist_overlay_space_ok() {
 	[ "$free" -ge "${NF_PERSIST_MIN_FREE_KB:-2048}" ]
 }
 
-PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day quota.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
+PFILES="extip.log hist.coarse temps.coarse hist.long wifi.hr dev.hr dev.snap dev.daily router.ips events.log dev.day dev.attributed quota.day dev.yday day.date speed.log apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily acct.v"
 procmem_point() {   # раз в 15 минут: память (RSS, КБ) десяти самых «толстых» программ; по ней монитор ищет утечки
 	[ "$LITE" = 1 ] && return 0
 	cat "${NF_PROCDIR:-/proc}"/[0-9]*/status 2>/dev/null | awk '
@@ -154,8 +154,30 @@ persist_check() {
 	fi
 }
 
+# Active only while replacing RAM files. Hard links journal the original
+# inodes. The last rename (restored) is the commit point, also after SIGKILL.
+restore_recover() {
+	local tx f
+	tx="$DIR/.restore.pending"
+	[ -d "$tx" ] || return 0
+	if [ ! "$tx/commit" -ef "$DIR/restored" ]; then
+		for f in $PFILES; do
+			if [ -f "$tx/before/$f" ]; then
+				[ "$tx/before/$f" -ef "$DIR/$f" ] || mv -f "$tx/before/$f" "$DIR/$f" || return 1
+			elif [ -f "$tx/absent/$f" ]; then
+				rm -f "$DIR/$f" || return 1
+			fi
+		done
+	fi
+	# Detach before cleanup so interrupted cleanup cannot trigger a rollback.
+	[ ! -e "$DIR/.restore.done.$$" ] || rm -rf "$DIR/.restore.done.$$" || return 1
+	mv "$tx" "$DIR/.restore.done.$$" || return 1
+	rm -rf "$DIR/.restore.done.$$"
+}
+
 restore() {
-	local mi mp rel f rc app_version stage ram
+	local mi mp rel f app_version stage ram usb closed pday rday
+	restore_recover || return 1
 	[ "${persist_need_restore:-0}" = 1 ] || return 0
 	[ -n "$PERSIST_DIR" ] || return 0
 	mi=$(persist_mount_info "$PERSIST_DIR")
@@ -171,8 +193,41 @@ restore() {
 		on_flash "$PWD" && exit 1
 		app_version=""
 		if [ -e apps.v ]; then app_version=$(cat apps.v) || exit 1; fi
+		usb=$PWD; closed=
+		pday=""; rday=""
+		if [ -e day.date ]; then pday=$(cat day.date) || exit 1; fi
+		if [ -e "$ram/day.date" ]; then rday=$(cat "$ram/day.date") || exit 1; fi
+		if [ -n "$pday" ] && [ -n "$rday" ] && [ "$pday" != "$rday" ]; then
+			# Never replace a newer USB day from an older local clock.
+			[ "$pday" -lt "$rday" ] 2>/dev/null || exit 1
+			closed="$stage/closed"
+			mkdir "$closed" || exit 1
+			for f in dev.day dev.attributed dev.daily apps.hist apps.ip.hist; do
+				[ ! -e "$f" ] || cp "$f" "$closed/$f" || exit 1
+			done
+			if [ -s dev.day ]; then
+				# A snapshot taken during rollover may already contain that date.
+				if ! grep -q "^$pday " "$closed/dev.daily" 2>/dev/null; then
+					( DIR=$closed; archive_devday "$pday" ) || exit 1
+				fi
+			fi
+			if [ "$app_version" = 2 ]; then
+				for f in apps apps.ip; do
+					[ -s "$f.day" ] || continue
+					grep -q "^$pday|" "$closed/$f.hist" 2>/dev/null && continue
+					awk -v d="$pday" '{print d "|" $0}' "$f.day" >> "$closed/$f.hist" || exit 1
+				done
+			fi
+		fi
 		DIR=$stage
 		for f in $PFILES; do
+			if [ -n "$closed" ]; then
+				case "$f" in
+					day.date|dev.day|dev.attributed|dev.yday|quota.day|apps.day|apps.ip.day) continue ;;
+					dev.daily|apps.hist|apps.ip.hist) cd "$closed" || exit 1 ;;
+					*) cd "$usb" || exit 1 ;;
+				esac
+			fi
 			case "$f" in apps.day|apps.hist|apps.v) [ "$app_version" = 2 ] || continue ;; esac
 			[ -e "$f" ] || continue
 			[ -f "$f" ] || exit 1
@@ -205,6 +260,14 @@ restore() {
 					awk '!seen[$0]++' < "$stage/part1" > "$stage/part2" || exit 1
 					tail -n 16 < "$stage/part2" > "$DIR/$f.merge" || exit 1
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1
+					;;
+				dev.attributed)
+					cmp -s "$f" "$DIR/$f" && continue
+					rday=$(cat "$ram/day.date" 2>/dev/null || true)
+					awk -v d="$rday" 'NF==5 && $1==d { k=$2 " " $3; a[k]+=$4; b[k]+=$5 }
+						END{for(k in a)printf "%020.0f %s %s %.0f %.0f\n",a[k]+b[k],d,k,a[k],b[k]}' "$f" "$DIR/$f" >"$stage/part1" || exit 1
+					LC_ALL=C sort -r <"$stage/part1" >"$stage/part2" && head -n 256 "$stage/part2" >"$stage/part3" &&
+						cut -d' ' -f2- "$stage/part3" >"$DIR/$f.merge" && mv "$DIR/$f.merge" "$DIR/$f" || exit 1
 					;;
 				quota.day)
 					cmp -s "$f" "$DIR/$f" && continue
@@ -274,20 +337,44 @@ restore() {
 					;;
 			esac
 		done
-		# Publish only after every read and merge succeeded. Unchanged hard
-		# links point at the same inode and need no replacement.
+	) || { rm -rf "$stage"; return 1; }
+	# Fail before publication if the marker or any rollback link cannot be made.
+	(
+		[ ! -d "$ram/restored" ] && [ ! -d "$ram/restored.tmp" ] || exit 1
+		mkdir "$stage/before" "$stage/absent" || exit 1
+		printf '%s\n' "$PERSIST_DIR" > "$stage/commit" || exit 1
+		ln "$stage/commit" "$stage/marker" || exit 1
 		for f in $PFILES; do
 			[ -f "$stage/$f" ] || continue
 			[ "$stage/$f" -ef "$ram/$f" ] && continue
-			mv "$stage/$f" "$ram/$f" || exit 1
+			if [ -f "$ram/$f" ]; then
+				ln "$ram/$f" "$stage/before/$f" || exit 1
+			else
+				[ ! -e "$ram/$f" ] && : > "$stage/absent/$f" || exit 1
+			fi
 		done
-	)
-	rc=$?
-	rm -rf "$stage"
-	if [ "$rc" = 0 ]; then
-		printf "%s\n" "$PERSIST_DIR" > "$DIR/restored.tmp" && mv "$DIR/restored.tmp" "$DIR/restored" || return 1
-		persist_need_restore=0
+		tx="$ram/.restore.pending"
+		mv "$stage" "$tx" || exit 1
+		for f in $PFILES; do
+			[ -f "$tx/before/$f" ] || [ -f "$tx/absent/$f" ] || continue
+			mv "$tx/$f" "$ram/$f" || exit 1
+		done
+		mv "$tx/marker" "$ram/restored" || exit 1
+	) || {
+		rm -rf "$stage"
+		restore_recover || exit 1
+		return 1
+	}
+	persist_need_restore=0
+	restore_recover || exit 1
+	# RAM totals may already include samples not flushed before the USB returned.
+	if [ -n "${td_date:-}" ] && [ -r "$DIR/traffic.daily" ]; then
+		set -- $(awk -v d="$td_date" '$1==d && $2~/^[0-9]+$/ && $3~/^[0-9]+$/ { print $2, $3; exit }' "$DIR/traffic.daily")
+		if [ "$#" = 2 ]; then
+			td_rx=$(($1 + td_rx - td_file_rx)); td_tx=$(($2 + td_tx - td_file_tx))
+			td_file_rx=$1; td_file_tx=$2
+		fi
 	fi
-	return "$rc"
+	return 0
 }
 

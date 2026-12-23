@@ -4,6 +4,7 @@
 #   nightfall-block diagnose                — сверка DHCP, соседей и Wi-Fi без активных проверок
 #   nightfall-block block MAC [ИМЯ]         — отключить интернет устройству
 #   nightfall-block unblock MAC             — вернуть интернет
+#   nightfall-block pause MAC [МИНУТЫ] — пауза по умолчанию на 60 минут. Остальные запреты сохраняются.
 #   nightfall-block sched MAC ЧЧ:ММ ЧЧ:ММ [ИМЯ [ДНИ]] — первое окно расписания: отключать с … до … (можно через полночь); ДНИ — цифры 1–7 (1 — понедельник), пусто или all — каждый день
 #   nightfall-block sadd MAC ЧЧ:ММ ЧЧ:ММ [ДНИ] — добавить ещё одно окно (например, отдельно будни и выходные)
 #   nightfall-block sdel MAC НОМЕР          — убрать окно по номеру (1 — первое)
@@ -38,6 +39,8 @@ ICONS=' phone laptop pc tablet tv console speaker camera printer iot watch route
 NOTIFY=${NF_NOTIFY:-/usr/libexec/nightfall-notify}
 STATE=$DIR/block.state
 SHARED_CACHE=$DIR/block.shared
+# Паузы «MAC|до какого времени (Unix)». Лежат в памяти: после перезагрузки роутера интернет не остаётся отключённым.
+PAUSE=$DIR/pause.list
 
 command=$1
 fail() {

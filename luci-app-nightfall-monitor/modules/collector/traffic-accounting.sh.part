@@ -1,6 +1,6 @@
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
 # traffic.daily: строки «ГГГГММДД принято_байт отправлено_байт», не более 400 дней.
-td_date=""; td_rx=0; td_tx=0; td_flush=0
+td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0
 traffic_day() {
 	[ "$rx" -ge 0 ] 2>/dev/null && [ "$dtm" -gt 0 ] || return 0
 	d=$(date +%Y%m%d)
@@ -8,20 +8,36 @@ traffic_day() {
 	if [ "$d" != "$td_date" ]; then
 		td_date=$d; td_rx=0; td_tx=0
 		set -- $(awk -v d="$d" '$1 == d { print $2, $3 }' "$DIR/traffic.daily" 2>/dev/null)
-		[ -n "$1" ] && { td_rx=$1; td_tx=$2; }
+		[ -n "${1:-}" ] && { td_rx=$1; td_tx=$2; }
+		td_file_rx=$td_rx; td_file_tx=$td_tx
 	fi
 	td_rx=$((td_rx + rx * dtm)); td_tx=$((td_tx + tx * dtm))
 	if [ $((now - td_flush)) -ge 60 ]; then
-		td_flush=$now
 		{ [ -r "$DIR/traffic.daily" ] && awk -v d="$d" '$1 != d' "$DIR/traffic.daily" | tail -n 399
-		  echo "$d $td_rx $td_tx"; } > "$DIR/traffic.daily.tmp" 2>/dev/null && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily"
+		  echo "$d $td_rx $td_tx"; } > "$DIR/traffic.daily.tmp" 2>/dev/null && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily" && {
+			td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now
+		}
 	fi
 }
 
 archive_devday() {   # итоги устройств за закончившиеся сутки: «ГГГГММДД ip принято отправлено mac» (отчёт «Трафик по месяцам → день»)
 	[ -s "$DIR/dev.day" ] || return 0
-	lf=${NF_LEASES:-/tmp/dhcp.leases}; [ -r "$lf" ] || lf=/dev/null
-	awk -v d="$1" 'FILENAME == ARGV[1] { ip[$3] = tolower($2); next } NF >= 3 { print d, $1, $2, $3, ($1 in ip ? ip[$1] : "-") }' "$lf" "$DIR/dev.day" >> "$DIR/dev.daily" 2>/dev/null
+	local own
+	own="$DIR/dev.attributed"; [ -r "$own" ] || own=/dev/null
+	# Archived rows never use tomorrow's leases. '?' explicitly means not attributable;
+	# old '-' rows remain readable with their legacy semantics. Preserve every byte.
+	awk -v d="$1" 'FILENAME == ARGV[1] {
+			if ($1==d && NF==5) { k=$2 SUBSEP $3; rd[k]+=$4; ru[k]+=$5; sd[$2]+=$4; su[$2]+=$5 }
+			next
+		}
+		NF>=3 {
+			ip=$1; down=$2; up=$3
+			if(sd[ip]<=down && su[ip]<=up) {
+				for(k in rd) { split(k,a,SUBSEP); if(a[1]==ip) printf "%s %s %.0f %.0f %s\n",d,ip,rd[k],ru[k],a[2] }
+				down-=sd[ip];up-=su[ip]
+			}
+			if(down+up>0) printf "%s %s %.0f %.0f ?\n",d,ip,down,up
+		}' "$own" "$DIR/dev.day" >> "$DIR/dev.daily" || return 1
 	if [ "$(wc -l < "$DIR/dev.daily" 2>/dev/null || echo 0)" -gt 6500 ]; then   # около 90 суток по 64 устройства
 		tail -n 6000 "$DIR/dev.daily" > "$DIR/dev.daily.tmp" && mv "$DIR/dev.daily.tmp" "$DIR/dev.daily"
 	fi
@@ -29,7 +45,7 @@ archive_devday() {   # итоги устройств за закончившие
 }
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
-	local ledger limit saved_mask
+	local ledger limit saved_mask map_fresh=0
 	[ "$APPS" = 1 ] || rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
@@ -45,7 +61,7 @@ do_devices() {  # трафик по устройствам: разница сч�
 			NF_V6_PAIRS="${DNS_OBSERVER_MAP:-$DIR/dns-observer.map}.v6" NF_LEASES="$LEASES" "$DEVICE_MAP_BIN" > "$DEVICE_MAP.tmp" 2>/dev/null
 		); then
 			chmod 600 "$DEVICE_MAP.tmp"
-			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP"
+			mv -f "$DEVICE_MAP.tmp" "$DEVICE_MAP" && map_fresh=1
 		else
 			rm -f "$DEVICE_MAP.tmp"
 			if [ ! -f "$DEVICE_MAP" ]; then
@@ -58,7 +74,8 @@ do_devices() {  # трафик по устройствам: разница сч�
 	if [ "$today" -gt 20240101 ] 2>/dev/null; then
 		old=$(cat "$DIR/day.date" 2>/dev/null)
 		if [ "$old" != "$today" ]; then
-			[ -n "$old" ] && archive_devday "$old"
+			if [ -n "$old" ]; then archive_devday "$old" || return 1; fi
+			: > "$DIR/dev.attributed" || return 1
 			[ -n "$old" ] && mv "$DIR/dev.day" "$DIR/dev.yday" 2>/dev/null
 			if [ -n "$old" ] && [ -s "$DIR/apps.ip.day" ]; then
 				awk -F'|' -v d="$old" '{ print d "|" $0 }' "$DIR/apps.ip.day" >> "$DIR/apps.ip.hist"
@@ -85,12 +102,25 @@ do_devices() {  # трафик по устройствам: разница сч�
 	# Версия 3: пересобираем суточные итоги после перехода от эвристики private-IP к реальным LAN-подсетям.
 	# Старые итоги могли включать WAN/VPN-адреса и не могут быть достоверно исправлены задним числом.
 	if [ "$(cat "$DIR/acct.v" 2>/dev/null)" != 3 ]; then
-		: > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state" "$DIR/ct.recent"
+		: > "$DIR/dev.attributed"; : > "$DIR/dev.day"; : > "$DIR/dev.yday"; : > "$DIR/apps.day"; : > "$DIR/apps.hist"; rm -f "$DIR/ct.state" "$DIR/ct.apps.state" "$DIR/ct.recent"
 		echo 3 > "$DIR/acct.v"
 	fi
 	# Строим список реальных клиентских IPv4-подсетей по connected routes основной таблицы.
 # WAN-подсеть допускается только при наличии в ней DHCP-клиента (режим «на одной ноге»).
-: > "$DIR/client.nets"
+: > "$DIR/client.nets"; : > "$DIR/client.devs"
+# Also covers IPv6-only primary LANs with no IPv4 connected route.
+if [ "$((now - ${lan6_checked:-0}))" -ge 60 ] || [ "$now" -lt "${lan6_checked:-0}" ]; then
+	lan6_checked=$now; lan6_primary=""
+	if command -v ubus >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1; then
+		# Use actual downstream networks, including IPv6-only delegated VLANs.
+		lan6_primary=$(ubus call network.interface dump 2>/dev/null | jsonfilter \
+			-e '@.interface[@.interface="lan"].l3_device' \
+			-e '@.interface[@.interface="guest"].l3_device' \
+			-e '@.interface[@["ipv6-prefix-assignment"][0]].l3_device' 2>/dev/null)
+		[ -n "$lan6_primary" ] || lan6_primary=$(ubus call network.interface.lan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null)
+	fi
+fi
+printf '%s\n' br-lan br-guest "${lan6_primary:-}" | awk -v wan="$wdev" 'NF==1 && $1!=wan' > "$DIR/client.devs"
 ip -4 route show table main 2>/dev/null | awk -v wan="$wdev" -v lf="$LEASES" '
 	function num(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
 	{
@@ -113,6 +143,12 @@ ip -4 route show table main 2>/dev/null | awk -v wan="$wdev" -v lf="$LEASES" '
 		}
 		print net
 	}' > "$DIR/client.nets"
+# Do not classify arbitrary global IPv6/WAN/tunnel addresses as clients. Save
+# all router addresses and only the active prefixes of confirmed LAN devices.
+ip -o -6 addr show 2>/dev/null | awk -v devfile="$DIR/client.devs" '
+	BEGIN{while((getline d<devfile)>0)lan[d]=1; close(devfile)}
+	$3=="inet6" {d=$2;sub(/@.*/,"",d);print (d in lan ? "L" : "R"), $4}
+' >"$DIR/client6.nets"
 # Исключаем все текущие адреса самого роутера, включая VPN /32 и WAN.
 for ra in $(ip -4 addr show 2>/dev/null | awk '/inet / { split($2, a, "/"); print a[1] }'); do
 	grep -qx "$ra" "$DIR/router.ips" 2>/dev/null || echo "$ra" >> "$DIR/router.ips"
@@ -136,8 +172,7 @@ tunnel_present=0
 for ti in $(ip -o link show 2>/dev/null | awk -F': ' '$0 ~ /<[^>]*UP[,>]/ { sub(/@.*/, "", $2); print $2 }'); do
 	vpn_tunnel_dev "$ti" && { tunnel_present=1; break; }
 done
-# Сохраняем selectors обеих семейств адресов: второй проход не должен стирать IPv4.
-: > "$DIR/vpn.rules"
+# Build each address family's selectors independently; only the resolved routes accumulate.
 for fam in 4 6; do
 	ip -"$fam" rule show 2>/dev/null | awk '
 		function hx(s,   i,c,n) { sub(/^0x/, "", s); s=tolower(s); n=0; for(i=1;i<=length(s);i++){ c=index("0123456789abcdef",substr(s,i,1))-1; if(c<0)return -1; n=n*16+c } return n }
@@ -154,7 +189,7 @@ for fam in 4 6; do
 			else policy=1
 		}
 		END { print "META",policy+0 }
-	' >> "$DIR/vpn.rules"
+	' > "$DIR/vpn.rules"
 	policy_unknown=0; vpn_rule_found=0
 	while read -r rv rm rt; do
 		[ "$rv" = META ] && { policy_unknown=$rm; continue; }
@@ -168,14 +203,14 @@ for fam in 4 6; do
 	mr=$(ip -"$fam" route show table main default 2>/dev/null | head -n 1)
 	md=$(printf '%s\n' "$mr" | awk '{ for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit} }')
 	mt=0; vpn_tunnel_dev "$md" && mt=1
-	printf '%s %s %s %s %s %s\n' "$fam" "$md" "$mt" "$policy_unknown" "$tunnel_present" "$vpn_rule_found" >> "$DIR/vpn.meta"
+	printf '%s %s %s %s %s %s\n' "$fam" "${md:--}" "$mt" "$policy_unknown" "$tunnel_present" "$vpn_rule_found" >> "$DIR/vpn.meta"
 done
 else
 	: > "$DIR/vpn.routes"; : > "$DIR/vpn.meta"
 fi
 routes_done=$(date +%s)
 first=0; [ -f "$DIR/ct.state" ] || first=1
-	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
+	rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/dev.attributed.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw" || return 1
 	# A successful empty sample is a valid baseline, unlike a failed read.
 	: > "$DIR/ct.state.new" || return 1
 	: > "$DIR/ct.recent.tmp" || return 1
@@ -183,22 +218,36 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# interrupt device accounting or reassign a previous owner's day total.
 	if [ -n "${NF_NEIGH:-}" ]; then cat "$NF_NEIGH" 2>/dev/null
 	else ip neigh show 2>/dev/null; fi > "$DIR/quota.neigh" || : > "$DIR/quota.neigh"
+	: > "$DIR/archive.owners.new" || return 1
 	: > "$DIR/quota.owners.new" || return 1
 	: > "$DIR/quota.day.new" || return 1
 	if [ "$APPS" = 1 ]; then : > "$DIR/ct.apps.state.new" || return 1; fi
 	# Не обрезаем таблицу: соединения за пределом первых 40 000 строк теряли трафик без предупреждения.
 	saved_mask=$(umask)
 	umask 077
-	awk -v netf="$DIR/client.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
+	awk -v netf="$DIR/client.nets" -v net6f="$DIR/client6.nets" -v routerf="$DIR/router.ips" -v recent="$DIR/ct.recent" -v pending="$DIR/ct.recent.tmp" -v statef="$DIR/ct.state" -v newf="$DIR/ct.state.new" -v dayf="$DIR/dev.day" \
 		-v ratef="$DIR/dev.rate.new" -v tmpf="$DIR/dev.day.tmp" -v svcf="$DIR/svc.raw" -v dstf="$DIR/dst.raw" -v dt="$dtm" -v first="$first" -v ts="$now" \
-		-v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
+		-v map_fresh="$map_fresh" -v sampleday="$today" -v srcfile="$DIR/apps.sources" -v otherfile="$DIR/apps.other" -v apps="$APPS" -v mapf="$DIR/dns.map" -v obsf="$DIR/dns-observer.apps.map" -v steerf="$DIR/steer-dns.apps.map" -v devidf="$DEVICE_MAP" -v appf="$DIR/apps.day" -v appn="$DIR/apps.day.tmp" -v ipf="$DIR/apps.ip.day" -v ipn="$DIR/apps.ip.day.tmp" -v rules="$RULES" -v urules="$RULES_USER" \
 		-v qleases="$LEASES" -v qdir="$DIR" \
 		-v routef="$DIR/vpn.routes" -v metaf="$DIR/vpn.meta" -v flowstatef="$DIR/ct.apps.state" -v flownewf="$DIR/ct.apps.state.new" '
 	function isprivate(ip) { return ip ~ /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.)/ || ip ~ /^(f[cdef]|FE|FC|FD|fe80:)/ || ip == "::1" || ip ~ /^0000:0000:0000:0000:0000:0000:0000:0001$/ }
 	function ipnum(ip, a) { split(ip, a, "."); return (((a[1] * 256 + a[2]) * 256 + a[3]) * 256 + a[4]) }
-	function isrouter(ip) { return ip in router }
+	function isrouter(ip) { return (index(ip,":") ? normip(ip) : ip) in router }
+	function lan6(ip,    raw,n,i,b,k,rest,div) {
+		if (ip in lan6memo) return lan6memo[ip]
+		raw=normip(ip); if(raw=="")return 0
+		if(isprivate(raw))return 1
+		gsub(/:/,"",raw)
+		for(i=1;i<=n6;i++) {
+			b=bits6[i]; k=int(b/4); rest=b%4
+			if(substr(raw,1,k)!=substr(nets6[i],1,k))continue
+			if(rest){div=2^(4-rest); if(int(hexdec(substr(raw,k+1,1))/div)!=int(hexdec(substr(nets6[i],k+1,1))/div))continue}
+			return lan6memo[ip]=1
+		}
+		return lan6memo[ip]=0
+	}
 	function islan(ip,   i, p, bits, size, base, addr) {
-		if (index(ip, ":")) return isprivate(ip)
+		if (index(ip, ":")) return lan6(ip)
 		if (ip !~ /^[0-9.]+$/) return 0
 		addr = ipnum(ip)
 		for (i = 1; i <= nn; i++) {
@@ -211,6 +260,14 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	BEGIN {
 		quota_init()
 		while ((getline l < netf) > 0) if (l != "") nets[++nn] = l; close(netf)
+		while ((getline l < net6f) > 0) {
+			split(l,a," "); split(a[2],p,"/"); v6=normip(p[1]); if(!v6)continue
+			router[v6]=1
+			if(a[1]=="L" && v6~/^[23]/ && p[2]~/^[0-9]+$/ && p[2]>0 && p[2]<128) {
+				gsub(/:/,"",v6); nets6[++n6]=v6;bits6[n6]=p[2]+0
+			}
+		}
+		close(net6f)
 		while ((getline l < routerf) > 0) if (l != "") router[l] = 1; close(routerf)
 		while ((getline l < statef) > 0) { split(l, a, " "); seen[a[1]] = (a[5] ? a[5]+0 : ts); prev_id[a[1]] = a[6]; po[a[1]] = a[2]+0; pr[a[1]] = a[3]+0; pc[a[1]] = (a[4] == "" ? "Unknown" : a[4]) }
 		close(statef)
@@ -239,16 +296,34 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		}
 		while ((getline l < routef) > 0) { split(l, a, " "); if ((a[1] == "4" || a[1] == "6") && a[2] ~ /^[0-9]+$/ && a[3] ~ /^[0-9]+$/) { nr++; rf[nr] = a[1]; rv[nr] = a[2] + 0; rm[nr] = a[3] + 0; rc[nr] = a[4] } }
 		close(routef)
-		while ((getline l < metaf) > 0) { split(l, a, " "); main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
+		while ((getline l < metaf) > 0) { if (split(l, a, " ") != 6) continue; main_dev[a[1]] = a[2]; main_tunnel[a[1]] = a[3] + 0; policy_unknown[a[1]] = a[4] + 0; tunnel_present[a[1]] = a[5] + 0; vpn_rule_found[a[1]] = a[6] + 0 }
 		close(metaf)
 		while ((getline l < dayf) > 0) { split(l, a, " "); dd[a[1]] = a[2] + 0; du[a[1]] = a[3] + 0 }
 		close(dayf)
 		if (apps == 1) {
 			while ((getline l < devidf) > 0) { split(l, a, "|"); ip = normip(a[1]); mac = toupper(a[2]); if (ip != "" && mac != "") devmac[ip] = mac }
 			close(devidf)
+			# Supplemental IPv6 ownership is strictly archival. Require a fresh
+			# resolver result, a live DHCP endpoint and the same observed proxy.
+			f=qdir "/archive.owners"
+			while ((getline l < f)>0) { split(l,a," "); aprev[a[1]]=a[2] }
+			close(f)
+			if (map_fresh) {
+				for (ip in qowner) if (!index(ip,":") && qhop[ip] in qshared)
+					behind[qowner[ip],qhop[ip]]=1
+				for (ip in devmac) {
+					m=tolower(devmac[ip])
+					if (ip !~ /^[23].*:/ || ip in qconflict || ip in qowner || !((m,qhop[ip]) in behind)) continue
+					aowner[ip]=m
+					print ip,m > (qdir "/archive.owners.new")
+				}
+			}
 			while ((getline l < mapf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] >= ts - ENVIRON["NF_DNS_KEEP"]) mapadd(a[1], a[2], "") }
 			close(mapf)
-			while ((getline l < obsf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts && a[5] != "") mapadd(a[1], a[2], a[5]) }
+			while ((getline l < obsf) > 0) {
+				if (split(l, a, "|") < 5 || a[3] !~ /^[0-9]+$/ || a[3] <= ts || a[5] == "") continue
+				mapadd(a[1], a[2], a[5], "observer", a[4])
+			}
 			close(obsf)
 			while ((getline l < steerf) > 0) { split(l, a, "|"); if (a[3] ~ /^[0-9]+$/ && a[3] > ts) mapadd(a[1], a[2], "", "steer") }
 			close(steerf)
@@ -343,6 +418,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# Never project dev.day onto the latest DHCP owner. Charge a delta
 	# only when both ends of this sample identify the same MAC.
 	function quota_init(   f,l,a,n,i,ip,m) {
+		f=qdir "/dev.attributed"
+		while ((getline l < f)>0) { split(l,a," "); if(a[1]==sampleday) {k=a[2] SUBSEP a[3]; own_d[k]=a[4]+0; own_u[k]=a[5]+0} }
+		close(f)
 		f=qdir "/quota.day"
 		while ((getline l < f)>0) {
 			split(l,a," ")
@@ -395,7 +473,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (mark == "" && vpn_rule_found[family]) return "Unknown"
 		for (i = 1; i <= nr; i++) if (rf[i] == family && bitand(m, rm[i]) == rv[i]) return rc[i]
 		md = main_dev[family]; mt = main_tunnel[family]; tp = tunnel_present[family]; vr = vpn_rule_found[family]
-		if (md == "") return "Unknown"
+		if (md == "" || md == "-") return "Unknown"
 		if (mt) return "VPN"
 		if (tp && !vr) return "Unknown"
 		return "Direct"
@@ -407,7 +485,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		return "Unknown"
 	}
 	# One public IP can serve several unrelated apps (CDN/anycast). Never let the last DNS answer win.
-	function mapadd(ip, name, client, source, key) {
+	function mapadd(ip, name, client, source, host, key) {
 		ip = normip(ip)
 		if (ip == "" || name == "") return
 		# Steer has no client identity: conflicting domains cannot select a service.
@@ -420,6 +498,10 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# clients retain their individual IP key. dnsmasq remains a global fallback.
 		if (client != "") {
 			key = devicekey(client) SUBSEP ip
+			# Only a live media answer linked to a freshly resolved endpoint can
+			# refine a named dnsmasq flow. Never promote a global CDN address.
+			if (map_fresh && source == "observer" && name == "YouTube" && key ~ /^mac:/ &&
+			    tolower(host) ~ /(^|[.])googlevideo[.]com[.]?$/) video_answer[key] = 1
 			if (name !~ /^Прочее( ·|$)/) {
 				if (!(key in cam_known)) cam_known[key] = name
 				else if (cam_known[key] != name) cam_conflict[key] = 1
@@ -442,6 +524,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		for (key in cam_fallback) if (!(key in cam)) cam[key] = (key in cam_fallback_conflict ? "Прочее · Несколько доменов" : cam_fallback[key])
 	}
 	function appof(ip, client, proto, port, key, i, raw, prefix, candidate, token) {
+		video_match = 0
 		chosen = ""
 		disagree = 0
 		late_ok = 0
@@ -482,6 +565,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		if (key in cam) {
 			chosen = "observer"
 			client_known = ((key in cam_known) && !(key in cam_conflict))
+			video_match = (client_known && (key in video_answer) && !(key in cam_fallback) &&
+			               (prefix == "" || prefix == "Google" || prefix == "YouTube"))
 			return cam[key]
 		}
 		if (ip in am) {
@@ -558,6 +643,8 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		# A global Steer guess must not lock out late client-specific evidence.
 		# Preserve it across expiry, but never transfer it to a reused tuple.
 		if (fresh || !(flow in flowapp) ||
+		    (video_match && current == "YouTube" && origin[flow] == "dnsmasq" && flowapp[flow] == "Google" &&
+		     sdp[flow] == "443" && sp3[flow] ~ /^(tcp|udp)$/) ||
 		    ((current in managed) && flowapp[flow] ~ /^Прочее · [a-z0-9.-]+$/ && !disagree) ||
 		    (chosen=="ip" && current=="Ассистент" && flowapp[flow] ~ /^Прочее( ·|$)/) ||
 		    (origin[flow]=="relay" && chosen!="" && chosen!="relay") ||
@@ -698,7 +785,16 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 			printf "%s %.0f %.0f\n", ip, cd[ip] / dt, cu[ip] / dt > ratef
 			dd[ip] += cd[ip]; du[ip] += cu[ip]
 			qip=normip(ip)
-			if (qip in qowner && qowner[qip]==qprev[qip]) qbytes[qowner[qip]]+=cd[ip]+cu[ip]
+			if (qip in qowner && qowner[qip]==qprev[qip]) {
+				qbytes[qowner[qip]]+=cd[ip]+cu[ip]
+				k=ip SUBSEP qowner[qip]; own_d[k]+=cd[ip]; own_u[k]+=cu[ip]
+			} else if (qip in aowner && aowner[qip]==aprev[qip]) {
+				k=ip SUBSEP aowner[qip]; own_d[k]+=cd[ip]; own_u[k]+=cu[ip]
+			}
+		}
+		for (k in own_d) {
+			split(k,a,SUBSEP)
+			printf "%020.0f %s %s %s %.0f %.0f\n", own_d[k]+own_u[k],sampleday,a[1],a[2],own_d[k],own_u[k] > (qdir "/dev.attributed.tmp")
 		}
 		for (qm in qbytes) printf "%s %s %.0f\n",sampleday,qm,qbytes[qm] > (qdir "/quota.day.new")
 		for (ip in dd) printf "%020.0f %s %.0f %.0f\n", dd[ip] + du[ip], ip, dd[ip], du[ip] > tmpf
@@ -730,7 +826,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		}
 	}' "$CT" || {
 		umask "$saved_mask"
-		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
+		rm -f "$DIR/ct.recent.tmp" "$DIR/ct.state.new" "$DIR/ct.apps.state.new" "$DIR/dev.rate.new" "$DIR/dev.day.tmp" "$DIR/dev.attributed.tmp" "$DIR/apps.day.tmp" "$DIR/apps.ip.day.tmp" "$DIR/apps.sources.tmp" "$DIR/apps.other.tmp" "$DIR/svc.raw" "$DIR/dst.raw"
 		return 1
 	}
 	umask "$saved_mask"
@@ -742,9 +838,9 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	account_done=$(date +%s)
 	# Rank by total bytes, not by client address. Prepare all outputs
 	# before advancing the baseline, so a failed sort is retryable.
-	for ledger in dev.day apps.day apps.ip.day apps.sources apps.other; do
+	for ledger in dev.day dev.attributed apps.day apps.ip.day apps.sources apps.other; do
 		[ -f "$DIR/$ledger.tmp" ] || continue
-		case "$ledger" in dev.day) limit=64 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; apps.sources) limit=128 ;; apps.other) limit=512 ;; esac
+		case "$ledger" in dev.day) limit=64 ;; dev.attributed) limit=256 ;; apps.day) limit=600 ;; apps.ip.day) limit=5000 ;; apps.sources) limit=128 ;; apps.other) limit=512 ;; esac
 		case "$ledger" in
 			apps.sources|apps.other) (umask 077; prepare_ledger "$DIR/$ledger" "$limit") || return 1 ;;
 			*) prepare_ledger "$DIR/$ledger" "$limit" || return 1 ;;
@@ -760,6 +856,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	# Commit the successful sample, including an empty baseline.
 	mv "$DIR/ct.recent.new" "$DIR/ct.recent" || return 1
 	mv "$DIR/ct.state.new" "$DIR/ct.state" || return 1
+	mv "$DIR/archive.owners.new" "$DIR/archive.owners" || return 1
 	mv "$DIR/quota.owners.new" "$DIR/quota.owners" || return 1
 	mv "$DIR/quota.day.new" "$DIR/quota.day" || return 1
 	if [ "$APPS" = 1 ]; then
@@ -769,7 +866,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 		rm -f "$DIR/ct.apps.state.new"
 	fi
 	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
-	for ledger in dev.day apps.day apps.ip.day apps.sources apps.other; do
+	for ledger in dev.day dev.attributed apps.day apps.ip.day apps.sources apps.other; do
 		[ -f "$DIR/$ledger.tmp" ] || continue
 		mv "$DIR/$ledger.new" "$DIR/$ledger" || return 1
 		rm -f "$DIR/$ledger.tmp"

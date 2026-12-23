@@ -64,6 +64,16 @@ printf '#!/bin/sh\nprintf x\n' > "$TMP/short-base64"
 chmod +x "$TMP/short-base64"
 check_download_fallback "$TMP/short-base64" short-base64
 
+echo "== sysupgrade keeps the portable settings, not transient data =="
+keep=luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-monitor
+for f in $(sed -n '/^FILES="/,/^"/p' "$TOOL" | sed '1d;$d'); do grep -Fxq "/etc/$f" "$keep"; done
+! grep -q '^/tmp/' "$keep"
+echo "== small non-aligned reads never copy the archive tail =="
+big=nightfall-backup-fixture-large.tar.gz
+dd if=/dev/zero of="$TMP/backups/$big" bs=1024 count=1024 2>/dev/null
+(ulimit -f 64; "$TOOL" download "$big" 4095 100) | base64 -d > "$TMP/edge.bin"
+[ "$(wc -c < "$TMP/edge.bin")" -eq 100 ]
+rm "$TMP/backups/$big"
 echo "== multi-chunk browser download =="
 : > "$TMP/downloaded.tar.gz"
 offset=0

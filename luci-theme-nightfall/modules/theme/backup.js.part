@@ -221,21 +221,47 @@
 	}
 	/* из файла берём только известные ключи с тем же типом значения, цвета и время проверяем по шаблону */
 	function cleanPrefs(src) {
-		var out = {}, n = 0;
+		if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
+		var out = {}, own = Object.prototype.hasOwnProperty;
+		var enums = {
+			navOpenMode:'click hover', fontFam:' system rounded humanist serif mono', icStyle:'line duo big', mode:'auto light dark',
+			ovCols:'0 1 2 3', density:'normal compact', font:'sm md lg', radius:'sharp md round', glass:'on off',
+			loginBg:'mica flat aurora waves tod rain sunset mountains city space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn',
+			style:' glass mac', constKind:'off net bubbles meteors rain sparks matrix petals ripples orbits confetti', ovSize:'sm md lg', glassTone:'auto light dark',
+			chart:'area line bars step', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula', chartW:'1 2 3',
+			cusFont:' system rounded humanist serif mono', cusShadow:' none soft deep'
+		};
+		var ranges={ovTv:[2,2],bgScale:[40,250],snowDensity:[0,100],snowWind:[0,100],snowPile:[10,200],glassBlur:[0,48],glassAlpha:[40,160],cusRadius:[0,28]};
+		var tileIds=Object.keys(TILE_NAMES), cellIds='net speed test up fw temp cpu mem clients none'.split(' ');
 		Object.keys(DEFAULTS).forEach(function (k) {
-			if (!Object.prototype.hasOwnProperty.call(src, k)) return;
-			var v = src[k], d = DEFAULTS[k];
-			if (typeof v !== typeof d) return;
-			if (typeof v === 'string') {
-				if (v.length > 32) return;
-				if ((k === 'accent' || k === 'cusBg' || k === 'cusCard' || k === 'cusText') && v !== '' && !/^#[0-9a-fA-F]{6}$/.test(v)) return;
-				if ((k === 'nightFrom' || k === 'dayFrom') && !/^\d\d:\d\d$/.test(v)) return;
-				if (k !== 'accent' && k !== 'cusBg' && k !== 'cusCard' && k !== 'cusText' && k !== 'nightFrom' && k !== 'dayFrom' && !/^[A-Za-z0-9_-]*$/.test(v)) return;
-			}
-			if (typeof v === 'number' && (!isFinite(v) || v < 0 || v > 1000 || (k === 'cusRadius' && v > 28))) return;
-			out[k] = v; n++;
+			if (!own.call(src,k)) return;
+			var v=src[k], d=DEFAULTS[k], list, cap;
+			if (k==='loginCells') {
+				if (!Array.isArray(v) || v.length!==3 || !v.every(function(x) { return cellIds.indexOf(x)>=0; })) return;
+				v=v.slice();
+			} else if (typeof v!==typeof d) return;
+			else if (typeof v==='boolean') { /* direct boolean */ }
+			else if (typeof v==='number') { if (!ranges[k] || !Number.isInteger(v) || v<ranges[k][0] || v>ranges[k][1]) return; }
+			else if (typeof v!=='string' || v.length>256) return;
+			else if (own.call(enums,k)) { if (enums[k].split(' ').indexOf(v)<0) return; }
+			else if (k==='bg' || k==='preset' || k==='ovLay') {
+				list=k==='bg'? BGS : k==='preset'? PRESETS : LAYOUTS;
+				if (!(k!=='bg' && v==='') && !list.some(function(x){return x[0]===v;})) return;
+			} else if (k==='ovHide' || k==='ovOrder') {
+				list=v?v.split(','):[];
+				if ((!list.length && k==='ovOrder') || list.length>tileIds.length || !list.every(function(x,i){return tileIds.indexOf(x)>=0 && list.indexOf(x)===i;})) return;
+			} else if (/^ovThr(Cpu|Mem|Temp)$/.test(k)) {
+				if (!/^\d{1,3}(\.\d+)?,\d{1,3}(\.\d+)?$/.test(v)) return;
+				list=v.split(',').map(Number); if (!(list[0]>=1 && list[1]>list[0] && list[1]<=150)) return;
+			} else if (k==='wxLat' || k==='wxLon') {
+				cap=k==='wxLat'?90:180;
+				if (v!=='' && (!/^[+-]?\d{1,3}(\.\d+)?$/.test(v) || Math.abs(Number(v))>cap)) return;
+			} else if (k==='nightFrom' || k==='dayFrom') { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return; }
+			else if (k==='accent' || k==='cusBg' || k==='cusCard' || k==='cusText') { if (v!=='' && !/^#[0-9a-f]{6}$/i.test(v)) return; }
+			else return;
+			out[k]=v;
 		});
-		return n ? out : null;
+		return Object.keys(out).length?out:null;
 	}
 	function importPrefs(file) {
 		if (!file) return;
@@ -247,7 +273,7 @@
 			var src = d && typeof d === 'object' ? (d.prefs || d.p || d) : null;
 			var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
 			if (!clean) { ioNote(tr('Это не файл настроек Nightfall.'), true); return; }
-			prefs = Object.assign({}, DEFAULTS, clean); save(); applyAll(); refreshPanel();
+			prefs = Object.assign({}, DEFAULTS, prefs, clean); save(); applyAll(); refreshPanel();
 			ioNote(tr('Настройки загружены.'));
 		};
 		rd.onerror = function () { ioNote(tr('Не удалось прочитать файл.'), true); };

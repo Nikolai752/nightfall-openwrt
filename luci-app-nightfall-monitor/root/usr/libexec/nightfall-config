@@ -18,7 +18,7 @@ json_obj() {    # json_obj FILE [FALLBACK_FILE]: ключ, которого не
 	for k in $KEYS; do
 		if [ -r "$1" ] && grep -q "^$k=" "$1"; then v=$(val "$1" "$k"); else v=$(val "${2:-$1}" "$k"); fi
 		[ "$n" -gt 0 ] && printf ','
-		[ "$k" = TG_TOKEN ] && [ -n "$v" ] && v="***"      # токен наружу не отдаём
+		case "$k" in TG_TOKEN|TG_PROXY) [ -z "$v" ] || v="***" ;; esac
 		printf '"%s":"%s"' "$k" "$v"
 		n=$((n + 1))
 	done
@@ -27,7 +27,12 @@ json_obj() {    # json_obj FILE [FALLBACK_FILE]: ключ, которого не
 
 fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 0; }
 
-restart() { [ -n "$NF_NORESTART" ] || { /etc/init.d/nightfall-collector restart >/dev/null 2>&1 & }; }
+restart() { [ -n "$NF_NORESTART" ] || { /etc/init.d/nightfall-collector restart 9>&- >/dev/null 2>&1 & }; }
+nf_mutation_cleanup() { [ -z "${tmp:-}" ] || rm -f "$tmp" "$tmp.next"; }
+config_guard() {
+	. "$(dirname "$0")/../share/nightfall/write-lock.sh" || fail "не удалось открыть блокировку"
+	nf_guard_acquire "${NF_CFG_LOCKDIR:-${NF_DIR:-/tmp/nightfall}/config-writer}" || fail "настройки заняты"
+}
 
 range() {   # range KEY VAL MIN MAX
 	case "$2" in ''|*[!0-9]*) fail "$1: нужно число" ;; esac
@@ -74,11 +79,16 @@ prefs-set)
 	if command -v jsonfilter >/dev/null 2>&1; then [ -n "$(jsonfilter -s "$v" -e '@.t' 2>/dev/null)" ] || fail "некорректный JSON"; fi
 	printf '%s\n' "$v" > "$PREFS.tmp" && chmod 644 "$PREFS.tmp" && mv "$PREFS.tmp" "$PREFS" || fail "не удалось записать настройки темы"
 	printf '{"ok":true}\n' ;;
-get)
+get|get-view)
+	# Only the administrator sees routing destinations, data paths and Telegram identity fields.
+	if [ "$1" = get-view ]; then
+		KEYS="TEMP_WARN TEMP_CRIT MEM_MIN_PCT FLASH_MAX_PCT CT_MAX_PCT CPU_MAX_PCT CPU_MINUTES DNS_KEEP_HOURS PERSIST_HOURS HIST_DAYS LITE JOURNAL WIFI_HIST APPS TG TG_ALERTS TG_PROBE TG_BOT TG_CLEAN TG_WIDGETS TG_UPDATES TG_SEC"
+	fi
 	printf '{"values":'; json_obj "$CONF" "$DEF"
 	printf ',"defaults":'; json_obj "$DEF"
 	printf '}\n' ;;
 set)
+	config_guard
 	shift
 	[ $# -gt 0 ] || fail "нет параметров"
 	# пустой флажок (0/1) считаем «не задан» и берём значение по умолчанию: так страница с полем, которого ещё нет в файле
@@ -121,7 +131,7 @@ set)
 		TG_USERS) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^[0-9]{3,20}(,[0-9]{3,20}){0,19}$' || fail "TG_USERS: числовые id через запятую, например 123456789,987654321" ;;
 		TG_REPORT) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^([01][0-9]|2[0-3]):[0-5][0-9]$' || fail "TG_REPORT: время вида 21:00 или пусто" ;;
 		TG_IFACE) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^[A-Za-z0-9_.-]{1,15}$' || fail "TG_IFACE: нужно имя интерфейса, например wg0" ;;
-		TG_PROXY) [ -z "$v" ] || printf '%s' "$v" | grep -qE '^(http|https|socks5|socks5h)://[A-Za-z0-9._:@%-]{1,100}$' || fail "TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port" ;;
+		TG_PROXY) [ "$v" = "***" ] && continue; [ -z "$v" ] || printf '%s' "$v" | grep -qE '^(http|https|socks5|socks5h)://[A-Za-z0-9._:@%-]{1,100}$' || fail "TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port" ;;
 		TG_ROUTE_MODE) case "$v" in ''|system|proxy|vpn) ;; *) fail "TG_ROUTE_MODE: допустимы system, proxy или vpn" ;; esac ;;
 		TG_ROUTE_OUTPUT)
 			case "$v" in
@@ -176,12 +186,11 @@ set)
 	[ "$fan_mode" != manual ] || [ -n "$fan_path" ] || fail "FAN_PWM_PATH: укажите путь к PWM для ручного режима"
 	umask 077
 	tmp=$(mktemp "$CONF.XXXXXX") || fail "не удалось создать временный файл"
-	trap 'rm -f "$tmp" "$tmp.next"' EXIT
 	cp "$base" "$tmp" || fail "не удалось прочитать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
 		[ "$k" = DNS_KEEP_HOURS ] && v=$(normalize_decimal "$v")
-		[ "$k" = TG_TOKEN ] && [ "$v" = "***" ] && continue
+		case "$k:$v" in 'TG_TOKEN:***'|'TG_PROXY:***') continue ;; esac
 		# Use stdin for the value so the Telegram token stays out of argv.
 		printf '%s\n' "$v" | awk -v key="$k" '
 			NR == 1 { value=$0; next }
@@ -238,8 +247,8 @@ disks)
 	us=0; { [ -d "${NF_USBMOD:-/sys/module/usb_storage}" ] || grep -q '^usb_storage ' "${NF_MODS:-/proc/modules}" 2>/dev/null; } && us=1
 	printf '],"usb_storage":%s}\n' "$us" ;;
 reset)
-	cp "$DEF" "$CONF" || fail "не удалось записать конфигурацию"
-	chmod 600 "$CONF" 2>/dev/null
+	config_guard
+	tmp=$(mktemp "$CONF.XXXXXX") && cp "$DEF" "$tmp" && chmod 600 "$tmp" && mv "$tmp" "$CONF" || fail "не удалось записать конфигурацию"
 	restart
 	printf '{"ok":true}\n' ;;
 *)

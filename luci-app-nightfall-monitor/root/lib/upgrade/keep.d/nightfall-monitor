@@ -3,3 +3,13 @@
 /etc/nightfall-journal.log
 /etc/nightfall-apps.list
 /etc/nightfall-apps.prev
+/etc/nightfall-prefs.json
+/etc/nightfall-logo.json
+/etc/nightfall-bg.json
+/etc/nightfall-block.list
+/etc/nightfall-block.log
+/etc/nightfall-devices.list
+/etc/nightfall-groups.list
+/etc/nightfall-known.list
+/etc/nightfall-guest.list
+/etc/nightfall-release.pub

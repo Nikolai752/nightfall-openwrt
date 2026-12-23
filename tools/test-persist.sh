@@ -22,7 +22,7 @@ echo '20261116|192.168.1.2|video|Direct|700|800' > "$T/usb/nightfall/apps.hist"
 # Extract the production persistence functions; tests exercise the real collector logic.
 awk '
   /^PFILES=/ { print; next }
-  /^(compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
+  /^(restore_recover|archive_devday|traffic_day|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
   inside { print }
   inside && /^}/ { inside=0 }
 ' "$COLLECTOR" > "$T/functions.sh"
@@ -31,7 +31,7 @@ event() { printf '%s|%s\n' "$1" "$2" >> "$T/events"; }
 
 PERSIST_DIR="$T/usb/nightfall"
 DIR="$T/ram"
-PFILES="hist.coarse day.date dev.day quota.day apps.day apps.v traffic.daily dev.daily apps.hist"
+PFILES="hist.coarse day.date dev.day dev.attributed quota.day apps.day apps.v traffic.daily dev.daily apps.hist"
 PERSIST_ANY=0
 persist_ok=1
 persist_error=0
@@ -64,6 +64,8 @@ echo '20261117 02:00:00:00:00:01 300' > "$PERSIST_DIR/quota.day"
 echo '192.168.1.2|video|Direct|300|400' > "$DIR/apps.day"
 echo '2' > "$DIR/apps.v"
 echo '20261117 300 400' > "$DIR/traffic.daily"
+echo '20261117 192.0.2.2 02:00:00:00:00:01 4 5' >"$DIR/dev.attributed"
+echo '20261117 192.0.2.2 02:00:00:00:00:01 10 20' >"$PERSIST_DIR/dev.attributed"
 echo '20261116 192.168.1.2 50 60 aa:bb:cc:dd:ee:ff' > "$DIR/dev.daily"
 echo '20261116|192.168.1.2|video|Direct|70|80' > "$DIR/apps.hist"
 echo 'new RAM history' > "$DIR/hist.coarse"
@@ -71,6 +73,7 @@ if persist; then fail "refuse persistence when USB is absent"; else pass "refuse
 grep -q 'old persistent history' "$PERSIST_DIR/hist.coarse" && pass "USB history is not overwritten while unmounted" || fail "USB history is not overwritten while unmounted"
 [ "$persist_ok" = 0 ] && pass "storage status becomes unavailable" || fail "storage status becomes unavailable"
 
+td_date=20261117; td_rx=312; td_tx=406; td_file_rx=300; td_file_tx=400; td_flush=0
 # USB returns: merge history and counters exactly once.
 printf '/dev/root / ext4 rw 0 0\n/dev/sda1 %s exfat rw 0 0\n' "$T/usb" > "$NF_MOUNTS"
 expect_external "$PERSIST_DIR" "USB mount is recognized through nested data directory"
@@ -84,6 +87,14 @@ grep -q '^20261116 192\.168\.1\.2 550 660 aa:bb:cc:dd:ee:ff$' "$PERSIST_DIR/dev.
 grep -q '^20261116|192\.168\.1\.2|video|Direct|770|880$' "$PERSIST_DIR/apps.hist" && pass "historical application counters are merged" || fail "historical application counters are merged"
 [ "$persist_ok" = 1 ] && pass "storage status returns to available" || fail "storage status returns to available"
 
+[ "$td_rx $td_tx" = "10312 20406" ] || fail "unflushed increments lost on late USB mount"
+# Simulate the following real WAN sample and flush, then undo the fixture clock.
+date() { if [ "$1" = +%Y%m%d ]; then echo 20261117; else command date "$@"; fi; }
+now=500; dtm=2; rx=3; tx=4; traffic_day
+unset -f date
+grep -qx "20261117 10318 20414" "$DIR/traffic.daily" && pass "next flush keeps restored USB and unflushed WAN bytes" || fail "next flush overwrites recovered WAN history"
+td_date=
+grep -qx "20261117 192.0.2.2 02:00:00:00:00:01 14 25" "$DIR/dev.attributed" && pass "USB restores sampled directional ownership" || fail "USB lost or reassigned owner"
 # Disconnect, collect in RAM, reconnect and verify no double-counting.
 printf '/dev/root / ext4 rw 0 0\n' > "$NF_MOUNTS"
 echo 'changed while USB absent' >> "$DIR/hist.coarse"
@@ -174,6 +185,43 @@ persist || exit 1
 grep -qx '192.168.1.2 21 32' "$DIR/dev.day" || exit 1
 grep -qx old "$DIR/hist.long" || exit 1
 pass "empty USB, copy failure, archive protection and retry without double counting"
+
+(
+	DIR="$T/late"; PERSIST_DIR="$T/usb/late"
+	mkdir "$DIR" "$PERSIST_DIR"
+	printf '/dev/root / ext4 rw 0 0\n/dev/sda1 %s exfat rw 0 0\n' "$T/usb" > "$NF_MOUNTS"
+	PFILES="dev.daily dev.day dev.attributed day.date apps.day apps.hist apps.ip.day apps.ip.hist apps.v traffic.daily"
+	for d in "$DIR" "$PERSIST_DIR"; do echo 20261222 > "$d/day.date"; echo 2 > "$d/apps.v"; done
+	for n in 10 100; do
+		d=$DIR; [ "$n" = 10 ] || d=$PERSIST_DIR
+		echo "20261222 $n 0" > "$d/traffic.daily"
+		echo "192.0.2.1 $n 0" > "$d/dev.day"
+		echo "192.0.2.1|Google|VPN|$n|0" > "$d/apps.day"
+	done
+	persist_need_restore=1
+	mv() { if [ "$2" = "$DIR/restored" ]; then return 1; fi; command mv "$@"; }
+	if restore; then exit 1; fi
+	unset -f mv
+	grep -qx '192.0.2.1 10 0' "$DIR/dev.day"
+	grep -qx '20261222 10 0' "$DIR/traffic.daily"
+	restore; restore
+	grep -qx '192.0.2.1 110 0' "$DIR/dev.day"
+	grep -qx '20261222 110 0' "$DIR/traffic.daily"
+	echo 20261221 > "$PERSIST_DIR/day.date"
+	echo '192.0.2.2 333 0' > "$PERSIST_DIR/dev.day"
+	echo '20261221 192.0.2.2 02:00:00:00:00:11 333 0' > "$PERSIST_DIR/dev.attributed"
+	echo '192.0.2.2|YouTube|Direct|333|0' > "$PERSIST_DIR/apps.day"
+	echo '192.0.2.2|203.0.113.1|Direct|333|0' > "$PERSIST_DIR/apps.ip.day"
+	echo '20261221 333 0' > "$PERSIST_DIR/traffic.daily"
+	persist_need_restore=1
+	persist; persist
+	grep -qx '20261221 192.0.2.2 333 0 02:00:00:00:00:11' "$PERSIST_DIR/dev.daily"
+	grep -qx '20261221|192.0.2.2|YouTube|Direct|333|0' "$PERSIST_DIR/apps.hist"
+	grep -qx '20261221|192.0.2.2|203.0.113.1|Direct|333|0' "$PERSIST_DIR/apps.ip.hist"
+	[ "$(wc -l < "$PERSIST_DIR/apps.hist")" -eq 1 ]
+	grep -qx '192.0.2.1 110 0' "$PERSIST_DIR/dev.day"
+)
+pass "marker failure rolls back and the USB day closes exactly once"
 
 # Configuration validation must require opt-in for /overlay and always reject /.
 printf 'PERSIST_ANY=0\n' > "$T/config.default"
