@@ -354,7 +354,7 @@ function openInfo(key, from) {
 			const q = v => v >= -60 ? tr('отлично') : v >= -67 ? tr('хорошо') : v >= -75 ? tr('слабовато') : tr('плохо');
 			fill(cl.map(c => {
 				const mac = nameKey(c.mac), h = ctx.names[mac] || {}, id = typeof DEVID?.identify === 'function' && mac ? DEVID.identify(mac, h.name || '') : null;
-				if (c.proxy) return row(c.displayName + ' · ' + c.ip, tr('За ретранслятором') + ' · ' + c.proxyState, null);
+				if (c.proxy) return row(c.displayName === c.ip ? c.ip : c.displayName + ' · ' + c.ip, (c.wds ? 'WDS' : tr('За ретранслятором')) + ' · ' + c.proxyState, null);
 				const name = c.displayName || (!c.proxyStation && h.name) || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || mac;
 				const rate = c.tx && c.tx.rate ? ' · ↓ ' + nf0.format(c.tx.rate / 1000) + tr(' Мбит/с') : '';
 				return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (c.signal != null ? c.signal + tr(' дБм · ') + q(c.signal) : '–') + rate, c.signal != null ? Math.max(0, Math.min(100, (c.signal + 95) * 100 / 50)) : null);

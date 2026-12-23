@@ -60,3 +60,14 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle:focus-visible { 
   html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-reading { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; }
   #wifi_assoclist_table.nf-assoc-compact .nf-ac-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* A read-only marker inside the stock network label on Network → Wireless. */
+#wifi_assoclist_table .nf-wds-badge {
+  display:inline-block; margin-inline-start:5px; padding:0 5px;
+  color:var(--nf-text); background:color-mix(in srgb,var(--nf-accent) 15%,transparent);
+  border:1px solid color-mix(in srgb,var(--nf-accent) 40%,var(--nf-stroke));
+  border-radius:5px; font-size:.8em; line-height:1.45; font-weight:600; white-space:nowrap;
+}
+/* Keep the compact table's SSID and WDS markers in the same column. */
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-row .nf-wds-badge { vertical-align:middle; }

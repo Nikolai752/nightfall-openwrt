@@ -19,6 +19,58 @@ function wifiHistoryFixture(args, now) {
 	}
 	return { now, events: [], rows: args[1] === mac('30') ? [[now - 60, args[1], -103, 'b']] : [] };
 }
+// Enter through the actual tab, with no background tick and no prepared WDS
+// state. Only the read-only router command is mocked, at its normal boundary.
+async function checkNativeWdsEntry(p, vn) {
+	const snap = {ok:true, ports:[['phy1-ap0.sta7','phy1-ap0','',5220]],
+		members:[['phy1-ap0.sta7',mac('66'),'192.0.2.66','REACHABLE'],
+			['phy1-ap0.sta7',mac('66'),'2001:db8::66','STALE']]};
+	await p.evaluate(() => {
+		const saved = window.__exec, state = window.__mod._state;
+		const f = window.__wdsReadTest = { saved, requests:0, wifi:state.wifi, fail:false };
+		state.wifi = null; // independent of a slow/unavailable direct association list
+		window.__exec = (file,args) => {
+			if (!file.endsWith('/nightfall-history') || args[0] !== 'wifi-wds') return saved(file,args);
+			f.requests++;
+			if (f.fail) return Promise.resolve('bad response');
+			return new Promise(resolve => { f.release = data => resolve(JSON.stringify(data)); });
+		};
+	});
+	const tab = k => p.locator('.nfm-ti[data-ic="'+k+'"]');
+	try {
+		const target = vn==='desktop' ? p.locator('.nfm-clients-table tr[data-mac="'+mac('66')+'"]') :
+			p.locator('.nfm-wifi-list button[data-mac="'+mac('66')+'"]');
+		await tab('wifi').click();
+		// The ordinary polling callback is NOT run during this check.
+		await p.waitForFunction(() => window.__wdsReadTest.requests === 1, null, {timeout:3000});
+		await tab('overview').click(); await tab('wifi').click();
+		assert.equal(await p.evaluate(() => window.__wdsReadTest.requests),1,'coalesce entry with in-flight read');
+		await p.evaluate(data => window.__wdsReadTest.release(data),snap);
+		await target.waitFor({state:'visible', timeout:3000});
+		if(vn==='desktop') {
+			const cells=target.locator('td');
+			assert.equal((await cells.nth(1).innerText()).trim(),'За WDS-мостом','no repeated connection label');
+			assert.equal((await cells.nth(2).innerText()).trim(),'—','no invented client signal');
+			assert.equal((await cells.nth(5).innerText()).trim(),'Доступен','short status');
+		}
+		await target.click();
+		await p.locator('#mock-modal').getByText(/192[.]0[.]2[.]66, 2001:db8::66/).waitFor();
+		await p.locator('#mock-modal').getByText('Сигнал самого клиента здесь не измеряется.').waitFor();
+		await p.locator('#mock-modal').getByRole('button',{name:'Закрыть'}).click();
+		await tab('overview').click(); await tab('wifi').click();
+		assert.equal(await p.evaluate(() => window.__wdsReadTest.requests),1,'reuse the recent snapshot');
+		await p.evaluate(() => { window.__wdsReadTest.fail=true; window.__mod._state.at.nativeWds-=11000; });
+		await tab('overview').click(); await tab('wifi').click();
+		await target.waitFor({state:'detached',timeout:3000});
+		assert.equal(await p.evaluate(() => window.__wdsReadTest.requests),2,'drop stale evidence on a failed new read');
+	} finally {
+		await tab('overview').click();
+		await p.evaluate(() => {
+			const f=window.__wdsReadTest, s=window.__mod._state;
+			window.__exec=f.saved; s.wifi=f.wifi; delete s.at.nativeWds; delete window.__wdsReadTest;
+		});
+	}
+}
 async function checkSignalChart(p, vn, out) {
 	const plot = p.locator('#mock-modal .nfm-wd-chart'), slider = plot.getByRole('slider');
 	await slider.waitFor(); assert.equal(await slider.getAttribute('aria-valuemax'),'8');
@@ -96,6 +148,7 @@ async function checkWifiClients(p, vn, vp, out) {
 			Math.max(...geometry.right) - Math.min(...geometry.right) <= 1, JSON.stringify(geometry));
 	};
 	try {
+
 		if (vn === 'desktop') {
 			assert(await table.isVisible() && !await list.isVisible());
 			assert.strictEqual(await table.locator('thead th:visible').count(), 6);
@@ -167,4 +220,4 @@ async function checkWifiClients(p, vn, vp, out) {
 		await p.evaluate(() => { Object.assign(window.__mod._state, window.__beforeWifiFixture); delete window.__beforeWifiFixture; document.querySelector('.nfm-ti[data-ic="wifi"]').click(); });
 	}
 }
-module.exports = { checkWifiClients, wifiHistoryFixture };
+module.exports = { checkWifiClients, checkNativeWdsEntry, wifiHistoryFixture };

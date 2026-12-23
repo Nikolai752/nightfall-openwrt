@@ -55,7 +55,12 @@ NF_UCI_BASE="$T/uci" NF_UCI="$AUTH_UCI" NF_TEST_PA=off NF_TEST_RPA=on sh "$S" su
 want "SSH: PasswordAuth off выключает парольную аутентификацию" '["ok","SSH: парольный вход root выключен (PasswordAuth)' "$(cat "$T/auth-all-off.json")"
 want "проверка: LuCI по http" '["warn","LuCI доступен по http' "$out"
 want "политика входящего на WAN" '"wan_input":"REJECT"' "$out"
-nowant "соединение ESTABLISHED не считается портом" '50000' "$(echo "$out" | sed 's/"ssh",1,"root","192.168.7.10"//')"
+# Inspect the actual listening-port array. An unrelated timestamp (e.g.
+# 1798050000) or an SSH log entry may legitimately contain "50000".
+printf '%s' "$out" | node -e '
+const d = JSON.parse(require("fs").readFileSync(0, "utf8"));
+if (!Array.isArray(d.ports) || d.ports.some(row => !Array.isArray(row) || Number(row[1]) === 50000)) process.exit(1);
+' && { ok=$((ok + 1)); echo "ok  соединение ESTABLISHED не считается портом"; } || { bad=$((bad + 1)); echo "ОШИБКА: соединение ESTABLISHED считается слушающим портом"; }
 u=$(sh "$S" updates)
 want "updates: версия темы" '"installed":"1.0.0"' "$u"
 want "updates: есть новая" '"new":1' "$u"

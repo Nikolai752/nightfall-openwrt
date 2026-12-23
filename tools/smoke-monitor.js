@@ -1,7 +1,7 @@
 // Браузерный тест «Монитора ресурсов»: подставляет вместо LuCI имитацию и запускает настоящие скрипты роутера
 // (nightfall-stats, nightfall-sec, nightfall-diag) на заглушках; открывает каждую вкладку и проверяет, что она рисуется без ошибок.
 const { chromium } = require('playwright'); const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process'); const vm = require('vm');
-const { checkWifiClients, wifiHistoryFixture } = require('./smoke-monitor-wifi');
+const { checkWifiClients, checkNativeWdsEntry, wifiHistoryFixture } = require('./smoke-monitor-wifi');
 const THEME_SRC = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/nightfall.js'), 'utf8');
 const PRESET_START = THEME_SRC.indexOf('var PRESETS = ['), PRESET_END = THEME_SRC.indexOf('\n\t];', PRESET_START) + 4;
 if (PRESET_START < 0 || PRESET_END <= PRESET_START) throw new Error('Nightfall theme presets not found');
@@ -292,6 +292,8 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 		await p.addScriptTag({ content: 'const SRC = ' + JSON.stringify(SRC) + ';\nconst MODULES = ' + JSON.stringify(MODULES) + ';\n' + BOOT });
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
+		await p.waitForFunction(() => window.__mod._state.last);
+		await checkNativeWdsEntry(p, vn);
 		if (process.env.NF_WIFI_ONLY) {
 			await p.waitForFunction(() => window.__mod._state.last);
 			await checkWifiClients(p, vn, vp, OUT);

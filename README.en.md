@@ -363,3 +363,5 @@ The source tree already contains the expected symbolic links for theme variants 
 The theme, monitor and DNS Observer use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT) for the static runtime.
 
 [Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md)
+
+[Native OpenWrt WDS: downstream devices, association-list peer marker and separate network equipment](docs/native-wds.md). Supported since v1.31.1; no passwords, Python or repeater installation required.

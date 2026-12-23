@@ -8,6 +8,8 @@ This page collects questions reported in [Issues](https://github.com/Nikolai752/
 
 The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment affects traffic totals, how Telegram acknowledges daily reports, and which actions are available to read-only users.
 
+Connected an extender through transparent WDS? The [native WDS guide](docs/native-wds.md) explains why Nightfall shows downstream devices while the stock wireless association list labels only the connected radio peer. Client signal measurements remain on the extender.
+
 ## Contents
 
 - [Installation and updates](#installation-and-updates)

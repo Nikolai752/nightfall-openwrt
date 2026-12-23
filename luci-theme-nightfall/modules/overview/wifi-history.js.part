@@ -143,13 +143,13 @@ function wifiHistoryChart(signal, title, caption) {
 // One recent RSSI reader covers repeated opens behind the same relay, with bounded memory.
 let lastWifiSource;
 function watchWifiHistory(root, mac, belongs, relayName) {
-	if (!lastWifiSource || lastWifiSource.mac !== mac) lastWifiSource = { mac, read: overviewHistoryReader(['wifi', mac], 60000) };
+	if (mac && (!lastWifiSource || lastWifiSource.mac !== mac)) lastWifiSource = { mac, read: overviewHistoryReader(['wifi', mac], 60000) };
 	const signal = wifiHistoryChart(true, relayName ? tr('Сигнал ретранслятора') : tr('Сигнал Wi-Fi'),
 		relayName ? tr('Роутер') + ' → ' + relayName + '. ' + tr('Сигнал самого клиента здесь не измеряется.') : '');
 	const traffic = wifiHistoryChart(false, tr('Трафик по часам'));
-	root.replaceChildren(signal.box, traffic.box, E('small', { class: 'nf-whint', id: 'nf-wchart-help' }, tr('Коснитесь графика или используйте клавиши ← →, чтобы выбрать время.')));
+	root.replaceChildren(...(mac ? [signal.box] : []), traffic.box, E('small', { class: 'nf-whint', id: 'nf-wchart-help' }, tr('Коснитесь графика или используйте клавиши ← →, чтобы выбрать время.')));
 	const feeds = [
-		{ read: lastWifiSource.read, chart: signal, parse: d => wifiSignalSeries(d, mac) },
+		...(mac ? [{ read: lastWifiSource.read, chart: signal, parse: d => wifiSignalSeries(d, mac) }] : []),
 		{ read: overviewDeviceHours, chart: traffic, parse: d => wifiTrafficSeries(d, belongs) }
 	];
 	let timer, epoch = 0, closed = false;

@@ -10,7 +10,8 @@ function blockCard(overview = false) {
 	const head = E('div', { class: 'nf-blk-h', hidden: true });
 	const el = xcard('nf-block nf-access-overview' + (overview ? '' : ' nf-access-monitor'), tr('Доступ в интернет'), E('div', {}, [ head, body ]));
 	let expanded = null, helpOpen = false, hm = '', dow = 0, request = 0;
-	let groupRules = new Map(), aliases = {}, infrastructure = () => false;
+	let groupRules = new Map(), aliases = {}, infrastructure = () => false, wdsPeers = new Set();
+	const isInfrastructure = d => overview && (d.shared === true || wdsPeers.has(nameKey(d.mac)));
 	const relayWarning = tr('За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется.');
 	L.require('nightfall-monitor-traffic').then(m => {
 		if (m && m.monitorIsInfrastructureName) infrastructure = m.monitorIsInfrastructureName;
@@ -206,7 +207,9 @@ function blockCard(overview = false) {
 		const pass = d => matches(d)
 			&& (!qs || [ d.name, d.ip, d.mac, d.group, nmOf(d).nm, d.upstream, relayName(d) ].some(v => v && String(v).toLowerCase().indexOf(qs) >= 0));
 		const found = devs.filter(pass);
-		const rows = more ? found : found.slice(0, 30);
+		const normal = found.filter(d => !isInfrastructure(d)), equipment = found.filter(isInfrastructure);
+		const shownNormal = more ? normal : normal.slice(0, 30), shownEquipment = more ? equipment : equipment.slice(0, 30);
+		const rows = shownNormal.concat(shownEquipment);
 		if (expanded && !rows.some(d => d.mac === expanded)) { expanded = null; open = null; }
 		const list = rows.map(d => {
 			const { id, nm } = nmOf(d);
@@ -238,7 +241,8 @@ function blockCard(overview = false) {
 			]);
 			const online = d.online ? tr('В сети') : tr('Не в сети');
 			const relay = relayName(d);
-			const link = !d.online ? '' : shared ? tr('Ретранслятор') : behind ?
+			const nativeBridge = overview && wdsPeers.has(nameKey(d.mac));
+			const link = !d.online ? '' : nativeBridge ? 'WDS' : shared ? tr('Ретранслятор') : behind ?
 				(relay ? tr('Через ') + relay : tr('Через ретранслятор')) : d.wifi ? 'Wi-Fi' : d.connection || '';
 			const presence = E('span', { class: 'nf-access-state' + (d.online ? ' ok' : '') }, [
 				E('span', { class: 'nf-access-level' }, [ online ]),
@@ -266,7 +270,7 @@ function blockCard(overview = false) {
 			}
 			if (behind) fact(tr('Проверка ограничения'), relayWarning);
 			if (d.enforcement === 'pending') fact(tr('Применение'), tr('Проверьте аренду DHCP, подключение и правила nftables.'));
-			if (shared) fact(tr('Ретранслятор'), tr('Выберите отдельное устройство. Блокировка общего адреса затронет других клиентов.'));
+			if (shared || nativeBridge) fact(tr('Ретранслятор'), tr('Выберите отдельное устройство. Блокировка общего адреса затронет других клиентов.'));
 			fact(tr('Доступ в интернет'), [ rule.label, rule.sub ].filter(Boolean).join(' · '));
 			fact(tr('Расписание'), winsLine(d));
 			fact(tr('Лимит трафика в сутки'), rule.usage);
@@ -281,13 +285,22 @@ function blockCard(overview = false) {
 			if (open === d.mac) group.append(sched(d), quotaRow(d));
 			return group;
 		});
+		// This partition is visual only: even separate interfaces on one
+		// physical router retain their own MAC, policy and actions.
+		const section = (title, count) => E('h4', { class: 'nf-access-section' }, [
+			E('span', {}, title), E('span', { class: 'nf-access-section-count' }, String(count))
+		]);
+		const grouped = equipment.length ? [
+			...(normal.length ? [section(tr('Другие устройства'), normal.length), ...list.slice(0, shownNormal.length)] : []),
+			section(tr('Сетевое оборудование'), equipment.length), ...list.slice(shownNormal.length)
+		] : list;
 		const columns = list.length ? E('div', { class: 'nf-access-columns', 'aria-hidden': 'true' },
 			[ tr('Устройство'), tr('Доступ'), tr('Подключение'), tr('Действия') ].map(title => E('span', {}, [ title ]))) : '';
 		const helpText = tr('«В сети» означает подключение к роутеру. «Разрешён» означает, что Nightfall не блокирует интернет. Доступность интернета не проверяется.') + ' ' + relayWarning;
 		body.replaceChildren(
 			note ? E('div', { class: 'nf-blk-note' }, note) : '',
 			...(columns ? [ columns ] : []),
-			...(list.length ? list : [ E('div', { class: 'nf-empty' }, devs.length ? tr('В этой вкладке никого нет.') : tr('Устройств не видно.')) ]),
+			...(list.length ? grouped : [ E('div', { class: 'nf-empty' }, devs.length ? tr('В этой вкладке никого нет.') : tr('Устройств не видно.')) ]),
 			found.length > rows.length ? E('button', { type: 'button', class: 'nf-link nf-blk-more', click: () => { more = true; render(); } }, tr('Показать ещё ') + (found.length - rows.length)) : '',
 			logOn ? E('div', { class: 'nf-blk-log' }, (logRows && logRows.length ? logRows.map(r => E('div', {}, [ E('span', {}, new Date(r[0] * 1000).toLocaleString(NFLOC, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), E('b', {}, r[2] || r[1]), E('span', { class: r[3] === 'on' ? 'bad' : 'ok' }, r[3] === 'on' ? tr('отключён') : tr('возвращён')), E('i', {}, r[4]) ])) : [ E('div', { class: 'nf-empty' }, tr('Записей пока нет.')) ])) : '',
 			E('div', { class: 'nf-apps-f' }, [ E('details', { class: 'nf-access-help', open: helpOpen ? '' : null,
@@ -308,6 +321,17 @@ function blockCard(overview = false) {
 	function load(force, afterWrite = false) {
 		if (!force && (idle(el) || (overview && el.classList.contains('nf-fold') && !el.classList.contains('nf-open')) || busy || EDITING || open)) return;
 		const id = ++request;
+		let listingReady = false;
+		if (overview) overviewNativeWds().then(wds => {
+			if (id !== request) return;
+			// Only the confirmed radio peer, not the FDB members, is equipment.
+			// No identity is inferred from hostnames, OUIs or similar addresses.
+			wdsPeers = new Set((wds?.ports || []).filter(p => Array.isArray(p) && p.length === 4 &&
+				/^(?:[\da-f]{2}:){5}[\da-f]{2}$/i.test(p[2] || '')).map(p => nameKey(p[2])));
+			// Slow or unavailable optional topology must not delay the access list,
+			// its controls or confirmation of a successful policy change.
+			if (listingReady && !open) render(true);
+		});
 		run([ 'list', 'access' ]).catch(() => null).then(r => {
 			if (id !== request) return;
 			if (afterWrite) busy = false;
@@ -315,6 +339,7 @@ function blockCard(overview = false) {
 			if (!force && open) return;
 			const order = new Map((devs || []).map((d, i) => [ d.mac, i ]));
 			devs = r && r.ok && Array.isArray(r.devices) ? r.devices : null;
+			listingReady = true;
 			if (devs) {
 				checkedAt = Date.now(); aliases = loadNames();
 				hm = r.hm || ''; dow = Number(r.dow);

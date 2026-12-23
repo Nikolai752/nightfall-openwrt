@@ -24,6 +24,9 @@
 				"/usr/libexec/nightfall-history temps coarse": [
 					"exec"
 				],
+				"/usr/libexec/nightfall-history wifi-wds": [
+					"exec"
+				],
 				"/usr/libexec/nightfall-history devices": [
 					"exec"
 				],

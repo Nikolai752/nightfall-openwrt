@@ -1,13 +1,30 @@
 /* A short shared snapshot keeps the counter, card and list on the same device identities. */
 let wifiContext, wifiReadAt = 0;
+// Wi-Fi and access cards share only a brief local topology observation.
+// The access list must stay independent of host hints and device history.
+let nativeWdsPending, nativeWdsValue, nativeWdsReadAt = 0;
+function overviewNativeWds() {
+	if (nativeWdsPending) return nativeWdsPending;
+	if (nativeWdsReadAt && Date.now() - nativeWdsReadAt < 5000) return Promise.resolve(nativeWdsValue);
+	nativeWdsPending = fs.exec(HIST, [ 'wifi-wds' ]).then(r => {
+		const data = JSON.parse(r.stdout);
+		return data?.ok === true && Array.isArray(data.ports) && data.ports.length <= 32 ? data : null;
+	}).catch(() => null).then(data => {
+		nativeWdsValue = data;
+		nativeWdsReadAt = Date.now();
+		return data;
+	}).finally(() => { nativeWdsPending = null; });
+	return nativeWdsPending;
+}
 function overviewWifiContext() {
 	if (wifiContext && Date.now() - wifiReadAt < 5000) return wifiContext;
 	wifiReadAt = Date.now();
 	wifiContext = Promise.all([
 		L.require('nightfall-monitor-traffic').catch(() => null),
 		L.resolveDefault(callHints(), {}),
-		fs.exec(HIST, [ 'devices' ]).then(r => JSON.parse(r.stdout)).catch(() => null)
-	]).then(([ api, hints, data ]) => {
+		fs.exec(HIST, [ 'devices' ]).then(r => JSON.parse(r.stdout)).catch(() => null),
+		overviewNativeWds()
+	]).then(([ api, hints, data, wds ]) => {
 		// Device history, names and the optional monitor package enrich associations; none is a prerequisite.
 		const dv = Object.assign({}, data, {
 			leases: Array.isArray(data?.leases) ? data.leases.filter(Array.isArray) : [],
@@ -19,7 +36,7 @@ function overviewWifiContext() {
 		return { dv, names, identity, rows(stations) {
 			if (!api || !api.monitorBuildWifiDisplayRows) return stations;
 			try {
-				const rows = api.monitorBuildWifiDisplayRows(stations, names, dv.neigh, dv.leases);
+				const rows = api.monitorBuildWifiDisplayRows(stations, names, dv.neigh, dv.leases, wds);
 				return Array.isArray(rows) ? rows : stations;
 			}
 			catch (e) { return stations; }
@@ -105,7 +122,7 @@ function wifiCard() {
 	const rate = x => x && x.rate ? nf0.format(x.rate / 1000) + tr(' Мбит/с') : '—';
 	const host = s => s.displayName || (!s.proxyStation && (context.names[nameKey(s.mac)] || {}).name) || s.ip || s.mac;
 	const label = s => String(loadNames()[nameKey(s.mac)] || host(s) || s.mac || '');
-	const upstream = (s, list) => list.find(x => nameKey(x.mac) === s.upstream);
+	const upstream = (s, list) => list.find(x => nameKey(x.wdsKey || x.mac) === s.upstream);
 	const state = s => [ 'REACHABLE', 'DELAY', 'PROBE' ].includes(s.proxyState) ? tr('Доступен') : tr('Видели недавно');
 
 	function replaceRows(...nodes) {
@@ -139,7 +156,7 @@ function wifiCard() {
 		function kv(k, v) {
 			if (v != null && v !== '') stats.appendChild(E('div', {}, [ E('span', {}, k), E('b', {}, String(v)) ]));
 		}
-		kv('IP', ip || '—'); kv('MAC', mac);
+		kv('IP', (s.wdsIps || []).join(' · ') || ip || '—'); kv('MAC', mac || null);
 		if (s.proxy) {
 			kv(tr('Через'), relay ? label(relay) : s.upstream);
 			kv(tr('Состояние'), state(s));
@@ -156,7 +173,7 @@ function wifiCard() {
 		}
 		if (ips.length && dv.day) { kv(tr('С полуночи ↓'), dayBytes(1)); kv(tr('С полуночи ↑'), dayBytes(2)); }
 		const charts = E('div', { class: 'nf-wcharts' }, tr('Загружаю историю…'));
-		const rename = E('button', { class: 'nf-qa nf-rn', type: 'button', click: () => editName(title, mac, host(s), () => {
+		const rename = !mac ? closeBtn : E('button', { class: 'nf-qa nf-rn', type: 'button', click: () => editName(title, mac, host(s), () => {
 			const name = label(s);
 			title.textContent = name; row.querySelector('b').textContent = name;
 			trigger.textContent = name.charAt(0);
@@ -165,7 +182,7 @@ function wifiCard() {
 		}) }, loadNames()[mac] ? tr('Изменить имя') : tr('Дать имя'));
 		const dialog = E('div', { class: 'nf-dlg nf-w-detail', role: 'dialog', 'aria-modal': 'true', 'aria-label': label(s) }, [
 			E('div', { class: 'nf-dlg-h' }, [ title, closeBtn ]),
-			E('div', { class: 'nf-w-detail-scroll' }, [ stats, charts, rename ])
+			E('div', { class: 'nf-w-detail-scroll' }, [ stats, charts, mac ? rename : '' ])
 		]);
 		let stopHistory;
 		function close() {
@@ -187,7 +204,7 @@ function wifiCard() {
 		// Keep the same page width when the document scroll lock hides a classic scrollbar.
 		if (window.innerWidth > document.documentElement.clientWidth) bg.classList.add('nf-w-gutter');
 		bg.appendChild(dialog); document.body.appendChild(bg); bg.classList.add('on'); closeBtn.focus({ preventScroll: true });
-		stopHistory = watchWifiHistory(charts, (s.upstream || mac).toLowerCase(), belongs,
+		stopHistory = watchWifiHistory(charts, (s.upstream || mac).startsWith('WDS:') ? '' : (s.upstream || mac).toLowerCase(), belongs,
 			s.proxy ? (relay ? label(relay) : s.upstream) : null);
 	}
 
@@ -198,12 +215,12 @@ function wifiCard() {
 		if (!list.length) { replaceRows(E('div', { class: 'nf-empty' }, wifi.partial ? wifiPartialLabel() : tr('К Wi‑Fi сейчас не подключено ни одно устройство.'))); return; }
 		const groups = new Map(), ordered = [];
 		for (const s of list.filter(x => !x.proxy).sort((a,b) => b.signal - a.signal)) {
-			const mac = nameKey(s.mac), children = list.filter(x => x.proxy && x.upstream === mac);
+			const mac = nameKey(s.wdsKey || s.mac), children = list.filter(x => x.proxy && x.upstream === mac);
 			ordered.push(s, ...children);
 			if (children.length) groups.set(mac, { count: children.length, rows: [] });
 		}
 		replaceRows(...ordered.map(s => {
-			const mac = nameKey(s.mac), shown = label(s), relay = upstream(s, list);
+			const mac = nameKey(s.wdsKey || s.mac), shown = label(s), relay = upstream(s, list);
 			const lv = signalLevel(s.signal), n = !s.signal ? 0 : s.signal >= -60 ? 4 : s.signal >= -67 ? 3 : s.signal >= -75 ? 2 : 1;
 			const sub = s.proxy ? (shown === s.ip ? '' : s.ip + ' · ') + tr('через ') + (relay ? label(relay) : s.upstream) :
 				[ s.band || s.ssid, '↓ ' + rate(s.tx), '↑ ' + rate(s.rx) ].filter(Boolean).join(' · ');
