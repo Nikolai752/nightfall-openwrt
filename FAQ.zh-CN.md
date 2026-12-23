@@ -93,6 +93,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 
 ## Telegram
 
+### 连接恢复后，机器人会执行断线期间的命令吗？
+
+如果机器人一直在运行且在 60 秒内恢复连接，它会处理队列。断线超过 60 秒后，机器人会跳过队列并发送连接恢复通知。请重新发送仍需要的命令。机器人每次启动时都会跳过积压的命令。
+
 ### 机器人报告已回滚，或没有发来更新结果，是否要重新安装？
 
 先不要重新安装。在路由器上运行 `/usr/libexec/nightfall-update status`。`done` 表示安装完成，`rolledback` 表示已恢复旧版，`rollback_failed` 表示自动恢复未完成。若回滚失败，请保留错误信息，不要盲目重复安装。进行中的更新还没有最终结果；Telegram 暂时不可用时，机器人会重试发送结果。
