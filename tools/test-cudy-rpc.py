@@ -79,6 +79,71 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(self.actions,[])
         self.assertFalse(self.api.credentials.exists())
 
+    def test_luci_transport_context(self):
+        # The HTTP/JSON gateway checks the logged-in session's ACL, then injects
+        # this RPC transport field. Direct local ubus/SSH does not inject it.
+        # An inert synthetic marker is not a credential and grants no permissions.
+        ctx = {'ubus_rpc_session': 'da' * 16}
+        def call(method,data): return settings.rpc(self.api,method,json.dumps(data).encode())
+        def private(result):
+            self.assertNotIn(ctx['ubus_rpc_session'],json.dumps(result))
+            self.assertNotIn(CONFIG['password'],json.dumps(result))
+        private(call('status',ctx))
+        self.assertEqual(call('status',ctx),call('status',{}))
+        cfg=dict(CONFIG,mode='http-lan',cert_sha256='',auth_key_sha256='e3'*32,accept_http=True)
+        result=call('configure',dict(cfg,**ctx));private(result)
+        self.assertTrue(result['ok'])
+        self.assertNotIn(ctx['ubus_rpc_session'],self.api.credentials.read_text())
+        self.put({'state':'ok','observed':self.now,'rows':[ROW]})
+        visible=call('status',ctx);private(visible)
+        self.assertEqual(visible,call('status',{}))
+        self.assertEqual((visible['state'],visible['mode'],visible['rows']),('ok','http-lan',[ROW]))
+        self.assertNotIn(ctx['ubus_rpc_session'],self.api.cache.read_text())
+        actions=list(self.actions)
+        for method,params in [('status',{}),('disable',{}),('configure',cfg)]:
+            for value in (None,1,{},[],False,'','x'*32,'a'*31,'a'*33,'a'*32+'\n'):
+                self.assertEqual(call(method,dict(params,ubus_rpc_session=value))['error'],'invalid_input')
+            self.assertEqual(call(method,dict(params,unexpected=True,**ctx))['error'],'invalid_input')
+        duplicate = ('{"ubus_rpc_session":"%s","ubus_rpc_session":"%s"}' % ((ctx['ubus_rpc_session'],)*2)).encode()
+        self.assertEqual(settings.rpc(self.api,'status',duplicate)['error'],'invalid_input')
+        self.assertEqual(actions,self.actions)
+        self.assertEqual(call('disable',ctx),{'ok':True,'state':'disabled','enabled':False})
+        self.assertFalse(self.api.credentials.exists())
+        self.assertFalse(self.api.cache.exists())
+
+    def test_rpcd_executable_status_with_luci_context(self):
+        # Exercise the shipped rpcd shell entry, argv/stdin, Python main and
+        # actual private cache. Only absolute router paths, uid & clock are
+        # substituted in this temporary root; no services/network or real SIDs.
+        self.configure()
+        self.put({'state':'ok','observed':self.now,'rows':[ROW]})
+        rpc_script=(BASE/'rpcd/nightfall.cudy').read_text()
+        shim=self.root/'entry.py'
+        shim.write_text('import sys,os\n'
+            'sys.path.insert(0,'+repr(str(BASE/'nightfall-cudy'))+')\n'
+            'import settings as m\n'
+            'S=m.Settings\n'
+            'm.Settings=lambda: S(m.Path('+repr(str(self.api.config_dir))+'),m.Path('+
+                repr(str(self.api.cache_dir))+'),owner=os.getuid(),clock=lambda:'+str(self.now)+')\n'
+            'm.os.geteuid=lambda:0\n'
+            'raise SystemExit(m.main())\n')
+        harness=self.root/'nightfall.cudy'
+        harness.write_text(rpc_script.replace('/etc/nightfall-cudy-private/credentials.json',str(self.api.credentials))
+                                     .replace('/usr/libexec/nightfall-cudy/settings.py',str(shim)))
+        def invoke(raw):
+            p=subprocess.run(['/bin/sh',str(harness),'call','status'],input=raw,
+                             capture_output=True,timeout=10,check=True)
+            self.assertEqual(p.stderr,b'')
+            self.assertNotIn(CONFIG['password'].encode(),p.stdout)
+            self.assertNotIn(('ab'*16).encode(),p.stdout)
+            return json.loads(p.stdout)
+        # Represents post-ACL traffic from the official LuCI/uhttpd gateway.
+        browser=invoke(json.dumps({'ubus_rpc_session':'ab'*16}).encode())
+        self.assertEqual(browser,invoke(b'{}'))
+        self.assertEqual((browser['state'],browser['rows']),('ok',[ROW]))
+        self.assertEqual(invoke(b'{"ubus_rpc_session":[],"other":true}')['error'],'invalid_input')
+        self.assertEqual(invoke(json.dumps({'ubus_rpc_session':'ab'*16,'other':True}).encode())['error'],'invalid_input')
+
     def test_explicit_http_mode(self):
         key='b'*64
         valid=dict(CONFIG,mode='http-lan',cert_sha256='',auth_key_sha256=key,accept_http=True)

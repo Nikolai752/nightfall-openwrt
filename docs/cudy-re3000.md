@@ -4,7 +4,7 @@
 
 ## Русский
 
-**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0, штатная прошивка 2.5.33. На ней подтверждено получение авторизованной английской таблицы клиентов. Исправление прошло синтетические и браузерные тесты и разовый A/B на одном реальном ответе: прежний парсер отклонял его, новый передал в проверку worker все 6 из 6 клиентов с индивидуальными MAC/IP, именами, диапазоном, сигналом и длительностью. Кэш и установленный пакет не менялись; повторяющийся автоматический опрос и отображение после установки обновления предстоит проверить. Протокол входа основан на [опубликованной реализации Cudy Router](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
+**Экспериментальная функция, ещё не выпущена.** Целевая модель — Cudy RE3000 v1.0, штатная прошивка 2.5.33. На ней подтверждено получение авторизованной английской таблицы клиентов. Исправление прошло синтетические и браузерные тесты и разовый A/B на одном реальном ответе: прежний парсер отклонял его, новый передал в проверку worker все 6 из 6 клиентов с индивидуальными MAC/IP, именами, диапазоном, сигналом и длительностью. Во время A/B кэш и установленный пакет не менялись. После локальных исправлений на одном физическом RE3000 v1.0/2.5.33 подтверждены статус `ok`, повторное обновление и видимость автоматического снимка в «Статус → Обзор» через HTTP LAN. «Монитор ресурсов → Wi-Fi» проверен пока только в браузерном стенде; длительная работа и другие прошивки не проверены. Протокол входа основан на [опубликованной реализации Cudy Router](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
 
 ### Автоматическое получение данных
 
@@ -26,6 +26,8 @@
 - `empty_response`: пустой ответ.
 
 Реальная английская таблица содержит девять столбцов, включая скорость/длительность и служебные действия. В разметке есть отдельные мобильные и настольные представления, повтор одной пары «имя, IPv4», пустая служебная строка и поле пароля в том же ответе. Эти особенности прежний выбор схемы не учитывал. Исправление разбирает обе формы отображения, строго сверяет MAC и IP, не использует одинаковые имена как ключ идентификации и не угадывает неизвестные частоты или соответствующий RSSI. Значения полей ввода не считываются; HTTP 200 сам по себе не подтверждает успешный разбор.
+
+Если SSH показывает `ok`, а LuCI — `invalid_input`, причиной могло быть служебное RPC-поле, добавляемое LuCI/uhttpd после проверки прав. Обработчик исправлен, ACL, учёт, файрвол и сохранённые данные входа неизменны. При обновлении только `settings.py` достаточно обновить вкладку: перезапуск служб и повторный ввод пароля не требуются. Значение служебного поля не нужно запрашивать или передавать.
 
 Передавайте разработчику только код ошибки и уточняющий код, если он выдан. Уточнение не содержит содержимого страницы, секретов, учётных данных, MAC/IP клиентов или имён. Для безопасного получения только этих полей через SSH на основном роутере:
 
@@ -51,7 +53,7 @@ IPv6 показывается только при однозначном под�
 
 ## English
 
-**Experimental, unreleased.** Intended for Cudy RE3000 v1.0, stock firmware 2.5.33. Retrieval of an authenticated English client table has been confirmed on this model. The fix passed synthetic and browser tests and a one-off A/B on the same real response: the earlier parser rejected it, while the revised parser passed all 6 of 6 clients with individual MAC/IP, names, band, RSSI and duration to worker validation. The cache and installed package were unchanged; recurring automatic polling and display after installation still require testing. The sign-in flow follows the [published Cudy Router implementation](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
+**Experimental, unreleased.** Intended for Cudy RE3000 v1.0, stock firmware 2.5.33. Retrieval of an authenticated English client table has been confirmed on this model. The fix passed synthetic and browser tests and a one-off A/B on the same real response: the earlier parser rejected it, while the revised parser passed all 6 of 6 clients with individual MAC/IP, names, band, RSSI and duration to worker validation. The cache and installed package were unchanged during A/B. After local fixes, status `ok`, snapshot refresh and display in Status → Overview over HTTP LAN were confirmed on one physical RE3000 v1.0/2.5.33. Resource Monitor → Wi-Fi has so far been tested only in the browser fixture; long-term operation and other firmware versions remain untested. The sign-in flow follows the [published Cudy Router implementation](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py).
 
 ### Automatic collection
 
@@ -73,6 +75,8 @@ IPv6 показывается только при однозначном под�
 - `empty_response`: empty response.
 
 The real English table has nine columns, including rate/duration and row operations. The markup contains separate mobile and desktop representations, repeated identical name/IPv4 pairs, an empty housekeeping row and a password control in the same response. The earlier schema selection missed these variations. The revised parser handles both representations, strictly checks MAC/IP identity, permits identical hostnames, and does not guess unknown bands or corresponding RSSI. Input values are not collected; HTTP 200 alone does not establish a successful parse.
+
+If SSH shows `ok` but LuCI shows `invalid_input`, this could be caused by an RPC metadata field added by LuCI/uhttpd after its access check. The handler is fixed; ACLs, accounting, firewall and saved sign-in data are unchanged. When updating only `settings.py`, refresh the tab: no service restart or password re-entry is needed. Never request or share the metadata value.
 
 Share just the error code and detail code, if present. The detail contains no page content, secrets, credentials, client MAC/IP addresses or names. To extract only these fields over SSH on the main router:
 
@@ -98,7 +102,7 @@ Automatic sign-in settings remain in a private root-only directory on the main r
 
 ## 简体中文
 
-**实验性功能，尚未发布。** 目标设备为原厂固件 2.5.33 的 Cudy RE3000 v1.0。实机已确认可读取经身份验证的英文客户端表格。修正通过模拟、浏览器测试及同一实机响应上的一次 A/B 测试：旧版拒绝响应，修正版将全部 6 个客户端（6/6）的独立 MAC/IP、名称、频段、信号和时长传入 worker 验证。未更改缓存或已安装软件包；安装更新后的持续自动轮询及显示仍待验证。登录流程参考[公开 Cudy Router 实现](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py)。
+**实验性功能，尚未发布。** 目标设备为原厂固件 2.5.33 的 Cudy RE3000 v1.0。实机已确认可读取经身份验证的英文客户端表格。修正通过模拟、浏览器测试及同一实机响应上的一次 A/B 测试：旧版拒绝响应，修正版将全部 6 个客户端（6/6）的独立 MAC/IP、名称、频段、信号和时长传入 worker 验证。A/B 期间未更改缓存或已安装软件包。本地修复后，已在一台 RE3000 v1.0/2.5.33 实机上确认状态 `ok`、快照再次更新及通过 HTTP LAN 在“状态 → 概览”显示快照。“资源监控 → Wi-Fi”目前仅通过浏览器测试；长期运行及其他固件尚未验证。登录流程参考[公开 Cudy Router 实现](https://github.com/usersaynoso/ha-cudy-router/blob/main/custom_components/cudy_router/router.py)。
 
 ### 自动采集
 
@@ -120,6 +124,8 @@ Automatic sign-in settings remain in a private root-only directory on the main r
 - `empty_response`：空响应。
 
 实机英文表格有九列，包括速率／时长及操作项。标记中包含独立移动端和桌面端表示、重复的相同“名称、IPv4”组合、空白辅助行及同一响应中的密码控件。旧版结构识别未考虑这些差异。修正版分别解析两种表示，严格核对 MAC/IP 身份，允许相同主机名，不猜测未知频段或相应 RSSI。不采集输入框的值；HTTP 200 本身不代表解析成功。
+
+若 SSH 显示 `ok` 而 LuCI 显示 `invalid_input`，可能由 LuCI/uhttpd 权限检查后添加的 RPC 元数据字段引起。处理程序已修复，ACL、流量统计、防火墙及已保存登录凭据未改变。仅更新 `settings.py` 时刷新页面即可，无需重启服务或再次输入密码。无需索取或分享该字段值。
 
 请仅向开发者提供错误码及详细代码（若存在）。详细代码不包含网页内容、秘密、凭据、客户端 MAC/IP 或名称。在主路由器上通过 SSH 仅提取这些字段：
 

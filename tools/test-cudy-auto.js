@@ -6,18 +6,20 @@ const { loader } = require('./test-cudy-views');
 (async () => {
     const browser = await chromium.launch({headless:true,args:['--no-sandbox'],executablePath:process.env.NF_TEST_BROWSER_EXEC || undefined});
     try {
-        for (const allow of [false,true]) {
+        for (const variant of ['readonly','pristine','dirty']) {
+            const allow=variant!=='readonly';
             const page = await browser.newPage();
             const requests = [];
             page.on('request', r => requests.push(r.url()));
             await page.route('**/*', r=>r.fulfill({ contentType:'text/html',body:'<!doctype html><html lang="ru"><body><main></main></body></html>' }));
             await page.goto('https://cudy-fixture.invalid/');
             assert(await page.evaluate(()=>window.isSecureContext));
+            await page.clock.install();
             await page.addScriptTag({content:loader + `
                 window.events = [];
                 window.__cudyRPC = (spec,args)=>{
                     if(spec.object==='session') return ${allow};
-                    if(spec.method==='status') return {state:'ok',enabled:true,address:'192.168.9.9',observed:Math.floor(Date.now()/1000),rows:[]};
+                    if(spec.method==='status') return {state:'ok',enabled:true,mode:window.__remoteMode,address:'192.168.9.9',observed:Math.floor(Date.now()/1000),rows:[]};
                     // Record method + comparison only, not the secret.
                     events.push([spec.method,args[0]==='192.168.9.9',args[1]==='synthetic-password',args[2]==='a'.repeat(64),args[3],args[4],args[5]==='b'.repeat(64)]);
                     return {ok:true};
@@ -34,6 +36,17 @@ const { loader } = require('./test-cudy-views');
                 assert.deepEqual(await page.evaluate(()=>window.events),[]);
             } else {
                 await enable.waitFor();
+                const mode = page.getByLabel('Способ подключения к RE3000');
+                if (variant==='dirty') { await mode.selectOption('https'); await password.fill('pending-draft'); }
+                await page.evaluate(()=>window.__remoteMode='http-lan');
+                await page.clock.fastForward(61000);
+                await page.waitForFunction(()=>document.querySelector('.nf-cudy-auto > p[role=status]')?.textContent.includes('HTTP в LAN'));
+                assert.equal(await mode.inputValue(),variant==='dirty'?'https':'http-lan');
+                assert.equal(await password.inputValue(),variant==='dirty'?'pending-draft':'');
+                assert.equal(await page.getByLabel('Доверенный SHA-256 ключа входа (SPKI)').inputValue(),'');
+                assert(!(await page.getByLabel('Понимаю риск HTTP и явно разрешаю этот режим').isChecked()));
+                await mode.selectOption('https');
+
                 await page.getByLabel('Локальный IPv4 репитера').fill('192.168.9.9');
                 await page.getByLabel('Доверенный SHA-256 сертификата (необязательно)').fill('a'.repeat(64));
                 await password.fill('synthetic-password');

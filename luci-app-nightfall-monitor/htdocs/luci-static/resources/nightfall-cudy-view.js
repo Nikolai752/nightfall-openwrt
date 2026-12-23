@@ -283,7 +283,10 @@ function mount(host, readEvidence, changed) {
 		const http = mode.value === 'http-lan';
 		risk.hidden = !http; pinLabel.hidden = http; acceptHttp.checked = false; key.value = ''; pin.value = ''; password.value = '';
 	}
-	mode.addEventListener('change',modeChanged); modeChanged();
+	let modeInitialized=false, editorDirty=false;
+	mode.addEventListener('change',()=> {editorDirty=true;modeChanged();}); modeChanged();
+	for(const input of [address,password,pin,key,acceptHttp])
+		input.addEventListener('input',()=>{editorDirty=true;});
 	address.maxLength = 15; password.maxLength = 256; pin.maxLength = key.maxLength = 64;
 	const privateHost = value => {
 		const p = value.split('.'); if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || +x > 255 || String(+x) !== x)) return false;
@@ -292,7 +295,7 @@ function mount(host, readEvidence, changed) {
 	function paintAutomatic() {
 		const fresh = automatic && Date.now() >= automatic.at && Date.now() - automatic.at < 300000;
 		autoStatus.textContent = text(fresh ? 'autoFresh' : statusKey === 'autoFresh' ? 'autoStale' : statusKey) +
-			(service?.enabled ? ' · ' + (service.mode === 'http-lan' ? text('autoHttp') : 'HTTPS') : '') +
+			(service?.enabled && service.mode ? ' · ' + (service.mode === 'http-lan' ? text('autoHttp') : 'HTTPS') : '') +
 			(fresh ? ' · ' + time(automatic.at) : '') +
 			(reason && !fresh ? ' · ' + text(reason) : '') +
 			(parseDetail && !fresh ? ' · ' + text(parseDetail) : '') +
@@ -309,7 +312,14 @@ function mount(host, readEvidence, changed) {
 		automatic = null; service = null; statusKey = 'autoMissing'; reason = ''; parseDetail = '';
 		if (value && typeof value === 'object' && typeof value.enabled === 'boolean' &&
 		    ['disabled','waiting','ok','stale','error'].includes(value.state)) {
-			service = { enabled: value.enabled, mode: value.mode === 'http-lan' ? 'http-lan' : 'https' };
+			const remoteMode = ['https','http-lan'].includes(value.mode) ? value.mode : null;
+			service = { enabled: value.enabled, mode: remoteMode };
+			if (secure() && value.enabled && remoteMode && value.state !== 'error' && !modeInitialized) {
+				modeInitialized=true;
+				if (!editorDirty && !password.value && !pin.value && !key.value && !acceptHttp.checked) {
+					mode.value=remoteMode; modeChanged();
+				}
+			}
 			statusKey = value.state !== 'error' && !value.enabled ? 'autoDisabled' : ({waiting:'autoWaiting',ok:'autoStale',stale:'autoStale',error:'autoError',disabled:'autoDisabled'})[value.state];
 			if (value.state === 'error') {
 				reason = new Map([
@@ -332,7 +342,7 @@ function mount(host, readEvidence, changed) {
 					} catch (_) { statusKey = 'autoError'; }
 				}
 			}
-			if (secure() && service.enabled && !address.value && typeof value.address === 'string' && privateHost(value.address)) address.value = value.address;
+			if (secure() && service.enabled && !editorDirty && !address.value && typeof value.address === 'string' && privateHost(value.address)) address.value = value.address;
 		}
 		if (old !== automatic) { resetEvidence(); sync(base, leases); changed(); if (automatic) refreshEvidence(); }
 		paintAutomatic();

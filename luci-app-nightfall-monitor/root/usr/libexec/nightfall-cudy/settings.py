@@ -322,6 +322,12 @@ def rpc(settings, method, raw):
         require(len(raw) <= MAX_REQUEST)
         data = parse_json(raw) if raw.strip() else {}
         require(type(data) is dict)
+        # LuCI/uhttpd adds this transport field after applying the existing
+        # ubus ACL. Never use it to authenticate/authorize, log or persist it.
+        # All actual method arguments still use the strict allowlists below.
+        if 'ubus_rpc_session' in data:
+            sid = data.pop('ubus_rpc_session')
+            require(type(sid) is str and re.fullmatch(r'[0-9a-f]{32}', sid))
         if method == 'status':
             require(not data)
             return settings.status()

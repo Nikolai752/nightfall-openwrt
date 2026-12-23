@@ -143,20 +143,27 @@ async function checkCudy(page, card, direct, proxy, redraw) {
         await clear.click(); await redraw();
         assert.equal(await storage(),null); assert.equal(await extras.count(),0);
         // Simulate sanitized backend status only: no real authentication/credentials.
-        const fixtures = [{mac:'02:00:00:00:00:95',name:'AutoFixture',ip:'192.0.2.95',band:'5g',rssi:-44,seconds:20}];
+        const fixtures = Array.from({length:6},(_,i)=>({mac:'02:00:00:00:01:'+(95+i).toString(16).toUpperCase(),name:'AutoFixture'+i,ip:'192.0.2.'+(95+i),band:'5g',rssi:-44,seconds:20}));
         await page.evaluate(rows => {
-            window.__cudyAutoCalls=0;
+            window.__cudyAutoCalls=0;window.__cudyInvalid=true;
             window.__cudyRPC=(spec,args)=>{
-                if (spec.method === 'status') { window.__cudyAutoCalls++; return { enabled:true,state:window.__cudyAutoStale?'stale':'ok',observed:Math.floor(Date.now()/1000),rows }; }
+                if (spec.method === 'status') { window.__cudyAutoCalls++; return window.__cudyInvalid ? {enabled:true,state:'error',error:'invalid_input'} : { enabled:true,mode:'http-lan',state:window.__cudyAutoStale?'stale':'ok',observed:Math.floor(Date.now()/1000),rows }; }
                 throw Error('Read-only fixture: '+spec.method);
             };
         },fixtures);
         if (!overview) await page.clock.install();
         await page.clock.fastForward(61000);
         await redraw();
-        await panel.getByText('AutoFixture',{exact:false}).first().waitFor();
+        await panel.getByText('Не удалось получить подтверждённые данные RE3000.',{exact:false}).waitFor();
+        const modeStatus = panel.locator('.nf-cudy-auto > p[role=status]').first();
+        assert.doesNotMatch(await modeStatus.innerText(),/HTTPS|HTTP в LAN/);
+        await page.evaluate(()=>window.__cudyInvalid=false);
+        await page.clock.fastForward(61000); await redraw();
+        await panel.getByText('AutoFixture0',{exact:false}).first().waitFor();
+        assert.match(await modeStatus.innerText(),/HTTP в LAN/);
+        assert.doesNotMatch(await modeStatus.innerText(),/HTTPS/);
         assert.equal(await storage(),null,'automatic observations must not persist to storage');
-        assert.equal(await extras.count(),1);
+        assert.equal(await extras.count(),6);
         const reads=await page.evaluate(()=>window.__cudyAutoCalls);
         await redraw(); await redraw();
         assert.equal(await page.evaluate(()=>window.__cudyAutoCalls),reads,'status RPC rate limit');

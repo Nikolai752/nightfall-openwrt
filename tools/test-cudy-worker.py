@@ -278,7 +278,13 @@ class WorkerTests(unittest.TestCase):
                     'cudy-re3000-stock-2533-english-worker.html').read_text(encoding='utf-8')
                 fixture.PAGE = english_page
                 self.assertEqual(service.once(), 120 if native_http else 60)
-                english = rpc(self.settings, 'status', b'{}')
+                # Browser data arrives with transport metadata after the gateway's
+                # normal ACL check. It must see exactly the same inventory as SSH.
+                http_envelope = json.dumps({'ubus_rpc_session':'c9'*16}).encode()
+                english = rpc(self.settings, 'status', http_envelope)
+                self.assertEqual(english,rpc(self.settings, 'status', b'{}'))
+                self.assertNotIn('c9'*16, json.dumps(english))
+                self.assertNotIn('c9'*16, self.settings.cache.read_text())
                 expected_names = ('Example A','Example B','Guest','Guest','Example E','Guest','Guest')
                 self.assertEqual(english['state'], 'ok')
                 self.assertEqual([(r['name'],r['ip'],r['mac'],r['band'],r['rssi'],r['seconds'])
