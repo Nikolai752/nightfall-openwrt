@@ -40,7 +40,9 @@ UI=0
 LOCKED=0
 state() {
 	[ "$UI" = 1 ] && [ "${CHECK:-0}" = 0 ] || return 0
-	msg=$(printf '%s' "$3" | sed 's/["\\]/ /g' | tr -d '[:cntrl:]')
+	# busybox tr in OpenWrt is built without FEATURE_TR_CLASSES, so [:cntrl:] would
+	# match literal letters c/n/t/r/l instead of control chars. Octal ranges work everywhere.
+	msg=$(printf '%s' "$3" | sed 's/["\\]/ /g' | tr -d '\000-\037\177')
 	st_tmp=$(mktemp "$ST.XXXXXX") || return 1
 	printf '{"state":"%s","pct":%s,"msg":"%s"}\n' "$1" "$2" "$msg" > "$st_tmp" && mv "$st_tmp" "$ST"
 }
