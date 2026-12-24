@@ -39,6 +39,8 @@ The script detects the latest version and finishes with a message such as **Inst
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
 
+Starting with v1.31.2, known blocking replies are localized when actions are taken in Devices, Overview and Resource Monitor. This change does not translate SSH or Telegram output.
+
 ### The installer installed an old version (for example, 1.0.9)
 This was the behavior of **install-update.sh** before v1.16.3: if an old **nightfall-root.tar.gz** from a previous manual installation was left in **/tmp**, the script could use it instead of downloading a fresh archive. The current script ignores old files in **/tmp** when run through **... | sh** and checks the version before and after installation. If you are using an old installer, remove the old archive first and run the command again:
 
@@ -283,7 +285,7 @@ When the panel is opened over self-signed HTTPS, iOS may lose the icon. The icon
 
 ### Why is a client behind WDS unnamed?
 
-Name lookup for Nightfall Relay is off by default. Once paired, check that the client is currently behind the selected WDS peer and that the main router has a label for its MAC or an eligible active DHCP lease with a hostname. If its private MAC changes, reusing an IP does not transfer the previous name. [Pairing and lookup requirements](docs/relay-client-names.md).
+Name lookup for Nightfall Relay is off by default. Once paired, check that the client is currently behind the selected WDS peer and that the main router has a label for its MAC or an eligible active DHCP lease with a hostname. If its private MAC changes, reusing an IP does not transfer the previous name. [Pairing and lookup requirements](docs/relay-client-names.en.md).
 
 ### How do Unknown, LAN and Online differ?
 

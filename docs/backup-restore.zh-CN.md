@@ -52,3 +52,7 @@ Nightfall 会先准备新文件和回滚副本。恢复失败时会尝试还原�
 - 请单独备份 `/etc/nightfall-device-map.list`，迁移前核对地址归属。临时确认和 DAD/MLD 配对会过期或重新生成。
 - [流量历史](traffic-accounting.zh-CN.md) 单独保存到 `PERSIST_DIR`。设置备份不包含内存计数，也不能替代历史目录的副本。
 - OpenWrt 升级时“保留设置”与 Nightfall 设置备份是不同机制。保留列表包含已有的 `/etc/nightfall-apps.list`（自定义规则）和 `/etc/nightfall-apps.prev`（原有 dnsmasq 日志设置）。刷机前请用 `sysupgrade -l` 检查。
+
+## Nightfall Relay 配对
+
+Nightfall 应用备份不包含配对、rpcd/uhttpd 配置或 TLS 私钥。主题更新不需要恢复系统备份或重新配对。保留设置升级 **OpenWrt 固件**前，请在本地检查 `sysupgrade -l`。组件保留清单涵盖已有的 `/etc/config/nightfall_relay_names`、`/etc/config/rpcd`、`/etc/config/uhttpd` 和 `/etc/uhttpd-relay.{crt,key,pem}`；其他自定义证书路径需另行确认。系统备份可能含 TLS 私钥与密码哈希，请加密保存，不要上传到问题报告。[更新后检查和安全停用](relay-client-names.zh-CN.md)。

@@ -325,14 +325,19 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
   With flow offloading enabled some traffic is not visible, so numbers may be underestimated.
 - "Wake device" requires the `etherwake` package. If temperature is not shown, send the output of `ls /sys/class/thermal/*/type /sys/class/hwmon/*/name`.
 
+[Native OpenWrt WDS: downstream devices, association-list peer marker and separate network equipment](docs/native-wds.md). Supported since v1.31.1; no passwords, Python or repeater installation required.
+
+v1.31.2 adds [optional client name lookup for Nightfall Relay](docs/relay-client-names.en.md): a dedicated account, verified HTTPS and one paired WDS peer. Nothing changes until you configure it.
+
 ## Requirements and compatibility
 
 - **Target platform — OpenWrt 25.12 with LuCI.** Compatibility with 23.05 and 24.10 is unconfirmed because LuCI templates and menus may differ. Versions 21.02 and earlier are unsupported.
-- **CPU architecture does not matter:** there are no compiled programs, only CSS, JS, templates and shell scripts.
-- **Storage:** the installed theme takes about 1.4 MB. That can be a lot on routers with 4–8 MB of flash; 16 MB and more is fine. If space is tight, you can delete the iPhone splash images (`/www/luci-static/nightfall/splash`).
+- **Architecture:** the LuCI interface is architecture-independent. The universal TAR also ships an optional static AArch64 DNS Observer; do not assume that binary runs on other architectures.
+- **Storage:** before installation, check `df -h /overlay /tmp` for room for the unpacked release and temporary installation files. Flash capacity alone does not determine free space.
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
 - **Temperature** is read from `/sys/class/thermal` and `/sys/class/hwmon`. If a model has no such sensors, temperature will not be shown; everything else works.
 - **Per-device traffic accounting** requires `nf_conntrack` (see "Configuration").
+- **Name synchronization only:** a verified native WDS peer, certificate-validated HTTPS and patched rpcd are required; `openssl` is needed for source setup. Native checks cover OpenWrt 25.12.6 and 25.12.7. Basic WDS display has no such requirements.
 
 ## Status
 
@@ -363,7 +368,3 @@ The source tree already contains the expected symbolic links for theme variants 
 The theme, monitor and DNS Observer use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT) for the static runtime.
 
 [Contributing](CONTRIBUTING.md) · [Report a vulnerability](SECURITY.md)
-
-[Native OpenWrt WDS: downstream devices, association-list peer marker and separate network equipment](docs/native-wds.md). Supported since v1.31.1; no passwords, Python or repeater installation required.
-
-v1.31.2 adds [optional client name lookup for Nightfall Relay](docs/relay-client-names.md): a dedicated account, verified HTTPS and one paired WDS peer. Nothing changes until you configure it.

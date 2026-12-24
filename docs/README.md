@@ -6,6 +6,8 @@
 | Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |
 | Монитор · Monitor · 监控 | [Трафик, VPN и IPv6](traffic-accounting.md) | [Traffic, VPN and IPv6](traffic-accounting.en.md) | [流量、VPN 和 IPv6](traffic-accounting.zh-CN.md) |
 | Публикация · Publishing · 发布 | [Выпуск релиза](release-process.md) | [Release process](release-process.en.md) | [发布流程](release-process.zh-CN.md) |
+| WDS | [Устройства за мостом](native-wds.md) | [Native WDS](native-wds.md) | [原生 WDS](native-wds.md) |
+| Nightfall Relay | [Сопряжение и имена клиентов](relay-client-names.md) | [Pairing and client names](relay-client-names.en.md) | [配对与客户端名称](relay-client-names.zh-CN.md) |
 | Backup | [Резервные копии](backup-restore.md) | [Backups and restore](backup-restore.en.md) | [备份与恢复](backup-restore.zh-CN.md) |
 | Fan | [Мониторинг вентилятора](fan-monitoring.md) | [Fan monitoring](fan-monitoring.en.md) | [风扇监控](fan-monitoring.zh-CN.md) |
 | Telegram | [Telegram, VPN и Steer](TELEGRAM-VPN-COMPATIBILITY.md) | [Telegram, VPN and Steer](TELEGRAM-VPN-COMPATIBILITY.en.md) | [Telegram、VPN 与 Steer](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md) |
