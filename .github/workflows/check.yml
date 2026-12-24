@@ -17,6 +17,7 @@ jobs:
           for version in 25.12.6 25.12.7; do
             fixture="$RUNNER_TEMP/nf-relay-names-$version"
             sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
+            python3 tools/test-updater-state.py --rootfs "$fixture/rootfs"
             python3 tools/test-relay-name-lookup.py --rootfs "$fixture/rootfs"
             python3 tools/test-relay-names-setup.py --rootfs "$fixture/rootfs"
             sudo python3 tools/test-relay-name-keep.py --rootfs "$fixture/rootfs"
@@ -121,6 +122,9 @@ jobs:
 
       - name: Окно «Что нового»
         run: sh tools/test-whats-new.sh
+
+      - name: Статус обновления LuCI — GNU tr и BusyBox без классов
+        run: python3 tools/test-updater-state.py
 
       - name: Обновление LuCI и безопасный откат
         run: sh tools/test-updater.sh
