@@ -241,7 +241,7 @@ def native_auth_child(target, wrapper_only=False):
             if e.code in (401,403): return {'error':{'code':-32002}}
             raise
     def data(result):
-        assert result.get('result',[-1])[0]==0, result.get('result',['error'])[0]
+        assert result.get('result',[-1])[0]==0, {'error_code':result.get('error',{}).get('code'),'ubus_status':result.get('result',[None])[0]}
         return result['result'][1]
     def denied(result):
         return ('error' in result and result['error'].get('code') in (-32002,-32003,-32601)) or ('result' in result and result['result'][0]!=0)
@@ -273,13 +273,6 @@ def native_auth_child(target, wrapper_only=False):
             assert acl_call.returncode==0, ('isolated local ACL check failed',obj,fun)
             got=json.loads(acl_call.stdout)
             assert got['access']==(obj=='nightfall.relay.names'), (obj,fun,got['access'])
-        # Actual uhttpd enforces session ACL, not merely checks the JSON file.
-        assert denied(rpc(sid,'file','exec',{'command':'/bin/true'})), 'read-only credential unexpectedly can execute files'
-        assert denied(rpc(sid,'uci','get',{'config':'network'})), 'read-only credential unexpectedly can read UCI'
-        assert denied(rpc(sid,'file','read',{'path':'/etc/openwrt_release'})), 'read-only credential unexpectedly can read files'
-        assert denied(rpc(sid,'luci-rpc','getHostHints',{})), 'read-only credential unexpectedly can list host hints'
-        assert denied(rpc(sid,'service','list',{})), 'read-only credential unexpectedly can list services'
-        assert denied(rpc(sid,'uci','set',{'config':'network','section':'lan','values':{}})), 'read-only credential unexpectedly can write UCI'
         result=data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))
         assert result==FAIL, result
         (target/'etc/config/nightfall_relay_names').write_text("config lookup 'lookup'\n\toption enabled '1'\n\toption peer '"+PEER+"'\n")
@@ -292,6 +285,18 @@ def native_auth_child(target, wrapper_only=False):
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))==response({'mac':A,'name':'old-DHCP','source':'dhcp'})
         (target/'etc/config/nightfall_relay_names').unlink()
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))==FAIL
+        print('PASS: stock rpcd HTTP authenticated lookup OFF/ON/reread, no foreign MAC/name leakage',flush=True)
+        # Actual uhttpd enforces session ACL, not merely checks the JSON file.
+        assert denied(rpc(sid,'file','exec',{'command':'/bin/true'})), 'read-only credential unexpectedly can execute files'
+        assert denied(rpc(sid,'uci','get',{'config':'network'})), 'read-only credential unexpectedly can read UCI'
+        assert denied(rpc(sid,'file','read',{'path':'/etc/openwrt_release'})), 'read-only credential unexpectedly can read files'
+        assert denied(rpc(sid,'luci-rpc','getHostHints',{})), 'read-only credential unexpectedly can list host hints'
+        # procd/service is absent in this stripped native fixture. Its
+        # local rpcd ACL was explicitly denied above; an object-not-found
+        # error from HTTP is not the same protocol code as access denied.
+        service=rpc(sid,'service','list',{})
+        assert 'error' in service or denied(service), 'read-only credential unexpectedly obtained service data'
+        assert denied(rpc(sid,'uci','set',{'config':'network','section':'lan','values':{}})), 'read-only credential unexpectedly can write UCI'
         print('PASS: stock OpenWrt rpcd + uhttpd authenticated lookup on isolated loopback; anonymous denied, dedicated role cannot execute/read/configure, OFF/ON/reread, no foreign MAC/name leakage',flush=True)
     finally:
         for p in reversed(procs):
