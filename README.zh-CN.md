@@ -350,3 +350,5 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 [参与贡献](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)
 
 [原生 OpenWrt WDS：网桥后设备、关联列表对端标记及网络设备分组](docs/native-wds.md)。自 v1.31.1 起支持，无需密码、Python 或在中继器安装组件。
+
+v1.31.2 新增 [Nightfall Relay 可选客户端名称查询](docs/relay-client-names.md)，使用专用账户、经过验证的 HTTPS 和单个已配对的 WDS 对端。不配置则不改变原有行为。

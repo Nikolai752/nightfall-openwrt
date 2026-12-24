@@ -387,3 +387,5 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/un
 [Как внести изменения](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)
 
 [Прозрачный WDS OpenWrt: устройства за мостом, метка в списках подключённых станций и отдельный раздел оборудования](docs/native-wds.md). Поддержка с v1.31.1; не требует паролей, Python или установки на репитер.
+
+В v1.31.2 добавлен [необязательный поиск имён для Nightfall Relay](docs/relay-client-names.md): отдельная учётная запись, проверенный HTTPS и один привязанный WDS-пир. Без настройки всё работает как раньше.

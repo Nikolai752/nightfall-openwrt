@@ -281,6 +281,10 @@ When the panel is opened over self-signed HTTPS, iOS may lose the icon. The icon
 
 ## Devices and Internet access
 
+### Why is a client behind WDS unnamed?
+
+Name lookup for Nightfall Relay is off by default. Once paired, check that the client is currently behind the selected WDS peer and that the main router has a label for its MAC or an eligible active DHCP lease with a hostname. If its private MAC changes, reusing an IP does not transfer the previous name. [Pairing and lookup requirements](docs/relay-client-names.md).
+
 ### How do Unknown, LAN and Online differ?
 
 On the standalone Status → Devices page, Wi-Fi means a confirmed wireless connection. A LAN label identifies the port on which the router observed the address; another switch or access point may be downstream. An online device without a known connection shows Unknown. In Overview → Internet access, Online means present on the local network. The access rule is shown separately; neither value replaces a connectivity check from the device.

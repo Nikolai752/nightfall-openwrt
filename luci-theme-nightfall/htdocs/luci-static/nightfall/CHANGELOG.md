@@ -1,3 +1,53 @@
+## v1.31.2 · Имена клиентов WDS для Nightfall Relay
+
+- **Имена на ретрансляторе.** Совместимый Nightfall Relay может запросить на основном роутере имена своих Wi-Fi-клиентов. Поиск по умолчанию выключен; после привязки одного WDS-пира отдельной учётной записи по проверенному HTTPS разрешено только чтение запрошенных имён. Правила сети, Collector, DNS Observer, учёт и распознавание трафика не изменены.
+- **Без догадок по IP.** Ручная метка относится к точному MAC на подтверждённом порту моста. Для DHCP-имени нужна действующая однозначная аренда с тем же IPv4 и MAC; устаревшая запись соседа сама по себе недостаточна. Новый Relay может запросить срок действия ответа: для DHCP он не выходит за срок аренды. Неизвестные и неоднозначные устройства остаются без имени.
+- **Обновление и конфиденциальность.** Сопряжение сохраняется при штатном обновлении темы. В системную резервную копию OpenWrt с сохранением настроек включены файлы пары и TLS: храните её приватно, в ней может быть закрытый ключ и хеш пароля. Эти данные не входят в пакет темы или в обычную резервную копию Nightfall. После перепрошивки проверьте наличие компонента до запуска синхронизации.
+- **简体中文.** Четыре перевода ошибок проверки блокировки от [ntbowen, #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334). Страницы LuCI «Устройства», «Обзор» и карточка устройства в Мониторе ресурсов теперь обращаются к каталогу при выводе ошибки блокировки. Если перевода нет, показывается исходный текст.
+
+### English
+
+## v1.31.2 · WDS client names for Nightfall Relay
+
+- **Names on the repeater.** A compatible Nightfall Relay can look up names for its Wi-Fi clients on the main router. Lookup is off by default. Pairing grants a dedicated account read-only access to the requested names for one WDS peer over verified HTTPS. Network rules, Collector, DNS Observer, traffic accounting and classification are unchanged.
+- **No guessing by IP.** A manual label belongs to an exact MAC confirmed on the paired bridge port. A DHCP name requires an unambiguous active lease matching both IPv4 and MAC; a stale neighbour entry alone is not enough. Newer Relay clients can request expiry times, bounded by the lease for DHCP names. Unknown or ambiguous identities remain unnamed.
+- **Upgrades and privacy.** Normal theme upgrades preserve pairing. OpenWrt's system backup with settings retained includes the pairing and TLS files: keep it private, as it can contain a private key and password hash. Neither the theme package nor Nightfall's ordinary backup includes these credentials. After flashing new firmware, check that the component is installed before resuming sync.
+- **Simplified Chinese.** [ntbowen's #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334) adds translations for four device-blocking validation errors. The LuCI Devices and Overview pages and Resource Monitor device card now look up blocking errors in the translation catalog; untranslated replies keep their original wording.
+
+### 中文
+
+## v1.31.2 · 向 Nightfall Relay 提供 WDS 客户端名称
+
+- **在中继器上显示名称。** 兼容的 Nightfall Relay 可以向主路由器查询其 Wi-Fi 客户端的名称。此功能默认关闭。配对后，专用账户只能通过经过验证的 HTTPS 只读查询一个 WDS 对端下指定设备的名称。网络规则、Collector、DNS Observer、流量统计及应用识别均未改变。
+- **不凭 IP 猜测名称。** 手动名称须与已配对网桥端口上确认的 MAC 完全匹配。使用 DHCP 名称还要求有效且唯一的租约同时匹配 IPv4 和 MAC；仅有陈旧的邻居记录并不够。新版 Relay 可以请求名称的有效期，DHCP 名称不会超过租约到期时间。身份不明或有冲突时不返回名称。
+- **升级与隐私。** 正常升级主题会保留配对。保留设置的 OpenWrt 系统备份包含配对和 TLS 文件，可能带有私钥和密码哈希，请勿分享。主题安装包和 Nightfall 的常规备份均不包含这些凭据。刷新固件后，应先确认组件已安装，再恢复同步。
+- **简体中文本地化。** 感谢 [ntbowen 的 #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334) 补充四条设备封锁校验错误的译文。LuCI 的「设备」和「概览」页面以及资源监视器的设备卡片现在会查表翻译后端返回的封锁错误；没有译文时保留原文。
+
+## v1.31.1 · Поддержка прозрачных WDS-мостов OpenWrt
+
+- **Wi-Fi сейчас.** Устройства за четырёхадресным WDS-мостом объединяются под подтверждённым радиопиром по таблице моста и ARP/NDP. IPv4 и IPv6 одного MAC показываются вместе; запись DHCP не обязательна. Путь при неизвестном пире показывается по имени WDS-интерфейса, неоднозначные адреса не приписываются клиентам.
+- **Монитор ресурсов → Wi-Fi-клиенты.** Подтверждённые устройства за WDS появляются сразу при открытии вкладки, запросы при переключении объединяются. Сигнал и скорость связи удалённого клиента не подменяются значениями радиолинка репитера. Старое распознавание ретрансляторов с подменой MAC сохранено.
+- **Доступ в интернет и беспроводная сеть.** В Обзоре сетевое оборудование выделено отдельно, в «Подключённых клиентах» Обзора и штатной беспроводной таблице подтверждённый радиопир получает метку WDS. Адреса управления остаются отдельными записями: правила, кнопки, действия, подсчёт трафика и история не изменены.
+- **Совместимость и нагрузка.** Топология читается локально, без удалённого агента, паролей, Python и изменений настроек моста. При отсутствии сведений WDS сохраняется обычное отображение. Добавлены проверки смешанных сетей, IPv6, перехода между точками доступа, ошибочных ответов и интерфейса в настольном и мобильном видах.
+
+### English
+
+## v1.31.1 · Native OpenWrt WDS bridging
+
+- **Wi-Fi now.** Verified endpoints behind transparent four-address WDS are grouped by their bridge port and radio peer using the local forwarding table and LAN ARP/NDP. IPv4 and IPv6 aliases of a MAC appear together without requiring a DHCP lease. An unidentified peer is labelled by its WDS interface; ambiguous addresses are not attributed.
+- **Resource Monitor → Wi-Fi clients.** WDS devices load on tab entry and concurrent reads are shared. Remote client signal and link rate are not replaced with the repeater's radio measurements. Legacy proxy-MAC relay discovery remains available.
+- **Internet access and wireless settings.** Overview separates confirmed network equipment; both the compact Overview and stock Network → Wireless association lists mark confirmed radio peers with WDS. Management interfaces retain independent identities, controls and rules. Traffic accounting and stored history are unchanged.
+- **Compatibility and overhead.** Local, read-only discovery needs no remote agent, password, Python or bridge configuration changes. Ordinary display remains available if WDS evidence is missing. Regression tests cover mixed networks, IPv6, roaming, missing data and desktop/phone interfaces.
+
+### 中文
+
+## v1.31.1 · 原生 OpenWrt WDS 网桥支持
+
+- **实时 Wi-Fi：** 通过本地转发表和 LAN 的 ARP/NDP 记录，将透明四地址 WDS 网桥后的已确认设备归入对应端口及无线对端。同一 MAC 的 IPv4、IPv6 地址合并显示，无需 DHCP 租约。无法确认对端时显示 WDS 接口名；不归属有歧义的地址。
+- **资源监控 → Wi-Fi 客户端：** 打开标签页时立即读取 WDS 设备，并合并并发请求。不以中继器的无线链路数据冒充终端信号或速率。保留原有的共享 MAC 中继设备识别方式。
+- **互联网访问与无线设置：** 概览单独显示已确认的网络设备，概览的紧凑客户端列表及原生「网络 → 无线」列表为已确认的无线对端添加 WDS 标记。管理接口保持独立标识、按钮及访问规则，不改变流量统计和历史记录。
+- **兼容性与开销：** 本地只读识别，无需远程代理、密码、Python 或修改网桥配置。缺少 WDS 证据时保持普通显示。新增混合网络、IPv6、漫游、数据缺失及桌面和手机界面的回归测试。
+
 ## v1.31.0 · Мониторинг, трафик и надёжность управления
 
 - **Трафик WAN и USB.** Позднее подключение диска сохраняет уже накопленный суточный итог. После переключения WAN отсчёт начинается от нового интерфейса без ложного скачка.

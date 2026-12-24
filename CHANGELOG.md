@@ -1,3 +1,28 @@
+## v1.31.2 · Имена клиентов WDS для Nightfall Relay
+
+- **Имена на ретрансляторе.** Совместимый Nightfall Relay может запросить на основном роутере имена своих Wi-Fi-клиентов. Поиск по умолчанию выключен; после привязки одного WDS-пира отдельной учётной записи по проверенному HTTPS разрешено только чтение запрошенных имён. Правила сети, Collector, DNS Observer, учёт и распознавание трафика не изменены.
+- **Без догадок по IP.** Ручная метка относится к точному MAC на подтверждённом порту моста. Для DHCP-имени нужна действующая однозначная аренда с тем же IPv4 и MAC; устаревшая запись соседа сама по себе недостаточна. Новый Relay может запросить срок действия ответа: для DHCP он не выходит за срок аренды. Неизвестные и неоднозначные устройства остаются без имени.
+- **Обновление и конфиденциальность.** Сопряжение сохраняется при штатном обновлении темы. В системную резервную копию OpenWrt с сохранением настроек включены файлы пары и TLS: храните её приватно, в ней может быть закрытый ключ и хеш пароля. Эти данные не входят в пакет темы или в обычную резервную копию Nightfall. После перепрошивки проверьте наличие компонента до запуска синхронизации.
+- **简体中文.** Четыре перевода ошибок проверки блокировки от [ntbowen, #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334). Страницы LuCI «Устройства», «Обзор» и карточка устройства в Мониторе ресурсов теперь обращаются к каталогу при выводе ошибки блокировки. Если перевода нет, показывается исходный текст.
+
+### English
+
+## v1.31.2 · WDS client names for Nightfall Relay
+
+- **Names on the repeater.** A compatible Nightfall Relay can look up names for its Wi-Fi clients on the main router. Lookup is off by default. Pairing grants a dedicated account read-only access to the requested names for one WDS peer over verified HTTPS. Network rules, Collector, DNS Observer, traffic accounting and classification are unchanged.
+- **No guessing by IP.** A manual label belongs to an exact MAC confirmed on the paired bridge port. A DHCP name requires an unambiguous active lease matching both IPv4 and MAC; a stale neighbour entry alone is not enough. Newer Relay clients can request expiry times, bounded by the lease for DHCP names. Unknown or ambiguous identities remain unnamed.
+- **Upgrades and privacy.** Normal theme upgrades preserve pairing. OpenWrt's system backup with settings retained includes the pairing and TLS files: keep it private, as it can contain a private key and password hash. Neither the theme package nor Nightfall's ordinary backup includes these credentials. After flashing new firmware, check that the component is installed before resuming sync.
+- **Simplified Chinese.** [ntbowen's #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334) adds translations for four device-blocking validation errors. The LuCI Devices and Overview pages and Resource Monitor device card now look up blocking errors in the translation catalog; untranslated replies keep their original wording.
+
+### 中文
+
+## v1.31.2 · 向 Nightfall Relay 提供 WDS 客户端名称
+
+- **在中继器上显示名称。** 兼容的 Nightfall Relay 可以向主路由器查询其 Wi-Fi 客户端的名称。此功能默认关闭。配对后，专用账户只能通过经过验证的 HTTPS 只读查询一个 WDS 对端下指定设备的名称。网络规则、Collector、DNS Observer、流量统计及应用识别均未改变。
+- **不凭 IP 猜测名称。** 手动名称须与已配对网桥端口上确认的 MAC 完全匹配。使用 DHCP 名称还要求有效且唯一的租约同时匹配 IPv4 和 MAC；仅有陈旧的邻居记录并不够。新版 Relay 可以请求名称的有效期，DHCP 名称不会超过租约到期时间。身份不明或有冲突时不返回名称。
+- **升级与隐私。** 正常升级主题会保留配对。保留设置的 OpenWrt 系统备份包含配对和 TLS 文件，可能带有私钥和密码哈希，请勿分享。主题安装包和 Nightfall 的常规备份均不包含这些凭据。刷新固件后，应先确认组件已安装，再恢复同步。
+- **简体中文本地化。** 感谢 [ntbowen 的 #334](https://github.com/Nikolai752/nightfall-openwrt/pull/334) 补充四条设备封锁校验错误的译文。LuCI 的「设备」和「概览」页面以及资源监视器的设备卡片现在会查表翻译后端返回的封锁错误；没有译文时保留原文。
+
 ## v1.31.1 · Поддержка прозрачных WDS-мостов OpenWrt
 
 - **Wi-Fi сейчас.** Устройства за четырёхадресным WDS-мостом объединяются под подтверждённым радиопиром по таблице моста и ARP/NDP. IPv4 и IPv6 одного MAC показываются вместе; запись DHCP не обязательна. Путь при неизвестном пире показывается по имени WDS-интерфейса, неоднозначные адреса не приписываются клиентам.
