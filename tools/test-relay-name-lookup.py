@@ -263,12 +263,23 @@ def native_auth_child(target, wrapper_only=False):
         sid=data(login)['ubus_rpc_session']
         assert isinstance(sid,str) and len(sid)==32
         assert denied(rpc(ZERO_SESSION,'nightfall.relay.names','lookup',{'macs':[A]})), 'anonymous lookup unexpectedly authorized'
+        # The restricted role intentionally does not grant remote session.access.
+        # Inspect the real rpcd ACL through *local root* in the disposable chroot,
+        # without expanding the remote role. The session ID is synthetic and
+        # never included in an assertion message or printed command.
         for obj,fun in [('nightfall.relay.names','lookup'),('file','exec'),('file','read'),('luci-rpc','getHostHints'),('uci','get'),('uci','set'),('service','list')]:
-            got=data(rpc(sid,'session','access',{'scope':'ubus','object':obj,'function':fun}))
-            assert got['access']==(obj=='nightfall.relay.names'), (obj,fun,got)
+            params={'ubus_rpc_session':sid,'scope':'ubus','object':obj,'function':fun}
+            acl_call=subprocess.run(base+['/bin/ubus','-S','-s','/var/run/ubus/ubus.sock','call','session','access',json.dumps(params)],capture_output=True,text=True)
+            assert acl_call.returncode==0, ('isolated local ACL check failed',obj,fun)
+            got=json.loads(acl_call.stdout)
+            assert got['access']==(obj=='nightfall.relay.names'), (obj,fun,got['access'])
         # Actual uhttpd enforces session ACL, not merely checks the JSON file.
         assert denied(rpc(sid,'file','exec',{'command':'/bin/true'})), 'read-only credential unexpectedly can execute files'
         assert denied(rpc(sid,'uci','get',{'config':'network'})), 'read-only credential unexpectedly can read UCI'
+        assert denied(rpc(sid,'file','read',{'path':'/etc/openwrt_release'})), 'read-only credential unexpectedly can read files'
+        assert denied(rpc(sid,'luci-rpc','getHostHints',{})), 'read-only credential unexpectedly can list host hints'
+        assert denied(rpc(sid,'service','list',{})), 'read-only credential unexpectedly can list services'
+        assert denied(rpc(sid,'uci','set',{'config':'network','section':'lan','values':{}})), 'read-only credential unexpectedly can write UCI'
         result=data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))
         assert result==FAIL, result
         (target/'etc/config/nightfall_relay_names').write_text("config lookup 'lookup'\n\toption enabled '1'\n\toption peer '"+PEER+"'\n")

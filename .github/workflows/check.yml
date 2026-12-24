@@ -7,6 +7,18 @@ on:
   workflow_call:
 
 jobs:
+  relay-names-native:
+    name: Native Relay-name lookup · OpenWrt authentication and pairing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Native Relay-name read-only RPC and pairing tests
+        run: |
+          sh tools/fetch-relay-name-test-root.sh "$RUNNER_TEMP/nf-relay-names"
+          python3 tools/test-relay-name-lookup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs"
+          python3 tools/test-relay-names-setup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs"
+          sudo python3 tools/test-relay-name-lookup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs" --native-wrapper --native-auth
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -99,13 +111,6 @@ jobs:
 
       - name: Идентификация устройств и клиентов за репитером
         run: node tools/test-monitor-device-identity.js
-
-      - name: Native Relay-name read-only RPC and pairing tests
-        run: |
-          sh tools/fetch-relay-name-test-root.sh "$RUNNER_TEMP/nf-relay-names"
-          python3 tools/test-relay-name-lookup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs"
-          python3 tools/test-relay-names-setup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs"
-          sudo python3 tools/test-relay-name-lookup.py --rootfs "$RUNNER_TEMP/nf-relay-names/rootfs" --native-wrapper --native-auth
 
       - name: Большие счётчики в истории JSON
         run: node tools/test-history-devdaily.js
