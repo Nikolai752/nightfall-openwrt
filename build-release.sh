@@ -118,6 +118,8 @@ H="$STAGE/usr/share/ucode/luci/template/themes/nightfall/header.ut"
 [ -f CHANGELOG.md ] && cp CHANGELOG.md "$STAGE/www/luci-static/nightfall/CHANGELOG.md"
 # Права на исполнение (в git на Windows они теряются).
 chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
+chmod 755 "$STAGE/usr/libexec/rpcd/nightfall.relay.names"
+sh -n "$STAGE/usr/libexec/rpcd/nightfall.relay.names"
 
 # Reject incomplete staging trees before creating a release archive.
 for f in "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector; do

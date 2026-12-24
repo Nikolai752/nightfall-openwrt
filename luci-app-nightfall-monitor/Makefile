@@ -30,6 +30,19 @@ fi
 exit 0
 endef
 
+# Preserve a pairing on a package upgrade, but revoke its dedicated account
+# on explicit package removal (never during image creation).
+define Package/luci-app-nightfall-monitor/prerm
+#!/bin/sh
+[ -z "$${IPKG_INSTROOT:-}" ] || exit 0
+[ "$${PKG_UPGRADE:-0}" != 1 ] && [ "$$1" != upgrade ] || exit 0
+if [ -x /usr/libexec/nightfall-relay-names-setup ] &&
+   { [ -e /etc/config/nightfall_relay_names ] || uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1; }; then
+	/usr/libexec/nightfall-relay-names-setup disable || exit 1
+fi
+exit 0
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature

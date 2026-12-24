@@ -370,6 +370,13 @@ state verifying 55 "Проверяю содержимое архива"
 # --- проверка архива ---
 tar -tzf "$ARCH" > "$WORK/all.list" 2>/dev/null || die "архив повреждён"
 grep -q 'luci-static/nightfall/' "$WORK/all.list" || die "в архиве нет файлов темы Nightfall"
+# Older TARs do not prune new files. Do not silently leave an enabled
+# authenticated Relay-name component running after a downgrade without it.
+if [ -z "$ROOT" ] && [ -f /etc/config/nightfall_relay_names ] &&
+   [ "$(uci -q get nightfall_relay_names.lookup.enabled 2>/dev/null)" = 1 ] &&
+   ! grep -Eq '^(\./)?usr/libexec/rpcd/nightfall\.relay\.names$' "$WORK/all.list"; then
+	die "Сначала отключите поиск имён: /usr/libexec/nightfall-relay-names-setup disable"
+fi
 # Проверяем каждый компонент пути, включая завершающий компонент "..".
 awk '
 {
@@ -520,7 +527,7 @@ fi
 # --- права и регистрация ---
 while IFS= read -r f; do
 	case "$f" in
-		usr/libexec/nightfall-*|etc/init.d/nightfall-collector)
+		usr/libexec/nightfall-*|usr/libexec/rpcd/nightfall.relay.names|etc/init.d/nightfall-collector)
 			[ -L "$ROOT/$f" ] || chmod 755 "$ROOT/$f" 2>/dev/null ;;
 	esac
 done < "$WORK/files.list"
