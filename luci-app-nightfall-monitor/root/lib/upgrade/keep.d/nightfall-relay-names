@@ -1,0 +1,6 @@
+/etc/config/nightfall_relay_names
+/etc/config/rpcd
+/etc/config/uhttpd
+/etc/uhttpd-relay.crt
+/etc/uhttpd-relay.key
+/etc/uhttpd-relay.pem

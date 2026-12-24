@@ -47,6 +47,14 @@ def response(*rows):
     return {'ok': True, 'rows': list(rows)}
 
 
+def extended_response(*rows, epoch=EPOCH):
+    return {'ok': True, 'now': epoch, 'rows': list(rows)}
+
+
+def expires(row, expiry):
+    return {**row, 'expires': expiry}
+
+
 def case(name, request, expected, config=CFG, wds=WDS, manual=MANUAL, leases=LEASES, epoch=EPOCH):
     return {'name': name, 'args': [request, config, wds, manual, leases, epoch], 'expected': expected}
 
@@ -55,6 +63,10 @@ def mod_wds(fn):
     data = copy.deepcopy(WDS)
     fn(data)
     return data
+
+
+def stale_wds(*macs):
+    return mod_wds(lambda x: [r.__setitem__(3, 'STALE') for r in x['members'] if r[1] in macs])
 
 
 def cases():
@@ -75,7 +87,7 @@ def cases():
         case('two ports with paired peer are ambiguous', {'macs': [A]}, FAIL, wds=mod_wds(lambda x: x['ports'].append(['phy0-ap0.sta7', 'phy0-ap0', PEER, 2412]))),
         case('local topology unavailable', {'macs': [A]}, FAIL, wds={'ok': False, 'ports': [], 'members': []}),
         case('malformed tuple rejected', {'macs': [A]}, FAIL, wds=mod_wds(lambda x: x['members'].append([PORT, A]))),
-        case('STALE never confirms ownership', {'macs': [A]}, EMPTY, wds=mod_wds(lambda x: x['members'][0].__setitem__(3, 'STALE'))),
+        case('STALE manual exact MAC+paired FDB admits name with matching lease', {'macs': [A]}, response(M), wds=stale_wds(A)),
         case('DELAY not fresh', {'macs': [A]}, EMPTY, wds=mod_wds(lambda x: x['members'][0].__setitem__(3, 'DELAY'))),
         case('PROBE not fresh', {'macs': [A]}, EMPTY, wds=mod_wds(lambda x: x['members'][0].__setitem__(3, 'PROBE'))),
         case('MAC observed on different WDS ports', {'macs': [A]}, EMPTY, wds=mod_wds(lambda x: x['members'].append([PORT2, A, '2001:db8::11', 'REACHABLE']))),
@@ -95,6 +107,71 @@ def cases():
         case('request valid at exact 32 cap', {'macs': [A] + [f'02:00:00:00:01:{i:02x}' for i in range(31)]}, response(M)),
         case('missing manual and lease source no disclosure', {'macs': [A, B]}, EMPTY, manual='', leases=''),
     ]
+    # STALE is limited to the observer's current paired WDS FDB evidence;
+    # lease and ownership contradictions must suppress even a manual name.
+    out += [
+        case('STALE DHCP unique exact active lease', {'macs':[B]}, response(D), wds=stale_wds(B), manual=''),
+        case('STALE DHCP permanent lease', {'macs':[B]}, response(D), wds=stale_wds(B), manual='', leases=f'0 {B} 192.0.2.12 tablet.local *\n'),
+        case('STALE DHCP expires exactly now', {'macs':[B]}, EMPTY, wds=stale_wds(B), manual='', leases=f'{EPOCH} {B} 192.0.2.12 tablet.local *\n'),
+        case('STALE DHCP expired earlier', {'macs':[B]}, EMPTY, wds=stale_wds(B), manual='', leases=f'{EPOCH-1} {B} 192.0.2.12 tablet.local *\n'),
+        case('STALE DHCP with different IP on same MAC', {'macs':[B]}, EMPTY, wds=stale_wds(B), manual='', leases=f'{EPOCH+100} {B} 192.0.2.99 tablet.local *\n'),
+        case('STALE DHCP no lease or name sources', {'macs':[B]}, EMPTY, wds=stale_wds(B), manual='', leases=''),
+        case('STALE manual exact MAC without lease', {'macs':[A]}, response(M), wds=stale_wds(A), leases=''),
+        case('STALE manual without active lease still works if expired lease is the only record', {'macs':[A]}, response(M), wds=stale_wds(A), leases=f'{EPOCH} {A} 192.0.2.11 old-DHCP *\n'),
+        case('STALE IPv6-only manual exact MAC', {'macs':[C]}, response(V6), wds=stale_wds(C), leases=''),
+        case('STALE IPv6-only cannot use unrelated IPv4 DHCP name', {'macs':[C]}, EMPTY, wds=stale_wds(C), manual='', leases=f'{EPOCH+100} {C} 192.0.2.13 old-DHCP *\n'),
+        case('STALE foreign paired peer does not leak', {'macs':[FOREIGN]}, EMPTY, wds=stale_wds(FOREIGN)),
+        case('STALE unknown or departed MAC not in current topology never resolves', {'macs':[A]}, EMPTY, wds=mod_wds(lambda x:x['members'].pop(0))),
+        case('STALE valid topology but wrong configured peer does not leak', {'macs':[A]}, EMPTY, config={'enabled':True,'peer':OTHER,'exclude':[]}, wds=stale_wds(A)),
+        case('STALE no paired port is failure', {'macs':[A]}, FAIL, wds={'ok':True,'ports':[], 'members':[]}),
+        case('STALE member roamed to other port', {'macs':[A]}, EMPTY, wds=mod_wds(lambda x:x['members'][0].__setitem__(slice(None),[PORT2,A,'192.0.2.11','STALE']))),
+        case('STALE MAC simultaneously on paired and foreign ports', {'macs':[A]}, EMPTY, wds=mod_wds(lambda x:(x['members'][0].__setitem__(3,'STALE'), x['members'].append([PORT2,A,'2001:db8::11','REACHABLE'])))),
+        case('STALE multiple IPv4 endpoints suppress shared proxy', {'macs':[A]}, EMPTY, wds=mod_wds(lambda x:(x['members'][0].__setitem__(3,'STALE'),x['members'].append([PORT,A,'192.0.2.99','STALE'])))),
+        case('STALE old IP also claimed by another observed MAC on foreign port', {'macs':[A]}, EMPTY, wds=mod_wds(lambda x:(x['members'][0].__setitem__(3,'STALE'),x['members'].append([PORT2,FOREIGN,'192.0.2.11','REACHABLE'])))),
+        case('STALE old IP now leased to a different MAC suppresses old manual and DHCP name', {'macs':[A]}, EMPTY, wds=stale_wds(A), leases=f'{EPOCH-1} {A} 192.0.2.11 old-DHCP *\n{EPOCH+100} {UNKNOWN} 192.0.2.11 new-owner *\n'),
+        case('STALE old and new active leases on same IP are ambiguous for both', {'macs':[A]}, EMPTY, wds=stale_wds(A), leases=LEASES+f'{EPOCH+100} {UNKNOWN} 192.0.2.11 duplicate-new-owner *\n'),
+        case('STALE same DHCP MAC with conflicting active IPs suppressed', {'macs':[B]}, EMPTY, wds=stale_wds(B), leases=LEASES+f'{EPOCH+100} {B} 192.0.2.98 wrong-IP *\n'),
+        case('STALE duplicate active same MAC/IP different names suppressed', {'macs':[B]}, EMPTY, wds=stale_wds(B), leases=LEASES+f'{EPOCH+50} {B} 192.0.2.12 another-name *\n'),
+        case('STALE cannot override explicit exclude', {'macs':[A]}, EMPTY, wds=stale_wds(A), config={'enabled':True,'peer':PEER,'exclude':[A]}),
+        case('STALE radio peer remains excluded', {'macs':[PEER]}, EMPTY, wds=mod_wds(lambda x:x['members'].append([PORT,PEER,'192.0.2.10','STALE'])), manual=MANUAL+f'{PEER}|peer|pc|private\n'),
+        case('DELAY DHCP lease does not establish FDB member readiness', {'macs':[B]}, EMPTY, wds=mod_wds(lambda x:x['members'][1].__setitem__(3,'DELAY'))),
+        case('PROBE DHCP lease does not establish FDB member readiness', {'macs':[B]}, EMPTY, wds=mod_wds(lambda x:x['members'][1].__setitem__(3,'PROBE'))),
+        # Optional TTL must preserve legacy callers' old three-field rows.
+        case('legacy STALE and mixed sources have exact old shape with no now/expires', {'macs':[A,B,C]}, response(M,D,V6), wds=stale_wds(A,B,C)),
+        case('TTL 1 is smallest valid request', {'macs':[A,B,C],'ttl':1}, extended_response(expires(M,EPOCH+1), expires(D,EPOCH+1), expires(V6,EPOCH+1)), wds=stale_wds(A,B,C)),
+        case('TTL 300 is largest valid request, finite DHCP capped by actual lease', {'macs':[A,B,C,FOREIGN,UNKNOWN],'ttl':300}, extended_response(expires(M,EPOCH+300),expires(D,EPOCH+100),expires(V6,EPOCH+300)), wds=stale_wds(A,B,C,FOREIGN)),
+        case('TTL manual name uses full requested ttl even with short finite lease', {'macs':[A],'ttl':120}, extended_response(expires(M,EPOCH+120)), leases=f'{EPOCH+5} {A} 192.0.2.11 old-DHCP *\n'),
+        case('TTL finite DHCP longer than requested ttl', {'macs':[B],'ttl':30}, extended_response(expires(D,EPOCH+30))),
+        case('TTL finite DHCP expiry exactly matches ttl', {'macs':[B],'ttl':100}, extended_response(expires(D,EPOCH+100))),
+        case('TTL finite DHCP expiry before requested ttl', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+100)), wds=stale_wds(B)),
+        case('TTL finite DHCP active for one second', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+1)), wds=stale_wds(B), leases=f'{EPOCH+1} {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL permanent DHCP lease bounded by requested ttl', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+300)), wds=stale_wds(B), leases=f'0 {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL duplicate identical active lease rows choose earliest finite expiry', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+25)), leases=LEASES+f'{EPOCH+25} {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL duplicate earliest finite first is order-independent', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+25)), leases=f'{EPOCH+25} {B} 192.0.2.12 tablet.local *\n'+LEASES),
+        case('TTL duplicate permanent and finite lease chooses finite', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+100)), leases=LEASES+f'0 {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL duplicate permanent first then finite chooses finite', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+100)), leases=f'0 {B} 192.0.2.12 tablet.local *\n'+LEASES),
+        case('TTL duplicate inactive earlier row is ignored', {'macs':[B],'ttl':300}, extended_response(expires(D,EPOCH+100)), leases=LEASES+f'{EPOCH} {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL exact expiry instant drops row and includes now', {'macs':[B],'ttl':300}, extended_response(), leases=f'{EPOCH} {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL expired by one second drops row and includes now', {'macs':[B],'ttl':300}, extended_response(), leases=f'{EPOCH-1} {B} 192.0.2.12 tablet.local *\n'),
+        case('TTL old stale MAC drops when address reused; new lease alone cannot confirm new owner', {'macs':[A,UNKNOWN],'ttl':300}, extended_response(), wds=stale_wds(A), leases=f'{EPOCH-1} {A} 192.0.2.11 old-DHCP *\n{EPOCH+50} {UNKNOWN} 192.0.2.11 new-owner *\n'),
+        case('TTL same IP old/new WDS members are ambiguous, suppress both', {'macs':[A,UNKNOWN],'ttl':300}, extended_response(), wds=mod_wds(lambda x:(x['members'][0].__setitem__(3,'STALE'),x['members'].append([PORT,UNKNOWN,'192.0.2.11','REACHABLE']))), leases=f'{EPOCH+50} {UNKNOWN} 192.0.2.11 new-owner *\n'),
+        case('TTL new owner after old stale member vanished receives only new name', {'macs':[A,UNKNOWN],'ttl':300}, extended_response(expires({'mac':UNKNOWN,'name':'new-owner','source':'dhcp'}, EPOCH+50)), wds=mod_wds(lambda x:x['members'][0].__setitem__(slice(None),[PORT,UNKNOWN,'192.0.2.11','STALE'])), leases=f'{EPOCH+50} {UNKNOWN} 192.0.2.11 new-owner *\n'),
+        case('TTL empty request has now but never expands', {'macs':[],'ttl':300}, extended_response()),
+        case('TTL empty request disabled has exact old failure shape', {'macs':[],'ttl':300}, FAIL, config={}),
+        case('TTL no matching MAC returns valid now with empty rows', {'macs':[UNKNOWN,FOREIGN],'ttl':300}, extended_response()),
+        case('TTL full 32-MAC request valid, only one known returned', {'macs':[B]+[f'02:00:00:00:01:{i:02x}' for i in range(31)],'ttl':300}, extended_response(expires(D,EPOCH+100))),
+        case('TTL optional reserved rpcd session key remains accepted without disclosure', {'macs':[B],'ttl':90,'ubus_rpc_session':'a'*32}, extended_response(expires(D,EPOCH+90))),
+        case('TTL extended source absence produces now and empty', {'macs':[A,B,C],'ttl':300}, extended_response(), manual='', leases=''),
+        case('TTL invalid topology produces strict old failure shape', {'macs':[A],'ttl':300}, FAIL, wds={'ok':False,'ports':[],'members':[]}),
+        case('TTL unsupported epoch is rejected', {'macs':[A],'ttl':300}, FAIL, epoch=0),
+        case('TTL extended 64-bit epoch supported', {'macs':[A],'ttl':300}, extended_response(expires(M,4102444800+300),epoch=4102444800), epoch=4102444800, leases=''),
+    ]
+    for i, ttl in enumerate((None, 0, -1, 301, 1000000000, True, False, '30', '', 1.0, 1.5, [], {}, [30])):
+        out.append(case(f'invalid TTL {i}', {'macs':[A],'ttl':ttl}, FAIL))
+    out += [case('TTL 33-MAC request still rejected', {'macs':[f'02:00:00:00:01:{i:02x}' for i in range(33)],'ttl':300}, FAIL),
+            case('TTL duplicate MAC still rejected', {'macs':[A,A],'ttl':300}, FAIL),
+            case('TTL invalid supplied even when request empty', {'macs':[],'ttl':0}, FAIL),
+            case('TTL unknown parameter rejected', {'macs':[A],'ttl':300,'expires':EPOCH+99}, FAIL)]
     invalid = [None, [], {}, {'macs': None}, {'macs': '02:00:00:00:00:11'}, {'macs': {A: True}},
                {'macs': [True]}, {'macs': [A, A]}, {'macs': [A, '01:00:00:00:00:11']},
                {'macs': ['00:00:00:00:00:00']}, {'macs': ['ff:ff:ff:ff:ff:ff']},
@@ -141,12 +218,16 @@ def verify_core(rootfs):
     for t, line in zip(tests, lines):
         actual = json.loads(line)
         wanted = t['expected']
-        assert set(actual) == {'ok','rows'}, (t['name'],actual)
+        assert isinstance(actual,dict) and set(actual) == set(wanted), (t['name'],actual,wanted)
+        if 'now' in wanted:
+            assert type(actual['now']) is int and actual['now']==wanted['now'], (t['name'],actual,wanted)
         assert type(actual['ok']) is bool and isinstance(actual['rows'], list), (t['name'],actual)
         # Ordering is not contractual. Match exactly by canonical MAC; no extra information.
         assert actual['ok'] == wanted['ok'] and sorted(actual['rows'],key=lambda x:x['mac']) == sorted(wanted['rows'],key=lambda x:x['mac']), (t['name'],actual,wanted)
-        assert all(set(row) == {'mac','name','source'} for row in actual['rows']), (t['name'],actual)
-    print(f'PASS: {len(tests)} native ucode lookup cases; strict inputs, disabled, exact WDS scope, freshness/ambiguity, manual/DHCP, no disclosure', flush=True)
+        assert all(set(row) == ({'mac','name','source','expires'} if 'now' in wanted else {'mac','name','source'}) for row in actual['rows']), (t['name'],actual)
+        if 'now' in wanted:
+            assert all(type(row['expires']) is int and actual['now'] < row['expires'] <= actual['now']+300 for row in actual['rows']), (t['name'],actual)
+    print(f'PASS: {len(tests)} native ucode lookup cases; strict inputs, disabled, exact WDS scope, fresh/STALE ambiguity, manual/DHCP, bounded TTL and legacy compatibility, no disclosure', flush=True)
 
 
 
@@ -197,6 +278,50 @@ def native_auth(rootfs, wrapper_only=False):
         subprocess.run(['unshare',*userns,'--mount','--net','--pid','--fork',sys.executable,str(Path(__file__).resolve()),mode,str(target)],check=True)
 
 
+def verify_extended_entrypoint(lookup, target):
+    """The actual executable and stock HTTP fixture share identical wire checks."""
+    wds_path = target/'tmp/nf-wds-fixture.json'
+    leases_path = target/'tmp/dhcp.leases'
+    manual_path = target/'etc/nightfall-devices.list'
+    original_wds, original_leases, original_manual = [x.read_bytes() for x in (wds_path, leases_path, manual_path)]
+
+    def assert_ttl(req, *rows, finite=None):
+        start = int(time.time())
+        result = lookup(req)
+        finish = int(time.time())
+        assert set(result)=={'ok','now','rows'} and result['ok'] is True, result
+        now = result['now']
+        assert type(now) is int and start <= now <= finish, ('invalid wall clock', result)
+        bounds = finite or {}
+        expected = [expires(row,min(now+req['ttl'],bounds[row['mac']]) if row['mac'] in bounds else now+req['ttl']) for row in rows]
+        assert sorted(result['rows'],key=lambda x:x['mac'])==sorted(expected,key=lambda x:x['mac']), (result,expected)
+
+    try:
+        wds_path.write_text(json.dumps(stale_wds(A,B,C,FOREIGN)))
+        expiry = int(time.time())+60
+        leases_path.write_text(f'{expiry} {A} 192.0.2.11 old-DHCP *\n{expiry} {B} 192.0.2.12 tablet.local *\n')
+        # Same method accepts omitted TTL and retains the exact legacy format.
+        assert lookup({'macs':[A,B,C,FOREIGN]})==response(M,D,V6)
+        assert_ttl({'macs':[A,B,C,FOREIGN],'ttl':300},M,D,V6,finite={B:expiry})
+        assert_ttl({'macs':[B],'ttl':1},D,finite={B:expiry})
+        assert_ttl({'macs':[],'ttl':300})
+        assert lookup({'macs':[A],'ttl':0})==FAIL
+        assert lookup({'macs':[A],'ttl':301})==FAIL
+        assert lookup({'macs':[A,A],'ttl':100})==FAIL
+        # A stale address cannot inherit a different active lease's name.
+        leases_path.write_text(f'{expiry} {UNKNOWN} 192.0.2.11 reused-ip *\n0 {B} 192.0.2.12 tablet.local *\n')
+        assert_ttl({'macs':[A,B,UNKNOWN],'ttl':300},D)
+        # Authoritative source disappearance must not emit cached names.
+        leases_path.unlink()
+        assert_ttl({'macs':[A,B,C],'ttl':300},M,V6)
+        manual_path.unlink()
+        assert_ttl({'macs':[A,B,C],'ttl':300})
+        assert lookup({'macs':[A,B,C]})==EMPTY
+    finally:
+        for path, content in ((wds_path,original_wds),(leases_path,original_leases),(manual_path,original_manual)):
+            path.write_bytes(content)
+
+
 def native_auth_child(target, wrapper_only=False):
     # The network namespace contains only loopback, and all daemons use this
     # temporary chroot and socket. It is not the host's network or rpcd.
@@ -212,18 +337,21 @@ def native_auth_child(target, wrapper_only=False):
             run=subprocess.run(base+['/usr/libexec/rpcd/nightfall.relay.names','call','lookup'], input=json.dumps(req), text=True, capture_output=True, check=True)
             return json.loads(run.stdout)
         listed=subprocess.check_output(base+['/usr/libexec/rpcd/nightfall.relay.names','list'],text=True)
-        assert json.loads(listed)=={'lookup':{'macs':[]}}, listed
+        assert json.loads(listed)=={'lookup':{'macs':[], 'ttl':0}}, listed
         assert lookup({'macs':[A]})==FAIL
         (target/'etc/config/nightfall_relay_names').write_text("config lookup 'lookup'\n\toption enabled '1'\n\toption peer '"+PEER+"'\n")
         result=lookup({'macs':[A,B,FOREIGN]})
         assert result==response(M,D),result
         assert lookup({'macs':[A,A]})==FAIL
         assert lookup({'macs':[]})==EMPTY
+        verify_extended_entrypoint(lookup,target)
+        for ttl in (None,True,'30',1.0,1.5,{},[]):
+            assert lookup({'macs':[A],'ttl':ttl})==FAIL, ('invalid wrapper TTL',ttl)
         (target/'etc/nightfall-devices.list').unlink()
         assert lookup({'macs':[A]})==response({'mac':A,'name':'old-DHCP','source':'dhcp'})
         (target/'etc/config/nightfall_relay_names').unlink()
         assert lookup({'macs':[A]})==FAIL
-        print('PASS: actual executable rpcd lookup wrapper, native UCI, fixture WDS and leases in disposable chroot; OFF/ON/reread, no foreign MAC/name leakage',flush=True)
+        print('PASS: actual executable rpcd lookup wrapper, native UCI, fixture WDS and leases in disposable chroot; OFF/ON/reread, STALE, typed bounded TTL, source absence, no foreign MAC/name leakage',flush=True)
         return
     procs=[]
     port=18087
@@ -255,11 +383,12 @@ def native_auth_child(target, wrapper_only=False):
         daemon('/usr/sbin/uhttpd','-f','-p',f'127.0.0.1:{port}','-h','/www','-u','/ubus','-U','/var/run/ubus/ubus.sock')
         for _ in range(100):
             try:
-                login=rpc(ZERO_SESSION,'session','login',{'username':FIXTURE_USER,'password':FIXTURE_PASSWORD})
+                login=rpc(ZERO_SESSION,'session','login',{'username':FIXTURE_USER,'password':FIXTURE_PASSWORD,'timeout':60})
                 if login.get('result',[1])[0]==0:break
             except (OSError,ValueError,urllib.error.URLError):pass
             time.sleep(.05)
         else: raise AssertionError('stock rpcd/uhttpd synthetic login failed')
+        assert data(login)['timeout']==60 and 0<data(login)['expires']<=60
         sid=data(login)['ubus_rpc_session']
         assert isinstance(sid,str) and len(sid)==32
         assert denied(rpc(ZERO_SESSION,'nightfall.relay.names','lookup',{'macs':[A]})), 'anonymous lookup unexpectedly authorized'
@@ -280,12 +409,18 @@ def native_auth_child(target, wrapper_only=False):
         assert result['ok'] is True and sorted(result['rows'],key=lambda x:x['mac'])==[M,D], result
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A,A]}))==FAIL
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[]}))==EMPTY
+        verify_extended_entrypoint(lambda req:data(rpc(sid,'nightfall.relay.names','lookup',req)),target)
+        # Typed RPC may reject the wrong JSON type before the handler, or
+        # the handler must reject it; neither may silently become legacy.
+        for ttl in ('30',True,1.5,{},[]):
+            invalid=rpc(sid,'nightfall.relay.names','lookup',{'macs':[A],'ttl':ttl})
+            assert denied(invalid) or data(invalid)==FAIL, ('invalid native RPC ttl',ttl)
         # Reread on every lookup, with no need to restart or cache stale names.
         (target/'etc/nightfall-devices.list').unlink()
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))==response({'mac':A,'name':'old-DHCP','source':'dhcp'})
         (target/'etc/config/nightfall_relay_names').unlink()
         assert data(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))==FAIL
-        print('PASS: stock rpcd HTTP authenticated lookup OFF/ON/reread, no foreign MAC/name leakage',flush=True)
+        print('PASS: stock rpcd HTTP authenticated lookup OFF/ON/reread, STALE, typed TTL, source absence, no foreign MAC/name leakage',flush=True)
         # Actual uhttpd enforces session ACL, not merely checks the JSON file.
         assert denied(rpc(sid,'file','exec',{'command':'/bin/true'})), 'read-only credential unexpectedly can execute files'
         assert denied(rpc(sid,'uci','get',{'config':'network'})), 'read-only credential unexpectedly can read UCI'
@@ -297,6 +432,14 @@ def native_auth_child(target, wrapper_only=False):
         service=rpc(sid,'service','list',{})
         assert 'error' in service or denied(service), 'read-only credential unexpectedly obtained service data'
         assert denied(rpc(sid,'uci','set',{'config':'network','section':'lan','values':{}})), 'read-only credential unexpectedly can write UCI'
+        destroy=rpc(sid,'session','destroy',{})
+        if not denied(destroy):
+            assert denied(rpc(sid,'nightfall.relay.names','lookup',{'macs':[A]}))
+        short=data(rpc(ZERO_SESSION,'session','login',{'username':FIXTURE_USER,'password':FIXTURE_PASSWORD,'timeout':2}))
+        assert short['timeout']==2 and 0<short['expires']<=2
+        time.sleep(3)
+        assert denied(rpc(short['ubus_rpc_session'],'nightfall.relay.names','lookup',{'macs':[A]})), 'idle session did not expire'
+        print('PASS: dedicated session destroy remains best-effort; short idle session expired',flush=True)
         print('PASS: stock OpenWrt rpcd + uhttpd authenticated lookup on isolated loopback; anonymous denied, dedicated role cannot execute/read/configure, OFF/ON/reread, no foreign MAC/name leakage',flush=True)
     finally:
         for p in reversed(procs):

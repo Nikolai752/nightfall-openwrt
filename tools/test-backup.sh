@@ -15,6 +15,12 @@ EOF
 echo '{"theme":"night"}' > "$ROOT/etc/nightfall-prefs.json"
 dd if=/dev/urandom of="$ROOT/etc/nightfall-journal.log" bs=4096 count=10 2>/dev/null
 echo '{"logo":"custom"}' > "$ROOT/etc/nightfall-logo.json"
+# Pairing metadata, account configuration and live TLS assets are deliberately
+# outside the ordinary Nightfall backup even if present on this installation.
+relay_private="etc/config/nightfall_relay_names etc/config/rpcd etc/config/uhttpd etc/uhttpd-relay.crt etc/uhttpd-relay.key etc/uhttpd-relay.pem"
+mkdir -p "$ROOT/etc/config"
+for f in $relay_private; do printf 'synthetic-relay-private-fixture %s\n' "$f" > "$ROOT/$f"; done
+(cd "$ROOT" && sha256sum $relay_private) > "$TMP/relay-before.sha256"
 TOOL="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)/luci-app-nightfall-monitor/root/usr/libexec/nightfall-backup"
 export NF_ROOT="$ROOT" NF_TMP="$TMP" NF_BACKUP_DIR="$TMP/backups"
 
@@ -26,6 +32,16 @@ ARCHIVE=$(find "$TMP/backups" -name '*.tar.gz' -type f | head -n 1)
 gzip -t "$ARCHIVE"
 "$TOOL" list "$ARCHIVE" > "$TMP/list"
 grep -q 'files=4' "$TMP/list"
+tar -tzf "$ARCHIVE" > "$TMP/relay-archive.names"
+for f in $relay_private; do
+  if grep -Fxq "$f" "$TMP/relay-archive.names" || grep -Fxq "./$f" "$TMP/relay-archive.names"; then
+    echo "Relay private file present in app archive" >&2; exit 1
+  fi
+done
+if tar -xOzf "$ARCHIVE" | grep -aq 'synthetic-relay-private-fixture'; then
+  echo "Relay private fixture contents present in app archive" >&2; exit 1
+fi
+
 grep -q 'tool_version=1.28.6-rc1' "$TMP/list"
 NAME=$(basename "$ARCHIVE")
 "$TOOL" download-info "$NAME" > "$TMP/info"
@@ -68,6 +84,10 @@ echo "== sysupgrade keeps the portable settings, not transient data =="
 keep=luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-monitor
 for f in $(sed -n '/^FILES="/,/^"/p' "$TOOL" | sed '1d;$d'); do grep -Fxq "/etc/$f" "$keep"; done
 ! grep -q '^/tmp/' "$keep"
+relay_keep=luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-relay-names
+for f in $relay_private; do grep -Fxq "/$f" "$relay_keep"; done
+if grep -q '^/tmp/' "$relay_keep"; then echo 'Transient Relay state in keep list' >&2; exit 1; fi
+
 echo "== small non-aligned reads never copy the archive tail =="
 big=nightfall-backup-fixture-large.tar.gz
 dd if=/dev/zero of="$TMP/backups/$big" bs=1024 count=1024 2>/dev/null
@@ -129,6 +149,9 @@ grep -q 'changed' "$ROOT/etc/nightfall-prefs.json"
 "$TOOL" restore "$ARCHIVE" apply > "$TMP/restore"
 grep -q 'night' "$ROOT/etc/nightfall-prefs.json"
 grep -q '^TG_TOKEN=current-secret-token$' "$ROOT/etc/nightfall-monitor.conf"
+(cd "$ROOT" && sha256sum -c "$TMP/relay-before.sha256" >/dev/null)
+echo "Relay pairing/TLS settings: sysupgrade keep list only; Nightfall backup/restore leaves them untouched"
+
 
 echo "== rollback after an injected mid-restore failure =="
 ROOT2="$TMP/rollback-root"

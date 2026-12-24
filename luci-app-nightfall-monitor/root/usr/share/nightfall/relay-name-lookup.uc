@@ -29,12 +29,12 @@ function call() {
 	let req=json(raw), wanted=parseRequest(req);
 	if (!wanted) return failure();
 	let config=readConfig(); if (!config) return failure();
-	if (!length(wanted)) return {ok:true,rows:[]};
+	if (!length(wanted)) return lookup(req,config,null,'','',time());
 	let manual=readBounded('/etc/nightfall-devices.list',65536,true);
 	let leases=readBounded('/tmp/dhcp.leases',262144,true);
 	if (manual==null || leases==null) return failure();
 	// No command or argument is derived from the request. Reuse the local
-	// production WDS observer, then retain only fresh REACHABLE evidence.
+	// production live WDS observer; resolve only its REACHABLE/STALE members.
 	let p=popen('/usr/libexec/nightfall-wds 2>/dev/null','r');
 	if (!p) return failure();
 	let text=p.read(1048577), status=p.close();
