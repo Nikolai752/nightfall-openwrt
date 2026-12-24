@@ -4001,3 +4001,120 @@ msgstr "网络设备"
 
 msgid "Подтверждённый WDS-мост"
 msgstr "已确认的 WDS 网桥"
+
+msgid "Проверяю версию"
+msgstr "正在检查版本"
+
+msgid "Скачиваю и проверяю подписанный архив"
+msgstr "正在下载并验证签名压缩包"
+
+msgid "Проверяю содержимое архива"
+msgstr "正在检查压缩包内容"
+
+msgid "Обновление не требуется."
+msgstr "无需更新。"
+
+msgid "Устанавливаю версию %s"
+msgstr "正在安装版本 %s"
+
+msgid "--check несовместим с --file"
+msgstr "--check 与 --file 不兼容"
+
+msgid "coreutils-base64 установлен, но команда base64 недоступна"
+msgstr "coreutils-base64 已安装，但 base64 命令不可用"
+
+msgid "архив повреждён"
+msgstr "压缩包已损坏"
+
+msgid "в архиве недопустимые пути"
+msgstr "压缩包包含非法路径"
+
+msgid "в архиве нет файлов темы Nightfall"
+msgstr "压缩包中没有 Nightfall 主题文件"
+
+msgid "в архиве обнаружены недопустимые ссылки или специальные файлы"
+msgstr "压缩包中发现非法链接或特殊文件"
+
+msgid "для --allow-downgrade укажите --version или --file"
+msgstr "使用 --allow-downgrade 时需指定 --version 或 --file"
+
+msgid "КРИТИЧЕСКАЯ ОШИБКА: откат не выполнен полностью. Требуется ручное восстановление."
+msgstr "严重错误：回滚未完全执行，需要手动恢复。"
+
+msgid "неверный номер версии"
+msgstr "版本号无效"
+
+msgid "недоступна временная папка"
+msgstr "临时目录不可用"
+
+msgid "не найдена base64 и не обнаружен apk/opkg. Установите coreutils-base64 вручную"
+msgstr "未找到 base64 且未检测到 apk/opkg。请手动安装 coreutils-base64"
+
+msgid "Не удалось запустить Collector"
+msgstr "无法启动 Collector"
+
+msgid "Не удалось настроить Collector: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+msgstr "无法配置 Collector：请修复错误原因并执行 sh /etc/uci-defaults/40_nightfall-collector，配置成功后服务将启动。"
+
+msgid "не удалось определить установленную версию"
+msgstr "无法确定已安装版本"
+
+msgid "не удалось подготовить ключ"
+msgstr "无法准备密钥"
+
+msgid "не удалось получить список версий"
+msgstr "无法获取版本列表"
+
+msgid "не удалось проверить типы записей архива"
+msgstr "无法验证压缩包条目类型"
+
+msgid "не удалось создать рабочую папку"
+msgstr "无法创建工作目录"
+
+msgid "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
+msgstr "无法保存原有文件；更新已取消，已安装版本未变更"
+
+msgid "не удалось узнать последнюю версию"
+msgstr "无法获知最新版本"
+
+msgid "не удалось установить coreutils-base64 через apk. Выполните: apk update && apk add coreutils-base64"
+msgstr "无法通过 apk 安装 coreutils-base64。请执行：apk update && apk add coreutils-base64"
+
+msgid "не удалось установить coreutils-base64 через opkg. Выполните: opkg update && opkg install coreutils-base64"
+msgstr "无法通过 opkg 安装 coreutils-base64。请执行：opkg update && opkg install coreutils-base64"
+
+msgid "нужен usign (apk add usign или opkg install usign)"
+msgstr "需要 usign（apk add usign 或 opkg install usign）"
+
+msgid "Ошибка установки, прежняя версия восстановлена."
+msgstr "安装出错，已恢复原版本。"
+
+msgid "после --version нужен номер, например v1.16.2"
+msgstr "--version 后需要版本号，例如 v1.16.2"
+
+msgid "Службы Nightfall ещё работают. Установка прервана до замены файлов."
+msgstr "Nightfall 服务仍在运行，安装已在替换文件前中止。"
+
+msgid "Сначала отключите поиск имён: /usr/libexec/nightfall-relay-names-setup disable"
+msgstr "请先禁用名称搜索：/usr/libexec/nightfall-relay-names-setup disable"
+
+msgid "список версий пуст"
+msgstr "版本列表为空"
+
+msgid "Пакет %s уже установлен. Используйте пакетный менеджер вместо TAR."
+msgstr "软件包 %s 已安装，请使用软件包管理器代替 TAR。"
+
+msgid "неизвестный параметр: %s (справка: --help)"
+msgstr "未知参数：%s（帮助：--help）"
+
+msgid "нет действительной подписи %s.sig"
+msgstr "%s.sig 没有有效签名"
+
+msgid "не удалось скачать и проверить релиз %s"
+msgstr "无法下载并验证版本 %s"
+
+msgid "после установки версия %s, ожидалась %s. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
+msgstr "安装后版本为 %s，应为 %s。出现问题：请检查剩余空间（df -h）并使用 --force 重试。"
+
+msgid "файл не найден: %s"
+msgstr "文件未找到：%s"
