@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const blockCatalog = require('./test-block-error-catalog');
 module.exports = async function checkAccess(p, boot, mobile) {
 	const devicesSrc = fs.readFileSync(path.join(__dirname, '../luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-devices.js'),'utf8');
 	const css = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/mobile.css'),'utf8');
@@ -40,6 +41,8 @@ module.exports = async function checkAccess(p, boot, mobile) {
 			}
 			if (!/nightfall-(block|wol)$/.test(c)) return origExec(c,args);
 			const [op,mac]=args; calls.push([...args]);
+			if (op === 'block' && window.__blockRejected)
+				return JSON.stringify({ok:false,error:'общий MAC ретранслятора: выберите отдельное устройство'});
 			if (op==='list') return JSON.stringify({ok:true,devices:devs,hm:'0100',dow:'2',groups});
 			if (op==='log') return JSON.stringify({ok:true,log:[]});
 			if (op==='block' || op==='unblock') Object.assign(devs.find(d=>d.mac===mac), { active:op==='block', reason:op==='block'?'manual':'' });
@@ -50,6 +53,26 @@ module.exports = async function checkAccess(p, boot, mobile) {
 		await p.goto('http://t.local/page'); await p.evaluate(fixture, mode);
 		if (mobile) await p.addStyleTag({content:css});
 		await p.addScriptTag({content:monitor ? boot.replace("[ 'admin', 'status', 'overview' ]","[ 'admin', 'status', 'nightfall-monitor' ]") : boot});
+	}
+	// A bridge may be reclassified between the snapshot and the click. Keep the
+	// production command and display path, mocking only the backend reply/catalog.
+	for (const [catalog, expected] of [
+		[blockCatalog, '这是中继器的共享 MAC：请选择单独的设备'],
+		[{}, 'общий MAC ретранслятора: выберите отдельное устройство']
+	]) {
+		await start(false);
+		const section=p.locator('#view .nf-access-overview');
+		await section.locator(':scope > .cbi-title').click();
+		await section.locator('.nf-access-summary').filter({hasText:'Ноутбук'}).click();
+		await p.evaluate(catalog=>{
+			window.__blockRejected=true;
+			const old=window._;
+			window._=text=>catalog[text] || old(text);
+		},catalog);
+		await section.getByRole('button',{name:'Отключить',exact:true}).click();
+		const note=section.locator('.nf-blk-note');
+		await note.waitFor();
+		assert.equal(await note.textContent(),expected,'Overview → Internet access: localized backend rejection');
 	}
 	await start(false);
 	const card=p.locator('#view .nf-access-overview'), toggle=card.locator(':scope > .cbi-title');

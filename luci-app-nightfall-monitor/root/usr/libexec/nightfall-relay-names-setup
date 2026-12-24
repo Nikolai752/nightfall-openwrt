@@ -1,0 +1,175 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Local, interactive setup only. Never expose this tool through rpcd.
+set +x
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+LC_ALL=C
+export LC_ALL
+configdir=/etc/config
+passwd_file=/etc/passwd
+release_file=/etc/openwrt_release
+rpc_init=/etc/init.d/rpcd
+lock=/var/lock/nightfall-relay-names-setup.lock
+role=nightfall-relay-names
+section=nightfall_relay_names
+pkg=nightfall_relay_names
+stage=
+locked=0
+fail() { printf '%s\n' "Ошибка: $*" >&2; exit 1; }
+usage() { printf '%s\n' 'Использование: nightfall-relay-names-setup enable <MAC WDS-пира> [исключаемый MAC ...]' '              nightfall-relay-names-setup disable' >&2; exit 2; }
+cleanup() {
+  unset password confirm hash
+  if [ -n "$stage" ]; then rm -rf "$stage"; fi
+  if [ "$locked" = 1 ]; then rmdir "$lock" 2>/dev/null || :; fi
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+[ "$(id -u)" = 0 ] || fail 'Только локальный администратор.'
+[ "$#" -gt 0 ] || usage
+mode=$1; shift
+mac_ok() {
+  [ "${#1}" = 17 ] || return 1
+  printf '%s\n' "$1" | grep -Eq '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || return 1
+  case "$1" in 00:00:00:00:00:00|ff:ff:ff:ff:ff:ff) return 1 ;; esac
+  # Bit zero of the first octet must be clear (unicast).
+  case "$1" in ?[02468ace]:*) return 0 ;; *) return 1 ;; esac
+}
+peer=; excludes=
+case "$mode" in
+  enable)
+    [ "$#" -ge 1 ] && [ "$#" -le 17 ] || usage
+    peer=$1; shift
+    mac_ok "$peer" || fail 'Введите точный строчный unicast MAC WDS-радиопира.'
+    for m in "$@"; do
+      mac_ok "$m" || fail 'Недопустимый исключаемый MAC.'
+      [ "$m" != "$peer" ] || continue
+      case " $excludes " in *" $m "*) ;; *) excludes="${excludes:+$excludes }$m" ;; esac
+    done
+    # OpenWrt 25.12.6 introduced upstream fixes for restricted rpcd logins.
+    # Permit the supported 25.12 branch or later stable official releases;
+    # reject unknown/snapshot versions rather than enabling on old rpcd.
+    awk -F"'" '$1=="DISTRIB_RELEASE=" {n=split($2,v,"."); if(n==3 && v[1]~/^[0-9]+$/ && v[2]~/^[0-9]+$/ && v[3]~/^[0-9]+$/ && (v[1]+0>25 || (v[1]+0==25 && v[2]+0==12 && v[3]+0>=6))) ok=1} END{exit !ok}' "$release_file" 2>/dev/null || fail 'Требуется поддерживаемый OpenWrt 25.12.6 или новее с исправлениями rpcd.'
+    command -v openssl >/dev/null 2>&1 || fail 'Требуется openssl-util для создания SHA-512 crypt хеша.'
+    ;;
+  disable) [ "$#" = 0 ] || usage ;;
+  *) usage ;;
+esac
+command -v uci >/dev/null 2>&1 || fail 'Недоступна UCI.'
+command -v ubus >/dev/null 2>&1 || fail 'Недоступна ubus.'
+[ -x "$rpc_init" ] || fail 'Недоступна служба rpcd.'
+[ -f "$configdir/rpcd" ] && [ ! -L "$configdir/rpcd" ] || fail 'Некорректный файл rpcd.'
+[ ! -L "$configdir/$pkg" ] || fail 'Некорректный файл настроек службы.'
+[ ! -e "$configdir/$pkg" ] || [ -f "$configdir/$pkg" ] || fail 'Некорректный файл настроек службы.'
+mkdir "$lock" 2>/dev/null || fail 'Настройка уже выполняется. Проверьте блокировку; не удаляйте её во время работы.'
+locked=1
+stage=$(mktemp -d "$configdir/.nightfall-relay-names-setup.XXXXXX") || fail 'Не удалось создать защищённую область настройки.'
+# Avoid accidentally importing or committing unrelated UCI deltas.
+check_clean() {
+  for x in rpcd "$pkg"; do
+    pending=$(uci -q changes "$x" 2>/dev/null || :)
+    [ -z "$pending" ] || fail 'Есть несохранённые изменения UCI. Сохраните или отмените их перед настройкой.'
+  done
+}
+check_clean
+mkdir "$stage/delta" "$stage/override"
+cp "$configdir/rpcd" "$stage/rpcd.original"
+cp "$stage/rpcd.original" "$stage/rpcd"
+if [ -f "$configdir/$pkg" ]; then cp "$configdir/$pkg" "$stage/config.original"; fi
+# Use private UCI cursor; never run unquoted sensitive set commands as argv.
+suci() { uci -q -c "$stage" -C "$stage/override" -t "$stage/delta" "$@"; }
+# Prepare a disabled file first. The peer setting is never present on an
+# enabled service during a credential update, even after an interrupted setup.
+write_config() {
+  enabled=$1
+  { printf "config lookup 'lookup'\n\toption enabled '%s'\n" "$enabled"
+    if [ "$enabled" = 1 ]; then
+      printf "\toption peer '%s'\n" "$peer"
+      for m in $excludes; do printf "\tlist exclude '%s'\n" "$m"; done
+    fi
+  } >"$stage/$pkg"
+  chmod 600 "$stage/$pkg" || fail 'Не удалось защитить настройки службы.'
+  mv "$stage/$pkg" "$configdir/$pkg" || fail 'Не удалось сохранить настройки службы.'
+}
+# An explicit disable takes effect even if a manually modified/colliding
+# login cannot safely be removed. Do not silently overwrite such an account.
+if [ "$mode" = disable ]; then
+  check_clean
+  if [ -f "$stage/config.original" ]; then
+    cmp -s "$stage/config.original" "$configdir/$pkg" || fail 'Настройки службы изменились. Повторите настройку.'
+  else
+    [ ! -e "$configdir/$pkg" ] && [ ! -L "$configdir/$pkg" ] || fail 'Настройки службы изменились. Повторите настройку.'
+  fi
+  write_config 0
+  cp "$configdir/$pkg" "$stage/config.original"
+fi
+old=$(suci -X show rpcd) || fail 'Не удалось проверить конфигурацию rpcd.'
+managed=0
+if kind=$(suci get "rpcd.$section"); then
+  [ "$kind" = login ] && [ "$(suci get "rpcd.$section.username" || :)" = "$role" ] &&
+    [ "$(suci get "rpcd.$section.nightfall_owned" || :)" = 1 ] &&
+    [ "$(suci get "rpcd.$section.read" || :)" = "$role" ] &&
+    ! suci get "rpcd.$section.write" >/dev/null 2>&1 || fail 'Именованная секция rpcd занята или была изменена. Не перезаписываю её.'
+  managed=1
+fi
+# Same username in any other login is a collision, including anonymous sections.
+for row in $(printf '%s\n' "$old" | sed -n 's/^rpcd\.\([a-zA-Z0-9_]*\)=login$/\1/p'); do
+  [ "$row" = "$section" ] && continue
+  [ "$(suci get "rpcd.$row.username" || :)" != "$role" ] || fail 'Уже существует другой одноимённый логин rpcd.'
+done
+unset old
+if [ "$mode" = enable ]; then
+  [ -r "$passwd_file" ] || fail 'Не удалось проверить системные учётные записи.'
+  if awk -F: -v u="$role" '$1==u {found=1} END{exit !found}' "$passwd_file"; then fail 'Одноимённая системная учётная запись уже существует.'; fi
+  # Password entered only through the local terminal, never shell arguments,
+  # UCI argument vectors, temporary files, or logs. Disable shell xtrace above.
+  [ -r /dev/tty ] || fail 'Нужен интерактивный терминал SSH.'
+  # BusyBox ash's read -s handles terminal echo itself. Stock OpenWrt does
+  # not provide stty. Prompt from the same builtin rather than echoing input.
+  IFS= read -r -s -p "Пароль для $role (24–128 символов): " password </dev/tty || fail 'Ввод прерван.'
+  printf '\n' >/dev/tty
+  IFS= read -r -s -p 'Повторите пароль: ' confirm </dev/tty || fail 'Ввод прерван.'
+  printf '\n' >/dev/tty
+  [ "$password" = "$confirm" ] || fail 'Пароли не совпадают.'
+  [ "${#password}" -ge 24 ] && [ "${#password}" -le 128 ] || fail 'Длина пароля не соответствует требованиям.'
+  # Printable ASCII without whitespace handles all clients and avoids line splitting.
+  case "$password" in *[!\!-~]*) fail 'Допустимы печатные ASCII-символы без пробелов.' ;; esac
+  hash=$(printf '%s\n' "$password" | openssl passwd -6 -stdin 2>/dev/null) || fail 'Не удалось создать парольный хеш.'
+  unset password confirm
+  printf '%s\n' "$hash" | grep -Eq '^\$6\$[a-zA-Z0-9./]{1,16}\$[a-zA-Z0-9./]{86}$' || fail 'Недопустимый формат SHA-512 crypt.'
+fi
+if [ "$managed" = 1 ]; then suci delete "rpcd.$section" || fail 'Не удалось обновить секцию rpcd.'; fi
+if [ "$mode" = enable ]; then
+  { printf '%s\n' "set rpcd.$section=login" "set rpcd.$section.username='$role'" "set rpcd.$section.password='$hash'" "add_list rpcd.$section.read='$role'" "set rpcd.$section.nightfall_owned='1'"; } | suci batch >/dev/null 2>&1 || fail 'Не удалось подготовить настройки rpcd.'
+  unset hash
+fi
+if [ "$managed" = 1 ] || [ "$mode" = enable ]; then suci commit rpcd || fail 'Не удалось подготовить настройки rpcd.'; fi
+# Check all files again immediately before publication. No existing rpcd
+# sections are changed; rpcd is restarted, not reloaded (old sessions expire).
+check_clean
+cmp -s "$stage/rpcd.original" "$configdir/rpcd" || fail 'Файл rpcd изменился. Повторите настройку.'
+if [ -f "$stage/config.original" ]; then
+  cmp -s "$stage/config.original" "$configdir/$pkg" || fail 'Настройки службы изменились. Повторите настройку.'
+else
+  [ ! -e "$configdir/$pkg" ] && [ ! -L "$configdir/$pkg" ] || fail 'Настройки службы изменились. Повторите настройку.'
+fi
+write_config 0
+if [ "$managed" = 1 ] || [ "$mode" = enable ]; then
+  chmod 600 "$stage/rpcd" || fail 'Не удалось защитить rpcd. Служба выключена.'
+  cmp -s "$stage/rpcd.original" "$configdir/rpcd" || fail 'Файл rpcd изменился. Служба выключена.'
+  mv "$stage/rpcd" "$configdir/rpcd" || fail 'Не удалось сохранить rpcd. Служба выключена.'
+  if ! "$rpc_init" restart >/dev/null 2>&1; then fail 'Не удалось перезапустить rpcd. Служба выключена. Проверьте результат вручную.'; fi
+fi
+if [ "$mode" = enable ]; then
+  i=0
+  while ! ubus -S list nightfall.relay.names 2>/dev/null | grep -qx 'nightfall.relay.names'; do
+    [ "$i" -lt 5 ] || fail 'Модуль rpcd недоступен. Служба выключена.'
+    i=$((i+1)); sleep 1
+  done
+  write_config 1
+  printf '%s\n' "Поиск имён включён для WDS-пира $peer. Логин: $role. Используйте только проверенное HTTPS-соединение."
+else
+  printf '%s\n' 'Поиск имён выключен; управляемый логин rpcd удалён.'
+fi

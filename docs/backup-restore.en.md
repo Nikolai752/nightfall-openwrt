@@ -52,3 +52,7 @@ Nightfall stages replacements and rollback copies before applying changes. If re
 - Back up `/etc/nightfall-device-map.list` separately. Verify address ownership before reusing it. Temporary confirmations and DAD/MLD pairs are rebuilt or expire.
 - [Traffic history](traffic-accounting.en.md) is saved separately to `PERSIST_DIR`. The settings archive does not preserve RAM counters or replace a copy of the history directory.
 - OpenWrt sysupgrade with settings retained is separate from a Nightfall backup. Its keep list includes `/etc/nightfall-apps.list` (custom rules) and `/etc/nightfall-apps.prev` (original dnsmasq logging settings) when they exist. Check `sysupgrade -l` before flashing.
+
+## Nightfall Relay pairing
+
+A Nightfall application backup does not include pairing configuration, rpcd/uhttpd configuration or the TLS private key. A theme update does not require restoring a system archive or pairing again. Before a **firmware** sysupgrade with settings retained, inspect `sysupgrade -l` locally. The source's keep list covers existing `/etc/config/nightfall_relay_names`, `/etc/config/rpcd`, `/etc/config/uhttpd` and `/etc/uhttpd-relay.{crt,key,pem}`; check custom TLS paths separately. A system backup can contain the TLS private key and password hash: encrypt it and never attach it to a support report. [Post-update checks and safe disabling](relay-client-names.en.md).

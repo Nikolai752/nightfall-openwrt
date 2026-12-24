@@ -455,7 +455,7 @@ return view.extend({
 			run(args).then(r => {
 				S.busy = false;
 				S.noteMac = owner;
-				S.note = r && r.ok ? ok : ((r && r.error) || _('Нет ответа от роутера. Выйдите и войдите в LuCI снова (права обновляются при входе).'));
+				S.note = r && r.ok ? ok : ((r && typeof r.error === 'string' && r.error && _(r.error)) || _('Нет ответа от роутера. Выйдите и войдите в LuCI снова (права обновляются при входе).'));
 				refresh();
 			}).catch(() => { S.busy = false; S.noteMac = owner; S.note = _('Не получилось выполнить команду.'); refresh(); });
 		}

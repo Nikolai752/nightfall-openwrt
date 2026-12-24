@@ -20,6 +20,7 @@ const domMethods = fs.existsSync(externalDOM) ? (() => {
 	const js = fs.readFileSync(externalDOM, 'utf8');
 	return [ 'elem', 'parse', 'attr', 'append', 'create' ].map(k => js.match(new RegExp('^\\t\\t' + k + '\\([^)]*\\) \\{[\\s\\S]*?^\\t\\t\\},', 'm'))[0]).join('\n');
 })() : '';
+const blockCatalog = require('./test-block-error-catalog');
 const asciiLong = 'PC' + 'LongDeviceName'.repeat(7);
 
 async function start(page, dark = false) {
@@ -57,6 +58,8 @@ async function start(page, dark = false) {
 			const [op,key,...v] = args;
 			const d = devices.find(x=>x.mac===key);
 			let reply = {ok:true};
+			if (op === 'pause' && window.__pauseError)
+				return { code: 1, stdout: JSON.stringify({ok:false, error:window.__pauseError}) };
 			if (cmd.endsWith('nightfall-history')) {
 				if (op === 'known') reply = {now:10000,rows:[[mac(1),'Old',8000],[mac(0),'New',9500]]};
 				else if (op === 'devdaily') reply = {now:10000,rows:[['20261221','192.0.2.7',1048576,0,mac(0)],['20261221','192.0.2.1',2097152,0,mac(1)]]};
@@ -256,7 +259,36 @@ async function run(browser, width, deep) {
 	} finally { await page.close(); }
 }
 
+// The router may reject a pause if the device has just been blocked elsewhere.
+async function checkBlockMessages(browser) {
+	const page = await browser.newPage();
+	try {
+		await start(page);
+		await row(page,'00').click();
+		const card = panel(page), pause = card.getByRole('button',{name:'Отключить на 1 час',exact:true});
+		if (!await pause.isVisible()) await card.getByText('Доступ и расписание',{exact:true}).click();
+		for (const [source, catalog, expected] of [
+			['сначала снимите ручную блокировку', blockCatalog, '请先解除手动封锁'],
+			['сначала снимите ручную блокировку', {}, 'сначала снимите ручную блокировку'],
+			['Новая ошибка проверки', blockCatalog, 'Новая ошибка проверки']
+		]) {
+			await page.evaluate(([key,catalog]) => {
+				window.__pauseError = key;
+				window._ = text => catalog[text] || text;
+			}, [source, catalog]);
+			const n = await page.evaluate(() => __devicesTest.calls.filter(c=>c[1]==='pause').length);
+			await pause.click();
+			await page.waitForFunction(count => __devicesTest.calls.filter(c=>c[1]==='pause').length > count, n);
+			const notice = card.locator('[role=status]');
+			await notice.waitFor();
+			const actual = await notice.textContent();
+			assert.equal(actual,expected,'Status → Devices: backend pause error in the selected language');
+		}
+	} finally { await page.close(); }
+}
+
 async function checkDevices(browser) {
+	await checkBlockMessages(browser);
 	const replay = await browser.newPage({ timezoneId:'Pacific/Honolulu' });
 	try {
 		await start(replay);

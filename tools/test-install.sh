@@ -245,6 +245,28 @@ tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo >/dev/null || fail 
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора zh_Hans"
 tar -xOf "$ARCH" ./etc/uci-defaults/41_luci-i18n-nightfall-zh-cn >/dev/null || fail "в реальном архиве отсутствует регистрация zh_cn"
 mkfs() { r=$1; rm -rf "$r"; mkdir -p "$r/tmp" "$r/etc"; tar -xzf "$ARCH" -C "$r"; for f in monitor.conf prefs.json logo.json bg.json known.list block.list; do echo x > "$r/etc/nightfall-$f"; done; echo x > "$r/tmp/nightfall-root.tar.gz"; mkdir -p "$r/tmp/nightfall"; }
+# This real release-format TAR ships an explicit sysupgrade keep list, not
+# per-router private TLS material or the dedicated account's password hash.
+relay_private="etc/config/nightfall_relay_names etc/config/rpcd etc/config/uhttpd etc/uhttpd-relay.crt etc/uhttpd-relay.key etc/uhttpd-relay.pem"
+tar -tzf "$ARCH" > "$T/real-archive.names"
+tar -xOf "$ARCH" ./lib/upgrade/keep.d/nightfall-relay-names > "$T/relay.keep"
+ok_relay=1
+for f in $relay_private; do
+  grep -Fxq "/$f" "$T/relay.keep" && ! grep -Fxq "./$f" "$T/real-archive.names" || ok_relay=0
+done
+[ "$ok_relay" = 1 ] && pass "Relay private state excluded from TAR, explicit sysupgrade keep list shipped" || fail "Relay keep/private archive boundary"
+R=$T/relay-preserve; mkfs "$R"; mkdir -p "$R/etc/config"
+for f in $relay_private; do printf 'synthetic-private %s\n' "$f" > "$R/$f"; done
+(cd "$R" && sha256sum $relay_private) > "$T/relay-preserve.sha256"
+sign "$ARCH"
+if run "$R" --file "$ARCH" --force > "$T/relay-update.out" &&
+   (cd "$R" && sha256sum -c "$T/relay-preserve.sha256" >/dev/null) &&
+   [ -f "$R/lib/upgrade/keep.d/nightfall-relay-names" ]; then
+  pass "real Nightfall TAR update preserves Relay pairing, rpcd role and uhttpd certificates"
+else
+  fail "Relay pairing/TLS update preservation"
+fi
+
 un() { r=$1; shift; NF_ROOT="$r" sh uninstall.sh "$@" 2>&1; }
 left() { find "$1" -iname '*nightfall*' 2>/dev/null | grep -v '/etc/nightfall-'; }
 

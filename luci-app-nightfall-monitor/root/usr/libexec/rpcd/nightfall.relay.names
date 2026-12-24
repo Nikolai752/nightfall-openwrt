@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# ACL and authentication are enforced by the stock rpcd/uhttpd session layer.
+# No caller-controlled environment, shell arguments or commands.
+case "$#:$1:$2" in
+  1:list:) printf '%s\n' '{"lookup":{"macs":[],"ttl":0}}';;
+  2:call:lookup)
+    export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+    unset NF_WDS_SYSFS
+    exec /usr/bin/ucode /usr/share/nightfall/relay-name-lookup.uc;;
+  *) exit 1;;
+esac

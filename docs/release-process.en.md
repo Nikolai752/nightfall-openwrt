@@ -22,6 +22,8 @@ Before merging:
 
 `tools/check-release.sh` validates the tag format, the first changelog heading, and the presence of change bullets.
 
+For a name-lookup change, require `relay-names-native` on **both** OpenWrt 25.12.6 and 25.12.7. Review pairing/rollback instructions and `keep.d`; do not include a user's configuration, passwords, private keys or client identifiers in archives, sources, logs or screenshots. Test the previous release's updater with synthetic settings and distinguish that result from a physical-router test.
+
 ## 3. Merge and tag
 1. Confirm PR CI passes and the test build has been reviewed.
 2. Merge the PR into `main`. The release workflow verifies that the tagged commit is already in `origin/main`; a tag on an unmerged branch fails.

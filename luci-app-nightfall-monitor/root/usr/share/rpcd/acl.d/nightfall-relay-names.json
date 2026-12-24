@@ -1,0 +1,6 @@
+{
+  "nightfall-relay-names": {
+    "description": "Read only the confirmed names of requested clients behind the explicitly paired WDS peer",
+    "read": { "ubus": { "nightfall.relay.names": [ "lookup" ] } }
+  }
+}

@@ -27,3 +27,5 @@
 **中文。** 概览紧凑列表和原生「网络 → 无线」列表仅在无线对端 MAC 和 AP 接口与本地 WDS 证据相符时添加 WDS 标记。不添加网桥后的终端，也不修改原有控制。证据不可用时隐藏标记。中继器自身客户端的信号仍需在中继器的无线页面查看，Nightfall 不进行远程轮询。
 
 Вошло в **v1.31.1** / Included in **v1.31.1** / 已包含于 **v1.31.1**。
+
+**Синхронизация имён / Name lookup / 名称查询 (v1.31.2).** Сам показ WDS на основной точке не требует пароля. Отдельная, необязательная служба позволяет сопряжённому Relay запросить подтверждённые имена по MAC. This is separate from the local WDS display: no remote client RSSI or traffic classification is added. 该可选功能与本地 WDS 显示独立，不提供远端信号或流量分类。 [Русский](relay-client-names.md) · [English](relay-client-names.en.md) · [简体中文](relay-client-names.zh-CN.md).

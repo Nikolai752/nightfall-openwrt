@@ -304,14 +304,19 @@ uci commit luci
 - **设备流量统计：** 需要 `net.netfilter.nf_conntrack_acct=1`。可执行 `echo "net.netfilter.nf_conntrack_acct=1" >> /etc/sysctl.conf && sysctl -p`。启用 Flow Offloading 后，部分流量可能无法统计，数值可能偏低。
 - **唤醒设备：** 需要安装 `etherwake`。如果不显示温度，请提供命令 `ls /sys/class/thermal/*/type /sys/class/hwmon/*/name` 的输出。
 
+[原生 OpenWrt WDS：网桥后设备、关联列表对端标记及网络设备分组](docs/native-wds.md)。自 v1.31.1 起支持，无需密码、Python 或在中继器安装组件。
+
+v1.31.2 新增 [Nightfall Relay 可选客户端名称查询](docs/relay-client-names.zh-CN.md)，使用专用账户、经过验证的 HTTPS 和单个已配对的 WDS 对端。不配置则不改变原有行为。
+
 ## 系统要求与兼容性
 
 - **目标平台为 OpenWrt 25.12 和 LuCI。** 23.05 和 24.10 的 LuCI 模板及菜单可能不同，尚未确认兼容性。21.02 及更早版本不受支持。
-- **CPU 架构不受限制：** 主题不包含编译后的程序，主要由 CSS、JavaScript、模板和 Shell 脚本组成。
-- **存储空间：** 安装后的主题约占 1.4 MB。对于只有 4–8 MB 闪存的路由器，这可能较多；16 MB 及以上通常更合适。如空间不足，可删除 iPhone 启动画面目录 `/www/luci-static/nightfall/splash`。
+- **架构：**LuCI 界面不依赖 CPU 架构；通用 TAR 还包含可选的静态 AArch64 DNS Observer。不要假定该二进制文件能在其他架构上运行。
+- **存储：**安装前请用 `df -h /overlay /tmp` 确认解包和安装临时文件都有足够的可用空间。仅凭闪存的总容量无法判断剩余空间。
 - **RAM：** 历史数据保存在 `/tmp`。对于 RAM 不超过 64 MB 的路由器，占用可能比较明显。
 - **温度：** 从 `/sys/class/thermal` 和 `/sys/class/hwmon` 读取。如果设备没有相应传感器，则不会显示温度，其他功能不受影响。
 - **设备流量统计：** 需要 `nf_conntrack`（见“配置”）。
+- **仅名称同步：**需要可唯一确认的原生 WDS 对端、经过证书验证的 HTTPS 和已修复的 rpcd；首次设置主路由器需 `openssl`。原生检查覆盖 OpenWrt 25.12.6、25.12.7。仅显示 WDS 不需要这些条件。
 
 ## 测试状态
 
@@ -348,5 +353,3 @@ usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
 主题、监视器和 DNS Observer 采用 [Apache License 2.0](LICENSE)。作者声明见 [NOTICE](NOTICE)，静态运行库的许可信息见 [musl-COPYRIGHT](LICENSES/musl-COPYRIGHT)。
 
 [参与贡献](CONTRIBUTING.md) · [报告安全问题](SECURITY.md)
-
-[原生 OpenWrt WDS：网桥后设备、关联列表对端标记及网络设备分组](docs/native-wds.md)。自 v1.31.1 起支持，无需密码、Python 或在中继器安装组件。
