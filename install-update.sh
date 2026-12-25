@@ -445,7 +445,7 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observe
 	if [ "$pkg" = nightfall-dns-observer ]; then
 		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
 	fi
-	if nf_packaged "$pkg"; then die "Пакет $pkg уже установлен. Используйте пакетный менеджер вместо TAR."; fi
+	if nf_packaged "$pkg"; then die "Пакет $pkg установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"; fi
 done
 state installing 65 "Сохраняю копию текущих файлов"
 

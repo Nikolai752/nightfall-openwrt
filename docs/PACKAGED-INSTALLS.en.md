@@ -1,0 +1,90 @@
+# Installation and update paths for firmware builders
+
+[Русский](PACKAGED-INSTALLS.md) · [English](PACKAGED-INSTALLS.en.md) · [简体中文](PACKAGED-INSTALLS.zh-CN.md)
+
+Nightfall can reach a router in three different ways. Each form has a different update path, and mixing them is deliberately blocked. This guide explains which form fits firmware builds and how to keep devices updatable.
+
+## The three installation forms
+
+### 1. Signed tar installer (default, self-updating)
+
+The one-command installer and the in-place updater (`/usr/libexec/nightfall-update`) install plain files onto the router. Every archive is verified against the release signature before anything is installed. Devices installed this way update themselves: LuCI, SSH and the Telegram bot all share the same signed updater.
+
+**This is the only form that can update in place.** Choose it whenever possible.
+
+### 2. OpenWrt packages built from the shipped Makefiles
+
+The repository ships `luci-theme-nightfall/Makefile`, `luci-app-nightfall-monitor/Makefile` and `nightfall-dns-observer/Makefile`, so firmware builders can compile Nightfall into their images as proper apk/opkg packages. Files installed this way are **owned by the package manager**.
+
+Important consequence: Nightfall does not operate an official public apk feed. Unless you run your own feed, a package-managed installation **has nowhere to fetch updates from** — rebuilding and reflashing the firmware is the only way the package manager path advances. (With your own signed apk feed, package updates are technically possible; the point is the absence of an official one.) The tar updater refuses to touch packaged files (see the guard below), so these devices are frozen at the version baked into the image.
+
+Use this form only if you intentionally ship version-locked images and accept that end users cannot update Nightfall between firmware releases.
+
+### 3. Preinstalled as plain files in the firmware image (recommended for builders)
+
+OpenWrt buildroot copies everything under its `files/` overlay into the image verbatim, **without registering any package ownership**. Extracting a release archive into that overlay gives you the best of both worlds:
+
+- Nightfall works out of the box after flashing
+- the file layout is identical to what the signed installer produces
+- the tar updater sees no package ownership, so devices keep updating themselves through the normal signed channel
+
+To refresh the baked-in version before building, download the latest `nightfall-root.tar.gz` release asset and extract it into the buildroot `files/` tree, preserving paths. A minimal helper looks like:
+
+```sh
+cd /path/to/buildroot || exit 1
+TAG=v1.31.2   # pin the release — never use 'latest' in a build, images must be reproducible
+WORKDIR=$(mktemp -d) || exit 1
+trap 'rm -rf "$WORKDIR"' EXIT
+curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
+  https://github.com/Nikolai752/nightfall-openwrt/releases/download/$TAG/nightfall-root.tar.gz || exit 1
+curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz.sig" \
+  https://github.com/Nikolai752/nightfall-openwrt/releases/download/$TAG/nightfall-root.tar.gz.sig || exit 1
+cat > "$WORKDIR/nightfall-release.pub" <<'KEY'
+untrusted comment: Nightfall release key
+RWRjPPmozW9U+pdpKtqOwjdoNVx5jLQ1sLpJOKWfdA7g+blLlVC6dY1v
+KEY
+# verify the signature BEFORE extracting; the archive version is checked against the tag
+usign -V -p "$WORKDIR/nightfall-release.pub" -x "$WORKDIR/nightfall-root.tar.gz.sig" -m "$WORKDIR/nightfall-root.tar.gz" || exit 1
+ARCHVER=$(tar -xzOf "$WORKDIR/nightfall-root.tar.gz" ./www/luci-static/nightfall/version.json 2>/dev/null | sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p')
+[ "$ARCHVER" = "${TAG#v}" ] || { echo "version mismatch: archive $ARCHVER, tag $TAG" >&2; exit 1; }
+mkdir -p files
+tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
+```
+
+(Adjust for your download restrictions; any mirror prefix that serves release assets works — fetch the `.sig` through the same prefix. The public key is the same one embedded in `install-update.sh`. Every download step aborts the script on error, so a stray archive of a different version left in a shared temp dir can never be picked up: the work directory is freshly created and the archive version is checked against the tag before extraction.)
+
+Do **not** also enable the Nightfall apk packages in the same image — that recreates the mixed ownership the guard exists to prevent.
+
+## Why the tar updater refuses packaged installations
+
+Since v1.31 the installer checks whether any Nightfall file it is about to write is owned by apk/opkg. Overwriting package-managed files would silently desynchronize the package database: the package system would believe its files are in place while different content sits on disk, and a later package operation could restore stale files over a newer installation. The guard stops before touching anything and reports:
+
+```
+Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md
+```
+
+If you see this message, the device has a package-managed installation and the tar updater cannot help it. The realistic options are:
+
+1. **Keep the packaged form** and update only through firmware rebuilds/reflashes.
+2. **For future firmware builds**, switch to the `files/` overlay form above so the question never comes up again.
+
+Migration of already-deployed packaged devices to tar ownership is deliberately not documented here: removing the monitor package can revoke Relay name pairing, and the tar rollback cannot restore the package database. A tested migration path with preservation and rollback will be published separately once validated.
+
+## Firmware dependencies and the AArch64 limitation
+
+The `files/` overlay form and the in-place updater need these in the image:
+
+- `usign` — verifies the signature of every archive before installation (the updater refuses to run without it)
+- `base64` — the busybox applet or `coreutils-base64` (the updater can install the package itself, but a pre-baked image is safer offline)
+- `wget` or `curl` — release downloads (stock busybox wget is sufficient)
+- `luci-base` — the theme and the app are LuCI components
+
+Architecture limitation: the release archive carries a static DNS Observer built for **AArch64 only** (details in [dns-observer](dns-observer.md)). On devices of other architectures the Observer does not run, while the rest of Nightfall works fully — this is expected behavior, not an installation failure. If you need the Observer on a non-AArch64 target, build the `nightfall-dns-observer/` package with the target toolchain — noting that all the packaged-form limitations from section 2 then apply.
+
+## Quick reference
+
+| Installation form | Out of box in firmware | In-place updates | Ownership |
+|---|---|---|---|
+| Signed tar installer | no (install once) | yes, signed and verified | tar updater |
+| apk/opkg packages | yes | **no path exists** | package manager |
+| `files/` overlay preinstall | yes | yes, signed and verified | tar updater |
