@@ -217,14 +217,39 @@ for p in $packages; do
 done
 printf '%s\n' "$@" > "$work/candidate-targets.txt"
 set -- $packages nightfall-apk-feed-info
-qcandidate query --all-matches --from repositories --fields name,version,file-size,installed-size "$@" > "$work/candidate-sizes.txt" || fail 'cannot estimate candidate sizes'
-# Reject truncated or malformed native size results before estimating space.
-for sizes in "$work/original-closure.txt" "$work/candidate-sizes.txt"; do
-    awk 'BEGIN{RS=""; FS="\n"} {name=fs=0;for(i=1;i<=NF;i++){
-        if($i~/^Name: /)name++; if($i~/^File-Size: [0-9]+$/)fs++;
-        if($i~/^Installed-Size: / && $i!~/^Installed-Size: [0-9]+$/)bad=1
-    } if(name!=1 || fs!=1)bad=1;n++} END{exit bad || !n}' "$sizes" || fail 'incomplete signed size metadata'
-done
+qcandidate query --all-matches --from repositories --fields name,version,arch,file-size,installed-size "$@" > "$work/candidate-sizes.txt" 2>"$work/candidate-sizes.err" || fail 'cannot estimate candidate sizes'
+[ ! -s "$work/candidate-sizes.err" ] || fail 'cannot estimate candidate sizes'
+# Accept only complete signed package records, never diagnostics. APK omits
+# zero numeric fields, so Installed-Size may be absent, but File-Size may not.
+size_records() {
+    awk -v abi="$architecture" 'BEGIN{RS="";FS="\n"}
+      {
+        name=ver=arch=size=""; nn=nv=na=nf=ni=0
+        for(i=1;i<=NF;i++) {
+          if($i~/^Name: [A-Za-z0-9][A-Za-z0-9+_.-]*$/) {name=substr($i,7);nn++}
+          else if($i~/^Version: [A-Za-z0-9][A-Za-z0-9._~-]*$/) {ver=substr($i,10);nv++}
+          else if($i~/^Arch: [A-Za-z0-9_.-]+$/) {arch=substr($i,7);na++}
+          else if($i~/^File-Size: [1-9][0-9]*$/) {size=substr($i,12);nf++}
+          else if($i~/^Installed-Size: [0-9]+$/) ni++
+          else bad=1
+        }
+        if(nn!=1 || nv!=1 || na!=1 || nf!=1 || ni>1 || seen[name]++ || (arch!=abi && arch!="noarch")) bad=1
+        print name "|" ver "|" arch "|" size; n++
+      }
+      END{exit bad || !n}' "$1"
+}
+size_records "$work/original-closure.txt" > "$work/original-files.tmp" || fail 'incomplete signed size metadata'
+size_records "$work/candidate-sizes.txt" > "$work/candidate-files.tmp" || fail 'incomplete signed size metadata'
+# The recursive result must include every exact installed target. Candidate
+# results must have exactly the requested set, including the metadata APK.
+awk -F'|' 'FNR==NR {wanted[$1]=$2 "|" $3; next}
+    ($1 in wanted) {if($2 "|" $3!=wanted[$1] || seen[$1]++) bad=1}
+    END {for(p in wanted)if(seen[p]!=1)bad=1; exit bad}' "$work/installed-identities.tsv" "$work/original-files.tmp" || fail 'original closure omits immutable target'
+awk -F'|' -v abi="$architecture" -v meta="$version" '
+    FNR==NR {split($0,a,"="); wanted[a[1]]=a[2]; next}
+    {wanted["nightfall-apk-feed-info"]=meta; expected=($1=="nightfall-dns-observer" ? abi : "noarch");
+     if(!($1 in wanted) || $2!=wanted[$1] || $3!=expected || seen[$1]++)bad=1}
+    END {for(p in wanted)if(seen[p]!=1)bad=1; exit bad}' "$work/candidate-targets.txt" "$work/candidate-files.tmp" || fail 'candidate signed metadata set mismatch'
 # Conservative space for two copies, extraction, both payload directions and reserve.
 space() { df -Pk "$1" | awk 'END{if($4~/^[0-9]+$/) print $4; else exit 1}'; }
 kit_free=$(space "$parent") || fail 'cannot read kit disk space'
@@ -235,20 +260,41 @@ need=$(awk '/^File-Size: /{f+=$2} /^Installed-Size: /{i+=$2} END {print int((2*f
 need_overlay=$(awk '/^Installed-Size: /{i+=$2} END {print int((i+1023)/1024)+8192}' "$work/original-closure.txt" "$work/candidate-sizes.txt")
 [ "$kit_free" -ge "$need" ] && [ "$overlay_free" -ge "$need_overlay" ] || fail 'insufficient space for offline recovery staging'
 printf 'kit_required_kib=%s\noverlay_required_kib=%s\n' "$need" "$need_overlay" > "$work/space.txt"
+# Fetch into freshly created directories; apk fetch may succeed even when a
+# requested dependency is absent. Prove the exact signed set and sizes after
+# each fetch, then compare every file with a second fresh, index-verified copy.
+check_files() (
+    dir=$1; listing=$2; reference=${3:-}
+    expected=0
+    while IFS='|' read -r name ver arch size; do
+        filename="$name-$ver.apk"; f="$dir/$filename"
+        [ -f "$f" ] && [ ! -L "$f" ] && [ "$(wc -c < "$f" | awk '{print $1}')" = "$size" ] || exit 1
+        [ -z "$reference" ] || cmp -s "$f" "$reference/$filename" || exit 1
+        expected=$((expected+1))
+    done < "$listing"
+    actual=0
+    for f in "$dir"/*.apk; do
+        [ -f "$f" ] && [ ! -L "$f" ] || exit 1
+        actual=$((actual+1))
+    done
+    [ "$actual" = "$expected" ]
+)
 set --; while IFS= read -r constraint; do set -- "$@" "$constraint"; done < "$work/original-versions.txt"
-qoriginal fetch --recursive --from repositories --output "$work/originals" "$@" >/dev/null || fail 'original fetch/identity verification failed'
+qoriginal fetch --recursive --from repositories --output "$work/originals" "$@" >/dev/null 2>"$work/fetch.err" &&
+    [ ! -s "$work/fetch.err" ] && check_files "$work/originals" "$work/original-files.tmp" || fail 'original fetch/identity verification failed'
 set -- $packages nightfall-apk-feed-info
-qcandidate fetch --from repositories --output "$work/candidate" "$@" >/dev/null || fail 'candidate fetch/identity verification failed'
-# Re-check BOTH staged indexes/artifacts in a fresh directory, no size-based hit.
+qcandidate fetch --from repositories --output "$work/candidate" "$@" >/dev/null 2>"$work/fetch.err" &&
+    [ ! -s "$work/fetch.err" ] && check_files "$work/candidate" "$work/candidate-files.tmp" || fail 'candidate fetch/identity verification failed'
 mkdir "$work/recheck"
 set --; while IFS= read -r constraint; do set -- "$@" "$constraint"; done < "$work/original-versions.txt"
-repoapk "$work/originals" "$work/original-keys" fetch --recursive --from repositories --output "$work/recheck" "$@" >/dev/null || fail 'staged original recovery index incomplete'
-for f in "$work/originals"/*.apk; do cmp -s "$f" "$work/recheck/$(basename "$f")" || fail 'staged original differs from verified identity'; done
+repoapk "$work/originals" "$work/original-keys" fetch --recursive --from repositories --output "$work/recheck" "$@" >/dev/null 2>"$work/fetch.err" &&
+    [ ! -s "$work/fetch.err" ] && check_files "$work/recheck" "$work/original-files.tmp" "$work/originals" || fail 'staged original recovery index incomplete or differs from verified identity'
 rm -r "$work/recheck"; mkdir "$work/recheck"
 set -- $packages nightfall-apk-feed-info
-repoapk "$work/candidate" "$work/candidate-keys" fetch --from repositories --output "$work/recheck" "$@" >/dev/null || fail 'staged candidate index incomplete'
-for f in "$work/candidate"/*.apk; do cmp -s "$f" "$work/recheck/$(basename "$f")" || fail 'staged candidate differs from verified identity'; done
+repoapk "$work/candidate" "$work/candidate-keys" fetch --from repositories --output "$work/recheck" "$@" >/dev/null 2>"$work/fetch.err" &&
+    [ ! -s "$work/fetch.err" ] && check_files "$work/recheck" "$work/candidate-files.tmp" "$work/candidate" || fail 'staged candidate index incomplete or differs from verified identity'
 rm -r "$work/recheck"
+rm "$work/original-files.tmp" "$work/candidate-files.tmp" "$work/fetch.err" "$work/closure.err" "$work/candidate-sizes.err"
 cmp -s "$candidate/packages.adb" "$work/candidate/packages.adb" &&
     cmp -s "$originals/packages.adb" "$work/originals/packages.adb" || fail 'source index changed during plan'
 
@@ -340,14 +386,32 @@ awk -F'|' 'seen[$2]++ {bad=1} END {exit bad}' "$work/candidate-paths.tsv" || fai
 # Native solver may only replace the explicit existing Nightfall packages.
 repoapk "$work/candidate" "$work/candidate-keys" add --simulate "$@" > "$work/simulate.txt" 2>&1 ||
     fail 'candidate solver rejected exact local files'
-awk -v wanted="$packages" 'BEGIN{n=split(wanted,w," ");for(i=1;i<=n;i++)ok[w[i]]=1}
-    /^\([0-9]+\/[0-9]+\) / {if(!($3 in ok) || $2!~/^(Upgrading|Downgrading|Reinstalling|Replacing)$/)bad=1}
-    END{exit bad}' "$work/simulate.txt" || fail 'solver would change packages outside explicit replacement scope'
+# Native progress is padded to the total width, e.g. "( 1/10)".
+# Require sequential, complete action lines and exactly one terminal OK; any
+# warning, malformed action or other unexpected native output is refused.
+awk -F'|' '
+    FILENAME==ARGV[1] {old[$1]=$2; next}
+    FILENAME==ARGV[2] {split($0,a,"=");want[a[1]]=a[2];next}
+    /^OK: [0-9]+(\.[0-9]+)? (B|KiB|MiB|GiB|TiB) in [0-9]+ packages$/ {if(summary++)bad=1; next}
+    /^\( *[1-9][0-9]*\/[1-9][0-9]*\) / {
+        line=$0; sub(/^\( */,"",line); split(line,step,"/"); total=step[2];sub(/\).*/,"",total)
+        if(summary || step[1]+0!=++actions || (actions>1 && total+0!=count))bad=1
+        count=total+0; sub(/^[^)]*\) /,"",line); split(line,parts," "); op=parts[1];p=parts[2]
+        if(!(p in old) || !(p in want) || seen[p]++)bad=1
+        if(op=="Reinstalling") {if(old[p]!=want[p] || line!=op " " p " (" want[p] ")")bad=1}
+        else if(op~/^(Upgrading|Downgrading|Replacing)$/) {
+            if(line!=op " " p " (" old[p] " -> " want[p] ")" || (op=="Replacing")!=(old[p]==want[p]))bad=1
+        } else bad=1
+        next
+    }
+    {bad=1}
+    END{for(p in old)if(old[p]!=want[p] && !seen[p])bad=1; exit bad || summary!=1 || actions!=count}
+' "$work/installed-identities.tsv" "$work/candidate-targets.txt" "$work/simulate.txt" || fail 'solver would change packages outside explicit replacement scope'
 sha256sum -c "$work/db-before.sha256" >/dev/null || fail 'installed database/world changed during preparation'
 cmp -s "$world" "$work/original.world" || fail 'world changed during preparation'
 # Do not read/copy private config or credentials here: later quiesced commit
 # must snapshot them locally and perform its own state/lock revalidation.
-(cd "$work"; sha256sum candidate/packages.adb candidate/*.apk originals/packages.adb originals/*.apk candidate-keys/* original-keys/* original.world installed-identities.tsv candidate-paths.tsv signed-abi.txt original-targets.txt original-versions.txt original-mode original-solver.txt candidate-targets.txt space.txt simulate.txt db-before.sha256 > kit.sha256)
+(cd "$work"; sha256sum candidate/packages.adb candidate/*.apk originals/packages.adb originals/*.apk candidate-keys/* original-keys/* original.world installed-identities.tsv candidate-paths.tsv signed-abi.txt original-targets.txt original-versions.txt original-mode original-solver.txt original-closure.txt candidate-targets.txt candidate-sizes.txt space.txt simulate.txt db-before.sha256 > kit.sha256)
 printf '%s\n' 'PREPARED_PLAN_ONLY: no live apply, no rollback guarantee; revalidate before a future implementation' > "$work/STATE"
 [ ! -e "$output" ] && [ ! -L "$output" ] || fail 'output appeared during preparation'
 mv -T "$work" "$output" || fail 'could not finalize private plan'

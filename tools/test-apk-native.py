@@ -5,12 +5,16 @@ CI supplies five real SDK APKs. --selftest uses synthetic APK payloads only to
 check the harness without an SDK. No router/host packages or release keys used.
 """
 import argparse
+import fcntl
+import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import stat
+import sys
 import subprocess as sp
 import tempfile
 
@@ -52,6 +56,23 @@ def run(cmd, ok=True, **kwargs):
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(data, encoding='utf-8')
+
+
+def tree_snapshot(root):
+    """Compare file bytes and lstat metadata without following symlinks."""
+    result = {}
+    for p in [root, *sorted(root.rglob('*'))]:
+        st = p.lstat()
+        meta = (st.st_mode, st.st_uid, st.st_gid)
+        if p.is_symlink():
+            contents = os.readlink(p)
+        elif stat.S_ISREG(st.st_mode):
+            contents = hashlib.sha256(p.read_bytes()).hexdigest()
+        else:
+            assert stat.S_ISDIR(st.st_mode), p
+            contents = None
+        result[str(p.relative_to(root))] = (*meta, contents)
+    return result
 
 
 def test(apk, packages, selftest):
@@ -242,11 +263,17 @@ def test(apk, packages, selftest):
                     shutil.copyfile(f, old / f.name)
             index(old, unsigned=(label in ('repo-installed-unsigned', 'repo-installed-plain')))
             r = root(label + '-root')
+            fixture_marker = r / '.nightfall-offline-fixture'
+            write(fixture_marker, 'NIGHTFALL_DISPOSABLE_ROOT_V1\n')
             # Local-file pins and repo-authenticated unsigned APKs use distinct identities.
             old_inputs = (list(PKGS) if label == 'repo-installed-plain' else
                           [name + '=' + versions[name] for name in PKGS] if label == 'repo-installed-unsigned' else
                           [old / f'{name}-{versions[name]}.apk' for name in PKGS])
             call(r, old, 'add', '--initdb', '--no-chown', 'nf-fixture-unrelated', *old_inputs)
+            # Blank-root --initdb permits a missing native lock; a real
+            # second native write establishes it before preparing this fixture.
+            call(r, old, 'add', '--no-chown', 'nf-fixture-unrelated')
+            assert (r / 'lib/apk/db/lock').is_file()
             old_world = (r / 'etc/apk/world').read_text()
             assert 'nf-fixture-unrelated' in old_world
             if not label.startswith('repo-installed'):
@@ -256,6 +283,8 @@ def test(apk, packages, selftest):
             for path in USER_FILES:
                 write(r / path, 'synthetic private data:' + path + '\n')
                 saved[path] = (r / path).read_bytes()
+                if path in ('etc/shadow', 'etc/nightfall-monitor.conf'):
+                    (r / path).chmod(0o600)
             assert 'ownership=apk' in check_preflight(r)
             write(r / 'etc/openwrt_release', f"DISTRIB_RELEASE='{release}'\nDISTRIB_TARGET='mediatek/filogic'\nDISTRIB_ARCH='aarch64_cortex-a53'\n")
             db = r / 'lib/apk/db/installed'
@@ -377,44 +406,258 @@ def test(apk, packages, selftest):
             assert all((r / p).read_bytes() == data for p, data in saved.items())
             run(['sha256sum', '-c', 'kit.sha256'], cwd=kit)
             print(f'PASS offline prepare {label}: exact originals + signed metadata and all candidate paths, no mutations')
-            # Exact constraints replace legacy identity pins; tests apply ONLY in this disposable root.
+            # Entry point consumes only a verified staged kit and never runs APK
+            # directly against the original fixture tree.
             candidate_repo = kit / 'candidate'
             original_repo = kit / 'originals'
-            targets = [candidate_repo / f'{name}-{official[name]}.apk' for name in PKGS]
-            # Make original source repository unavailable to prove staged offline recovery.
+            source_before = tree_snapshot(r)
+
+            def tx(action, *, fixture=r, staged=kit, ok=True, stop=None, candidate_key=keys / 'test.pem'):
+                env = dict(apk_env)
+                if stop is not None:
+                    env['NF_TRANSACTION_TEST_STOP_AT'] = stop
+                else:
+                    env.pop('NF_TRANSACTION_TEST_STOP_AT', None)
+                args = [sys.executable, SOURCE / 'tools/nightfall-apk-transaction.py',
+                        action, '--root', fixture, '--kit', staged,
+                        '--candidate-key', candidate_key, '--original-keys', keys]
+                if stop is None:
+                    return run(args, ok=ok, env=env)
+                result = sp.run([str(x) for x in args], text=True, stdout=sp.PIPE,
+                                stderr=sp.STDOUT, env=env)
+                assert result.returncode == 75, (stop, result.returncode, result.stdout)
+                return result.stdout.strip()
+
+            def unchanged():
+                assert tree_snapshot(r) == source_before, 'refusal or preparation modified source'
+
+            def refuse_tx(tag, reason, **kwargs):
+                result = tx('apply', ok=False, **kwargs)
+                assert reason in result, (tag, result)
+                unchanged()
+                print('PASS transaction refusal: ' + tag)
+
+            if label == 'older':
+                fixture_marker.unlink()
+                without_marker = tree_snapshot(r)
+                assert 'explicit disposable fixture marker required' in tx('apply', ok=False)
+                assert tree_snapshot(r) == without_marker
+                write(fixture_marker, 'invalid marker\n')
+                invalid_marker = tree_snapshot(r)
+                assert 'explicit disposable fixture marker required' in tx('apply', ok=False)
+                assert tree_snapshot(r) == invalid_marker
+                write(fixture_marker, 'NIGHTFALL_DISPOSABLE_ROOT_V1\n')
+                unchanged()
+                refuse_tx('live system root', 'canonical non-root path required', fixture=Path('/'))
+                native_lock = r / 'lib/apk/db/lock'
+                held_lock = t / 'native-lock-hidden'
+                native_lock.rename(held_lock)
+                lockless = tree_snapshot(r)
+                assert 'native APK database lock unavailable' in tx('apply', ok=False)
+                assert tree_snapshot(r) == lockless
+                held_lock.rename(native_lock)
+                unchanged()
+                print('PASS transaction refusal: missing native database lock')
+                with native_lock.open('rb') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    refuse_tx('native database locked by other writer', 'BlockingIOError')
+                controller_lock = r.parent / ('.' + r.name + '.nightfall-transaction') / 'controller.lock'
+                with controller_lock.open('rb') as held:
+                    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    refuse_tx('controller locked by other instance', 'BlockingIOError')
+                refuse_tx('wrong independent candidate key', 'candidate trust anchor mismatch', candidate_key=wrong)
+                refuse_tx('trust anchor from staged kit', 'provide trust anchors independent', candidate_key=kit / 'candidate-keys/candidate.pem')
+                # Unsupported private links never become followed/rewritten.
+                link = r / 'etc/nightfall-history-link'
+                link.symlink_to('../mnt/sda1/nightfall-history')
+                link_before = tree_snapshot(r)
+                assert 'unexpected link or special file' in tx('apply', ok=False)
+                assert tree_snapshot(r) == link_before
+                link.unlink()
+                unchanged()
+                other_root = t / 'wrong-root'
+                shutil.copytree(r, other_root, symlinks=True)
+                assert tree_snapshot(other_root) == source_before
+                refuse_tx('byte-identical wrong-root', 'wrong root or installed database/world changed after prepare', fixture=other_root)
+                assert tree_snapshot(other_root) == source_before
+                other_world = other_root / 'etc/apk/world'
+                other_world.write_text(old_world + 'nf-not-installed\n')
+                other_before = tree_snapshot(other_root)
+                refuse_tx('wrong-root', 'target changed since preparation began', fixture=other_root)
+                assert tree_snapshot(other_root) == other_before
+
+                # Alter the kit after preparation and confirm verification
+                # fails before the original root is exchanged.
+                missing_pkg = next(candidate_repo.glob('*.apk'))
+                hidden = t / 'candidate-hidden.apk'
+                missing_pkg.rename(hidden)
+                refuse_tx('missing candidate', 'invalid or missing staged file')
+                hidden.rename(missing_pkg)
+                missing_orig = next(original_repo.glob('*.apk'))
+                hidden = t / 'original-hidden.apk'
+                missing_orig.rename(hidden)
+                refuse_tx('missing original', 'invalid or missing staged file')
+                hidden.rename(missing_orig)
+                candidate_bytes = missing_pkg.read_bytes()
+                modified = bytearray(candidate_bytes)
+                modified[len(modified) // 2] ^= 0x40
+                missing_pkg.write_bytes(modified)
+                refuse_tx('tampered candidate', 'staged kit digest mismatch')
+                missing_pkg.write_bytes(candidate_bytes)
+                # Rehashing an altered candidate is not a valid signature.
+                manifest = kit / 'kit.sha256'
+                manifest_before = manifest.read_bytes()
+                missing_pkg.write_bytes(modified)
+                rel_candidate = str(missing_pkg.relative_to(kit))
+                manifest.write_text('\n'.join(
+                    hashlib.sha256(modified).hexdigest() + '  ' + rel_candidate
+                    if line.split()[-1] == rel_candidate else line
+                    for line in manifest.read_text().splitlines()) + '\n')
+                refuse_tx('tampered candidate with recomputed manifest', 'native re-preparation refused')
+                missing_pkg.write_bytes(candidate_bytes)
+                manifest.write_bytes(manifest_before)
+
+                # Any installed world or native database drift after prepare
+                # invalidates the plan (restore synthetic fixture afterward).
+                (r / 'etc/apk/world').write_text(old_world + 'nf-not-installed\n')
+                drift = tree_snapshot(r)
+                assert 'target changed since preparation began' in tx('apply', ok=False)
+                assert tree_snapshot(r) == drift
+                (r / 'etc/apk/world').write_text(old_world)
+                db.write_bytes(old_db + b'\n')
+                drift = tree_snapshot(r)
+                assert 'target changed since preparation began' in tx('apply', ok=False)
+                assert tree_snapshot(r) == drift
+                db.write_bytes(old_db)
+                unchanged()
+                print('PASS transaction rejects unexpected installed drift')
+
+            # Both repositories are disconnected. The transaction can use
+            # only the local staged kit and the old fixture tree.
             old.rename(t / (label + '-source-offline'))
-            call(r, candidate_repo, 'add', '--simulate', *targets)
-            call(r, candidate_repo, 'add', '--no-chown', *targets)
-            assert_payload(r, candidate_repo)
-            assert all((r / p).read_bytes() == data for p, data in saved.items())
-            assert 'nf-fixture-unrelated' in (r / 'etc/apk/world').read_text().splitlines()
-            before = (r / 'etc/apk/world').read_bytes()
-            call(r, candidate_repo, 'add', '--no-chown', *targets)
-            assert before == (r / 'etc/apk/world').read_bytes()
-            assert_payload(r, candidate_repo)
-            print(f'PASS native targeted {label} APK→APK replacement, private data/owners/world, repeat')
-            originals = (kit / 'original-targets.txt').read_text().splitlines()
-            if (kit / 'original-mode').read_text().strip() == 'local-signed-identity':
-                originals = [original_repo / f'{name}-{versions[name]}.apk' for name in PKGS]
-            call(r, original_repo, 'add', '--simulate', *originals)
-            call(r, original_repo, 'add', '--no-chown', *originals)
-            if label.startswith('repo-installed'):
-                # Restore the original exact-version world through native apk,
-                # not by editing world or the installed database.
-                call(r, original_repo, 'add', '--no-chown', *old_inputs)
-            assert (r / 'etc/apk/world').read_text() == old_world, 'original world constraints not restored'
-            rows = query(r, original_repo)
-            assert all(rows[name]['version'] == versions[name] for name in PKGS), rows
-            # Compare exact native identity fields read-only, not raw database bytes
-            # (db order/status may differ following a native rewrite).
-            for line in (kit / 'installed-identities.tsv').read_text().splitlines():
-                name, _, _, identity = line.split('|')
-                records = db.read_text().split('\n\n')
-                assert any(f'P:{name}\n' in rec + '\n' and f'C:{identity}\n' in rec + '\n' for rec in records), name
-            assert all((r / p).read_bytes() == data for p, data in saved.items())
-            assert all((r / path).read_text() == ('{"version":"1.30.0"}' if path.endswith('version.json') else 'old payload\n')
-                       for paths in PKGS.values() for path in paths)
-            print(f'PASS native offline {label} rollback: original source absent, exact identities/world restored, private data unchanged')
+            offline_candidate = t / ('candidate-offline-' + label)
+            new.rename(offline_candidate)
+            try:
+                # Independent proof that the staged original packages can
+                # actually be reinstalled by native APK; the transaction's
+                # atomic full-tree restore is deliberately tested separately.
+                raw = t / ('raw-proof-' + label)
+                shutil.copytree(r, raw, symlinks=True)
+                raw_db = raw / 'lib/apk/db/installed'
+                targets = [candidate_repo / f'{name}-{official[name]}.apk' for name in PKGS]
+                call(raw, candidate_repo, 'add', '--simulate', *targets)
+                call(raw, candidate_repo, 'add', '--no-chown', *targets)
+                assert_payload(raw, candidate_repo)
+                assert all((raw / p).read_bytes() == data for p, data in saved.items())
+                assert 'nf-fixture-unrelated' in (raw / 'etc/apk/world').read_text().splitlines()
+                before = (raw / 'etc/apk/world').read_bytes()
+                call(raw, candidate_repo, 'add', '--no-chown', *targets)
+                assert before == (raw / 'etc/apk/world').read_bytes()
+                assert_payload(raw, candidate_repo)
+                print(f'PASS independent native targeted {label} APK→APK replacement, private data/owners/world, repeat')
+                originals = (kit / 'original-targets.txt').read_text().splitlines()
+                if (kit / 'original-mode').read_text().strip() == 'local-signed-identity':
+                    originals = [original_repo / f'{name}-{versions[name]}.apk' for name in PKGS]
+                call(raw, original_repo, 'add', '--simulate', *originals)
+                call(raw, original_repo, 'add', '--no-chown', *originals)
+                if label.startswith('repo-installed'):
+                    # Restore the original exact-version world through native apk,
+                    # not by editing world or the installed database.
+                    call(raw, original_repo, 'add', '--no-chown', *old_inputs)
+                assert (raw / 'etc/apk/world').read_text() == old_world, 'original world constraints not restored'
+                rows = query(raw, original_repo)
+                assert all(rows[name]['version'] == versions[name] for name in PKGS), rows
+                # Compare exact native identity fields read-only, not raw database bytes
+                # (db order/status may differ following a native rewrite).
+                for line in (kit / 'installed-identities.tsv').read_text().splitlines():
+                    name, _, _, identity = line.split('|')
+                    records = raw_db.read_text().split('\n\n')
+                    assert any(f'P:{name}\n' in rec + '\n' and f'C:{identity}\n' in rec + '\n' for rec in records), name
+                assert all((raw / p).read_bytes() == data for p, data in saved.items())
+                assert all((raw / path).read_text() == ('{"version":"1.30.0"}' if path.endswith('version.json') else 'old payload\n')
+                           for paths in PKGS.values() for path in paths)
+                print(f'PASS independent native offline {label} rollback: original source absent, exact identities/world restored, private data unchanged')
+                unchanged()
+                if label == 'older':
+                    tx('apply', stop='shadow-mutated')
+                    unchanged()
+                    assert json.loads(tx('status'))['state'] == 'building_original_unchanged'
+                    tx('apply', stop='prepared')
+                    unchanged()
+                    assert json.loads(tx('status'))['state'] == 'prepared_original_visible'
+                    # Resume the same transaction, interrupt it at the
+                    # exchange boundary, then recover without repeating apk.
+                    tx('apply', stop='exchanged')
+                    assert json.loads(tx('status'))['state'] == 'prepared_new_visible'
+                    assert_payload(r, candidate_repo)
+                    print('PASS interrupted apply: prepared and exchanged checkpoints')
+                tx('apply')
+                assert_payload(r, candidate_repo)
+                assert all((r / p).read_bytes() == data for p, data in saved.items())
+                after = tree_snapshot(r)
+                assert all(after[p] == source_before[p] for p in USER_FILES)
+                if selftest:
+                    assert 'www/luci-static/nightfall/logo.svg' in after
+                    assert 'www/luci-static/nightfall/logo.svg' not in source_before
+                assert 'nf-fixture-unrelated' in (r / 'etc/apk/world').read_text().splitlines()
+                committed = tree_snapshot(r)
+                assert json.loads(tx('status'))['state'] == 'applied'
+                tx('apply')
+                assert tree_snapshot(r) == committed, 'repeat apply changed committed tree'
+                print(f'PASS native targeted {label} APK→APK replacement, private data/owners/world, repeat')
+
+                if label == 'older':
+                    # Rollback must refuse to discard newer private files,
+                    # even if the package database is still unchanged.
+                    created = r / 'etc/post-commit-user-file'
+                    write(created, 'new synthetic private data')
+                    drift = tree_snapshot(r)
+                    assert 'preserve newer data' in tx('rollback', ok=False)
+                    assert tree_snapshot(r) == drift
+                    created.unlink()
+                    assert tree_snapshot(r) == committed
+                    private_file = r / USER_FILES[0]
+                    private_before = private_file.read_bytes()
+                    private_file.write_bytes(private_before + b'new user data')
+                    drift = tree_snapshot(r)
+                    assert 'preserve newer data' in tx('rollback', ok=False)
+                    assert tree_snapshot(r) == drift
+                    private_file.write_bytes(private_before)
+                    assert tree_snapshot(r) == committed
+                    print('PASS rollback refuses newer data and does not erase it')
+                    tx('rollback', stop='restore-prepared')
+                    assert tree_snapshot(r) == committed
+                    assert json.loads(tx('status'))['state'] == 'restoring_new_visible'
+                    tx('rollback', stop='restore-exchanged')
+                    unchanged()
+                    assert json.loads(tx('status'))['state'] == 'restoring_original_visible'
+                    print('PASS interrupted rollback: restore-prepared and restore-exchanged checkpoints')
+                tx('rollback')
+                assert tree_snapshot(r) == source_before, 'rollback failed to restore complete original tree'
+                assert db.read_bytes() == old_db
+                assert (r / 'etc/apk/world').read_text() == old_world
+                rows = query(r, original_repo)
+                assert all(rows[name]['version'] == versions[name] for name in PKGS), rows
+                for line in (kit / 'installed-identities.tsv').read_text().splitlines():
+                    name, _, _, identity = line.split('|')
+                    records = db.read_text().split('\n\n')
+                    assert any(f'P:{name}\n' in rec + '\n' and f'C:{identity}\n' in rec + '\n' for rec in records), name
+                assert all((r / p).read_bytes() == data for p, data in saved.items())
+                assert all((r / path).read_text() == ('{"version":"1.30.0"}' if path.endswith('version.json') else 'old payload\n')
+                           for paths in PKGS.values() for path in paths)
+                assert json.loads(tx('status'))['state'] == 'rolled_back'
+                tx('rollback')
+                assert tree_snapshot(r) == source_before, 'repeat rollback mutated restored tree'
+                if label == 'older':
+                    tx('apply')
+                    assert_payload(r, candidate_repo)
+                    assert tree_snapshot(r) == committed, 'reapply differs from first committed tree'
+                    tx('rollback')
+                    unchanged()
+                    print('PASS new apply/rollback after completed rollback')
+                print(f'PASS native offline {label} rollback: sources absent, exact identities/world/tree/private data restored')
+            finally:
+                offline_candidate.rename(new)
 
         # apk preinst errors do NOT prevent file writes. Only relative fixture file and literal exit 1.
         probe = t / 'probe'

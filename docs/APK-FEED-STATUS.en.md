@@ -1,4 +1,4 @@
-# Nightfall: separate APK channel groundwork (stage 1)
+# Nightfall: separate APK channel groundwork (stages 1–3)
 
 [Русский](APK-FEED-STATUS.md) · [简体中文](APK-FEED-STATUS.zh-CN.md)
 
@@ -37,3 +37,21 @@ tools/nightfall-apk-prepare.sh is a separate **plan-only** tool. It never perfor
 Native disposable-DB tests cover older, date-based and same-version custom APKs, local identity pins, exact-version and plain repository world entries (including original APKs authenticated by signed index only). The original repository source is moved away; native apk then restores the exact original identities and world while synthetic settings/Telegram/Relay/firewall/history remain unchanged. Production package scripts are disabled in these payload transactions; separate tests exercise actual SDK wrappers on a stock OpenWrt fixture with simulated procd. This proves native mechanism behavior in a fixture, not real-router recovery readiness.
 
 Remaining gates: real target AArch64 packages/procd, overlay and interrupted/power-loss recovery plus a locked durable live commit/rollback. Future x86/MIPS/ARMv7 APK support needs an independently tested native Observer launch path; foreign-architecture TAR Observer execution remains disallowed. TAR remains the independent primary channel.
+
+## Stage 3: atomic transaction in an isolated test root
+
+tools/nightfall-apk-transaction.py is a **Linux host qualification tool, not a router installer**. It works only with a disposable, existing synthetic rootfs and a stage 2 preparation kit.
+
+```sh
+python3 tools/nightfall-apk-transaction.py apply --root ABSOLUTE_PRIVATE_FIXTURE --kit SIBLING_KIT --candidate-key EXT_PUBLIC_PEM --original-keys EXT_TRUSTED_DIR
+python3 tools/nightfall-apk-transaction.py status --root ABSOLUTE_PRIVATE_FIXTURE --kit SIBLING_KIT
+python3 tools/nightfall-apk-transaction.py rollback --root ABSOLUTE_PRIVATE_FIXTURE --kit SIBLING_KIT
+```
+
+- The root and kit must be siblings in a private, caller-owned POSIX directory with mode 0700, unmounted and exclusively controlled by the test operator. Use only a temporary Linux scratch area. The fixture root must contain a regular file named `.nightfall-offline-fixture` with the exact line `NIGHTFALL_DISPOSABLE_ROOT_V1` and a trailing newline. **Never create this marker on a live router**; its presence does not establish operational safety. The actual system root and mounted trees are refused.
+- Apply requires independently trusted external public keys, not trust established by the kit itself. It rechecks the manifest, signed artifacts and indexes, ABI, ownership and the complete stage 2 plan. The input database is locked. APK writes only to a private shadow, with package scripts disabled; it checks exact signed payload bytes, identities, world and unchanged data outside allowed paths.
+- The journal records `building → prepared → applied` or `restoring → rolled_back` with fsync. Publishing the verified shadow and restoring the original tree use atomic Linux RENAME_EXCHANGE; status identifies the visible tree even after process interruption between exchange and the journal update. Checkpoint rollback restores the exact original content, identities and world, but refuses if data changed after that checkpoint. It must not overwrite newer data. Recovery files stay private and are neither transferred nor published.
+
+To reproduce builds of genuine SDK packages, run `NF_SDK_VERSION=25.12.6 sh tools/test-sdk-apk.sh` and `NF_SDK_VERSION=25.12.7 sh tools/test-sdk-apk.sh`. Set up the stock rootfs and NF_APK_HOOK_ROOTFS as in .github/workflows/check.yml; the SDK and dependencies may need network access. A test in /tmp (tmpfs) or atomic exchange on a Linux host filesystem does not simulate power loss on actual flash.
+
+This qualifies a fixture mechanism, not a live updater. Separate native package-hook tests on stock OpenWrt with simulated service states do not prove real procd, wireless, OverlayFS or physical flash behavior under power loss. The next gate is a real AArch64 target: safe service quiescing and startup, separate persistent private-data backups, exclusion of concurrent writes, physical failure/reboot recovery and rollback, resource usage and squashfs installations. Until then there is no Beta/Stable release, public feed or live-router upgrade. TAR and the independent PR #341 remain unchanged.
