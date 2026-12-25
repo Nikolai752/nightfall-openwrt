@@ -92,6 +92,31 @@ jobs:
           NF_ROOT="$T/root" sh dist/install-update.sh --file dist/nightfall-root.tar.gz
           cmp install-update.sh "$T/root/usr/libexec/nightfall-update"
 
+      - name: Verify upgrade from the published v1.31.2 on stock OpenWrt
+        if: steps.build.outputs.version == 'v1.31.3' || startsWith(steps.build.outputs.version, 'v1.31.3-')
+        env:
+          CANDIDATE_VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/nf-release-1312"
+          mkdir -m 700 "$previous"
+          url=https://github.com/Nikolai752/nightfall-openwrt/releases/download/v1.31.2
+          for file in nightfall-root.tar.gz nightfall-root.tar.gz.sig; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 120 --max-filesize 10485760 "$url/$file" -o "$previous/$file"
+          done
+          (cd "$previous" && printf '%s\n' \
+            '12c4b987c7bf4cdd394e23ca8ee64039fb034d729e1af92b68f39bcc1fc25190  nightfall-root.tar.gz' \
+            'c23f9f2904f9871f0b04e5d31f527e21810c1da719b1ae41d060425bfb94378b  nightfall-root.tar.gz.sig' | sha256sum -c -)
+          for version in 25.12.6 25.12.7; do
+            fixture="$RUNNER_TEMP/nf-release-upgrade-$version"
+            sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
+            sudo python3 tools/test-release-upgrade.py --rootfs "$fixture/rootfs" \
+              --old-archive "$previous/nightfall-root.tar.gz" \
+              --candidate-archive dist/nightfall-root.tar.gz --candidate-installer dist/install-update.sh \
+              --candidate-version "${CANDIDATE_VERSION#v}"
+          done
+
       - name: Upload installable archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

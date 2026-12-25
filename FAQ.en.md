@@ -36,10 +36,15 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
+### Why is the TAR update refused on a packaged installation?
+Nightfall deliberately refuses a TAR update when known conflicting installed apk/opkg packages are detected. This checks registered package names, not every file’s ownership. v1.31.3 has no official APK feed or automatic migration to TAR. Do not remove packages to bypass the guard. See the [firmware builder guide](docs/PACKAGED-INSTALLS.en.md).
+
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
 
 Starting with v1.31.2, known blocking replies are localized when actions are taken in Devices, Overview and Resource Monitor. This change does not translate SSH or Telegram output.
+
+v1.31.3 fixes installer messages on stock BusyBox and expands Simplified Chinese translations for signed-update errors in LuCI.
 
 ### The installer installed an old version (for example, 1.0.9)
 This was the behavior of **install-update.sh** before v1.16.3: if an old **nightfall-root.tar.gz** from a previous manual installation was left in **/tmp**, the script could use it instead of downloading a fresh archive. The current script ignores old files in **/tmp** when run through **... | sh** and checks the version before and after installation. If you are using an old installer, remove the old archive first and run the command again:
