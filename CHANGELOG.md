@@ -1,3 +1,28 @@
+## v1.31.3 · Надёжность обновления и документация
+
+- **Обновление на OpenWrt BusyBox.** Исправлено удаление управляющих символов из сообщений установщика: буквы в именах пакетов и путях больше не пропадают, а статус LuCI остаётся корректным однострочным JSON. Благодарим [ntbowen за #339](https://github.com/Nikolai752/nightfall-openwrt/pull/339); добавлены регрессионные проверки, включая штатный BusyBox OpenWrt ([#340](https://github.com/Nikolai752/nightfall-openwrt/pull/340)).
+- **简体中文.** Расширен перевод хода подписанного обновления и ошибок проверки архива, подписи, версии и запрета понижения в LuCI. Благодарим [ntbowen за #336](https://github.com/Nikolai752/nightfall-openwrt/pull/336).
+- **Сборщикам прошивок.** [Пошаговое руководство](docs/PACKAGED-INSTALLS.md) объясняет различия TAR, apk/opkg и предустановки через `files/`; пример проверяет подпись и версию архива до распаковки. Сообщение защиты от смешанного владения указывает на документацию. Благодарим [ntbowen за #338](https://github.com/Nikolai752/nightfall-openwrt/pull/338). Официального APK-канала и автоматической миграции из пакетной установки в этом выпуске нет.
+- **Совместимость.** Способ штатного подписанного TAR-обновления, Collector, DNS Observer, учёт трафика, WDS, блокировки и функции Telegram не изменены.
+
+### English
+
+## v1.31.3 · Update reliability and documentation
+
+- **Updates on OpenWrt BusyBox.** Fixed control-character stripping in installer messages: letters in package names and paths are preserved, and LuCI status remains valid single-line JSON. Thanks to [ntbowen for #339](https://github.com/Nikolai752/nightfall-openwrt/pull/339); added regression coverage, including stock OpenWrt BusyBox ([#340](https://github.com/Nikolai752/nightfall-openwrt/pull/340)).
+- **Simplified Chinese.** Expanded translations for signed-update progress and archive, signature, version and downgrade errors in LuCI. Thanks to [ntbowen for #336](https://github.com/Nikolai752/nightfall-openwrt/pull/336).
+- **Firmware builders.** The [step-by-step guide](docs/PACKAGED-INSTALLS.en.md) explains TAR, apk/opkg and `files/` preinstallation; its example verifies the archive signature and version before extraction. The mixed-ownership guard now links to the guide. Thanks to [ntbowen for #338](https://github.com/Nikolai752/nightfall-openwrt/pull/338). This release does not provide an official APK feed or automatic migration from packaged installations.
+- **Compatibility.** The standard signed TAR update path, Collector, DNS Observer, traffic accounting, WDS, access blocking and Telegram features are unchanged.
+
+### 中文
+
+## v1.31.3 · 更新可靠性与文档
+
+- **OpenWrt BusyBox 更新。** 修复安装程序消息中控制字符的清理方式：软件包名称和路径中的字母不再被误删，LuCI 状态保持为有效的单行 JSON。感谢 [ntbowen 的 #339](https://github.com/Nikolai752/nightfall-openwrt/pull/339)；新增回归测试，包括原版 OpenWrt BusyBox（[#340](https://github.com/Nikolai752/nightfall-openwrt/pull/340)）。
+- **简体中文。** 扩充 LuCI 中签名更新进度以及归档、签名、版本和禁止降级等错误提示的译文。感谢 [ntbowen 的 #336](https://github.com/Nikolai752/nightfall-openwrt/pull/336)。
+- **固件构建者。** [分步指南](docs/PACKAGED-INSTALLS.zh-CN.md) 说明 TAR、apk/opkg 与 `files/` 预装的区别，示例在解压前验证归档签名和版本。混合文件归属防护提示现指向该文档。感谢 [ntbowen 的 #338](https://github.com/Nikolai752/nightfall-openwrt/pull/338)。本版本不提供官方 APK 软件源，也不提供从软件包安装自动迁移的功能。
+- **兼容性。** 常规签名 TAR 更新方式、Collector、DNS Observer、流量统计、WDS、访问封禁及 Telegram 功能均未改变。
+
 ## v1.31.2 · Имена клиентов WDS для Nightfall Relay
 
 - **Имена на ретрансляторе.** Совместимый Nightfall Relay может запросить на основном роутере имена своих Wi-Fi-клиентов. Поиск по умолчанию выключен; после привязки одного WDS-пира отдельной учётной записи по проверенному HTTPS разрешено только чтение запрошенных имён. Правила сети, Collector, DNS Observer, учёт и распознавание трафика не изменены.

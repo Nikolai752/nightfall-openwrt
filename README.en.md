@@ -302,6 +302,8 @@ The available downloader depends on the installation method and environment (`cu
 
 > **Package-managed installations cannot update this way.** If Nightfall was installed as apk/opkg packages (for example baked into a firmware image), the updater refuses to overwrite package-owned files. See [Installation and update paths for firmware builders](docs/PACKAGED-INSTALLS.en.md) for the supported forms, including how to preinstall Nightfall in firmware while keeping in-place updates working.
 
+v1.31.3 fixes installer messages on stock BusyBox, adds Simplified Chinese update error translations and clarifies installation options for firmware builders. There is still no official APK feed or automatic apk/opkg-to-TAR migration. See the [changelog](CHANGELOG.md).
+
 ## Uninstalling
 
 Directly on the router (over SSH), one command:

@@ -32,7 +32,7 @@ To refresh the baked-in version before building, download the latest `nightfall-
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.31.2   # pin the release — never use 'latest' in a build, images must be reproducible
+TAG=v1.31.3   # pin the release — never use 'latest' in a build, images must be reproducible
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -65,7 +65,7 @@ Since v1.31 the installer checks whether any Nightfall file it is about to write
 
 If you see this message, the device has a package-managed installation and the tar updater cannot help it. The realistic options are:
 
-1. **Keep the packaged form** and update only through firmware rebuilds/reflashes.
+1. **Keep the packaged form** and update through firmware rebuilds/reflashes or the builder’s own compatible signed feed, if available.
 2. **For future firmware builds**, switch to the `files/` overlay form above so the question never comes up again.
 
 Migration of already-deployed packaged devices to tar ownership is deliberately not documented here: removing the monitor package can revoke Relay name pairing, and the tar rollback cannot restore the package database. A tested migration path with preservation and rollback will be published separately once validated.
@@ -86,5 +86,5 @@ Architecture limitation: the release archive carries a static DNS Observer built
 | Installation form | Out of box in firmware | In-place updates | Ownership |
 |---|---|---|---|
 | Signed tar installer | no (install once) | yes, signed and verified | tar updater |
-| apk/opkg packages | yes | **no path exists** | package manager |
+| apk/opkg packages | yes | **no official feed** | package manager |
 | `files/` overlay preinstall | yes | yes, signed and verified | tar updater |

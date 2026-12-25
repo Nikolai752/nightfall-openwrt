@@ -32,7 +32,7 @@ OpenWrt buildroot 会把 `files/` overlay 目录下的内容原样复制进固�
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.31.2   # 固定版本：构建中不要使用 latest——固件必须可复现
+TAG=v1.31.3   # 固定版本：构建中不要使用 latest——固件必须可复现
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -65,7 +65,7 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 
 如果看到这条消息，说明设备是包管理安装，tar 更新器无能为力。现实的选择：
 
-1. **保持包管理形式**，只通过固件重编译/重刷更新。
+1. **保持包管理形式**，通过固件重编译/重刷，或使用构建者提供的兼容签名软件源（如有）进行更新。
 2. **对未来的固件构建**，改用上面的 `files/` overlay 形式，问题就不会再出现。
 
 已部署的包管理设备如何迁移到 tar 管理，此处有意不作说明：移除监控软件包可能吊销 Relay 名称配对，且 tar 回滚无法恢复包数据库。经过验证的、保留配置并可回滚的迁移路径将在测试完成后另行发布。
@@ -86,5 +86,5 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 | 安装形式 | 固件开箱即用 | 可就地更新 | 所有权 |
 |---|---|---|---|
 | 签名 tar 安装器 | 否（需安装一次） | 是，签名验证 | tar 更新器 |
-| apk/opkg 软件包 | 是 | **无更新路径** | 包管理器 |
+| apk/opkg 软件包 | 是 | **无官方软件源** | 包管理器 |
 | `files/` overlay 预装 | 是 | 是，签名验证 | tar 更新器 |
