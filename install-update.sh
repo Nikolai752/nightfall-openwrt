@@ -76,7 +76,7 @@ nightfall-update)
 		fi
 		cat "$ST"; exit 0 ;;
 	run) UI=1; set -- ;;
-	run-migrate) UI=1; set -- --migrate ;;
+	run-migrate) UI=1; shift 2>/dev/null; set -- --migrate "$@" ;;
 	check) UI=1; set -- --check ;;
 	*) echo "Использование: $0 start|status|check|run|migrate" >&2; exit 1 ;;
 	esac ;;
@@ -93,11 +93,12 @@ usage() {
   --allow-downgrade разрешить понижение с --version или --file
   --file ПУТЬ        установить локальный архив с соседней подписью .sig
   --migrate          односторонний переход с пакетной установки на подписанный TAR
+  --apk-dir ПУТЬ     каталог с исходными .apk для отката (с --migrate)
   -h, --help         эта справка
 EOT
 }
 
-DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; MIGRATE=0; WANT=; FILE=
+DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; MIGRATE=0; WANT=; FILE=; APKDIR=
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--allow-downgrade) DOWNGRADE=1 ;;
@@ -108,6 +109,7 @@ while [ $# -gt 0 ]; do
 	--version) shift; WANT=$1; [ -n "$WANT" ] || die "после --version нужен номер, например v1.16.2" ;;
 	--file) shift; FILE=$1; [ -f "$FILE" ] || die "файл не найден: $FILE" ;;
 	--migrate) MIGRATE=1 ;;
+	--apk-dir) shift; APKDIR=$1; [ -d "$APKDIR" ] || die "каталог не найден: $APKDIR" ;;
 	-h|--help) usage; exit 0 ;;
 	*) die "неизвестный параметр: $1 (справка: --help)" ;;
 	esac
@@ -519,6 +521,65 @@ if [ -n "$packaged_list" ]; then
 		done
 		cp -a "$MG_DIR/observer-keep" "$WORK/observer-keep" 2>/dev/null
 		mg_journal "DNS Observer сохранён в recovery kit"
+	fi
+	# Исходные .apk для отката: верифицируются и складываются в recovery kit
+	# ДО удаления любого пакета. Нет верифицированных оригиналов — нет миграции.
+	mkdir -p "$MG_DIR/apks" || die "не удалось подготовить recovery kit для пакетов: миграция отменена до изменений"
+	: > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
+	mg_missing=
+	for pkg in $packaged_list; do
+		# идентичность установленного оригинала из базы пакетов
+		inst_ver= inst_arch=
+		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
+			[ -f "$db" ] || continue
+			eval $(awk -v p="P:$pkg" '$0==p{f=1} f&&/^V:/{print "inst_ver=" substr($0,3)} f&&/^A:/{print "inst_arch=" substr($0,3)} f&&/^$/{exit}' "$db" 2>/dev/null | sed 's/[^a-zA-Z0-9=.+~_-]//g')
+			[ -n "$inst_ver" ] && break
+		done
+		if [ -z "$inst_ver" ] && [ -f "$ROOT/usr/lib/opkg/status" ]; then
+			eval $(awk -v p="Package: $pkg" '$0==p{f=1} f&&/^Version:/{print "inst_ver=" $2} f&&/^Architecture:/{print "inst_arch=" $2} f&&/^$/{exit}' "$ROOT/usr/lib/opkg/status" 2>/dev/null | sed 's/[^a-zA-Z0-9=.+~_-]//g')
+		fi
+		if [ -z "$inst_ver" ]; then
+			mg_journal "ОШИБКА: не удалось прочитать версию установленного $pkg"
+			mg_missing="$mg_missing $pkg(версия-не-прочитана)"
+			continue
+		fi
+		# поиск кандидата: сперва --apk-dir, затем фиды через apk fetch
+		cand=
+		if [ -n "$APKDIR" ]; then
+			for a in "$APKDIR"/*.apk; do
+				[ -f "$a" ] || continue
+				av=$(apk adbdump "$a" 2>/dev/null | sed -n 's/^  version: //p' | head -1)
+				an=$(apk adbdump "$a" 2>/dev/null | sed -n 's/^  name: //p' | head -1)
+				[ "$an" = "$pkg" ] && [ "$av" = "$inst_ver" ] && { cand=$a; break; }
+			done
+		fi
+		if [ -z "$cand" ] && [ -z "$ROOT" ] && command -v apk >/dev/null 2>&1; then
+			( cd "$MG_DIR/apks" && apk fetch -o "$MG_DIR/apks" "$pkg=$inst_ver" >/dev/null 2>&1 )
+			cand=$(ls "$MG_DIR/apks/$pkg"-*.apk 2>/dev/null | head -1)
+			[ -n "$cand" ] && mg_journal "$pkg: оригинал получен из фида (верифицирован подписанным индексом)"
+		fi
+		if [ -z "$cand" ]; then
+			mg_missing="$mg_missing $pkg(нет-оригинала-$inst_ver)"
+			continue
+		fi
+		# тройная сверка: имя, версия, архитектура
+		mv=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  version: //p' | head -1)
+		mn=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  name: //p' | head -1)
+		ma=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  arch: //p' | head -1)
+		if [ "$mn" != "$pkg" ] || [ "$mv" != "$inst_ver" ] || { [ -n "$inst_arch" ] && [ -n "$ma" ] && [ "$ma" != "$inst_arch" ] && [ "$ma" != noarch ]; }; then
+			mg_journal "ОШИБКА: кандидат $cand не совпал с оригиналом ($mn/$mv/$ma против $pkg/$inst_ver/$inst_arch)"
+			mg_missing="$mg_missing $pkg(версия-не-совпала)"
+			continue
+		fi
+		# архитектурная совместимость observer: статическая AArch64 сборка vs целевая
+		[ -n "$cand" ] && case "$cand" in "$MG_DIR"/apks/*) ;; *) cp "$cand" "$MG_DIR/apks/" 2>/dev/null || { mg_missing="$mg_missing $pkg(не-скопирован)"; continue; } ;; esac
+		f="$MG_DIR/apks/$(basename "$cand")"
+		sha256sum "$f" >> "$MG_DIR/apks/manifest" 2>/dev/null || { mg_missing="$mg_missing $pkg(хеш-не-записан)"; continue; }
+		mg_journal "$pkg: оригинал $inst_ver/$inst_arch верифицирован и помещён в recovery kit"
+	done
+	if [ -n "$mg_missing" ]; then
+		mg_journal "ОТКАЗ: нет верифицированных оригиналов:$mg_missing"
+		die "миграция отклонена: нет верифицированных исходных пакетов для отката:$mg_missing. Положите оригинальные .apk в каталог и повторите с --apk-dir, либо настройте фид с ними."
 	fi
 	mg_journal "префлайт завершён"
 fi

@@ -63,6 +63,8 @@ del)
   [ "$NF_TEST_APKDEL_FAIL" = "$2" ] && exit 1
   [ -f "$db" ] && sed -i "/^P:$2\$/,/^\$/d" "$db"
   exit 0 ;;
+adbdump)
+  [ -f "$2.meta" ] && cat "$2.meta" || exit 1 ;;
 *) exit 1 ;;
 esac
 EOF
@@ -84,21 +86,38 @@ make_root() {
 	printf '{ "version": "%s" }\n' "$OLD" > "$R/www/luci-static/nightfall/version.json"
 	printf 'old css\n' > "$R/www/luci-static/nightfall/cascade.css"
 	for p in luci-theme-nightfall luci-app-nightfall-monitor; do
-		printf 'P:%s\nV:1.0\n\n' "$p" >> "$R/usr/lib/apk/db/installed"
+		printf 'P:%s\nV:%s\nA:noarch\n\n' "$p" "$OLD" >> "$R/usr/lib/apk/db/installed"
 	done
 	printf 'relocated%s\n' "$OLD" > "$R/etc/config/nightfall_relay_names"
 	printf 'config login\n\toption username nightfall-relay-names\n\toption password $6$hash\n' > "$R/etc/config/rpcd"
 	printf 'observer-binary\n' > "$R/usr/sbin/nightfall-dns-observer"
 }
 
+# --apk-dir с оригиналами: .apk + .apk.meta (name/version/arch для adbdump-стаба)
+make_apkdir() {
+	AD=$1; OLD=$2
+	mkdir -p "$AD"
+	for p in luci-theme-nightfall luci-app-nightfall-monitor; do
+		printf 'fake-apk-%s\n' "$p" > "$AD/$p-$OLD.apk"
+		printf '  name: %s\n  version: %s\n  arch: noarch\n' "$p" "$OLD" > "$AD/$p-$OLD.apk.meta"
+	done
+}
+
 run_migrate() {
 	R=$1; D=$2
 	mkdir -p "$D"
 	set +e
-	PATH="$T/bin:$PATH" \
-	  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
-	  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
-	  sh "$UPDATER" run-migrate >"$D/out.log" 2>&1
+	if [ -n "${4:-}" ]; then
+		PATH="$T/bin:$PATH" \
+		  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
+		  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
+		  sh "$UPDATER" run-migrate --apk-dir "${4:-}" >"$D/out.log" 2>&1
+	else
+		PATH="$T/bin:$PATH" \
+		  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
+		  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
+		  sh "$UPDATER" run-migrate >"$D/out.log" 2>&1
+	fi
 	rc=$?
 	set -e
 	return 0
@@ -106,7 +125,8 @@ run_migrate() {
 
 echo "== 1. позитив: полная миграция с парой и observer =="
 R="$T/r1"; D="$T/d1"; make_root "$R" 1.0.0
-run_migrate "$R" "$D"
+make_apkdir "$T/ad1" 1.0.0
+run_migrate "$R" "$D" 0 "$T/ad1"
 if grep -q '"state":"done"' "$D/nightfall-update.status" &&
    grep -q '"version": "2.0.0"' "$R/www/luci-static/nightfall/version.json" &&
    ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
@@ -138,7 +158,8 @@ fi
 
 echo "== 3. негатив: сбой apk del — немедленная остановка до распаковки =="
 R="$T/r3"; D="$T/d3"; make_root "$R" 1.0.0
-run_migrate "$R" "$D" 1
+make_apkdir "$T/ad3" 1.0.0
+run_migrate "$R" "$D" 1 "$T/ad3"
 if grep -q '"state":"error"' "$D/nightfall-update.status" &&
    grep -q 'не удалось удалить пакеты' "$D/nightfall-update.status" &&
    grep -q 'ещё зарегистрированные' "$D/nightfall-update.status" &&
@@ -150,7 +171,8 @@ fi
 
 echo "== 3b. частичное удаление: один пакет снят, второй нет — состояние различимо =="
 R="$T/r3b"; D="$T/d3b"; make_root "$R" 1.0.0
-run_migrate "$R" "$D" luci-app-nightfall-monitor
+make_apkdir "$T/ad3b" 1.0.0
+run_migrate "$R" "$D" luci-app-nightfall-monitor "$T/ad3b"
 if grep -q '"state":"error"' "$D/nightfall-update.status" &&
    ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
    grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed" &&
@@ -162,7 +184,8 @@ fi
 
 echo "== 7. recovery kit персистентен: журнал и снапшоты в /etc =="
 R="$T/r7"; D="$T/d7"; make_root "$R" 1.0.0
-run_migrate "$R" "$D"
+make_apkdir "$T/ad7" 1.0.0
+run_migrate "$R" "$D" 0 "$T/ad7"
 if grep -q '"state":"done"' "$D/nightfall-update.status" &&
    [ -f "$R/etc/nightfall-migrate/journal.log" ] &&
    grep -q 'миграция завершена успешно' "$R/etc/nightfall-migrate/journal.log" &&
@@ -176,7 +199,8 @@ fi
 echo "== 4. негатив: сбой восстановления пары — ошибка, не ложный успех =="
 R="$T/r4"; D="$T/d4"; make_root "$R" 1.0.0
 chmod a-w "$R/etc/config/rpcd"   # снапшот читает, восстановление писать не может
-run_migrate "$R" "$D"
+make_apkdir "$T/ad4" 1.0.0
+run_migrate "$R" "$D" 0 "$T/ad4"
 chmod u+w "$R/etc/config/rpcd" 2>/dev/null || :
 if grep -q '"state":"error"' "$D/nightfall-update.status" &&
    grep -q 'восстановление пары Relay не удалось' "$D/nightfall-update.status"; then
@@ -187,7 +211,8 @@ fi
 
 echo "== 5. миграция при совпадающей версии (принудительная переустановка) =="
 R="$T/r5"; D="$T/d5"; make_root "$R" 2.0.0
-run_migrate "$R" "$D"
+make_apkdir "$T/ad5" 2.0.0
+run_migrate "$R" "$D" 0 "$T/ad5"
 if grep -q '"state":"done"' "$D/nightfall-update.status" &&
    ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
    grep -q 'apk del luci-theme-nightfall' "$D/apk.log"; then
@@ -210,6 +235,33 @@ if grep -q 'пакетным менеджером, TAR-обновление от
 else
 	bad "страж без --migrate: $(cat "$D/nightfall-update.status" 2>/dev/null)"
 fi
+
+echo "== 8. негатив: нет верифицированных оригиналов — отказ до изменений =="
+R="$T/r8"; D="$T/d8"; make_root "$R" 1.0.0
+run_migrate "$R" "$D"
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'миграция отклонена' "$D/nightfall-update.status" &&
+   [ ! -e "$D/apk.log" ] &&
+   grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   grep -q '"version": "1.0.0"' "$R/www/luci-static/nightfall/version.json"; then
+	ok "без оригиналов миграция отклоняется до любых изменений"
+else
+	bad "отказ без оригиналов: $(cat "$D/nightfall-update.status" 2>/dev/null) apklog=$(ls "$D/apk.log" 2>/dev/null)"
+fi
+
+echo "== 9. негатив: версия кандидата не совпала — отказ =="
+R="$T/r9"; D="$T/d9"; make_root "$R" 1.0.0
+make_apkdir "$T/ad9" 9.9.9
+run_migrate "$R" "$D" 0 "$T/ad9"
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'миграция отклонена' "$D/nightfall-update.status" &&
+   grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed"; then
+	ok "несовпадение версии оригинала — отказ до изменений"
+else
+	bad "несовпадение версии: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "passed: $PASS, failed: $FAIL"
 
 echo "passed: $PASS, failed: $FAIL"
 [ "$FAIL" -eq 0 ]
