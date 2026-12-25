@@ -261,6 +261,40 @@ else
 	bad "несовпадение версии: $(cat "$D/nightfall-update.status" 2>/dev/null)"
 fi
 
+echo "== 10. негатив: прерванная в MUTATING миграция — отказ в перезапуске =="
+R="$T/r10"; D="$T/d10"; make_root "$R" 1.0.0
+make_apkdir "$T/ad10" 1.0.0
+mkdir -p "$R/etc/nightfall-migrate"
+echo MUTATING > "$R/etc/nightfall-migrate/state"
+run_migrate "$R" "$D" 0 "$T/ad10"
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'прервана после начала изменений' "$D/nightfall-update.status" &&
+   [ ! -e "$D/apk.log" ] &&
+   grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   [ "$(cat "$R/etc/nightfall-migrate/state")" = MUTATING ]; then
+	ok "MUTATING-прерывание: перезапуск отклонён, состояние нетронуто"
+else
+	bad "MUTATING-прерывание: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 11. reuse: полный проверенный kit стадии PREPARED используется повторно =="
+R="$T/r11"; D="$T/d11"; make_root "$R" 1.0.0
+make_apkdir "$T/ad11" 1.0.0
+# препарируем kit: стадия PREPARED + манифест с настоящими sha256
+mkdir -p "$R/etc/nightfall-migrate/apks"
+echo PREPARED > "$R/etc/nightfall-migrate/state"
+cp "$T/ad11"/*.apk "$R/etc/nightfall-migrate/apks/"
+sha256sum "$R/etc/nightfall-migrate/apks"/*.apk > "$R/etc/nightfall-migrate/apks/manifest"
+run_migrate "$R" "$D" 0 "$T/ad11"
+if grep -q '"state":"done"' "$D/nightfall-update.status" &&
+   grep -q 'используются повторно' "$R/etc/nightfall-migrate/journal.log" &&
+   [ "$(cat "$R/etc/nightfall-migrate/state")" = DONE ] &&
+   ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed"; then
+	ok "reuse: проверенный kit использован повторно, миграция завершена"
+else
+	bad "reuse: $(cat "$D/nightfall-update.status" 2>/dev/null) $(cat "$R/etc/nightfall-migrate/journal.log" 2>/dev/null | tail -2)"
+fi
+
 echo "passed: $PASS, failed: $FAIL"
 
 echo "passed: $PASS, failed: $FAIL"

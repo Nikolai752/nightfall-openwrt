@@ -482,7 +482,17 @@ mg_journal() { [ -z "$MG_DIR" ] || printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S'
 if [ -n "$packaged_list" ]; then
 	MG_DIR="$ROOT/etc/nightfall-migrate"
 	mkdir -p "$MG_DIR" || die "не удалось создать хранилище восстановления $MG_DIR: миграция отменена до изменений"
+	# Стадийная машина: PREPARING (стейджинг, изменений ещё нет) -> PREPARED
+	# (оригиналы верифицированы) -> MUTATING (изменения начались) -> DONE.
+	# Прерванная в MUTATING миграция не перезапускается как обычная: состояние
+	# устройства частично изменено, дальше — только режим восстановления.
+	mg_state=$(cat "$MG_DIR/state" 2>/dev/null)
+	if [ "$mg_state" = MUTATING ]; then
+		mg_journal "ОТКАЗ: прежняя миграция прервана после начала изменений"
+		die "прежняя миграция была прервана после начала изменений. Автоматический перезапуск запрещён: смотрите журнал и recovery kit в $MG_DIR и восстанавливайте вручную"
+	fi
 	mg_journal "начало миграции: пакеты$packaged_list, версия $OLD -> $NEW"
+	echo PREPARING > "$MG_DIR/state" 2>/dev/null
 	# Префлайт: свободное место должно покрывать копию файлов и recovery kit.
 	free_kb=$(df -k "$ROOT/etc" 2>/dev/null | awk 'NR==2{print $4}')
 	arch_kb=$(du -k "$ARCH" 2>/dev/null | awk '{print $1}')
@@ -490,15 +500,30 @@ if [ -n "$packaged_list" ]; then
 		die "мало свободного места для миграции: доступно ${free_kb}K, нужно не менее $((arch_kb * 2 + 512))K. Миграция отменена до изменений"
 	fi
 	# Снапшот записей пакетной базы: что именно было установлено до миграции.
-	for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
-		[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
-	done
-	[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
-	[ ! -f "$ROOT/etc/apk/world" ] || cp "$ROOT/etc/apk/world" "$MG_DIR/apk-world.snapshot" 2>/dev/null
+	# Существующие снапшоты не перезаписываются: первый снапшот — единственный
+	# достоверный, повторная попытка не должна фиксировать изменённое состояние.
+	mg_fresh=1
+	if [ -f "$MG_DIR/apk-installed.snapshot" ] || [ -f "$MG_DIR/opkg-status.snapshot" ]; then mg_fresh=0; fi
+	if [ "$mg_fresh" = 1 ]; then
+		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
+			[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
+		done
+		[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
+		[ ! -f "$ROOT/etc/apk/world" ] || cp "$ROOT/etc/apk/world" "$MG_DIR/apk-world.snapshot" 2>/dev/null
+	else
+		mg_journal "снапшоты пакетной базы уже существуют, перезапись пропущена"
+	fi
 	# Пара Relay целиком живёт в /etc/config (пользовательские данные); отзыв
 	# делает prerm пакета, поэтому состояние снапшотится заранее и
 	# восстанавливается после установки — включая хеш пароля rpcd-логина.
-	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
+	if [ -f "$MG_DIR/rpcd.pairing" ]; then
+		# Пара уже сохранена прежней попыткой: используем первый достоверный
+		# снапшот, перезапись изменённым состоянием запрещена.
+		cp "$MG_DIR/rpcd.pairing" "$WORK/rpcd.pairing" 2>/dev/null
+		[ ! -f "$MG_DIR/relay_names.pairing" ] || cp "$MG_DIR/relay_names.pairing" "$WORK/relay_names.pairing" 2>/dev/null
+		pairing_snap=1
+		mg_journal "пара Relay взята из существующего снапшота recovery kit"
+	elif uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
 		cp "$ROOT/etc/config/rpcd" "$MG_DIR/rpcd.pairing" 2>/dev/null || { mg_journal "ОШИБКА снапшота rpcd"; die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"; }
 		cp "$MG_DIR/rpcd.pairing" "$WORK/rpcd.pairing" 2>/dev/null
 		pairing_snap=1
@@ -527,7 +552,7 @@ if [ -n "$packaged_list" ]; then
 	# ДО удаления любого пакета. Нет верифицированных оригиналов — нет миграции.
 	mkdir -p "$MG_DIR/apks" || die "не удалось подготовить recovery kit для пакетов: миграция отменена до изменений"
 	mg_reuse=0
-	if [ -s "$MG_DIR/apks/manifest" ]; then
+	if [ -s "$MG_DIR/apks/manifest" ] && [ "$mg_state" = PREPARED ]; then
 		# Повторная попытка: перезапись запрещена, но если прежние оригиналы
 		# покрывают все пакеты и их хеши на месте — используем их повторно.
 		mg_reuse=1
@@ -535,20 +560,25 @@ if [ -n "$packaged_list" ]; then
 			[ -f "$f" ] && echo "$h  $f" | sha256sum -c - >/dev/null 2>&1 || mg_reuse=0
 		done < "$MG_DIR/apks/manifest" 2>/dev/null
 		if [ "$mg_reuse" = 1 ]; then
-			mg_journal "recovery kit прежней попытки цел, оригиналы используются повторно"
+			mg_journal "recovery kit прежней попытки цел (стадия PREPARED), оригиналы используются повторно"
 		else
 			mg_journal "ОТКАЗ: recovery kit повреждён или неполон — перезапись запрещена"
 			die "recovery kit прежней попытки повреждён или неполон, а перезапись запрещена. Разберитесь вручную: $MG_DIR"
 		fi
+	elif [ -s "$MG_DIR/apks/manifest" ]; then
+		# Стадия была PREPARING: стейджинг прервался до изменений, недостоверные
+		# остатки уничтожаются и стейджинг начинается заново.
+		rm -f "$MG_DIR/apks/manifest" "$MG_DIR/apks"/*.apk
+		mg_journal "стейджинг прежней попытки прервался до изменений, недостоверные остатки уничтожены"
 	fi
 	[ "$mg_reuse" = 1 ] || : > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
 	mg_missing=
 	[ "$mg_reuse" = 1 ] || for pkg in $packaged_list; do
 		# идентичность установленного оригинала из базы пакетов
-		inst_ver= inst_arch=
+		inst_ver= inst_arch= inst_c=
 		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
 			[ -f "$db" ] || continue
-			eval $(awk -v p="P:$pkg" '$0==p{f=1} f&&/^V:/{print "inst_ver=" substr($0,3)} f&&/^A:/{print "inst_arch=" substr($0,3)} f&&/^$/{exit}' "$db" 2>/dev/null | sed 's/[^a-zA-Z0-9=.+~_-]//g')
+			eval $(awk -v p="P:$pkg" '$0==p{f=1} f&&/^V:/{print "inst_ver=" substr($0,3)} f&&/^A:/{print "inst_arch=" substr($0,3)} f&&/^C:/{print "inst_c=" substr($0,3)} f&&/^$/{exit}' "$db" 2>/dev/null | sed 's/[^a-zA-Z0-9=.+~_/-]//g')
 			[ -n "$inst_ver" ] && break
 		done
 		if [ -z "$inst_ver" ] && [ -f "$ROOT/usr/lib/opkg/status" ]; then
@@ -571,12 +601,17 @@ if [ -n "$packaged_list" ]; then
 		fi
 		if [ -z "$cand" ] && [ -z "$ROOT" ] && command -v apk >/dev/null 2>&1; then
 			rm -f "$MG_DIR/apks/$pkg"-*.apk
-			if ( cd "$MG_DIR/apks" && apk fetch -o "$MG_DIR/apks" "$pkg=$inst_ver" >/dev/null 2>&1 ); then
-				cand=$(ls "$MG_DIR/apks/$pkg"-*.apk 2>/dev/null | head -1)
-				[ -n "$cand" ] && mg_journal "$pkg: оригинал получен из фида (верифицирован подписанным индексом)"
+			mg_sel="$pkg=$inst_ver"
+			[ -n "$inst_c" ] && mg_sel="$pkg><$inst_c"
+			# apk fetch возвращает 0 даже при «unable to select package» — проверяем полноту результата, а не код
+			apk fetch --recursive --from repositories -o "$MG_DIR/apks" "$mg_sel" >/dev/null 2>&1
+			cand=$(ls "$MG_DIR/apks/$pkg"-*.apk 2>/dev/null | head -1)
+			if [ -n "$cand" ] && [ -s "$cand" ]; then
+				mg_journal "$pkg: оригинал получен из фида точно по контрольной сумме (подписанный индекс, зависимости включены)"
 			else
 				rm -f "$MG_DIR/apks/$pkg"-*.apk
-				mg_journal "$pkg: apk fetch не удался, старые файлы уничтожены"
+				cand=
+				mg_journal "$pkg: apk fetch не дал полного результата, старые файлы уничтожены"
 			fi
 		fi
 		if [ -z "$cand" ]; then
@@ -592,7 +627,32 @@ if [ -n "$packaged_list" ]; then
 			mg_missing="$mg_missing $pkg(версия-не-совпала)"
 			continue
 		fi
-		# архитектурная совместимость observer: статическая AArch64 сборка vs целевая
+		# точная идентичность: индивидуальная подпись + сверка контрольной суммы C:
+		# через изолированную базу-оракул (apk сам вычисляет C: при регистрации;
+		# --allow-untrusted здесь безопасен: база одноразовая, скрипты не выполняются,
+		# а подлинность отдельно подтверждает apk verify либо подписанный индекс фида)
+		mg_ident_fail=
+		if [ -z "$ROOT" ] && command -v apk >/dev/null 2>&1 && [ -n "$inst_c" ]; then
+			case "$cand" in "$MG_DIR"/apks/*)
+				;; # из фида: подлинность уже гарантирована подписанным индексом
+			*)
+				apk verify "$cand" >/dev/null 2>&1 || { mg_journal "ОШИБКА: индивидуальная подпись $cand не прошла проверку"; mg_ident_fail=1; } ;;
+			esac
+			if [ -z "$mg_ident_fail" ]; then
+				mg_iso=$(mktemp -d) && mkdir -p "$mg_iso/lib" "$mg_iso/etc/apk" && cp -r /lib/apk "$mg_iso/lib/apk" 2>/dev/null && cp /etc/apk/world "$mg_iso/etc/apk/world" 2>/dev/null; : > "$mg_iso/etc/apk/repositories"
+				timeout 30 apk --root "$mg_iso" --no-network --no-scripts --allow-untrusted --force-non-repository --force-overwrite add "$cand" >/dev/null 2>&1
+				mg_cand_c=$(awk -v p="P:$pkg" '$0==p{f=1} f&&/^C:/{print substr($0,3);exit}' "$mg_iso/lib/apk/db/installed" 2>/dev/null)
+				rm -rf "$mg_iso"
+				if [ -z "$mg_cand_c" ] || [ "$mg_cand_c" != "$inst_c" ]; then
+					mg_journal "ОШИБКА: контрольная сумма кандидата $pkg не совпала с установленной записью"
+					mg_ident_fail=1
+				fi
+			fi
+		fi
+		if [ -n "$mg_ident_fail" ]; then
+			mg_missing="$mg_missing $pkg(идентичность-не-подтверждена)"
+			continue
+		fi
 		[ -n "$cand" ] && case "$cand" in "$MG_DIR"/apks/*) ;; *) cp "$cand" "$MG_DIR/apks/" 2>/dev/null || { mg_missing="$mg_missing $pkg(не-скопирован)"; continue; } ;; esac
 		f="$MG_DIR/apks/$(basename "$cand")"
 		sha256sum "$f" >> "$MG_DIR/apks/manifest" 2>/dev/null || { mg_missing="$mg_missing $pkg(хеш-не-записан)"; continue; }
@@ -602,7 +662,8 @@ if [ -n "$packaged_list" ]; then
 		mg_journal "ОТКАЗ: нет верифицированных оригиналов:$mg_missing"
 		die "миграция отклонена: нет верифицированных исходных пакетов для отката:$mg_missing. Положите оригинальные .apk в каталог и повторите с --apk-dir, либо настройте фид с ними."
 	fi
-	mg_journal "префлайт завершён"
+	echo PREPARED > "$MG_DIR/state" 2>/dev/null
+	mg_journal "префлайт завершён, стадия PREPARED"
 fi
 state installing 65 "Сохраняю копию текущих файлов"
 
@@ -648,6 +709,8 @@ fi
 # сообщаем, что удалено, а что нет — догадываться не приходится.
 if [ -n "$packaged_list" ]; then
 	state installing 67 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
+	echo MUTATING > "$MG_DIR/state" 2>/dev/null
+	mg_journal "стадия MUTATING: начинается удаление пакетов"
 	pkg_remove_failed=
 	for pkg in $packaged_list; do
 		if command -v apk >/dev/null 2>&1 && apk info -e "$pkg" >/dev/null 2>&1; then
@@ -808,7 +871,10 @@ if [ -n "$packaged_list" ] && [ -z "$ROOT" ]; then
 		die "установка выполнена, но службы не запущены:$svc_missing. Проверьте logread и перезапустите вручную."
 	fi
 fi
-[ -z "$MG_DIR" ] || mg_journal "миграция завершена успешно: версия $NOW"
+if [ -n "$MG_DIR" ]; then
+	echo DONE > "$MG_DIR/state" 2>/dev/null
+	mg_journal "миграция завершена успешно: версия $NOW"
+fi
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
 if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ] && [ "$pairing_snap" = 0 ]; then
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
