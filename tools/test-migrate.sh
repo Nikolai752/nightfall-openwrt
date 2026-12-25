@@ -295,6 +295,41 @@ else
 	bad "reuse: $(cat "$D/nightfall-update.status" 2>/dev/null) $(cat "$R/etc/nightfall-migrate/journal.log" 2>/dev/null | tail -2)"
 fi
 
+echo "== 12. частичное покрытие kit: недостающий пакет достейдживается =="
+R="$T/r12"; D="$T/d12"; make_root "$R" 1.0.0
+make_apkdir "$T/ad12" 1.0.0
+mkdir -p "$R/etc/nightfall-migrate/apks"
+echo PREPARED > "$R/etc/nightfall-migrate/state"
+cp "$T/ad12/luci-theme-nightfall-1.0.0.apk" "$R/etc/nightfall-migrate/apks/"
+sha256sum "$R/etc/nightfall-migrate/apks"/luci-theme-nightfall-1.0.0.apk > "$R/etc/nightfall-migrate/apks/manifest"
+run_migrate "$R" "$D" 0 "$T/ad12"
+if grep -q '"state":"done"' "$D/nightfall-update.status" &&
+   grep -q 'luci-theme-nightfall: оригинал уже в проверенном recovery kit' "$R/etc/nightfall-migrate/journal.log" &&
+   ls "$R/etc/nightfall-migrate/apks"/luci-app-nightfall-monitor-*.apk >/dev/null 2>&1 &&
+   ! grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed"; then
+	ok "частичное покрытие: monitor достейджен добавлением, theme использован повторно"
+else
+	bad "частичное покрытие: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 13. негатив: пакеты уже удалены, но MUTATING блокирует даже обычное обновление =="
+R="$T/r13"; D="$T/d13"
+mkdir -p "$R/www/luci-static/nightfall" "$R/usr/lib/apk/db" "$R/etc/config" "$R/etc/nightfall-migrate"
+printf '{ "version": "1.0.0" }\n' > "$R/www/luci-static/nightfall/version.json"
+: > "$R/usr/lib/apk/db/installed"
+echo MUTATING > "$R/etc/nightfall-migrate/state"
+mkdir -p "$D"
+set +e
+PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
+  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" \
+  sh "$UPDATER" run >"$D/out.log" 2>&1
+set -e
+if grep -q 'прервана после начала изменений' "$D/nightfall-update.status" 2>/dev/null || grep -q 'прервана после начала изменений' "$D/out.log"; then
+	ok "пустой packaged_list не обходит MUTATING-блокировку"
+else
+	bad "MUTATING-блок без пакетов: $(cat "$D/nightfall-update.status" 2>/dev/null) $(tail -1 "$D/out.log" 2>/dev/null)"
+fi
+
 echo "passed: $PASS, failed: $FAIL"
 
 echo "passed: $PASS, failed: $FAIL"

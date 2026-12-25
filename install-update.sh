@@ -330,6 +330,12 @@ if [ "$LIST" = 1 ]; then
 	exit 0
 fi
 OLD=$(installed)
+# Прерванная после начала изменений миграция блокирует любую установку — в том
+# числе обычное обновление и повторную миграцию. Проверка безусловная: если все
+# пакеты уже удалены, packaged_list пуст и проверка внутри миграции не сработает.
+if [ "$(cat "$ROOT/etc/nightfall-migrate/state" 2>/dev/null)" = MUTATING ]; then
+	die "прежняя миграция была прервана после начала изменений. Любая установка заблокирована: смотрите журнал и recovery kit в /etc/nightfall-migrate и восстанавливайте вручную"
+fi
 if [ -f "$VERF" ] && ! valid_version "$OLD"; then die "не удалось определить установленную версию"; fi
 say "Установленная версия: ${OLD:-не установлена}"
 MIN_VERSION=1.30.34
@@ -493,6 +499,7 @@ if [ -n "$packaged_list" ]; then
 	fi
 	mg_journal "начало миграции: пакеты$packaged_list, версия $OLD -> $NEW"
 	echo PREPARING > "$MG_DIR/state" 2>/dev/null
+	[ "$(cat "$MG_DIR/state" 2>/dev/null)" = PREPARING ] || die "не удалось зафиксировать состояние миграции: миграция отменена до изменений"
 	# Префлайт: свободное место должно покрывать копию файлов и recovery kit.
 	free_kb=$(df -k "$ROOT/etc" 2>/dev/null | awk 'NR==2{print $4}')
 	arch_kb=$(du -k "$ARCH" 2>/dev/null | awk '{print $1}')
@@ -502,28 +509,20 @@ if [ -n "$packaged_list" ]; then
 	# Снапшот записей пакетной базы: что именно было установлено до миграции.
 	# Существующие снапшоты не перезаписываются: первый снапшот — единственный
 	# достоверный, повторная попытка не должна фиксировать изменённое состояние.
-	mg_fresh=1
-	if [ -f "$MG_DIR/apk-installed.snapshot" ] || [ -f "$MG_DIR/opkg-status.snapshot" ]; then mg_fresh=0; fi
-	if [ "$mg_fresh" = 1 ]; then
-		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
-			[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
-		done
-		[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
-		[ ! -f "$ROOT/etc/apk/world" ] || cp "$ROOT/etc/apk/world" "$MG_DIR/apk-world.snapshot" 2>/dev/null
-	else
-		mg_journal "снапшоты пакетной базы уже существуют, перезапись пропущена"
-	fi
+	# Снапшоты базы тоже всегда свежие — по той же причине: до MUTATING они
+	# ещё не являются единственно достоверными, а MUTATING-прерывание отклонено.
+	for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
+		[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
+	done
+	[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
+	[ ! -f "$ROOT/etc/apk/world" ] || cp "$ROOT/etc/apk/world" "$MG_DIR/apk-world.snapshot" 2>/dev/null
 	# Пара Relay целиком живёт в /etc/config (пользовательские данные); отзыв
 	# делает prerm пакета, поэтому состояние снапшотится заранее и
 	# восстанавливается после установки — включая хеш пароля rpcd-логина.
-	if [ -f "$MG_DIR/rpcd.pairing" ]; then
-		# Пара уже сохранена прежней попыткой: используем первый достоверный
-		# снапшот, перезапись изменённым состоянием запрещена.
-		cp "$MG_DIR/rpcd.pairing" "$WORK/rpcd.pairing" 2>/dev/null
-		[ ! -f "$MG_DIR/relay_names.pairing" ] || cp "$MG_DIR/relay_names.pairing" "$WORK/relay_names.pairing" 2>/dev/null
-		pairing_snap=1
-		mg_journal "пара Relay взята из существующего снапшота recovery kit"
-	elif uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
+	# Снапшоты всегда свежие: до начала изменений (PREPARING/PREPARED) пересъёмка
+	# безопасна и верна — пользователь мог изменить настройки между попытками,
+	# а прерванная в MUTATING миграция сюда не доходит вовсе (отклонена раньше).
+	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
 		cp "$ROOT/etc/config/rpcd" "$MG_DIR/rpcd.pairing" 2>/dev/null || { mg_journal "ОШИБКА снапшота rpcd"; die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"; }
 		cp "$MG_DIR/rpcd.pairing" "$WORK/rpcd.pairing" 2>/dev/null
 		pairing_snap=1
@@ -551,29 +550,34 @@ if [ -n "$packaged_list" ]; then
 	# Исходные .apk для отката: верифицируются и складываются в recovery kit
 	# ДО удаления любого пакета. Нет верифицированных оригиналов — нет миграции.
 	mkdir -p "$MG_DIR/apks" || die "не удалось подготовить recovery kit для пакетов: миграция отменена до изменений"
-	mg_reuse=0
+	mg_covered=
 	if [ -s "$MG_DIR/apks/manifest" ] && [ "$mg_state" = PREPARED ]; then
-		# Повторная попытка: перезапись запрещена, но если прежние оригиналы
-		# покрывают все пакеты и их хеши на месте — используем их повторно.
-		mg_reuse=1
+		# Повторная попытка: манифест прежнего, завершённого стейджинга (PREPARED)
+		# проверяется целиком. Покрытие — по пакетам: что покрыто, используется
+		# повторно; что не покрыто — достейдживается добавлением, существующие
+		# проверенные оригиналы не перезаписываются.
+		mg_intact=1
 		while read -r h f; do
-			[ -f "$f" ] && echo "$h  $f" | sha256sum -c - >/dev/null 2>&1 || mg_reuse=0
+			[ -f "$f" ] && echo "$h  $f" | sha256sum -c - >/dev/null 2>&1 || mg_intact=0
 		done < "$MG_DIR/apks/manifest" 2>/dev/null
-		if [ "$mg_reuse" = 1 ]; then
-			mg_journal "recovery kit прежней попытки цел (стадия PREPARED), оригиналы используются повторно"
-		else
-			mg_journal "ОТКАЗ: recovery kit повреждён или неполон — перезапись запрещена"
-			die "recovery kit прежней попытки повреждён или неполон, а перезапись запрещена. Разберитесь вручную: $MG_DIR"
+		if [ "$mg_intact" != 1 ]; then
+			mg_journal "ОТКАЗ: recovery kit повреждён — перезапись запрещена"
+			die "recovery kit прежней попытки повреждён, а перезапись запрещена. Разберитесь вручную: $MG_DIR"
 		fi
+		for pkg in $packaged_list; do
+			ls "$MG_DIR/apks/$pkg"-*.apk >/dev/null 2>&1 && mg_covered="$mg_covered $pkg"
+		done
+		[ -z "$mg_covered" ] || mg_journal "проверенные оригиналы прежней попытки используются повторно:$mg_covered"
 	elif [ -s "$MG_DIR/apks/manifest" ]; then
 		# Стадия была PREPARING: стейджинг прервался до изменений, недостоверные
 		# остатки уничтожаются и стейджинг начинается заново.
 		rm -f "$MG_DIR/apks/manifest" "$MG_DIR/apks"/*.apk
 		mg_journal "стейджинг прежней попытки прервался до изменений, недостоверные остатки уничтожены"
 	fi
-	[ "$mg_reuse" = 1 ] || : > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
+	[ -n "$mg_covered" ] || : > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
 	mg_missing=
-	[ "$mg_reuse" = 1 ] || for pkg in $packaged_list; do
+	for pkg in $packaged_list; do
+		case " $mg_covered " in *" $pkg "*) mg_journal "$pkg: оригинал уже в проверенном recovery kit"; continue ;; esac
 		# идентичность установленного оригинала из базы пакетов
 		inst_ver= inst_arch= inst_c=
 		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
@@ -640,6 +644,12 @@ if [ -n "$packaged_list" ]; then
 			esac
 			if [ -z "$mg_ident_fail" ]; then
 				mg_iso=$(mktemp -d) && mkdir -p "$mg_iso/lib" "$mg_iso/etc/apk" && cp -r /lib/apk "$mg_iso/lib/apk" 2>/dev/null && cp /etc/apk/world "$mg_iso/etc/apk/world" 2>/dev/null; : > "$mg_iso/etc/apk/repositories"
+				# Запись целевого пакета из копии удаляется: иначе после неудачной
+				# установки кандидата в базе осталась бы исходная запись с верным C:
+				# и проверка ложно подтвердила бы неподходящий пакет.
+				for mgdb in "$mg_iso/usr/lib/apk/db/installed" "$mg_iso/lib/apk/db/installed"; do
+					[ ! -f "$mgdb" ] || awk -v p="P:$pkg" '$0==p{skip=1} skip&&/^$/{skip=0;next} !skip' "$mgdb" > "$mgdb.tmp" 2>/dev/null && mv "$mgdb.tmp" "$mgdb"
+				done
 				timeout 30 apk --root "$mg_iso" --no-network --no-scripts --allow-untrusted --force-non-repository --force-overwrite add "$cand" >/dev/null 2>&1
 				mg_cand_c=$(awk -v p="P:$pkg" '$0==p{f=1} f&&/^C:/{print substr($0,3);exit}' "$mg_iso/lib/apk/db/installed" 2>/dev/null)
 				rm -rf "$mg_iso"
@@ -662,7 +672,58 @@ if [ -n "$packaged_list" ]; then
 		mg_journal "ОТКАЗ: нет верифицированных оригиналов:$mg_missing"
 		die "миграция отклонена: нет верифицированных исходных пакетов для отката:$mg_missing. Положите оригинальные .apk в каталог и повторите с --apk-dir, либо настройте фид с ними."
 	fi
+	# Проверка полного офлайн-отката ДО начала изменений: все оригиналы разом
+	# устанавливаются в изолированной копии базы устройства без сети — то же
+	# окружение зависимостей, что будет у настоящего отката.
+	if [ -z "$ROOT" ] && command -v apk >/dev/null 2>&1; then
+		mg_iso=$(mktemp -d) && mkdir -p "$mg_iso/lib" "$mg_iso/etc/apk" && cp -r /lib/apk "$mg_iso/lib/apk" 2>/dev/null && cp /etc/apk/world "$mg_iso/etc/apk/world" 2>/dev/null; : > "$mg_iso/etc/apk/repositories"
+		# записи мигрируемых пакетов удаляем — откат должен суметь их вернуть
+		for pkg in $packaged_list; do
+			for mgdb in "$mg_iso/usr/lib/apk/db/installed" "$mg_iso/lib/apk/db/installed"; do
+				[ ! -f "$mgdb" ] || awk -v p="P:$pkg" '$0==p{skip=1} skip&&/^$/{skip=0;next} !skip' "$mgdb" > "$mgdb.tmp" 2>/dev/null && mv "$mgdb.tmp" "$mgdb"
+			done
+		done
+		mg_simok=1
+		timeout 60 apk --root "$mg_iso" --no-network --no-scripts --force-non-repository --force-overwrite add "$MG_DIR/apks"/*.apk >/dev/null 2>&1 || mg_simok=0
+		for pkg in $packaged_list; do
+			grep -Fxq "P:$pkg" "$mg_iso/lib/apk/db/installed" 2>/dev/null || grep -Fxq "P:$pkg" "$mg_iso/usr/lib/apk/db/installed" 2>/dev/null || mg_simok=0
+		done
+		rm -rf "$mg_iso"
+		if [ "$mg_simok" != 1 ]; then
+			mg_journal "ОТКАЗ: офлайн-откат невозможен — оригиналы не устанавливаются в изолированной базе"
+			die "миграция отклонена: проверка офлайн-отката не прошла, оригиналы не устанавливаются в изолированной базе без сети. Изменений не внесено"
+		fi
+		mg_journal "офлайн-откат проверен: все оригиналы устанавливаются в изолированной базе без сети"
+	fi
+	# Исполнитель отката: индивидуально подписанные оригиналы ставятся штатным
+	# механизмом apk без --allow-untrusted — подпись проверяется доверенными
+	# ключами устройства. Сперва сверка sha256-манифеста, затем снятие
+	# TAR-файлов и возврат регистрации пакетов.
+	{
+		echo '#!/bin/sh'
+		echo '# Автоматически сгенерированный откат миграции Nightfall на пакетное владение.'
+		echo '# Запускать вручную по SSH при необходимости вернуть исходное состояние.'
+		echo 'set -e'
+		echo "cd /etc/nightfall-migrate/apks"
+		echo 'echo "1/4: проверка целостности оригиналов"'
+		echo 'sha256sum -c manifest'
+		echo 'echo "2/4: удаление файлов TAR-установки"'
+		echo 'if [ -f /etc/nightfall-migrate/tar-files.list ]; then'
+		echo '  while IFS= read -r f; do case "$f" in etc/config/*) ;; *) rm -f "/$f" ;; esac; done < /etc/nightfall-migrate/tar-files.list'
+		echo 'fi'
+		echo 'echo "3/4: возврат пакетов через apk (офлайн, подписи проверяются)"'
+		echo 'apk --no-network add --force-overwrite ./*.apk'
+		echo 'echo "4/4: восстановление пары Relay и перезапуск служб"'
+		echo '[ ! -f /etc/nightfall-migrate/rpcd.pairing ] || cp /etc/nightfall-migrate/rpcd.pairing /etc/config/rpcd'
+		echo '[ ! -f /etc/nightfall-migrate/relay_names.pairing ] || cp /etc/nightfall-migrate/relay_names.pairing /etc/config/nightfall_relay_names'
+		echo '/etc/init.d/rpcd restart 2>/dev/null'
+		echo '/etc/init.d/nightfall-collector restart 2>/dev/null'
+		echo '/etc/init.d/nightfall-bot restart 2>/dev/null'
+		echo 'echo "Откат завершён. Проверьте: apk info -e luci-theme-nightfall"'
+	} > "$MG_DIR/rollback.sh" && chmod +x "$MG_DIR/rollback.sh" || { mg_journal "ОШИБКА: не удалось создать исполнитель отката"; die "не удалось создать исполнитель отката: миграция отменена до изменений"; }
+	mg_journal "исполнитель отката создан: $MG_DIR/rollback.sh"
 	echo PREPARED > "$MG_DIR/state" 2>/dev/null
+	[ "$(cat "$MG_DIR/state" 2>/dev/null)" = PREPARED ] || die "не удалось зафиксировать состояние PREPARED: миграция отменена до изменений"
 	mg_journal "префлайт завершён, стадия PREPARED"
 fi
 state installing 65 "Сохраняю копию текущих файлов"
@@ -710,6 +771,7 @@ fi
 if [ -n "$packaged_list" ]; then
 	state installing 67 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
 	echo MUTATING > "$MG_DIR/state" 2>/dev/null
+	[ "$(cat "$MG_DIR/state" 2>/dev/null)" = MUTATING ] || die "не удалось зафиксировать состояние MUTATING: миграция отменена до изменений"
 	mg_journal "стадия MUTATING: начинается удаление пакетов"
 	pkg_remove_failed=
 	for pkg in $packaged_list; do
@@ -821,6 +883,9 @@ NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
+# --- миграция: список установленных TAR-файлов — в recovery kit для отката ---
+[ -z "$MG_DIR" ] || cp "$WORK/files.list" "$MG_DIR/tar-files.list" 2>/dev/null
+
 # --- миграция: возврат сохранённого DNS Observer (не-AArch64) ---
 if [ -d "$WORK/observer-keep" ]; then
 	obs_restore_fail=
@@ -872,7 +937,7 @@ if [ -n "$packaged_list" ] && [ -z "$ROOT" ]; then
 	fi
 fi
 if [ -n "$MG_DIR" ]; then
-	echo DONE > "$MG_DIR/state" 2>/dev/null
+	echo DONE > "$MG_DIR/state" 2>/dev/null || mg_journal "ВНИМАНИЕ: не удалось записать состояние DONE"
 	mg_journal "миграция завершена успешно: версия $NOW"
 fi
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
