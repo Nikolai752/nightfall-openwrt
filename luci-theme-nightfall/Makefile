@@ -5,6 +5,7 @@
 #
 
 include $(TOPDIR)/rules.mk
+include $(realpath $(CURDIR)/..)/nightfall-apk-version.mk
 
 LUCI_TITLE:=Nightfall Theme
 LUCI_DEPENDS:=+luci-base
@@ -35,7 +36,17 @@ define Package/luci-theme-nightfall/preinst
 #!/bin/sh
 root="$${IPKG_INSTROOT:-}"
 if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nightfall/observer-bundled.sha256" ]; then
-	echo "Nightfall TAR installation detected. Back up settings and remove the TAR installation before installing packages." >&2
+	echo "Nightfall TAR installation detected. Do not mix TAR and APK; run ownership preflight before an APK transaction. This hook cannot prevent apk from writing files." >&2
+	exit 1
+fi
+exit 0
+endef
+
+define Package/luci-i18n-nightfall-zh-cn/preinst
+#!/bin/sh
+root="$${IPKG_INSTROOT:-}"
+if [ -e "$$root/usr/share/nightfall/tar-managed" ] || [ -e "$$root/usr/share/nightfall/observer-bundled.sha256" ]; then
+	echo "Nightfall TAR installation detected. Do not mix TAR and APK; run ownership preflight before an APK transaction. This hook cannot prevent apk from writing files." >&2
 	exit 1
 fi
 exit 0

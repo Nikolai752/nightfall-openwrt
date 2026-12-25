@@ -51,7 +51,12 @@ jobs:
 
       # Fast static checks and focused regression tests.
       - name: Static checks and traffic regression tests
-        run: ./tools/check.sh
+        run: |
+          ./tools/check.sh
+          python3 tools/test-apk-version.py
+          sh tools/test-sdk-apk.sh --check-source
+          sh -n tools/nightfall-apk-prepare.sh
+          shellcheck -s sh -S error tools/nightfall-apk-prepare.sh tools/nightfall-apk-preflight.sh
 
       - name: ShellCheck and trust boundaries
         run: |
@@ -177,16 +182,28 @@ jobs:
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
 
   native-apk:
-    name: Native OpenWrt SDK · three installable APKs (build only)
+    name: Native OpenWrt SDK · ${{ matrix.version }} · five APKs and isolated upgrade tests
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["25.12.6", "25.12.7"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install SDK host tools
         run: |
           sudo apt-get -qq update
           sudo apt-get install -y --no-install-recommends build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync unzip zstd file
-      - name: Build and inspect all three Nightfall APKs
-        run: sh tools/test-sdk-apk.sh
+      - name: Prepare pinned usign and stock rootfs for native hook tests
+        run: |
+          sh tools/prepare-usign.sh >> "$GITHUB_PATH"
+          sh tools/fetch-relay-name-test-root.sh "$RUNNER_TEMP/nf-apk-root" '${{ matrix.version }}'
+      - name: Build and exercise five Nightfall APKs
+        env:
+          NF_SDK_VERSION: '${{ matrix.version }}'
+        run: |
+          export NF_APK_HOOK_ROOTFS="$RUNNER_TEMP/nf-apk-root/rootfs"
+          sh tools/test-sdk-apk.sh
