@@ -280,6 +280,13 @@ def test(apk, packages, selftest):
                     assert not list(t.glob('.nightfall-apk-plan.*')), tag
                     print('PASS prepare negative control: ' + tag)
                 refuse('low-space', 'insufficient space', extra=('--space-budget-kib', '1'))
+                for tag, mode in (('public-output-parent', 0o755), ('sticky-output-parent', 0o1700)):
+                    parent = t / tag
+                    parent.mkdir()
+                    parent.chmod(mode)
+                    dest = parent / 'must-not-be-created'
+                    refuse(tag, 'output parent must be owned by caller and mode 700', {'--output': dest})
+                    assert not dest.exists(), tag
                 dependency_root = root('dependency-only-root')
                 call(dependency_root, old, 'add', '--initdb', '--no-chown',
                      *[name + '=' + versions[name] for name in PKGS if name != OBSERVER])

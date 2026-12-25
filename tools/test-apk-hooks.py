@@ -80,6 +80,8 @@ def test(args):
     assert os.geteuid() == 0, 'chroot tests require isolated root'
     assert (args.rootfs / 'etc/openwrt_release').is_file(), 'expected pinned OpenWrt fixture'
     assert (args.rootfs / 'usr/bin/apk').exists()
+    print(run(['chroot', args.rootfs, '/bin/sh', '-c',
+               'command -v ls && command -v awk && { command -v stat || echo "stock stat unavailable"; }']))
     with tempfile.TemporaryDirectory(prefix='nf-apk-hooks-') as tmp:
         t = Path(tmp)
         scripts = extract_scripts(args.dump, t / 'actual-sdk-scripts') if args.dump else args.scripts
@@ -116,9 +118,13 @@ def test(args):
         run([args.apk, '--keys-dir', keys, 'mkndx', '--sign-key', key, '--output',
              repo / 'packages.adb', *sorted(repo.glob('*.apk'))])
 
-        for enabled, active, stale in ((False, False, False), (False, True, False),
-                                       (True, False, False), (True, True, False), (False, False, True)):
-            r = t / f'root-{int(enabled)}-{int(active)}-{int(stale)}'
+        cases = [(False, False, 'none'), (False, True, 'none'),
+                 (True, False, 'none'), (True, True, 'none'),
+                 (False, False, 'stale'), (False, False, 'public'),
+                 (False, False, 'sticky'), (False, False, 'foreign-owner'),
+                 (False, False, 'symlink')]
+        for enabled, active, recovery in cases:
+            r = t / f'root-{int(enabled)}-{int(active)}-{recovery}'
             shutil.copytree(args.rootfs, r, symlinks=True)
             shutil.copyfile(keys / 'fixture.pem', r / 'etc/apk/keys/nightfall-test-only.pem')
             # Only inside the isolated test root, stub procd-facing commands.
@@ -148,22 +154,39 @@ def test(args):
             if active:
                 put(r, 'tmp/nf-fixture-running', '')
             (r / 'etc/uci-defaults/40_nightfall-collector').unlink()
-            if stale:
-                d = r / 'tmp/nightfall-apk-upgrade'
-                d.mkdir(mode=0o700)
+            d = r / 'tmp/nightfall-apk-upgrade'
+            if recovery != 'none':
+                if recovery == 'symlink':
+                    target = r / 'tmp/nf-fixture-target'
+                    target.mkdir(mode=0o700)
+                    d.symlink_to(target.name, target_is_directory=True)
+                else:
+                    d.mkdir(mode=0o700)
                 put(r, 'tmp/nightfall-apk-upgrade/state', 'running enabled\n')
-            apk('add', NAME + '=1.31.2-r1', ok=not stale)
+                if recovery == 'public':
+                    d.chmod(0o755)
+                elif recovery == 'sticky':
+                    d.chmod(0o1700)
+                elif recovery == 'foreign-owner':
+                    os.chown(d, 65534, 65534)
+            apk('add', NAME + '=1.31.2-r1', ok=recovery == 'none')
             assert (r / 'tmp/nf-fixture-enabled').exists() == enabled
             assert (r / 'tmp/nf-fixture-running').exists() == active
             log = r / 'tmp/nf-fixture-actions'
             actions = log.read_text().splitlines() if log.exists() else []
             assert actions == (['stop', 'start'] if active else []), (enabled, active, actions)
-            if stale:
-                assert (r / 'tmp/nightfall-apk-upgrade/blocked').exists()
+            if recovery == 'stale':
+                assert (d / 'blocked').exists()
+            elif recovery != 'none':
+                # Never create a sentinel or remove state in an untrusted directory.
+                assert not (d / 'blocked').exists()
+                assert (d / 'state').read_text() == 'running enabled\n'
+                if recovery == 'symlink':
+                    assert d.is_symlink()
             else:
-                assert not (r / 'tmp/nightfall-apk-upgrade').exists()
+                assert not d.exists()
             assert all((r / path).read_bytes() == data for path, data in before.items()), (enabled, active)
-            print(f'PASS native apk upgrade wrappers, real defaults: enabled={enabled} running={active} stale={stale}')
+            print(f'PASS native apk upgrade wrappers, real defaults: enabled={enabled} running={active} recovery={recovery}')
 
 
 if __name__ == '__main__':

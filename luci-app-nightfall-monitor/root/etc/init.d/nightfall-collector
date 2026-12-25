@@ -126,8 +126,11 @@ resolve_lan_device() {
 # snapshot. Ordinary boot, manual starts and TAR updates do not set PKG_UPGRADE.
 apk_upgrade_start_allowed() {
     [ "${PKG_UPGRADE:-0}" = 1 ] && command -v apk >/dev/null 2>&1 || return 0
-    local d=/tmp/nightfall-apk-upgrade active enabled
-    [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c '%u:%a' "$d")" = 0:700 ] || return 1
+    local d=/tmp/nightfall-apk-upgrade active enabled meta
+    # Stock OpenWrt BusyBox does not provide stat. Reject ambiguous metadata,
+    # non-root ownership, special mode bits, other permissions, and symlinks.
+    [ -d "$d" ] && [ ! -L "$d" ] && meta=$(LC_ALL=C ls -ldn "$d" 2>/dev/null) &&
+        printf '%s\n' "$meta" | awk 'NR == 1 && $1 == "drwx------" && $3 ~ /^[0-9]+$/ && $3 == 0 { ok=1 } END { exit !(NR == 1 && ok) }' || return 1
     [ ! -e "$d/blocked" ] && [ ! -L "$d/blocked" ] || return 1
     [ -f "$d/state" ] && [ ! -L "$d/state" ] || return 1
     read -r active enabled < "$d/state" || return 1

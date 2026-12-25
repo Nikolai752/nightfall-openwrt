@@ -37,7 +37,9 @@ if [ -z "$$root" ] && [ "$${PKG_UPGRADE:-0}" = 1 ] && command -v apk >/dev/null 
     d=/tmp/nightfall-apk-upgrade
     if ! (umask 077; mkdir -m 700 "$$d"); then
         # A previous interrupted upgrade needs its own recovery decision.
-        if [ -d "$$d" ] && [ ! -L "$$d" ] && [ "$$(stat -c '%u:%a' "$$d")" = 0:700 ] &&
+        # Stock OpenWrt BusyBox does not include stat; use numeric ls metadata.
+        if [ -d "$$d" ] && [ ! -L "$$d" ] && meta=$$(LC_ALL=C ls -ldn "$$d" 2>/dev/null) &&
+           printf '%s\n' "$$meta" | awk 'NR == 1 && $$1 == "drwx------" && $$3 ~ /^[0-9]+$$/ && $$3 == 0 { ok=1 } END { exit !(NR == 1 && ok) }' &&
            [ ! -e "$$d/blocked" ] && [ ! -L "$$d/blocked" ]; then
             (umask 077; : > "$$d/blocked")
         fi
@@ -79,7 +81,9 @@ define Package/luci-app-nightfall-monitor/postinst
 [ -z "$${IPKG_INSTROOT:-}" ] || exit 0
 if [ "$${PKG_UPGRADE:-0}" = 1 ] && command -v apk >/dev/null 2>&1; then
     d=/tmp/nightfall-apk-upgrade
-    [ -d "$$d" ] && [ ! -L "$$d" ] && [ "$$(stat -c '%u:%a' "$$d")" = 0:700 ] || exit 1
+    # Match the exact root-owned private directory; stock BusyBox has no stat.
+    [ -d "$$d" ] && [ ! -L "$$d" ] && meta=$$(LC_ALL=C ls -ldn "$$d" 2>/dev/null) &&
+           printf '%s\n' "$$meta" | awk 'NR == 1 && $$1 == "drwx------" && $$3 ~ /^[0-9]+$$/ && $$3 == 0 { ok=1 } END { exit !(NR == 1 && ok) }' || exit 1
     [ ! -e "$$d/blocked" ] && [ ! -L "$$d/blocked" ] || exit 1
     ubus -S call service list '{"name":"nightfall-collector"}' >/dev/null 2>&1 || exit 1
     [ -f "$$d/state" ] && [ ! -L "$$d/state" ] || exit 1

@@ -53,7 +53,11 @@ leaf=$(basename "$output")
 case "$leaf" in .|..|''|*[!A-Za-z0-9._-]*) fail 'invalid output directory name' ;; esac
 output="$parent/$leaf"
 [ ! -e "$output" ] && [ ! -L "$output" ] || fail 'output already exists'
-[ "$(stat -c '%u:%a' "$parent")" = "$(id -u):700" ] || fail 'output parent must be owned by caller and mode 700'
+# Stock OpenWrt BusyBox lacks stat. Use numeric owner and an exact mode,
+# rejecting ambiguous metadata rather than relaxing the private-kit requirement.
+caller=$(id -u) || fail 'cannot determine caller identity'
+[ -n "$caller" ] && meta=$(LC_ALL=C ls -ldn "$parent" 2>/dev/null) &&
+    printf '%s\n' "$meta" | awk -v owner="$caller" 'NR == 1 && $1 == "drwx------" && $3 ~ /^[0-9]+$/ && $3 == owner { ok=1 } END { exit !(NR == 1 && ok) }' || fail 'output parent must be owned by caller and mode 700'
 if [ -z "$ROOT" ]; then
     case "$parent" in /tmp|/tmp/*|/run|/run/*|/var/run|/var/run/*) fail 'use private persistent storage for a recovery plan' ;; esac
 fi
