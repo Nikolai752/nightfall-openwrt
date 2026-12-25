@@ -73,7 +73,7 @@ def test(apk, packages, selftest):
         arch = {n: ('aarch64_cortex-a53' if n == OBSERVER else 'noarch') for n in PKGS}
         apk_env = dict(os.environ, PATH=str(apk.parent) + os.pathsep + os.environ['PATH'])
 
-        def makepkg(repo, name, ver, architecture, files, deps=(), pre=None):
+        def makepkg(repo, name, ver, architecture, files, deps=(), pre=None, signed=True):
             with tempfile.TemporaryDirectory(dir=t) as data:
                 root = Path(data)
                 for path, content in files.items():
@@ -81,7 +81,9 @@ def test(apk, packages, selftest):
                 out = repo / f'{name}-{ver}.apk'
                 args = [apk, 'mkpkg', '--info', f'name:{name}', '--info', f'version:{ver}',
                         '--info', f'arch:{architecture}', '--files', root,
-                        '--sign-key', key, '--output', out]
+                        '--output', out]
+                if signed:
+                    args += ['--sign-key', key]
                 if deps:
                     args += ['--info', 'depends:' + ' '.join(deps)]
                 if pre:
@@ -99,15 +101,22 @@ def test(apk, packages, selftest):
         new.mkdir()
         for name in PKGS:
             if selftest:
-                makepkg(new, name, official[name], arch[name], {
+                copy = makepkg(new, name, official[name], arch[name], {
                     p: (json.dumps(version_json) if p.endswith('version.json') else f'new {name}\n')
-                    for p in PKGS[name]}, DEPS[name])
+                    for p in PKGS[name]}, DEPS[name], signed=False)
             else:
                 actual = list(packages.rglob(f'{name}-[0-9]*.apk'))
                 assert len(actual) == 1, (name, actual)
                 copy = new / actual[0].name
                 shutil.copyfile(actual[0], copy)
-                run([apk, 'adbsign', '--reset-signatures', '--sign-key', key, copy])
+            # OpenWrt SDK packages are normally unsigned. ONLY this local
+            # build-time test signer may read a fresh unsigned copy; the
+            # client always verifies the signed output and index strictly.
+            # apk 3.0.5 adbsign may print ERROR but exit zero, so verify again.
+            out = run([apk, '--allow-untrusted', 'adbsign', '--reset-signatures', '--sign-key', key, copy])
+            assert 'ERROR:' not in out, out
+            run([apk, '--keys-dir', keys, 'verify', copy])
+            if not selftest:
                 dump = run([apk, '--keys-dir', keys, 'adbdump', copy])
                 assert f'\n  name: {name}\n' in dump, name
                 assert f'\n  version: {official[name]}\n' in dump, (name, official[name])
@@ -115,7 +124,6 @@ def test(apk, packages, selftest):
                 assert 'pre-install: |' in dump, f'missing TAR diagnostic in {name}'
                 if name == 'luci-app-nightfall-monitor':
                     assert all(s in dump for s in ('pre-upgrade: |', 'post-upgrade: |', 'pre-deinstall: |'))
-                run([apk, '--keys-dir', keys, 'verify', copy])
         # Only dependency resolution is modeled, not runtime ABI/procd.
         for dep in sorted(({d for names in DEPS.values() for d in names} - PKGS.keys()) | {'nf-fixture-unrelated'}):
             makepkg(new, dep, '1-r1', 'noarch', {f'fixture-deps/{dep}': dep})

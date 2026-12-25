@@ -88,7 +88,6 @@ test "$(git -C feeds/luci rev-parse HEAD)" = "$luci"
 ./scripts/feeds install -a
 for p in $pkgs; do test -f "package/feeds/nightfall/$p/Makefile"; done
 # Select the three primary packages and both separate translation packages.
-printf 'CONFIG_LUCI_LANG_zh_Hans=m\n' >> .config
 for p in $pkgs $translations; do printf 'CONFIG_PACKAGE_%s=m\n' "$p" >> .config; done
 make defconfig
 for p in $pkgs $translations; do grep -Eq "^CONFIG_PACKAGE_$p=[my]$" .config; done

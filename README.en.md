@@ -300,6 +300,8 @@ By default, the installer downloads the archive from GitHub and `gh-proxy.com` i
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 
+> **Package-managed installations cannot update this way.** If Nightfall was installed as apk/opkg packages (for example baked into a firmware image), the updater refuses to overwrite package-owned files. See [Installation and update paths for firmware builders](docs/PACKAGED-INSTALLS.en.md) for the supported forms, including how to preinstall Nightfall in firmware while keeping in-place updates working.
+
 ## Uninstalling
 
 Directly on the router (over SSH), one command:

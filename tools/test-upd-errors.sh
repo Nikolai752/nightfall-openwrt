@@ -27,7 +27,7 @@ const dict = {
 	'понижение версии запрещено (%s -> %s)': 'ZH no-downgrade (%s -> %s)',
 	'слишком старый релиз, нужна версия от %s': 'ZH too-old need %s',
 	'в релизе %s лежит архив версии %s': 'ZH release %s has %s',
-	'Пакет %s уже установлен. Используйте пакетный менеджер вместо TAR.': 'ZH packaged %s'
+	'Пакет %s установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md': 'ZH packaged %s'
 };
 global.tr = s => dict[s] || s;
 String.prototype.format = function(...a) {
@@ -59,7 +59,7 @@ eq('recursive-version-mismatch',
 	'ZH failed-to-fetch v1.31.2. ZH release v1.31.2 has 1.31.1');
 // 4. packaged guard template
 eq('packaged',
-	trUpd('Пакет luci-theme-nightfall уже установлен. Используйте пакетный менеджер вместо TAR.'),
+	trUpd('Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md'),
 	'ZH packaged luci-theme-nightfall');
 // 5. unknown text passes through, non-strings safe
 eq('unknown', trUpd('что-то неизвестное'), 'что-то неизвестное');
