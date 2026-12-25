@@ -95,6 +95,8 @@ jobs:
 
       - name: Локализация ошибок Telegram (trCfgErr)
         run: sh tools/test-tg-errors.sh
+      - name: Локализация ошибок обновления (trUpd)
+        run: sh tools/test-upd-errors.sh
 
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
