@@ -1,0 +1,189 @@
+#!/bin/sh
+# Изолированные тесты миграции пакетной установки на TAR (--migrate):
+# позитивный сценарий и негативные — сбой снапшота, сбой удаления пакетов,
+# сбой восстановления пары, миграция при совпадающей версии.
+set -eu
+cd "$(dirname "$0")/.." || exit 1
+REPO=$(pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT HUP INT TERM
+. ./tools/test-signing.sh
+PASS=0; FAIL=0
+ok() { PASS=$((PASS + 1)); echo "ok: $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
+
+# --- fixture-архив БЕЗ observer (модель не-AArch64 релиза), версия 2.0.0 ---
+mkdir -p "$T/bin" "$T/fixtures" "$T/stage/www/luci-static/nightfall"
+printf '{ "version": "2.0.0" }\n' > "$T/stage/www/luci-static/nightfall/version.json"
+printf 'new css\n' > "$T/stage/www/luci-static/nightfall/cascade.css"
+mkdir -p "$T/stage/usr/share/ucode/luci/template/themes" "$T/stage/www/luci-static"
+ln -s nightfall "$T/stage/usr/share/ucode/luci/template/themes/nightfall-dark"
+ln -s nightfall "$T/stage/www/luci-static/nightfall-dark"
+ln -s /etc/nightfall-bg.json "$T/stage/www/luci-static/nightfall/bg.json"
+ln -s /etc/nightfall-prefs.json "$T/stage/www/luci-static/nightfall/prefs.json"
+ln -s /etc/nightfall-logo.json "$T/stage/www/luci-static/nightfall/logo.json"
+tar -czf "$T/fixtures/nightfall-root.tar.gz" -C "$T/stage" .
+(cd "$T/fixtures" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256)
+sign "$T/fixtures/nightfall-root.tar.gz"
+
+cat > "$T/bin/curl" <<'EOF'
+#!/bin/sh
+out=
+url=
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o) out=$2; shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+case "$url" in
+  */nightfall-root.tar.gz.sig) cp "$NF_TEST_FIXTURES/nightfall-root.tar.gz.sig" "$out" ;;
+  */nightfall-root.tar.gz.sha256) cp "$NF_TEST_FIXTURES/nightfall-root.tar.gz.sha256" "$out" ;;
+  */nightfall-root.tar.gz) cp "$NF_TEST_FIXTURES/nightfall-root.tar.gz" "$out" ;;
+  *) exit 22 ;;
+esac
+EOF
+chmod +x "$T/bin/curl"
+
+# --- заглушки apk/opkg/uci ---
+# apk: info -e проверяет запись в фейковой базе $NF_ROOT/usr/lib/apk/db/installed;
+# del логирует вызов, удаляет запись и файлы пакета не трогает (упрощение:
+# установщик сам перезапишет файлы архивом). Режим отказа: NF_TEST_APKDEL_FAIL.
+cat > "$T/bin/apk" <<'EOF'
+#!/bin/sh
+db="$NF_ROOT/usr/lib/apk/db/installed"
+echo "apk $*" >> "$NF_TEST_TMP/apk.log"
+case "$1" in
+info)
+  [ "$2" = "-e" ] || exit 1
+  grep -Fxq "P:$3" "$db" 2>/dev/null ;;
+del)
+  [ "$NF_TEST_APKDEL_FAIL" = "1" ] && exit 1
+  [ "$NF_TEST_APKDEL_FAIL" = "$2" ] && exit 1
+  [ -f "$db" ] && sed -i "/^P:$2\$/,/^\$/d" "$db"
+  exit 0 ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$T/bin/apk"
+# uci: pairing-детект по rpcd всегда отрицательный — триггер через файл настроек
+cat > "$T/bin/uci" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+chmod +x "$T/bin/uci"
+
+UPDATER="$T/nightfall-update"
+fixture_installer "$REPO/install-update.sh" "$UPDATER"
+
+# сборка песочницы: версия OLD, два пакета в базе, pairing-файлы, observer
+make_root() {
+	R=$1; OLD=$2
+	mkdir -p "$R/www/luci-static/nightfall" "$R/usr/lib/apk/db" "$R/etc/config" "$R/usr/sbin"
+	printf '{ "version": "%s" }\n' "$OLD" > "$R/www/luci-static/nightfall/version.json"
+	printf 'old css\n' > "$R/www/luci-static/nightfall/cascade.css"
+	for p in luci-theme-nightfall luci-app-nightfall-monitor; do
+		printf 'P:%s\nV:1.0\n\n' "$p" >> "$R/usr/lib/apk/db/installed"
+	done
+	printf 'relocated%s\n' "$OLD" > "$R/etc/config/nightfall_relay_names"
+	printf 'config login\n\toption username nightfall-relay-names\n\toption password $6$hash\n' > "$R/etc/config/rpcd"
+	printf 'observer-binary\n' > "$R/usr/sbin/nightfall-dns-observer"
+}
+
+run_migrate() {
+	R=$1; D=$2
+	mkdir -p "$D"
+	set +e
+	PATH="$T/bin:$PATH" \
+	  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
+	  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
+	  sh "$UPDATER" run-migrate >"$D/out.log" 2>&1
+	rc=$?
+	set -e
+	return 0
+}
+
+echo "== 1. позитив: полная миграция с парой и observer =="
+R="$T/r1"; D="$T/d1"; make_root "$R" 1.0.0
+run_migrate "$R" "$D"
+if grep -q '"state":"done"' "$D/nightfall-update.status" &&
+   grep -q '"version": "2.0.0"' "$R/www/luci-static/nightfall/version.json" &&
+   ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   ! grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed" &&
+   printf 'config login\n\toption username nightfall-relay-names\n\toption password $6$hash\n' > "$D/rpcd.expect" &&
+   cmp -s "$R/etc/config/rpcd" "$D/rpcd.expect" &&
+   grep -q 'relay-names' "$R/etc/config/rpcd" &&
+   [ "$(cat "$R/usr/sbin/nightfall-dns-observer")" = "observer-binary" ] &&
+   grep -q 'apk del luci-theme-nightfall' "$D/apk.log" &&
+   grep -q 'apk del luci-app-nightfall-monitor' "$D/apk.log"; then
+	ok "полная миграция: пакеты сняты, версия обновлена, пара и observer сохранены"
+else
+	bad "полная миграция: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 2. негатив: сбой снапшота пары — отмена до изменений =="
+R="$T/r2"; D="$T/d2"; make_root "$R" 1.0.0
+rm -f "$R/etc/config/rpcd"; mkdir "$R/etc/config/rpcd"   # cp каталога падает
+run_migrate "$R" "$D"
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'пару Relay' "$D/nightfall-update.status" &&
+   [ ! -e "$D/apk.log" ] &&
+   grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   grep -q '"version": "1.0.0"' "$R/www/luci-static/nightfall/version.json"; then
+	ok "сбой снапшота: apk del не вызывался, база и версия нетронуты"
+else
+	bad "сбой снапшота: $(cat "$D/nightfall-update.status" 2>/dev/null) apklog=$(ls "$D/apk.log" 2>/dev/null)"
+fi
+
+echo "== 3. негатив: сбой apk del — ошибка, не ложный успех =="
+R="$T/r3"; D="$T/d3"; make_root "$R" 1.0.0
+run_migrate "$R" "$D" 1
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'не удалось удалить пакеты' "$D/nightfall-update.status" &&
+   grep -q '"version": "2.0.0"' "$R/www/luci-static/nightfall/version.json"; then
+	ok "сбой apk del: установка выполнена, но успех не отрапортован"
+else
+	bad "сбой apk del: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 4. негатив: сбой восстановления пары — ошибка, не ложный успех =="
+R="$T/r4"; D="$T/d4"; make_root "$R" 1.0.0
+chmod a-w "$R/etc/config/rpcd"   # снапшот читает, восстановление писать не может
+run_migrate "$R" "$D"
+chmod u+w "$R/etc/config/rpcd" 2>/dev/null || :
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   grep -q 'восстановление пары Relay не удалось' "$D/nightfall-update.status"; then
+	ok "сбой восстановления пары: ошибка отрапортована"
+else
+	bad "сбой восстановления пары: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 5. миграция при совпадающей версии (принудительная переустановка) =="
+R="$T/r5"; D="$T/d5"; make_root "$R" 2.0.0
+run_migrate "$R" "$D"
+if grep -q '"state":"done"' "$D/nightfall-update.status" &&
+   ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   grep -q 'apk del luci-theme-nightfall' "$D/apk.log"; then
+	ok "совпадающая версия не блокирует миграцию"
+else
+	bad "совпадающая версия: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 6. негатив: без --migrate страж отказывает =="
+R="$T/r6"; D="$T/d6"; make_root "$R" 1.0.0
+mkdir -p "$D"
+set +e
+PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
+  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" \
+  sh "$UPDATER" run >"$D/out.log" 2>&1
+set -e
+if grep -q 'пакетным менеджером, TAR-обновление отклонено' "$D/nightfall-update.status" &&
+   [ ! -e "$D/apk.log" ]; then
+	ok "без --migrate страж отказывает до изменений"
+else
+	bad "страж без --migrate: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "passed: $PASS, failed: $FAIL"
+[ "$FAIL" -eq 0 ]

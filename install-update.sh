@@ -114,7 +114,8 @@ while [ $# -gt 0 ]; do
 	shift
 done
 
-[ "$MIGRATE" = 0 ] || [ -z "$ROOT" ] || die "--migrate недоступен в режиме NF_ROOT"
+# Миграция меняет владельца файлов даже при совпадающей версии: всегда полная переустановка.
+[ "$MIGRATE" = 0 ] || FORCE=1
 mkdir -p "$TMP" || die "недоступна временная папка"
 WORK=$(mktemp -d "$TMP/nightfall-install.XXXXXX") || die "не удалось создать рабочую папку"
 direct_pid= mirror_pid=
@@ -456,9 +457,9 @@ nf_packaged() {
 	if command -v apk >/dev/null 2>&1 && apk info -e "$1" >/dev/null 2>&1; then return 0; fi
 	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
 }
-packaged_list=
+packaged_list= pkg_remove_failed=
 for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer; do
-	if [ "$pkg" = nightfall-dns-observer ]; then
+	if [ "$pkg" = nightfall-dns-observer ] && [ "$MIGRATE" = 0 ]; then
 		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
 	fi
 	if nf_packaged "$pkg"; then
@@ -468,25 +469,35 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observe
 done
 
 # --- односторонняя миграция пакетной установки на TAR-владение ---
-# Архив уже скачан и подпись проверена: в критическом окне после удаления
-# пакетов сеть не используется. Пара Relay целиком живёт в /etc/config
-# (пользовательские данные); отзыв делает prerm пакета, поэтому состояние
-# снапшотится заранее и восстанавливается после установки — включая хеш
-# пароля rpcd-логина, без всякого интерактива.
+# Архив уже скачан и подпись проверена: в критическом окне сети нет.
+# Здесь только подготовка (префлайт); само удаление пакетов выполняется
+# ПОСЛЕ создания резервной копии файлов — иначе при сбое откату нечего
+# восстанавливать. Любой сбой подготовки прерывает миграцию до изменений.
 pairing_snap=0
 if [ -n "$packaged_list" ]; then
-	state installing 62 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
-	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e /etc/config/nightfall_relay_names ]; then
-		cp /etc/config/rpcd "$WORK/rpcd.pairing" 2>/dev/null && pairing_snap=1
-		[ ! -f /etc/config/nightfall_relay_names ] || cp /etc/config/nightfall_relay_names "$WORK/relay_names.pairing" 2>/dev/null
-	fi
-	for pkg in $packaged_list; do
-		if command -v apk >/dev/null 2>&1 && apk info -e "$pkg" >/dev/null 2>&1; then
-			apk del "$pkg" >/dev/null 2>&1 || die "не удалось удалить пакет $pkg через apk: миграция прервана до замены файлов. Повторите с --migrate или удалите пакеты вручную."
-		elif command -v opkg >/dev/null 2>&1 && opkg status "$pkg" 2>/dev/null | grep -q '^Status: .* installed$'; then
-			opkg remove "$pkg" >/dev/null 2>&1 || die "не удалось удалить пакет $pkg через opkg: миграция прервана до замены файлов. Повторите с --migrate или удалите пакеты вручную."
+	# Пара Relay целиком живёт в /etc/config (пользовательские данные); отзыв
+	# делает prerm пакета, поэтому состояние снапшотится заранее и
+	# восстанавливается после установки — включая хеш пароля rpcd-логина.
+	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
+		cp "$ROOT/etc/config/rpcd" "$WORK/rpcd.pairing" 2>/dev/null || die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"
+		pairing_snap=1
+		if [ -f "$ROOT/etc/config/nightfall_relay_names" ]; then
+			cp "$ROOT/etc/config/nightfall_relay_names" "$WORK/relay_names.pairing" 2>/dev/null || die "не удалось сохранить настройки Relay: миграция отменена до изменений"
 		fi
-	done
+	fi
+	# DNS Observer: TAR-архив несёт сборку только для AArch64. Если архив не
+	# содержит observer, а пакетная установка его имела — сохраняем все файлы
+	# пакета и возвращаем их после установки, иначе миграция лишит устройство
+	# рабочего observer на прочих архитектурах.
+	if case "$packaged_list" in *nightfall-dns-observer*) true ;; *) false ;; esac && ! grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list"; then
+		mkdir -p "$WORK/observer-keep" || die "не удалось подготовить сохранение DNS Observer: миграция отменена до изменений"
+		obsfiles=$( { apk info -L nightfall-dns-observer 2>/dev/null || opkg files nightfall-dns-observer 2>/dev/null; } | sed -n 's|^/\?\(usr/\S*\)$|\1|p' | grep -v '^etc/config')
+		for f in $obsfiles; do
+			if [ -f "$ROOT/$f" ]; then
+				mkdir -p "$WORK/observer-keep/$(dirname "$f")" && cp -a "$ROOT/$f" "$WORK/observer-keep/$f" 2>/dev/null || die "не удалось сохранить DNS Observer ($f): миграция отменена до изменений"
+			fi
+		done
+	fi
 fi
 state installing 65 "Сохраняю копию текущих файлов"
 
@@ -523,6 +534,24 @@ if [ -s "$WORK/exist.list" ]; then
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
 		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
 	fi
+fi
+
+# --- миграция: удаление пакетов ПОСЛЕ резервной копии ---
+# Файлы пакетов уже в backup.tar.gz: при сбое установки откат вернёт их,
+# и устройство сохранит рабочий Nightfall прежней версии. Сбой удаления на
+# этом этапе не страшен: установка продолжается — рабочие файлы всё равно
+# будут разложены TAR'ом, а остаточная запись в базе пакетов без файлов
+# безвредна и снимается повторным --migrate.
+if [ -n "$packaged_list" ]; then
+	state installing 67 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
+	pkg_remove_failed=
+	for pkg in $packaged_list; do
+		if command -v apk >/dev/null 2>&1 && apk info -e "$pkg" >/dev/null 2>&1; then
+			apk del "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg(apk)"
+		elif command -v opkg >/dev/null 2>&1 && opkg status "$pkg" 2>/dev/null | grep -q '^Status: .* installed$'; then
+			opkg remove --force-removal-of-dependent-packages "$pkg" >/dev/null 2>&1 || opkg remove "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg(opkg)"
+		fi
+	done
 fi
 
 [ -n "$ROOT" ] && mkdir -p "$ROOT"
@@ -615,16 +644,35 @@ NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
+# --- миграция: возврат сохранённого DNS Observer (не-AArch64) ---
+if [ -d "$WORK/observer-keep" ]; then
+	obs_restore_fail=
+	find "$WORK/observer-keep" -type f 2>/dev/null | while read -r f; do
+		rel=${f#"$WORK/observer-keep"/}
+		mkdir -p "$ROOT/$(dirname "$rel")" 2>/dev/null
+		cp -a "$f" "$ROOT/$rel" 2>/dev/null || echo "$rel" >> "$WORK/observer-failed"
+	done
+	[ ! -s "$WORK/observer-failed" ] || die "установка выполнена, но DNS Observer восстановлен не полностью"
+fi
+
+# --- миграция: восстановление пары Relay. Сбой здесь — ошибка, а не успех. ---
 if [ "$pairing_snap" = 1 ]; then
-	cp "$WORK/rpcd.pairing" /etc/config/rpcd 2>/dev/null && chmod 600 /etc/config/rpcd 2>/dev/null
+	pairing_err=
+	cp "$WORK/rpcd.pairing" "$ROOT/etc/config/rpcd" 2>/dev/null && chmod 600 "$ROOT/etc/config/rpcd" 2>/dev/null || pairing_err=rpcd
 	if [ -f "$WORK/relay_names.pairing" ]; then
-		cp "$WORK/relay_names.pairing" /etc/config/nightfall_relay_names 2>/dev/null
+		cp "$WORK/relay_names.pairing" "$ROOT/etc/config/nightfall_relay_names" 2>/dev/null || pairing_err="$pairing_err relay_names"
 	else
-		rm -f /etc/config/nightfall_relay_names
+		rm -f "$ROOT/etc/config/nightfall_relay_names"
 	fi
-	# restart, не reload: отозванные prerm сессии не должны пережить восстановление
-	/etc/init.d/rpcd restart 2>/dev/null
+	if [ -z "$pairing_err" ] && [ -z "$ROOT" ]; then
+		# restart, не reload: отозванные prerm сессии не должны пережить восстановление
+		/etc/init.d/rpcd restart >/dev/null 2>&1 || pairing_err=rpc_restart
+	fi
+	[ -z "$pairing_err" ] || die "установка выполнена, но восстановление пары Relay не удалось: $pairing_err"
 	state installing 98 "Миграция завершена, пара Relay восстановлена"
+fi
+if [ -n "$pkg_remove_failed" ]; then
+	die "установка выполнена, но не удалось удалить пакеты:$pkg_remove_failed. Повторите с --migrate."
 fi
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
 if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ] && [ "$pairing_snap" = 0 ]; then
