@@ -54,14 +54,37 @@ esac
 '''
 
 
+def extract_scripts(dump, output):
+    """Extract literal script blocks from the actual SDK APK adbdump."""
+    lines = dump.read_text().splitlines()
+    output.mkdir()
+    for hook in ('pre-upgrade', 'post-upgrade', 'pre-deinstall'):
+        indexes = [i for i, line in enumerate(lines) if line == f'  {hook}: |']
+        assert len(indexes) == 1, f'actual artifact missing/ambiguous {hook}'
+        i = indexes[0] + 1
+        body = []
+        while i < len(lines) and (lines[i].startswith('    ') or not lines[i]):
+            body.append(lines[i][4:] if lines[i].startswith('    ') else '')
+            i += 1
+        text = '\n'.join(body) + '\n'
+        assert text.startswith('#!/bin/sh\n'), hook
+        if hook in ('pre-upgrade', 'post-upgrade'):
+            assert 'export PKG_UPGRADE=1' in text, hook
+        path = output / hook
+        path.write_text(text)
+        run(['sh', '-n', path])
+    return output
+
+
 def test(args):
     assert os.geteuid() == 0, 'chroot tests require isolated root'
     assert (args.rootfs / 'etc/openwrt_release').is_file(), 'expected pinned OpenWrt fixture'
     assert (args.rootfs / 'usr/bin/apk').exists()
-    for hook in ('pre-upgrade', 'post-upgrade', 'pre-deinstall'):
-        assert (args.scripts / hook).is_file(), hook
     with tempfile.TemporaryDirectory(prefix='nf-apk-hooks-') as tmp:
         t = Path(tmp)
+        scripts = extract_scripts(args.dump, t / 'actual-sdk-scripts') if args.dump else args.scripts
+        for hook in ('pre-upgrade', 'post-upgrade', 'pre-deinstall'):
+            assert (scripts / hook).is_file(), hook
         key = t / 'fixture.pem'
         keys = t / 'keys'
         keys.mkdir()
@@ -85,10 +108,10 @@ def test(args):
                    '--output', repo / (NAME + '-' + version + '.apk')]
             # Even the old fixture has the actual deinstall script; upgrades
             # must not execute it (Relay pairing would be revoked).
-            cmd += ['--script', 'pre-deinstall:' + str(args.scripts / 'pre-deinstall')]
+            cmd += ['--script', 'pre-deinstall:' + str(scripts / 'pre-deinstall')]
             if version == '1.31.2-r1':
                 for hook in ('pre-upgrade', 'post-upgrade'):
-                    cmd += ['--script', hook + ':' + str(args.scripts / hook)]
+                    cmd += ['--script', hook + ':' + str(scripts / hook)]
             run(cmd)
         run([args.apk, '--keys-dir', keys, 'mkndx', '--sign-key', key, '--output',
              repo / 'packages.adb', *sorted(repo.glob('*.apk'))])
@@ -147,5 +170,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apk', type=Path, required=True)
     parser.add_argument('--rootfs', type=Path, required=True)
-    parser.add_argument('--scripts', type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument('--dump', type=Path)
+    source.add_argument('--scripts', type=Path)
     test(parser.parse_args())

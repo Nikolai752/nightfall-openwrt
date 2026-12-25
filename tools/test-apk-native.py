@@ -73,7 +73,7 @@ def test(apk, packages, selftest):
         arch = {n: ('aarch64_cortex-a53' if n == OBSERVER else 'noarch') for n in PKGS}
         apk_env = dict(os.environ, PATH=str(apk.parent) + os.pathsep + os.environ['PATH'])
 
-        def makepkg(repo, name, ver, architecture, files, deps=(), pre=None, signed=True):
+        def makepkg(repo, name, ver, architecture, files, deps=(), pre=None, signed=True, description=None):
             with tempfile.TemporaryDirectory(dir=t) as data:
                 root = Path(data)
                 for path, content in files.items():
@@ -84,6 +84,8 @@ def test(apk, packages, selftest):
                         '--output', out]
                 if signed:
                     args += ['--sign-key', key]
+                if description:
+                    args += ['--info', 'description:' + description]
                 if deps:
                     args += ['--info', 'depends:' + ' '.join(deps)]
                 if pre:
@@ -93,17 +95,23 @@ def test(apk, packages, selftest):
                 run(args)
                 return out
 
-        def index(repo):
-            run([apk, '--keys-dir', keys, 'mkndx', '--sign-key', key,
-                 '--output', repo / 'packages.adb', *sorted(repo.glob('*.apk'))])
+        def index(repo, unsigned=False):
+            # Host-only builder may ingest the freshly built unsigned fixture.
+            cmd = [apk, '--keys-dir', keys]
+            if unsigned:
+                cmd += ['--allow-untrusted']
+            run(cmd + ['mkndx', '--sign-key', key, '--output', repo / 'packages.adb',
+                       *sorted(repo.glob('*.apk'))])
 
         new = t / 'new'
         new.mkdir()
         for name in PKGS:
             if selftest:
-                copy = makepkg(new, name, official[name], arch[name], {
-                    p: (json.dumps(version_json) if p.endswith('version.json') else f'new {name}\n')
-                    for p in PKGS[name]}, DEPS[name], signed=False)
+                files = {p: (json.dumps(version_json) if p.endswith('version.json') else f'new {name}\n')
+                         for p in PKGS[name]}
+                if name == 'luci-theme-nightfall':
+                    files['www/luci-static/nightfall/logo.svg'] = '<svg/>'
+                copy = makepkg(new, name, official[name], arch[name], files, DEPS[name], signed=False)
             else:
                 actual = list(packages.rglob(f'{name}-[0-9]*.apk'))
                 assert len(actual) == 1, (name, actual)
@@ -127,6 +135,11 @@ def test(apk, packages, selftest):
         # Only dependency resolution is modeled, not runtime ABI/procd.
         for dep in sorted(({d for names in DEPS.values() for d in names} - PKGS.keys()) | {'nf-fixture-unrelated'}):
             makepkg(new, dep, '1-r1', 'noarch', {f'fixture-deps/{dep}': dep})
+        release = os.environ.get('NF_SDK_VERSION', '25.12.6')
+        feature_version = official['luci-theme-nightfall']
+        makepkg(new, 'nightfall-apk-feed-info', feature_version, 'noarch',
+                {'fixture-feed-info': 'metadata only'},
+                description=f'NF-APK-V1 {release} mediatek/filogic aarch64_cortex-a53 {official[OBSERVER]}')
         index(new)
 
         def root(name, trusted=True):
@@ -214,43 +227,187 @@ def test(apk, packages, selftest):
         assert not (foreign / PKGS[OBSERVER][0]).exists()
         print('PASS signed package set, distinct owners, missing trust/wrong architecture, TAR-marker preflight')
 
-        for label, old_version in (('older', '1.30.0-r1'), ('legacy-git', '26.359.18817~3f16261'), ('legacy-mtime', '0.261225.18817')):
+        for label, old_version in (('older', '1.30.0-r1'), ('legacy-git', '26.359.18817~3f16261'),
+                                   ('legacy-mtime', '0.261225.18817'), ('same-version-custom', base + '-r' + revision),
+                                   ('repo-installed-unsigned', '1.30.0-r1'), ('repo-installed-plain', '1.30.0-r1')):
             old = t / label
             old.mkdir()
             versions = {name: (f'{observer_version}-r{max(0, int(observer_release)-1)}' if name == OBSERVER else old_version) for name in PKGS}
             for name, files in PKGS.items():
                 makepkg(old, name, versions[name], arch[name], {
                     p: ('{"version":"1.30.0"}' if p.endswith('version.json') else 'old payload\n')
-                    for p in files}, DEPS[name])
+                    for p in files}, DEPS[name], signed=(label not in ('repo-installed-unsigned', 'repo-installed-plain')))
             for f in new.glob('*.apk'):
                 if not any(f.name.startswith(name + '-') for name in PKGS):
                     shutil.copyfile(f, old / f.name)
-            index(old)
+            index(old, unsigned=(label in ('repo-installed-unsigned', 'repo-installed-plain')))
             r = root(label + '-root')
-            # Local APK files create identity-pinned world entries, unlike feeds.
-            call(r, old, 'add', '--initdb', '--no-chown', 'nf-fixture-unrelated',
-                 *[old / f'{name}-{versions[name]}.apk' for name in PKGS])
+            # Local-file pins and repo-authenticated unsigned APKs use distinct identities.
+            old_inputs = (list(PKGS) if label == 'repo-installed-plain' else
+                          [name + '=' + versions[name] for name in PKGS] if label == 'repo-installed-unsigned' else
+                          [old / f'{name}-{versions[name]}.apk' for name in PKGS])
+            call(r, old, 'add', '--initdb', '--no-chown', 'nf-fixture-unrelated', *old_inputs)
             old_world = (r / 'etc/apk/world').read_text()
             assert 'nf-fixture-unrelated' in old_world
-            assert all(any(line.startswith(name + '><') for line in old_world.splitlines())
-                       for name in PKGS), old_world
+            if not label.startswith('repo-installed'):
+                assert all(any(line.startswith(name + '><') for line in old_world.splitlines())
+                           for name in PKGS), old_world
             saved = {}
             for path in USER_FILES:
                 write(r / path, 'synthetic private data:' + path + '\n')
                 saved[path] = (r / path).read_bytes()
             assert 'ownership=apk' in check_preflight(r)
-            # Exact constraints replace legacy identity pins; never global upgrade or deletion.
-            targets = [name + '=' + official[name] for name in PKGS]
-            call(r, new, 'add', '--simulate', *targets)
-            call(r, new, 'add', '--no-chown', *targets)
-            assert_payload(r, new)
+            write(r / 'etc/openwrt_release', f"DISTRIB_RELEASE='{release}'\nDISTRIB_TARGET='mediatek/filogic'\nDISTRIB_ARCH='aarch64_cortex-a53'\n")
+            db = r / 'lib/apk/db/installed'
+            old_db = db.read_bytes()
+            kit = t / ('kit-' + label)
+            prep = ['sh', SOURCE / 'tools/nightfall-apk-prepare.sh', '--root', r,
+                    '--candidate', new, '--candidate-key', keys / 'test.pem',
+                    '--originals', old, '--original-keys', keys,
+                    '--version', feature_version, '--output', kit]
+            if label == 'older':
+                def refuse(tag, reason, replace=None, extra=()):
+                    attempt = list(prep)
+                    attempt[attempt.index('--output') + 1] = str(t / ('refused-' + tag))
+                    for opt, arg in (replace or {}).items():
+                        attempt[attempt.index(opt) + 1] = str(arg)
+                    result = run(attempt + list(extra), env=apk_env, ok=False)
+                    assert reason in result, (tag, result)
+                    assert not (t / ('refused-' + tag)).exists()
+                    assert db.read_bytes() == old_db
+                    assert (r / 'etc/apk/world').read_text() == old_world
+                    assert all((r / p).read_bytes() == data for p, data in saved.items())
+                    assert not list(t.glob('.nightfall-apk-plan.*')), tag
+                    print('PASS prepare negative control: ' + tag)
+                refuse('low-space', 'insufficient space', extra=('--space-budget-kib', '1'))
+                dependency_root = root('dependency-only-root')
+                call(dependency_root, old, 'add', '--initdb', '--no-chown',
+                     *[name + '=' + versions[name] for name in PKGS if name != OBSERVER])
+                write(dependency_root / 'etc/openwrt_release', (r / 'etc/openwrt_release').read_text())
+                dependency_db = (dependency_root / 'lib/apk/db/installed').read_bytes()
+                attempt = prep.copy()
+                attempt[attempt.index('--root') + 1] = str(dependency_root)
+                attempt[attempt.index('--output') + 1] = str(t / 'refused-dependency-only-world')
+                res = run(attempt, env=apk_env, ok=False)
+                assert 'unsupported original APK world constraints' in res, res
+                assert (dependency_root / 'lib/apk/db/installed').read_bytes() == dependency_db
+                print('PASS prepare negative control: dependency-only world constraint')
+                marker = r / 'usr/share/nightfall/tar-managed'
+                write(marker, 'fixture TAR'); refuse('tar-marker', 'ownership preflight failed'); marker.unlink()
+                stale = r / 'tmp/nightfall-apk-upgrade'
+                stale.mkdir(parents=True)
+                refuse('stale-upgrade', 'ownership preflight failed')
+                stale.rmdir()
+                rom = r / 'rom' / PKGS[OBSERVER][0]
+                write(rom, 'fixture ROM')
+                refuse('embedded-rom', 'ROM-embedded')
+                rom.unlink()
+                # Signed candidate file already locally unowned, even with no TAR marker.
+                collision = r / 'www/luci-static/nightfall/logo.svg'
+                write(collision, 'fixture unowned')
+                refuse('unowned-new-path', 'unowned existing candidate path')
+                collision.unlink()
+                # Known package path missing, beyond sentinel preflight.
+                version_file = r / PKGS['luci-theme-nightfall'][0]
+                vdata = version_file.read_text(); version_file.unlink()
+                refuse('incomplete-installation', 'ownership preflight failed')
+                write(version_file, vdata)
+                missing = old / f'{OBSERVER}-{versions[OBSERVER]}.apk'
+                hidden = missing.with_suffix('.hidden')
+                missing.rename(hidden)
+                refuse('missing-original', 'original fetch/identity verification failed')
+                hidden.rename(missing)
+                wrong = t / 'wrong-key.pem'
+                wrong_priv = t / 'wrong-private.pem'
+                run(['openssl', 'genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256', '-out', wrong_priv])
+                run(['openssl', 'pkey', '-in', wrong_priv, '-pubout', '-out', wrong])
+                refuse('untrusted-candidate', 'candidate metadata', {'--candidate-key': wrong})
+                wrong_original_keys = t / 'wrong-original-keys'
+                wrong_original_keys.mkdir()
+                shutil.copyfile(wrong, wrong_original_keys / 'wrong.pem')
+                refuse('untrusted-original', 'original immutable version mismatch', {'--original-keys': wrong_original_keys})
+                wrong_priv.unlink()
+                bad_original = t / 'bad-original'
+                shutil.copytree(old, bad_original)
+                name = 'luci-theme-nightfall'
+                makepkg(bad_original, name, versions[name], arch[name],
+                        {p: 'different signed payload' for p in PKGS[name]}, DEPS[name])
+                index(bad_original)
+                refuse('same-version-different-identity', 'does not match installed native identity', {'--originals': bad_original})
+                wrong_abi = t / 'bad-abi'
+                shutil.copytree(new, wrong_abi)
+                makepkg(wrong_abi, 'nightfall-apk-feed-info', feature_version, 'noarch',
+                        {'fixture-feed-info': 'wrong ABI'}, description='NF-APK-V1 25.12.6 x86/64 x86_64 1.0.0-r2')
+                index(wrong_abi)
+                refuse('wrong-signed-abi', 'candidate OpenWrt release/ABI mismatch', {'--candidate': wrong_abi})
+                foreign_pkg = t / 'wrong-candidate-arch'
+                shutil.copytree(new, foreign_pkg)
+                makepkg(foreign_pkg, OBSERVER, official[OBSERVER], 'x86_64',
+                        {PKGS[OBSERVER][0]: 'foreign fixture'}, DEPS[OBSERVER])
+                index(foreign_pkg)
+                refuse('wrong-candidate-architecture', 'candidate architecture mismatch', {'--candidate': foreign_pkg})
+                private_payload = t / 'bad-path'
+                shutil.copytree(new, private_payload)
+                makepkg(private_payload, name, official[name], arch[name], {
+                    PKGS[name][0]: json.dumps(version_json), PKGS[name][1]: 'css',
+                    'etc/config/firewall': 'must not touch'}, DEPS[name])
+                index(private_payload)
+                refuse('unexpected-private-payload', 'unexpected candidate path', {'--candidate': private_payload})
+                surprise = t / 'surprise'
+                shutil.copytree(new, surprise)
+                name = 'luci-app-nightfall-monitor'
+                makepkg(surprise, name, official[name], arch[name], {
+                    p: 'fixture' for p in PKGS[name]}, DEPS[name] + ['nf-fixture-surprise'])
+                makepkg(surprise, 'nf-fixture-surprise', '1-r1', 'noarch', {'fixture/surprise': 'not permitted'})
+                index(surprise)
+                refuse('unexpected-dependency', 'solver would change packages outside explicit replacement scope', {'--candidate': surprise})
+            out = run(prep, env=apk_env)
+            assert 'NOT installation approval' in out, out
+            assert 'PREPARED_PLAN_ONLY' in (kit / 'STATE').read_text()
+            assert (kit / 'original-mode').read_text().strip() == ('index-identity' if label.startswith('repo-installed') else 'local-signed-identity')
+            assert db.read_bytes() == old_db
+            assert (r / 'etc/apk/world').read_text() == old_world
+            assert all((r / p).read_bytes() == data for p, data in saved.items())
+            run(['sha256sum', '-c', 'kit.sha256'], cwd=kit)
+            print(f'PASS offline prepare {label}: exact originals + signed metadata and all candidate paths, no mutations')
+            # Exact constraints replace legacy identity pins; tests apply ONLY in this disposable root.
+            candidate_repo = kit / 'candidate'
+            original_repo = kit / 'originals'
+            targets = [candidate_repo / f'{name}-{official[name]}.apk' for name in PKGS]
+            # Make original source repository unavailable to prove staged offline recovery.
+            old.rename(t / (label + '-source-offline'))
+            call(r, candidate_repo, 'add', '--simulate', *targets)
+            call(r, candidate_repo, 'add', '--no-chown', *targets)
+            assert_payload(r, candidate_repo)
             assert all((r / p).read_bytes() == data for p, data in saved.items())
             assert 'nf-fixture-unrelated' in (r / 'etc/apk/world').read_text().splitlines()
             before = (r / 'etc/apk/world').read_bytes()
-            call(r, new, 'add', '--no-chown', *targets)
+            call(r, candidate_repo, 'add', '--no-chown', *targets)
             assert before == (r / 'etc/apk/world').read_bytes()
-            assert_payload(r, new)
+            assert_payload(r, candidate_repo)
             print(f'PASS native targeted {label} APK→APK replacement, private data/owners/world, repeat')
+            originals = (kit / 'original-targets.txt').read_text().splitlines()
+            if (kit / 'original-mode').read_text().strip() == 'local-signed-identity':
+                originals = [original_repo / f'{name}-{versions[name]}.apk' for name in PKGS]
+            call(r, original_repo, 'add', '--simulate', *originals)
+            call(r, original_repo, 'add', '--no-chown', *originals)
+            if label.startswith('repo-installed'):
+                # Restore the original exact-version world through native apk,
+                # not by editing world or the installed database.
+                call(r, original_repo, 'add', '--no-chown', *old_inputs)
+            assert (r / 'etc/apk/world').read_text() == old_world, 'original world constraints not restored'
+            rows = query(r, original_repo)
+            assert all(rows[name]['version'] == versions[name] for name in PKGS), rows
+            # Compare exact native identity fields read-only, not raw database bytes
+            # (db order/status may differ following a native rewrite).
+            for line in (kit / 'installed-identities.tsv').read_text().splitlines():
+                name, _, _, identity = line.split('|')
+                records = db.read_text().split('\n\n')
+                assert any(f'P:{name}\n' in rec + '\n' and f'C:{identity}\n' in rec + '\n' for rec in records), name
+            assert all((r / p).read_bytes() == data for p, data in saved.items())
+            assert all((r / path).read_text() == ('{"version":"1.30.0"}' if path.endswith('version.json') else 'old payload\n')
+                       for paths in PKGS.values() for path in paths)
+            print(f'PASS native offline {label} rollback: original source absent, exact identities/world restored, private data unchanged')
 
         # apk preinst errors do NOT prevent file writes. Only relative fixture file and literal exit 1.
         probe = t / 'probe'

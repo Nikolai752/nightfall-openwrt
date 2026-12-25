@@ -55,6 +55,8 @@ jobs:
           ./tools/check.sh
           python3 tools/test-apk-version.py
           sh tools/test-sdk-apk.sh --check-source
+          sh -n tools/nightfall-apk-prepare.sh
+          shellcheck -s sh -S error tools/nightfall-apk-prepare.sh tools/nightfall-apk-preflight.sh
 
       - name: ShellCheck and trust boundaries
         run: |

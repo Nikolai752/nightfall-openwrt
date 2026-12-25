@@ -122,9 +122,9 @@ for p in $pkgs $translations; do
 	printf 'Native APK built and inspected: %s\n' "$apk"
 done
 PYTHONDONTWRITEBYTECODE=1 python3 "$src/tools/test-apk-native.py" --apk "$sdk/staging_dir/host/bin/apk" --packages-dir "$work/artifacts"
-# Real package-upgrade wrappers are tested separately against stock x86 OpenWrt.
+# Use actual hooks embedded in the built artifact; SDK packaging internals
+# may delete their intermediate ADIR immediately after producing the APK.
 if [ "${NF_APK_HOOK_ROOTFS:-}" ]; then
-    scripts=$(find build_dir -type f -path "*/apk-*/luci-app-nightfall-monitor/pre-upgrade" | head -n 1)
-    test -n "$scripts"
-    sudo python3 "$src/tools/test-apk-hooks.py" --rootfs "$NF_APK_HOOK_ROOTFS" --apk "$sdk/staging_dir/host/bin/apk" --scripts "$sdk/$(dirname "$scripts")"
+    sudo python3 "$src/tools/test-apk-hooks.py" --rootfs "$NF_APK_HOOK_ROOTFS" \
+      --apk "$sdk/staging_dir/host/bin/apk" --dump "$work/luci-app-nightfall-monitor.adb"
 fi
