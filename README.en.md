@@ -300,7 +300,7 @@ By default, the installer downloads the archive from GitHub and `gh-proxy.com` i
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 
-> **Package-managed installations cannot update this way.** If Nightfall was installed as apk/opkg packages (for example baked into a firmware image), the updater refuses to overwrite package-owned files. See [Installation and update paths for firmware builders](docs/PACKAGED-INSTALLS.en.md) for the supported forms, including how to preinstall Nightfall in firmware while keeping in-place updates working.
+> **Package-managed installations cannot update this way.** If Nightfall was installed through its standard apk/opkg packages (for example baked into a firmware image), the TAR updater refuses to install when conflicting registered packages are detected. The guard checks known package names, not the ownership of every file. See [Installation and update paths for firmware builders](docs/PACKAGED-INSTALLS.en.md) for the supported forms, including how to preinstall Nightfall in firmware while keeping in-place updates working.
 
 v1.31.3 fixes installer messages on stock BusyBox, adds Simplified Chinese update error translations and clarifies installation options for firmware builders. There is still no official APK feed or automatic apk/opkg-to-TAR migration. See the [changelog](CHANGELOG.md).
 
@@ -336,7 +336,7 @@ v1.31.2 adds [optional client name lookup for Nightfall Relay](docs/relay-client
 ## Requirements and compatibility
 
 - **Target platform — OpenWrt 25.12 with LuCI.** Compatibility with 23.05 and 24.10 is unconfirmed because LuCI templates and menus may differ. Versions 21.02 and earlier are unsupported.
-- **Architecture:** the LuCI interface is architecture-independent. The universal TAR also ships an optional static AArch64 DNS Observer; do not assume that binary runs on other architectures.
+- **Architecture:** the LuCI interface is architecture-independent. The universal TAR ships an optional static AArch64 DNS Observer. The current Collector starts Observer automatically only when `uname -m` is `aarch64` or `arm64` and full application accounting is enabled. Even a separately compiled native Observer on another architecture is not started automatically; that integration needs separate changes and testing.
 - **Storage:** before installation, check `df -h /overlay /tmp` for room for the unpacked release and temporary installation files. Flash capacity alone does not determine free space.
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
 - **Temperature** is read from `/sys/class/thermal` and `/sys/class/hwmon`. If a model has no such sensors, temperature will not be shown; everything else works.

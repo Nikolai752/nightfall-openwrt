@@ -26,7 +26,7 @@ OpenWrt buildroot copies everything under its `files/` overlay into the image ve
 
 - Nightfall works out of the box after flashing
 - the file layout is identical to what the signed installer produces
-- the tar updater sees no package ownership, so devices keep updating themselves through the normal signed channel
+- if the known conflicting packages are not installed, the tar updater detects no registration of them and devices keep updating through the normal signed channel
 
 To refresh the baked-in version before building, download the latest `nightfall-root.tar.gz` release asset and extract it into the buildroot `files/` tree, preserving paths. A minimal helper looks like:
 
@@ -57,7 +57,7 @@ Do **not** also enable the Nightfall apk packages in the same image — that rec
 
 ## Why the tar updater refuses packaged installations
 
-Since v1.31 the installer checks whether any Nightfall file it is about to write is owned by apk/opkg. Overwriting package-managed files would silently desynchronize the package database: the package system would believe its files are in place while different content sits on disk, and a later package operation could restore stale files over a newer installation. The guard stops before touching anything and reports:
+Since v1.31, before changing services or installed files, the installer checks apk/opkg registrations for the known packages `luci-theme-nightfall` and `luci-app-nightfall-monitor`, and for `nightfall-dns-observer` if the archive contains the replacement `usr/sbin/nightfall-dns-observer` binary. This is a package-name check, not a per-file ownership audit. Renamed or custom packages and an already mixed installation may go undetected. Overwriting package-managed files desynchronizes the package database, so do not mix installation methods even in the absence of a warning. When a conflict is detected, the installer refuses to proceed and reports:
 
 ```
 Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md
@@ -79,7 +79,7 @@ The `files/` overlay form and the in-place updater need these in the image:
 - `wget` or `curl` — release downloads (stock busybox wget is sufficient)
 - `luci-base` — the theme and the app are LuCI components
 
-Architecture limitation: the release archive carries a static DNS Observer built for **AArch64 only** (details in [dns-observer](dns-observer.md)). On devices of other architectures the Observer does not run, while the rest of Nightfall works fully — this is expected behavior, not an installation failure. If you need the Observer on a non-AArch64 target, build the `nightfall-dns-observer/` package with the target toolchain — noting that all the packaged-form limitations from section 2 then apply.
+Architecture limitation: the release archive carries a static DNS Observer built for **AArch64 only** (details in [dns-observer](dns-observer.md)). The current Collector starts it automatically only when `uname -m` is `aarch64` or `arm64`, full application accounting is enabled (`APPS=1`, `LITE` is not `1`), the binary is executable and a LAN interface is resolved. On other architectures passive Observer capture does not start; the UI and other monitoring do not require this binary, but classification without Observer is limited. The `nightfall-dns-observer/` package can be compiled with the target toolchain for experiments, but a native build on non-AArch64 alone does not enable automatic startup: separate integration changes and testing are needed. Do not run the AArch64 binary on an incompatible device; the package-install limitations in section 2 still apply.
 
 ## Quick reference
 

@@ -26,7 +26,7 @@ OpenWrt buildroot 会把 `files/` overlay 目录下的内容原样复制进固�
 
 - 刷机后开箱即用
 - 文件布局与签名安装器的产物完全一致
-- tar 更新器检测不到包所有权，设备继续通过正常的签名通道自我更新
+- 如果未安装已知冲突软件包，tar 更新器不会检测到它们的注册记录，因此设备仍可通过正常签名渠道更新
 
 编译前刷新内置版本的方法——下载最新的 `nightfall-root.tar.gz` release 资产并解压到 buildroot 的 `files/` 树中：
 
@@ -57,7 +57,7 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 
 ## 为什么 tar 更新器拒绝包管理安装
 
-自 v1.31 起，安装器会检查待写入的 Nightfall 文件是否归 apk/opkg 所有。覆盖包管理文件会让包数据库悄悄失去同步：包管理系统以为文件原样在位，而磁盘上实际是不同内容；之后的包操作还可能用陈旧文件覆盖掉更新的安装。守卫在触碰任何文件之前停止并报告：
+自 v1.31 起，安装器在修改服务或已安装文件之前检查 apk/opkg 中已知软件包 `luci-theme-nightfall` 和 `luci-app-nightfall-monitor` 的注册记录；如果归档中包含将替换的 `usr/sbin/nightfall-dns-observer` 二进制文件，还检查 `nightfall-dns-observer`。这是按软件包名称进行的检查，并非逐文件归属审计。改名的软件包、自定义构建或已经混合安装的情况可能无法检测到。覆盖包管理文件会导致软件包数据库失去同步，因此即使没有警告也不要混用安装方式。检测到冲突时，安装器拒绝继续并报告：
 
 ```
 Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md
@@ -79,7 +79,7 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 - `wget` 或 `curl`——下载 release（busybox 自带 wget 即可）
 - `luci-base`——主题和应用是 LuCI 组件
 
-架构限制：release 压缩包内置的静态 DNS Observer **仅构建 AArch64 版本**（详见 [dns-observer](dns-observer.zh-CN.md)）。其他架构的设备上 Observer 不会运行，但 Nightfall 其余部分完全正常——这是预期行为，不是安装失败。如果非 AArch64 目标需要 Observer，可用目标工具链编译 `nightfall-dns-observer/` 软件包——但此时第 2 节所述包管理形式的全部限制同样适用。
+架构限制：release 压缩包内置的静态 DNS Observer **仅构建 AArch64 版本**（详见 [dns-observer](dns-observer.zh-CN.md)）。当前 Collector 仅在 `uname -m` 为 `aarch64` 或 `arm64`、启用完整应用统计（`APPS=1`、`LITE` 不为 `1`）、二进制文件可执行且能够确定 LAN 接口时自动启动 Observer。在其他架构上不会启动被动 Observer 采集；界面及其他监控不依赖此二进制文件，但缺少 Observer 时的应用识别能力有所限制。可以用目标工具链编译 `nightfall-dns-observer/` 软件包用于实验，但仅为非 AArch64 架构重新编译并不能启用自动启动，还需要另行修改集成并测试。请勿在不兼容设备上运行 AArch64 二进制文件；第 2 节所述软件包安装限制仍然适用。
 
 ## 速查表
 
