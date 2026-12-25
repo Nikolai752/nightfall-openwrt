@@ -460,7 +460,7 @@ nf_packaged() {
 	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
 }
 packaged_list= pkg_remove_failed=
-for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer; do
+for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer luci-i18n-nightfall-zh-cn luci-i18n-nightfall-monitor-zh-cn; do
 	if [ "$pkg" = nightfall-dns-observer ] && [ "$MIGRATE" = 0 ]; then
 		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
 	fi
@@ -494,6 +494,7 @@ if [ -n "$packaged_list" ]; then
 		[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
 	done
 	[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
+	[ ! -f "$ROOT/etc/apk/world" ] || cp "$ROOT/etc/apk/world" "$MG_DIR/apk-world.snapshot" 2>/dev/null
 	# Пара Relay целиком живёт в /etc/config (пользовательские данные); отзыв
 	# делает prerm пакета, поэтому состояние снапшотится заранее и
 	# восстанавливается после установки — включая хеш пароля rpcd-логина.
@@ -525,9 +526,24 @@ if [ -n "$packaged_list" ]; then
 	# Исходные .apk для отката: верифицируются и складываются в recovery kit
 	# ДО удаления любого пакета. Нет верифицированных оригиналов — нет миграции.
 	mkdir -p "$MG_DIR/apks" || die "не удалось подготовить recovery kit для пакетов: миграция отменена до изменений"
-	: > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
+	mg_reuse=0
+	if [ -s "$MG_DIR/apks/manifest" ]; then
+		# Повторная попытка: перезапись запрещена, но если прежние оригиналы
+		# покрывают все пакеты и их хеши на месте — используем их повторно.
+		mg_reuse=1
+		while read -r h f; do
+			[ -f "$f" ] && echo "$h  $f" | sha256sum -c - >/dev/null 2>&1 || mg_reuse=0
+		done < "$MG_DIR/apks/manifest" 2>/dev/null
+		if [ "$mg_reuse" = 1 ]; then
+			mg_journal "recovery kit прежней попытки цел, оригиналы используются повторно"
+		else
+			mg_journal "ОТКАЗ: recovery kit повреждён или неполон — перезапись запрещена"
+			die "recovery kit прежней попытки повреждён или неполон, а перезапись запрещена. Разберитесь вручную: $MG_DIR"
+		fi
+	fi
+	[ "$mg_reuse" = 1 ] || : > "$MG_DIR/apks/manifest" || die "не удалось подготовить манифест recovery kit: миграция отменена до изменений"
 	mg_missing=
-	for pkg in $packaged_list; do
+	[ "$mg_reuse" = 1 ] || for pkg in $packaged_list; do
 		# идентичность установленного оригинала из базы пакетов
 		inst_ver= inst_arch=
 		for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
@@ -554,9 +570,14 @@ if [ -n "$packaged_list" ]; then
 			done
 		fi
 		if [ -z "$cand" ] && [ -z "$ROOT" ] && command -v apk >/dev/null 2>&1; then
-			( cd "$MG_DIR/apks" && apk fetch -o "$MG_DIR/apks" "$pkg=$inst_ver" >/dev/null 2>&1 )
-			cand=$(ls "$MG_DIR/apks/$pkg"-*.apk 2>/dev/null | head -1)
-			[ -n "$cand" ] && mg_journal "$pkg: оригинал получен из фида (верифицирован подписанным индексом)"
+			rm -f "$MG_DIR/apks/$pkg"-*.apk
+			if ( cd "$MG_DIR/apks" && apk fetch -o "$MG_DIR/apks" "$pkg=$inst_ver" >/dev/null 2>&1 ); then
+				cand=$(ls "$MG_DIR/apks/$pkg"-*.apk 2>/dev/null | head -1)
+				[ -n "$cand" ] && mg_journal "$pkg: оригинал получен из фида (верифицирован подписанным индексом)"
+			else
+				rm -f "$MG_DIR/apks/$pkg"-*.apk
+				mg_journal "$pkg: apk fetch не удался, старые файлы уничтожены"
+			fi
 		fi
 		if [ -z "$cand" ]; then
 			mg_missing="$mg_missing $pkg(нет-оригинала-$inst_ver)"
