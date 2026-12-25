@@ -64,9 +64,21 @@ nightfall-update)
 			fi
 		fi
 		cat "$ST"; exit 0 ;;
+	migrate)
+		UI=1
+		if [ ! -d "$LOCK" ]; then
+			state starting 1 "Запуск"
+			if command -v setsid >/dev/null 2>&1; then
+				setsid sh "$0" run-migrate </dev/null >/dev/null 2>&1 &
+			else
+				sh "$0" run-migrate </dev/null >/dev/null 2>&1 &
+			fi
+		fi
+		cat "$ST"; exit 0 ;;
 	run) UI=1; set -- ;;
+	run-migrate) UI=1; set -- --migrate ;;
 	check) UI=1; set -- --check ;;
-	*) echo "Использование: $0 start|status|check|run" >&2; exit 1 ;;
+	*) echo "Использование: $0 start|status|check|run|migrate" >&2; exit 1 ;;
 	esac ;;
 esac
 usage() {
@@ -80,11 +92,12 @@ usage() {
   --activate         сразу выбрать Nightfall темой по умолчанию
   --allow-downgrade разрешить понижение с --version или --file
   --file ПУТЬ        установить локальный архив с соседней подписью .sig
+  --migrate          односторонний переход с пакетной установки на подписанный TAR
   -h, --help         эта справка
 EOT
 }
 
-DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; WANT=; FILE=
+DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; MIGRATE=0; WANT=; FILE=
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--allow-downgrade) DOWNGRADE=1 ;;
@@ -94,12 +107,14 @@ while [ $# -gt 0 ]; do
 	--list) LIST=1 ;;
 	--version) shift; WANT=$1; [ -n "$WANT" ] || die "после --version нужен номер, например v1.16.2" ;;
 	--file) shift; FILE=$1; [ -f "$FILE" ] || die "файл не найден: $FILE" ;;
+	--migrate) MIGRATE=1 ;;
 	-h|--help) usage; exit 0 ;;
 	*) die "неизвестный параметр: $1 (справка: --help)" ;;
 	esac
 	shift
 done
 
+[ "$MIGRATE" = 0 ] || [ -z "$ROOT" ] || die "--migrate недоступен в режиме NF_ROOT"
 mkdir -p "$TMP" || die "недоступна временная папка"
 WORK=$(mktemp -d "$TMP/nightfall-install.XXXXXX") || die "не удалось создать рабочую папку"
 direct_pid= mirror_pid=
@@ -441,12 +456,38 @@ nf_packaged() {
 	if command -v apk >/dev/null 2>&1 && apk info -e "$1" >/dev/null 2>&1; then return 0; fi
 	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
 }
+packaged_list=
 for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer; do
 	if [ "$pkg" = nightfall-dns-observer ]; then
 		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
 	fi
-	if nf_packaged "$pkg"; then die "Пакет $pkg установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"; fi
+	if nf_packaged "$pkg"; then
+		[ "$MIGRATE" = 1 ] || die "Пакет $pkg установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"
+		packaged_list="$packaged_list $pkg"
+	fi
 done
+
+# --- односторонняя миграция пакетной установки на TAR-владение ---
+# Архив уже скачан и подпись проверена: в критическом окне после удаления
+# пакетов сеть не используется. Пара Relay целиком живёт в /etc/config
+# (пользовательские данные); отзыв делает prerm пакета, поэтому состояние
+# снапшотится заранее и восстанавливается после установки — включая хеш
+# пароля rpcd-логина, без всякого интерактива.
+pairing_snap=0
+if [ -n "$packaged_list" ]; then
+	state installing 62 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
+	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e /etc/config/nightfall_relay_names ]; then
+		cp /etc/config/rpcd "$WORK/rpcd.pairing" 2>/dev/null && pairing_snap=1
+		[ ! -f /etc/config/nightfall_relay_names ] || cp /etc/config/nightfall_relay_names "$WORK/relay_names.pairing" 2>/dev/null
+	fi
+	for pkg in $packaged_list; do
+		if command -v apk >/dev/null 2>&1 && apk info -e "$pkg" >/dev/null 2>&1; then
+			apk del "$pkg" >/dev/null 2>&1 || die "не удалось удалить пакет $pkg через apk: миграция прервана до замены файлов. Повторите с --migrate или удалите пакеты вручную."
+		elif command -v opkg >/dev/null 2>&1 && opkg status "$pkg" 2>/dev/null | grep -q '^Status: .* installed$'; then
+			opkg remove "$pkg" >/dev/null 2>&1 || die "не удалось удалить пакет $pkg через opkg: миграция прервана до замены файлов. Повторите с --migrate или удалите пакеты вручную."
+		fi
+	done
+fi
 state installing 65 "Сохраняю копию текущих файлов"
 
 # --- runtime dependencies ---
@@ -574,8 +615,19 @@ NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
+if [ "$pairing_snap" = 1 ]; then
+	cp "$WORK/rpcd.pairing" /etc/config/rpcd 2>/dev/null && chmod 600 /etc/config/rpcd 2>/dev/null
+	if [ -f "$WORK/relay_names.pairing" ]; then
+		cp "$WORK/relay_names.pairing" /etc/config/nightfall_relay_names 2>/dev/null
+	else
+		rm -f /etc/config/nightfall_relay_names
+	fi
+	# restart, не reload: отозванные prerm сессии не должны пережить восстановление
+	/etc/init.d/rpcd restart 2>/dev/null
+	state installing 98 "Миграция завершена, пара Relay восстановлена"
+fi
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
-if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ]; then
+if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ] && [ "$pairing_snap" = 0 ]; then
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
 fi
 say "Готово. Установлена версия $NOW${OLD:+ (была $OLD)}."
