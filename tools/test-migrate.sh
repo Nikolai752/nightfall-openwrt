@@ -136,15 +136,41 @@ else
 	bad "сбой снапшота: $(cat "$D/nightfall-update.status" 2>/dev/null) apklog=$(ls "$D/apk.log" 2>/dev/null)"
 fi
 
-echo "== 3. негатив: сбой apk del — ошибка, не ложный успех =="
+echo "== 3. негатив: сбой apk del — немедленная остановка до распаковки =="
 R="$T/r3"; D="$T/d3"; make_root "$R" 1.0.0
 run_migrate "$R" "$D" 1
 if grep -q '"state":"error"' "$D/nightfall-update.status" &&
    grep -q 'не удалось удалить пакеты' "$D/nightfall-update.status" &&
-   grep -q '"version": "2.0.0"' "$R/www/luci-static/nightfall/version.json"; then
-	ok "сбой apk del: установка выполнена, но успех не отрапортован"
+   grep -q 'ещё зарегистрированные' "$D/nightfall-update.status" &&
+   grep -q '"version": "1.0.0"' "$R/www/luci-static/nightfall/version.json"; then
+	ok "сбой apk del: остановка до распаковки, файлы нетронуты, состояние базы отрапортовано"
 else
 	bad "сбой apk del: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 3b. частичное удаление: один пакет снят, второй нет — состояние различимо =="
+R="$T/r3b"; D="$T/d3b"; make_root "$R" 1.0.0
+run_migrate "$R" "$D" luci-app-nightfall-monitor
+if grep -q '"state":"error"' "$D/nightfall-update.status" &&
+   ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed" &&
+   grep -q '"version": "1.0.0"' "$R/www/luci-static/nightfall/version.json"; then
+	ok "частичное удаление: отчёт различает снятые и оставшиеся пакеты"
+else
+	bad "частичное удаление: $(cat "$D/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 7. recovery kit персистентен: журнал и снапшоты в /etc =="
+R="$T/r7"; D="$T/d7"; make_root "$R" 1.0.0
+run_migrate "$R" "$D"
+if grep -q '"state":"done"' "$D/nightfall-update.status" &&
+   [ -f "$R/etc/nightfall-migrate/journal.log" ] &&
+   grep -q 'миграция завершена успешно' "$R/etc/nightfall-migrate/journal.log" &&
+   [ -f "$R/etc/nightfall-migrate/rpcd.pairing" ] &&
+   [ -f "$R/etc/nightfall-migrate/apk-installed.snapshot" ]; then
+	ok "recovery kit: журнал, пара и снапшот базы сохранены в постоянном хранилище"
+else
+	bad "recovery kit: $(ls "$R/etc/nightfall-migrate/" 2>/dev/null)"
 fi
 
 echo "== 4. негатив: сбой восстановления пары — ошибка, не ложный успех =="

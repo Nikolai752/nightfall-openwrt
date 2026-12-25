@@ -470,34 +470,57 @@ done
 
 # --- односторонняя миграция пакетной установки на TAR-владение ---
 # Архив уже скачан и подпись проверена: в критическом окне сети нет.
-# Здесь только подготовка (префлайт); само удаление пакетов выполняется
-# ПОСЛЕ создания резервной копии файлов — иначе при сбое откату нечего
-# восстанавливать. Любой сбой подготовки прерывает миграцию до изменений.
+# Recovery kit и журнал живут в постоянном хранилище (/etc), а не в /tmp:
+# они обязаны пережить перезагрузку, чтобы восстановление было возможно
+# даже после прерывания в самый неудачный момент. Любой сбой префлайта
+# прерывает миграцию до изменений.
 pairing_snap=0
+MG_DIR=
+mg_journal() { [ -z "$MG_DIR" ] || printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$MG_DIR/journal.log" 2>/dev/null; }
 if [ -n "$packaged_list" ]; then
+	MG_DIR="$ROOT/etc/nightfall-migrate"
+	mkdir -p "$MG_DIR" || die "не удалось создать хранилище восстановления $MG_DIR: миграция отменена до изменений"
+	mg_journal "начало миграции: пакеты$packaged_list, версия $OLD -> $NEW"
+	# Префлайт: свободное место должно покрывать копию файлов и recovery kit.
+	free_kb=$(df -k "$ROOT/etc" 2>/dev/null | awk 'NR==2{print $4}')
+	arch_kb=$(du -k "$ARCH" 2>/dev/null | awk '{print $1}')
+	if [ -n "$free_kb" ] && [ -n "$arch_kb" ] && [ "$free_kb" -lt $((arch_kb * 2 + 512)) ]; then
+		die "мало свободного места для миграции: доступно ${free_kb}K, нужно не менее $((arch_kb * 2 + 512))K. Миграция отменена до изменений"
+	fi
+	# Снапшот записей пакетной базы: что именно было установлено до миграции.
+	for db in "$ROOT/usr/lib/apk/db/installed" "$ROOT/lib/apk/db/installed"; do
+		[ ! -f "$db" ] || cp "$db" "$MG_DIR/apk-installed.snapshot" 2>/dev/null
+	done
+	[ ! -f "$ROOT/usr/lib/opkg/status" ] || cp "$ROOT/usr/lib/opkg/status" "$MG_DIR/opkg-status.snapshot" 2>/dev/null
 	# Пара Relay целиком живёт в /etc/config (пользовательские данные); отзыв
 	# делает prerm пакета, поэтому состояние снапшотится заранее и
 	# восстанавливается после установки — включая хеш пароля rpcd-логина.
 	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
-		cp "$ROOT/etc/config/rpcd" "$WORK/rpcd.pairing" 2>/dev/null || die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"
+		cp "$ROOT/etc/config/rpcd" "$MG_DIR/rpcd.pairing" 2>/dev/null || { mg_journal "ОШИБКА снапшота rpcd"; die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"; }
+		cp "$MG_DIR/rpcd.pairing" "$WORK/rpcd.pairing" 2>/dev/null
 		pairing_snap=1
 		if [ -f "$ROOT/etc/config/nightfall_relay_names" ]; then
-			cp "$ROOT/etc/config/nightfall_relay_names" "$WORK/relay_names.pairing" 2>/dev/null || die "не удалось сохранить настройки Relay: миграция отменена до изменений"
+			cp "$ROOT/etc/config/nightfall_relay_names" "$MG_DIR/relay_names.pairing" 2>/dev/null || { mg_journal "ОШИБКА снапшота relay_names"; die "не удалось сохранить настройки Relay: миграция отменена до изменений"; }
+			cp "$MG_DIR/relay_names.pairing" "$WORK/relay_names.pairing" 2>/dev/null
 		fi
+		mg_journal "пара Relay сохранена в recovery kit"
 	fi
 	# DNS Observer: TAR-архив несёт сборку только для AArch64. Если архив не
 	# содержит observer, а пакетная установка его имела — сохраняем все файлы
 	# пакета и возвращаем их после установки, иначе миграция лишит устройство
 	# рабочего observer на прочих архитектурах.
 	if case "$packaged_list" in *nightfall-dns-observer*) true ;; *) false ;; esac && ! grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list"; then
-		mkdir -p "$WORK/observer-keep" || die "не удалось подготовить сохранение DNS Observer: миграция отменена до изменений"
+		mkdir -p "$MG_DIR/observer-keep" || die "не удалось подготовить сохранение DNS Observer: миграция отменена до изменений"
 		obsfiles=$( { apk info -L nightfall-dns-observer 2>/dev/null || opkg files nightfall-dns-observer 2>/dev/null; } | sed -n 's|^/\?\(usr/\S*\)$|\1|p' | grep -v '^etc/config')
 		for f in $obsfiles; do
 			if [ -f "$ROOT/$f" ]; then
-				mkdir -p "$WORK/observer-keep/$(dirname "$f")" && cp -a "$ROOT/$f" "$WORK/observer-keep/$f" 2>/dev/null || die "не удалось сохранить DNS Observer ($f): миграция отменена до изменений"
+				mkdir -p "$MG_DIR/observer-keep/$(dirname "$f")" && cp -a "$ROOT/$f" "$MG_DIR/observer-keep/$f" 2>/dev/null || die "не удалось сохранить DNS Observer ($f): миграция отменена до изменений"
 			fi
 		done
+		cp -a "$MG_DIR/observer-keep" "$WORK/observer-keep" 2>/dev/null
+		mg_journal "DNS Observer сохранён в recovery kit"
 	fi
+	mg_journal "префлайт завершён"
 fi
 state installing 65 "Сохраняю копию текущих файлов"
 
@@ -537,21 +560,30 @@ if [ -s "$WORK/exist.list" ]; then
 fi
 
 # --- миграция: удаление пакетов ПОСЛЕ резервной копии ---
-# Файлы пакетов уже в backup.tar.gz: при сбое установки откат вернёт их,
-# и устройство сохранит рабочий Nightfall прежней версии. Сбой удаления на
-# этом этапе не страшен: установка продолжается — рабочие файлы всё равно
-# будут разложены TAR'ом, а остаточная запись в базе пакетов без файлов
-# безвредна и снимается повторным --migrate.
+# Файлы пакетов уже в backup.tar.gz, файлы устройства ещё не тронуты:
+# любой сбой удаления НЕМЕДЛЕННО останавливает миграцию до распаковки.
+# Перед отказом проверяем фактическое состояние базы пакетов и честно
+# сообщаем, что удалено, а что нет — догадываться не приходится.
 if [ -n "$packaged_list" ]; then
 	state installing 67 "Переход с пакетной установки на подписанный TAR: удаляю пакеты"
 	pkg_remove_failed=
 	for pkg in $packaged_list; do
 		if command -v apk >/dev/null 2>&1 && apk info -e "$pkg" >/dev/null 2>&1; then
-			apk del "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg(apk)"
+			apk del "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg"
 		elif command -v opkg >/dev/null 2>&1 && opkg status "$pkg" 2>/dev/null | grep -q '^Status: .* installed$'; then
-			opkg remove --force-removal-of-dependent-packages "$pkg" >/dev/null 2>&1 || opkg remove "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg(opkg)"
+			opkg remove --force-removal-of-dependent-packages "$pkg" >/dev/null 2>&1 || opkg remove "$pkg" >/dev/null 2>&1 || pkg_remove_failed="$pkg_remove_failed $pkg"
 		fi
 	done
+	if [ -n "$pkg_remove_failed" ]; then
+		mg_journal "ОШИБКА удаления пакетов:$pkg_remove_failed — миграция остановлена до распаковки"
+		still_reg= gone=
+		for pkg in $packaged_list; do
+			if nf_packaged "$pkg"; then still_reg="$still_reg $pkg"; else gone="$gone $pkg"; fi
+		done
+		mg_journal "фактическое состояние базы: зарегистрированы$still_reg, сняты$gone"
+		die "не удалось удалить пакеты:$pkg_remove_failed. Установка остановлена до распаковки, файлы не изменены. Снятые пакеты:$gone, ещё зарегистрированные:$still_reg. Устраните причину и повторите с --migrate."
+	fi
+	mg_journal "пакеты удалены:$packaged_list"
 fi
 
 [ -n "$ROOT" ] && mkdir -p "$ROOT"
@@ -668,12 +700,33 @@ if [ "$pairing_snap" = 1 ]; then
 		# restart, не reload: отозванные prerm сессии не должны пережить восстановление
 		/etc/init.d/rpcd restart >/dev/null 2>&1 || pairing_err=rpc_restart
 	fi
-	[ -z "$pairing_err" ] || die "установка выполнена, но восстановление пары Relay не удалось: $pairing_err"
-	state installing 98 "Миграция завершена, пара Relay восстановлена"
+	# Верификация перед успехом: побайтовое совпадение со снапшотом, а не код возврата cp.
+	if [ -z "$pairing_err" ]; then
+		cmp -s "$WORK/rpcd.pairing" "$ROOT/etc/config/rpcd" 2>/dev/null || pairing_err=rpcd_mismatch
+		if [ -f "$WORK/relay_names.pairing" ]; then
+			cmp -s "$WORK/relay_names.pairing" "$ROOT/etc/config/nightfall_relay_names" 2>/dev/null || pairing_err="$pairing_err relay_mismatch"
+		fi
+	fi
+	if [ -z "$pairing_err" ]; then
+		mg_journal "пара Relay восстановлена и проверена"
+		state installing 98 "Миграция завершена, пара Relay восстановлена"
+	else
+		mg_journal "ОШИБКА восстановления пары: $pairing_err"
+		die "установка выполнена, но восстановление пары Relay не удалось: $pairing_err"
+	fi
 fi
-if [ -n "$pkg_remove_failed" ]; then
-	die "установка выполнена, но не удалось удалить пакеты:$pkg_remove_failed. Повторите с --migrate."
+# --- миграция: верификация служб перед рапортом об успехе ---
+if [ -n "$packaged_list" ] && [ -z "$ROOT" ]; then
+	svc_missing=
+	for svc in nightfall-collector nightfall-bot; do
+		[ ! -x "/etc/init.d/$svc" ] || /etc/init.d/$svc running >/dev/null 2>&1 || svc_missing="$svc_missing $svc"
+	done
+	if [ -n "$svc_missing" ]; then
+		mg_journal "ОШИБКА: службы не запущены после миграции:$svc_missing"
+		die "установка выполнена, но службы не запущены:$svc_missing. Проверьте logread и перезапустите вручную."
+	fi
 fi
+[ -z "$MG_DIR" ] || mg_journal "миграция завершена успешно: версия $NOW"
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
 if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ] && [ "$pairing_snap" = 0 ]; then
 	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null

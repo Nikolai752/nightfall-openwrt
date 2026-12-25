@@ -142,6 +142,10 @@
 		if ((m = /^не удалось скачать и проверить релиз (.+)$/.exec(tx))) return tr('не удалось скачать и проверить релиз %s').format(m[1]);
 		if ((m = /^в релизе (.+) лежит архив версии (.+)$/.exec(tx))) return tr('в релизе %s лежит архив версии %s').format(m[1], m[2]);
 		if ((m = /^слишком старый релиз, нужна версия от (.+)$/.exec(tx))) return tr('слишком старый релиз, нужна версия от %s').format(m[1]);
+		if ((m = /^не удалось создать хранилище восстановления (\S+): миграция отменена до изменений$/.exec(tx))) return tr('не удалось создать хранилище восстановления %s: миграция отменена до изменений').format(m[1]);
+		if ((m = /^мало свободного места для миграции: доступно (\d+)K, нужно не менее (\d+)K\. Миграция отменена до изменений$/.exec(tx))) return tr('мало свободного места для миграции: доступно %sK, нужно не менее %sK. Миграция отменена до изменений').format(m[1], m[2]);
+		if ((m = /^не удалось удалить пакеты: (.+)\. Установка остановлена до распаковки, файлы не изменены\. Снятые пакеты: (.*), ещё зарегистрированные: (.*)\. Устраните причину и повторите с --migrate\.$/.exec(tx))) return tr('не удалось удалить пакеты: %s. Установка остановлена до распаковки, файлы не изменены. Снятые пакеты: %s, ещё зарегистрированные: %s. Устраните причину и повторите с --migrate.').format(m[1], m[2], m[3]);
+		if ((m = /^установка выполнена, но службы не запущены: (.+)\. Проверьте logread и перезапустите вручную\.$/.exec(tx))) return tr('установка выполнена, но службы не запущены: %s. Проверьте logread и перезапустите вручную.').format(m[1]);
 		if ((m = /^не удалось сохранить DNS Observer \((\S+)\): миграция отменена до изменений$/.exec(tx))) return tr('не удалось сохранить DNS Observer (%s): миграция отменена до изменений').format(m[1]);
 		if ((m = /^установка выполнена, но восстановление пары Relay не удалось: (.+)$/.exec(tx))) return tr('установка выполнена, но восстановление пары Relay не удалось: %s').format(m[1]);
 		if ((m = /^установка выполнена, но не удалось удалить пакеты: (.+)\. Повторите с --migrate\.$/.exec(tx))) return tr('установка выполнена, но не удалось удалить пакеты: %s. Повторите с --migrate.').format(m[1]);
@@ -364,29 +368,18 @@
 		lsSet(SKIPKEY, null);
 		window.location.href = ((env && env.scriptname) || '/cgi-bin/luci') + '/admin/logout';
 	}
-	function runUpdate(tag, migrate) {
+	function runUpdate(tag) {
 		if (updBusy) return;
 		updBusy = true;
 		var bar = h('i'), msg = h('p', { 'class': 'nf-upd-msg', text: tr('Запуск…') });
 		openUpd(tr('Обновление Nightfall'), [ h('div', { 'class': 'nf-upd-bar' }, [ bar ]), msg, h('p', { 'class': 'nf-upd-note', text: tr('Не закрывайте страницу и не выключайте роутер.') }) ]);
 		var errs = 0, t0 = Date.now(), lastPct = 0;
-		function confirmMigrate() {
-			openUpd(tr('Переход на подписанный канал обновлений'), [
-				h('p', { 'class': 'nf-upd-msg', text: tr('Nightfall установлен пакетным менеджером и не может обновляться. Переход удалит пакеты Nightfall и поставит ту же версию подписанным установщиком — дальше обновления будут работать как обычно.') }),
-				h('p', { 'class': 'nf-upd-msg bad', text: tr('Переход односторонний: вернуться к пакетной установке можно только перепрошивкой. Настройки и пара Relay сохраняются автоматически.') }),
-				h('div', { 'class': 'nf-upd-btns' }, [
-					h('button', { type: 'button', text: tr('Отмена'), onclick: closeUpd }),
-					h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Перейти и обновить'), onclick: function () { runUpdate(tag, true); } })
-				])
-			]);
-		}
-		function finish(ok, text, canRestart, canMigrate) {
+		function finish(ok, text, canRestart) {
 			updBusy = false;
 			var btns = [];
 			if (canRestart) { lsSet(SEENKEY, verInfo ? verInfo.version : null); btns.push(h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Перезапустить сессию'), onclick: restartSession })); }
 			else {
-				btns.push(h('button', { type: 'button', 'class': canMigrate ? '' : 'nf-upd-go', text: tr('Закрыть'), onclick: closeUpd }));
-				if (canMigrate) btns.push(h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Перейти на подписанный канал'), onclick: confirmMigrate }));
+				btns.push(h('button', { type: 'button', 'class': 'nf-upd-go', text: tr('Закрыть'), onclick: closeUpd }));
 			}
 			openUpd(ok ? tr('Всё установилось') : tr('Обновление не выполнено'), [ h('p', { 'class': 'nf-upd-msg' + (ok ? '' : ' bad'), text: text }), h('div', { 'class': 'nf-upd-btns' }, btns) ]);
 			if (canRestart) window.setTimeout(function () { if (updModal) restartSession(); }, 4000);
@@ -395,7 +388,7 @@
 			updExec('status').then(function (s) {
 				errs = 0;
 				if (s.state === 'done') return finish(true, trUpd(s.msg || tr('Установлено.')) + tr(' Сейчас сессия перезапустится, войдите снова, чтобы применились все изменения.'), true);
-				if (s.state === 'error' || s.state === 'rolledback' || s.state === 'rollback_failed') return finish(false, trUpd(s.msg) || tr('Неизвестная ошибка.'), false, s.state === 'error' && /^Пакет \S+ установлен пакетным менеджером, TAR-обновление отклонено\./.test(s.msg || ''));
+				if (s.state === 'error' || s.state === 'rolledback' || s.state === 'rollback_failed') return finish(false, trUpd(s.msg) || tr('Неизвестная ошибка.'), false);
 				if (s.state === 'idle' && Date.now() - t0 > 15000) return finish(false, tr('Обновление не запустилось.'), false);
 				lastPct = Math.max(lastPct, +s.pct || 0);
 				bar.style.width = lastPct + '%'; msg.textContent = trUpd(s.msg) || '…';
@@ -407,7 +400,7 @@
 				window.setTimeout(poll, 2000);
 			});
 		}
-		updExec(migrate ? 'migrate' : 'start').then(function () { window.setTimeout(poll, 1200); }).catch(function (e) {
+		updExec('start').then(function () { window.setTimeout(poll, 1200); }).catch(function (e) {
 			finish(false, e && e.message === 'denied' ? tr('Нет прав на запуск обновления. Выйдите и войдите снова, затем повторите; если не помогло, обновите вручную (install-update.sh).') : tr('Не удалось запустить обновление.'), false);
 		});
 	}
