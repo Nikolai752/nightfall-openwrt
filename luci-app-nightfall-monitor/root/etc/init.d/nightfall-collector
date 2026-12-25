@@ -121,7 +121,21 @@ resolve_lan_device() {
 	return 1
 }
 
+# During native apk post-upgrade only, default_postinst calls this even for
+# a previously stopped service. Do not start it without a valid pre-upgrade
+# snapshot. Ordinary boot, manual starts and TAR updates do not set PKG_UPGRADE.
+apk_upgrade_start_allowed() {
+    [ "${PKG_UPGRADE:-0}" = 1 ] && command -v apk >/dev/null 2>&1 || return 0
+    local d=/tmp/nightfall-apk-upgrade active enabled
+    [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c '%u:%a' "$d")" = 0:700 ] || return 1
+    [ ! -e "$d/blocked" ] && [ ! -L "$d/blocked" ] || return 1
+    [ -f "$d/state" ] && [ ! -L "$d/state" ] || return 1
+    read -r active enabled < "$d/state" || return 1
+    [ "$active" = running ] && { [ "$enabled" = enabled ] || [ "$enabled" = disabled ]; }
+}
+
 start_service() {
+    apk_upgrade_start_allowed || return 0
 	cfg() { sed -n "s/^$1=\"\{0,1\}\([^ #\"]*\).*/\1/p" /etc/nightfall-monitor.conf 2>/dev/null | head -n 1; }
 
 	# Passive DNS capture is enabled only with application accounting. Resolve the

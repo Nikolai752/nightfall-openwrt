@@ -2,17 +2,33 @@
 # Native build in a caller-supplied scratch directory; never install on a router or publish packages.
 set -eu
 src=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-name=openwrt-sdk-25.12.6-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
-sha=1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
-base=https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic
-# Source: the SDK and pinned feeds in the release's official sha256sums / feeds.buildinfo.
-release_commit=64900e756efa667774214f9c6b17c113222e01f7 # peeled official v25.12.6 tag
-packages=093d551675b1119a06ef224d419905e8d6b2af1a
-luci=75a306df84a020c57a631ef5b4c02ace56d93387
+version=${NF_SDK_VERSION:-25.12.6}
+name=openwrt-sdk-$version-mediatek-filogic_gcc-14.3.0_musl.Linux-x86_64.tar.zst
+base=https://downloads.openwrt.org/releases/$version/targets/mediatek/filogic
+# Source: the SDK checksums and feed SHAs in each official release.
+case "$version" in
+  25.12.6)
+    sha=1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
+    release_commit=64900e756efa667774214f9c6b17c113222e01f7
+    packages=093d551675b1119a06ef224d419905e8d6b2af1a
+    luci=75a306df84a020c57a631ef5b4c02ace56d93387 ;;
+  25.12.7)
+    sha=de190954b4beff475f1b1a4dcd076ad55612a66ab3db4e01abada876ef8348bb
+    release_commit=9b2171e9c4934faed2e074f9075c26686b55b505
+    packages=68f46d5b72031fee03fb43cce1ec09899c4e7dc2
+    luci=4574ce50db23612dffab7edd4ea2c3ac4bdc72c6 ;;
+  *) echo "Unsupported SDK fixture: $version" >&2; exit 2 ;;
+esac
 pkgs='nightfall-dns-observer luci-app-nightfall-monitor luci-theme-nightfall'
+translations='luci-i18n-nightfall-zh-cn luci-i18n-nightfall-monitor-zh-cn'
 if [ "${1:-}" = --plan ]; then
-	printf '%s\n' "SDK: $base/$name" "SHA256: $sha" "Packages: $pkgs" "Build only: no installation, signing for release, upload or publication."
+	printf '%s\n' "SDK: $base/$name" "SHA256: $sha" "Packages: $pkgs $translations" "Disposable build and native tests only: no production signing, upload or publication."
 	exit 0
+fi
+# The APK version source is also the release-tag source of truth.
+if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+    tag=$(python3 -c 'import json,sys; print("v"+json.load(open(sys.argv[1]))["version"])' "$src/luci-theme-nightfall/htdocs/luci-static/nightfall/version.json")
+    [ "$tag" = "$GITHUB_REF_NAME" ] || { echo "APK source version does not match release tag" >&2; exit 1; }
 fi
 source_only=0
 if [ "${1:-}" = --check-source ]; then source_only=1; shift; fi
@@ -23,14 +39,22 @@ trap 'rm -rf "$work"' EXIT
 # beside the package directories; copying just those directories loses it.
 feed="$work/nightfall-source"; mkdir "$feed"
 for p in $pkgs; do cp -a "$src/$p" "$feed/$p"; done
-cp -p "$src/install-update.sh" "$feed/"
+cp -p "$src/install-update.sh" "$src/nightfall-apk-version.mk" "$feed/"
+mkdir "$feed/tools"
+cp -p "$src/tools/nightfall-apk-version.py" "$feed/tools/"
+test "$(python3 "$src/tools/nightfall-apk-version.py")" = "$(python3 "$feed/tools/nightfall-apk-version.py")"
 sh "$feed/luci-app-nightfall-monitor/modules/build.sh" "$work/preflight"
 cmp "$src/install-update.sh" "$work/preflight/root/usr/libexec/nightfall-update"
 printf 'Native feed assembly: canonical offline installer matches package updater.\n'
 # Check the pre-install scripts against empty and TAR-populated test roots.
 mkdir -p "$work/empty" "$work/tar/usr/share/nightfall"
-for p in $pkgs; do
-	sed -n "/^define Package\\/$p\\/preinst$/,/^endef$/p" "$feed/$p/Makefile" |
+for p in $pkgs $translations; do
+	case "$p" in
+		luci-i18n-nightfall-zh-cn) origin=luci-theme-nightfall ;;
+		luci-i18n-nightfall-monitor-zh-cn) origin=luci-app-nightfall-monitor ;;
+		*) origin=$p ;;
+	esac
+	sed -n "/^define Package\\/$p\\/preinst$/,/^endef$/p" "$feed/$origin/Makefile" |
 		sed '1d;$d;s/\$\$/\$/g' > "$work/preinst"
 	test -s "$work/preinst"
 	IPKG_INSTROOT="$work/empty" sh "$work/preinst"
@@ -63,9 +87,11 @@ test "$(git -C feeds/packages rev-parse HEAD)" = "$packages"
 test "$(git -C feeds/luci rev-parse HEAD)" = "$luci"
 ./scripts/feeds install -a
 for p in $pkgs; do test -f "package/feeds/nightfall/$p/Makefile"; done
-# Discovered feed packages now exist; select only these three deliverables.
-for p in $pkgs; do printf 'CONFIG_PACKAGE_%s=m\n' "$p" >> .config; done
+# Select the three primary packages and both separate translation packages.
+printf 'CONFIG_LUCI_LANG_zh_Hans=m\n' >> .config
+for p in $pkgs $translations; do printf 'CONFIG_PACKAGE_%s=m\n' "$p" >> .config; done
 make defconfig
+for p in $pkgs $translations; do grep -Eq "^CONFIG_PACKAGE_$p=[my]$" .config; done
 for p in $pkgs; do
 	printf 'Compiling package/feeds/nightfall/%s and its real dependencies…\n' "$p"
 	log="$work/$p.compile.log"
@@ -79,6 +105,9 @@ for p in $pkgs; do
 		exit 1
 	fi
 	rm -f "$log"
+done
+mkdir "$work/artifacts"
+for p in $pkgs $translations; do
 	apk=$(find bin -type f -name "$p-[0-9]*.apk" -size +0c | head -n 1)
 	test -n "$apk" || { echo "No APK artifact for $p" >&2; exit 1; }
 	staging_dir/host/bin/apk adbdump "$apk" > "$work/$p.adb"
@@ -86,7 +115,17 @@ for p in $pkgs; do
 		nightfall-dns-observer) marker=nightfall-dns-observer ;;
 		luci-app-nightfall-monitor) marker=nightfall-collector ;;
 		luci-theme-nightfall) marker=nightfall.js ;;
+		luci-i18n-nightfall-zh-cn) marker=nightfall.zh-cn.lmo ;;
+		luci-i18n-nightfall-monitor-zh-cn) marker=nightfall-monitor.zh-cn.lmo ;;
 	esac
 	grep -Fq "$marker" "$work/$p.adb"
+	cp "$apk" "$work/artifacts/"
 	printf 'Native APK built and inspected: %s\n' "$apk"
 done
+PYTHONDONTWRITEBYTECODE=1 python3 "$src/tools/test-apk-native.py" --apk "$sdk/staging_dir/host/bin/apk" --packages-dir "$work/artifacts"
+# Real package-upgrade wrappers are tested separately against stock x86 OpenWrt.
+if [ "${NF_APK_HOOK_ROOTFS:-}" ]; then
+    scripts=$(find build_dir -type f -path "*/apk-*/luci-app-nightfall-monitor/pre-upgrade" | head -n 1)
+    test -n "$scripts"
+    sudo python3 "$src/tools/test-apk-hooks.py" --rootfs "$NF_APK_HOOK_ROOTFS" --apk "$sdk/staging_dir/host/bin/apk" --scripts "$sdk/$(dirname "$scripts")"
+fi

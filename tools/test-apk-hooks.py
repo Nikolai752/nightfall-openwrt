@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Native APK hook-order test on a copied, pinned OpenWrt x86 rootfs.
+Uses SDK-generated scripts, stock functions.sh and uci-defaults, with a stub
+procd-facing init command. Requires root only for isolated CI chroot.
+"""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import tempfile
+
+SRC = Path(__file__).resolve().parents[1]
+NAME = 'luci-app-nightfall-monitor'
+INIT = SRC / 'luci-app-nightfall-monitor/root/etc/init.d/nightfall-collector'
+DEFAULT = SRC / 'luci-app-nightfall-monitor/root/etc/uci-defaults/40_nightfall-collector'
+
+
+def run(cmd, ok=True):
+    p = sp.run([str(x) for x in cmd], text=True, stdout=sp.PIPE, stderr=sp.STDOUT)
+    if (p.returncode == 0) != ok:
+        raise AssertionError(f'rc={p.returncode}: {cmd}\n{p.stdout}')
+    return p.stdout
+
+
+def put(root, path, text, executable=False):
+    f = root / path
+    f.parent.mkdir(parents=True, exist_ok=True)
+    assert f.parent.resolve().is_relative_to(root.resolve()), f
+    if f.is_symlink():
+        f.unlink()
+    f.write_text(text)
+    if executable:
+        f.chmod(0o755)
+    return f
+
+
+STUB_INIT = r'''#!/bin/sh
+case "$1" in
+    running) test -f /tmp/nf-fixture-running ;;
+    enabled) test -f /tmp/nf-fixture-enabled ;;
+    enable) : > /tmp/nf-fixture-enabled; echo enable >> /tmp/nf-fixture-actions ;;
+    disable) rm -f /tmp/nf-fixture-enabled; echo disable >> /tmp/nf-fixture-actions ;;
+    stop) rm -f /tmp/nf-fixture-running; echo stop >> /tmp/nf-fixture-actions ;;
+    restart) : > /tmp/nf-fixture-running; echo restart >> /tmp/nf-fixture-actions ;;
+    start)
+        . /usr/share/nightfall/native-test-real-init
+        apk_upgrade_start_allowed || exit 0
+        : > /tmp/nf-fixture-running
+        echo start >> /tmp/nf-fixture-actions
+        ;;
+    *) exit 1 ;;
+esac
+'''
+
+
+def test(args):
+    assert os.geteuid() == 0, 'chroot tests require isolated root'
+    assert (args.rootfs / 'etc/openwrt_release').is_file(), 'expected pinned OpenWrt fixture'
+    assert (args.rootfs / 'usr/bin/apk').exists()
+    for hook in ('pre-upgrade', 'post-upgrade', 'pre-deinstall'):
+        assert (args.scripts / hook).is_file(), hook
+    with tempfile.TemporaryDirectory(prefix='nf-apk-hooks-') as tmp:
+        t = Path(tmp)
+        key = t / 'fixture.pem'
+        keys = t / 'keys'
+        keys.mkdir()
+        run(['openssl', 'genpkey', '-algorithm', 'EC', '-pkeyopt', 'ec_paramgen_curve:P-256', '-out', key])
+        run(['openssl', 'pkey', '-in', key, '-pubout', '-out', keys / 'fixture.pem'])
+        key.chmod(0o600)
+        repo = t / 'repo'
+        repo.mkdir()
+        for version in ('1.30.0-r1', '1.31.2-r1'):
+            data = t / ('payload-' + version)
+            data.mkdir()
+            put(data, 'etc/init.d/nightfall-collector', STUB_INIT, True)
+            put(data, 'usr/share/nightfall/native-test-real-init', INIT.read_text())
+            put(data, 'usr/libexec/nightfall-relay-names-setup', '#!/bin/sh\necho REVOKED >> /tmp/nf-fixture-actions\nexit 1\n', True)
+            put(data, 'etc/uci-defaults/40_nightfall-collector', DEFAULT.read_text(), True)
+            put(data, 'usr/share/nightfall/nightfall-monitor.conf.default', 'A=1\n')
+            put(data, 'lib/apk/packages/' + NAME + '.list',
+                '/etc/init.d/nightfall-collector\n/etc/uci-defaults/40_nightfall-collector\n')
+            cmd = [args.apk, 'mkpkg', '--info', 'name:' + NAME, '--info', 'version:' + version,
+                   '--info', 'arch:noarch', '--files', data, '--sign-key', key,
+                   '--output', repo / (NAME + '-' + version + '.apk')]
+            # Even the old fixture has the actual deinstall script; upgrades
+            # must not execute it (Relay pairing would be revoked).
+            cmd += ['--script', 'pre-deinstall:' + str(args.scripts / 'pre-deinstall')]
+            if version == '1.31.2-r1':
+                for hook in ('pre-upgrade', 'post-upgrade'):
+                    cmd += ['--script', hook + ':' + str(args.scripts / hook)]
+            run(cmd)
+        run([args.apk, '--keys-dir', keys, 'mkndx', '--sign-key', key, '--output',
+             repo / 'packages.adb', *sorted(repo.glob('*.apk'))])
+
+        for enabled, active, stale in ((False, False, False), (False, True, False),
+                                       (True, False, False), (True, True, False), (False, False, True)):
+            r = t / f'root-{int(enabled)}-{int(active)}-{int(stale)}'
+            shutil.copytree(args.rootfs, r, symlinks=True)
+            shutil.copyfile(keys / 'fixture.pem', r / 'etc/apk/keys/nightfall-test-only.pem')
+            # Only inside the isolated test root, stub procd-facing commands.
+            put(r, 'bin/ubus', '#!/bin/sh\necho "{}"\nexit 0\n', True)
+            put(r, 'etc/init.d/rpcd', '#!/bin/sh\nexit 0\n', True)
+            (r / 'tmp').mkdir(exist_ok=True)
+            def apk(*items, ok=True):
+                return run([args.apk, '--root', r, '--root-tmpfs=no', '--arch', 'x86_64',
+                            '--repositories-file', '/dev/null', '--repository',
+                            'file://' + str(repo / 'packages.adb'), *items], ok=ok)
+            apk('add', NAME + '=1.30.0-r1')
+            # Synthetic data, including sensitive types only, not real secrets.
+            saved = {
+                'etc/nightfall-monitor.conf': 'DNS_KEEP_HOURS=6\nTG_TOKEN=fixture-token\n',
+                'etc/config/nightfall_relay_names': "config lookup 'lookup'\n\toption enabled '1'\n",
+                'etc/config/rpcd': "config login 'nightfall_relay_names'\n\toption username 'fixture'\n",
+                'etc/config/firewall': "config defaults\n\toption input 'ACCEPT'\n",
+                'mnt/sda1/nightfall-history/test': 'fixture history\n',
+            }
+            for path, text in saved.items():
+                put(r, path, text)
+            # Stock uci commits may canonicalize formatting; record actual form.
+            run(['chroot', r, '/sbin/uci', 'commit'])
+            before = {path: (r / path).read_bytes() for path in saved}
+            if enabled:
+                put(r, 'tmp/nf-fixture-enabled', '')
+            if active:
+                put(r, 'tmp/nf-fixture-running', '')
+            (r / 'etc/uci-defaults/40_nightfall-collector').unlink()
+            if stale:
+                d = r / 'tmp/nightfall-apk-upgrade'
+                d.mkdir(mode=0o700)
+                put(r, 'tmp/nightfall-apk-upgrade/state', 'running enabled\n')
+            apk('add', NAME + '=1.31.2-r1', ok=not stale)
+            assert (r / 'tmp/nf-fixture-enabled').exists() == enabled
+            assert (r / 'tmp/nf-fixture-running').exists() == active
+            log = r / 'tmp/nf-fixture-actions'
+            actions = log.read_text().splitlines() if log.exists() else []
+            assert actions == (['stop', 'start'] if active else []), (enabled, active, actions)
+            if stale:
+                assert (r / 'tmp/nightfall-apk-upgrade/blocked').exists()
+            else:
+                assert not (r / 'tmp/nightfall-apk-upgrade').exists()
+            assert all((r / path).read_bytes() == data for path, data in before.items()), (enabled, active)
+            print(f'PASS native apk upgrade wrappers, real defaults: enabled={enabled} running={active} stale={stale}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apk', type=Path, required=True)
+    parser.add_argument('--rootfs', type=Path, required=True)
+    parser.add_argument('--scripts', type=Path, required=True)
+    test(parser.parse_args())
