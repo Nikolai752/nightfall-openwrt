@@ -71,6 +71,8 @@ The regular updater stopped before replacing files. Choose one of these paths.
 
 ## One-time APK → TAR migration
 
+**SSH language.** In v1.32.0, `--lang en` covers progress and the warning. The updated installer also translates help, errors, journal entries and recovery instructions. Preview with `sh install-update.sh --help --lang en`. Automatic selection uses LuCI, then the SSH environment, with Russian as the default. Missing `--lang zh-cn` translations use English. [Translation guide](../tools/installer-i18n/README.md).
+
 Migration and rollback require `flock`. After a crash, retry recovery without removing `/tmp/nightfall-update.lock`. Concurrent writers are refused. The installer will not take over a legacy directory lock.
 
 Use a trusted current copy of `install-update.sh`, separate from the installed updater. Back up settings and history off-device and arrange firmware recovery first. This migration excludes opkg. Both modes check the TAR signature, version, space and removal plan and snapshot Relay pairing.
