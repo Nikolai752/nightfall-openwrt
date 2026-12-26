@@ -4,31 +4,40 @@
 # а lmo_canon_hash() при поиске нормализует пробелы — такие ключи никогда не
 # совпадут, и строка молча остаётся на языке msgid. Дубликаты ключей после
 # нормализации также запрещены: в .lmo попадает только один из них.
-import json
 import re
 import sys
 from pathlib import Path
 
 
+def po_string(token):
+    # Match po2lmo's extract_string(): only escaped quotes and backslashes
+    # lose their escape character. In particular, \n remains literal.
+    match = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', token.strip())
+    if not match:
+        raise ValueError(f'Некорректная строка PO: {token!r}')
+    return re.sub(r'\\(["\\])', r'\1', match.group(1))
+
+
 def msgids(src):
     """Read each active key, including continuations, without relying on blank lines."""
     parts = []
-    for line in src.splitlines():
+    for line in src.split('\n'):
         line = line.lstrip()
         if parts and line.startswith('"'):
-            parts.append(json.loads(line))
+            parts.append(po_string(line))
             continue
         if parts:
             yield ''.join(parts)
             parts = []
         if re.match(r'^msgid\s', line):
-            parts = [json.loads(line[5:].strip())]
+            parts = [po_string(line[5:])]
     if parts:
         yield ''.join(parts)
 
 
 def canon(s):
-    return re.sub(r'\s+', ' ', s).strip()
+    # LuCI checks individual bytes of UTF-8, leaving non-ASCII spaces intact.
+    return re.sub(r'\s+', ' ', s, flags=re.ASCII).strip(' ')
 
 
 def inspect_catalog(src):
@@ -55,6 +64,8 @@ fixture = ('msgid ""\nmsgstr ""\n"Language: zh_Hans\\n"\n'
            '#~ msgid " Устаревший "\n')
 if inspect_catalog(fixture) != ({'Кулер', 'IPv6-адрес:'}, ['IPv6-адрес: '], ['Кулер']):
     sys.exit('ОШИБКА: проверка соседних и многострочных msgid не работает')
+if po_string(r'"A\n\"B\"\\C"') != r'A\n"B"\C':
+    sys.exit('ОШИБКА: экранирование msgid отличается от po2lmo')
 
 fail = 0
 for pof in ['luci-app-nightfall-monitor/po/zh_Hans/nightfall-monitor.po',
