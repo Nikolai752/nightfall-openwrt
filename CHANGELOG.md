@@ -1,3 +1,34 @@
+## v1.32.0 · Переход с APK на подписанные обновления TAR
+
+- **Если Nightfall встроен в прошивку как APK**, теперь можно один раз перейти на подписанный TAR через SSH, даже при совпадении версий. После перехода обновления доступны через LuCI, SSH и Telegram. Обычным TAR-установкам миграция не нужна.
+- **С откатом.** `--migrate` проверяет подпись архива, исходные APK и возможность вернуть их без сети. Локальные оригиналы можно указать через `--apk-dir`. Установщик сохраняет сопряжение Relay и проверяет его после установки.
+- **Без исходных APK.** Перед запуском сохраните настройки и историю вне роутера. Режим `--migrate --no-rollback` требует ввода `MIGRATE` в терминале. Вернуть APK этим способом нельзя. При сбое может потребоваться перепрошивка.
+- **После прерывания.** В режиме без отката команда `--resume` проверяет сохранённый TAR и продолжает установку. Для миграции нужен `flock`. Переход с opkg не поддерживается. [Инструкция и восстановление](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.0/docs/PACKAGED-INSTALLS.md).
+- **SSH.** Установщик показывает прогресс и результат каждого этапа.
+- Спасибо [ntbowen](https://github.com/ntbowen) за [исходную реализацию](https://github.com/Nikolai752/nightfall-openwrt/pull/341) и испытания [миграции и восстановления](https://github.com/Nikolai752/nightfall-openwrt/pull/345) на x86_64 и AArch64.
+
+### English
+
+## v1.32.0 · Switch from APK to signed TAR updates
+
+- **Firmware with Nightfall APKs** can now switch to signed TAR updates once over SSH, even at the same version. Subsequent updates work through LuCI, SSH and Telegram. Existing TAR installations need no migration.
+- **With rollback.** `--migrate` verifies the archive signature, the original APKs and offline recovery before removing packages. Supply local originals with `--apk-dir`. The installer saves Relay pairing and checks it after installation.
+- **Without original APKs.** Back up settings and history off the router first. `--migrate --no-rollback` requires typing `MIGRATE` in a terminal. This mode cannot restore APKs. A failure may require reflashing.
+- **After interruption.** In no-rollback mode, `--resume` verifies the saved TAR and continues installation. Migration requires `flock` and excludes opkg. [Instructions and recovery](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.0/docs/PACKAGED-INSTALLS.en.md).
+- **SSH.** The installer shows progress and the outcome of each step.
+- Thanks to [ntbowen](https://github.com/ntbowen) for the [original implementation](https://github.com/Nikolai752/nightfall-openwrt/pull/341) and for testing [migration and recovery](https://github.com/Nikolai752/nightfall-openwrt/pull/345) on x86_64 and AArch64.
+
+### 中文
+
+## v1.32.0 · 从 APK 迁移到签名 TAR 更新
+
+- **预装 Nightfall APK 的固件**现在可通过 SSH 一次性切换到签名 TAR 更新，即使版本相同也能迁移。此后可通过 LuCI、SSH 或 Telegram 更新。已有 TAR 安装无需迁移。
+- **可回滚模式。** `--migrate` 在卸载前验证归档签名、原始 APK 及离线恢复能力。可用 `--apk-dir` 指定本地原始包。安装程序会保存 Relay 配对信息并在安装后核对。
+- **没有原始 APK 时。** 请先在路由器外备份配置和历史记录。`--migrate --no-rollback` 要求在终端输入 `MIGRATE`。此模式无法恢复 APK，失败时可能需要重新刷机。
+- **中断后恢复。** 在无回滚模式下，`--resume` 会重新验证已保存的 TAR 并继续安装。迁移需要 `flock`，不支持 opkg。[迁移与恢复指南](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.0/docs/PACKAGED-INSTALLS.zh-CN.md)。
+- **SSH。** 安装程序显示各阶段进度和结果。
+- 感谢 [ntbowen](https://github.com/ntbowen) 提供[初始实现](https://github.com/Nikolai752/nightfall-openwrt/pull/341)，并在 x86_64 和 AArch64 设备上测试[迁移和恢复](https://github.com/Nikolai752/nightfall-openwrt/pull/345)。
+
 ## v1.31.3 · Надёжность обновления и документация
 
 - **Обновление на OpenWrt BusyBox.** Исправлено удаление управляющих символов из сообщений установщика: буквы в именах пакетов и путях больше не пропадают, а статус LuCI остаётся корректным однострочным JSON. Благодарим [ntbowen за #339](https://github.com/Nikolai752/nightfall-openwrt/pull/339); добавлены регрессионные проверки, включая штатный BusyBox OpenWrt ([#340](https://github.com/Nikolai752/nightfall-openwrt/pull/340)).

@@ -37,7 +37,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
 ### Why is the TAR update refused on a packaged installation?
-Nightfall deliberately refuses a TAR update when known conflicting installed apk/opkg packages are detected. This checks registered package names, not every file’s ownership. v1.31.3 has no official APK feed or automatic migration to TAR. Do not remove packages to bypass the guard. See the [firmware builder guide](docs/PACKAGED-INSTALLS.en.md).
+The regular updater checks installed package names and stops on a conflict to avoid overwriting packaged files. Do not remove packages by hand. Since 1.32.0, APK users can [migrate to TAR over SSH](docs/PACKAGED-INSTALLS.en.md). For opkg, use the builder’s feed or a new firmware image.
+
+### How do I recover after losing SSH during migration?
+Check `/etc/nightfall-migrate/state` and `/etc/nightfall-migrate/mode`. If the installer has stopped in `MUTATING`, run `sh install-update.sh --resume` for `forward` or `sh /etc/nightfall-migrate/rollback.sh` for `rollback`. `DONE` means migration finished. Never delete the lock manually.
 
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
