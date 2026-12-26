@@ -30,6 +30,8 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
+**Simplified Chinese in LuCI.** [Version 1.32.2](CHANGELOG.md) fixes Russian labels in the self-monitoring widget, measurement units and diagnostics. After updating, sign in to LuCI again and press `Ctrl+F5`.
+
 [Monitoring and access changes in v1.31.0](docs/audit-v1.31.0.md#english)
 
 ## Nightfall at a glance

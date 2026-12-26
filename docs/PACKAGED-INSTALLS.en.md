@@ -32,7 +32,7 @@ To refresh the baked-in version before building, download the latest `nightfall-
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.32.1   # pin the release — never use 'latest' in a build, images must be reproducible
+TAG=v1.32.2   # pin the release — never use 'latest' in a build, images must be reproducible
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -75,7 +75,7 @@ Migration and rollback require `flock`. After a crash, retry recovery without re
 
 Use a trusted current copy of `install-update.sh`, separate from the installed updater. Back up settings and history off-device and arrange firmware recovery first. This migration excludes opkg. Both modes check the TAR signature, version, space and removal plan and snapshot Relay pairing.
 
-Save `install-update.sh` and `install-update.sh.sig` from [release 1.32.1](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.1) in a separate directory. Verify the signature there with a trusted key before running the installer. Stop if the key is missing or verification fails. A reboot clears `/tmp`. If necessary, download and verify the same installer again before `--resume`.
+Save `install-update.sh` and `install-update.sh.sig` from [release 1.32.2](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.2) in a separate directory. Verify the signature there with a trusted key before running the installer. Stop if the key is missing or verification fails. A reboot clears `/tmp`. If necessary, download and verify the same installer again before `--resume`.
 
 ```sh
 usign -V -p /etc/nightfall-release.pub -m install-update.sh -x install-update.sh.sig
