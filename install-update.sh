@@ -130,9 +130,12 @@ progress() {
 	STAGE=$((STAGE + 1))
 	pct=$((100 * STAGE / TOTAL))
 	if [ -t 1 ] && [ "${TERM:-}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
-		printf '\033[36m%02d\033[0m  %s  \033[32m✓\033[0m\n' "$STAGE" "$(label "$1" "$2")"
-		n=$((pct / 5))
-		printf '%.*s%.*s %3d%%  %s/%s\n' "$n" '####################' "$((20 - n))" '....................' "$pct" "$STAGE" "$TOTAL"
+		bar=; n=0
+		while [ "$n" -lt 16 ]; do
+			if [ "$n" -lt $((16 * STAGE / TOTAL)) ]; then bar="${bar}█"; else bar="${bar}░"; fi
+			n=$((n + 1))
+		done
+		printf '\033[36m%s\033[0m %3d%%  %s/%s  \033[32m✓\033[0m %s\n' "$bar" "$pct" "$STAGE" "$TOTAL" "$(label "$1" "$2")"
 	else
 		printf '[%d/%d] %s  %d%%\n' "$STAGE" "$TOTAL" "$(label "$1" "$2")" "$pct"
 	fi
@@ -561,7 +564,7 @@ mg_rehearse() {
 	mg_iso_init
 	iso_db="$mg_iso/lib/apk/db/installed"
 	[ -s "$iso_db" ] || die "неподдерживаемая база APK"
-	timeout 60 apk --root "$mg_iso" --no-network --no-scripts del $packaged_list > "$WORK/plan" 2>&1 ||
+	apk --root "$mg_iso" --no-network --no-scripts del $packaged_list > "$WORK/plan" 2>&1 ||
 		die "не удалось проверить удаление APK без сети"
 	awk '/^P:/{print substr($0,3)}' "$iso_db" > "$WORK/remaining" || die "ошибка чтения базы APK"
 	awk '/^P:/{print substr($0,3)}' /lib/apk/db/installed > "$WORK/before" || die "ошибка чтения базы APK"
@@ -585,11 +588,14 @@ if [ "$MIGRATE" = 1 ]; then
 	MG_DIR=$KIT
 	TOTAL=7
 	say "NIGHTFALL / MIGRATION     APK → TAR   •   ${OLD:-—} → $NEW"
-	say "$(uname -m)  |  $KIT"
+	os=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'/\1/p" "$ROOT/etc/openwrt_release" 2>/dev/null)
+	say "OpenWrt ${os:-—}  •  $(uname -m)  •  $KIT"
+	[ -z "$APKDIR" ] || say "APK  $APKDIR"
 else
 	TOTAL=6
 	say "NIGHTFALL / INSTALLER     ${OLD:-—} → $NEW"
 fi
+say "────────────────────────────────────────────────────────"
 progress "Архив и цифровая подпись" "Archive and signature"
 progress "Версия и совместимость" "Version and compatibility"
 
@@ -718,7 +724,7 @@ if [ -n "$MG_DIR" ] && [ "$ONEWAY" = 0 ]; then
 	# Replay installation on the post-removal database. A stale record
 	# cannot validate a failed add, even for an identical name and version.
 	if [ -z "$ROOT" ]; then
-		timeout 60 apk --root "$mg_iso" --no-network --no-scripts add --force-overwrite "$KIT/apks/"*.apk \
+		apk --root "$mg_iso" --no-network --no-scripts add --force-overwrite "$KIT/apks/"*.apk \
 			> "$WORK/reinstall" 2>&1 || die "миграция отклонена: офлайн-откат невозможен"
 		for pkg in $packaged_list; do
 			want_c=$(mg_field "$apk_db" "$pkg" C) && got_c=$(mg_field "$iso_db" "$pkg" C) &&
@@ -819,6 +825,9 @@ if [ -n "$MG_DIR" ]; then
 	if [ "$RESUME" = 0 ]; then
 		mg_save "$WORK/files.list" tar-files.list
 		if [ -s "$WORK/backup.tar.gz" ]; then mg_save "$WORK/backup.tar.gz" previous.tar.gz; fi
+		# Check overlay space again after staging the persistent copies.
+		free_kb=$(df -k "$KIT" | awk 'END{print $4}')
+		[ "$free_kb" -ge "$need_kb" ] || die "после резервирования недостаточно места для TAR"
 		if [ "$ONEWAY" = 0 ]; then
 			sha256sum "$KIT/tar-files.list" "$KIT/packages" > "$KIT/backup.sha256" || die "ошибка манифеста"
 			for f in rpcd.pairing relay_names.pairing apk-world.snapshot; do
@@ -1005,10 +1014,11 @@ if [ -n "$MG_DIR" ]; then
 	say "$(label 'Журнал' 'Log')  $KIT/journal.log"
 fi
 progress "Итоговая проверка" "Final verification"
+say "────────────────────────────────────────────────────────"
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
 say "✓ $(label 'Готово. Установлена версия' 'Installed') $NOW"
-say "Выйдите из LuCI и войдите снова (права обновляются при входе), затем Ctrl+F5."
-say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
+say "$(label 'ПК • Войдите в LuCI заново, затем нажмите Ctrl+F5.' 'Desktop • Sign in to LuCI again, then press Ctrl+F5.')"
+say "$(label 'Телефон • Закройте и заново откройте страницу или веб-приложение.' 'Mobile • Reopen the page or web app.')"
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
 exit 0
 }

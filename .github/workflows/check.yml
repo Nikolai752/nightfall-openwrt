@@ -18,6 +18,7 @@ jobs:
             fixture="$RUNNER_TEMP/nf-relay-names-$version"
             sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
             python3 tools/test-updater-state.py --rootfs "$fixture/rootfs"
+            sh tools/test-migrate-native.sh "$fixture/rootfs"
             python3 tools/test-relay-name-lookup.py --rootfs "$fixture/rootfs"
             python3 tools/test-relay-names-setup.py --rootfs "$fixture/rootfs"
             sudo python3 tools/test-relay-name-keep.py --rootfs "$fixture/rootfs"
@@ -48,6 +49,9 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y shellcheck busybox
           fi
+
+      - name: Миграция пакетной установки (--migrate)
+        run: sh tools/test-migrate.sh
 
       # Fast static checks and focused regression tests.
       - name: Static checks and traffic regression tests
@@ -97,8 +101,6 @@ jobs:
         run: sh tools/test-tg-errors.sh
       - name: Локализация ошибок обновления (trUpd)
         run: sh tools/test-upd-errors.sh
-      - name: Миграция пакетной установки (--migrate)
-        run: sh tools/test-migrate.sh
 
       - name: Изоляция маршрута Telegram (Steer и обычный VPN)
         run: sh tools/test-telegram-route.sh
