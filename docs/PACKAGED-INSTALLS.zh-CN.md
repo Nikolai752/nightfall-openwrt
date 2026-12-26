@@ -71,6 +71,8 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 
 ## 通过 SSH 从 APK 迁移到 TAR
 
+迁移和回滚需要 `flock`。安装进程异常退出后可直接重试恢复，无需手动删除 `/tmp/nightfall-update.lock`。进程仍在运行时，第二次启动会被拒绝。旧版本的目录锁不会被自动清理。
+
 请单独保存来自可信来源的最新版 `install-update.sh`，先在其他设备上备份配置和历史记录，并准备好固件恢复方式。此功能不支持 opkg。两种模式都会验证 TAR 签名、版本、空间和卸载计划，并保存 Relay 配对快照。
 
 - **可离线回滚**。运行 `sh install-update.sh --migrate --apk-dir /tmp/original-apks`。缺少的包将从已配置的软件源查找。原始 APK 的标识必须完全匹配，并具有可信的独立签名。仅有索引签名不足以回滚。

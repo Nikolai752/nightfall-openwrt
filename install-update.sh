@@ -50,13 +50,46 @@ state() {
 say() { [ "$UI" = 1 ] || echo "$*"; }
 die() { state "${2:-error}" 100 "$1"; echo "ОШИБКА: $1" >&2; exit 1; }
 
+# Use the same lock in this standalone installer and in generated rollback.sh.
+# Never unlink the inode used by flock. The symlink keeps older mkdir-based
+# updaters out, but is not evidence that a writer is still running.
+write_lock_helper() {
+	cat <<'LOCK_HELPER'
+update_lock() {
+	if ! command -v flock >/dev/null 2>&1; then
+		# Minimal images retain the old protocol for ordinary TAR updates.
+		[ "$MIGRATE" = 0 ] || { echo "Для миграции требуется flock" >&2; return 1; }
+		mkdir "$LOCK" 2>/dev/null || return 1
+		LOCKED=mkdir
+		return 0
+	fi
+	mkdir -p "$LOCK.guard" || return 1
+	exec 9<"$LOCK.guard"
+	flock -n 9 || return 1
+	if [ -L "$LOCK" ]; then
+		[ "$(readlink "$LOCK")" = "$LOCK.guard" ] || return 1
+	else
+		# An old installer may still own a real directory. Never steal it.
+		[ ! -e "$LOCK" ] && ln -s "$LOCK.guard" "$LOCK" && [ -L "$LOCK" ] || return 1
+	fi
+	LOCKED=flock
+}
+update_unlock() {
+	case "$LOCKED" in
+		flock) rm -f "$LOCK" ;;
+		mkdir) rmdir "$LOCK" ;;
+	esac
+}
+LOCK_HELPER
+}
+
 case "${0##*/}" in
 nightfall-update)
 	case "$1" in
 	status) if [ -f "$ST" ]; then cat "$ST"; else echo '{"state":"idle","pct":0,"msg":""}'; fi; exit 0 ;;
 	start)
 		UI=1
-		if [ ! -d "$LOCK" ]; then
+		if [ ! -e "$LOCK" ] || { [ -L "$LOCK" ] && (flock -n 9) 9<"$LOCK.guard"; }; then
 			state starting 1 "Запуск"
 			if command -v setsid >/dev/null 2>&1; then
 				setsid sh "$0" run </dev/null >/dev/null 2>&1 &
@@ -180,15 +213,19 @@ cleanup() {
 	fi
 	finish_attempts
 	rm -rf "$WORK"
-	if [ "$LOCKED" = 1 ]; then rmdir "$LOCK"; fi
+	if [ "$LOCKED" != 0 ]; then update_unlock; fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 if [ "$LIST" = 0 ] && [ "$CHECK" = 0 ]; then
-	mkdir "$LOCK" 2>/dev/null || { echo "Установка уже выполняется" >&2; exit 1; }
-	LOCKED=1
+	write_lock_helper > "$WORK/lock.sh" || die "не удалось подготовить блокировку"
+	. "$WORK/lock.sh"
+	update_lock || { echo "Установка уже выполняется или блокировка недоступна" >&2; exit 1; }
 fi
 
+# The shell saves fd 9 while the block runs. Do not pass the lock to
+# subprocesses (a surviving sleep or daemon must not block recovery).
+{
 PUB="$WORK/release.pub"
 cat > "$PUB" <<'KEY' || die "не удалось подготовить ключ"
 untrusted comment: Nightfall release key
@@ -750,12 +787,15 @@ if [ -n "$MG_DIR" ] && [ "$ONEWAY" = 0 ]; then
 		echo '#!/bin/sh'
 		echo "MG_DIR='$KIT'"
 		echo "ROOTP='$ROOT'"
+		write_lock_helper || die "не удалось сохранить блокировку для отката"
 		cat <<'ROLLBACK'
 set -eu
 cd "$MG_DIR/apks"
-lock=${NF_TMP:-/tmp}/nightfall-update.lock
-mkdir "$lock" || { echo "Установка уже выполняется" >&2; exit 1; }
-trap 'rmdir "$lock"' EXIT
+LOCK=${NF_TMP:-/tmp}/nightfall-update.lock
+MIGRATE=1
+update_lock || { echo "Установка уже выполняется или блокировка недоступна" >&2; exit 1; }
+trap update_unlock EXIT
+{
 [ "$(cat ../mode)" = rollback ] || exit 1
 case "$(cat ../state)" in
 	MUTATING) ;;
@@ -805,6 +845,7 @@ fi
 echo ROLLEDBACK > ../state.new
 mv ../state.new ../state
 echo "5/5  Откат завершён"
+} 9>&-
 ROLLBACK
 	} > "$KIT/rollback.sh" && chmod 700 "$KIT/rollback.sh" || die "не удалось создать rollback.sh"
 fi
@@ -1051,3 +1092,4 @@ say "$(label 'Телефон • Закройте и заново откройт
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
 exit 0
 }
+} 9>&-

@@ -454,17 +454,48 @@ if ! sh "$CLI" --resume >"$D/log" 2>&1 && [ "$(cat "$kit/state")" = MUTATING ]; 
 	ok "повреждённый архив не допускает продолжения"
 else bad "повреждение TAR"; fi
 cp "$D/good" "$kit/release.tar.gz"
-: > "$R/usr/lib/apk/db/installed"
+# Resume the partial migration, then stop in the exact window reported in
+# #345. Keep a child alive when the shell dies to catch inherited locks.
+sed '/progress "Снятие APK"/a\
+	sleep 45 \& child=$!; echo "$child" > "$NF_TMP/sleeper"; wait "$child"
+' "$CLI" > "$T/interrupt.sh"
+sh "$T/interrupt.sh" --resume >"$D/interrupted" 2>&1 &
+owner=$!
+for _ in $(seq 1 100); do
+	[ ! -s "$D/sleeper" ] || break
+	sleep 0.05
+done
+if [ ! -s "$D/sleeper" ]; then cat "$D/interrupted"; exit 1; fi
+sleeper=$(cat "$D/sleeper")
+if [ ! -s "$R/usr/lib/apk/db/installed" ] && [ "$(cat "$kit/state")" = MUTATING ] &&
+   ! sh "$CLI" --resume >"$D/busy" 2>&1 && grep -q 'Установка уже выполняется' "$D/busy" &&
+   ! sh "$CLI" --force --file "$ARCHIVE" >"$D/busy" 2>&1 && grep -q 'Установка уже выполняется' "$D/busy" &&
+   ! sh "$T/r1/etc/nightfall-migrate/rollback.sh" >"$D/busy" 2>&1 && grep -q 'Установка уже выполняется' "$D/busy" &&
+   kill -0 "$owner"; then
+	ok "активная миграция исключает одновременные resume, TAR и rollback"
+else bad "не удалось защитить активную миграцию"; fi
+kill -KILL "$owner"
+wait "$owner" 2>/dev/null || :
+[ -L "$D/nightfall-update.lock" ]
 rm -f "$R/etc/config/rpcd" "$R/etc/config/nightfall_relay_names" "$R/www/luci-static/nightfall/version.json"
 if sh "$CLI" --resume >"$D/resume" 2>&1 && [ "$(cat "$kit/state")" = DONE ] &&
+   kill -0 "$sleeper" && [ ! -e "$D/nightfall-update.lock" ] &&
    cmp -s "$R/etc/config/rpcd" "$kit/rpcd.pairing" &&
    cmp -s "$R/etc/config/nightfall_relay_names" "$kit/relay_names.pairing" &&
    grep -q '7/7' "$D/resume" &&
    sh "$CLI" --force --file "$ARCHIVE" >"$D/regular" 2>&1 && grep -q '6/6' "$D/regular" &&
    grep -Fxq fixture-history "$R/mnt/usb/nightfall-history/hist.fine" &&
    grep -Fxq PERSIST=1 "$R/etc/nightfall-monitor.conf"; then
-	ok "после удаления всех APK восстановлены TAR и Relay, штатное обновление доступно"
+	ok "SIGKILL после снятия APK: --resume без удаления lock, Relay и штатное обновление работают"
 else bad "resume: $(tail -5 "$D/resume")"; fi
+kill "$sleeper" 2>/dev/null || :
+
+mkdir "$D/nightfall-update.lock"
+if ! sh "$CLI" --force --file "$ARCHIVE" >"$D/busy" 2>&1 &&
+   [ -d "$D/nightfall-update.lock" ] && grep -q 'Установка уже выполняется' "$D/busy"; then
+	ok "блокировка старого установщика не перехватывается"
+else bad "старый установщик не защищён"; fi
+rmdir "$D/nightfall-update.lock"
 
 R="$T/fresh"; make_root "$R" 2.0.0; export NF_ROOT="$R"
 mkdir -p "$R/etc/nightfall-migrate"

@@ -29,8 +29,30 @@ WORK=$(mktemp -d)
 packaged_list=urngd
 die() { cat "$WORK/plan" >&2 || :; echo "$1" >&2; exit 1; }
 SH
+	sed -n '/^update_lock() {/,/^}/p; /^update_unlock() {/,/^}/p' install-update.sh
 	sed -n '/^mg_field() {/,/^}/p; /^mg_iso_init() {/,/^}/p; /^mg_rehearse() {/,/^}/p' install-update.sh
 	cat <<'SH'
+LOCK="$WORK/nightfall-update.lock"
+MIGRATE=1
+(
+	update_lock
+	{
+		sleep 45 & child=$!
+		echo "$child" > "$WORK/child"
+		wait "$child"
+	} 9>&-
+) &
+owner=$!
+for i in 1 2 3 4 5; do [ ! -s "$WORK/child" ] || break; sleep 1; done
+child=$(cat "$WORK/child")
+trap 'kill "$child" 2>/dev/null || :' EXIT
+if (update_lock); then echo "concurrent writer accepted" >&2; exit 1; fi
+kill -KILL "$owner"
+wait "$owner" 2>/dev/null || :
+(update_lock && update_unlock)
+kill -0 "$child"
+test ! -e "$LOCK"
+echo "BusyBox lock released after SIGKILL while child remains alive"
 before=$(sha256sum /lib/apk/db/installed /etc/apk/world /etc/apk/arch)
 test -n "$(mg_field /lib/apk/db/installed urngd C)"
 if [ "$(uname -m)" = aarch64 ]; then

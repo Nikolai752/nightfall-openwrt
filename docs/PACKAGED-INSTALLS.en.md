@@ -71,6 +71,8 @@ The regular updater stopped before replacing files. Choose one of these paths.
 
 ## One-time APK → TAR migration
 
+Migration and rollback require `flock`. After a crash, retry recovery without removing `/tmp/nightfall-update.lock`. Concurrent writers are refused. The installer will not take over a legacy directory lock.
+
 Use a trusted current copy of `install-update.sh`, separate from the installed updater. Back up settings and history off-device and arrange firmware recovery first. This migration excludes opkg. Both modes check the TAR signature, version, space and removal plan and snapshot Relay pairing.
 
 - **With offline rollback** run `sh install-update.sh --migrate --apk-dir /tmp/original-apks`. Missing packages are looked up in configured feeds. Exact package IDs and trusted individual signatures are required. A signed index alone is insufficient.
