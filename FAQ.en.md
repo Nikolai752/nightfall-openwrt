@@ -36,6 +36,9 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
+### How can I preview a translation without installing or changing LuCI settings?
+Download and verify the [v1.32.1 installer](docs/PACKAGED-INSTALLS.en.md). Run `sh install-update.sh --help --lang en` for English or `sh install-update.sh --help --lang zh-cn` for Simplified Chinese. The option applies to this run only. If neither LuCI nor the SSH environment specifies a supported language, the installer uses Russian.
+
 ### Why is the TAR update refused on a packaged installation?
 The regular updater checks installed package names and stops on a conflict to avoid overwriting packaged files. Do not remove packages by hand. Since 1.32.0, APK users can [migrate to TAR over SSH](docs/PACKAGED-INSTALLS.en.md). For opkg, use the builder’s feed or a new firmware image.
 

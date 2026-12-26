@@ -1,3 +1,28 @@
+## v1.32.1 · Установка и восстановление по SSH на трёх языках
+
+- **Выбор языка.** Установщик использует язык LuCI, затем настройки сеанса SSH. Если определить язык не удалось, используется русский. Для ручного выбора добавьте `--lang ru`, `--lang en` или `--lang zh-cn`. Настройки LuCI не меняются.
+- **Миграция и восстановление.** Справка, предупреждения, ошибки, журнал и подсказки для `--resume` доступны на всех трёх языках. Скрипт отката `rollback.sh` сохраняет язык миграции. Слово подтверждения `MIGRATE` одинаково для всех языков.
+- **Предпросмотр.** Команда `sh install-update.sh --help --lang zh-cn` покажет справку на упрощённом китайском без установки. [Инструкция по миграции](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.1/docs/PACKAGED-INSTALLS.md).
+- Спасибо [ntbowen](https://github.com/ntbowen) за [перевод всех 187 строк на упрощённый китайский](https://github.com/Nikolai752/nightfall-openwrt/pull/348) и [проверку автовыбора языка и миграции без отката](https://github.com/Nikolai752/nightfall-openwrt/pull/347#issuecomment-8096485641) на реальном устройстве AArch64 с OpenWrt 25.12.
+
+### English
+
+## v1.32.1 · SSH installation and recovery in three languages
+
+- **Language selection.** The installer checks the LuCI language first, then the SSH session locale, and defaults to Russian. Use `--lang ru`, `--lang en` or `--lang zh-cn` to override it for one run. LuCI settings stay unchanged.
+- **Migration and recovery.** Help, warnings, errors, journal entries and `--resume` instructions are available in all three languages. The saved `rollback.sh` uses the migration language. The confirmation word is always `MIGRATE`.
+- **Preview.** Run `sh install-update.sh --help --lang en` to read the English help without installing anything. [Migration guide](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.1/docs/PACKAGED-INSTALLS.en.md).
+- Thanks to [ntbowen](https://github.com/ntbowen) for [translating all 187 messages into Simplified Chinese](https://github.com/Nikolai752/nightfall-openwrt/pull/348) and [testing automatic language selection and migration without rollback](https://github.com/Nikolai752/nightfall-openwrt/pull/347#issuecomment-8096485641) on an AArch64 device running OpenWrt 25.12.
+
+### 中文
+
+## v1.32.1 · SSH 安装与恢复支持三种语言
+
+- **语言选择。** 安装程序优先使用 LuCI 语言，其次读取 SSH 会话的语言设置。无法识别时默认使用俄语。可通过 `--lang ru`、`--lang en` 或 `--lang zh-cn` 指定本次运行的语言，不会更改 LuCI 设置。
+- **迁移与恢复。** 帮助、警告、错误、日志和 `--resume` 操作提示均支持三种语言。保存的 `rollback.sh` 沿用迁移时的语言。所有语言的确认词均为 `MIGRATE`。
+- **预览。** 运行 `sh install-update.sh --help --lang zh-cn` 即可查看简体中文帮助，不会执行安装。[迁移指南](https://github.com/Nikolai752/nightfall-openwrt/blob/v1.32.1/docs/PACKAGED-INSTALLS.zh-CN.md)。
+- 感谢 [ntbowen](https://github.com/ntbowen) [将全部 187 条消息翻译为简体中文](https://github.com/Nikolai752/nightfall-openwrt/pull/348)，并在运行 OpenWrt 25.12 的 AArch64 真机上[验证语言自动选择和无回滚迁移](https://github.com/Nikolai752/nightfall-openwrt/pull/347#issuecomment-8096485641)。
+
 ## v1.32.0 · Переход с APK на подписанные обновления TAR
 
 - **Если Nightfall встроен в прошивку как APK**, теперь можно один раз перейти на подписанный TAR через SSH, даже при совпадении версий. После перехода обновления доступны через LuCI, SSH и Telegram. Обычным TAR-установкам миграция не нужна.

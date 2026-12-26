@@ -258,7 +258,7 @@ sh /tmp/install-update.sh --file /tmp/nightfall-root.tar.gz --activate
 ```
 任何验证失败都应停止。`--file` 与自动发现本地归档都要求同目录中有对应的 `.sig` 文件。
 
-PR 测试构建使用一次性密钥，仅可搭配同一次可信 Actions 运行中的安装程序使用。安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。未使用 `--activate` 时，请在“系统 → 系统 → 语言和样式”中选择 Nightfall。
+PR 测试构建使用一次性密钥，仅可搭配同一次可信 Actions 运行中的安装程序使用。安装后退出 LuCI 并重新登录，然后按 `Ctrl+F5`。未使用 `--activate` 时，请在“系统 → 系统 → 语言和界面”中选择 Nightfall。
 
 完整流程请参阅[发布流程](docs/release-process.zh-CN.md)。
 
@@ -273,6 +273,8 @@ LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝�
 默认情况下，安装程序会同时从 GitHub 和 `gh-proxy.com` 下载归档。如果两个来源都无法提供通过验证的归档，则尝试备用镜像 `ghproxy.net`。验证通过后，安装程序会将可用镜像缓存在 `/tmp` 中，下次下载时优先使用。可通过 `NF_MIRRORS` 自定义镜像列表。版本检查使用 GitHub 官方 API 和签名的 `latest.json`。镜像可能延迟显示新版本。
 
 根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
+
+**SSH 安装程序语言。** 从 v1.32.1 起，帮助、安装进度、错误和恢复提示均支持俄语、英语和简体中文。安装程序优先使用 LuCI 语言，其次读取 SSH 会话的语言设置。也可添加 `--lang zh-cn`、`--lang en` 或 `--lang ru` 手动选择。
 
 > **固件预装了 Nightfall APK？** 从 1.32.0 起，可通过 SSH 一次性切换到签名 TAR 更新。之后可使用 LuCI、SSH 或 Telegram 更新。已有 TAR 安装照常更新即可。
 

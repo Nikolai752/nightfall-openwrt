@@ -300,6 +300,8 @@ By default, the installer downloads the archive from GitHub and `gh-proxy.com` i
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 
+**SSH installer language.** Since v1.32.1, help, progress, errors and recovery instructions are available in Russian, English and Simplified Chinese. The installer checks LuCI first, then the SSH session locale. To override the language, add `--lang ru`, `--lang en` or `--lang zh-cn`.
+
 > **Nightfall preinstalled as APKs?** Starting with 1.32.0, you can switch once to signed TAR updates over SSH. Future updates are available through LuCI, SSH or Telegram. Existing TAR installations can update as usual.
 
 For offline rollback you need the original signed APKs. Without them, a separate mode requires terminal confirmation and cannot restore APKs. Back up settings and history off-device first. Migration from opkg is unsupported. [Migration and recovery guide](docs/PACKAGED-INSTALLS.en.md) · [Changelog](CHANGELOG.md).
