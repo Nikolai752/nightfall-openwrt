@@ -726,7 +726,9 @@ if [ -n "$MG_DIR" ] && [ "$ONEWAY" = 0 ]; then
 	# Replay installation on the post-removal database. A stale record
 	# cannot validate a failed add, even for an identical name and version.
 	if [ -z "$ROOT" ]; then
-		apk --root "$mg_iso" --no-network --no-scripts add --force-overwrite "$KIT/apks/"*.apk \
+		# The isolated root has no feed index. Permit local APKs while still
+		# requiring trusted signatures and the original installed C: values.
+		apk --root "$mg_iso" --no-network --no-scripts add --force-non-repository --force-overwrite "$KIT/apks/"*.apk \
 			> "$WORK/reinstall" 2>&1 || die "миграция отклонена: офлайн-откат невозможен"
 		for pkg in $packaged_list; do
 			want_c=$(mg_field "$apk_db" "$pkg" C) && got_c=$(mg_field "$iso_db" "$pkg" C) &&
@@ -770,7 +772,7 @@ if [ -f ../extracting ]; then
 	rm ../extracting
 fi
 echo "3/5  Восстановление APK без сети"
-apk --no-network add --force-overwrite "$@"
+apk --no-network add --force-non-repository --force-overwrite "$@"
 while read -r pkg; do apk info -e "$pkg" >/dev/null; done < ../packages
 echo "4/5  Восстановление world, Relay и служб"
 world="$ROOTP/etc/apk/world"

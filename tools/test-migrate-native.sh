@@ -22,6 +22,12 @@ before=$(sha256sum /lib/apk/db/installed /etc/apk/world)
 test -n "$(mg_field /lib/apk/db/installed urngd C)"
 mg_rehearse
 ! grep -Fxq P:urngd "$iso_db" || exit 1
+printf 'invalid apk\n' > "$WORK/broken.apk"
+if apk --root "$mg_iso" --no-network --no-scripts add --force-non-repository --force-overwrite "$WORK/broken.apk" > "$WORK/reject" 2>&1; then
+	echo "apk accepted an invalid local file" >&2
+	exit 1
+fi
+if grep -Ei 'unrecognized option|unknown option|invalid option' "$WORK/reject"; then exit 1; fi
 test "$before" = "$(sha256sum /lib/apk/db/installed /etc/apk/world)"
 echo "Native APK rehearsal removed only urngd in the isolated database"
 SH

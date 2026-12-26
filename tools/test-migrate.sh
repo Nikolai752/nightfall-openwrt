@@ -65,7 +65,7 @@ adbdump)
     printf '  name: %s\n  version: %s\n  arch: noarch\n' "${base%-*}" "${base##*-}"
   fi ;;
 --no-network)
-  # откат: apk --no-network add --force-overwrite ./*.apk — регистрация из имён файлов
+  # Model apk3 with no index entry for the original local files.
   shift
   if [ "$1" = del ]; then
     shift
@@ -78,6 +78,8 @@ adbdump)
     exit 0
   fi
   [ "$1" = "add" ] || exit 1
+  case " $* " in *" --force-non-repository "*) ;; *) exit 1 ;; esac
+  case " $* " in *" --allow-untrusted "*) exit 1 ;; esac
   for a in "$@"; do
     case "$a" in -*) continue ;; esac
     base=$(basename "$a" .apk)
