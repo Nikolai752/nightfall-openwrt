@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 sh luci-theme-nightfall/modules/build.sh || exit 1
 sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
+python3 tools/test-i18n-whitespace.py || exit 1
 sh tools/test-audit-collector.sh || exit 1
 sh tools/test-audit-storage.sh || exit 1
 node tools/test-audit-ui.js || exit 1
