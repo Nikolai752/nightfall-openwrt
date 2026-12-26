@@ -100,7 +100,9 @@ chmod +x "$T/bin/uci"
 UPDATER="$T/nightfall-update"
 fixture_installer "$REPO/install-update.sh" "$UPDATER"
 CLI="$T/install-update.sh"
-cp "$UPDATER" "$CLI"
+# Never allow a deployment script to redirect only some writes via NF_ROOT.
+# This private fixture runs only with our fake apk first on PATH.
+sed '/миграция недоступна с NF_ROOT/d;s/^[[:space:]]*sync || die .*/ :/' "$UPDATER" > "$CLI"
 # Capture state() in the original regression cases without exposing migration to rpcd.
 sed 's/^UI=0$/UI=1/' "$CLI" > "$T/capture.sh"
 
@@ -402,9 +404,28 @@ else
 	bad "world: $(cat "$R/etc/apk/world" 2>/dev/null | tr '\n' ' ')"
 fi
 
+# A stale rollback must not delete files from a later TAR update.
+printf '{ "version": "2.1.0" }\n' > "$T/r1/www/luci-static/nightfall/version.json"
+if ! NF_TMP="$T/d1" sh "$T/r1/etc/nightfall-migrate/rollback.sh" >"$T/d1/stale" 2>&1 &&
+   grep -q 'Версия TAR изменилась' "$T/d1/stale" &&
+   [ -s "$T/r1/www/luci-static/nightfall/cascade.css" ]; then
+	ok "старый откат не затронул более новую TAR-установку"
+else bad "защита от устаревшего отката"; fi
+
+R="$T/blocked"; D="$T/blocked-log"; make_root "$R" 1.0.0
+mkdir -p "$R/etc/nightfall-migrate/tar-files.list"
+run_migrate "$R" "$D" 0 "$T/ad1"
+if grep -q 'не удалось сохранить tar-files.list' "$D/nightfall-update.status" &&
+   ! grep -q 'apk del' "$D/apk.log" && grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed"; then
+	ok "ошибка сохранения списка TAR до удаления пакетов"
+else bad "не удалось проверить запись tar-files.list"; fi
+
 # Run the actual CLI with a pseudo-terminal, including both TTY checks.
 R="$T/forward"; D="$T/forward-log"; make_root "$R" 1.0.0; mkdir "$D"
 kit="$R/etc/nightfall-migrate"
+mkdir -p "$R/mnt/usb/nightfall-history"
+echo fixture-history > "$R/mnt/usb/nightfall-history/hist.fine"
+echo 'PERSIST=1' > "$R/etc/nightfall-monitor.conf"
 export NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" NF_TEST_FIXTURES="$T/fixtures"
 export NF_BASE=https://fixture NF_NORELOAD=1 PATH="$T/bin:$PATH" CLI
 export ARCHIVE="$T/fixtures/nightfall-root.tar.gz"
@@ -437,7 +458,9 @@ if sh "$CLI" --resume >"$D/resume" 2>&1 && [ "$(cat "$kit/state")" = DONE ] &&
    cmp -s "$R/etc/config/rpcd" "$kit/rpcd.pairing" &&
    cmp -s "$R/etc/config/nightfall_relay_names" "$kit/relay_names.pairing" &&
    grep -q '7/7' "$D/resume" &&
-   sh "$CLI" --force --file "$ARCHIVE" >"$D/regular" 2>&1 && grep -q '6/6' "$D/regular"; then
+   sh "$CLI" --force --file "$ARCHIVE" >"$D/regular" 2>&1 && grep -q '6/6' "$D/regular" &&
+   grep -Fxq fixture-history "$R/mnt/usb/nightfall-history/hist.fine" &&
+   grep -Fxq PERSIST=1 "$R/etc/nightfall-monitor.conf"; then
 	ok "после удаления всех APK восстановлены TAR и Relay, штатное обновление доступно"
 else bad "resume: $(tail -5 "$D/resume")"; fi
 

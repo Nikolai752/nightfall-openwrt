@@ -16,9 +16,9 @@ Nightfall 可以通过三种方式进入路由器。每种形式的更新路径�
 
 仓库附带 `luci-theme-nightfall/Makefile`、`luci-app-nightfall-monitor/Makefile` 和 `nightfall-dns-observer/Makefile`，固件构建者可以把 Nightfall 编译为标准 apk/opkg 软件包打进固件。以此方式安装的文件**归包管理器所有**。
 
-重要后果：Nightfall 没有官方的公开 apk 软件源。除非你自建软件源，包管理安装**无处获取更新**——重新编译并刷写固件是包管理路径前进的唯一方式。（自建签名 apk 软件源时，包管理更新在技术上可行——这里仅指官方软件源缺位。）而 tar 更新器又会拒绝触碰包管理文件（见下方守卫说明），所以这些设备被冻结在固件编译时的版本。
+Nightfall 没有官方公共 APK 软件源。包管理更新需要固件作者提供软件源或新固件。现有 APK 用户也可以通过 SSH 一次性切换到签名 TAR 更新。
 
-只有当你有意发布版本锁定的固件、并接受终端用户在两次固件发布之间无法更新 Nightfall 时，才使用这种形式。
+建议固件作者保存每个版本的原始签名 APK 和受信任的公钥。
 
 ### 3、以裸文件形式预装进固件（构建者推荐）
 
@@ -63,12 +63,20 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md
 ```
 
-如果看到这条消息，说明设备是包管理安装，tar 更新器无能为力。现实的选择：
+常规更新已在替换文件前停止。可选择以下方式。
 
 1. **保持包管理形式**，通过固件重编译/重刷，或使用构建者提供的兼容签名软件源（如有）进行更新。
 2. **对未来的固件构建**，改用上面的 `files/` overlay 形式，问题就不会再出现。
+3. 按下方说明通过 SSH 从 APK 迁移到 TAR。
 
-已部署的包管理设备如何迁移到 tar 管理，此处有意不作说明：移除监控软件包可能吊销 Relay 名称配对，且 tar 回滚无法恢复包数据库。经过验证的、保留配置并可回滚的迁移路径将在测试完成后另行发布。
+## 通过 SSH 从 APK 迁移到 TAR
+
+请单独保存来自可信来源的最新版 `install-update.sh`，先在其他设备上备份配置和历史记录，并准备好固件恢复方式。此功能不支持 opkg。两种模式都会验证 TAR 签名、版本、空间和卸载计划，并保存 Relay 配对快照。
+
+- **可离线回滚**。运行 `sh install-update.sh --migrate --apk-dir /tmp/original-apks`。缺少的包将从已配置的软件源查找。原始 APK 的标识必须完全匹配，并具有可信的独立签名。仅有索引签名不足以回滚。
+- **无法回滚到 APK**。在交互终端运行 `sh install-update.sh --migrate --no-rollback --lang en`。核对软件包后输入 `MIGRATE`。不接受管道确认。失败时可能需要重新刷机。
+
+连接中断后，先确认原进程已退出，再查看私有目录 `/etc/nightfall-migrate` 中的 `state`、`mode` 和 `journal.log`。`PREPARING` 或 `PREPARED` 阶段可在排除故障后重试。`MUTATING` 阶段，rollback 模式运行 `sh /etc/nightfall-migrate/rollback.sh`，forward 模式运行 `sh install-update.sh --resume` 并重新验证本地 TAR 签名。切勿手动解除锁定或在后续更新后使用旧的回滚脚本。看到 `DONE` 后请检查 Relay、配置和历史记录。今后可直接使用 LuCI、SSH 或 Telegram 更新。
 
 ## 固件依赖与 AArch64 限制
 

@@ -6,6 +6,7 @@
 #   (или curl -fsSL ... | sh)
 #
 # Параметры (после «| sh -s --»):
+#   --migrate          перейти с APK на TAR (подробности в docs/PACKAGED-INSTALLS.md)
 #   --check            только показать установленную и последнюю версию
 #   --force            переустановить, даже если версия уже последняя
 #   --list             показать последние версии (потом: --version vX.Y.Z)
@@ -118,6 +119,7 @@ if [ "$RESUME" = 1 ]; then
 fi
 [ "$MIGRATE" = 1 ] || [ "$ONEWAY$APKDIR" = 0 ] || die "нужен --migrate"
 if [ "$MIGRATE" = 1 ]; then
+	[ -z "$ROOT" ] || die "миграция недоступна с NF_ROOT"
 	[ "$CHECK$LIST$DOWNGRADE" = 000 ] || die "несовместимые параметры миграции"
 	[ "$ONEWAY" = 0 ] || [ -z "$APKDIR" ] || die "--no-rollback несовместим с --apk-dir"
 	FORCE=1
@@ -394,7 +396,7 @@ elif [ "$mg_state" = MUTATING ]; then
 elif [ -f "$VERF" ] && ! valid_version "$OLD"; then
 	die "не удалось определить установленную версию"
 fi
-say "Установленная версия: ${OLD:-не установлена}"
+say "$(label 'Установленная версия' 'Installed version')  ${OLD:-—}"
 MIN_VERSION=1.30.34
 TAG=
 if [ "$DOWNGRADE" = 1 ] && [ -z "$WANT$FILE" ]; then
@@ -440,13 +442,12 @@ else
 	if [ -n "$TAG" ]; then BASE="$DL/download/$TAG"; else BASE="$DL/latest/download"; fi
 	BASE=${NF_BASE:-$BASE}
 	state downloading 10 "Скачиваю и проверяю подписанный архив"
-	say "Скачиваю ${TAG:-последний релиз}…"
+	say "$(label 'Загрузка' 'Downloading') ${TAG:-latest}…"
 	if ! fetch archive "$BASE"; then
 		reason=$(cat "$WORK/archive"/*/error 2>/dev/null | head -n1)
 		die "не удалось скачать и проверить релиз ${TAG:-latest}. $reason"
 	fi
 	ARCH="$selected/nightfall-root.tar.gz"
-	say "Контрольная сумма и подпись проверены."
 fi
 state verifying 55 "Проверяю содержимое архива"
 
@@ -501,7 +502,6 @@ validate_archive_types() {
 validate_archive_types "$WORK/verbose.list" || die "в архиве обнаружены недопустимые ссылки или специальные файлы"
 NEW=$(archive_ver "$ARCH")
 issue=$(version_policy "$NEW") || die "$issue"
-say "Версия в архиве: $NEW"
 if [ -z "$FILE" ]; then
 	printf '%s\n' "$source_url" > "$WORK/mirror" && mv -f "$WORK/mirror" "$MIRCACHE"
 fi
@@ -629,8 +629,10 @@ elif [ -n "$MG_DIR" ]; then
 	mg_save "$apk_db" apk-installed.snapshot
 	if [ -f "$ROOT/etc/apk/world" ]; then mg_save "$ROOT/etc/apk/world" apk-world.snapshot; fi
 	printf '%s\n' $packaged_list > "$KIT/packages" || die "не удалось сохранить список APK"
+	printf '%s\n' "$NEW" > "$KIT/target-version" || die "не удалось сохранить версию TAR"
 	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
-		cp "$ROOT/etc/config/rpcd" "$MG_DIR/rpcd.pairing" 2>/dev/null || { mg_journal "ОШИБКА снапшота rpcd"; die "не удалось сохранить пару Relay (rpcd): миграция отменена до изменений"; }
+		[ -f "$ROOT/etc/config/rpcd" ] || die "не удалось сохранить пару Relay (rpcd)"
+		mg_save "$ROOT/etc/config/rpcd" rpcd.pairing
 		pairing_snap=1
 		if [ -f "$ROOT/etc/config/nightfall_relay_names" ]; then
 			mg_save "$ROOT/etc/config/nightfall_relay_names" relay_names.pairing
@@ -739,8 +741,17 @@ if [ -n "$MG_DIR" ] && [ "$ONEWAY" = 0 ]; then
 		cat <<'ROLLBACK'
 set -eu
 cd "$MG_DIR/apks"
+lock=${NF_TMP:-/tmp}/nightfall-update.lock
+mkdir "$lock" || { echo "Установка уже выполняется" >&2; exit 1; }
+trap 'rmdir "$lock"' EXIT
 [ "$(cat ../mode)" = rollback ] || exit 1
-case "$(cat ../state)" in MUTATING|DONE) ;; *) exit 1 ;; esac
+case "$(cat ../state)" in
+	MUTATING) ;;
+	DONE)
+		current=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOTP/www/luci-static/nightfall/version.json")
+		[ "$current" = "$(cat ../target-version)" ] || { echo "Версия TAR изменилась. Откат отменён." >&2; exit 1; } ;;
+	*) exit 1 ;;
+esac
 echo "1/5  Проверка комплекта"
 sha256sum -c manifest
 sha256sum -c ../backup.sha256
@@ -749,6 +760,7 @@ set --
 while read -r hash file; do set -- "$@" "$file"; done < manifest
 [ "$#" -gt 0 ]
 echo MUTATING > ../state.new && mv ../state.new ../state || exit 1
+sync
 echo "2/5  Снятие файлов TAR"
 if [ -f ../extracting ]; then
 	while IFS= read -r f; do
@@ -791,9 +803,10 @@ if [ -z "$ROOT" ]; then ensure_base64; fi
 
 # --- остановить сборщик и бота перед заменой файлов ---
 if [ -z "$ROOT" ]; then
-	if [ -x /etc/init.d/nightfall-collector ]; then
-		/etc/init.d/nightfall-collector stop || die "не удалось остановить Collector"
+	if [ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop; then
 		STOPPED=1
+	elif [ -x /etc/init.d/nightfall-collector ]; then
+		die "не удалось остановить Collector"
 	fi
 	# procd stops asynchronously. Never signal unrelated or manually started processes.
 	waited=0
@@ -814,7 +827,11 @@ fi
 sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list" || die "ошибка списка TAR"
 : > "$WORK/exist.list"; : > "$WORK/added.list"
 while IFS= read -r f; do
-	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
+	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then
+		echo "$f" >> "$WORK/exist.list" || die "не удалось записать список резервной копии"
+	else
+		echo "$f" >> "$WORK/added.list" || die "не удалось записать список новых файлов"
+	fi
 done < "$WORK/files.list"
 if [ -s "$WORK/exist.list" ]; then
 	tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null ||
@@ -829,16 +846,16 @@ if [ -n "$MG_DIR" ]; then
 		free_kb=$(df -k "$KIT" | awk 'END{print $4}')
 		[ "$free_kb" -ge "$need_kb" ] || die "после резервирования недостаточно места для TAR"
 		if [ "$ONEWAY" = 0 ]; then
-			sha256sum "$KIT/tar-files.list" "$KIT/packages" > "$KIT/backup.sha256" || die "ошибка манифеста"
+			sha256sum "$KIT/tar-files.list" "$KIT/target-version" "$KIT/packages" "$KIT/apks/manifest" > "$KIT/backup.sha256" || die "ошибка манифеста"
 			for f in rpcd.pairing relay_names.pairing apk-world.snapshot; do
 				[ ! -f "$KIT/$f" ] || sha256sum "$KIT/$f" >> "$KIT/backup.sha256" || die "ошибка манифеста"
 			done
 		fi
 		mg_set PREPARED
-		sync
+		sync || die "не удалось сохранить комплект восстановления"
 		mg_set MUTATING
 		MUTATING=1
-		sync
+		sync || die "не удалось сохранить состояние миграции"
 	fi
 	progress "Комплект восстановления" "Recovery files ready"
 	mg_journal "MUTATING: удаление APK$packaged_list"
@@ -862,13 +879,13 @@ if [ -n "$MG_DIR" ]; then
 	fi
 	progress "Снятие APK" "APK ownership removed"
 	: > "$KIT/extracting" || die "ошибка записи этапа TAR"
-	sync
+	sync || die "не удалось сохранить этап установки"
 else
 	progress "Резервная копия" "File backup"
 fi
 
 [ -n "$ROOT" ] && mkdir -p "$ROOT"
-say "Устанавливаю версию $NEW…"
+say "$(label 'Устанавливаю версию' 'Installing') $NEW…"
 rollback() {
 	# Удаляем все файлы, которых не было до обновления. Ошибка удаления
 	# не должна скрываться: иначе новая версия может остаться частично.
@@ -1016,7 +1033,7 @@ fi
 progress "Итоговая проверка" "Final verification"
 say "────────────────────────────────────────────────────────"
 state done 100 "Установлено: ${OLD:-—} -> $NOW"
-say "✓ $(label 'Готово. Установлена версия' 'Installed') $NOW"
+say "✓ $(label 'Готово. Установлена версия' 'Installed') $NOW${OLD:+ ($(label 'была' 'previously') $OLD)}"
 say "$(label 'ПК • Войдите в LuCI заново, затем нажмите Ctrl+F5.' 'Desktop • Sign in to LuCI again, then press Ctrl+F5.')"
 say "$(label 'Телефон • Закройте и заново откройте страницу или веб-приложение.' 'Mobile • Reopen the page or web app.')"
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."

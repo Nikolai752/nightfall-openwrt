@@ -16,9 +16,9 @@ The one-command installer and the in-place updater (`/usr/libexec/nightfall-upda
 
 The repository ships `luci-theme-nightfall/Makefile`, `luci-app-nightfall-monitor/Makefile` and `nightfall-dns-observer/Makefile`, so firmware builders can compile Nightfall into their images as proper apk/opkg packages. Files installed this way are **owned by the package manager**.
 
-Important consequence: Nightfall does not operate an official public apk feed. Unless you run your own feed, a package-managed installation **has nowhere to fetch updates from** — rebuilding and reflashing the firmware is the only way the package manager path advances. (With your own signed apk feed, package updates are technically possible; the point is the absence of an official one.) The tar updater refuses to touch packaged files (see the guard below), so these devices are frozen at the version baked into the image.
+Nightfall has no public APK feed. Package updates require a builder feed or new firmware. Existing APK installations can switch to signed TAR updates over SSH.
 
-Use this form only if you intentionally ship version-locked images and accept that end users cannot update Nightfall between firmware releases.
+Builders should retain the exact signed APKs for each release and the trusted public key.
 
 ### 3. Preinstalled as plain files in the firmware image (recommended for builders)
 
@@ -63,12 +63,20 @@ Since v1.31, before changing services or installed files, the installer checks a
 Пакет luci-theme-nightfall установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md
 ```
 
-If you see this message, the device has a package-managed installation and the tar updater cannot help it. The realistic options are:
+The regular updater stopped before replacing files. Choose one of these paths.
 
 1. **Keep the packaged form** and update through firmware rebuilds/reflashes or the builder’s own compatible signed feed, if available.
 2. **For future firmware builds**, switch to the `files/` overlay form above so the question never comes up again.
+3. Migrate an existing APK installation over SSH as described below.
 
-Migration of already-deployed packaged devices to tar ownership is deliberately not documented here: removing the monitor package can revoke Relay name pairing, and the tar rollback cannot restore the package database. A tested migration path with preservation and rollback will be published separately once validated.
+## One-time APK → TAR migration
+
+Use a trusted current copy of `install-update.sh`, separate from the installed updater. Back up settings and history off-device and arrange firmware recovery first. This migration excludes opkg. Both modes check the TAR signature, version, space and removal plan and snapshot Relay pairing.
+
+- **With offline rollback** run `sh install-update.sh --migrate --apk-dir /tmp/original-apks`. Missing packages are looked up in configured feeds. Exact package IDs and trusted individual signatures are required. A signed index alone is insufficient.
+- **Without APK rollback** run `sh install-update.sh --migrate --no-rollback --lang en` in a terminal. Check the package list and type `MIGRATE`. A failure may require reflashing. Piped confirmation is rejected.
+
+After interruption, ensure the process has stopped. Inspect `state`, `mode` and `journal.log` in the private `/etc/nightfall-migrate` directory. For `PREPARING` or `PREPARED`, correct the problem and retry. For `MUTATING`, use `sh /etc/nightfall-migrate/rollback.sh` in rollback mode or `sh install-update.sh --resume` in forward mode. Resume verifies the cached TAR again. Never clear the marker by hand or use an old rollback after later updates. After `DONE`, check Relay, settings and history. Use regular LuCI, SSH or Telegram updates from then on.
 
 ## Firmware dependencies and the AArch64 limitation
 
