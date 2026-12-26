@@ -300,9 +300,9 @@ By default, the installer downloads the archive from GitHub and `gh-proxy.com` i
 
 The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
 
-> **Package-managed installations cannot update this way.** If Nightfall was installed through its standard apk/opkg packages (for example baked into a firmware image), the TAR updater refuses to install when conflicting registered packages are detected. The guard checks known package names, not the ownership of every file. See [Installation and update paths for firmware builders](docs/PACKAGED-INSTALLS.en.md) for the supported forms, including how to preinstall Nightfall in firmware while keeping in-place updates working.
+> **Nightfall preinstalled as APKs?** Starting with 1.32.0, you can switch once to signed TAR updates over SSH. Future updates are available through LuCI, SSH or Telegram. Existing TAR installations can update as usual.
 
-v1.31.3 fixes installer messages on stock BusyBox, adds Simplified Chinese update error translations and clarifies installation options for firmware builders. There is still no official APK feed or automatic apk/opkg-to-TAR migration. See the [changelog](CHANGELOG.md).
+For offline rollback you need the original signed APKs. Without them, a separate mode requires terminal confirmation and cannot restore APKs. Back up settings and history off-device first. Migration from opkg is unsupported. [Migration and recovery guide](docs/PACKAGED-INSTALLS.en.md) · [Changelog](CHANGELOG.md).
 
 ## Uninstalling
 

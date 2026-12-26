@@ -32,7 +32,7 @@ To refresh the baked-in version before building, download the latest `nightfall-
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.31.3   # pin the release — never use 'latest' in a build, images must be reproducible
+TAG=v1.32.0   # pin the release — never use 'latest' in a build, images must be reproducible
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -74,6 +74,12 @@ The regular updater stopped before replacing files. Choose one of these paths.
 Migration and rollback require `flock`. After a crash, retry recovery without removing `/tmp/nightfall-update.lock`. Concurrent writers are refused. The installer will not take over a legacy directory lock.
 
 Use a trusted current copy of `install-update.sh`, separate from the installed updater. Back up settings and history off-device and arrange firmware recovery first. This migration excludes opkg. Both modes check the TAR signature, version, space and removal plan and snapshot Relay pairing.
+
+Save `install-update.sh` and `install-update.sh.sig` from [release 1.32.0](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.0) in a separate directory. Verify the signature there with a trusted key before running the installer. Stop if the key is missing or verification fails. A reboot clears `/tmp`. If necessary, download and verify the same installer again before `--resume`.
+
+```sh
+usign -V -p /etc/nightfall-release.pub -m install-update.sh -x install-update.sh.sig
+```
 
 - **With offline rollback** run `sh install-update.sh --migrate --apk-dir /tmp/original-apks`. Missing packages are looked up in configured feeds. Exact package IDs and trusted individual signatures are required. A signed index alone is insufficient.
 - **Without APK rollback** run `sh install-update.sh --migrate --no-rollback --lang en` in a terminal. Check the package list and type `MIGRATE`. A failure may require reflashing. Piped confirmation is rejected.

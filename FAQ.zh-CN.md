@@ -37,7 +37,10 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和样式**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
 
 ### 为什么软件包安装拒绝 TAR 更新？
-Nightfall 检测到已安装的已知冲突 apk/opkg 软件包时会拒绝 TAR 更新。此检查依据已注册的软件包名称，并非逐一审查文件归属。v1.31.3 尚无官方 APK 软件源，也不支持自动迁移到 TAR。请勿通过删除软件包来绕过防护。参见[固件构建者指南](docs/PACKAGED-INSTALLS.zh-CN.md)。
+常规更新器会检查已安装的软件包名称，遇到冲突时停止，避免覆盖软件包文件。请勿手动卸载。从 1.32.0 起，APK 用户可[通过 SSH 迁移到 TAR](docs/PACKAGED-INSTALLS.zh-CN.md)。opkg 用户请使用固件作者提供的软件源或新版固件。
+
+### 迁移时 SSH 断开，如何恢复？
+检查 `/etc/nightfall-migrate/state` 和 `/etc/nightfall-migrate/mode`。如果安装进程已退出且状态为 `MUTATING`，`forward` 模式运行 `sh install-update.sh --resume`，`rollback` 模式运行 `sh /etc/nightfall-migrate/rollback.sh`。`DONE` 表示迁移已完成。请勿手动删除锁。
 
 ### 如何启用简体中文界面？
 Nightfall v1.30.1 将主题和资源监控的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和样式**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。

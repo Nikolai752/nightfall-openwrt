@@ -274,9 +274,9 @@ LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝�
 
 根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
 
-> **包管理安装无法通过此方式更新。** 如果 Nightfall 通过标准 apk/opkg 软件包安装（例如编译进固件），TAR 更新器检测到已注册的冲突软件包时会拒绝安装。此防护检查已知软件包名称，并不逐一审查每个文件的归属。支持的各种形式——包括在固件中预装同时保持就地更新可用——见[固件构建者的安装与更新路径指南](docs/PACKAGED-INSTALLS.zh-CN.md)。
+> **固件预装了 Nightfall APK？** 从 1.32.0 起，可通过 SSH 一次性切换到签名 TAR 更新。之后可使用 LuCI、SSH 或 Telegram 更新。已有 TAR 安装照常更新即可。
 
-v1.31.3 修复原版 BusyBox 上的安装提示，扩充简体中文更新错误译文，并说明固件构建者的安装方式。目前尚无官方 APK 软件源，也不支持从 apk/opkg 自动迁移到 TAR。参见[更新日志](CHANGELOG.md)。
+离线回滚需要原始签名 APK。如果没有原始包，可在终端明确确认后使用无法回滚到 APK 的模式。请先在路由器外备份配置和历史记录。不支持从 opkg 迁移。[迁移与恢复指南](docs/PACKAGED-INSTALLS.zh-CN.md) · [更新日志](CHANGELOG.md)。
 
 ## 卸载
 

@@ -32,7 +32,7 @@ OpenWrt buildroot 会把 `files/` overlay 目录下的内容原样复制进固�
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.31.3   # 固定版本：构建中不要使用 latest——固件必须可复现
+TAG=v1.32.0   # 固定版本：构建中不要使用 latest——固件必须可复现
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -74,6 +74,12 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 迁移和回滚需要 `flock`。安装进程异常退出后可直接重试恢复，无需手动删除 `/tmp/nightfall-update.lock`。进程仍在运行时，第二次启动会被拒绝。旧版本的目录锁不会被自动清理。
 
 请单独保存来自可信来源的最新版 `install-update.sh`，先在其他设备上备份配置和历史记录，并准备好固件恢复方式。此功能不支持 opkg。两种模式都会验证 TAR 签名、版本、空间和卸载计划，并保存 Relay 配对快照。
+
+从 [1.32.0 发行版](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.0) 下载 `install-update.sh` 和 `install-update.sh.sig`，保存到路由器的单独目录。在该目录使用可信公钥验证签名。缺少公钥或验证失败时请停止。重启会清空 `/tmp`，必要时请在 `--resume` 前重新下载并验证同一版本的安装程序。
+
+```sh
+usign -V -p /etc/nightfall-release.pub -m install-update.sh -x install-update.sh.sig
+```
 
 - **可离线回滚**。运行 `sh install-update.sh --migrate --apk-dir /tmp/original-apks`。缺少的包将从已配置的软件源查找。原始 APK 的标识必须完全匹配，并具有可信的独立签名。仅有索引签名不足以回滚。
 - **无法回滚到 APK**。在交互终端运行 `sh install-update.sh --migrate --no-rollback --lang en`。核对软件包后输入 `MIGRATE`。不接受管道确认。失败时可能需要重新刷机。

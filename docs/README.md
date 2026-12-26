@@ -3,7 +3,7 @@
 | Раздел · Topic · 主题 | Русский | English | 简体中文 |
 | --- | --- | --- | --- |
 | Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
-| Сборщики прошивок · Firmware builders · 固件构建者 | [TAR и пакеты](PACKAGED-INSTALLS.md) | [TAR and packages](PACKAGED-INSTALLS.en.md) | [TAR 与软件包](PACKAGED-INSTALLS.zh-CN.md) |
+| APK → TAR · v1.32.0 | [Сборка прошивки, миграция и восстановление](PACKAGED-INSTALLS.md) | [Firmware builds, migration and recovery](PACKAGED-INSTALLS.en.md) | [固件构建、迁移与恢复](PACKAGED-INSTALLS.zh-CN.md) |
 | Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |
 | Монитор · Monitor · 监控 | [Трафик, VPN и IPv6](traffic-accounting.md) | [Traffic, VPN and IPv6](traffic-accounting.en.md) | [流量、VPN 和 IPv6](traffic-accounting.zh-CN.md) |
 | Публикация · Publishing · 发布 | [Выпуск релиза](release-process.md) | [Release process](release-process.en.md) | [发布流程](release-process.zh-CN.md) |
