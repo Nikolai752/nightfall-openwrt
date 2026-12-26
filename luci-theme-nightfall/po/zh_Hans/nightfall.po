@@ -103,7 +103,7 @@ msgid "из"
 msgstr " / "
 
 msgid "мин"
-msgstr " 分钟内温度变化速率"
+msgstr " 分钟"
 
 msgid "мс"
 msgstr " 毫秒"
@@ -3543,7 +3543,7 @@ msgstr "识别诊断"
 msgid "Сегодня с начала сбора в памяти. Расхождения уже входят в итог. Показаны крупнейшие назначения «Прочего»."
 msgstr "仅统计今天内存中的数据。冲突流量已计入总量。下方列出“其他”中流量最大的目标地址。"
 
-msgid "dnsmasq: нет локального UDP-сокета на порту "
+msgid "dnsmasq: нет локального UDP-сокета на порту"
 msgstr "dnsmasq：本地 UDP 端口未绑定 "
 
 msgid "UDP-порт занят"
@@ -3555,7 +3555,7 @@ msgstr "UDP 端口未绑定"
 msgid "Поиск по списку…"
 msgstr "搜索列表…"
 
-msgid " дБм · минимум "
+msgid "дБм · минимум"
 msgstr " dBm · 最低 "
 
 msgid "24 ч назад"
@@ -3573,7 +3573,7 @@ msgstr "全部应用"
 msgid "Доступен"
 msgstr "可访问"
 
-msgid "За 24 ч · "
+msgid "За 24 ч ·"
 msgstr "过去 24 小时 · "
 
 msgid "За ретранслятором"
@@ -3600,7 +3600,7 @@ msgstr "暂无每小时数据"
 msgid "Пакетов ↓ / ↑"
 msgstr "数据包 ↓ / ↑"
 
-msgid "Показано в карточке "
+msgid "Показано в карточке"
 msgstr "卡片中已显示 "
 
 msgid "Показать клиентов"
@@ -3624,9 +3624,6 @@ msgstr "中继器信号"
 msgid "Скрыть клиентов"
 msgstr "隐藏客户端"
 
-msgid "Средний "
-msgstr "平均 "
-
 msgid "Трафик по часам"
 msgstr "每小时流量"
 
@@ -3639,32 +3636,8 @@ msgstr "经由"
 msgid "Через мост"
 msgstr "通过网桥"
 
-msgid "через "
+msgid "через"
 msgstr "经由 "
-
-msgid " МГц"
-msgstr " MHz"
-
-msgid " Мбит/с"
-msgstr " Mbit/s"
-
-msgid " дБ"
-msgstr " dB"
-
-msgid " дБм"
-msgstr " dBm"
-
-msgid " дБм · "
-msgstr " dBm · "
-
-msgid " мин"
-msgstr " 分钟"
-
-msgid " мс"
-msgstr " 毫秒"
-
-msgid " ч "
-msgstr " 小时 "
 
 msgid "Клиенты"
 msgstr "客户端"
@@ -3912,10 +3885,10 @@ msgstr "允许"
 msgid "Заблокирован"
 msgstr "已阻止"
 
-msgid "Блокировка в "
+msgid "Блокировка в"
 msgstr "今日阻止时间 "
 
-msgid "До "
+msgid "До"
 msgstr "截至 "
 
 msgid "Вручную"
@@ -3941,9 +3914,6 @@ msgstr "操作"
 
 msgid "«В сети» означает подключение к роутеру. «Разрешён» означает, что Nightfall не блокирует интернет. Доступность интернета не проверяется."
 msgstr "“在线”表示设备已连接到路由器。“允许”表示 Nightfall 未阻止访问互联网，并不表示已测试互联网连接。"
-
-msgid "Через "
-msgstr "经由 "
 
 msgid "Через ретранслятор"
 msgstr "经由中继器"
