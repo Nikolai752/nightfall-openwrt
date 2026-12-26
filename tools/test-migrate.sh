@@ -58,16 +58,25 @@ case "$1" in
 info)
   [ "$2" = "-e" ] || exit 1
   grep -Fxq "P:$3" "$db" 2>/dev/null ;;
-del)
-  [ "$NF_TEST_APKDEL_FAIL" = "1" ] && exit 1
-  [ "$NF_TEST_APKDEL_FAIL" = "$2" ] && exit 1
-  [ -f "$db" ] && sed -i "/^P:$2\$/,/^\$/d" "$db"
-  exit 0 ;;
 adbdump)
-  [ -f "$2.meta" ] && cat "$2.meta" || exit 1 ;;
+  if [ -f "$2.meta" ]; then cat "$2.meta"
+  else
+    base=$(basename "$2" .apk)
+    printf '  name: %s\n  version: %s\n  arch: noarch\n' "${base%-*}" "${base##*-}"
+  fi ;;
 --no-network)
   # откат: apk --no-network add --force-overwrite ./*.apk — регистрация из имён файлов
   shift
+  if [ "$1" = del ]; then
+    shift
+    for p in "$@"; do
+      echo "apk del $p" >> "$NF_TEST_TMP/apk.log"
+      [ "$NF_TEST_APKDEL_FAIL" != 1 ] && [ "$NF_TEST_APKDEL_FAIL" != "$p" ] || exit 1
+      [ "$NF_TEST_APKDEL_FAIL" != keep ] || continue
+      sed -i "/^P:$p\$/,/^\$/d" "$db" || exit 1
+    done
+    exit 0
+  fi
   [ "$1" = "add" ] || exit 1
   for a in "$@"; do
     case "$a" in -*) continue ;; esac
@@ -90,6 +99,10 @@ chmod +x "$T/bin/uci"
 
 UPDATER="$T/nightfall-update"
 fixture_installer "$REPO/install-update.sh" "$UPDATER"
+CLI="$T/install-update.sh"
+cp "$UPDATER" "$CLI"
+# Capture state() in the original regression cases without exposing migration to rpcd.
+sed 's/^UI=0$/UI=1/' "$CLI" > "$T/capture.sh"
 
 # сборка песочницы: версия OLD, два пакета в базе, pairing-файлы, observer
 make_root() {
@@ -123,12 +136,12 @@ run_migrate() {
 		PATH="$T/bin:$PATH" \
 		  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
 		  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
-		  sh "$UPDATER" run-migrate --apk-dir "${4:-}" >"$D/out.log" 2>&1
+		  sh "$T/capture.sh" --migrate --apk-dir "${4:-}" >"$D/out.log" 2>&1
 	else
 		PATH="$T/bin:$PATH" \
 		  NF_ROOT="$R" NF_TMP="$D" NF_BASE="https://fixture" NF_NORELOAD=1 \
 		  NF_TEST_FIXTURES="$T/fixtures" NF_TEST_TMP="$D" NF_TEST_APKDEL_FAIL="${3:-0}" \
-		  sh "$UPDATER" run-migrate >"$D/out.log" 2>&1
+		  sh "$T/capture.sh" --migrate >"$D/out.log" 2>&1
 	fi
 	rc=$?
 	set -e
@@ -389,7 +402,55 @@ else
 	bad "world: $(cat "$R/etc/apk/world" 2>/dev/null | tr '\n' ' ')"
 fi
 
-echo "passed: $PASS, failed: $FAIL"
+# Run the actual CLI with a pseudo-terminal, including both TTY checks.
+R="$T/forward"; D="$T/forward-log"; make_root "$R" 1.0.0; mkdir "$D"
+kit="$R/etc/nightfall-migrate"
+export NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" NF_TEST_FIXTURES="$T/fixtures"
+export NF_BASE=https://fixture NF_NORELOAD=1 PATH="$T/bin:$PATH" CLI
+export ARCHIVE="$T/fixtures/nightfall-root.tar.gz"
+run_terminal() {
+	printf '%s\n' "$1" | script -qec 'sh "$CLI" --migrate --no-rollback --file "$ARCHIVE" --lang en' /dev/null > "$D/tty.log" 2>&1
+}
+if ! printf 'MIGRATE\n' | sh "$CLI" --migrate --no-rollback --file "$ARCHIVE" >"$D/log" 2>&1 &&
+   ! sh "$CLI" --no-rollback >"$D/log" 2>&1 &&
+   ! sh "$UPDATER" run-migrate --no-rollback >"$D/log" 2>&1 &&
+   ! run_terminal no && [ ! -e "$kit/state" ] && [ ! -e "$D/apk.log" ]; then
+	ok "нет согласия, TTY или --migrate: удаление невозможно"
+else bad "защита от случайного запуска"; fi
+
+export NF_TEST_APKDEL_FAIL=keep
+if ! run_terminal MIGRATE && [ "$(cat "$kit/state")" = MUTATING ] &&
+   grep -q '^P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   [ ! -f "$kit/rollback.sh" ]; then
+	ok "успешный код apk del без снятия регистрации обнаружен"
+else bad "apk del: $(tail -6 "$D/tty.log")"; fi
+unset NF_TEST_APKDEL_FAIL
+cp "$kit/release.tar.gz" "$D/good"
+echo broken > "$kit/release.tar.gz"
+if ! sh "$CLI" --resume >"$D/log" 2>&1 && [ "$(cat "$kit/state")" = MUTATING ]; then
+	ok "повреждённый архив не допускает продолжения"
+else bad "повреждение TAR"; fi
+cp "$D/good" "$kit/release.tar.gz"
+: > "$R/usr/lib/apk/db/installed"
+rm -f "$R/etc/config/rpcd" "$R/etc/config/nightfall_relay_names" "$R/www/luci-static/nightfall/version.json"
+if sh "$CLI" --resume >"$D/resume" 2>&1 && [ "$(cat "$kit/state")" = DONE ] &&
+   cmp -s "$R/etc/config/rpcd" "$kit/rpcd.pairing" &&
+   cmp -s "$R/etc/config/nightfall_relay_names" "$kit/relay_names.pairing" &&
+   grep -q '7/7' "$D/resume" &&
+   sh "$CLI" --force --file "$ARCHIVE" >"$D/regular" 2>&1 && grep -q '6/6' "$D/regular"; then
+	ok "после удаления всех APK восстановлены TAR и Relay, штатное обновление доступно"
+else bad "resume: $(tail -5 "$D/resume")"; fi
+
+R="$T/fresh"; make_root "$R" 2.0.0; export NF_ROOT="$R"
+mkdir -p "$R/etc/nightfall-migrate"
+echo stale > "$R/etc/nightfall-migrate/rpcd.pairing"
+rm "$R/etc/config/nightfall_relay_names"
+if run_terminal MIGRATE && grep -q '7/7' "$D/tty.log" &&
+   [ ! -f "$R/etc/nightfall-migrate/rpcd.pairing" ] &&
+   [ "$(cat "$R/etc/nightfall-migrate/state")" = DONE ] &&
+   [ ! -s "$R/usr/lib/apk/db/installed" ]; then
+	ok "та же версия без APK и устаревшей пары"
+else bad "forward: $(tail -6 "$D/tty.log")"; fi
 
 echo "passed: $PASS, failed: $FAIL"
 [ "$FAIL" -eq 0 ]
