@@ -2,6 +2,7 @@
 # Тесты install-update.sh, install.sh и uninstall.sh без роутера: корень «роутера» — временная папка (NF_ROOT),
 # «GitHub» — локальный http-сервер. Запуск из корня репозитория: sh tools/test-install.sh
 cd "$(dirname "$0")/.." || exit 1
+export LC_ALL=C
 REPO=$(pwd)
 T=$(mktemp -d); PIDF=$T/srv.pid
 trap 'kill $(cat "$PIDF" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT

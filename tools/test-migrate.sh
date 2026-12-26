@@ -3,6 +3,7 @@
 # позитивный сценарий и негативные — сбой снапшота, сбой удаления пакетов,
 # сбой восстановления пары, миграция при совпадающей версии.
 set -eu
+export LC_ALL=C
 cd "$(dirname "$0")/.." || exit 1
 REPO=$(pwd)
 T=$(mktemp -d)
@@ -104,7 +105,7 @@ fixture_installer "$REPO/install-update.sh" "$UPDATER"
 CLI="$T/install-update.sh"
 # Never allow a deployment script to redirect only some writes via NF_ROOT.
 # This private fixture runs only with our fake apk first on PATH.
-sed '/миграция недоступна с NF_ROOT/d;s/^[[:space:]]*sync || die .*/ :/' "$UPDATER" > "$CLI"
+sed '/msg migrate_root)/d;s/^[[:space:]]*sync || die .*/ :/' "$UPDATER" > "$CLI"
 # Capture state() in the original regression cases without exposing migration to rpcd.
 sed 's/^UI=0$/UI=1/' "$CLI" > "$T/capture.sh"
 
@@ -362,7 +363,9 @@ fi
 echo "== 14. прерывание после удаления пакетов: rollback восстанавливает регистрацию =="
 R="$T/r14"; D="$T/d14"; make_root "$R" 1.0.0
 make_apkdir "$T/ad14" 1.0.0
-run_migrate "$R" "$D" 0 "$T/ad14"
+mkdir -p "$D"
+PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" NF_TEST_FIXTURES="$T/fixtures" NF_NORELOAD=1 \
+  sh "$CLI" --lang en --migrate --apk-dir "$T/ad14" --file "$T/fixtures/nightfall-root.tar.gz" >"$D/out.log" 2>&1
 # перематываем в точку прерывания: MUTATING, пакетов в базе нет, TAR-файлы лежат
 echo MUTATING > "$R/etc/nightfall-migrate/state"
 mkdir -p "$D/rbout"
@@ -370,7 +373,8 @@ set +e
 PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" \
   sh "$R/etc/nightfall-migrate/rollback.sh" >"$D/rbout/log" 2>&1
 set -e
-if grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+if grep -q 'Rollback complete' "$D/rbout/log" &&
+   grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
    grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed" &&
    [ "$(cat "$R/etc/nightfall-migrate/state")" = ROLLEDBACK ] &&
    [ ! -e "$R/www/luci-static/nightfall/cascade.css" ]; then
@@ -437,12 +441,15 @@ run_terminal() {
 if ! printf 'MIGRATE\n' | sh "$CLI" --migrate --no-rollback --file "$ARCHIVE" >"$D/log" 2>&1 &&
    ! sh "$CLI" --no-rollback >"$D/log" 2>&1 &&
    ! sh "$UPDATER" run-migrate --no-rollback >"$D/log" 2>&1 &&
-   ! run_terminal no && [ ! -e "$kit/state" ] && [ ! -e "$D/apk.log" ]; then
+   ! run_terminal no && grep -q 'Type MIGRATE' "$D/tty.log" && grep -q 'ERROR: Cancelled' "$D/tty.log" &&
+   [ ! -e "$kit/state" ] && [ ! -e "$D/apk.log" ]; then
 	ok "нет согласия, TTY или --migrate: удаление невозможно"
 else bad "защита от случайного запуска"; fi
 
 export NF_TEST_APKDEL_FAIL=keep
 if ! run_terminal MIGRATE && [ "$(cat "$kit/state")" = MUTATING ] &&
+   grep -q 'Could not remove packages' "$D/tty.log" &&
+   grep -q 'Resume: sh install-update.sh --resume' "$D/tty.log" &&
    grep -q '^P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
    [ ! -f "$kit/rollback.sh" ]; then
 	ok "успешный код apk del без снятия регистрации обнаружен"
@@ -450,13 +457,14 @@ else bad "apk del: $(tail -6 "$D/tty.log")"; fi
 unset NF_TEST_APKDEL_FAIL
 cp "$kit/release.tar.gz" "$D/good"
 echo broken > "$kit/release.tar.gz"
-if ! sh "$CLI" --resume >"$D/log" 2>&1 && [ "$(cat "$kit/state")" = MUTATING ]; then
+if ! sh "$CLI" --resume --lang en >"$D/log" 2>&1 &&
+   grep -q 'recovery files are damaged' "$D/log" && [ "$(cat "$kit/state")" = MUTATING ]; then
 	ok "повреждённый архив не допускает продолжения"
 else bad "повреждение TAR"; fi
 cp "$D/good" "$kit/release.tar.gz"
 # Resume the partial migration, then stop in the exact window reported in
 # #345. Keep a child alive when the shell dies to catch inherited locks.
-sed '/progress "Снятие APK"/a\
+sed '/progress step_removed$/a\
 	sleep 45 \& child=$!; echo "$child" > "$NF_TMP/sleeper"; wait "$child"
 ' "$CLI" > "$T/interrupt.sh"
 sh "$T/interrupt.sh" --resume >"$D/interrupted" 2>&1 &
@@ -478,7 +486,8 @@ kill -KILL "$owner"
 wait "$owner" 2>/dev/null || :
 [ -L "$D/nightfall-update.lock" ]
 rm -f "$R/etc/config/rpcd" "$R/etc/config/nightfall_relay_names" "$R/www/luci-static/nightfall/version.json"
-if sh "$CLI" --resume >"$D/resume" 2>&1 && [ "$(cat "$kit/state")" = DONE ] &&
+if sh "$CLI" --resume --lang en >"$D/resume" 2>&1 && [ "$(cat "$kit/state")" = DONE ] &&
+   grep -q 'Final verification' "$D/resume" && grep -q 'Migration completed successfully' "$kit/journal.log" &&
    kill -0 "$sleeper" && [ ! -e "$D/nightfall-update.lock" ] &&
    cmp -s "$R/etc/config/rpcd" "$kit/rpcd.pairing" &&
    cmp -s "$R/etc/config/nightfall_relay_names" "$kit/relay_names.pairing" &&

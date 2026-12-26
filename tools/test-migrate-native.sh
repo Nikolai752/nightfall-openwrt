@@ -27,8 +27,10 @@ set -e
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 WORK=$(mktemp -d)
 packaged_list=urngd
+LANGUAGE_UI=en
 die() { cat "$WORK/plan" >&2 || :; echo "$1" >&2; exit 1; }
 SH
+	sed -n '/^msg() {/,/^}/p; /^recovery_msg() {/,/^}/p' install-update.sh
 	sed -n '/^update_lock() {/,/^}/p; /^update_unlock() {/,/^}/p' install-update.sh
 	sed -n '/^mg_field() {/,/^}/p; /^mg_iso_init() {/,/^}/p; /^mg_rehearse() {/,/^}/p' install-update.sh
 	cat <<'SH'

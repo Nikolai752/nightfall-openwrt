@@ -59,6 +59,12 @@ jobs:
             sudo apt-get install -y shellcheck busybox
           fi
 
+      - name: SSH installer translations and language selection
+        run: |
+          node tools/installer-i18n/sync.js --check
+          sh tools/test-installer-i18n.sh
+          busybox sh tools/test-installer-i18n.sh busybox
+
       - name: Миграция пакетной установки (--migrate)
         run: sh tools/test-migrate.sh
 

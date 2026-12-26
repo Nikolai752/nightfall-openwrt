@@ -32,7 +32,7 @@ OpenWrt buildroot 会把 `files/` overlay 目录下的内容原样复制进固�
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.32.0   # 固定版本：构建中不要使用 latest——固件必须可复现
+TAG=v1.32.1   # 固定版本：构建中不要使用 latest——固件必须可复现
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -75,14 +75,16 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 
 请单独保存来自可信来源的最新版 `install-update.sh`，先在其他设备上备份配置和历史记录，并准备好固件恢复方式。此功能不支持 opkg。两种模式都会验证 TAR 签名、版本、空间和卸载计划，并保存 Relay 配对快照。
 
-从 [1.32.0 发行版](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.0) 下载 `install-update.sh` 和 `install-update.sh.sig`，保存到路由器的单独目录。在该目录使用可信公钥验证签名。缺少公钥或验证失败时请停止。重启会清空 `/tmp`，必要时请在 `--resume` 前重新下载并验证同一版本的安装程序。
+从 [1.32.1 发行版](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.1) 下载 `install-update.sh` 和 `install-update.sh.sig`，保存到路由器的单独目录。在该目录使用可信公钥验证签名。缺少公钥或验证失败时请停止。重启会清空 `/tmp`，必要时请在 `--resume` 前重新下载并验证同一版本的安装程序。
 
 ```sh
 usign -V -p /etc/nightfall-release.pub -m install-update.sh -x install-update.sh.sig
 ```
 
+**安装与恢复语言。** 从 v1.32.1 起，可用 `--lang zh-cn`、`--lang en` 或 `--lang ru` 指定提示、错误和日志的语言。安装程序优先读取 `luci.main.lang`，其次读取 SSH 会话的语言设置，无法识别时默认使用俄语。恢复时可再次指定语言，例如 `sh install-update.sh --resume --lang zh-cn`。回滚脚本沿用迁移时的语言。确认词始终为 `MIGRATE`。
+
 - **可离线回滚**。运行 `sh install-update.sh --migrate --apk-dir /tmp/original-apks`。缺少的包将从已配置的软件源查找。原始 APK 的标识必须完全匹配，并具有可信的独立签名。仅有索引签名不足以回滚。
-- **无法回滚到 APK**。在交互终端运行 `sh install-update.sh --migrate --no-rollback --lang en`。核对软件包后输入 `MIGRATE`。不接受管道确认。失败时可能需要重新刷机。
+- **无法回滚到 APK**。在交互终端运行 `sh install-update.sh --migrate --no-rollback --lang zh-cn`。核对软件包后输入 `MIGRATE`。不接受管道确认。失败时可能需要重新刷机。
 
 连接中断后，先确认原进程已退出，再查看私有目录 `/etc/nightfall-migrate` 中的 `state`、`mode` 和 `journal.log`。`PREPARING` 或 `PREPARED` 阶段可在排除故障后重试。`MUTATING` 阶段，rollback 模式运行 `sh /etc/nightfall-migrate/rollback.sh`，forward 模式运行 `sh install-update.sh --resume` 并重新验证本地 TAR 签名。切勿手动解除锁定或在后续更新后使用旧的回滚脚本。看到 `DONE` 后请检查 Relay、配置和历史记录。今后可直接使用 LuCI、SSH 或 Telegram 更新。
 
