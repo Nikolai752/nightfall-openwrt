@@ -334,7 +334,7 @@ OLD=$(installed)
 # числе обычное обновление и повторную миграцию. Проверка безусловная: если все
 # пакеты уже удалены, packaged_list пуст и проверка внутри миграции не сработает.
 if [ "$(cat "$ROOT/etc/nightfall-migrate/state" 2>/dev/null)" = MUTATING ]; then
-	die "прежняя миграция была прервана после начала изменений. Любая установка заблокирована: смотрите журнал и recovery kit в /etc/nightfall-migrate и восстанавливайте вручную"
+	die "прежняя миграция была прервана после начала изменений. Любая установка заблокирована. Запустите /etc/nightfall-migrate/rollback.sh для возврата пакетного состояния или разберитесь вручную по журналу в /etc/nightfall-migrate"
 fi
 if [ -f "$VERF" ] && ! valid_version "$OLD"; then die "не удалось определить установленную версию"; fi
 say "Установленная версия: ${OLD:-не установлена}"
@@ -495,7 +495,7 @@ if [ -n "$packaged_list" ]; then
 	mg_state=$(cat "$MG_DIR/state" 2>/dev/null)
 	if [ "$mg_state" = MUTATING ]; then
 		mg_journal "ОТКАЗ: прежняя миграция прервана после начала изменений"
-		die "прежняя миграция была прервана после начала изменений. Автоматический перезапуск запрещён: смотрите журнал и recovery kit в $MG_DIR и восстанавливайте вручную"
+		die "прежняя миграция была прервана после начала изменений. Автоматический перезапуск запрещён: запустите $MG_DIR/rollback.sh для возврата пакетного состояния или разберитесь вручную по журналу в $MG_DIR"
 	fi
 	mg_journal "начало миграции: пакеты$packaged_list, версия $OLD -> $NEW"
 	echo PREPARING > "$MG_DIR/state" 2>/dev/null
@@ -704,21 +704,31 @@ if [ -n "$packaged_list" ]; then
 		echo '# Автоматически сгенерированный откат миграции Nightfall на пакетное владение.'
 		echo '# Запускать вручную по SSH при необходимости вернуть исходное состояние.'
 		echo 'set -e'
-		echo "cd /etc/nightfall-migrate/apks"
-		echo 'echo "1/4: проверка целостности оригиналов"'
+		echo "MG_DIR='$MG_DIR'"
+		echo "ROOTP='$ROOT'"
+		echo 'cd "$MG_DIR/apks"'
+		echo 'echo "1/5: проверка целостности оригиналов"'
 		echo 'sha256sum -c manifest'
-		echo 'echo "2/4: удаление файлов TAR-установки"'
-		echo 'if [ -f /etc/nightfall-migrate/tar-files.list ]; then'
-		echo '  while IFS= read -r f; do case "$f" in etc/config/*) ;; *) rm -f "/$f" ;; esac; done < /etc/nightfall-migrate/tar-files.list'
+		echo 'echo "2/5: удаление файлов TAR-установки"'
+		echo 'if [ -f "$MG_DIR/tar-files.list" ]; then'
+		echo '  while IFS= read -r f; do case "$f" in etc/config/*) ;; *) rm -f "$ROOTP/$f" ;; esac; done < "$MG_DIR/tar-files.list"'
 		echo 'fi'
-		echo 'echo "3/4: возврат пакетов через apk (офлайн, подписи проверяются)"'
+		echo 'echo "3/5: возврат пакетов через apk (офлайн, подписи проверяются)"'
 		echo 'apk --no-network add --force-overwrite ./*.apk'
-		echo 'echo "4/4: восстановление пары Relay и перезапуск служб"'
-		echo '[ ! -f /etc/nightfall-migrate/rpcd.pairing ] || cp /etc/nightfall-migrate/rpcd.pairing /etc/config/rpcd'
-		echo '[ ! -f /etc/nightfall-migrate/relay_names.pairing ] || cp /etc/nightfall-migrate/relay_names.pairing /etc/config/nightfall_relay_names'
-		echo '/etc/init.d/rpcd restart 2>/dev/null'
-		echo '/etc/init.d/nightfall-collector restart 2>/dev/null'
-		echo '/etc/init.d/nightfall-bot restart 2>/dev/null'
+		echo 'echo "4/5: восстановление ограничений world, пары Relay и служб"'
+		echo '# world: строки nightfall-пакетов возвращаются из снапшота, прочие записи не трогаем'
+		echo 'if [ -f "$MG_DIR/apk-world.snapshot" ] && [ -f "$ROOTP/etc/apk/world" ]; then'
+		echo '  grep -i nightfall "$MG_DIR/apk-world.snapshot" 2>/dev/null | while IFS= read -r w; do'
+		echo '    grep -Fxq "$w" "$ROOTP/etc/apk/world" 2>/dev/null || echo "$w" >> "$ROOTP/etc/apk/world"'
+		echo '  done'
+		echo 'fi'
+		echo '[ ! -f "$MG_DIR/rpcd.pairing" ] || cp "$MG_DIR/rpcd.pairing" "$ROOTP/etc/config/rpcd"'
+		echo '[ ! -f "$MG_DIR/relay_names.pairing" ] || cp "$MG_DIR/relay_names.pairing" "$ROOTP/etc/config/nightfall_relay_names"'
+		echo '[ -n "$ROOTP" ] || /etc/init.d/rpcd restart 2>/dev/null'
+		echo '[ -n "$ROOTP" ] || /etc/init.d/nightfall-collector restart 2>/dev/null'
+		echo '[ -n "$ROOTP" ] || /etc/init.d/nightfall-bot restart 2>/dev/null'
+		echo 'echo "5/5: снятие состояния MUTATING — повторная миграция разрешена"'
+		echo 'echo ROLLEDBACK > "$MG_DIR/state"'
 		echo 'echo "Откат завершён. Проверьте: apk info -e luci-theme-nightfall"'
 	} > "$MG_DIR/rollback.sh" && chmod +x "$MG_DIR/rollback.sh" || { mg_journal "ОШИБКА: не удалось создать исполнитель отката"; die "не удалось создать исполнитель отката: миграция отменена до изменений"; }
 	mg_journal "исполнитель отката создан: $MG_DIR/rollback.sh"
@@ -755,6 +765,9 @@ sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
 while IFS= read -r f; do
 	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
 done < "$WORK/files.list"
+# Список TAR-файлов — в recovery kit ДО удаления пакетов: прерывание в любой
+# точке оставляет откату полную информацию о том, что снимать.
+[ -z "$MG_DIR" ] || cp "$WORK/files.list" "$MG_DIR/tar-files.list" 2>/dev/null
 if [ -s "$WORK/exist.list" ]; then
 	if ! tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
 		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
@@ -883,9 +896,6 @@ NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
-# --- миграция: список установленных TAR-файлов — в recovery kit для отката ---
-[ -z "$MG_DIR" ] || cp "$WORK/files.list" "$MG_DIR/tar-files.list" 2>/dev/null
-
 # --- миграция: возврат сохранённого DNS Observer (не-AArch64) ---
 if [ -d "$WORK/observer-keep" ]; then
 	obs_restore_fail=

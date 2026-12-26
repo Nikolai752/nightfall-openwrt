@@ -65,6 +65,18 @@ del)
   exit 0 ;;
 adbdump)
   [ -f "$2.meta" ] && cat "$2.meta" || exit 1 ;;
+--no-network)
+  # откат: apk --no-network add --force-overwrite ./*.apk — регистрация из имён файлов
+  shift
+  [ "$1" = "add" ] || exit 1
+  for a in "$@"; do
+    case "$a" in -*) continue ;; esac
+    base=$(basename "$a" .apk)
+    nv=$(echo "$base" | sed 's/^\(.*\)-\([0-9][^-]*\)$/\1 \2/')
+    set -- $nv
+    [ -n "$2" ] && printf 'P:%s\nV:%s\nA:noarch\n\n' "$1" "$2" >> "$db"
+  done
+  exit 0 ;;
 *) exit 1 ;;
 esac
 EOF
@@ -328,6 +340,53 @@ if grep -q 'прервана после начала изменений' "$D/nig
 	ok "пустой packaged_list не обходит MUTATING-блокировку"
 else
 	bad "MUTATING-блок без пакетов: $(cat "$D/nightfall-update.status" 2>/dev/null) $(tail -1 "$D/out.log" 2>/dev/null)"
+fi
+
+echo "== 14. прерывание после удаления пакетов: rollback восстанавливает регистрацию =="
+R="$T/r14"; D="$T/d14"; make_root "$R" 1.0.0
+make_apkdir "$T/ad14" 1.0.0
+run_migrate "$R" "$D" 0 "$T/ad14"
+# перематываем в точку прерывания: MUTATING, пакетов в базе нет, TAR-файлы лежат
+echo MUTATING > "$R/etc/nightfall-migrate/state"
+mkdir -p "$D/rbout"
+set +e
+PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" \
+  sh "$R/etc/nightfall-migrate/rollback.sh" >"$D/rbout/log" 2>&1
+set -e
+if grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed" &&
+   grep -q 'P:luci-app-nightfall-monitor' "$R/usr/lib/apk/db/installed" &&
+   [ "$(cat "$R/etc/nightfall-migrate/state")" = ROLLEDBACK ] &&
+   [ ! -e "$R/www/luci-static/nightfall/cascade.css" ]; then
+	ok "rollback: регистрация пакетов восстановлена, TAR-файлы сняты, MUTATING снят"
+else
+	bad "rollback: db=$(grep -c '^P:' "$R/usr/lib/apk/db/installed" 2>/dev/null) state=$(cat "$R/etc/nightfall-migrate/state" 2>/dev/null) log=$(tail -2 "$D/rbout/log" 2>/dev/null)"
+fi
+
+echo "== 15. после rollback повторная миграция разрешена и проходит =="
+run_migrate "$R" "$T/d15" 0 "$T/ad14"
+if grep -q '"state":"done"' "$T/d15/nightfall-update.status" 2>/dev/null &&
+   ! grep -q 'P:luci-theme-nightfall' "$R/usr/lib/apk/db/installed"; then
+	ok "повторная миграция после rollback прошла"
+else
+	bad "повторная миграция: $(cat "$T/d15/nightfall-update.status" 2>/dev/null)"
+fi
+
+echo "== 16. world-ограничения восстанавливаются при rollback =="
+R="$T/r16"; D="$T/d16"; make_root "$R" 1.0.0
+mkdir -p "$R/etc/apk"
+printf 'luci-theme-nightfall\nluci-app-nightfall-monitor\nbase-files\n' > "$R/etc/apk/world"
+make_apkdir "$T/ad16" 1.0.0
+run_migrate "$R" "$D" 0 "$T/ad16"
+# apk del в песочнице world не чистит — эмулируем удаление строк при снятии пакетов
+sed -i '/nightfall/d' "$R/etc/apk/world"
+echo MUTATING > "$R/etc/nightfall-migrate/state"
+PATH="$T/bin:$PATH" NF_ROOT="$R" NF_TMP="$D" NF_TEST_TMP="$D" \
+  sh "$R/etc/nightfall-migrate/rollback.sh" >"$D/rb16.log" 2>&1 || :
+if grep -Fxq 'luci-theme-nightfall' "$R/etc/apk/world" &&
+   grep -Fxq 'base-files' "$R/etc/apk/world"; then
+	ok "world: nightfall-строки возвращены, чужие записи нетронуты"
+else
+	bad "world: $(cat "$R/etc/apk/world" 2>/dev/null | tr '\n' ' ')"
 fi
 
 echo "passed: $PASS, failed: $FAIL"
