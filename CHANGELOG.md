@@ -1,3 +1,25 @@
+## v1.32.2 · Исправления китайского интерфейса LuCI
+
+- **Обзор и монитор ресурсов.** Исправлены подписи, которые оставались на русском при выборе упрощённого китайского. Теперь переводятся «Активные компоненты», единицы измерения и сообщения диагностики. В обозначениях времени «мин» отображается как «分钟».
+- **Проверка переводов.** Убраны лишние пробелы и дубликаты ключей. Автоматический тест теперь проверяет и соседние записи без пустой строки между ними, и ключи из нескольких строк.
+- Спасибо [ntbowen](https://github.com/ntbowen) за [исправление переводов темы и монитора ресурсов](https://github.com/Nikolai752/nightfall-openwrt/pull/349), тест на повторное появление ошибки и проверку интерфейса на устройстве AArch64 с OpenWrt 25.12.
+
+### English
+
+## v1.32.2 · Simplified Chinese fixes in LuCI
+
+- **Overview and Resource Monitor.** Fixed labels that stayed in Russian when Simplified Chinese was selected. The active component count, measurement units and diagnostic messages now use their translations. Time intervals use “分钟” for minutes.
+- **Translation checks.** Removed extra whitespace and duplicate keys. The regression test now checks adjacent entries without blank lines and keys split across multiple lines.
+- Thanks to [ntbowen](https://github.com/ntbowen) for [fixing translations in the theme and Resource Monitor](https://github.com/Nikolai752/nightfall-openwrt/pull/349), adding a regression test and verifying the interface on an AArch64 device running OpenWrt 25.12.
+
+### 中文
+
+## v1.32.2 · 修复 LuCI 简体中文界面中的俄文残留
+
+- **概览与资源监控。** 修复了选择简体中文后部分标签仍显示俄文的问题。活动组件数量、计量单位和诊断消息现在能正确显示译文。时间单位“分钟”不再误显示为温度变化速率。
+- **翻译检查。** 清理了翻译键中的多余空白和重复条目。回归测试现在也会检查没有空行分隔的相邻条目以及分成多行的翻译键。
+- 感谢 [ntbowen](https://github.com/ntbowen) [修复主题和资源监控的翻译](https://github.com/Nikolai752/nightfall-openwrt/pull/349)、添加回归测试，并在运行 OpenWrt 25.12 的 AArch64 设备上验证界面显示。
+
 ## v1.32.1 · Установка и восстановление по SSH на трёх языках
 
 - **Выбор языка.** Установщик использует язык LuCI, затем настройки сеанса SSH. Если определить язык не удалось, используется русский. Для ручного выбора добавьте `--lang ru`, `--lang en` или `--lang zh-cn`. Настройки LuCI не меняются.

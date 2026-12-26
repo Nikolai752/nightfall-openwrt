@@ -37,13 +37,16 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 脚本会自动检测最新版本，结束时显示类似**“已安装版本 X（原版本 Y）”**的信息。只检查版本、不安装：**... | sh -s -- --check**。安装指定的已发布版本：**... | sh -s -- --version vX.Y.Z**（请替换为实际存在的发布标签）。安装后，在**系统 → 系统 → 语言和界面**中选择 Nightfall（也可以在命令后添加 **--activate**，让安装程序自动启用主题）。
 
 ### 如何预览中文提示而不执行安装或更改 LuCI 设置？
-下载并验证 [v1.32.1 安装程序](docs/PACKAGED-INSTALLS.zh-CN.md)，运行 `sh install-update.sh --help --lang zh-cn` 即可查看简体中文帮助。此选项仅对本次运行生效。若 LuCI 和 SSH 环境均未指定支持的语言，安装程序默认使用俄语。
+下载并验证 [v1.32.2 安装程序](docs/PACKAGED-INSTALLS.zh-CN.md)，运行 `sh install-update.sh --help --lang zh-cn` 即可查看简体中文帮助。此选项仅对本次运行生效。若 LuCI 和 SSH 环境均未指定支持的语言，安装程序默认使用俄语。
 
 ### 为什么软件包安装拒绝 TAR 更新？
 常规更新器会检查已安装的软件包名称，遇到冲突时停止，避免覆盖软件包文件。请勿手动卸载。从 1.32.0 起，APK 用户可[通过 SSH 迁移到 TAR](docs/PACKAGED-INSTALLS.zh-CN.md)。opkg 用户请使用固件作者提供的软件源或新版固件。
 
 ### 迁移时 SSH 断开，如何恢复？
 检查 `/etc/nightfall-migrate/state` 和 `/etc/nightfall-migrate/mode`。如果安装进程已退出且状态为 `MUTATING`，`forward` 模式运行 `sh install-update.sh --resume`，`rollback` 模式运行 `sh /etc/nightfall-migrate/rollback.sh`。`DONE` 表示迁移已完成。请勿手动删除锁。
+
+### 为什么选择简体中文后仍有部分标签显示俄文？
+在 v1.32.2 之前，翻译键中的多余空格导致 LuCI 找不到部分译文。例如，“活动组件”会显示为“Активные компоненты”。请将 Nightfall 更新到 v1.32.2 或更高版本，重新登录 LuCI 并按 `Ctrl+F5` 强制刷新。手机用户请关闭页面后重新打开。`--lang zh-cn` 仅设置 SSH 安装程序的语言。
 
 ### 如何启用简体中文界面？
 Nightfall v1.30.1 将主题和资源监控的 **zh_Hans** 简体中文翻译扩展到界面中显示的后端消息，包括更新进度、备份与恢复输出、网络诊断、配置错误、Telegram 消息、访问屏蔽原因和 Wake-on-LAN 错误。安装或更新后，打开**系统 → 系统 → 语言和界面**，选择**简体中文（Simplified Chinese）**。安装程序会将 **zh_cn** 注册为可用语言，但不会自动切换界面语言。LuCI 标准页面的翻译取决于路由器上安装的 LuCI 语言包。

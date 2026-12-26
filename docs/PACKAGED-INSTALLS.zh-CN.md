@@ -32,7 +32,7 @@ OpenWrt buildroot 会把 `files/` overlay 目录下的内容原样复制进固�
 
 ```sh
 cd /path/to/buildroot || exit 1
-TAG=v1.32.1   # 固定版本：构建中不要使用 latest——固件必须可复现
+TAG=v1.32.2   # 固定版本：构建中不要使用 latest——固件必须可复现
 WORKDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$WORKDIR"' EXIT
 curl -fsSL -o "$WORKDIR/nightfall-root.tar.gz" \
@@ -75,7 +75,7 @@ tar -xzf "$WORKDIR/nightfall-root.tar.gz" -C files
 
 请单独保存来自可信来源的最新版 `install-update.sh`，先在其他设备上备份配置和历史记录，并准备好固件恢复方式。此功能不支持 opkg。两种模式都会验证 TAR 签名、版本、空间和卸载计划，并保存 Relay 配对快照。
 
-从 [1.32.1 发行版](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.1) 下载 `install-update.sh` 和 `install-update.sh.sig`，保存到路由器的单独目录。在该目录使用可信公钥验证签名。缺少公钥或验证失败时请停止。重启会清空 `/tmp`，必要时请在 `--resume` 前重新下载并验证同一版本的安装程序。
+从 [1.32.2 发行版](https://github.com/Nikolai752/nightfall-openwrt/releases/tag/v1.32.2) 下载 `install-update.sh` 和 `install-update.sh.sig`，保存到路由器的单独目录。在该目录使用可信公钥验证签名。缺少公钥或验证失败时请停止。重启会清空 `/tmp`，必要时请在 `--resume` 前重新下载并验证同一版本的安装程序。
 
 ```sh
 usign -V -p /etc/nightfall-release.pub -m install-update.sh -x install-update.sh.sig

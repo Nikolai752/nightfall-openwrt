@@ -6,35 +6,80 @@
 # нормализации также запрещены: в .lmo попадает только один из них.
 import re
 import sys
+from pathlib import Path
+
+
+def po_string(token):
+    # Match po2lmo's extract_string(): only escaped quotes and backslashes
+    # lose their escape character. In particular, \n remains literal.
+    match = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', token.strip())
+    if not match:
+        raise ValueError(f'Некорректная строка PO: {token!r}')
+    return re.sub(r'\\(["\\])', r'\1', match.group(1))
+
+
+def msgids(src):
+    """Read each active key, including continuations, without relying on blank lines."""
+    parts = []
+    for line in src.split('\n'):
+        line = line.lstrip()
+        if parts and line.startswith('"'):
+            parts.append(po_string(line))
+            continue
+        if parts:
+            yield ''.join(parts)
+            parts = []
+        if re.match(r'^msgid\s', line):
+            parts = [po_string(line[5:])]
+    if parts:
+        yield ''.join(parts)
+
 
 def canon(s):
-    return re.sub(r'\s+', ' ', s).strip()
+    # LuCI checks individual bytes of UTF-8, leaving non-ASCII spaces intact.
+    return re.sub(r'\s+', ' ', s, flags=re.ASCII).strip(' ')
 
-fail = 0
-for pof in ['luci-app-nightfall-monitor/po/zh_Hans/nightfall-monitor.po',
-            'luci-theme-nightfall/po/zh_Hans/nightfall.po']:
-    try:
-        src = open(pof, encoding='utf-8').read()
-    except FileNotFoundError:
-        print(f'ОШИБКА: нет файла {pof}')
-        fail = 1
-        continue
-    seen = {}
+
+def inspect_catalog(src):
+    seen = set()
     bad_ws = []
     bad_dup = []
-    for ent in src.split('\n\n'):
-        m = re.search(r'msgid "((?:[^"\\]|\\.)*)"\nmsgstr', ent)
-        if not m:
-            continue
-        mid = m.group(1).replace('\\"', '"').replace('\\\\', '\\')
+    for mid in msgids(src):
         if not mid:
             continue
         c = canon(mid)
         if c != mid:
             bad_ws.append(mid[:50])
-        elif c in seen:
+        if c in seen:
             bad_dup.append(c[:50])
-        seen.setdefault(c, ent[:0] or True)
+        seen.add(c)
+    return seen, bad_ws, bad_dup
+
+
+# Adjacent entries are valid PO. The second and third keys must both be checked.
+fixture = ('msgid ""\nmsgstr ""\n"Language: zh_Hans\\n"\n'
+           'msgid "Кулер"\nmsgstr "风扇"\n'
+           'msgid "IPv6-адрес: "\nmsgstr "IPv6 地址："\n'
+           'msgid ""\n"Ку"\n"лер"\nmsgstr "风扇"\n'
+           '#~ msgid " Устаревший "\n')
+if inspect_catalog(fixture) != ({'Кулер', 'IPv6-адрес:'}, ['IPv6-адрес: '], ['Кулер']):
+    sys.exit('ОШИБКА: проверка соседних и многострочных msgid не работает')
+if po_string(r'"A\n\"B\"\\C"') != r'A\n"B"\C':
+    sys.exit('ОШИБКА: экранирование msgid отличается от po2lmo')
+
+fail = 0
+for pof in ['luci-app-nightfall-monitor/po/zh_Hans/nightfall-monitor.po',
+            'luci-theme-nightfall/po/zh_Hans/nightfall.po']:
+    try:
+        seen, bad_ws, bad_dup = inspect_catalog(Path(pof).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        print(f'ОШИБКА: {pof}: {error}')
+        fail = 1
+        continue
+    if not seen:
+        print(f'ОШИБКА: {pof}: отсутствуют ключи перевода')
+        fail = 1
+        continue
     for b in bad_ws[:5]:
         print(f'ОШИБКА: {pof}: пробелы в msgid: {b!r}')
     for d in bad_dup[:5]:
