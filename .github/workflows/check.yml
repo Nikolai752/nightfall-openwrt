@@ -25,6 +25,15 @@ jobs:
             sudo python3 tools/test-relay-name-lookup.py --rootfs "$fixture/rootfs" --native-wrapper --native-auth
           done
 
+  migration-arm64:
+    name: OpenWrt AArch64 · offline APK migration preflight
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: sh tools/test-migrate-native.sh --aarch64
+
   check:
     runs-on: ubuntu-latest
     steps:

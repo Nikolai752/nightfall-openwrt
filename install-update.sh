@@ -557,6 +557,14 @@ mg_iso_init() {
 		cp /etc/apk/world "$mg_iso/etc/apk/world" &&
 		cp -r /etc/apk/keys "$mg_iso/etc/apk/keys" &&
 		: > "$mg_iso/etc/apk/repositories" || die "не удалось подготовить копию базы APK"
+	# apk --root reads its architecture list inside that root. OpenWrt's
+	# package ABI (e.g. aarch64_cortex-a53) can differ from apk's default
+	# (aarch64). Preserve the whole list for both del and offline add.
+	if [ -e /etc/apk/arch ] || [ -L /etc/apk/arch ]; then
+		cp /etc/apk/arch "$mg_iso/etc/apk/arch" &&
+			cmp -s /etc/apk/arch "$mg_iso/etc/apk/arch" ||
+			die "не удалось скопировать список архитектур /etc/apk/arch"
+	fi
 }
 # Rehearse deletion without running scripts. Dependencies required by TAR
 # must remain installed even when there will be no APK rollback.
@@ -564,8 +572,10 @@ mg_rehearse() {
 	mg_iso_init
 	iso_db="$mg_iso/lib/apk/db/installed"
 	[ -s "$iso_db" ] || die "неподдерживаемая база APK"
-	apk --root "$mg_iso" --no-network --no-scripts del $packaged_list > "$WORK/plan" 2>&1 ||
+	if ! apk --root "$mg_iso" --no-network --no-scripts del $packaged_list > "$WORK/plan" 2>&1; then
+		sed -n '1,16p' "$WORK/plan" >&2
 		die "не удалось проверить удаление APK без сети"
+	fi
 	awk '/^P:/{print substr($0,3)}' "$iso_db" > "$WORK/remaining" || die "ошибка чтения базы APK"
 	awk '/^P:/{print substr($0,3)}' /lib/apk/db/installed > "$WORK/before" || die "ошибка чтения базы APK"
 	while read -r name; do
