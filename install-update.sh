@@ -6,6 +6,7 @@
 #   (или curl -fsSL ... | sh)
 #
 # Параметры (после «| sh -s --»):
+#   --migrate          перейти с APK на TAR (подробности в docs/PACKAGED-INSTALLS.md)
 #   --check            только показать установленную и последнюю версию
 #   --force            переустановить, даже если версия уже последняя
 #   --list             показать последние версии (потом: --version vX.Y.Z)
@@ -49,13 +50,46 @@ state() {
 say() { [ "$UI" = 1 ] || echo "$*"; }
 die() { state "${2:-error}" 100 "$1"; echo "ОШИБКА: $1" >&2; exit 1; }
 
+# Use the same lock in this standalone installer and in generated rollback.sh.
+# Never unlink the inode used by flock. The symlink keeps older mkdir-based
+# updaters out, but is not evidence that a writer is still running.
+write_lock_helper() {
+	cat <<'LOCK_HELPER'
+update_lock() {
+	if ! command -v flock >/dev/null 2>&1; then
+		# Minimal images retain the old protocol for ordinary TAR updates.
+		[ "$MIGRATE" = 0 ] || { echo "Для миграции требуется flock" >&2; return 1; }
+		mkdir "$LOCK" 2>/dev/null || return 1
+		LOCKED=mkdir
+		return 0
+	fi
+	mkdir -p "$LOCK.guard" || return 1
+	exec 9<"$LOCK.guard"
+	flock -n 9 || return 1
+	if [ -L "$LOCK" ]; then
+		[ "$(readlink "$LOCK")" = "$LOCK.guard" ] || return 1
+	else
+		# An old installer may still own a real directory. Never steal it.
+		[ ! -e "$LOCK" ] && ln -s "$LOCK.guard" "$LOCK" && [ -L "$LOCK" ] || return 1
+	fi
+	LOCKED=flock
+}
+update_unlock() {
+	case "$LOCKED" in
+		flock) rm -f "$LOCK" ;;
+		mkdir) rmdir "$LOCK" ;;
+	esac
+}
+LOCK_HELPER
+}
+
 case "${0##*/}" in
 nightfall-update)
 	case "$1" in
 	status) if [ -f "$ST" ]; then cat "$ST"; else echo '{"state":"idle","pct":0,"msg":""}'; fi; exit 0 ;;
 	start)
 		UI=1
-		if [ ! -d "$LOCK" ]; then
+		if [ ! -e "$LOCK" ] || { [ -L "$LOCK" ] && (flock -n 9) 9<"$LOCK.guard"; }; then
 			state starting 1 "Запуск"
 			if command -v setsid >/dev/null 2>&1; then
 				setsid sh "$0" run </dev/null >/dev/null 2>&1 &
@@ -80,11 +114,18 @@ usage() {
   --activate         сразу выбрать Nightfall темой по умолчанию
   --allow-downgrade разрешить понижение с --version или --file
   --file ПУТЬ        установить локальный архив с соседней подписью .sig
+  --migrate          односторонний переход с пакетной установки на подписанный TAR
+  --apk-dir ПУТЬ     каталог с исходными .apk для отката (с --migrate)
+  --no-rollback      с --migrate, без исходных APK, подтверждение в терминале
+  --resume           продолжить прерванный переход без отката из локальной копии
+  --lang ru|en       язык этапов установки и предупреждения
   -h, --help         эта справка
 EOT
 }
 
-DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; WANT=; FILE=
+DOWNGRADE=0; FORCE=0; ACTIVATE=0; CHECK=0; LIST=0; MIGRATE=0; WANT=; FILE=; APKDIR=
+ONEWAY=0; RESUME=0; LANGUAGE_UI=ru; STAGE=0; STOPPED=0; MUTATING=0
+KIT="$ROOT/etc/nightfall-migrate"
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--allow-downgrade) DOWNGRADE=1 ;;
@@ -94,12 +135,56 @@ while [ $# -gt 0 ]; do
 	--list) LIST=1 ;;
 	--version) shift; WANT=$1; [ -n "$WANT" ] || die "после --version нужен номер, например v1.16.2" ;;
 	--file) shift; FILE=$1; [ -f "$FILE" ] || die "файл не найден: $FILE" ;;
+	--migrate) MIGRATE=1 ;;
+	--no-rollback) ONEWAY=1 ;;
+	--resume) RESUME=1 ;;
+	--lang) shift; case "$1" in ru|en) LANGUAGE_UI=$1 ;; *) die "--lang ru|en" ;; esac ;;
+	--apk-dir) shift; APKDIR=$1; [ -d "$APKDIR" ] || die "каталог не найден: $APKDIR" ;;
 	-h|--help) usage; exit 0 ;;
 	*) die "неизвестный параметр: $1 (справка: --help)" ;;
 	esac
 	shift
 done
 
+if [ "$RESUME" = 1 ]; then
+	[ "$MIGRATE$ONEWAY$CHECK$LIST$DOWNGRADE$ACTIVATE$FORCE$FILE$WANT$APKDIR" = 0000000 ] || die "--resume используется отдельно"
+	MIGRATE=1; ONEWAY=1
+fi
+[ "$MIGRATE" = 1 ] || [ "$ONEWAY$APKDIR" = 0 ] || die "нужен --migrate"
+if [ "$MIGRATE" = 1 ]; then
+	[ -z "$ROOT" ] || die "миграция недоступна с NF_ROOT"
+	[ "$CHECK$LIST$DOWNGRADE" = 000 ] || die "несовместимые параметры миграции"
+	[ "$ONEWAY" = 0 ] || [ -z "$APKDIR" ] || die "--no-rollback несовместим с --apk-dir"
+	FORCE=1
+fi
+
+# SSH progress only. Keep rpcd JSON and redirected logs free of terminal escapes.
+label() { if [ "$LANGUAGE_UI" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+progress() {
+	[ "$UI" = 0 ] || return 0
+	STAGE=$((STAGE + 1))
+	pct=$((100 * STAGE / TOTAL))
+	if [ -t 1 ] && [ "${TERM:-}" != dumb ] && [ -z "${NO_COLOR:-}" ]; then
+		bar=; n=0
+		while [ "$n" -lt 16 ]; do
+			if [ "$n" -lt $((16 * STAGE / TOTAL)) ]; then bar="${bar}█"; else bar="${bar}░"; fi
+			n=$((n + 1))
+		done
+		printf '\033[36m%s\033[0m %3d%%  %s/%s  \033[32m✓\033[0m %s\n' "$bar" "$pct" "$STAGE" "$TOTAL" "$(label "$1" "$2")"
+	else
+		printf '[%d/%d] %s  %d%%\n' "$STAGE" "$TOTAL" "$(label "$1" "$2")" "$pct"
+	fi
+}
+confirm_migration() {
+	[ -t 0 ] && [ -t 1 ] || die "Для --no-rollback нужен терминал SSH / Interactive terminal required"
+	label 'ВНИМАНИЕ • Переход на TAR без отката к APK' 'WARNING • TAR migration without APK rollback'
+	printf '\n%s\n' "$packaged_list"
+	label 'Эти пакеты будут удалены. При сбое может потребоваться ручное восстановление или перепрошивка.' \
+	      'These packages will be removed. Recovery may require manual repair or reflashing.'
+	printf '\n'
+	label 'Введите MIGRATE для продолжения: ' 'Type MIGRATE to continue: '
+	IFS= read -r answer && [ "$answer" = MIGRATE ] || die "Отменено / Cancelled"
+}
 mkdir -p "$TMP" || die "недоступна временная папка"
 WORK=$(mktemp -d "$TMP/nightfall-install.XXXXXX") || die "не удалось создать рабочую папку"
 direct_pid= mirror_pid=
@@ -116,17 +201,31 @@ finish_attempts() {
 }
 cleanup() {
 	trap '' HUP INT TERM
+	if [ "$STOPPED" = 1 ] && [ "$MUTATING" = 0 ]; then
+		/etc/init.d/nightfall-collector restart || echo "Проверьте nightfall-collector" >&2
+	fi
+	if [ "$MUTATING" = 1 ]; then
+		if [ "$ONEWAY" = 1 ]; then
+			echo "MUTATING • Продолжить / Resume: sh install-update.sh --resume" >&2
+		else
+			echo "MUTATING • Откат / Rollback: sh $KIT/rollback.sh" >&2
+		fi
+	fi
 	finish_attempts
 	rm -rf "$WORK"
-	if [ "$LOCKED" = 1 ]; then rmdir "$LOCK"; fi
+	if [ "$LOCKED" != 0 ]; then update_unlock; fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 if [ "$LIST" = 0 ] && [ "$CHECK" = 0 ]; then
-	mkdir "$LOCK" 2>/dev/null || { echo "Установка уже выполняется" >&2; exit 1; }
-	LOCKED=1
+	write_lock_helper > "$WORK/lock.sh" || die "не удалось подготовить блокировку"
+	. "$WORK/lock.sh"
+	update_lock || { echo "Установка уже выполняется или блокировка недоступна" >&2; exit 1; }
 fi
 
+# The shell saves fd 9 while the block runs. Do not pass the lock to
+# subprocesses (a surviving sleep or daemon must not block recovery).
+{
 PUB="$WORK/release.pub"
 cat > "$PUB" <<'KEY' || die "не удалось подготовить ключ"
 untrusted comment: Nightfall release key
@@ -312,8 +411,29 @@ if [ "$LIST" = 1 ]; then
 	exit 0
 fi
 OLD=$(installed)
-if [ -f "$VERF" ] && ! valid_version "$OLD"; then die "не удалось определить установленную версию"; fi
-say "Установленная версия: ${OLD:-не установлена}"
+# Прерванная после начала изменений миграция блокирует любую установку — в том
+# числе обычное обновление и повторную миграцию. Проверка безусловная: если все
+# пакеты уже удалены, packaged_list пуст и проверка внутри миграции не сработает.
+mg_state=
+if [ -e "$KIT/state" ]; then
+	mg_state=$(cat "$KIT/state") || die "не удалось прочитать состояние миграции"
+	case "$mg_state" in PREPARING|PREPARED|MUTATING|DONE|ROLLEDBACK) ;; *) die "неизвестное состояние миграции" ;; esac
+fi
+if [ "$RESUME" = 1 ]; then
+	[ "$mg_state" = MUTATING ] && [ "$(cat "$KIT/mode")" = forward ] || die "нет прерванной миграции без отката"
+	(cd "$KIT" && sha256sum -c forward.sha256 >/dev/null) || die "повреждён комплект продолжения миграции"
+	FILE="$KIT/release.tar.gz"
+	OLD=$(cat "$KIT/old-version") || die "неизвестна исходная версия"
+	MUTATING=1
+elif [ "$mg_state" = MUTATING ]; then
+	if [ "$(cat "$KIT/mode" 2>/dev/null)" = forward ]; then
+		die "прежняя миграция была прервана после начала изменений. Продолжите: sh install-update.sh --resume"
+	fi
+	die "прежняя миграция была прервана после начала изменений. Запустите sh /etc/nightfall-migrate/rollback.sh"
+elif [ -f "$VERF" ] && ! valid_version "$OLD"; then
+	die "не удалось определить установленную версию"
+fi
+say "$(label 'Установленная версия' 'Installed version')  ${OLD:-—}"
 MIN_VERSION=1.30.34
 TAG=
 if [ "$DOWNGRADE" = 1 ] && [ -z "$WANT$FILE" ]; then
@@ -359,13 +479,12 @@ else
 	if [ -n "$TAG" ]; then BASE="$DL/download/$TAG"; else BASE="$DL/latest/download"; fi
 	BASE=${NF_BASE:-$BASE}
 	state downloading 10 "Скачиваю и проверяю подписанный архив"
-	say "Скачиваю ${TAG:-последний релиз}…"
+	say "$(label 'Загрузка' 'Downloading') ${TAG:-latest}…"
 	if ! fetch archive "$BASE"; then
 		reason=$(cat "$WORK/archive"/*/error 2>/dev/null | head -n1)
 		die "не удалось скачать и проверить релиз ${TAG:-latest}. $reason"
 	fi
 	ARCH="$selected/nightfall-root.tar.gz"
-	say "Контрольная сумма и подпись проверены."
 fi
 state verifying 55 "Проверяю содержимое архива"
 
@@ -420,7 +539,6 @@ validate_archive_types() {
 validate_archive_types "$WORK/verbose.list" || die "в архиве обнаружены недопустимые ссылки или специальные файлы"
 NEW=$(archive_ver "$ARCH")
 issue=$(version_policy "$NEW") || die "$issue"
-say "Версия в архиве: $NEW"
 if [ -z "$FILE" ]; then
 	printf '%s\n' "$source_url" > "$WORK/mirror" && mv -f "$WORK/mirror" "$MIRCACHE"
 fi
@@ -441,12 +559,296 @@ nf_packaged() {
 	if command -v apk >/dev/null 2>&1 && apk info -e "$1" >/dev/null 2>&1; then return 0; fi
 	command -v opkg >/dev/null 2>&1 && opkg status "$1" 2>/dev/null | grep -q '^Status: .* installed$'
 }
-for pkg in luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer; do
-	if [ "$pkg" = nightfall-dns-observer ]; then
+packaged_list=
+known_packages='luci-theme-nightfall luci-app-nightfall-monitor nightfall-dns-observer luci-i18n-nightfall-zh-cn luci-i18n-nightfall-monitor-zh-cn'
+for pkg in $known_packages; do
+	if [ "$pkg" = nightfall-dns-observer ] && [ "$MIGRATE" = 0 ]; then
 		grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || continue
 	fi
-	if nf_packaged "$pkg"; then die "Пакет $pkg установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"; fi
+	if nf_packaged "$pkg"; then
+		[ "$MIGRATE" = 1 ] || die "Пакет $pkg установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"
+		packaged_list="$packaged_list $pkg"
+	fi
 done
+
+# Record transitions atomically. Never truncate the previous recovery marker.
+mg_set() {
+	printf '%s\n' "$1" > "$KIT/state.new" && mv -f "$KIT/state.new" "$KIT/state" &&
+		[ "$(cat "$KIT/state")" = "$1" ] || die "не удалось записать состояние $1"
+}
+mg_save() {
+	cp "$1" "$KIT/$2" && cmp -s "$1" "$KIT/$2" || die "не удалось сохранить $2"
+}
+# Read one field within the package record, independent of APK field order.
+mg_field() {
+	awk -v p="P:$2" -v key="$3:" '
+		$0 == p {hit=1}
+		index($0,key)==1 {v=substr($0,3)}
+		!NF {if(hit) exit; v=""}
+		END {if(hit && v!="") print v; else exit 1}' "$1"
+}
+mg_iso_init() {
+	mg_iso=$(mktemp -d "$WORK/apk.XXXXXX") && [ -n "$mg_iso" ] &&
+		mkdir -p "$mg_iso/lib" "$mg_iso/etc/apk" &&
+		cp -r /lib/apk "$mg_iso/lib/apk" &&
+		cp /etc/apk/world "$mg_iso/etc/apk/world" &&
+		cp -r /etc/apk/keys "$mg_iso/etc/apk/keys" &&
+		: > "$mg_iso/etc/apk/repositories" || die "не удалось подготовить копию базы APK"
+	# apk --root reads its architecture list inside that root. OpenWrt's
+	# package ABI (e.g. aarch64_cortex-a53) can differ from apk's default
+	# (aarch64). Preserve the whole list for both del and offline add.
+	if [ -e /etc/apk/arch ] || [ -L /etc/apk/arch ]; then
+		cp /etc/apk/arch "$mg_iso/etc/apk/arch" &&
+			cmp -s /etc/apk/arch "$mg_iso/etc/apk/arch" ||
+			die "не удалось скопировать список архитектур /etc/apk/arch"
+	fi
+}
+# Rehearse deletion without running scripts. Dependencies required by TAR
+# must remain installed even when there will be no APK rollback.
+mg_rehearse() {
+	mg_iso_init
+	iso_db="$mg_iso/lib/apk/db/installed"
+	[ -s "$iso_db" ] || die "неподдерживаемая база APK"
+	if ! apk --root "$mg_iso" --no-network --no-scripts del $packaged_list > "$WORK/plan" 2>&1; then
+		sed -n '1,16p' "$WORK/plan" >&2
+		die "не удалось проверить удаление APK без сети"
+	fi
+	awk '/^P:/{print substr($0,3)}' "$iso_db" > "$WORK/remaining" || die "ошибка чтения базы APK"
+	awk '/^P:/{print substr($0,3)}' /lib/apk/db/installed > "$WORK/before" || die "ошибка чтения базы APK"
+	while read -r name; do
+		case " $packaged_list " in
+			*" $name "*) ! grep -Fxq "$name" "$WORK/remaining" || die "APK останется установленным: $name" ;;
+			*) grep -Fxq "$name" "$WORK/remaining" || die "миграция удалила бы зависимость $name. Закрепите её в apk world" ;;
+		esac
+	done < "$WORK/before"
+}
+pairing_snap=0
+MG_DIR=
+mg_journal() { [ -z "$MG_DIR" ] || printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$MG_DIR/journal.log" 2>/dev/null; }
+if [ "$MIGRATE" = 1 ]; then
+	[ -n "$packaged_list" ] || [ "$RESUME" = 1 ] || die "не найдены установленные APK Nightfall"
+	for pkg in $packaged_list; do
+		apk_db="$ROOT/lib/apk/db/installed"
+		[ -f "$apk_db" ] || apk_db="$ROOT/usr/lib/apk/db/installed"
+		grep -Fxq "P:$pkg" "$apk_db" || die "миграция поддерживает только APK: $pkg"
+	done
+	MG_DIR=$KIT
+	TOTAL=7
+	say "NIGHTFALL / MIGRATION     APK → TAR   •   ${OLD:-—} → $NEW"
+	os=$(sed -n "s/^DISTRIB_RELEASE='\([^']*\)'/\1/p" "$ROOT/etc/openwrt_release" 2>/dev/null)
+	say "OpenWrt ${os:-—}  •  $(uname -m)  •  $KIT"
+	[ -z "$APKDIR" ] || say "APK  $APKDIR"
+else
+	TOTAL=6
+	say "NIGHTFALL / INSTALLER     ${OLD:-—} → $NEW"
+fi
+say "────────────────────────────────────────────────────────"
+progress "Архив и цифровая подпись" "Archive and signature"
+progress "Версия и совместимость" "Version and compatibility"
+
+# Keep a native Observer across the migration and subsequent TAR updates.
+observer=usr/sbin/nightfall-dns-observer
+keep_observer=0
+case "$(uname -m)" in
+	aarch64|arm64) ;;
+	*) [ ! -f "$KIT/native-observer" ] || keep_observer=1 ;;
+esac
+if [ "$RESUME" = 1 ]; then
+	for pkg in $packaged_list; do
+		grep -Fxq "$pkg" "$KIT/packages" || die "состав APK изменился: $pkg"
+	done
+	[ ! -f "$KIT/rpcd.pairing" ] || pairing_snap=1
+	[ ! -f "$KIT/native-observer" ] || keep_observer=1
+	progress "Проверка комплекта продолжения" "Resume files verified"
+elif [ -n "$MG_DIR" ]; then
+	[ "$ONEWAY" = 0 ] || confirm_migration
+	mkdir -p "$KIT" && chmod 700 "$KIT" || die "не удалось защитить $KIT"
+	mg_journal "начало миграции: пакеты$packaged_list, версия $OLD -> $NEW"
+	mg_set PREPARING
+	free_kb=$(df -k "$KIT" | awk 'END{print $4}')
+	arch_kb=$(du -k "$ARCH" | awk '{print $1}')
+	need_kb=$((arch_kb * 2 + 512))
+	[ -n "$arch_kb" ] && [ "$free_kb" -ge "$need_kb" ] || die "недостаточно места в $KIT"
+	say "$(label 'Свободно' 'Free') ${free_kb} KiB  |  $(label 'Минимум' 'Minimum') ${need_kb} KiB"
+	rm -f "$KIT"/*.pairing "$KIT/native-observer" "$KIT/rollback.sh" "$KIT/apk-world.snapshot" \
+		"$KIT/forward.sha256" "$KIT/release.tar.gz" "$KIT/release.tar.gz.sig" "$KIT/extracting" || die "не удалось обновить снимки"
+	keep_observer=0
+	mg_save "$apk_db" apk-installed.snapshot
+	if [ -f "$ROOT/etc/apk/world" ]; then mg_save "$ROOT/etc/apk/world" apk-world.snapshot; fi
+	printf '%s\n' $packaged_list > "$KIT/packages" || die "не удалось сохранить список APK"
+	printf '%s\n' "$NEW" > "$KIT/target-version" || die "не удалось сохранить версию TAR"
+	if uci -q get rpcd.nightfall_relay_names >/dev/null 2>&1 || [ -e "$ROOT/etc/config/nightfall_relay_names" ]; then
+		[ -f "$ROOT/etc/config/rpcd" ] || die "не удалось сохранить пару Relay (rpcd)"
+		mg_save "$ROOT/etc/config/rpcd" rpcd.pairing
+		pairing_snap=1
+		if [ -f "$ROOT/etc/config/nightfall_relay_names" ]; then
+			mg_save "$ROOT/etc/config/nightfall_relay_names" relay_names.pairing
+		fi
+	fi
+	case " $packaged_list " in
+		*" nightfall-dns-observer "*)
+			case "$(uname -m)" in
+				aarch64|arm64) grep -Eq '^(\./)?usr/sbin/nightfall-dns-observer$' "$WORK/all.list" || keep_observer=1 ;;
+				*) keep_observer=1 ;;
+			esac
+			[ "$keep_observer" = 0 ] || mg_save "$ROOT/$observer" native-observer ;;
+	esac
+	if [ "$ONEWAY" = 1 ]; then
+		echo forward > "$KIT/mode" && echo "$OLD" > "$KIT/old-version" || die "ошибка записи режима"
+		mg_save "$ARCH" release.tar.gz
+		mg_save "$ARCH.sig" release.tar.gz.sig
+		(cd "$KIT" && sha256sum mode old-version packages release.tar.gz release.tar.gz.sig > forward.sha256 &&
+			for f in rpcd.pairing relay_names.pairing native-observer; do
+				[ ! -f "$f" ] || sha256sum "$f" >> forward.sha256 || exit 1
+			done) || die "не удалось сохранить контрольные суммы"
+		progress "Подписанный TAR сохранён • без отката" "Signed TAR saved • no APK rollback"
+	else
+		echo rollback > "$KIT/mode" || die "ошибка записи режима"
+	fi
+fi
+if [ -n "$packaged_list" ] && [ -z "$ROOT" ]; then mg_rehearse; fi
+
+if [ -n "$MG_DIR" ] && [ "$ONEWAY" = 0 ]; then
+	# Revalidate cached packages against today's installed database.
+	mkdir -p "$KIT/apks" || die "не удалось подготовить каталог APK"
+	cache=
+	if [ "$mg_state" = PREPARED ] && [ -s "$KIT/apks/manifest" ]; then
+		sha256sum -c "$KIT/apks/manifest" >/dev/null || die "повреждён комплект APK"
+		cache="$WORK/cache"
+		mkdir "$cache" && cp "$KIT/apks/"*.apk "$cache/" || die "не удалось прочитать комплект APK"
+		mg_journal "оригиналы используются повторно после сверки"
+	fi
+	rm -f "$KIT/apks/"*.apk || die "не удалось обновить комплект APK"
+	: > "$KIT/apks/manifest" || die "не удалось подготовить манифест"
+	mg_missing=
+	for pkg in $packaged_list; do
+		inst_ver=$(mg_field "$apk_db" "$pkg" V) || die "неизвестная версия $pkg"
+		inst_arch=$(mg_field "$apk_db" "$pkg" A) || die "неизвестная архитектура $pkg"
+		inst_c=$(mg_field "$apk_db" "$pkg" C)
+		[ -n "$ROOT$inst_c" ] || die "неизвестный идентификатор $pkg"
+		cand=
+		if [ -n "$cache" ] && [ -s "$cache/$pkg-$inst_ver.apk" ]; then
+			cand="$cache/$pkg-$inst_ver.apk"
+			mg_journal "$pkg: оригинал уже в проверенном recovery kit"
+		fi
+		if [ -z "$cand" ] && [ -n "$APKDIR" ]; then
+			for a in "$APKDIR"/*.apk; do
+				[ -f "$a" ] || continue
+				av=$(apk adbdump "$a" 2>/dev/null | sed -n 's/^  version: //p' | head -1)
+				an=$(apk adbdump "$a" 2>/dev/null | sed -n 's/^  name: //p' | head -1)
+				[ "$an" = "$pkg" ] && [ "$av" = "$inst_ver" ] && { cand=$a; break; }
+			done
+		fi
+		if [ -z "$cand" ] && [ -z "$ROOT" ]; then
+			fetch_dir=$(mktemp -d "$WORK/fetch.XXXXXX") || die "ошибка каталога APK"
+			if apk fetch --from repositories -o "$fetch_dir" "$pkg><$inst_c" >/dev/null 2>&1; then
+				for a in "$fetch_dir/"*.apk; do [ ! -s "$a" ] || cand=$a; done
+			fi
+		fi
+		if [ -z "$cand" ]; then
+			mg_missing="$mg_missing $pkg(нет-оригинала-$inst_ver)"
+			continue
+		fi
+		# тройная сверка: имя, версия, архитектура
+		mv=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  version: //p' | head -1)
+		mn=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  name: //p' | head -1)
+		ma=$(apk adbdump "$cand" 2>/dev/null | sed -n 's/^  arch: //p' | head -1)
+		if [ "$mn" != "$pkg" ] || [ "$mv" != "$inst_ver" ] || { [ -n "$inst_arch" ] && [ -n "$ma" ] && [ "$ma" != "$inst_arch" ] && [ "$ma" != noarch ]; }; then
+			mg_journal "ОШИБКА: кандидат $cand не совпал с оригиналом ($mn/$mv/$ma против $pkg/$inst_ver/$inst_arch)"
+			mg_missing="$mg_missing $pkg(версия-не-совпала)"
+			continue
+		fi
+		f="$KIT/apks/$pkg-$inst_ver.apk"
+		mg_save "$cand" "apks/$pkg-$inst_ver.apk"
+		if [ -z "$ROOT" ]; then
+			apk verify "$f" >/dev/null 2>&1 || die "не подтверждена подпись $pkg"
+		fi
+		sha256sum "$f" >> "$KIT/apks/manifest" || die "ошибка записи манифеста"
+		say "  $pkg   $inst_ver   $inst_arch"
+	done
+	if [ -n "$mg_missing" ]; then
+		mg_journal "ОТКАЗ: нет верифицированных оригиналов:$mg_missing"
+		die "миграция отклонена: нет верифицированных исходных пакетов для отката:$mg_missing. Положите оригинальные .apk в каталог и повторите с --apk-dir, либо настройте фид с ними."
+	fi
+	# Replay installation on the post-removal database. A stale record
+	# cannot validate a failed add, even for an identical name and version.
+	if [ -z "$ROOT" ]; then
+		# The isolated root has no feed index. Permit local APKs while still
+		# requiring trusted signatures and the original installed C: values.
+		apk --root "$mg_iso" --no-network --no-scripts add --force-non-repository --force-overwrite "$KIT/apks/"*.apk \
+			> "$WORK/reinstall" 2>&1 || die "миграция отклонена: офлайн-откат невозможен"
+		for pkg in $packaged_list; do
+			want_c=$(mg_field "$apk_db" "$pkg" C) && got_c=$(mg_field "$iso_db" "$pkg" C) &&
+				[ "$want_c" = "$got_c" ] || die "оригинал $pkg не совпадает с установленным APK"
+		done
+	fi
+	progress "Оригиналы и офлайн-откат" "Original APKs and offline rollback"
+	{
+		echo '#!/bin/sh'
+		echo "MG_DIR='$KIT'"
+		echo "ROOTP='$ROOT'"
+		write_lock_helper || die "не удалось сохранить блокировку для отката"
+		cat <<'ROLLBACK'
+set -eu
+cd "$MG_DIR/apks"
+LOCK=${NF_TMP:-/tmp}/nightfall-update.lock
+MIGRATE=1
+update_lock || { echo "Установка уже выполняется или блокировка недоступна" >&2; exit 1; }
+trap update_unlock EXIT
+{
+[ "$(cat ../mode)" = rollback ] || exit 1
+case "$(cat ../state)" in
+	MUTATING) ;;
+	DONE)
+		current=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOTP/www/luci-static/nightfall/version.json")
+		[ "$current" = "$(cat ../target-version)" ] || { echo "Версия TAR изменилась. Откат отменён." >&2; exit 1; } ;;
+	*) exit 1 ;;
+esac
+echo "1/5  Проверка комплекта"
+sha256sum -c manifest
+sha256sum -c ../backup.sha256
+# Pass exactly the covered APKs, never extra files from this directory.
+set --
+while read -r hash file; do set -- "$@" "$file"; done < manifest
+[ "$#" -gt 0 ]
+echo MUTATING > ../state.new && mv ../state.new ../state || exit 1
+sync
+echo "2/5  Снятие файлов TAR"
+if [ -f ../extracting ]; then
+	while IFS= read -r f; do
+		case "$f" in etc/config/*) continue ;; /*|../*|*/../*|*/..|'') exit 1 ;; esac
+		rm -f "$ROOTP/$f"
+	done < ../tar-files.list
+	rm ../extracting
+fi
+echo "3/5  Восстановление APK без сети"
+apk --no-network add --force-non-repository --force-overwrite "$@"
+while read -r pkg; do apk info -e "$pkg" >/dev/null; done < ../packages
+echo "4/5  Восстановление world, Relay и служб"
+world="$ROOTP/etc/apk/world"
+if [ -f ../apk-world.snapshot ]; then
+	awk 'FILENAME==ARGV[1] {pkg[$0]=1;next}
+	     {name=$0; sub(/[@<>=~].*/, "", name)}
+	     FILENAME==ARGV[2] {if (!(name in pkg)) print;next}
+	     name in pkg' ../packages "$world" ../apk-world.snapshot > "$world.nightfall"
+	mv "$world.nightfall" "$world"
+fi
+[ ! -f ../rpcd.pairing ] || cp ../rpcd.pairing "$ROOTP/etc/config/rpcd"
+[ ! -f ../relay_names.pairing ] || cp ../relay_names.pairing "$ROOTP/etc/config/nightfall_relay_names"
+if [ -z "$ROOTP" ]; then
+	for svc in rpcd nightfall-collector nightfall-bot; do
+		[ -x "/etc/init.d/$svc" ] || continue
+		/etc/init.d/"$svc" restart
+		/etc/init.d/"$svc" running
+	done
+fi
+echo ROLLEDBACK > ../state.new
+mv ../state.new ../state
+echo "5/5  Откат завершён"
+} 9>&-
+ROLLBACK
+	} > "$KIT/rollback.sh" && chmod 700 "$KIT/rollback.sh" || die "не удалось создать rollback.sh"
+fi
 state installing 65 "Сохраняю копию текущих файлов"
 
 # --- runtime dependencies ---
@@ -454,7 +856,11 @@ if [ -z "$ROOT" ]; then ensure_base64; fi
 
 # --- остановить сборщик и бота перед заменой файлов ---
 if [ -z "$ROOT" ]; then
-	[ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop 2>/dev/null
+	if [ -x /etc/init.d/nightfall-collector ] && /etc/init.d/nightfall-collector stop; then
+		STOPPED=1
+	elif [ -x /etc/init.d/nightfall-collector ]; then
+		die "не удалось остановить Collector"
+	fi
 	# procd stops asynchronously. Never signal unrelated or manually started processes.
 	waited=0
 	while :; do
@@ -471,21 +877,68 @@ if [ -z "$ROOT" ]; then
 fi
 
 # --- копия заменяемых файлов, чтобы вернуть всё при сбое ---
-sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list"
+sed 's|^\./||; /\/$/d; /^$/d' "$WORK/all.list" > "$WORK/files.list" || die "ошибка списка TAR"
 : > "$WORK/exist.list"; : > "$WORK/added.list"
 while IFS= read -r f; do
-	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then echo "$f" >> "$WORK/exist.list"; else echo "$f" >> "$WORK/added.list"; fi
+	if [ -e "$ROOT/$f" ] || [ -L "$ROOT/$f" ]; then
+		echo "$f" >> "$WORK/exist.list" || die "не удалось записать список резервной копии"
+	else
+		echo "$f" >> "$WORK/added.list" || die "не удалось записать список новых файлов"
+	fi
 done < "$WORK/files.list"
 if [ -s "$WORK/exist.list" ]; then
-	if ! tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null; then
-		# Сборщик и бот уже остановлены перед заменой файлов — вернём их, раз обновление отменяется.
-		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
+	tar -czf "$WORK/backup.tar.gz" -C "${ROOT:-/}" -T "$WORK/exist.list" 2>/dev/null ||
 		die "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
+fi
+
+if [ -n "$MG_DIR" ]; then
+	if [ "$RESUME" = 0 ]; then
+		mg_save "$WORK/files.list" tar-files.list
+		if [ -s "$WORK/backup.tar.gz" ]; then mg_save "$WORK/backup.tar.gz" previous.tar.gz; fi
+		# Check overlay space again after staging the persistent copies.
+		free_kb=$(df -k "$KIT" | awk 'END{print $4}')
+		[ "$free_kb" -ge "$need_kb" ] || die "после резервирования недостаточно места для TAR"
+		if [ "$ONEWAY" = 0 ]; then
+			sha256sum "$KIT/tar-files.list" "$KIT/target-version" "$KIT/packages" "$KIT/apks/manifest" > "$KIT/backup.sha256" || die "ошибка манифеста"
+			for f in rpcd.pairing relay_names.pairing apk-world.snapshot; do
+				[ ! -f "$KIT/$f" ] || sha256sum "$KIT/$f" >> "$KIT/backup.sha256" || die "ошибка манифеста"
+			done
+		fi
+		mg_set PREPARED
+		sync || die "не удалось сохранить комплект восстановления"
+		mg_set MUTATING
+		MUTATING=1
+		sync || die "не удалось сохранить состояние миграции"
 	fi
+	progress "Комплект восстановления" "Recovery files ready"
+	mg_journal "MUTATING: удаление APK$packaged_list"
+	if [ -n "$packaged_list" ]; then
+		# Use the same transaction that was rehearsed. Verify registration
+		# independently: apk del can succeed while a dependency remains.
+		pkg_remove_failed=
+		apk --no-network del $packaged_list > "$WORK/remove.log" 2>&1 || pkg_remove_failed=1
+		still_reg= gone=
+		for pkg in $packaged_list; do
+			if nf_packaged "$pkg" || grep -Fxq "P:$pkg" "$apk_db"; then
+				still_reg="$still_reg $pkg"
+			else
+				gone="$gone $pkg"
+			fi
+		done
+		if [ -n "$pkg_remove_failed$still_reg" ] || [ ! -r "$apk_db" ]; then
+			mg_journal "сняты$gone, зарегистрированы$still_reg"
+			die "не удалось удалить пакеты. Снятые пакеты:$gone, ещё зарегистрированные:$still_reg"
+		fi
+	fi
+	progress "Снятие APK" "APK ownership removed"
+	: > "$KIT/extracting" || die "ошибка записи этапа TAR"
+	sync || die "не удалось сохранить этап установки"
+else
+	progress "Резервная копия" "File backup"
 fi
 
 [ -n "$ROOT" ] && mkdir -p "$ROOT"
-say "Устанавливаю версию $NEW…"
+say "$(label 'Устанавливаю версию' 'Installing') $NEW…"
 rollback() {
 	# Удаляем все файлы, которых не было до обновления. Ошибка удаления
 	# не должна скрываться: иначе новая версия может остаться частично.
@@ -519,12 +972,18 @@ rollback() {
 { # Parse the rest before extraction replaces the running nightfall-update.
 state installing 75 "Устанавливаю версию $NEW"
 if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
+	[ -z "$MG_DIR" ] || die "распаковка TAR прервана, требуется восстановление"
 	if rollback && [ "$(installed)" = "$OLD" ]; then
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null
 		die "Ошибка установки, прежняя версия восстановлена." rolledback
 	fi
 	die "КРИТИЧЕСКАЯ ОШИБКА: откат не выполнен полностью. Требуется ручное восстановление." rollback_failed
 fi
+if [ "$keep_observer" = 1 ]; then
+	cp -p "$KIT/native-observer" "$ROOT/$observer" && chmod 755 "$ROOT/$observer" ||
+		die "не удалось вернуть DNS Observer"
+fi
+progress "Установка TAR" "TAR installed"
 
 # --- права и регистрация ---
 while IFS= read -r f; do
@@ -570,17 +1029,67 @@ if [ -z "$ROOT" ]; then
 fi
 
 # --- итог: версия после установки ---
+[ -n "$MG_DIR" ] || progress "Запуск служб" "Service setup"
 NOW=$(installed)
 if [ "$NOW" != "$NEW" ]; then
 	die "после установки версия ${NOW:-не определена}, ожидалась $NEW. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
 fi
-state done 100 "Установлено: ${OLD:-—} -> $NOW"
-if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ]; then
-	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null
+# --- миграция: восстановление пары Relay. Сбой здесь — ошибка, а не успех. ---
+if [ "$pairing_snap" = 1 ]; then
+	pairing_err=
+	cp "$KIT/rpcd.pairing" "$ROOT/etc/config/rpcd" 2>/dev/null && chmod 600 "$ROOT/etc/config/rpcd" 2>/dev/null || pairing_err=rpcd
+	if [ -f "$KIT/relay_names.pairing" ]; then
+		cp "$KIT/relay_names.pairing" "$ROOT/etc/config/nightfall_relay_names" 2>/dev/null || pairing_err="$pairing_err relay_names"
+	else
+		rm -f "$ROOT/etc/config/nightfall_relay_names"
+	fi
+	if [ -z "$pairing_err" ] && [ -z "$ROOT" ]; then
+		# restart, не reload: отозванные prerm сессии не должны пережить восстановление
+		/etc/init.d/rpcd restart >/dev/null 2>&1 || pairing_err=rpc_restart
+	fi
+	# Верификация перед успехом: побайтовое совпадение со снапшотом, а не код возврата cp.
+	if [ -z "$pairing_err" ]; then
+		cmp -s "$KIT/rpcd.pairing" "$ROOT/etc/config/rpcd" 2>/dev/null || pairing_err=rpcd_mismatch
+		if [ -f "$KIT/relay_names.pairing" ]; then
+			cmp -s "$KIT/relay_names.pairing" "$ROOT/etc/config/nightfall_relay_names" 2>/dev/null || pairing_err="$pairing_err relay_mismatch"
+		fi
+	fi
+	if [ -z "$pairing_err" ]; then
+		mg_journal "пара Relay восстановлена и проверена"
+		state installing 98 "Миграция завершена, пара Relay восстановлена"
+	else
+		mg_journal "ОШИБКА восстановления пары: $pairing_err"
+		die "установка выполнена, но восстановление пары Relay не удалось: $pairing_err"
+	fi
 fi
-say "Готово. Установлена версия $NOW${OLD:+ (была $OLD)}."
-say "Выйдите из LuCI и войдите снова (права обновляются при входе), затем Ctrl+F5."
-say "На iPhone закройте приложение с экрана «Домой» и откройте заново."
+# --- миграция: верификация служб перед рапортом об успехе ---
+if [ -n "$MG_DIR" ] && [ -z "$ROOT" ]; then
+	svc_missing=
+	for svc in nightfall-collector nightfall-bot; do
+		[ ! -x "/etc/init.d/$svc" ] || /etc/init.d/$svc running >/dev/null 2>&1 || svc_missing="$svc_missing $svc"
+	done
+	if [ -n "$svc_missing" ]; then
+		mg_journal "ОШИБКА: службы не запущены после миграции:$svc_missing"
+		die "установка выполнена, но службы не запущены:$svc_missing. Проверьте logread и перезапустите вручную."
+	fi
+fi
+STOPPED=0
+if [ -z "$ROOT" ] && [ -z "$NF_NORELOAD" ] && [ "$pairing_snap" = 0 ]; then
+	/etc/init.d/rpcd reload 2>/dev/null || /etc/init.d/rpcd restart 2>/dev/null || die "не удалось запустить rpcd"
+fi
+if [ -n "$MG_DIR" ]; then
+	mg_set DONE
+	MUTATING=0
+	mg_journal "миграция завершена успешно: версия $NOW"
+	say "$(label 'Журнал' 'Log')  $KIT/journal.log"
+fi
+progress "Итоговая проверка" "Final verification"
+say "────────────────────────────────────────────────────────"
+state done 100 "Установлено: ${OLD:-—} -> $NOW"
+say "✓ $(label 'Готово. Установлена версия' 'Installed') $NOW${OLD:+ ($(label 'была' 'previously') $OLD)}"
+say "$(label 'ПК • Войдите в LuCI заново, затем нажмите Ctrl+F5.' 'Desktop • Sign in to LuCI again, then press Ctrl+F5.')"
+say "$(label 'Телефон • Закройте и заново откройте страницу или веб-приложение.' 'Mobile • Reopen the page or web app.')"
 [ -z "$OLD" ] && say "Тема выбирается в «Система → Система → Язык и стиль» (или запустите с --activate)."
 exit 0
 }
+} 9>&-
