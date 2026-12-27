@@ -23,7 +23,12 @@ async function overview(browser, observer) {
 			if (!i) el.hidden = true;
 			view.append(el);
 		}
-		if (cardsOf(view).length !== 6 || cardsOf(view).length !== 6) throw Error('LuCI headings');
+		const radio = document.createElement('section');
+		radio.className = 'cbi-section';
+		radio.innerHTML = '<div>radio0</div><h3>Clients</h3>';
+		view.append(radio);
+		if (cardsOf(view).length !== 6 || radio.firstElementChild.nextElementSibling.tagName !== 'H3' ||
+			view.querySelectorAll(':scope > section > .cbi-title > h3').length !== 6) throw Error('LuCI headings');
 		applyColumns(view, gridLayout(view));
 	}, observer);
 	const check = async () => {

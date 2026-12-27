@@ -65,8 +65,8 @@ function cardsOf(view) {
 	return Array.from(view.children).filter(c => {
 		if (!c.classList.contains('cbi-section')) return false;
 		if (c.querySelector(':scope > .cbi-title h3')) return true;
-		// Older LuCI renders the heading directly inside the section.
-		const h = c.querySelector(':scope > h3');
+		// LuCI 24.10 starts with h3. Later headings belong to subsections, e.g. Wi-Fi clients.
+		const h = c.querySelector(':scope > h3:first-child');
 		if (!h) return false;
 		const title = document.createElement('div');
 		title.className = 'cbi-title';
