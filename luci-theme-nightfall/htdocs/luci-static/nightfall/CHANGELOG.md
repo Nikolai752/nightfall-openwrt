@@ -1,3 +1,25 @@
+## v1.33.0 · Winter Blue v9 и раскладка «Обзора»
+
+- Выберите фон «Снег» в «Персонализации». Откройте «Интерактивный снег» → «Настроить». На экране входа при активной зиме настройки открывает шестерёнка в правом нижнем углу.
+- Введите часть названия в поиск разделов. Enter откроет первый результат, Esc очистит запрос. Если снег не движется, проверьте плотность выше нуля, анимацию Nightfall и сокращение движения в системе. Откройте «Диагностику» для проверки частоты кадров. После обновления перезагрузите страницу без кэша.
+- «Статус → Обзор» распознаёт заголовки LuCI 24.10 и 25.12. Карточки занимают естественную высоту до измерения. При изменении высоты таблицы сетка пересчитывается. [#344](https://github.com/Nikolai752/nightfall-openwrt/issues/344)
+
+### English
+
+## v1.33.0 · Winter Blue v9 and Overview layout
+
+- Choose Snow in Personalization and open Winter Blue settings. On the sign-in screen the bottom-right gear appears when winter is active.
+- The village panel currently uses Russian labels. Search by part of a section name. Enter opens the first result and Esc clears the query. If snow stops, check density, Nightfall animation and system reduced motion. Open Диагностика to check frame rate. Hard refresh after an upgrade.
+- Status → Overview recognizes LuCI 24.10 and 25.12 headings. Cards use their natural height until measured. The grid updates as tables grow. [#344](https://github.com/Nikolai752/nightfall-openwrt/issues/344)
+
+### 中文
+
+## v1.33.0 · Winter Blue v9 与概览布局
+
+- 在个性化设置中选择雪景并打开 Winter Blue 设置。登录页启用冬季背景后，右下角会显示齿轮按钮。
+- 村庄面板目前使用俄语。输入部分栏目名称，按 Enter 打开第一项，按 Esc 清空搜索。如果雪花静止，请检查雪花密度、主题动画和系统减少动态效果设置。打开 Диагностика 查看帧率。升级后请强制刷新页面。
+- 状态 → 概览支持 LuCI 24.10 和 25.12 的标题结构。测量前卡片使用自然高度，表格高度变化时自动调整网格。 [#344](https://github.com/Nikolai752/nightfall-openwrt/issues/344)
+
 ## v1.32.2 · Исправления китайского интерфейса LuCI
 
 - **Обзор и монитор ресурсов.** Исправлены подписи, которые оставались на русском при выборе упрощённого китайского. Теперь переводятся «Активные компоненты», единицы измерения и сообщения диагностики. В обозначениях времени «мин» отображается как «分钟».

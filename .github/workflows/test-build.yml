@@ -93,22 +93,22 @@ jobs:
           NF_ROOT="$T/root" sh dist/install-update.sh --file dist/nightfall-root.tar.gz
           cmp install-update.sh "$T/root/usr/libexec/nightfall-update"
 
-      - name: Verify upgrade from the published v1.32.1 on stock OpenWrt
-        if: steps.build.outputs.version == 'v1.32.2' || startsWith(steps.build.outputs.version, 'v1.32.2-')
+      - name: Verify upgrade from the published v1.32.2 on stock OpenWrt
+        if: steps.build.outputs.version == 'v1.33.0' || startsWith(steps.build.outputs.version, 'v1.33.0-')
         env:
           CANDIDATE_VERSION: ${{ steps.build.outputs.version }}
         run: |
           set -eu
-          previous="$RUNNER_TEMP/nf-release-1321"
+          previous="$RUNNER_TEMP/nf-release-1322"
           mkdir -m 700 "$previous"
-          url=https://github.com/Nikolai752/nightfall-openwrt/releases/download/v1.32.1
+          url=https://github.com/Nikolai752/nightfall-openwrt/releases/download/v1.32.2
           for file in nightfall-root.tar.gz nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig; do
             curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
               --max-time 120 --max-filesize 10485760 "$url/$file" -o "$previous/$file"
           done
           (cd "$previous" && printf '%s\n' \
-            '60f712aa8c2243a053b1c8fb19daa85f6491e2a3fc5bcd9748f95df1bc65126d  nightfall-root.tar.gz' \
-            'b8966a83ad148801f9dbd5ca8112ab79b4cda92e9cdb97a5858f09924514e949  nightfall-root.tar.gz.sig' \
+            'b2364e41bd1f65f94e76d34e62f4e8b970d1d273122cf40028b9d2d18a386c7f  nightfall-root.tar.gz' \
+            '2e9b578d43ada36d0eec3c133df128532c04b2feb6a1e2d09db4c6f29e2e1144  nightfall-root.tar.gz.sig' \
             '7fa81a3cf238c64a52fc7e4bbcbf4c57d44a70e52f8dbffe7e6f5d7a9f5cf5f8  install-update.sh' \
             '16ee702a23cd500be90603238ac7ea46e7335071db2d0c475c59a190ed6934c0  install-update.sh.sig' | sha256sum -c -)
           usign -V -p luci-theme-nightfall/root/etc/nightfall-release.pub \
@@ -117,7 +117,7 @@ jobs:
             fixture="$RUNNER_TEMP/nf-release-upgrade-$version"
             sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
             sudo python3 tools/test-release-upgrade.py --rootfs "$fixture/rootfs" \
-              --old-version 1.32.1 --old-archive "$previous/nightfall-root.tar.gz" \
+              --old-version 1.32.2 --old-archive "$previous/nightfall-root.tar.gz" \
               --old-installer "$previous/install-update.sh" \
               --candidate-archive dist/nightfall-root.tar.gz --candidate-installer dist/install-update.sh \
               --candidate-version "${CANDIDATE_VERSION#v}"
