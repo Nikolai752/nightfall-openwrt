@@ -44,7 +44,7 @@
 
 /* Обзор: плотная раскладка без пустот (строки по 8px, высоту карточек считает nightfall-overview.js) */
 @media (min-width: 900px) {
-	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: 8px; column-gap: 16px; row-gap: 0; align-items: start; }
+	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) { display: grid; columns: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: auto; column-gap: 16px; row-gap: 16px; align-items: start; }
 	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) > .cbi-section,
 	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) > .nf-live { margin: 0; align-self: start; min-width: 0; }
 	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) > :not(.cbi-section):not(.nf-live),
@@ -672,5 +672,3 @@ header { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-left: c
 	#nf-sheet .nf-sheet-p { max-height: calc(100dvh - 90px - env(safe-area-inset-top, 0px)); }
 	#nf-sheet .nf-sheet-p a.nf-sheet-single { font-weight: 500; }
 }
-
-

@@ -62,7 +62,18 @@ function saveOrder(list) {
 }
 
 function cardsOf(view) {
-	return Array.from(view.children).filter(c => c.classList.contains('cbi-section') && c.querySelector(':scope > .cbi-title h3'));
+	return Array.from(view.children).filter(c => {
+		if (!c.classList.contains('cbi-section')) return false;
+		if (c.querySelector(':scope > .cbi-title h3')) return true;
+		// Older LuCI renders the heading directly inside the section.
+		const h = c.querySelector(':scope > h3');
+		if (!h) return false;
+		const title = document.createElement('div');
+		title.className = 'cbi-title';
+		c.insertBefore(title, h);
+		title.appendChild(h);
+		return true;
+	});
 }
 
 function titleOf(sec) {
@@ -208,4 +219,3 @@ const ICONS = [
 	[ /^(Система|System|系统)$/i, 'system' ], [ /Температур|温度/i, 'temp' ], [ /Память|Memory|内存/i, 'mem' ], [ /Хранилищ|Storage|存储/i, 'disk' ], [ /DHCP|Аренд|租约/i, 'dhcp' ]
 ];
 const iconFor = title => (ICONS.find(x => x[0].test(title)) || [ 0, 'generic' ])[1];
-
