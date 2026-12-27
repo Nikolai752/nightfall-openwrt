@@ -108,4 +108,3 @@ async function login(browser, width) {
 		console.log('Overview layout and Winter Blue search OK');
 	} finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
-
