@@ -108,7 +108,7 @@
 		refs.snowInteraction = h('input', { type: 'checkbox', onchange: function (ev) { set('snowInteraction', ev.target.checked); } });
 		refs.snowSec = h('div', { 'class': 'nf-pop-sec nf-snow-settings', hidden: true }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Интерактивный снег') }),
-			h('div', { 'class': 'nf-pop-note', text: tr('Снег накапливается в сугроб. Проведите мышью или пальцем, чтобы расчистить дорожку.') }),
+			h('div', { 'class': 'nf-pop-note', text: tr('Проведите мышью по снегу, чтобы расчистить его. Зажмите снег мышью или пальцем и катите комок. Поставьте два или три комка друг на друга. Четвёртый превратит снеговика в сугроб.') }),
 			rng(tr('Интенсивность снегопада'), refs.snowDensity, '%'),
 			rng(tr('Сила ветра'), refs.snowWind, '%'),
 			rng(tr('Высота сугроба'), refs.snowPile, '%'),

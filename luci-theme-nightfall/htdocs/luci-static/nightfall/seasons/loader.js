@@ -26,11 +26,10 @@
 		var login=document.body.classList.contains('nf-blank'), root=document.documentElement;
 		var name=root.getAttribute(login?'data-nf-login-season':'data-nf-bg') || '';
 		if (name==='snow') name='winter'; if (name==='leaves') name='autumn';
-		var landscape=name==='winter' && !login && !(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
-		var key=name+':'+landscape; if (key===last) return; last=key;
+		var key=name; if (key===last) return; last=key;
 		var ticket=++selection;
 		if (!Object.prototype.hasOwnProperty.call(assets,name)) return;
-		var needed=[load(assets[name])]; if (landscape) needed.push(load('seasons/winter-landscape.js'));
+		var needed=[load(assets[name])];
 		Promise.all(needed).then(function () {
 			if (ticket!==selection) return;
 			return load('season-core.js').then(function () {
