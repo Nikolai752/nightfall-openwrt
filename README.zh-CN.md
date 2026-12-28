@@ -193,7 +193,9 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 3. 点击“获取 Chat ID”，然后点击“发送测试”。
 4. 开启“发送通知”并保存。
 
-**按钮机器人：** 在私人聊天中，机器人响应配置的所有者（`TG_CHAT`）；管理操作仅管理员可用。发送 `/menu` 打开菜单：状态、客户端、流量、应用、测速、封锁、访客 Wi-Fi、唤醒设备（Wake-on-LAN）、备份、服务、重启、清理聊天和更新。封锁菜单还提供设备分组和封锁日志。重启服务和路由器需要单独确认。常用命令：`/menu`、`/help`、`/status`、`/clients`、`/traffic`、`/apps`、`/speed`、`/block`、`/wake`、`/guest`、`/svc`、`/restart`、`/report`、`/update`、`/widget`。设置 `TG_BOT=0` 可关闭机器人。
+**按钮机器人：** 在私人聊天中，机器人响应配置的所有者（`TG_CHAT`）；管理操作仅管理员可用。发送 `/menu` 打开菜单：状态、客户端、流量、应用、测速、封锁、访客 Wi-Fi、唤醒设备（Wake-on-LAN）、备份、服务、重启、清理聊天和更新。封锁菜单还提供设备分组和封锁日志。重启服务和路由器需要单独确认。常用命令：`/menu`、`/help`、`/status`、`/clients`、`/traffic`、`/apps`、`/speed`、`/block`、`/wake`、`/guest`、`/svc`、`/restart`、`/report`、`/update`、`/widget`、`/live`。设置 `TG_BOT=0` 可关闭机器人。
+
+**动态状态。** 在监视器 → TG Bot 中启用动态小组件，然后在私聊中发送 `/status`。如果 Telegram 返回 `INPUT_MEDIA_WIDGET_NOT_ALLOWED`，机器人会每 15 秒更新同一条文字消息，持续 2 分钟。发送 `/live` 可直接启动文字模式，发送 `/widget` 可查看最近一次小组件发送结果。按停止按钮或打开菜单即可提前结束。
 
 **备份与恢复：** 点击“备份”后，机器人会创建经过验证的归档，在路由器上保留本地副本，并将归档作为单独文件发送到 Telegram。点击文件下方的“检查并恢复”，机器人会验证归档并显示内容；随后才会显示“恢复设置”确认按钮（有效期 5 分钟）和“取消”按钮。恢复成功后，机器人会报告结果并重启采集器和自身。归档不包含 OpenWrt 网络设置；`TG_TOKEN` 和 `TG_PROXY` 不会写入归档，恢复时会保留路由器当前配置中的值。不要将归档手动解压到 `/` 或 `/etc`。详见[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
 

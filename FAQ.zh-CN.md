@@ -256,7 +256,7 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 ### 机器人不再发送动态“状态”，而是发送普通文本
 向机器人发送 `/widget`，查看开关状态、聊天类型、模板文件和最近一次发送错误。在**监视器 → TG Bot → 动态小组件**中确认已启用，然后在与机器人的私聊中发送 `/status`。群聊、转发和内联模式下的小组件目前仅在 Telegram 测试服务器上可用。[Telegram 小组件可用范围](https://core.telegram.org/bots/widgets#availability)
 
-`INPUT_MEDIA_WIDGET_NOT_ALLOWED` 表示 Telegram 拒绝发送小组件。仅凭此错误码无法判断具体原因或恢复时间。Nightfall 会改发文字。启用小组件后，在私聊中再次发送 `/status` 即可重试。
+`INPUT_MEDIA_WIDGET_NOT_ALLOWED` 表示 Telegram 拒绝发送小组件。仅凭此错误码无法判断具体原因或恢复时间。启用小组件后，在私聊中遇到该错误时，Nightfall 会每 15 秒更新同一条文字消息，持续 2 分钟。按停止按钮或打开菜单即可提前结束。如果 Telegram 已接受小组件，但客户端只显示说明文字，请发送 `/live` 启动相同的文字模式。每次发送 `/status` 都会重新尝试 HTML 小组件。
 
 卡片可见时每 6 秒请求一次数据。关闭小组件后，机器人会停止向旧卡片提供新数据，已显示的读数仍保留在消息中。重新启用后，点击卡片或发送 `/status` 获取新卡片。
 

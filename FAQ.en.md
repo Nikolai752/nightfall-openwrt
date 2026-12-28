@@ -256,7 +256,7 @@ First open your bot in Telegram and press **Start** (or send it any message), th
 ### The live "Status" message is replaced with plain text
 Send `/widget` to check the setting, chat type, template and last delivery error. Check **Monitor → TG Bot → Live widgets** and try `/status` in a private chat with the bot. Group, forwarded and inline widgets currently work only on Telegram’s test server. [Telegram widget availability](https://core.telegram.org/bots/widgets#availability)
 
-`INPUT_MEDIA_WIDGET_NOT_ALLOWED` means Telegram declined to send the widget. The code alone does not establish a cause or a date when this may change. Nightfall falls back to text and retries on the next `/status` in a private chat if widgets are enabled.
+`INPUT_MEDIA_WIDGET_NOT_ALLOWED` means Telegram declined to send the widget. The code alone does not establish a cause or a date when this may change. In a private chat with widgets enabled, Nightfall then updates one text message every 15 seconds for 2 minutes. Press Stop or open the menu to end updates early. If Telegram accepted the widget but the app shows only the caption, use `/live` to start the same text mode. Each `/status` retries HTML.
 
 A visible card requests data every 6 seconds. Disabling widgets stops the bot from returning fresh readings to earlier cards. The last displayed readings remain in the message. Once you enable widgets again, tap the card or send `/status` for a new one.
 

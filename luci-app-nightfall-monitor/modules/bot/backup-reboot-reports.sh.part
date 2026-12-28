@@ -104,7 +104,7 @@ cmd_help() {
 	reply "🧭 $HOST · Команды
 
 📊 Состояние и сеть
-/status · /clients · /speed · /widget
+/status · /clients · /speed · /widget · /live
 
 📈 Статистика
 /traffic · /apps · /report

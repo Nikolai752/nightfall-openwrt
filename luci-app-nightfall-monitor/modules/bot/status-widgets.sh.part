@@ -70,14 +70,68 @@ send_widget() {
 	LASTID=$(printf '%s' "$r" | sed -n 's/.*"message_id":\([0-9][0-9]*\).*/\1/p' | head -n 1)
 	[ -n "$LASTID" ] || { widget_err "ответ без message_id: $r"; return 1; }
 	rm -f "$DIR/bot.widget.err"
+	printf '%s %s\n' "$CHAT" "$(date +%s)" > "$DIR/bot.widget.ok"
 	record_panel "$LASTID"; echo "$LASTID" >> "$DIR/bot.widgets"; tail -n 30 "$DIR/bot.widgets" > "$DIR/bot.widgets.t" && mv "$DIR/bot.widgets.t" "$DIR/bot.widgets"
 	[ -z "$MID" ] || [ "${AUTO_CLEAN:-0}" = 1 ] || purge "$MID"
 	return 0
 }
 cmd_status() {
 	status_build
-	if widgets_on && send_widget "$WDIR/status.html" "$STXT" "$(status_json)" "$KB_BACK"; then return; fi
+	if widgets_on; then
+		if send_widget "$WDIR/status.html" "$STXT" "$(status_json)" "$KB_BACK"; then return; fi
+		if [ "$FROM" = "$CHAT" ] && grep -qF 'INPUT_MEDIA_WIDGET_NOT_ALLOWED' "$DIR/bot.widget.err" 2>/dev/null; then
+			live_start
+			return
+		fi
+	fi
 	reply "$STXT" "$KB_STATUS"
+}
+
+# A text message has no visibility events. Keep one bounded refresh session
+# in the polling loop, so navigating away cannot race a background editor.
+live_mid=
+KB_LIVE='{"inline_keyboard":[[{"text":"⏸ Остановить","callback_data":"live:stop"},{"text":"🏠 Меню","callback_data":"menu"}]]}'
+live_text() {
+	printf '%s\n\n🔄 Обновление каждые 15 с до %s · %s' "$STXT" "$live_end" "$(date +%H:%M:%S)"
+}
+live_start() {
+	poll_clock
+	live_start_at=$poll_now
+	live_next=$((poll_now + 1500))
+	live_until=$((poll_now + 12000))
+	live_end=$(date +%H:%M:%S | awk -F: '{ n=($1*60+$2+2)%1440; printf "%02d:%02d:%02d", int(n/60),n%60,$3 }')
+	reply "$(live_text)" "$KB_LIVE" || return
+	case "$SHOWN" in ''|*[!0-9]*) return ;; esac
+	live_mid=$SHOWN
+}
+cmd_live() {
+	if [ "$FROM" != "$CHAT" ] || ! widgets_on; then
+		reply "Для /live включите «Живые виджеты» в «Монитор → TG Bot» и откройте личный чат с ботом."
+		return
+	fi
+	status_build
+	live_start
+}
+live_tick() {
+	[ -n "$live_mid" ] || return 0
+	poll_clock
+	if [ "$poll_now" -lt "$live_start_at" ] || [ "$(cfg TG_CHAT)" != "$CHAT" ] || ! widgets_on; then
+		live_mid=
+		return 0
+	fi
+	[ "$poll_now" -ge "$live_next" ] || return 0
+	status_build
+	if [ "$poll_now" -ge "$live_until" ]; then
+		# edit-only must never replace a deleted message with a new one.
+		NF_TMO=6 "$NOTIFY" edit-only "$live_mid" "$STXT
+
+⏸ Обновление завершено. Продолжить — /live" "$KB_STATUS" >/dev/null 2>&1
+		live_mid=
+	else
+		NF_TMO=6 "$NOTIFY" edit-only "$live_mid" "$(live_text)" "$KB_LIVE" >/dev/null 2>&1 || live_mid=
+		live_next=$((poll_now + 1500))
+		[ "$live_next" -le "$live_until" ] || live_next=$live_until
+	fi
 }
 
 cmd_widget() {   # /widget: почему виджет приходит или не приходит
@@ -87,12 +141,14 @@ cmd_widget() {   # /widget: почему виджет приходит или н
 	if [ -r "$DIR/bot.widget.err" ]; then
 		read -r wt wm < "$DIR/bot.widget.err"
 		e="последняя ошибка $(dur "$(( $(date +%s) - ${wt:-0} ))") назад: $wm"
-	else e="ошибок не было"; wm=""; fi
+	elif [ -r "$DIR/bot.widget.ok" ] && read -r wc wt < "$DIR/bot.widget.ok" && [ "$wc" = "$CHAT" ]; then
+		e="Telegram принял виджет $(dur "$(( $(date +%s) - wt ))") назад"; wm=""
+	else e="нет результата отправки для этого чата"; wm=""; fi
 	case "$wm" in
-	*WIDGET_NOT_ALLOWED*) h="Telegram отклонил отправку виджета. Этот код не уточняет причину. Проверьте настройку и личный чат с ботом. Команда /status повторит попытку при включённых виджетах в личном чате. При отказе придёт текст." ;;
+	*INPUT_MEDIA_WIDGET_NOT_ALLOWED*) h="Telegram отклонил отправку виджета. Код не уточняет причину. В личном чате при включённых виджетах /status повторит попытку и при таком отказе включит обновляемый текст. Команда /live сразу запускает текст на 2 минуты." ;;
 	*WIDGET_TOO_LARGE*|*WIDGET_HTML_INVALID*|*WIDGET_DATA_*) h="Telegram отклонил сам шаблон виджета. Сообщите об этом в Issues, приложив эту строку." ;;
 	*RATE_LIMITED*|*"Too Many Requests"*) h="Слишком частые запросы: подождите минуту." ;;
-	*) h="Если ошибок нет, а виджета нет, обновите Telegram: интерактивные сообщения (Bot API 10.4) есть не во всех версиях." ;;
+	*) h="Запросите /status в личном чате. Если Telegram принял виджет, а видна только подпись, обновите клиент Telegram или отправьте /live для обновляемого текста." ;;
 	esac
 	reply "🧩 Живые виджеты
 

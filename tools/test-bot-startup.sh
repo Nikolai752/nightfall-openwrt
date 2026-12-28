@@ -100,3 +100,4 @@ diff -u "$T/expected" "$T/offsets"
 printf '%s\n' command recovery recovery command > "$T/expected"
 diff -u "$T/expected" "$T/events"
 echo "ok: reconnect at 60s and 60.01s, queue skip, notification retry and fresh commands"
+sh tools/test-widget-live.sh
