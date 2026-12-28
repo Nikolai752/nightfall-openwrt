@@ -605,8 +605,10 @@ function applyColumns(view, relayout) {
 		return;
 	}
 	/* плотная сетка: ряды по 8 px, карточка занимает столько рядов, сколько ей нужно; dense подтягивает следующие карточки в свободные места */
+	if (!view.style.gridAutoRows) { imp(view, 'grid-auto-rows', 'auto'); imp(view, 'row-gap', '16px'); }
+	if (!view.style.gridAutoRows) { imp(view, 'grid-auto-rows', 'auto'); imp(view, 'row-gap', '16px'); }
 	imp(view, 'display', 'grid'); imp(view, 'column-count', 'auto'); imp(view, 'grid-template-columns', 'repeat(' + n + ', minmax(0, 1fr))');
-	imp(view, 'grid-auto-rows', '8px'); imp(view, 'grid-auto-flow', 'row dense'); imp(view, 'column-gap', '16px'); imp(view, 'row-gap', '0'); imp(view, 'align-items', 'start');
+	imp(view, 'grid-auto-flow', 'row dense'); imp(view, 'column-gap', '16px'); imp(view, 'align-items', 'start');
 	kids.forEach(c => {
 		const card = c.classList.contains('cbi-section') && !c.classList.contains('nf-live');
 		const span = !card || (n > 1 && (c.classList.contains('nf-wide') || !!c.querySelector('.table .th:nth-child(5)')));
@@ -620,25 +622,47 @@ function applyColumns(view, relayout) {
 function gridLayout(view) {
 	const ROW = 8, GAP = 16;
 	let raf = 0;
-	const ro = new ResizeObserver(() => schedule());
-	const seen = new WeakSet();
-
-	function apply() {
-		raf = 0;
-		const grid = window.getComputedStyle(view).display === 'grid';
-		Array.from(view.children).forEach(el => {
-			if (el.nodeType !== 1 || window.getComputedStyle(el).display === 'none') return;
-			if (!seen.has(el)) { seen.add(el); ro.observe(el); }
-			if (!grid) { el.style.gridRowEnd = ''; return; }
-			const h = el.getBoundingClientRect().height;
-			el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((h + GAP) / ROW));
-		});
+	function rows(dense) {
+		view.style.setProperty('grid-auto-rows', dense ? ROW + 'px' : 'auto', 'important');
+		view.style.setProperty('row-gap', dense ? '0' : GAP + 'px', 'important');
 	}
-	function schedule() { if (!raf) raf = window.requestAnimationFrame(apply); }
-
+	function reset() {
+		rows(false);
+		for (const el of view.children) el.style.gridRowEnd = '';
+	}
+	if (typeof ResizeObserver !== 'function') return reset;
+	const seen = new WeakSet();
+	const ro = new ResizeObserver(apply);
+	function apply() {
+		try {
+			const grid = getComputedStyle(view).display === 'grid';
+			const children = Array.from(view.children);
+			// Measure every card before enabling short tracks. Observe hidden cards too.
+			const spans = children.map(el => {
+				if (!seen.has(el)) { ro.observe(el); seen.add(el); }
+				if (!grid || getComputedStyle(el).display === 'none') return '';
+				const h = el.getBoundingClientRect().height;
+				if (!Number.isFinite(h)) throw new Error('Invalid card height');
+				return 'span ' + Math.max(1, Math.ceil((h + GAP) / ROW));
+			});
+			children.forEach((el, i) => { el.style.gridRowEnd = spans[i]; });
+			if (grid) rows(true);
+			else {
+				view.style.removeProperty('grid-auto-rows');
+				view.style.removeProperty('row-gap');
+			}
+		} catch (e) { reset(); }
+	}
+	function schedule() {
+		if (!raf) raf = window.requestAnimationFrame(() => { raf = 0; apply(); });
+	}
+	new MutationObserver(changes => {
+		for (const change of changes)
+			for (const el of change.removedNodes)
+				if (el.nodeType === 1) { ro.unobserve(el); seen.delete(el); }
+		schedule();
+	}).observe(view, { childList: true });
 	window.addEventListener('resize', schedule);
+	schedule();
 	return schedule;
 }
-
-
-
