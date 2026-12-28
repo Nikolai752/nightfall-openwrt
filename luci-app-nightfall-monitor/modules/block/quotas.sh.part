@@ -7,12 +7,23 @@ used_of() {
 		END { printf "%.0f", bytes + 0 }' "$DIR/quota.day"
 }
 
+# Old records may contain padded numbers. Neither JSON nor shell arithmetic
+# accepts 008 as a decimal integer.
+quota_mb() {
+	local mb=$1
+	case "$mb" in ''|*[!0-9]*) return 1 ;; esac
+	while [ "${mb#0}" != "$mb" ]; do mb=${mb#0}; done
+	[ -n "$mb" ] && [ "${#mb}" -le 7 ] && [ "$mb" -le 1000000 ] || return 1
+	printf '%s\n' "$mb"
+}
+
 # причина, по которой интернет отключён сейчас: manual, quota, sched или пусто
 calc_reason() {  # calc_reason MAC ВРУЧНУЮ С ДО ЛИМИТ ПРОПУСК ДНИ ДОПОЛНИТЕЛЬНЫЕ_ОКНА
 	[ "$2" = 1 ] && { echo manual; return; }
 	[ "$6" = "$(today)" ] && return 0
-	if [ -n "$5" ] && [ "$5" -gt 0 ] 2>/dev/null; then
-		u=$(used_of "$1"); [ "${u:-0}" -ge $(($5 * 1048576)) ] && { echo quota; return; }
+	local limit
+	if [ -n "$5" ] && limit=$(quota_mb "$5"); then
+		u=$(used_of "$1"); [ "${u:-0}" -ge $((limit * 1048576)) ] && { echo quota; return; }
 	fi
 	in_any "$3" "$4" "$7" "$8" && echo sched
 	return 0

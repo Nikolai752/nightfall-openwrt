@@ -45,6 +45,14 @@ if [ -r "$CONF" ]; then
 	while IFS= read -r line || [ -n "$line" ]; do
 		case "$line" in *=*) ;; *) continue ;; esac
 		value=${line#*=}; value=${value#\"}; value=${value%%[[:space:]#\"]*}
+		# Older configs may contain zero-padded decimal values. ash interprets
+		# 010 as octal and aborts arithmetic on 008 or 009.
+		case "${line%%=*}" in
+		MEM_MIN_PCT|CPU_MINUTES|PERSIST_HOURS|HIST_DAYS|SPEED_HOURS|FAN_PWM_MAX)
+			case "$value" in ''|*[!0-9]*) continue ;; esac
+			while [ "${value#0}" != "$value" ]; do value=${value#0}; done
+			value=${value:-0} ;;
+		esac
 		case "${line%%=*}" in
 		TEMP_WARN) TEMP_WARN=$value ;;
 		TEMP_CRIT) TEMP_CRIT=$value ;;

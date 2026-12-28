@@ -73,7 +73,7 @@ while :; do
 	fi
 
 	# скорость WAN
-	rx=-1; tx=-1; dtm=0
+	rx=-1; tx=-1; dtm=0; wan_rx=0; wan_tx=0
 	# Different interfaces do not share an absolute byte counter.
 	if [ "$wdev" != "${prev_wdev:-}" ]; then prx=""; ptx=""; fi
 	prev_wdev=$wdev
@@ -83,15 +83,16 @@ while :; do
 		if [ -n "$crx" ] && [ -n "$prx" ] && [ -n "$pts" ]; then
 			dtm=$((now - pts))
 			if [ "$dtm" -gt 0 ]; then
-				rx=$(( (crx - prx) / dtm )); tx=$(( (ctx - ptx) / dtm ))
-				[ "$rx" -ge 0 ] || rx=0; [ "$tx" -ge 0 ] || tx=0
+				wan_rx=$((crx - prx)); wan_tx=$((ctx - ptx))
+				[ "$wan_rx" -ge 0 ] || wan_rx=0; [ "$wan_tx" -ge 0 ] || wan_tx=0
+				rx=$((wan_rx / dtm)); tx=$((wan_tx / dtm))
 			fi
 		fi
 		prx=$crx; ptx=$ctx
 	else
 		prx=""; ptx=""
 	fi
-	traffic_day
+	traffic_day "$wan_rx" "$wan_tx"
 	[ "$dtm" -gt 0 ] || dtm=$((now - ${pts:-$now}))
 	pts=$now
 

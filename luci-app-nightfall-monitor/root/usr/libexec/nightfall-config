@@ -102,6 +102,8 @@ set)
 		case "$k" in
 		JOURNAL|PERSIST_ANY|WIFI_HIST|APPS|LITE|NEWDEV|TG|TG_ALERTS|FAN_ALERTS|TG_PROBE|TG_BOT|TG_CLEAN|TG_WIDGETS|TG_UPDATES|TG_SEC)
 			if [ -z "$v" ]; then v=$(val "$DEF" "$k"); [ -n "$v" ] || v=0; kv="$k=$v"; fi ;;
+		TEMP_WARN|TEMP_CRIT|MEM_MIN_PCT|FLASH_MAX_PCT|CT_MAX_PCT|CPU_MAX_PCT|CPU_MINUTES|PERSIST_HOURS|HIST_DAYS|DNS_KEEP_HOURS|BACKUP_KEEP|FAN_ALERT_PWM|FAN_ALERT_HOLD|FAN_ALERT_RISE|FAN_ALERT_COOLDOWN|FAN_PWM_MAX|TG_OUTAGE_MIN|SPEED_HOURS|SPEED_STREAMS)
+			case "$v" in 0?*) v=$(normalize_decimal "$v"); kv="$k=$v" ;; esac ;;
 		esac
 		set -- "$@" "$kv"
 	done
@@ -122,7 +124,7 @@ set)
 			[ ${#v} -le 64 ] || fail "$k: слишком длинное значение" ;;
 		PERSIST_HOURS) range "$k" "$v" 1 24 ;;
 		HIST_DAYS) range "$k" "$v" 7 90 ;;
-		DNS_KEEP_HOURS) v=$(normalize_decimal "$v"); range "$k" "$v" 6 168 ;;
+		DNS_KEEP_HOURS) range "$k" "$v" 6 168 ;;
 		BACKUP_KEEP) range "$k" "$v" 1 20 ;;
 		TG_TOKEN)
 			[ "$v" = "***" ] && continue       # интерфейс не менял токен
@@ -189,7 +191,6 @@ set)
 	cp "$base" "$tmp" || fail "не удалось прочитать конфигурацию"
 	for kv in "$@"; do
 		k=${kv%%=*}; v=${kv#*=}
-		[ "$k" = DNS_KEEP_HOURS ] && v=$(normalize_decimal "$v")
 		case "$k:$v" in 'TG_TOKEN:***'|'TG_PROXY:***') continue ;; esac
 		# Use stdin for the value so the Telegram token stays out of argv.
 		printf '%s\n' "$v" | awk -v key="$k" '

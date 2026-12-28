@@ -46,9 +46,11 @@ return baseclass.extend({
 		}
 
 		function cpuDelta(a, b) {
+			// A newly online core has no baseline until the next sample.
+			if (!a || !b || a.length < 8 || b.length < 8) return null;
 			const sum = x => x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7];
 			const dt = sum(b) - sum(a);
-			if (dt <= 0) return null;
+			if (!Number.isFinite(dt) || dt <= 0) return null;
 			const idle = (b[3] + b[4]) - (a[3] + a[4]);
 			return {
 				pct: 100 * (1 - idle / dt),

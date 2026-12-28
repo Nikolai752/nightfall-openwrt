@@ -131,6 +131,10 @@ return baseclass.extend({
 			}
 
 			const c = S.cpuNow;
+			while (coreRefs.length > S.cores.length) {
+				coreRefs.pop();
+				coresBox.removeChild(coresBox.lastChild);
+			}
 			while (coreRefs.length < S.cores.length) {
 				const i = coreRefs.length;
 				const fill = E('div', { class: 'nfm-bar-fill c-cpu' }), val = E('b', {}, '–');
@@ -139,7 +143,11 @@ return baseclass.extend({
 				coreRefs.push({ fill, val });
 			}
 			S.cores.forEach((v, i) => {
-				if (!v) return;
+				if (!v) {
+					coreRefs[i].fill.style.width = '0%';
+					coreRefs[i].val.textContent = '–';
+					return;
+				}
 				coreRefs[i].fill.style.width = Math.max(0, Math.min(100, v.pct)) + '%';
 				coreRefs[i].val.textContent = nf0.format(v.pct) + '%';
 			});

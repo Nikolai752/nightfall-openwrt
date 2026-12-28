@@ -63,6 +63,8 @@ persist_warn() {
 
 persist() {
 	local mi mp rel rc
+	# A service restart also preserves the last partial minute in RAM-only mode.
+	if [ "${collector_stopping:-0}" = 1 ]; then traffic_flush || return 1; fi
 	[ -n "$PERSIST_DIR" ] || return 0
 	mi=$(persist_mount_info "$PERSIST_DIR")
 	if [ -z "$mi" ] || on_flash "$PERSIST_DIR"; then
@@ -316,7 +318,16 @@ restore() {
 					;;
 				apps.hist)
 					cmp -s "$f" "$DIR/$f" && continue
-					awk -F'|' '{ k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6 } END { for (k in d) printf "%s|%.0f|%.0f\n", k, d[k], u[k] }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
+					awk -F'|' '{
+						k=$1 "|" $2 "|" $3 "|" $4; d[k]+=$5; u[k]+=$6
+						if (NF>=7) steer[k]+=$7
+						if (NF>=8) matchip[k]+=$8
+					} END { for (k in d) {
+						printf "%s|%.0f|%.0f", k, d[k], u[k]
+						if (k in steer) printf "|%.0f", steer[k]
+						if (k in matchip) printf "|%.0f", matchip[k]
+						print ""
+					} }' "$f" "$DIR/$f" > "$stage/part1" || exit 1
 					sort -t'|' -n -k1,1 < "$stage/part1" > "$stage/part2" || exit 1
 					tail -n 18000 < "$stage/part2" > "$DIR/$f.merge" || exit 1
 					mv "$DIR/$f.merge" "$DIR/$f" 2>/dev/null || exit 1

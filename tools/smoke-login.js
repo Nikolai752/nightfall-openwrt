@@ -24,6 +24,30 @@ window.__mod.render();`;
 	await ctx.route('http://r.local/**', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: page('root') }));
 	const open = async () => { const p = await ctx.newPage(); p.on('pageerror', e => bad('ошибка скрипта: ' + e.message)); await p.goto('http://r.local/'); await p.evaluate(src => { window.__SRC = src; }, SRC); await p.evaluate(SHIM); await p.waitForTimeout(150); return p; };
 	let p = await open();
+	// LuCI links the background modules before cascade.css. The default dark
+	// gradient must not win over the background selected in Personalization.
+	const bg = ['flat', 'rain-tod-weather', 'sunset-ocean'].map(name =>
+		fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/backgrounds', name + '.css'), 'utf8')).join('\n');
+	const backgrounds = await p.evaluate(styles => {
+		const root = document.documentElement, sheet = document.createElement('style');
+		sheet.textContent = styles;
+		document.head.prepend(sheet);
+		root.setAttribute('data-darkmode', 'true');
+		root.style.setProperty('--nf-photo', 'url("data:image/webp;base64,AAAA")');
+		const values = {};
+		for (const name of ['mica', 'photo', 'flat', 'rain', 'sunset']) {
+			root.setAttribute('data-nf-login-bg', name);
+			values[name] = getComputedStyle(document.body).backgroundImage;
+		}
+		sheet.remove();
+		root.removeAttribute('data-darkmode');
+		root.removeAttribute('data-nf-login-bg');
+		root.style.removeProperty('--nf-photo');
+		return values;
+	}, bg);
+	if (!backgrounds.photo.includes('data:image/webp') || backgrounds.flat !== 'none' ||
+		!backgrounds.mica.includes('gradient') || new Set(Object.values(backgrounds)).size !== 5)
+		bad('тёмная тема перекрывает выбранный фон экрана входа');
 	if (await p.isChecked('#nf-remember')) bad('при первом входе флажок уже отмечен');
 	await p.check('#nf-remember'); await p.fill('input[type=text]', 'admin'); await p.fill('input[type=password]', 'secret');
 	await p.evaluate(() => document.querySelector('button.important').click());

@@ -89,6 +89,16 @@ async function lazyScenes() {
 }
 (async()=>{
  await lazyScenes();
+ for (const [code, stdout, expected] of [
+  [0, '{"ok":true}', 'Пакет отправлен.'], [1, '{"ok":true}', 'Не получилось.'],
+  [0, '{"ok":false,"error":"WoL unavailable"}', 'WoL unavailable'], [0, 'bad', 'Не получилось.']
+ ]) {
+  const alerts=[];
+  const wake=bind(section(M+'nightfall-monitor-devices.js', 'function wakeDevice(', 'function openDevCard('), 'wakeDevice',
+   {fs:{exec:async()=>({code,stdout})},window:{alert:s=>alerts.push(s)},_:s=>s});
+  await wake('02:11:22:33:44:55');
+  assert.deepStrictEqual(alerts,[expected]);
+ }
  for (const state of ['error','rolledback','rollback_failed']) {
   const queue=[]; let reads=0;
   const ctx={updBusy:false,h:()=>({style:{}}),openUpd(){},closeUpd(){},tr:t=>t,trUpd:t=>t,

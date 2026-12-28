@@ -191,6 +191,13 @@ NF_ROOT="$ROOT" NF_TMP="$TMP" NF_BACKUP_DIR= NF_MOUNTS="$TMP/mounts" "$TOOL" cre
 NF_ROOT="$ROOT" NF_TMP="$TMP" NF_BACKUP_DIR= NF_MOUNTS="$TMP/mounts" "$TOOL" create > "$TMP/auto3"
 [ "$(find "$AUTO_OUT" -maxdepth 1 -type f -name 'nightfall-backup-*.tar.gz' | wc -l | tr -d ' ')" -eq 2 ]
 echo "USB backup target and keep-last-2 rotation: ok"
+touch "$AUTO_OUT/nightfall-backup-test-router-lab-20010101-000000.tar.gz" "$AUTO_OUT/nightfall-backup-test-router-notes.tar.gz"
+NF_ROOT="$ROOT" NF_TMP="$TMP" NF_BACKUP_DIR= NF_MOUNTS="$TMP/mounts" NF_BACKUP_KEEP=1 "$TOOL" create > "$TMP/auto4"
+[ -f "$AUTO_OUT/nightfall-backup-test-router-lab-20010101-000000.tar.gz" ]
+[ -f "$AUTO_OUT/nightfall-backup-test-router-notes.tar.gz" ]
+[ -s "$(sed -n 's/^Резервная копия создана: //p' "$TMP/auto4")" ]
+[ "$(find "$AUTO_OUT" -maxdepth 1 -type f -name 'nightfall-backup-*.tar.gz' | wc -l)" -eq 3 ]
+echo "USB retention protects other routers, custom names and the newly verified archive: ok"
 
 echo "== safe temporary fallback when USB is absent =="
 printf '/dev/root / ext4 rw 0 0\n' > "$TMP/mounts"

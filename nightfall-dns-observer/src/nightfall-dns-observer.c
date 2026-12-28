@@ -126,13 +126,13 @@ struct entry {
     uint64_t expires;
     struct entry *next;
 };
-struct cache { struct entry *head; size_t count; };
+struct cache { struct entry *head; size_t count; int dirty; };
 
 static void cache_prune(struct cache *c, uint64_t now) {
     struct entry **pp = &c->head;
     while (*pp) {
         struct entry *e = *pp;
-        if (e->expires <= now) { *pp = e->next; free(e); c->count--; }
+        if (e->expires <= now) { *pp = e->next; free(e); c->count--; c->dirty = 1; }
         else pp = &e->next;
     }
 }
@@ -151,6 +151,7 @@ static void cache_add(struct cache *c, const char *ip, const char *host, const c
     if (ttl > MAX_TTL_SECONDS) ttl = MAX_TTL_SECONDS;
     for (e = c->head; e; e = e->next) {
         if (!strcmp(e->ip, ip) && !strcmp(e->hostname, host) && !strcmp(e->client, client) && !strcmp(e->mac, mac)) {
+            if (e->expires != now + ttl) c->dirty = 1;
             e->expires = now + ttl;
             records_refreshed++;
             return;
@@ -162,7 +163,7 @@ static void cache_add(struct cache *c, const char *ip, const char *host, const c
             struct entry **pp = &c->head, **oldest = pp;
             uint64_t min_exp = UINT64_MAX;
             while (*pp) { if ((*pp)->expires < min_exp) { min_exp = (*pp)->expires; oldest = pp; } pp = &(*pp)->next; }
-            if (*oldest) { struct entry *victim = *oldest; *oldest = victim->next; free(victim); c->count--; cache_evictions++; }
+            if (*oldest) { struct entry *victim = *oldest; *oldest = victim->next; free(victim); c->count--; c->dirty = 1; cache_evictions++; }
         }
     }
     e = calloc(1, sizeof(*e));
@@ -172,7 +173,7 @@ static void cache_add(struct cache *c, const char *ip, const char *host, const c
     snprintf(e->client, sizeof(e->client), "%s", client);
     snprintf(e->mac, sizeof(e->mac), "%s", mac);
     e->expires = now + ttl;
-    e->next = c->head; c->head = e; c->count++; records_added++;
+    e->next = c->head; c->head = e; c->count++; c->dirty = 1; records_added++;
 }
 
 /* Keep multiple names for one IP and multiple clients; key is (IP, name, client, MAC). */
@@ -388,7 +389,8 @@ static void cache_load(struct cache *c, const char *path, uint64_t now) {
         int fields;
         if (line[0] == '#') continue;
         mac[0] = '\0';
-        fields = sscanf(line, "%45[^|]|%255[^|]|%llu|%45[^|]|%17[^\r\n]", ip, host, &expires, client, mac);
+        /* Legacy four-field maps have no final '|' after the client IP. */
+        fields = sscanf(line, "%45[^|]|%255[^|]|%llu|%45[^|\r\n]|%17[^\r\n]", ip, host, &expires, client, mac);
         if (fields < 4) continue;
         if (fields < 5) snprintf(mac, sizeof(mac), "-");
         if (expires > now && expires - now <= MAX_TTL_SECONDS) {
@@ -408,22 +410,25 @@ static void cache_load(struct cache *c, const char *path, uint64_t now) {
 static int cache_flush(struct cache *c, const char *path, uint64_t now) {
     char tmp[1024];
     FILE *f;
+    /* A clean map still needs recreating if tmpfs was cleared. */
+    if (!c->dirty && access(path, F_OK) == 0) return 0;
     if (snprintf(tmp, sizeof(tmp), "%s.tmp.%ld", path, (long)getpid()) >= (int)sizeof(tmp)) return -1;
     f = fopen(tmp, "w");
     if (!f) return -1;
-    (void)chmod(tmp, 0600);
+    if (chmod(tmp, 0600) != 0) { fclose(f); unlink(tmp); return -1; }
     fprintf(f, "# Nightfall DNS Observer map v2: IP|hostname|expires_epoch|client_ip|client_mac\n");
     for (struct entry *e = c->head; e; e = e->next) {
         if (e->expires > now) fprintf(f, "%s|%s|%llu|%s|%s\n", e->ip, e->hostname, (unsigned long long)e->expires, e->client, e->mac);
     }
     {
-        int failed = 0;
+        int failed = ferror(f);
         if (fflush(f) != 0) failed = 1;
         if (!failed && fsync(fileno(f)) != 0) failed = 1;
         if (fclose(f) != 0) failed = 1;
         if (failed) { unlink(tmp); return -1; }
     }
     if (rename(tmp, path) != 0) { unlink(tmp); return -1; }
+    c->dirty = 0;
     return 0;
 }
 
@@ -572,8 +577,19 @@ int main(void) {
         int tmpfd = mkstemp(path);
         struct cache loaded = {0};
         if (tmpfd < 0) return 1;
-        close(tmpfd); unlink(path);
+        FILE *legacy = fdopen(tmpfd, "w");
+        if (!legacy) return 1;
+        if (fputs("192.0.2.1|legacy.example|1090|192.0.2.9\r\n", legacy) < 0 || fclose(legacy)) return 1;
+        cache_load(&loaded, path, 1005);
+        if (loaded.count != 1 || strcmp(loaded.head->client, "192.0.2.9") ||
+            strcmp(loaded.head->mac, "-")) return 1;
+        cache_prune(&loaded, 1090);
+        if (loaded.count || !loaded.dirty) return 1;
         if (cache_flush(&c, path, 1005) != 0) return 1;
+        struct stat before, after;
+        if (c.dirty || stat(path, &before) || cache_flush(&c, path, 1006) ||
+            stat(path, &after) || before.st_ino != after.st_ino) return 1;
+        if (unlink(path) || cache_flush(&c, path, 1006)) return 1;
         cache_load(&loaded, path, 1005);
         unlink(path);
         if (loaded.count != c.count || !loaded.head || strcmp(loaded.head->mac, "02:00:00:00:00:05")) {
@@ -606,6 +622,7 @@ int main(int argc, char **argv) {
     signal(SIGINT, on_signal); signal(SIGTERM, on_signal);
     if (ensure_parent_dir(map_path) != 0) { perror("create map directory"); return 1; }
     now = (uint64_t)time(NULL); cache_load(&cache, map_path, now); cache_prune(&cache, now);
+    cache.dirty = 1; /* Publish normalized rows once after loading older maps. */
     fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
     if (fd < 0) { perror("socket(AF_PACKET)"); return 1; }
     {

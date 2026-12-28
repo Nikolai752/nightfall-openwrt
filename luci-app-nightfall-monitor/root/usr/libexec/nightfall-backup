@@ -71,9 +71,18 @@ prune_backups() {
  host=$1
  [ "$BACKUP_STORAGE" = external ] || return 0
  [ "$BACKUP_KEEP" -ge 1 ] 2>/dev/null || return 0
- # Timestamped names sort newest-first; only this router's completed archives are rotated.
+ # Accept only generated names. A host prefix can also match another router.
+ # Always retain the archive we just verified, even if the clock moved back.
  find "$OUTDIR" -maxdepth 1 -type f -name "nightfall-backup-$host-*.tar.gz" -print 2>/dev/null |
-  sort -r | awk -v keep="$BACKUP_KEEP" 'NR > keep { print }' |
+  awk -v prefix="$OUTDIR/nightfall-backup-$host-" -v current="$2" '
+   index($0,prefix)==1 && $0!=current {
+    s=substr($0,length(prefix)+1)
+    if (!sub(/[.]tar[.]gz$/, "", s)) next
+    n=split(s,a,"-")
+    if (n!=2 && !(n==3 && a[3]~/^[1-9][0-9]*$/)) next
+    if (length(a[1])==8 && a[1]~/^[0-9]+$/ && length(a[2])==6 && a[2]~/^[0-9]+$/)
+     printf "%s-%s-%010d %s\n", a[1], a[2], a[3]+0, $0
+   }' | LC_ALL=C sort -r | awk -v keep="$BACKUP_KEEP" 'NR >= keep { print $2 }' |
   while IFS= read -r old; do
    [ -n "$old" ] && rm -f "$old"
   done
@@ -214,7 +223,7 @@ create_backup() {
  mv "$DEST_TMP" "$dest" || fail "не удалось сохранить архив"
  DEST_TMP=
  chmod 600 "$dest" 2>/dev/null
- prune_backups "$host"
+ [ "$pinned" != 1 ] || prune_backups "$host" "$dest"
  say "Резервная копия создана: $display_dest"
  say "Файлов: $count"
  if [ "$BACKUP_STORAGE" = external ]; then

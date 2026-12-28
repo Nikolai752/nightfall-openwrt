@@ -222,7 +222,8 @@ if [ -n "$full" ]; then
 	fi
 	printf ',"dnsRecords":'
 	if [ -r "$self_dir/dns-observer.map" ]; then
-		awk 'END { printf "%d", NR }' < "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'
+		awk -F'|' -v now="$(date +%s)" '!/^#/ && NF >= 4 && $3 ~ /^[0-9]+$/ && $3 > now { n++ }
+			END { printf "%d", n }' < "$self_dir/dns-observer.map" 2>/dev/null || printf 'null'
 	else printf 'null'; fi
 	printf ',"timing":'
 	if [ -r "$self_dir/collector.timing" ]; then awk '{

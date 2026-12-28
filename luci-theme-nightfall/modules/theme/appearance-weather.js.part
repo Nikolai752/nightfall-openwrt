@@ -22,7 +22,8 @@
 		[ 'Красноярск', '56.01', '92.85' ], [ 'Воронеж', '51.67', '39.18' ], [ 'Пермь', '58.01', '56.23' ], [ 'Волгоград', '48.71', '44.51' ], [ 'Краснодар', '45.04', '38.98' ], [ 'Саратов', '51.53', '46.03' ],
 		[ 'Тюмень', '57.15', '65.53' ], [ 'Ижевск', '56.85', '53.2' ], [ 'Барнаул', '53.35', '83.77' ], [ 'Иркутск', '52.29', '104.3' ], [ 'Хабаровск', '48.48', '135.08' ], [ 'Владивосток', '43.12', '131.89' ],
 		[ 'Ярославль', '57.63', '39.87' ], [ 'Калининград', '54.71', '20.51' ], [ 'Мурманск', '68.97', '33.07' ], [ 'Сочи', '43.6', '39.73' ], [ 'Минск', '53.9', '27.57' ], [ 'Алматы', '43.24', '76.89' ], [ 'Киев', '50.45', '30.52' ] ];
-	var wxCode = '', wxTimer = 0, wxAt = 0;
+	var wxCode = '', wxTimer = 0, wxAt = 0, wxSite = '', wxRequest = null;
+	function wxLocation() { return parseFloat(prefs.wxLat) + ',' + parseFloat(prefs.wxLon); }
 	function todPhase() { var hr = new Date().getHours(); return hr >= 5 && hr < 8 ? 'dawn' : hr >= 8 && hr < 17 ? 'day' : hr >= 17 && hr < 21 ? 'dusk' : 'night'; }
 	function wxKind(code, day) {
 		if (code === 0 || code === 1) return day ? 'sun' : 'clear';
@@ -44,6 +45,8 @@
 		return 'cloud';
 	}
 	function wxDone(kind, la, lo) {
+		if (wxLocation() !== la + ',' + lo) return false;
+		wxSite = wxLocation();
 		wxCode = kind; wxAt = Date.now();
 		try { window.sessionStorage.setItem('nightfall-wx', JSON.stringify({ k: wxCode, t: wxAt, la: la, lo: lo })); } catch (e) { /* ignore */ }
 		skyUpdate(); return true;
@@ -53,19 +56,36 @@
 		var la = parseFloat(prefs.wxLat), lo = parseFloat(prefs.wxLon);
 		if (!window.fetch || !isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return Promise.resolve(false);
 		/* сначала Open-Meteo, если он недоступен (в России часто закрыт), то wttr.in */
-		return getJson('https://api.open-meteo.com/v1/forecast?latitude=' + la.toFixed(2) + '&longitude=' + lo.toFixed(2) + '&current=weather_code,is_day')
+		var site = wxLocation();
+		if (wxRequest && wxRequest.site === site) return wxRequest.promise;
+		var request = getJson('https://api.open-meteo.com/v1/forecast?latitude=' + la.toFixed(2) + '&longitude=' + lo.toFixed(2) + '&current=weather_code,is_day')
 			.then(function (j) { var c = j && j.current; if (!c) throw new Error('no'); return wxDone(wxKind(+c.weather_code, +c.is_day === 1), la, lo); })
 			.catch(function () {
+				if (wxLocation() !== site) return false;
 				return getJson('https://wttr.in/' + la.toFixed(2) + ',' + lo.toFixed(2) + '?format=j1')
 					.then(function (j) { var c = j && j.current_condition && j.current_condition[0]; if (!c) throw new Error('no'); return wxDone(wwoKind(+c.weatherCode, todPhase() !== 'night'), la, lo); });
-			}).catch(function () { return false; });
+			}).catch(function () { return false; }).then(function (ok) {
+				if (wxRequest && wxRequest.promise === request) wxRequest = null;
+				return ok;
+			});
+		wxRequest = { site: site, promise: request };
+		return request;
 	}
 	function skyUpdate() {
 		root.setAttribute('data-nf-tod', todPhase());
 		if (prefs.bg === 'weather') {
-			if (!wxCode) { try { var c = JSON.parse(window.sessionStorage.getItem('nightfall-wx') || 'null'); if (c && Date.now() - c.t < 1800000) { wxCode = c.k; wxAt = c.t; } } catch (e) { /* ignore */ } }
+			var site = wxLocation();
+			if (site !== wxSite) { wxCode = ''; wxAt = 0; wxSite = site; }
+			if (!wxCode) {
+				try {
+					var c = JSON.parse(window.sessionStorage.getItem('nightfall-wx') || 'null');
+					if (c && site === c.la + ',' + c.lo && c.t <= Date.now() && Date.now() - c.t < 1800000) {
+						wxCode = c.k; wxAt = c.t;
+					}
+				} catch (e) { /* ignore */ }
+			}
 			root.setAttribute('data-nf-wx', wxCode || (todPhase() === 'night' ? 'clear' : 'sun'));
-			if (!wxCode || Date.now() - wxAt > 1800000) wxFetch();
+			if (!wxCode || Date.now() < wxAt || Date.now() - wxAt >= 1800000) wxFetch();
 		}
 		else root.removeAttribute('data-nf-wx');
 		if (!wxTimer && (prefs.bg === 'weather' || prefs.bg === 'tod')) wxTimer = setInterval(function () { skyUpdate(); }, 300000);
@@ -173,13 +193,6 @@
 		if (prefs.loginBg === 'photo' && d && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(d)) root.style.setProperty('--nf-photo', 'url("' + d + '")');
 		else root.style.removeProperty('--nf-photo');
 	}
-	function fetchPhoto() {
-		if (prefs.loginBg !== 'photo' || !window.fetch) return;
-		try { if (window.localStorage.getItem(PHOTOKEY)) return; } catch (e) { return; }
-		window.fetch(BASE + 'bg.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-			if (d && typeof d.d === 'string') { try { window.localStorage.setItem(PHOTOKEY, d.d); } catch (e) { /* ignore */ } applyPhoto(); }
-		}).catch(function () { /* нет фото на роутере */ });
-	}
 	function readPhoto(file, done) {
 		var img = new Image(), url = window.URL.createObjectURL(file);
 		img.onload = function () {
@@ -237,6 +250,8 @@
 	/* changes made in another tab */
 	window.addEventListener('storage', function (ev) {
 		if (ev.key === KEY) { prefs = load(); applyAll(); refreshPanel(); }
+		if (ev.key === PHOTOKEY) applyPhoto();
+		if (ev.key === LOGOKEY) applyLogo();
 	});
 
 	applyAll();

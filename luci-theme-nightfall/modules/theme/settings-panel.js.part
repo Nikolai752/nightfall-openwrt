@@ -351,7 +351,10 @@
 					h('div', { 'class': 'nf-pop-note', text: tr('Настройки автоматически сохраняются на роутере и подтягиваются в других браузерах после входа в LuCI.') }),
 					h('div', { 'class': 'nf-pop-io' }, [
 						h('button', { type: 'button', text: tr('На роутер'), onclick: function () { syncNote(tr('Отправляю…')); pushNow(true); } }),
-						h('button', { type: 'button', text: tr('С роутера'), onclick: function () { syncNote(tr('Загружаю…')); pull(true).then(function () { syncNote(tr('Настройки взяты с роутера.')); }); } })
+						h('button', { type: 'button', text: tr('С роутера'), onclick: function () {
+							syncNote(tr('Загружаю…'));
+							pull(true).then(function (ok) { syncNote(ok ? tr('Настройки взяты с роутера.') : tr('Не удалось загрузить настройки с роутера.')); });
+						} })
 					]),
 					refs.syncNote,
 					h('div', { 'class': 'nf-pop-io' }, [

@@ -93,11 +93,15 @@ list)
 					[ "$mode" = pending ] || active=true
 				fi
 			fi
+			[ -z "$q" ] || q=$(quota_mb "$q") || q=
 			extra=',"enforcement":"'$mode'","ownQuota":'${q:-0}
 			[ -z "$via" ] || extra=$extra',"upstream":"'$via'","proxyState":"'$nud'"'
 			[ "$shared" != 1 ] || extra=$extra',"shared":true'
 			[ "$rs" != pause ] || extra=$extra',"pauseLeft":'$(pause_left "$m")
-			[ -n "$q" ] || q=$(grow "$gr" | cut -d'|' -f5)
+			if [ -z "$q" ]; then
+				q=$(grow "$gr" | cut -d'|' -f5)
+				[ -z "$q" ] || q=$(quota_mb "$q") || q=
+			fi
 			[ -n "$q" ] && u=$(used_of "$m") || u=0
 			[ "$on" = 1 ] && on=true || on=false
 			[ "$man" = 1 ] && man=true || man=false
@@ -173,9 +177,9 @@ quota)
 	if [ "$3" = off ]; then set_row "$m" "$R_NAME" "$R_MAN" "$R_F" "$R_T" "" "" "$R_D" "$R_X"
 	else
 		case "$3" in ''|*[!0-9]*) fail "лимит нужен числом мегабайт" ;; esac
-		[ "$3" -ge 1 ] && [ "$3" -le 1000000 ] || fail "лимит от 1 до 1000000 МБ"
+		limit=$(quota_mb "$3") || fail "лимит от 1 до 1000000 МБ"
 		check_target "$m"
-		set_row "$m" "$(clean "${4:-$R_NAME}")" "$R_MAN" "$R_F" "$R_T" "$3" "" "$R_D" "$R_X"
+		set_row "$m" "$(clean "${4:-$R_NAME}")" "$R_MAN" "$R_F" "$R_T" "$limit" "" "$R_D" "$R_X"
 	fi
 	apply_reply ;;
 meta)
@@ -263,8 +267,8 @@ gquota)
 	if [ "$3" = off ]; then gset "$g" "$m" "$f" "$t" "" "" "$gd" "$gx"
 	else
 		case "$3" in ''|*[!0-9]*) fail "лимит нужен числом мегабайт" ;; esac
-		[ "$3" -ge 1 ] && [ "$3" -le 1000000 ] || fail "лимит от 1 до 1000000 МБ"
-		gset "$g" "$m" "$f" "$t" "$3" "" "$gd" "$gx"
+		limit=$(quota_mb "$3") || fail "лимит от 1 до 1000000 МБ"
+		gset "$g" "$m" "$f" "$t" "$limit" "" "$gd" "$gx"
 	fi
 	apply_reply ;;
 log)

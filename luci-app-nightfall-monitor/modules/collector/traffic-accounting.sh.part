@@ -1,23 +1,34 @@
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
 # traffic.daily: строки «ГГГГММДД принято_байт отправлено_байт», не более 400 дней.
 td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0
-traffic_day() {
+traffic_flush() {
+	local input
+	[ -n "$td_date" ] || return 0
+	input="$DIR/traffic.daily"; [ -e "$input" ] || input=/dev/null
+	# Keep the latest 399 other dates. Never publish a partial read or write.
+	awk -v d="$td_date" -v rx="$td_rx" -v tx="$td_tx" '
+		$1 != d { row[n % 399]=$0; n++ }
+		END {
+			for (i=(n>399 ? n-399 : 0); i<n; i++) print row[i % 399]
+			printf "%s %s %s\n", d, rx, tx
+		}' "$input" > "$DIR/traffic.daily.tmp" && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily" || return 1
+	td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now
+}
+
+traffic_day() {  # Exact byte deltas, before rounding to bytes per second.
+	local d down="$1" up="$2"
 	[ "$rx" -ge 0 ] 2>/dev/null && [ "$dtm" -gt 0 ] || return 0
 	d=$(date +%Y%m%d)
 	[ "$d" -gt 20240101 ] 2>/dev/null || return 0    # часы ещё не синхронизированы
 	if [ "$d" != "$td_date" ]; then
-		td_date=$d; td_rx=0; td_tx=0
+		traffic_flush || return 1
+		td_date=$d; td_rx=0; td_tx=0; td_flush=0
 		set -- $(awk -v d="$d" '$1 == d { print $2, $3 }' "$DIR/traffic.daily" 2>/dev/null)
 		[ -n "${1:-}" ] && { td_rx=$1; td_tx=$2; }
 		td_file_rx=$td_rx; td_file_tx=$td_tx
 	fi
-	td_rx=$((td_rx + rx * dtm)); td_tx=$((td_tx + tx * dtm))
-	if [ $((now - td_flush)) -ge 60 ]; then
-		{ [ -r "$DIR/traffic.daily" ] && awk -v d="$d" '$1 != d' "$DIR/traffic.daily" | tail -n 399
-		  echo "$d $td_rx $td_tx"; } > "$DIR/traffic.daily.tmp" 2>/dev/null && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily" && {
-			td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now
-		}
-	fi
+	td_rx=$((td_rx + down)); td_tx=$((td_tx + up))
+	if [ $((now - td_flush)) -ge 60 ] || [ "$now" -lt "$td_flush" ]; then traffic_flush; fi
 }
 
 archive_devday() {   # итоги устройств за закончившиеся сутки: «ГГГГММДД ip принято отправлено mac» (отчёт «Трафик по месяцам → день»)
