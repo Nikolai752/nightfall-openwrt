@@ -112,10 +112,34 @@
 	/* то же для иконок в заголовках карточек: без задержки, чтобы заголовок не подпрыгивал после опроса */
 	function scheduleIcons() { addIcons(); }
 
-	/* ---- the active menu item is a pill that glides to the item under the cursor and back ---- */
+	/* Keep flyouts beside the icon rail as it scrolls. */
+	function initMiniFlyouts(menu) {
+		var rail = menu.closest('header');
+		if (!rail || menu.dataset.nfFlyouts) return;
+		menu.dataset.nfFlyouts = '1';
+		rail.classList.add('nf-mini-ready');
+		function placeFlyouts() {
+			if (document.documentElement.getAttribute('data-nf-nav') !== 'mini' || window.innerWidth < 900) return;
+			menu.querySelectorAll(':scope > li.dropdown:hover, :scope > li.dropdown:focus-within').forEach(function (item) {
+				var panel = item.querySelector(':scope > .dropdown-menu');
+				if (!panel || !panel.offsetHeight) return;
+				var rect = item.getBoundingClientRect();
+				var top = Math.max(4, Math.min(rect.top, window.innerHeight - panel.offsetHeight - 4));
+				panel.style.setProperty('--nf-fly-top', top + 'px');
+				panel.style.setProperty('--nf-fly-left', rect.right + 'px');
+			});
+		}
+		menu.addEventListener('mouseover', placeFlyouts);
+		menu.addEventListener('focusin', placeFlyouts);
+		rail.addEventListener('scroll', placeFlyouts, { passive: true });
+		window.addEventListener('resize', placeFlyouts);
+	}
+
 	function initPill() {
 		var menu = document.getElementById('topmenu');
-		if (!menu || menu.querySelector('.nf-pill') || !window.requestAnimationFrame) return;
+		if (!menu) return;
+		initMiniFlyouts(menu);
+		if (menu.querySelector('.nf-pill') || !window.requestAnimationFrame) return;
 		var pill = h('span', { 'class': 'nf-pill', 'aria-hidden': 'true' });
 		menu.insertBefore(pill, menu.firstChild);
 		document.body.classList.add('nf-pill-on');

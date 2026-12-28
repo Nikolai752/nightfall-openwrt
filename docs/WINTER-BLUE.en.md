@@ -8,6 +8,8 @@ Progress is local to this browser. Sign-in settings omit Router and Network resi
 
 ## Changes in v10
 
+Scroll the collapsed desktop menu to reach the lower icons and Log out. During the downhill event, penguins follow the snow surface even after you clear a path.
+
 Walking speed stays consistent across rendering profiles. Automatic detail reduction responds to sustained load. Check the actual frame rate in Диагностика.
 
 Clearing snow builds small banks. With physics enabled and nonzero density, snow occasionally slides off cards. Flakes drift around ledges. Weather changes gradually.
