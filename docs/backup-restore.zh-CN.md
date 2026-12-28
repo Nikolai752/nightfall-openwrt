@@ -8,7 +8,7 @@ Nightfall 备份保存应用设置和个性化内容。请另行备份 OpenWrt �
 
 若 `PERSIST_DIR=/mnt/sda1/nightfall` 且 USB/SD 分区已挂载，归档保存在 `/mnt/sda1/nightfall-backups/`。外部存储不可用时，工具会提示临时目录 `/tmp/nightfall-backups/`。请在重启前将归档复制到其他设备。重新挂载后，新备份会再次写入外部存储。
 
-`BACKUP_KEEP` 控制本机外部存储中已完成的备份数量（1 至 20，默认 5）。此轮换策略不清理内存中的临时备份。
+`BACKUP_KEEP` 控制本机外部存储中已完成且自动命名的备份数量（1 至 20，默认 5）。即使校正时钟也保留刚验证的归档；不删除主机名前缀相同的其他路由器归档及自定义名称的归档。此轮换策略不清理内存中的临时备份。
 
 ```sh
 grep -E '^(PERSIST_DIR|BACKUP_KEEP)=' /etc/nightfall-monitor.conf

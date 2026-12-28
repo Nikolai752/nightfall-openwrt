@@ -109,6 +109,6 @@ grep -E '^(mode|persist|persist_dir|persist_last|persist_error|persist_blocked)=
 df -h
 ```
 
-启用持久化后，请检查 `persist_dir` 所在分区已挂载、`persist=1`、`persist_error=0`、`persist_blocked=0`，并确认下次保存后 `persist_last` 已更新。重启可能丢失内存中尚未保存的时段。若恢复失败，请保留归档并检查挂载、剩余空间和日志。[设置备份](backup-restore.zh-CN.md) 和历史记录持久化相互独立。
+启用持久化后，请检查 `persist_dir` 所在分区已挂载、`persist=1`、`persist_error=0`、`persist_blocked=0`，并确认下次保存后 `persist_last` 已更新。重启可能丢失内存中尚未保存的时段。 `traffic.daily` 中的 WAN 每日总量使用精确的接口计数增量。Collector 正常停止时会尝试保存当天及其他日期的待写增量。若本地 WAN 写入失败，其他历史文件仍会保存到可用存储，且持久化状态报告错误。待写增量在成功写入前保留于 RAM；从 USB 恢复时保留 `apps.hist` 的两个额外 Steer 字段。若恢复失败，请保留归档并检查挂载、剩余空间和日志。[设置备份](backup-restore.zh-CN.md) 和历史记录持久化相互独立。
 
 分享诊断结果前请隐藏地址、设备名称和域名。

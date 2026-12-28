@@ -39,16 +39,67 @@ if (result.ok !== false || !result.error.includes("USB") || !result.error.includ
 [ ! -e "$T/sent" ]
 echo "OK: multi-line backup failures return valid diagnostic JSON"
 
-# There is one remaining slot after expiring old records. Parallel callers
-# must not all claim it, even when the clock has moved backwards after boot.
-awk -v now="$(date +%s)" 'BEGIN { for (i=0;i<29;i++) print now-i; print now-4000; print now+86400 }' > "$T/tg.rate"
-for i in 1 2 3 4; do sh "$notify" send fixture & done
-wait
-[ "$(wc -l < "$T/tg.rate")" -eq 30 ]
-[ "$(wc -l < "$T/sent")" -eq 1 ]
-if sh "$notify" send-report fixture; then exit 1; fi
-[ "$(wc -l < "$T/sent")" -eq 1 ]
-echo "OK: concurrent alerts share one hourly limit and reports require delivery"
+# Freeze time for the expiry fixture: a runner's wall clock must not alter
+# the number of free slots while the four callers are being launched.
+export NF_RATE_TEST_NOW=1800000000 NF_RATE_TEST_DATE="$(command -v date)"
+cat > "$T/date" <<'STUB'
+#!/bin/sh
+if [ "$1" = +%s ]; then echo "$NF_RATE_TEST_NOW"; else exec "$NF_RATE_TEST_DATE" "$@"; fi
+STUB
+chmod +x "$T/date"
+rate_case() {
+	label=$1; rate_path=$2
+	printf 'Testing Telegram rate reservation: %s\n' "$label"
+	: > "$T/sent"
+	# One remaining slot, one expired record and one future-dated record.
+	awk -v now="$NF_RATE_TEST_NOW" 'BEGIN { for (i=0;i<29;i++) print now-i; print now-4000; print now+86400 }' > "$T/tg.rate"
+	pids=""
+	for i in 1 2 3 4; do PATH="$rate_path" sh "$notify" send fixture & pids="$pids $!"; done
+	for pid in $pids; do
+		if ! wait "$pid"; then echo "FAIL: Telegram caller failed ($label)" >&2; exit 1; fi
+	done
+	rows=$(wc -l < "$T/tg.rate"); sent=$(wc -l < "$T/sent")
+	if [ "$rows" -ne 30 ] || [ "$sent" -ne 1 ]; then
+		echo "FAIL: $label: expected 30 rows and 1 delivery, got $rows rows and $sent deliveries" >&2
+		exit 1
+	fi
+	if PATH="$rate_path" sh "$notify" send-report fixture; then echo "FAIL: $label: report succeeded at limit" >&2; exit 1; fi
+	[ "$(wc -l < "$T/sent")" -eq 1 ] || { echo "FAIL: $label: extra delivery" >&2; exit 1; }
+	echo "OK: $label: concurrent alerts share one hourly limit and reports require delivery"
+}
+rate_case "standard guard" "$T:$PATH"
+
+# Force the real no-flock fallback using only the required utility applets.
+# A stale PID marker must be recovered without losing a concurrent owner.
+mkdir "$T/no-flock"
+for cmd_name in sh dirname sed head cat awk mv rm mkdir sleep mktemp wc tr ln readlink rmdir; do
+	ln -s "$(command -v "$cmd_name")" "$T/no-flock/$cmd_name"
+done
+ln -s "$T/date" "$T/no-flock/date"
+ln -s 99999999 "$T/.tg-rate-guard/writer.pid"
+rate_case "PID fallback" "$T/no-flock"
+[ ! -L "$T/.tg-rate-guard/writer.pid" ]
+(
+	# Reproduce the old stale-owner race deterministically: a contender
+	# replaces the stale marker while the stale PID check is in flight.
+	. "$app/root/usr/share/nightfall/write-lock.sh"
+	PATH="$T/no-flock"
+	guard="$T/race-guard"; mkdir "$guard"
+	ln -s 99999999 "$guard/writer.pid"
+	nf_mutation_cleanup() { :; }
+	sleep() { :; }
+	kill() {
+		if [ "$*" = "-0 99999999" ]; then
+			rm -f "$guard/writer.pid"
+			ln -s "$" "$guard/writer.pid"
+			return 1
+		fi
+		return 0
+	}
+	if nf_guard_acquire "$guard"; then echo "FAIL: replaced live marker was acquired" >&2; exit 1; fi
+	[ "$(readlink "$guard/writer.pid")" = "$" ]
+)
+echo "OK: fallback guard never removes a replaced owner after stale PID check"
 
 # Run the actual block command parser, quota arithmetic and JSON writers.
 # Stub live discovery, group UUID generation and nftables application.

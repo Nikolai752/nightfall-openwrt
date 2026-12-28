@@ -8,7 +8,7 @@ A Nightfall archive contains application settings and personalization. Back up O
 
 With `PERSIST_DIR=/mnt/sda1/nightfall` on mounted USB/SD storage, archives go to `/mnt/sda1/nightfall-backups/`. When external storage is unavailable, the helper reports a temporary location in `/tmp/nightfall-backups/`. Copy the archive off the router before rebooting. Once the mount returns, new backups use external storage again.
 
-`BACKUP_KEEP` retains 1 to 20 completed external backups from this router, default 5. This rotation does not apply to temporary RAM copies.
+`BACKUP_KEEP` retains 1 to 20 completed, automatically named external backups from this router, default 5. The newly verified archive is retained even after a clock correction; archives of another router with the same hostname prefix and custom-named archives are not removed. This rotation does not apply to temporary RAM copies.
 
 ```sh
 grep -E '^(PERSIST_DIR|BACKUP_KEEP)=' /etc/nightfall-monitor.conf

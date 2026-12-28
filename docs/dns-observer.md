@@ -51,7 +51,7 @@ For stable addresses only, an administrator can put one verified `MAC|IP` entry 
 
 ## Observer map
 
-The map is written atomically every five seconds and on clean shutdown:
+Every five seconds and on clean shutdown the Observer checks whether it needs to write the map. It replaces the file atomically when records change or the file is absent. Startup normalizes valid legacy four-column rows to the current format with `-` in the missing MAC field. The LuCI count includes unexpired data rows, not the header:
 
 ```text
 IP|hostname|expires_epoch|client_ip|client_mac

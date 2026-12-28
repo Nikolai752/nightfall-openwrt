@@ -109,6 +109,6 @@ grep -E '^(mode|persist|persist_dir|persist_last|persist_error|persist_blocked)=
 df -h
 ```
 
-With persistence enabled, check the volume containing `persist_dir`, `persist=1`, `persist_error=0`, `persist_blocked=0` and a newer `persist_last` after the next save. A reboot can lose the unsaved interval in RAM. If restore fails, keep the archive, check the mount, free space and logs. [Settings backups](backup-restore.en.md) and history persistence are separate.
+With persistence enabled, check the volume containing `persist_dir`, `persist=1`, `persist_error=0`, `persist_blocked=0` and a newer `persist_last` after the next save. A reboot can lose the unsaved interval in RAM. Daily WAN totals in `traffic.daily` use exact interface-counter increments. On graceful stop Collector attempts to flush the current day and any deferred dated increments. If the local WAN write fails, other history files are still saved to an available drive and persistence reports an error. Deferred increments remain in RAM until a successful flush; both extra Steer fields in `apps.hist` survive USB restoration. If restore fails, keep the archive, check the mount, free space and logs. [Settings backups](backup-restore.en.md) and history persistence are separate.
 
 Remove addresses, device names and domains before sharing diagnostics.
