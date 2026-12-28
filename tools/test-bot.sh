@@ -388,7 +388,7 @@ rm -f "$T/widget.fail"
 conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/widget"; runbot
 grep 'METHOD sendMessage' "$T/calls" | grep -q 'Живые виджеты' && grep 'METHOD sendMessage' "$T/calls" | grep -q 'последняя ошибка' && ok "/widget: показывает последнюю ошибку" || bad "/widget: $(cut -c1-120 "$T/calls")"
 printf '%s %s\n' "$(date +%s)" '{"ok":false,"error_code":400,"description":"Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED"}' > "$T/bot.widget.err"; rm -f "$T/mid"; upd 111 111 "/widget"; runbot
-grep 'METHOD sendMessage' "$T/calls" | grep -q 'включаются постепенно' && ok "/widget: объясняет ошибку INPUT_MEDIA_WIDGET_NOT_ALLOWED" || bad "/widget: нет пояснения к NOT_ALLOWED: $(cut -c1-160 "$T/calls")"
+grep 'METHOD sendMessage' "$T/calls" | grep -q 'Telegram отклонил отправку виджета' && ok "/widget: объясняет ошибку INPUT_MEDIA_WIDGET_NOT_ALLOWED" || bad "/widget: нет пояснения к NOT_ALLOWED: $(cut -c1-160 "$T/calls")"
 grep 'METHOD sendMessage' "$T/calls" | grep -q 'Настройка: включены' && ok "/widget: показывает, что виджеты включены" || bad "/widget: нет состояния настройки"
 NF_W="$T/nowidgets" conf 111 "" "" 1 1; rm -f "$T/mid"; upd 111 111 "/status"; NF_W="$T/nowidgets" runbot
 grep -q 'METHOD sendWidget' "$T/calls" && bad "виджет: отправлен без файла" || ok "виджет: нет файла шаблона, пришёл обычный текст"
@@ -408,6 +408,10 @@ case "$st" in *'🧠 Процессор'*'🟥🟥🟥🟥🟥🟥🟥🟥🟥�
 case "$st" in *'🔴 Температура: 88.0'*'🔴 Интернет: НЕТ СВЯЗИ'*|*'🔴 Интернет: НЕТ СВЯЗИ'*'🔴 Температура: 88.0'*) ok "статус: нет связи и жара красные" ;; *) bad "статус: красные: $st" ;; esac
 printf '1700000000 12 0 61.5 1250000 125000 0 12.3\n' > "$T/hist.fine"
 # запрос из виджета
+conf 111 "" "" 1 0; wq 111 s; runbot
+grep '^ANS' "$T/calls" | grep -q 'widget_query_id=wq77' && ! grep '^ANS' "$T/calls" | grep -q 'data=' && ok "виджет: выключение останавливает передачу статистики" || bad "виджет: старая карточка получила данные после выключения"
+conf 111 "" "" 1 1; wq 111 s; sed -i 's/"from":{"id":111/"from":{"id":222/' "$T/updates"; runbot
+grep '^ANS' "$T/calls" | grep -q 'widget_query_id=wq77' && ! grep '^ANS' "$T/calls" | grep -q 'data=' && ok "виджет: проверен отправитель" || bad "виджет: данные отправлены другому пользователю"
 conf 111 "" "" 1 1; wq 111 s; runbot
 a=$(grep '^ANS' "$T/calls" | sed 's/.*widget_query_id=wq77.*data=\({.*}\).*/\1/')
 printf '%s' "$a" | python3 -I -c 'import sys,json; d=json.loads(sys.stdin.read()); assert d["c"]==12 and d["m"]==60' 2>/dev/null && ok "виджет: запрос «s» получил свежие данные" || bad "виджет: ответ на запрос: $(grep '^ANS' "$T/calls")"

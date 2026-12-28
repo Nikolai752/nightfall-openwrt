@@ -63,8 +63,12 @@ while :; do
 			[ "$chat" = "$CHAT" ] || continue          # чужим не отвечаем
 			FROM=$frm; ADM=0; is_admin "$frm" && ADM=1
 			if [ -n "$wq" ]; then   # запрос из виджета: ответить надо в течение 15 секунд, состояние хранит бот
-				case "$dt" in s) ans=$(status_json) ;; *) ans="" ;; esac
-				"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" --data-urlencode "data=$ans" >/dev/null 2>&1
+				# A previously delivered widget may still be visible after opt-out.
+				if [ "$dt" = s ] && widgets_on && [ "$frm" = "$CHAT" ]; then
+					"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" --data-urlencode "data=$(status_json)" >/dev/null 2>&1
+				else
+					"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" >/dev/null 2>&1
+				fi
 				continue
 			fi
 			# «убирать за собой»: в личном чате в чате остаётся один свежий ответ внизу (в группе чужие сообщения не трогаем)
