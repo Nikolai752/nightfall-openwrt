@@ -62,10 +62,14 @@ persist_warn() {
 }
 
 persist() {
-	local mi mp rel rc
-	# A service restart also preserves the last partial minute in RAM-only mode.
-	if [ "${collector_stopping:-0}" = 1 ]; then traffic_flush || return 1; fi
-	[ -n "$PERSIST_DIR" ] || return 0
+	local mi mp rel rc wan_failed=0
+	# A service restart preserves the last partial minute in RAM-only mode.
+	# A localized WAN write failure must not discard the rest of USB history.
+	if [ "${collector_stopping:-0}" = 1 ]; then traffic_flush || wan_failed=1; fi
+	if [ -z "$PERSIST_DIR" ]; then
+		[ "$wan_failed" = 0 ] || { persist_warn "Не удалось записать суточные итоги WAN в RAM" 1; return 1; }
+		return 0
+	fi
 	mi=$(persist_mount_info "$PERSIST_DIR")
 	if [ -z "$mi" ] || on_flash "$PERSIST_DIR"; then
 		case "$PERSIST_DIR" in
@@ -121,6 +125,10 @@ persist() {
 		return 1
 	fi
 
+	if [ "$wan_failed" = 1 ]; then
+		persist_warn "Не удалось записать свежие суточные итоги WAN; остальные файлы истории сохранены" 1
+		return 1
+	fi
 	persist_ok=1
 	persist_last=$(date +%s)
 	persist_kb=$(du -sk "$PERSIST_DIR" 2>/dev/null | awk '{ print $1 + 0 }')

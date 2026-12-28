@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 COLLECTOR="luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector"
 CONFIG="luci-app-nightfall-monitor/root/usr/libexec/nightfall-config"
+LIFECYCLE="luci-app-nightfall-monitor/root/usr/libexec/nightfall-collector-lifecycle"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT HUP INT TERM
 mkdir -p "$T/usb/nightfall" "$T/ram"
@@ -23,7 +24,7 @@ echo '20261116|192.0.2.9|video|VPN|100|60|70|9' >> "$T/usb/nightfall/apps.hist"
 # Extract the production persistence functions; tests exercise the real collector logic.
 awk '
   /^PFILES=/ { print; next }
-  /^(restore_recover|archive_devday|traffic_day|traffic_flush|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
+  /^(restore_recover|archive_devday|traffic_day|traffic_flush|traffic_defer|compact_apps|persist_mount_info|on_flash|persist_overlay_space_ok|persist_warn|persist|persist_check|restore)\(\) \{/ { inside=1 }
   inside { print }
   inside && /^}/ { inside=0 }
 ' "$COLLECTOR" > "$T/functions.sh"
@@ -112,6 +113,121 @@ td_date=
 	[ "$(wc -l < "$DIR/traffic.daily")" -eq 2 ]
 )
 pass "WAN preserves sub-byte/s samples across midnight and service stop"
+
+(
+	DIR="$T/wan-pending"; mkdir "$DIR"; PERSIST_DIR=
+	td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0; td_pending=""
+	date() { echo "$day"; }
+	day=20261117; dtm=15; rx=0; tx=0
+	now=100; traffic_day 10 100
+	now=115; traffic_day 5 50
+	mkdir "$DIR/traffic.daily.tmp"
+	day=20261118; now=130
+	if traffic_day 20 200; then exit 1; fi
+	now=145; if traffic_day 40 400; then exit 1; fi
+	day=20261119; now=160
+	if traffic_day 8 80; then exit 1; fi
+	# A clock correction can revisit a deferred date before the write recovers.
+	day=20261118; now=120
+	if traffic_day 2 20; then exit 1; fi
+	grep -Fxq '20261117 10 100' "$DIR/traffic.daily"
+	[ "$(wc -l < "$DIR/traffic.daily")" -eq 1 ]
+	rmdir "$DIR/traffic.daily.tmp"
+	day=20261119; now=175; traffic_day 10 100
+	collector_stopping=1; persist; traffic_flush
+	grep -Fxq '20261117 15 150' "$DIR/traffic.daily"
+	grep -Fxq '20261118 62 620' "$DIR/traffic.daily"
+	grep -Fxq '20261119 18 180' "$DIR/traffic.daily"
+	[ "$(wc -l < "$DIR/traffic.daily")" -eq 3 ]
+	[ -z "$td_pending" ]
+	# A new collector reads the same-day persisted baseline exactly once.
+	td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0
+	now=190; traffic_day 5 50; persist
+	grep -Fxq '20261119 23 230' "$DIR/traffic.daily"
+	[ "$(wc -l < "$DIR/traffic.daily")" -eq 3 ]
+)
+pass "WAN failed midnight writes retain each deferred date exactly once, including restart"
+
+(
+	DIR="$T/wan-stop-failure"; PERSIST_DIR="$T/usb/wan-stop-failure"
+	mkdir "$DIR" "$PERSIST_DIR"
+	PFILES="dev.day apps.hist traffic.daily"
+	persist_need_restore=0; collector_stopping=1
+	td_date=20261117; td_rx=312; td_tx=406; td_file_rx=300; td_file_tx=400; td_flush=100; td_pending=""; now=115
+	printf '20261117 300 400\n' > "$DIR/traffic.daily"
+	printf '20261117 300 400\n' > "$PERSIST_DIR/traffic.daily"
+	printf '192.0.2.1 900 600\n' > "$DIR/dev.day"
+	printf '192.0.2.1 500 300\n' > "$PERSIST_DIR/dev.day"
+	printf '20261116|192.0.2.1|Video|Direct|12|34\n' > "$DIR/apps.hist"
+	mkdir "$DIR/traffic.daily.tmp"
+	if persist; then exit 1; fi
+	[ "$persist_error" = 1 ] && [ "$persist_ok" = 0 ]
+	cmp "$DIR/dev.day" "$PERSIST_DIR/dev.day"
+	cmp "$DIR/apps.hist" "$PERSIST_DIR/apps.hist"
+	grep -Fxq '20261117 300 400' "$PERSIST_DIR/traffic.daily"
+	rmdir "$DIR/traffic.daily.tmp"
+	persist; persist
+	[ "$persist_ok" = 1 ] && [ "$persist_error" = 0 ]
+	grep -Fxq '20261117 312 406' "$PERSIST_DIR/traffic.daily"
+)
+pass "WAN stop write failure does not prevent saving other USB history and is reported"
+
+(
+	DIR="$T/wan-pending-usb"; PERSIST_DIR="$T/usb/wan-pending-usb"
+	mkdir "$DIR" "$PERSIST_DIR"
+	PFILES="traffic.daily"
+	persist_need_restore=1
+	td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0; td_pending=""
+	collector_stopping=0; date() { echo "$day"; }
+	day=20261117; dtm=15; rx=0; tx=0
+	now=100; traffic_day 10 100; now=115; traffic_day 5 50
+	printf '20261117 100 1000\n20261118 200 2000\n' > "$PERSIST_DIR/traffic.daily"
+	mkdir "$DIR/traffic.daily.tmp"
+	day=20261118; now=130
+	if traffic_day 20 200; then exit 1; fi
+	# USB merge changes the saved baseline, but not the deferred increments.
+	persist
+	[ "$td_rx $td_tx" = "115 1150" ]
+	grep -Fxq '20261118 200 2000' "$PERSIST_DIR/traffic.daily"
+	rmdir "$DIR/traffic.daily.tmp"
+	now=145; traffic_day 40 400
+	collector_stopping=1; persist; persist
+	grep -Fxq '20261117 115 1150' "$PERSIST_DIR/traffic.daily"
+	grep -Fxq '20261118 260 2600' "$PERSIST_DIR/traffic.daily"
+	[ "$(wc -l < "$PERSIST_DIR/traffic.daily")" -eq 2 ]
+)
+pass "deferred WAN dates survive late USB merge and repeated persistence"
+
+(
+	DIR="$T/wan-stop-commit"; mkdir "$DIR"; PERSIST_DIR=
+	td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0; td_pending=""
+	date() { echo "$day"; }
+	day=20261117; dtm=15; rx=0; tx=0
+	now=100; traffic_day 10 100
+	now=115; traffic_day 5 50
+	mkdir "$DIR/traffic.daily.tmp"
+	day=20261118; now=130
+	if traffic_day 20 200; then exit 1; fi
+	rmdir "$DIR/traffic.daily.tmp"
+	. "$LIFECYCLE"
+	collector_install_traps
+	# Deliver the stop handler at the most dangerous point: the file has
+	# been replaced, but traffic_flush has not cleared its queue yet.
+	mv() {
+		command mv "$@" || return 1
+		if [ "$2" = "$DIR/traffic.daily" ] && [ -n "$td_pending" ]; then
+			touch "$DIR/interrupted"
+			collector_stop
+		fi
+	}
+	now=145; traffic_day 40 400
+	exit 1   # the deferred stop must have finished by now
+)
+[ -f "$T/wan-stop-commit/interrupted" ]
+grep -Fxq '20261117 15 150' "$T/wan-stop-commit/traffic.daily"
+grep -Fxq '20261118 60 600' "$T/wan-stop-commit/traffic.daily"
+[ "$(wc -l < "$T/wan-stop-commit/traffic.daily")" -eq 2 ]
+pass "stop during successful WAN rename does not replay pending deltas"
 grep -qx "20261117 192.0.2.2 02:00:00:00:00:01 14 25" "$DIR/dev.attributed" && pass "USB restores sampled directional ownership" || fail "USB lost or reassigned owner"
 # Disconnect, collect in RAM, reconnect and verify no double-counting.
 printf '/dev/root / ext4 rw 0 0\n' > "$NF_MOUNTS"

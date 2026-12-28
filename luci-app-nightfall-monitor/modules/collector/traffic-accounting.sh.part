@@ -1,18 +1,56 @@
 # ---------- суточные итоги трафика WAN (для календаря «Трафик по месяцам») ----------
 # traffic.daily: строки «ГГГГММДД принято_байт отправлено_байт», не более 400 дней.
-td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0
+td_date=""; td_rx=0; td_tx=0; td_file_rx=0; td_file_tx=0; td_flush=0; td_pending=""
+traffic_defer() {
+	local d="$1" down="$2" up="$3" item rest pending=""
+	# One pending delta per date, not per sample, even during a long write failure.
+	for item in ${td_pending:-}; do
+		case "$item" in
+			"$d":*) rest=${item#*:}; down=$((down + ${rest%%:*})); up=$((up + ${rest#*:})) ;;
+			*) pending="$pending${pending:+ }$item" ;;
+		esac
+	done
+	td_pending="$pending${pending:+ }$d:$down:$up"
+}
+
 traffic_flush() {
-	local input
+	local input rc
 	[ -n "$td_date" ] || return 0
 	input="$DIR/traffic.daily"; [ -e "$input" ] || input=/dev/null
-	# Keep the latest 399 other dates. Never publish a partial read or write.
-	awk -v d="$td_date" -v rx="$td_rx" -v tx="$td_tx" '
-		$1 != d { row[n % 399]=$0; n++ }
+	# Stop may be requested immediately after mv. Defer that trap until
+	# the committed deltas are cleared, so a second flush cannot add them again.
+	td_flush_active=1
+	# Pending deltas belong to other dates. Merge them with the current
+	# disk rows (which may have been restored from USB) in the same commit.
+	if awk -v d="$td_date" -v rx="$td_rx" -v tx="$td_tx" -v pending="${td_pending:-}" '
+		BEGIN {
+			np=split(pending, entries, " ")
+			for (j=1; j<=np; j++) {
+				if (split(entries[j], p, ":") != 3) continue
+				dates[j]=p[1]; down[p[1]]=p[2]+0; up[p[1]]=p[3]+0
+			}
+		}
+		function keep(line) { row[n % 399]=line; n++ }
+		$1 != d {
+			if ($1 in down) {
+				keep(sprintf("%s %.0f %.0f", $1, $2+down[$1], $3+up[$1]))
+				delete down[$1]; delete up[$1]
+			} else keep($0)
+		}
 		END {
+			for (j=1; j<=np; j++) {
+				k=dates[j]
+				if (k in down) keep(sprintf("%s %.0f %.0f", k, down[k], up[k]))
+			}
 			for (i=(n>399 ? n-399 : 0); i<n; i++) print row[i % 399]
 			printf "%s %s %s\n", d, rx, tx
-		}' "$input" > "$DIR/traffic.daily.tmp" && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily" || return 1
-	td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now
+		}' "$input" > "$DIR/traffic.daily.tmp" && mv "$DIR/traffic.daily.tmp" "$DIR/traffic.daily"; then
+		td_file_rx=$td_rx; td_file_tx=$td_tx; td_flush=$now; td_pending=""; rc=0
+	else rc=1
+	fi
+	td_flush_active=0
+	if [ "${td_stop_pending:-0}" = 1 ]; then td_stop_pending=0; collector_stop; fi
+	return "$rc"
 }
 
 traffic_day() {  # Exact byte deltas, before rounding to bytes per second.
@@ -21,14 +59,20 @@ traffic_day() {  # Exact byte deltas, before rounding to bytes per second.
 	d=$(date +%Y%m%d)
 	[ "$d" -gt 20240101 ] 2>/dev/null || return 0    # часы ещё не синхронизированы
 	if [ "$d" != "$td_date" ]; then
-		traffic_flush || return 1
+		# The main loop already consumed this sample's WAN counters. Enqueue
+		# it before flushing the old date; the next read includes it on success.
+		if [ -n "$td_date" ]; then
+			traffic_defer "$d" "$down" "$up"
+			traffic_flush || return 1
+			down=0; up=0
+		fi
 		td_date=$d; td_rx=0; td_tx=0; td_flush=0
 		set -- $(awk -v d="$d" '$1 == d { print $2, $3 }' "$DIR/traffic.daily" 2>/dev/null)
 		[ -n "${1:-}" ] && { td_rx=$1; td_tx=$2; }
 		td_file_rx=$td_rx; td_file_tx=$td_tx
 	fi
 	td_rx=$((td_rx + down)); td_tx=$((td_tx + up))
-	if [ $((now - td_flush)) -ge 60 ] || [ "$now" -lt "$td_flush" ]; then traffic_flush; fi
+	if [ $((now - td_flush)) -ge 60 ] || [ "$now" -lt "$td_flush" ] || [ -n "${td_pending:-}" ]; then traffic_flush; fi
 }
 
 archive_devday() {   # итоги устройств за закончившиеся сутки: «ГГГГММДД ip принято отправлено mac» (отчёт «Трафик по месяцам → день»)
