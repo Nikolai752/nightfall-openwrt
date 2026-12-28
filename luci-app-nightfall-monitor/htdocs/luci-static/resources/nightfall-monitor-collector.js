@@ -176,6 +176,22 @@ return baseclass.extend({
 				return true;
 			}
 
+			function pollSpeed() {
+				if (!onTab('hist', 'diag') || !due('spd', S.spdRun ? 3 : 30)) return;
+				const started = S.spdT;
+				return callHistory([ 'speed' ]).then(r => {
+					if (started !== S.spdT) return;
+					const elapsed = Date.now() - started;
+					// A temporary RPC error does not mean the download has finished.
+					if (S.spdRun && !r && elapsed < 60000) return;
+					S.spd = r;
+					if (S.spdRun && elapsed > 4000 && (!r || !r.running)) {
+						S.spdRun = false;
+						if (!r) ui.addNotification(null, E('p', {}, _('Замер завершён, но результат не прочитан: ') + MISSING), 'danger');
+					}
+				});
+			}
+
 			function fetchExtras() {
 				const jobs = [];
 				if (due('alerts', ALERTS_EVERY * INTERVAL)) jobs.push(callHistory([ 'alerts' ]).then(r => { S.alerts = r; }));
@@ -201,9 +217,10 @@ return baseclass.extend({
 				if (S.tab === 'log' && (S.rlog === undefined || (S.rlAuto !== false && due('rlog', 20)))) jobs.push(fs.exec('/usr/libexec/nightfall-log', [ 'read', '800' ]).then(r => { try { S.rlog = JSON.parse(r.stdout); S.rlogUpdated = Date.now(); } catch (e) { S.rlog = null; } }).catch(() => { S.rlog = null; }));
 				if (S.tab === 'log' && due('blog', 30)) jobs.push(fs.exec('/usr/libexec/nightfall-block', [ 'log' ]).then(r => { try { S.blog = JSON.parse(r.stdout); } catch (e) { S.blog = null; } }).catch(() => { S.blog = null; }));
 				if (onTab('hist', 'log') && due('jrn', 30)) jobs.push(callHistory([ 'journal' ]).then(r => { S.jrn = r; }));
-				if (onTab('hist', 'diag') && due('spd', S.spdRun ? 3 : 30)) jobs.push(callHistory([ 'speed' ]).then(r => { S.spd = r; if (S.spdRun && Date.now() - (S.spdT || 0) > 4000 && (!r || !r.running)) { S.spdRun = false; if (r === false) ui.addNotification(null, E('p', {}, _('Замер завершён, но результат не прочитан: ') + MISSING), 'danger'); } }));
+				const speed = pollSpeed();
+				if (speed) jobs.push(speed);
 				if (S.tab === 'svcs' && due('svc', 6)) jobs.push(Promise.all([ L.resolveDefault(callInitList(), null), L.resolveDefault(callServiceList(), null) ]).then(r => { S.svc = { init: r[0], run: r[1] }; }));
-				if (onTab('hist', 'tg', 'settings') && (!S.cfg || !S.cfg.values) && due('cfg', 30)) {
+				if (onTab('hist', 'tg', 'settings', 'diag') && (!S.cfg || !S.cfg.values) && due('cfg', 30)) {
 					jobs.push(ensureTgConfig(false).then(r => {
 						if (S.tab === 'tg' && r && r.values) loadTgHealth(true);
 					}));
@@ -213,7 +230,10 @@ return baseclass.extend({
 			}
 
 			function tick(force) {
-				if (S.paused && !force) return Promise.resolve();
+				if (S.paused && !force) {
+					const speed = (S.spdRun || (S.spd && S.spd.running)) && pollSpeed();
+					return speed ? speed.then(refresh) : Promise.resolve();
+				}
 				const wantFull = force === true || S.tick++ % FULL_EVERY === 0 || (S.tab !== 'overview' && !S.full);
 				const extras = fetchExtras();
 				return Promise.all([ fs.exec(STATS, wantFull ? [ 'full' ] : []), wantFull ? fetchWifi() : Promise.resolve(undefined), extras ]).then(([ res, wifi ]) => {

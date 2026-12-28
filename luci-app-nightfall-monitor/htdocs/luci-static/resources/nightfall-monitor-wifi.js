@@ -168,6 +168,7 @@ return baseclass.extend({
 			S.airBusy = true; renderAir();
 			callHistory([ 'airscan' ]).then(async r => {
 				if (r && Array.isArray(r.radios)) await Promise.all(r.radios.map(async rd => {
+					if (rd.scan && rd.scan !== 'ok') return;
 					try { rd.allowed = await callFreq(rd.dev); } catch (_) { rd.allowed = []; }
 				}));
 				S.air = r || false; S.airT = Date.now();
@@ -197,7 +198,7 @@ return baseclass.extend({
 				}
 				return { ch: c, load, k };
 			});
-			const pool = width20 ? col.filter(x => supported.includes(x.ch)) : [];
+			const pool = width20 && (!rd.scan || rd.scan === 'ok') ? col.filter(x => supported.includes(x.ch)) : [];
 			const best = pool.reduce((m, x) => !m || x.load < m.load - 0.05 || (Math.abs(x.load - m.load) <= 0.05 && x.ch === own) ? x : m, null);
 			return { band, own, nets, col, best, cur: col.find(x => x.ch === own) || null, ht: rd.ht || '', auto: rd.cfg === 'auto' };
 		}
@@ -208,25 +209,38 @@ return baseclass.extend({
 			if (S.airBusy) { airBody.replaceChildren(E('div', { class: 'nfm-empty' }, _('Сканирую эфир… это занимает 5–15 секунд.'))); return; }
 			if (S.air === undefined) { airBody.replaceChildren(E('div', { class: 'nfm-hint' }, _('Покажет, какие соседние сети мешают вашему Wi‑Fi и какой канал свободнее. Сканирование на несколько секунд отвлекает радиомодуль, поэтому запускается только по кнопке: лучше не во время видеозвонка.')), E('div', { style: 'margin-top:8px' }, airBtn)); return; }
 			const R = S.air;
-			if (!R || !(R.radios || []).length) { airBody.replaceChildren(E('div', { class: 'nfm-hint' }, R === false ? _('Не удалось выполнить сканирование: обновите тему на роутере до последней версии.') : _('Радиомодули не найдены: включите Wi‑Fi в «Сеть → Беспроводная сеть».')), E('div', { style: 'margin-top:8px' }, airBtn)); return; }
+			const failed = _('Не удалось просканировать эфир. Повторите попытку.');
+			const retry = E('div', { style: 'margin-top:8px' }, airBtn);
+			if (!R || R.error || !Array.isArray(R.radios) || !Array.isArray(R.aps)) { airBody.replaceChildren(E('div', { class: 'nfm-hint' }, failed), retry); return; }
+			if (!R.radios.length) { airBody.replaceChildren(E('div', { class: 'nfm-hint' }, _('Радиомодули не найдены: включите Wi‑Fi в «Сеть → Беспроводная сеть».')), retry); return; }
+			let measured = false;
 			const secs = R.radios.map(rd => {
-				const m = airModel(rd, R.aps || []);
+				const m = airModel(rd, R.aps);
+				const title = E('h4', {}, [ BANDS[m.band] || '', E('small', {}, [ rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '') ]) ]);
+				const partial = _('Получены неполные данные. Повторите сканирование.');
+				if (rd.scan === 'failed' || !m.nets.length) {
+					const note = rd.scan === 'failed' ? failed : rd.scan === 'partial' ? partial : _('Соседних сетей не найдено.');
+					return E('div', { class: 'nfm-air-r' }, [ title, E('div', { class: 'nfm-hint' }, note) ]);
+				}
+				measured = true;
 				const mx = Math.max(3, ...m.col.map(x => x.load));
 				const bars = E('div', { class: 'nfm-air-bars' }, m.col.map(x => E('div', { class: 'nfm-air-b l' + airLv(x.load) + (x.ch === m.own ? ' own' : ''), title: _('Канал ') + x.ch + _(': сетей на нём ') + x.k + _(', нагрузка ') + nf1.format(x.load) + (x.ch === m.own ? _(' (ваш)') : '') }, E('i', { style: '--h:' + Math.max(3, Math.round(100 * Math.min(x.load, mx) / mx)) + '%' }))));
 				const xs = E('div', { class: 'nfm-air-x' }, m.col.map(x => E('span', { class: (x.ch === m.own ? 'own' : '') + (m.best && x.ch === m.best.ch && x.ch !== m.own ? ' best' : '') }, String(x.ch))));
 				let verdict;
-				if (!m.own) verdict = _('Канал роутера определить не удалось.');
+				if (rd.scan === 'partial') verdict = partial;
+				else if (!m.own) verdict = _('Канал роутера определить не удалось.');
 				else if (!m.best) verdict = _('Не хватило данных для рекомендации.');
 				else if (m.best.ch === m.own || !m.cur || m.cur.load - m.best.load < 0.4) verdict = [ _('Ваш канал '), E('b', {}, String(m.own)), m.cur && m.cur.load < 0.5 ? _(' свободен: менять ничего не нужно.') : _(' занят не сильнее других: менять канал нет смысла.') ];
 				else verdict = [ _('Канал '), E('b', {}, String(m.own)), _(' загружен (сетей на нём: ') + m.cur.k + _(', нагрузка ') + nf1.format(m.cur.load) + _('). Свободнее канал '), E('b', {}, String(m.best.ch)), _(' (нагрузка ') + nf1.format(m.best.load) + _('). Сменить: «Сеть → Беспроводная сеть → Изменить → Канал».') + (m.auto ? _(' Сейчас стоит «auto»: роутер выбирает сам, но не всегда удачно.') : '') ];
 				const top = m.nets.slice().sort((a, b) => b.sig - a.sig).slice(0, 8);
 				return E('div', { class: 'nfm-air-r' }, [
-					E('h4', {}, [ BANDS[m.band] || m.band, E('small', {}, [ rd.dev + (rd.ssid ? ' · ' + rd.ssid : '') + (m.own ? _(' · канал ') + m.own : '') + (m.ht ? ' · ' + m.ht : '') ]) ]),
+					title,
 					bars, xs, E('div', { class: 'nfm-air-v' }, verdict),
-					top.length ? E('table', { class: 'nfm-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Соседняя сеть')), E('th', { class: 'r' }, _('Канал')), E('th', { class: 'r' }, _('Сигнал')) ])),
-						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, [ x.ssid || E('i', {}, _('скрытая сеть')) ]), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) : E('div', { class: 'nfm-note-s' }, _('Соседних сетей не найдено.')) ]);
+					E('table', { class: 'nfm-table' }, [ E('thead', {}, E('tr', {}, [ E('th', {}, _('Соседняя сеть')), E('th', { class: 'r' }, _('Канал')), E('th', { class: 'r' }, _('Сигнал')) ])),
+						E('tbody', {}, top.map(x => E('tr', {}, [ E('td', {}, [ x.ssid || E('i', {}, _('скрытая сеть')) ]), E('td', { class: 'r' }, String(x.ch)), E('td', { class: 'r' }, x.sig + _(' дБм')) ]))) ]) ]);
 			});
-			airBody.replaceChildren(...secs, E('div', { class: 'nfm-note-s' }, _('Нагрузка считается по числу соседних сетей и их силе; на 2,4 ГГц учитывается наложение соседних каналов, поэтому советуются только 1, 6 и 11. На 5 ГГц советуются каналы без радиолокационного режима (DFS). Измерено ') + new Date(S.airT).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit' }) + '. ' + _('Каналы выше 6 ГГц и ширина канала 80/160 МГц в расчёте упрощены.')), E('div', { style: 'margin-top:8px' }, airBtn));
+			if (measured) secs.push(E('div', { class: 'nfm-note-s' }, _('Нагрузка считается по числу соседних сетей и их силе; на 2,4 ГГц учитывается наложение соседних каналов, поэтому советуются только 1, 6 и 11. На 5 ГГц советуются каналы без радиолокационного режима (DFS). Измерено ') + new Date(S.airT).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit' }) + '. ' + _('Каналы выше 6 ГГц и ширина канала 80/160 МГц в расчёте упрощены.')));
+			airBody.replaceChildren(...secs, retry);
 		}
 
 		const wifiTab = E('div', { hidden: true, 'data-nfm-wifi': '' }, [

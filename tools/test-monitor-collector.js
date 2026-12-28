@@ -13,8 +13,18 @@ function testSelfBackend() {
   const { spawnSync } = require('node:child_process');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nightfall-self-'));
   try {
-    const proc = path.join(tmp, 'proc'), data = path.join(tmp, 'data'), conf = path.join(tmp, 'conf');
+    const proc = path.join(tmp, 'proc'), data = path.join(tmp, 'data').split(path.sep).join('/'), conf = path.join(tmp, 'conf');
     fs.mkdirSync(proc); fs.mkdirSync(data);
+    // Both source and mount path can contain spaces. A malformed row only
+    // invalidates its own metric, not the entire stats response.
+    fs.writeFileSync(path.join(tmp, 'df'), [
+      '#!/bin/sh',
+      'echo "Filesystem 1024-blocks Used Available Capacity Mounted on"',
+      'case "$2" in',
+      '  /tmp) echo "tmpfs unknown 3 4 42% /tmp" ;;',
+      '  *) echo "Test drive 5000000000 3000000000 2000000000 60% /mnt/Test drive" ;;',
+      'esac', ''
+    ].join('\n'), { mode: 0o755 });
     function fixture(pid, ppid, name, argv, rss, ticks, start, state = 'S') {
       const dir = path.join(proc, String(pid)); fs.mkdirSync(dir);
       const fields = Array(30).fill(0);
@@ -38,11 +48,16 @@ function testSelfBackend() {
     fs.writeFileSync(path.join(data, 'info'), 'step=15\npersist=1\npersist_dir=' + data + '\npersist_kb=123\npersist_last=100\n');
     const script = path.join(__dirname, '../luci-app-nightfall-monitor/root/usr/libexec/nightfall-stats');
     const exec = args => {
-      const r = spawnSync('sh', [script, ...args], { encoding: 'utf8', env: { ...process.env, NF_SELF_PROC: proc, NF_SELF_DIR: data, NF_CONF: conf, NIGHTFALL_CT: path.join(tmp, 'missing') } });
+      const r = spawnSync('sh', [script, ...args], { encoding: 'utf8', env: {
+        ...process.env, PATH: tmp + path.delimiter + process.env.PATH,
+        NF_SELF_PROC: proc, NF_SELF_DIR: data, NF_CONF: conf, NIGHTFALL_CT: path.join(tmp, 'missing')
+      } });
       assert.equal(r.status, 0, r.stderr);
       return JSON.parse(r.stdout);
     };
     const d = exec(['full']);
+    assert.deepEqual(d.flash, [5000000000, 3000000000]);
+    assert.equal(d.tmp, null);
     assert.deepEqual(d.self.sort((a,b) => a[0]-b[0]), [
       [100,'collector',1000,20,1], [101,'collector',200,1,2], [102,'notify',300,10,3],
       [103,'notify',400,5,4], [104,'observer',500,33,5], [107,'bot',600,4,8]

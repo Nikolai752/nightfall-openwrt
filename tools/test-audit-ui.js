@@ -72,6 +72,39 @@ const six=air(radio,[]); assert.strictEqual(six.band,'6g');assert.deepStrictEqua
 assert.strictEqual(air({...radio,ht:'HE80'},[]).best,null);assert.strictEqual(air({...radio,ghz:0},[]).best,null);
 assert.strictEqual(air({...radio,allowed:[]},[]).best,null);assert.strictEqual(air({...radio,ghz:2.437,ch:6,allowed:[allowed(2437,6)]},[]).best.ch,6);
 
+// Exercise the actual Wi-Fi tab, including mixed success on different radios.
+{
+ const S = { airT: Date.now() };
+ let body;
+ function element(tag, attrs, children) {
+   const el = { attrs, children, replaceChildren(...items) { this.children = items; } };
+   if (attrs && attrs.class === 'nfm-air') body = el;
+   return el;
+ }
+ const panel = Function('baseclass', '_', 'E', wifi)({extend:x=>x}, x=>x, element);
+ const {renderAir} = panel.build({S, card:element, Format:{nf1:{format:String}}});
+ const text = x => Array.isArray(x) ? x.map(text).join('') : typeof x === 'string' ? x : x ? text(x.children) : '';
+ const ap = ['radio0','Test AP','02:00:00:00:00:02',5,-40];
+ S.air = {radios:[{...radio,scan:'ok'}, {...radio,dev:'radio1',scan:'failed'}],aps:[ap]};
+ renderAir();
+ assert.match(text(body.children[0]), /Test AP/);
+ assert.match(text(body.children[0]), /Свободнее канал 9/);
+ assert.match(text(body.children[1]), /Не удалось просканировать/);
+ assert.doesNotMatch(text(body.children[1]), /не найдено|свободен|Свободнее канал/);
+ S.air = {radios:[{...radio,scan:'partial'}],aps:[ap]};
+ renderAir();
+ assert.match(text(body), /неполные данные/);
+ assert.match(text(body), /Test AP/);
+ assert.doesNotMatch(text(body), /Свободнее канал|свободен/);
+ assert.strictEqual(air(S.air.radios[0], [ap]).best, null);
+ for (const scan of ['empty',undefined]) {
+   S.air = {radios:[{...radio,scan}],aps:[]};
+   renderAir();
+   assert.match(text(body), /Соседних сетей не найдено/);
+   assert.doesNotMatch(text(body), /свободен|Свободнее канал/);
+ }
+}
+
 const radios=bind(section(M+'nightfall-monitor-wifi.js','function collectRadios(','function fetchWifiModel('),'collectRadios',{});
 async function lazyScenes() {
  const vm=require('vm'), listeners={}, events=[], pending={}, counts={}; let bg='mica';
