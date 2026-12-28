@@ -9,19 +9,25 @@
 	}
 
 	function history() {
+		function unavailable() {
+			// Do not append the previous ping and packet loss as new samples.
+			S.net = S.gw = S.loss = S.online = null;
+			return false;
+		}
 		return fs.exec(HIST, [ 'alerts' ]).then(res => {
-			let h = null;
-			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
-			if (!h || !h.info || !h.info.started) { S.online = null; return; }
+			if (res.code) return unavailable();
+			const h = JSON.parse(res.stdout);
+			if (!h || !h.info || !h.info.started) return unavailable();
 			const last = (h.last || [])[0];
-			const fresh = last && h.now - last[0] <= 90;
-			S.net = fresh ? last[7] : null;
-			S.gw = fresh ? last[6] : null;
-			S.loss = fresh && last[8] != null && last[8] >= 0 ? last[8] : null;
-			S.online = fresh ? last[7] >= 0 : null;
+			if (!Array.isArray(last) || !Number.isFinite(h.now) || !Number.isFinite(last[0]) ||
+				h.now < last[0] || h.now - last[0] > 90) return unavailable();
+			S.net = Number.isFinite(last[7]) ? last[7] : null;
+			S.gw = Number.isFinite(last[6]) ? last[6] : null;
+			S.loss = Number.isFinite(last[8]) && last[8] >= 0 ? last[8] : null;
+			S.online = S.net == null ? null : S.net >= 0;
 			if ((h.active || []).some(a => a[0] === 'wan')) S.online = false;
-			return fresh;
-		}).catch(() => { S.online = null; });
+			return true;
+		}).catch(unavailable);
 	}
 
 	function seed() {

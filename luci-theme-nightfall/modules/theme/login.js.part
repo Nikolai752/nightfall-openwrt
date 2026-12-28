@@ -12,12 +12,25 @@
 			root.setAttribute('data-nf-logo', 'default');
 		}
 	}
-	function fetchLogo() {
-		if (!prefs.loginLogo || !window.fetch) return;
-		try { if (window.localStorage.getItem(LOGOKEY)) return; } catch (e) { return; }
-		window.fetch(BASE + 'logo.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-			if (d && typeof d.d === 'string') { try { window.localStorage.setItem(LOGOKEY, d.d); } catch (e) { /* ignore */ } applyLogo(); }
-		}).catch(function () { /* нет картинки на роутере */ });
+	function fetchLoginImages(refresh) {
+		if (!window.fetch) return;
+		function read(key, file, apply) {
+			var cached, stamp = localT();
+			try { cached = window.localStorage.getItem(key); } catch (e) { return; }
+			if (cached && !refresh) return;
+			window.fetch(BASE + file + '?' + Date.now(), { cache: 'no-store' })
+				.then(function (r) { return r.ok ? r.json() : null; })
+				.then(function (d) {
+					if (!d || typeof d.d !== 'string' || d.d === cached || localT() !== stamp) return;
+					if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(d.d)) return;
+					// Keep an upload or removal made while this download was in flight.
+					if (window.localStorage.getItem(key) !== cached) return;
+					window.localStorage.setItem(key, d.d);
+					apply();
+				}).catch(function () { /* keep the cached image */ });
+		}
+		if (prefs.loginLogo) read(LOGOKEY, 'logo.json', applyLogo);
+		if (prefs.loginBg === 'photo') read(PHOTOKEY, 'bg.json', applyPhoto);
 	}
 	function routerExec(args) {
 		var env = sid();

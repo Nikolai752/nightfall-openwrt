@@ -22,6 +22,13 @@ set_hours 008 8
 set_hours 010 10
 set_hours 0006 6
 
+NF_CONF="$CONF" NF_DEF="$DEFAULT" NF_NORESTART=1 sh "$CONFIG" set \
+	SPEED_HOURS=008 HIST_DAYS=010 FAN_PWM_MAX=0255 CPU_MINUTES=009 TG_CHAT=00123 | grep -q '"ok":true'
+for pair in SPEED_HOURS=8 HIST_DAYS=10 FAN_PWM_MAX=255 CPU_MINUTES=9 TG_CHAT=00123; do
+	awk -v pair="$pair" '$1 == pair { found=1 } END { exit !found }' "$CONF" || { echo "FAIL: missing $pair"; exit 1; }
+done
+echo "OK: only numeric settings are normalized"
+
 runtime_keep() {
 	value=$1 expected=$2
 	actual=$(

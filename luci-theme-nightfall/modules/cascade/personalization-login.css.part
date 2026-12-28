@@ -120,7 +120,9 @@ body.nf-blank {
 		linear-gradient(150deg, #dfeafb, #ece3fa 55%, #d8ecfb);
 	background-attachment: fixed;
 }
-:root[data-darkmode="true"] body.nf-blank {
+/* The default dark gradient must yield to the selected login background,
+   including modules loaded before this stylesheet. */
+:where(:root[data-darkmode="true"]) body.nf-blank {
 	background:
 		radial-gradient(900px 640px at 12% 18%, color-mix(in srgb, var(--nf-accent) 38%, transparent), transparent 62%),
 		radial-gradient(820px 700px at 88% 86%, #7a46d355, transparent 62%),

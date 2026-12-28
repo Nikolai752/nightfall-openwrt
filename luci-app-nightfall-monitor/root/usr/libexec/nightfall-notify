@@ -31,12 +31,27 @@ TG_HEALTH=0
 HEALTH_LOG="$TGDATA/tg.health"   # история API Telegram, USB при наличии, иначе /tmp
 BOT_HEALTH="$TGDATA/bot.health"   # история пульса бота
 
-fail() { printf '{"ok":false,"error":"%s"}\n' "$1"; exit 1; }
+fail() { printf '{"ok":false,"error":"%s"}\n' "$(json_escape "$1")"; exit 1; }
 
 # api МЕТОД [аргументы curl]: токен передаётся через stdin, чтобы не светиться в списке процессов
 json_escape() {
-	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'
+	printf '%s' "$1" | tr '\n' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g; s/[[:cntrl:]]/ /g'
 }
+
+# Reserve before the request. Release the lock before network retries so
+# simultaneous collector alerts and scheduled reports share the same limit.
+reserve_slot() (
+	NF_TG_STORE_LOCK="$DIR/tg.rate.lock"
+	unset NF_TG_STORE_LOCK_HELD
+	tg_store_lock || exit 1
+	rf="$DIR/tg.rate"
+	trap 'rm -f "$rf.tmp.$$"; tg_store_unlock' EXIT
+	input=$rf; [ -f "$input" ] || input=/dev/null
+	awk -v now="$(date +%s)" '
+		/^[0-9]+$/ && $1 <= now && $1 > now - 3600 { print; count++ }
+		END { if (count >= 30) exit 1; print now }
+	' "$input" > "$rf.tmp.$$" && mv "$rf.tmp.$$" "$rf"
+)
 
 route_prepare() {
 	[ "$TG_ROUTE_READY" = 1 ] && return 0
@@ -249,13 +264,7 @@ send|send-report)
 	# General alerts may be intentionally skipped; reports require acknowledged delivery.
 	skipped=0; [ "$1" != send-report ] || skipped=1
 	[ "$TG" = 1 ] && [ -n "$TOKEN" ] && [ -n "$CHAT" ] || exit "$skipped"
-	mkdir -p "$DIR"; now=$(date +%s); rf="$DIR/tg.rate"; cnt=0
-	if [ -f "$rf" ]; then
-		awk -v n="$now" '$1 > n - 3600' "$rf" > "$rf.t" && mv "$rf.t" "$rf"
-		cnt=$(wc -l < "$rf" | tr -d ' ')
-	fi
-	[ "${cnt:-0}" -lt 30 ] || exit "$skipped"
-	echo "$now" >> "$rf"
+	reserve_slot || exit "$skipped"
 	# сразу после загрузки сеть может быть ещё не готова: до трёх попыток
 	for try in 1 2 3; do post "$HOST: $2" "$3" && exit 0; [ -n "$NF_NOSLEEP" ] || sleep 20; done
 	exit 1 ;;
@@ -279,15 +288,15 @@ test-start)
 	# The parent records $!; the worker atomically publishes the final result.
 	(
 		umask 077
-		"$0" test > "$TG_TEST_DIR/result.tmp.$" 2>&1
+		"$0" test > "$TG_TEST_DIR/result.tmp.$$" 2>&1
 		rc=$?
-		mv "$TG_TEST_DIR/result.tmp.$" "$TG_TEST_DIR/result"
-		printf '%s\n' "$rc" > "$TG_TEST_DIR/done.tmp.$" &&
-			mv "$TG_TEST_DIR/done.tmp.$" "$TG_TEST_DIR/done"
+		mv "$TG_TEST_DIR/result.tmp.$$" "$TG_TEST_DIR/result"
+		printf '%s\n' "$rc" > "$TG_TEST_DIR/done.tmp.$$" &&
+			mv "$TG_TEST_DIR/done.tmp.$$" "$TG_TEST_DIR/done"
 	) </dev/null >/dev/null 2>&1 &
 	worker_pid=$!
-	printf '%s\n' "$worker_pid" > "$TG_TEST_DIR/pid.tmp.$" &&
-		mv "$TG_TEST_DIR/pid.tmp.$" "$TG_TEST_DIR/pid"
+	printf '%s\n' "$worker_pid" > "$TG_TEST_DIR/pid.tmp.$$" &&
+		mv "$TG_TEST_DIR/pid.tmp.$$" "$TG_TEST_DIR/pid"
 	printf '{"ok":true,"state":"running"}\n' ;;
 test-status)
 	if [ -s "$TG_TEST_DIR/done" ] && [ -s "$TG_TEST_DIR/result" ]; then
@@ -469,7 +478,7 @@ backup)    # создать проверенный локальный архив
 	route_prepare || fail "$TG_ROUTE_ERROR"
 	BACKUP_TOOL=${NF_BACKUP_TOOL:-/usr/libexec/nightfall-backup}
 	command -v "$BACKUP_TOOL" >/dev/null 2>&1 || fail "не найден nightfall-backup"
-	BR=$("$BACKUP_TOOL" create 2>&1) || fail "$(printf '%s' "$BR" | tail -n 2 | tr -d '"\\')"
+	BR=$("$BACKUP_TOOL" create 2>&1) || fail "$(printf '%s' "$BR" | tail -n 2)"
 	ARCHIVE=$(printf '%s\n' "$BR" | sed -n 's/^Резервная копия создана: //p' | tail -n 1)
 	[ -n "$ARCHIVE" ] && [ -f "$ARCHIVE" ] && [ ! -L "$ARCHIVE" ] || fail "резервная копия создана, но архив не найден"
 	n=${ARCHIVE##*/}

@@ -43,7 +43,13 @@ function testSelfBackend() {
     fixture(107, 1, 'busybox', ['/bin/busybox', 'sh', '/usr/libexec/nightfall-bot'], 600, 4, 8);
     fixture(108, 104, 'sleep', ['sleep'], 200, 2, 1); // reused parent: child is older than parent
     fs.writeFileSync(conf, 'LITE=0\nAPPS=0\nTG=0\nPERSIST_DIR=' + data + '\n');
-    fs.writeFileSync(path.join(data, 'dns-observer.map'), 'one\ntwo\n');
+    const expires = Math.floor(Date.now()/1000) + 3600;
+    fs.writeFileSync(path.join(data, 'dns-observer.map'), [
+      '# Nightfall DNS Observer map v2: IP|hostname|expires_epoch|client_ip|client_mac',
+      '192.0.2.1|one.example|' + expires + '|192.0.2.8|-',
+      '192.0.2.2|two.example|' + expires + '|192.0.2.9',
+      '192.0.2.3|expired.example|100|192.0.2.9|-', '', 'incomplete', ''
+    ].join('\n'));
     fs.writeFileSync(path.join(data, 'collector.timing'), 'start=100 dns_start=103 dev_done=109 rc=0\n');
     fs.writeFileSync(path.join(data, 'info'), 'step=15\npersist=1\npersist_dir=' + data + '\npersist_kb=123\npersist_last=100\n');
     const script = path.join(__dirname, '../luci-app-nightfall-monitor/root/usr/libexec/nightfall-stats');
@@ -107,8 +113,10 @@ async function test() {
       samples.push(args[0] || 'brief');
       if (broken) return { stdout: '{', stderr: 'bad sample' };
       const up = now / 1000;
+      const cpu = [[up, 0, 0, up, 0, 0, 0, 0]];
+      if (samples.length > 1) cpu.push([up, 0, 0, up * 3, 0, 0, 0, 0]);
       return { stdout: JSON.stringify({
-        up, cpu: [[up, 0, 0, up, 0, 0, 0, 0]], mem: { total: 400, avail: 100 },
+        up, cpu, mem: { total: 400, avail: 100 },
         temps: [['cpu', 52000]], net: [[iface, up * 100, 0, 0, 0, up * 20]],
         self: args[0] === 'full' ? selfRows : undefined,
         procs: args[0] === 'full' ? [] : undefined
@@ -144,6 +152,8 @@ async function test() {
     if (i === 4) S.tab = 'apps';
     if (i === 5) selfRows = [[42, 'collector', 1200, 102, 20], [43, 'notify', 600, 900, 99]];
     await tick();
+    if (i === 1) assert.equal(S.cores[0], null);
+    if (i === 2) assert.equal(S.cores[0].pct, 25);
   }
   assert.deepEqual(samples, ['full', 'brief', 'brief', 'brief', 'brief', 'full']);
   assert.equal(history.filter(k => k === 'devices').length, 2);
