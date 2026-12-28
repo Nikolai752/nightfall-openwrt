@@ -68,6 +68,17 @@ const themes = {
 			if (s2.col !== '#ff453a') bad(file + ' ' + tn + ': высокая нагрузка не покраснела (' + s2.col + ')');
 			if (s2.p !== 'нет' || !/x/.test(s2.dot)) bad(file + ' ' + tn + ': нет связи не показана');
 			await p.screenshot({ path: path.join(OUT, 'widget-' + file.replace('.html', '') + '-' + tn + '-alert.png') });
+			const resumed = await p.evaluate(async () => {
+				window.TelegramWidget.request = async () => ({ result: null });
+				window.go();
+				await new Promise(resolve => setTimeout(resolve, 0));
+				if (!window.paused || !document.getElementById('pg').textContent) return false;
+				window.TelegramWidget.request = async () => ({ result: window.TelegramWidget.chatData });
+				document.body.click();
+				await new Promise(resolve => setTimeout(resolve, 0));
+				return !window.paused && document.getElementById('pg').textContent === '' && document.getElementById('cv').textContent === '12%';
+			});
+			if (!resumed) bad(file + ' ' + tn + ': нет паузы или возобновления после ответа без данных');
 			if (errs.length) bad(file + ' ' + tn + ': ошибки JS: ' + errs.join('; '));
 			await p.close();
 		}

@@ -6,6 +6,10 @@ run() {  # run КОМАНДА (из текста «/status» или из кно�
 	case "$1" in
 		start|menu|help) if [ "$1" = help ]; then cmd_help; else cmd_menu; fi ;;
 		status) cmd_status ;;
+		live) cmd_live ;;
+		live:stop) status_build; reply "$STXT
+
+⏸ Обновление остановлено. Продолжить — /live" "$KB_STATUS" ;;
 		up|update) cmd_update ;;
 		up:go) cmd_update_go ;;
 		up:skip) cmd_update_skip ;;
@@ -83,7 +87,7 @@ if [ "$1" = report ]; then reply() { printf '%s\n' "$1"; }; cmd_report; exit 0; 
 [ -n "$CHAT" ] || { echo "TG_CHAT не задан" >&2; exit 1; }
 
 # меню команд в Telegram (кнопка «Меню» у бота)
-"$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"🏠 Главное меню"},{"command":"status","description":"📊 Состояние роутера"},{"command":"clients","description":"🖥 Клиенты LAN"},{"command":"traffic","description":"📈 Трафик устройств"},{"command":"apps","description":"📱 Приложения и маршруты"},{"command":"report","description":"📋 Сводка за сегодня"},{"command":"speed","description":"⚡ Скорость интернета"},{"command":"block","description":"🛡 Доступ в интернет"},{"command":"guest","description":"📶 Гостевой Wi-Fi"},{"command":"wake","description":"💡 Пробуждение устройств"},{"command":"backup","description":"💾 Копия настроек"},{"command":"restart","description":"🛠 Перезапуск служб"},{"command":"update","description":"📦 Обновления"},{"command":"widget","description":"🧩 Диагностика виджетов"},{"command":"clear","description":"🧹 Очистить чат"},{"command":"reboot","description":"🔄 Перезагрузить роутер"},{"command":"help","description":"🧭 Все команды"}]' >/dev/null 2>&1
+"$NOTIFY" raw setMyCommands -d 'commands=[{"command":"menu","description":"🏠 Главное меню"},{"command":"status","description":"📊 Состояние роутера"},{"command":"live","description":"🔄 Текстовый статус на 2 минуты"},{"command":"clients","description":"🖥 Клиенты LAN"},{"command":"traffic","description":"📈 Трафик устройств"},{"command":"apps","description":"📱 Приложения и маршруты"},{"command":"report","description":"📋 Сводка за сегодня"},{"command":"speed","description":"⚡ Скорость интернета"},{"command":"block","description":"🛡 Доступ в интернет"},{"command":"guest","description":"📶 Гостевой Wi-Fi"},{"command":"wake","description":"💡 Пробуждение устройств"},{"command":"backup","description":"💾 Копия настроек"},{"command":"restart","description":"🛠 Перезапуск служб"},{"command":"update","description":"📦 Обновления"},{"command":"widget","description":"🧩 Диагностика виджетов"},{"command":"clear","description":"🧹 Очистить чат"},{"command":"reboot","description":"🔄 Перезагрузить роутер"},{"command":"help","description":"🧭 Все команды"}]' >/dev/null 2>&1
 
 date +%s > "$DIR/bot.start"; rm -f "$DIR/bot.err"
 # Do not poll from offset zero on a network/API error or malformed response.

@@ -18,6 +18,10 @@ poll_updates() {
 		# Включаем в простой время ожидания первого неудачного запроса.
 		poll_start=$poll_now
 		poll_timeout=30
+		if [ -n "$live_mid" ]; then
+			poll_timeout=$(( (live_next - poll_now + 99) / 100 ))
+			[ "$poll_timeout" -gt 0 ] && [ "$poll_timeout" -le 15 ] || poll_timeout=1
+		fi
 	else
 		# После ошибки не добавляем к простою обычные 30 секунд ожидания команды.
 		poll_timeout=1
@@ -63,10 +67,15 @@ while :; do
 			[ "$chat" = "$CHAT" ] || continue          # чужим не отвечаем
 			FROM=$frm; ADM=0; is_admin "$frm" && ADM=1
 			if [ -n "$wq" ]; then   # запрос из виджета: ответить надо в течение 15 секунд, состояние хранит бот
-				case "$dt" in s) ans=$(status_json) ;; *) ans="" ;; esac
-				"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" --data-urlencode "data=$ans" >/dev/null 2>&1
+				# A previously delivered widget may still be visible after opt-out.
+				if [ "$dt" = s ] && widgets_on && [ "$frm" = "$CHAT" ]; then
+					"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" --data-urlencode "data=$(status_json)" >/dev/null 2>&1
+				else
+					"$NOTIFY" raw answerWidgetQuery -d "widget_query_id=$wq" >/dev/null 2>&1
+				fi
 				continue
 			fi
+			live_mid=    # A new command or button takes over the panel.
 			# «убирать за собой»: в личном чате в чате остаётся один свежий ответ внизу (в группе чужие сообщения не трогаем)
 			CLEAN=1; [ "$(cfg TG_CLEAN)" = 0 ] && CLEAN=0; case "$CHAT" in -*) CLEAN=0 ;; esac
 			OLD=""; SHOWN=""; LASTID=""; AUTO_CLEAN=0; MANUAL_CLEAR=0
@@ -99,7 +108,9 @@ while :; do
 				purge $OLD
 			fi
 		done < "$DIR/bot.upd"
+		live_tick
 	else
+		live_mid=
 		fails=$((fails + 1)); hb 0; d=$((fails * 10)); [ "$d" -le 120 ] || d=120
 		printf '%s %s\n' "$(date +%s)" "$(printf '%s' "$r" | head -c 300 | tr -d '\n')" > "$DIR/bot.err"   # последняя ошибка: смотреть командой cat /tmp/nightfall/bot.err
 		[ -n "$NF_NOSLEEP" ] || sleep "$d"

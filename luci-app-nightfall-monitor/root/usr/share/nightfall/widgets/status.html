@@ -54,12 +54,13 @@ $('u').textContent=d.u.toFixed(1)+L(' Мбит/с');
 var n=new Date();
 $('f').textContent=L('Работает ')+up(d.w)+' · '+z(n.getHours())+':'+z(n.getMinutes());
 $('a').className=''}
-var busy=false;
+var busy=false,paused=false;
 function go(){
 if(!T||!T.isActive||busy)return;
 busy=true;
 T.request('s').then(function(a){
-if(a&&typeof a.result==='string')draw(JSON.parse(a.result));
+if(!a||!a.result){paused=true;$('a').className='q';$('pg').textContent=ZH?'已暂停':'Пауза';return}
+draw(JSON.parse(a.result));paused=false;$('pg').textContent='';
 },function(e){
 if(e.code!=='BUSY'&&e.code!=='RATE_LIMITED')$('a').className='q';
 }).then(function(){busy=false},function(){busy=false});
@@ -67,7 +68,7 @@ if(e.code!=='BUSY'&&e.code!=='RATE_LIMITED')$('a').className='q';
 if(T){
 try{draw(JSON.parse(T.chatData))}catch(e){}
 go();
-setInterval(function(){if(T.isActive)go()},6000);
+setInterval(function(){if(T.isActive&&!paused)go()},6000);
 T.onEvent('activated',go);
 document.addEventListener('click',go);
 if(T.ready)T.ready()}

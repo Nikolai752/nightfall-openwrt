@@ -254,7 +254,11 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 先在 Telegram 中打开自己的机器人并点击 **Start**（或向它发送任意消息），然后再次点击**获取 Chat ID**。如果无法访问 **api.telegram.org**，请按上文说明配置代理或 VPN 接口。
 
 ### 机器人不再发送动态“状态”，而是发送普通文本
-向机器人发送 **/widget**。它会显示**机器人动态小组件**是否启用、当前是否为私人聊天（群组聊天不支持小组件）、模板文件是否存在，以及 Telegram 在上一次请求失败时返回的内容。常见原因包括：Telegram 客户端更新或 API 临时故障（小组件通常会自动恢复）；设置被重置（请在**监视器 → TG Bot**中重新启用）；无法访问 **api.telegram.org**（请配置代理或 VPN 接口）。如果 **/widget** 返回 **INPUT_MEDIA_WIDGET_NOT_ALLOWED**，表示 Telegram 自身拒绝了请求：动态小组件正在逐步开放，目前并非所有账号都能使用。机器人本身没有故障，状态信息会以文本形式发送；等 Telegram 允许后，小组件会恢复。其他情况下，请将 **/widget** 的回复附在 Issue 中。
+向机器人发送 `/widget`，查看开关状态、聊天类型、模板文件和最近一次发送错误。在**监视器 → TG Bot → 动态小组件**中确认已启用，然后在与机器人的私聊中发送 `/status`。群聊、转发和内联模式下的小组件目前仅在 Telegram 测试服务器上可用。[Telegram 小组件可用范围](https://core.telegram.org/bots/widgets#availability)
+
+`INPUT_MEDIA_WIDGET_NOT_ALLOWED` 表示 Telegram 拒绝发送小组件。仅凭此错误码无法判断具体原因或恢复时间。启用小组件后，在私聊中遇到该错误时，Nightfall 会每 15 秒更新同一条文字消息，持续 2 分钟。按停止按钮或打开菜单即可提前结束。如果 Telegram 已接受小组件，但客户端只显示说明文字，请发送 `/live` 启动相同的文字模式。每次发送 `/status` 都会重新尝试 HTML 小组件。
+
+卡片可见时每 6 秒请求一次数据。关闭小组件后，机器人会停止向旧卡片提供新数据，已显示的读数仍保留在消息中。重新启用后，点击卡片或发送 `/status` 获取新卡片。
 
 ### 备份文件中没有 Telegram Token 或代理设置
 这是有意设计的：**TG_TOKEN** 和 **TG_PROXY** 不会写入备份归档。恢复时，如果路由器当前配置中已设置这两个值，就会保留当前值。将备份迁移到新路由器时，需要手动填写 Token 和代理。不要将归档直接解压覆盖到 **/etc** 或根目录 **/**。请通过 Telegram 中的检查与安全恢复流程，或使用 **/usr/libexec/nightfall-backup list** 和 **/usr/libexec/nightfall-backup restore** 命令。详细信息请参阅[备份与恢复指南（俄文）](docs/backup-restore.zh-CN.md)。
