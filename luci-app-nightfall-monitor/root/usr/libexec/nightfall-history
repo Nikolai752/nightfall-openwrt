@@ -330,40 +330,74 @@ devhr)
 	[ -r "$DIR/dev.hr" ] && awk -v lim=$((now - 93600)) 'NF >= 4 && $1 >= lim { printf "%s[%s,\"%s\",%.0f,%.0f]", (n++ ? "," : ""), $1, $2, $3, $4 }' "$DIR/dev.hr"
 	printf ']}\n' ;;
 airscan)
-	# эфир вокруг роутера: собственные радиоинтерфейсы и соседние сети (для «Загруженности каналов»)
+	# Эфир по интерфейсам: не путать отказ драйвера с успешным пустым сканированием.
 	IW=${NF_IWINFO:-iwinfo}
 	if [ -n "$NF_IWDEVS" ]; then devs=$NF_IWDEVS
-	else devs=$(ubus call iwinfo devices 2>/dev/null | awk -F'"' 'NF >= 3 && $2 != "devices" { print $2 }'); fi
-	printf '{"now":%s,"radios":[' "$now"
-	sep=
+	else
+		devices=$(ubus call iwinfo devices 2>/dev/null) || { printf '{"now":%s,"radios":[],"aps":[],"error":true}\n' "$now"; exit 0; }
+		devs=$(printf '%s\n' "$devices" | awk -F'"' '{ for (i = 2; i < NF; i += 2) if ($i != "devices") print $i }')
+	fi
+	air_awk='
+		function json(s,    i,c,out) {
+			gsub(/[[:cntrl:]]/, "", s)
+			for (i = 1; i <= length(s); i++) {
+				c = substr(s, i, 1)
+				if (c == "\"" || c == "\\") out = out "\\"
+				out = out c
+			}
+			return "\"" out "\""
+		}
+		function ssid(line) { return match(line, /".*"/) ? substr(line, RSTART + 1, RLENGTH - 2) : "" }'
+	printf '{"now":%s,"aps":[' "$now"
+	radios=; sep=
 	for d in $devs; do
-		info=$("$IW" "$d" info 2>/dev/null)
-		[ -n "$info" ] || continue
+		case "$d" in *[!A-Za-z0-9._:-]*) continue ;; esac
+		if ! info=$("$IW" "$d" info 2>/dev/null) || [ -z "$info" ]; then
+			radios="$radios${radios:+,}{\"dev\":\"$d\",\"scan\":\"failed\"}"
+			continue
+		fi
 		ph=$(printf '%s\n' "$info" | sed -n 's/.*PHY name: *\(phy[0-9]*\).*/\1/p' | head -n 1)
 		ht=; ch0=
 		if [ -n "$ph" ] && command -v uci >/dev/null 2>&1; then ht=$(uci -q get "wireless.radio${ph#phy}.htmode" 2>/dev/null); ch0=$(uci -q get "wireless.radio${ph#phy}.channel" 2>/dev/null); fi
-		printf '%s\n' "$info" | tr -d '\000-\010\013-\037' | awk -v dev="$d" -v ht="$ht" -v ch0="$ch0" -v sep="$sep" '
-			/ESSID:/ { q = index($0, "\""); if (q) { t = substr($0, q + 1); e = index(t, "\""); ess = (e ? substr(t, 1, e - 1) : t); gsub(/["\\]/, "", ess) } }
+
+		# Stream iwinfo through awk. Keep only the parsed rows for this radio in memory.
+		# Legacy iwinfo may print "Scanning not possible" and still exit successfully.
+		if aps=$(
+			{
+				if command -v timeout >/dev/null 2>&1; then timeout 8 "$IW" "$d" scan; else "$IW" "$d" scan; fi ||
+					printf '\nScanning not possible\n'
+			} 2>/dev/null | tr -d '\000-\010\013-\037' | awk -v dev="$d" "$air_awk"'
+				function flush() {
+					if (!cell) return
+					if (length(b) != 17 || b !~ /^([0-9a-f][0-9a-f]:)+[0-9a-f][0-9a-f]$/ || ch <= 0 || !signal) bad = 1
+					else printf "%s[\"%s\",%s,\"%s\",%d,%d]", (n++ ? "," : ""), dev, json(ss), b, ch, sg
+				}
+				/^[[:space:]]*Scanning not possible/ { bad = 1; next }
+				/^[[:space:]]*No scan results[[:space:]]*$/ { next }
+				/^[[:space:]]*Cell[[:space:]]+[0-9]+[[:space:]]+-[[:space:]]+Address:/ {
+					flush(); cell = 1; b = tolower($NF); ss = ""; ch = signal = 0; next
+				}
+				!cell { if (NF) bad = 1; next }
+				/^[[:space:]]*ESSID:/ { ss = ssid($0); next }
+				!ch && match($0, /Channel:[[:space:]]*[0-9]+/) { c = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", c); ch = c + 0; next }
+				/^[[:space:]]*Signal:/ && match($0, /Signal:[[:space:]]*-?[0-9]+/) { c = substr($0, RSTART, RLENGTH); gsub(/[^-0-9]/, "", c); sg = c + 0; signal = 1 }
+				END { flush(); if (bad) exit 1 }'
+		); then
+			# ucode iwinfo returns zero lines on a successful empty scan.
+			if [ -n "$aps" ]; then scan=ok; else scan=empty; fi
+		else
+			if [ -n "$aps" ]; then scan=partial; else scan=failed; fi
+		fi
+		if [ -n "$aps" ]; then printf '%s%s' "$sep" "$aps"; sep=,; fi
+		radio=$(printf '%s\n' "$info" | awk -v dev="$d" -v ht="$ht" -v ch0="$ch0" -v scan="$scan" "$air_awk"'
+			/ESSID:/ { ess = ssid($0); next }
 			/Access Point:/ { bs = tolower($NF) }
 			/Channel:/ { if (match($0, /Channel: *[0-9]+/)) { ch = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", ch) } if (match($0, /\([0-9.]+ GHz\)/)) { fq = substr($0, RSTART + 1, RLENGTH - 2); gsub(/[^0-9.]/, "", fq) } }
 			/Tx-Power:/ { if (match($0, /Tx-Power: *[0-9]+/)) { tp = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", tp) } }
-			END { printf "%s{\"dev\":\"%s\",\"ssid\":\"%s\",\"bssid\":\"%s\",\"ch\":%d,\"ghz\":%s,\"txp\":%d,\"ht\":\"%s\",\"cfg\":\"%s\"}", sep, dev, ess, bs, ch + 0, (fq == "" ? 0 : fq), tp + 0, ht, ch0 }'
-		sep=,
+			END { printf "{\"dev\":\"%s\",\"ssid\":%s,\"bssid\":%s,\"ch\":%d,\"ghz\":%g,\"txp\":%d,\"ht\":%s,\"cfg\":%s,\"scan\":\"%s\"}", dev, json(ess), json(bs), ch + 0, fq + 0, tp + 0, json(ht), json(ch0), scan }')
+		radios="$radios${radios:+,}$radio"
 	done
-	printf '],"aps":['
-	sep=
-	for d in $devs; do
-		{ if command -v timeout >/dev/null 2>&1; then timeout 8 "$IW" "$d" scan; else "$IW" "$d" scan; fi; } 2>/dev/null | tr -d '\000-\010\013-\037' | awk -v dev="$d" -v sep="$sep" '
-			function flush() { if (b != "") { printf "%s[\"%s\",\"%s\",\"%s\",%d,%d]", (n++ ? "," : sep), dev, ss, b, ch, sg } b = ""; ss = ""; ch = 0; sg = -100 }
-			/^Cell [0-9]+ - Address:/ { flush(); b = tolower($NF); next }
-			/ESSID:/ { q = index($0, "\""); if (q) { t = substr($0, q + 1); e = index(t, "\""); ss = (e ? substr(t, 1, e - 1) : t); gsub(/["\\]/, "", ss) } next }
-			/Channel:/ { if (match($0, /Channel: *[0-9]+/)) { c = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", c); ch = c + 0 } next }
-			/Signal:/ { if (match($0, /Signal: *-?[0-9]+/)) { c = substr($0, RSTART, RLENGTH); gsub(/[^-0-9]/, "", c); sg = c + 0 } next }
-			END { flush() }' > "$DIR/airscan.tmp"
-		[ -s "$DIR/airscan.tmp" ] && { printf '%s' "$(cat "$DIR/airscan.tmp")"; sep=,; }
-	done
-	rm -f "$DIR/airscan.tmp"
-	printf ']}\n' ;;
+	printf '],"radios":[%s]}\n' "$radios" ;;
 traffic)
 	# Keep both day labels on the same router-local clock snapshot. Take yesterday
 	# around noon, not "now minus 24 h" which can cross two midnights at DST changes.

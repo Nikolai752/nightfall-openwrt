@@ -15,8 +15,17 @@ return baseclass.extend({
 		const diagHost = E('input', { type: 'text', class: 'nfm-diag-in', value: '1.1.1.1', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-label': _('Адрес узла') });
 		let diagBusy = false;
 		const DNAME = { ping: _('Пинг'), trace: _('Маршрут'), route: _('Потери по маршруту'), dns: 'DNS', check: _('Проверка всего'), bloat: _('Задержка под нагрузкой') };
-		const diagHistBox = E('div', { class: 'nfm-evlist' });
-		const diagLoad = () => { try { return JSON.parse(window.localStorage.getItem('nfm_diag') || '[]'); } catch (e) { return []; } };
+		const diagHistBox = E('div', { class: 'nfm-evlist nfm-diag-history' });
+		function diagLoad() {
+			try {
+				const rows = JSON.parse(window.localStorage.getItem('nfm_diag') || '[]');
+				if (!Array.isArray(rows)) return [];
+				return rows.filter(x => x && Number.isSafeInteger(x.t) && x.t >= 0 && x.t <= 8640000000000
+					&& typeof x.cmd === 'string' && Object.prototype.hasOwnProperty.call(DNAME, x.cmd)
+					&& typeof x.host === 'string' && x.host.length <= 253
+					&& typeof x.out === 'string' && x.out.length <= 2000).slice(0, 15);
+			} catch (e) { return []; }
+		}
 		function diagSave(cmd, host, out) {
 			if (/Выйдите из LuCI|Некорректный/.test(out)) return;
 			try { const l = diagLoad(); l.unshift({ t: Math.floor(Date.now() / 1000), cmd, host, out: String(out).slice(0, 2000) }); window.localStorage.setItem('nfm_diag', JSON.stringify(l.slice(0, 15))); } catch (e) { /* без истории */ }
@@ -24,7 +33,20 @@ return baseclass.extend({
 		}
 		function renderDiagHist() {
 			const l = diagLoad();
-			diagHistBox.replaceChildren(...(l.length ? l.map(x => E('div', { class: 'nfm-ev-i ' + (/❌|сильный/.test(x.out) ? 'crit' : /⚠|заметно/.test(x.out) ? 'warn' : 'info'), style: 'cursor:pointer', title: _('Показать результат'), click: () => { diagOut.textContent = trDiagOut(x.out); } }, [ E('i'), E('time', {}, fmtTs(x.t)), E('span', {}, DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag((x.out.split('\n').find(z => /[✅❌⚠]|Вывод/.test(z)) || x.out.split('\n')[0]).slice(0, 90))) ])) : [ E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')) ]));
+			if (!l.length) {
+				diagHistBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Здесь появятся результаты ваших проверок (хранятся в этом браузере).')));
+				return;
+			}
+			diagHistBox.replaceChildren(...l.map(x => {
+				const lines = x.out.split('\n');
+				const summary = lines.find(z => /[✅❌⚠]|Вывод/.test(z)) || lines[0];
+				const level = /❌|сильный/.test(x.out) ? 'crit' : /⚠|заметно/.test(x.out) ? 'warn' : 'info';
+				return E('div', { class: 'nfm-ev-i ' + level, style: 'cursor:pointer', title: _('Показать результат'),
+					click: () => { diagOut.textContent = trDiagOut(x.out); } }, [
+					E('i'), E('time', {}, fmtTs(x.t)),
+					E('span', {}, [ DNAME[x.cmd] + (x.host ? ' · ' + x.host : '') + ' — ' + trDiag(summary.slice(0, 90)) ])
+				]);
+			}));
 		}
 		async function runDiagAsync(cmd, host) {
 			let taskId = '';
@@ -88,21 +110,18 @@ return baseclass.extend({
 		const spdChart = chart({ height: 180, series: [ { key: 'mbps', cls: 'c-down', fill: .16, label: _('Скорость'), fmt: v => nf1.format(v) + _(' Мбит/с') } ],			fmtLeft: v => nf0.format(v) + _(' Мбит/с'), fmtRight: () => '' });
 		const spdList = E('div', { class: 'nfm-lst', style: 'margin-top:12px' });
 		const spdNote = E('div', { class: 'nfm-note-s', style: 'margin-top:8px' });
-		const spdSel = E('select', { class: 'nfm-sel', title: _('Автоматический замер'), change: ev => {
-			callCfg([ 'set', 'SPEED_HOURS=' + ev.target.value ]).then(r => { if (!(r && r.ok)) ui.addNotification(null, E('p', {}, _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа'))), 'danger'); S.at.spd = 0; }); } },
+		let savingSpeed = false, startingSpeed = false;
+		const spdSel = E('select', { class: 'nfm-sel', title: _('Автоматический замер'), change: ev => saveSpeed('SPEED_HOURS', ev.target.value) },
 			[ [ '0', _('Автозамер выключен') ], [ '1', _('Каждый час') ], [ '3', _('Каждые 3 часа') ], [ '6', _('Каждые 6 часов') ], [ '12', _('Каждые 12 часов') ], [ '24', _('Раз в сутки') ] ].map(([ v, l ]) => E('option', { value: v }, l)));
 		const SPEED_PRESETS = [
 			[ 'https://speed.cloudflare.com/__down?bytes=25000000', _('Cloudflare (25 МБ на поток)') ],
 			[ 'https://mirror.yandex.ru/ubuntu/ls-lR.gz', _('Яндекс.Зеркало (Россия)') ],
 			[ 'https://speed.hetzner.de/100MB.bin', _('Hetzner (Германия, 100 МБ на поток)') ],
 			[ 'https://proof.ovh.net/files/100Mb.dat', _('OVH (Франция, 100 МБ на поток)') ] ];
-		const spdSrc = E('select', { class: 'nfm-sel', title: _('Откуда качать тестовый файл'), change: ev => {
-			if (!ev.target.value) { ui.addNotification(null, E('p', {}, _('Свой адрес впишите в поле «Файл для замера скорости» в настройках ниже.')), 'info'); return; }
-			callCfg([ 'set', 'SPEED_URL=' + ev.target.value ]).then(r => {
-				if (r && r.ok) { if (S.cfg && S.cfg.values) S.cfg.values.SPEED_URL = ev.target.value; if (cfgInputs.SPEED_URL) cfgInputs.SPEED_URL.value = ev.target.value; }
-				else ui.addNotification(null, E('p', {}, _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа'))), 'danger'); }); } },
+		const spdSrc = E('select', { class: 'nfm-sel', title: _('Откуда качать тестовый файл'), change: ev => saveSpeed('SPEED_URL', ev.target.value) },
 			SPEED_PRESETS.map(([ v, l ]) => E('option', { value: v }, l)).concat([ E('option', { value: '' }, _('Свой адрес (в настройках)')) ]));
-		const spdBtn = E('button', { class: 'nfm-btn', click: () => startSpeed() }, _('Измерить сейчас'));
+		const spdBtn = E('button', { type: 'button', class: 'nfm-btn', click: startSpeed }, _('Измерить сейчас'));
+		speedControls();
 
 		const diagTab = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid' }, [ card(_('Диагностика сети'), diagBody) ]),
@@ -111,32 +130,80 @@ return baseclass.extend({
 		]);
 
 		/* ---------- замер скорости ---------- */
-		function startSpeed() {
-			spdBtn.disabled = true; spdBtn.textContent = _('Идёт замер…');
-			S.spdRun = true; S.spdT = Date.now(); S.at.spd = 0;
-			fs.exec(SPEEDBIN, [ 'start' ]).catch(err => {
-				S.spdRun = false;
+		function speedControls(force) {
+			const values = (S.cfg && S.cfg.values) || {};
+			const running = startingSpeed || !!S.spdRun || !!(S.spd && S.spd.running);
+			spdBtn.disabled = spdSrc.disabled = running || savingSpeed || values.SPEED_URL == null;
+			spdSel.disabled = running || savingSpeed || values.SPEED_HOURS == null;
+			spdBtn.textContent = running ? _('Идёт замер…') : _('Измерить сейчас');
+			if (savingSpeed) return;
+			if (values.SPEED_URL == null) spdSrc.selectedIndex = -1;
+			else if (force || document.activeElement !== spdSrc)
+				spdSrc.value = SPEED_PRESETS.some(p => p[0] === values.SPEED_URL) ? values.SPEED_URL : '';
+			const hours = values.SPEED_HOURS ?? (S.spd && S.spd.info && S.spd.info.speed_hours);
+			if (force || document.activeElement !== spdSel) spdSel.value = hours ?? '';
+		}
+
+		async function saveSpeed(key, value) {
+			if (key === 'SPEED_URL' ? spdSrc.disabled : spdSel.disabled) return;
+			if (!value) {
+				ui.addNotification(null, E('p', {}, _('Свой адрес впишите в поле «Файл для замера скорости» в настройках ниже.')), 'info');
+				speedControls(true);
+				return;
+			}
+			savingSpeed = true;
+			speedControls();
+			try {
+				const r = await callCfg([ 'set', key + '=' + value ]);
+				if (!(r && r.ok)) {
+					ui.addNotification(null, E('p', {}, _('Не сохранено: ') + (trCfgErr((r && r.error) || '') || _('нет ответа'))), 'danger');
+					return;
+				}
+				if (S.cfg && S.cfg.values) S.cfg.values[key] = value;
+				if (cfgInputs[key]) cfgInputs[key].value = value;
+				S.at.spd = 0;
+			} finally {
+				savingSpeed = false;
+				speedControls(true);
+			}
+		}
+
+		async function startSpeed() {
+			if (spdBtn.disabled) return;
+			startingSpeed = true;
+			speedControls();
+			try {
+				const res = await fs.exec(SPEEDBIN, [ 'start' ]);
+				let result;
+				try { result = JSON.parse(res.stdout); } catch (e) {}
+				if (res.code || !result || result.ok !== true || result.running !== true)
+					throw new Error(res.stderr || (result && result.error) || _('нет ответа'));
+				S.spdRun = true; S.spdT = Date.now(); S.at.spd = 0;
+			} catch (err) {
 				ui.addNotification(null, E('p', {}, _('Не удалось запустить замер: ') + (err.message || err)), 'danger');
-			});
+			} finally {
+				startingSpeed = false;
+				speedControls();
+			}
 		}
 
 		function renderSpeed() {
 			const sp = S.spd;
-			if (S.spdRun && Date.now() - (S.spdT || 0) > 60000) S.spdRun = false;   /* замер идёт не дольше ~15 с: дальше не ждём */
-			const running = !!(sp && sp.running) || !!S.spdRun;
-			spdBtn.disabled = running; spdBtn.textContent = running ? _('Идёт замер…') : _('Измерить сейчас');
-			if (!sp) { spdList.replaceChildren(E('div', { class: 'nfm-empty' }, sp === false ? MISSING : _('Загружаю…'))); return; }
-			if (sp.info && sp.info.speed_hours != null && document.activeElement !== spdSel) spdSel.value = sp.info.speed_hours;
-			if (S.cfg && S.cfg.values && document.activeElement !== spdSrc) { const u = S.cfg.values.SPEED_URL || SPEED_PRESETS[0][0]; spdSrc.value = SPEED_PRESETS.some(p => p[0] === u) ? u : ''; }
+			speedControls();
+			if (!sp) {
+				T.sLast.textContent = T.sAvg.textContent = T.sMax.textContent = T.sMin.textContent = '–';
+				spdList.replaceChildren(E('div', { class: 'nfm-empty' }, sp === false ? MISSING : _('Загружаю…')));
+				return;
+			}
 			const WEEK = 604800, all = (sp.rows || []).filter(r => r[5] === 'ok' && sp.now - r[0] <= WEEK);
 			const ok = all.map(r => +r[1]);
-			T.sLast.textContent = ok.length ? nf1.format(ok[ok.length - 1]) + _(' Мбит/с') : '–';
+			const last = (sp.rows || []).slice(-8).reverse();
+			T.sLast.textContent = last.length && last[0][5] === 'ok' ? nf1.format(+last[0][1]) + _(' Мбит/с') : '–';
 			T.sAvg.textContent = ok.length ? nf1.format(ok.reduce((a, b) => a + b, 0) / ok.length) + _(' Мбит/с') : '–';
 			T.sMax.textContent = ok.length ? nf1.format(Math.max(...ok)) + _(' Мбит/с') : '–';
 			T.sMin.textContent = ok.length ? nf1.format(Math.min(...ok)) + _(' Мбит/с') : '–';
 			const mx = ok.length ? Math.max(...ok) : 10;
 			spdChart.update(all.map(r => r[0]), { mbps: ok }, { left: niceCeil(Math.max(mx, 10)) }, { win: WEEK, end: sp.now, labels: xLabels(sp.now, WEEK) });
-			const last = (sp.rows || []).slice(-8).reverse();
 			spdList.replaceChildren(...(last.length ? last.map(r => E('div', { class: 'nfm-li' }, [
 				E('span', { class: 'nm' }, [ fmtTs(r[0]), r[5] !== 'ok' ? E('small', {}, _('не удалось скачать файл')) : (+r[4] > 300 ? E('small', {}, _('в это время шёл другой трафик')) : '') ]),
 				E('span', { class: 'v' }, r[5] === 'ok' ? nf1.format(+r[1]) + _(' Мбит/с') : '–'), E('span', { class: 'v' }, r[5] === 'ok' ? fmtBytes(+r[2]) : '') ]))
