@@ -19,7 +19,7 @@ dns-observer.map.v6    target_ipv6|reporter_link_local|observed_path_mac|expires
 device.ipmac.map       normalized_ip|endpoint_mac
 ```
 
-主映射表权限为 0600，每五秒及正常退出时原子替换。启动时加载有效记录。A/AAAA 和 CNAME 链采用链中最小 TTL。重复响应刷新记录。上限为 16,384 条关联，优先删除过期记录，然后淘汰最早到期的记录。到期时间使用 Unix 秒。`DNS_KEEP_HOURS` 仅影响 dnsmasq 映射。
+主映射表权限为 0600，每五秒及正常退出时检查；只有记录发生变化或文件缺失时才原子替换。启动时加载有效记录，旧四列记录统一为当前格式，缺失 MAC 字段填 `-`。LuCI 记录数只统计未过期的数据行，不包含表头。A/AAAA 和 CNAME 链采用链中最小 TTL。重复响应刷新记录。上限为 16,384 条关联，优先删除过期记录，然后淘汰最早到期的记录。到期时间使用 Unix 秒。`DNS_KEEP_HOURS` 仅影响 dnsmasq 映射。
 
 导入使用 `/usr/share/nightfall/apps.list` 和自定义 `/etc/nightfall-apps.list`。查询键由设备和目标 IP 组成。设备身份明确时使用 MAC，否则使用标准化 IP。同一 CDN 地址可对应不同客户端的不同应用。同一客户端和目标存在冲突时保留歧义。缺少客户端记录时才回退到全局 dnsmasq 映射。dnsmasq 的读取偏移量单独保存。
 

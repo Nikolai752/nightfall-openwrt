@@ -107,7 +107,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 **Resource Monitor** (Status → Resource Monitor)
 - Tabs: Overview, Network, Wi‑Fi, Devices, Programs, Services, Diagnostics, Security, Log, History.
-- **Wi‑Fi:** clients, link quality, channel congestion and a channel recommendation. On phones, select a compact client row to see its signal chart in dBm. Select a point to read the time; gaps mean no data and points older than one hour are five-minute averages. Restart Wi-Fi is still in Actions and requires confirmation.
+- **Wi‑Fi:** clients, link quality, channel congestion and a channel recommendation. On phones, select a compact client row to see its signal chart in dBm. Select a point to read the time; gaps mean no data and points older than one hour are five-minute averages. Restart Wi-Fi is still in Actions and requires confirmation. Channel recommendations are withheld for an interface when scanning fails or returns incomplete data.
 - **Devices:** "Internet access" (block, limits, per-day schedule, groups) and per-device traffic.
 - **Calmer Overview**: a verdict line on top, details on demand, card dragging only in "View → Edit layout".
 - **Memory by program over time** with possible-leak flags (Programs tab) and pinned entries in the Log.
@@ -124,7 +124,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - The History tab shows charts for 1 hour, 24 hours, 7, 30 and 90 days, connection quality and a log of outages and reboots.
 - In Settings, choose the monitoring mode, set alert thresholds and create a backup under History storage and backups. Router reboot is available in the Actions menu.
 - "Services" tab: router service status with start, stop and restart. Services enabled at boot but not running are marked red. Key services (network, web server, SSH, firewall) cannot be stopped from here, so you do not lose access.
-- Internet speed test run by the router itself with several streams (enough for fast links): Cloudflare, Yandex Mirror, Hetzner, OVH or a custom URL, manual and scheduled.
+- Internet speed test run by the router itself with several streams (enough for fast links): Cloudflare, Yandex Mirror, Hetzner, OVH or a custom URL, manual and scheduled. The saved source and schedule are used, and a failed run does not display the previous successful reading.
 - Alerts even when the page is closed: overheating, low memory, full flash, sustained high load, lost internet, new devices on the network.
 
 **Traffic by application**

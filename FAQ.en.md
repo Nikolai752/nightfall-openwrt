@@ -41,7 +41,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
 ### How can I preview a translation without installing or changing LuCI settings?
-Download and verify the [v1.33.0 installer](docs/PACKAGED-INSTALLS.en.md). Run `sh install-update.sh --help --lang en` for English or `sh install-update.sh --help --lang zh-cn` for Simplified Chinese. The option applies to this run only. If neither LuCI nor the SSH environment specifies a supported language, the installer uses Russian.
+Download and verify the [v1.33.1 installer](docs/PACKAGED-INSTALLS.en.md). Run `sh install-update.sh --help --lang en` for English or `sh install-update.sh --help --lang zh-cn` for Simplified Chinese. The option applies to this run only. If neither LuCI nor the SSH environment specifies a supported language, the installer uses Russian.
 
 ### Why is the TAR update refused on a packaged installation?
 The regular updater checks installed package names and stops on a conflict to avoid overwriting packaged files. Do not remove packages by hand. Since 1.32.0, APK users can [migrate to TAR over SSH](docs/PACKAGED-INSTALLS.en.md). For opkg, use the builder’s feed or a new firmware image.
@@ -50,7 +50,7 @@ The regular updater checks installed package names and stops on a conflict to av
 Check `/etc/nightfall-migrate/state` and `/etc/nightfall-migrate/mode`. If the installer has stopped in `MUTATING`, run `sh install-update.sh --resume` for `forward` or `sh /etc/nightfall-migrate/rollback.sh` for `rollback`. `DONE` means migration finished. Never delete the lock manually.
 
 ### Why do some labels stay in Russian when I select Simplified Chinese?
-Before v1.32.2, extra spaces in translation keys prevented LuCI from finding some messages. For example, “Активные компоненты” appeared instead of “活动组件”. Update Nightfall to v1.33.0 or later, sign in to LuCI again and press `Ctrl+F5`. On a phone, close and reopen the page. The `--lang zh-cn` option only affects the SSH installer.
+Before v1.32.2, extra spaces in translation keys prevented LuCI from finding some messages. For example, “Активные компоненты” appeared instead of “活动组件”. Update Nightfall to v1.32.2 or later, sign in to LuCI again and press `Ctrl+F5`. On a phone, close and reopen the page. The `--lang zh-cn` option only affects the SSH installer.
 
 ### How do I enable the Simplified Chinese interface?
 Nightfall v1.30.1 extends **zh_Hans** translations for the theme and Resource Monitor to backend-generated UI messages, including updater progress, backup and restore output, network diagnostics, configuration errors, Telegram messages, access-block reasons, and Wake-on-LAN errors. After installing or updating, open **System → System → Language and Style** and select **简体中文 (Simplified Chinese)**. The installer registers **zh_cn** as an available language, but does not switch the interface automatically. Translations for standard LuCI pages depend on the LuCI language packages installed on the router.
@@ -336,6 +336,10 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 ### Why are some clients missing in Wi-Fi now, and why are there gaps in the signal chart?
 
 If a Wi-Fi interface does not respond, Overview warns you and keeps clients from the interfaces it could read. A successful empty list is different from a read failure. Clients behind a repeater depend on DHCP and neighbor information, and the signal shown for them is the router-to-repeater link. In Resource Monitor → Wi-Fi, a gap is a missing sample, not 0 dBm. Select a point to check its time. Points older than one hour are five-minute averages.
+
+### Why is there no Wi-Fi channel recommendation or the last speed reading shows a dash?
+
+Each radio has its own scan result. A driver failure, timeout or incomplete result does not mean a channel is free; results from other radios remain visible. The speed test uses its saved source and schedule, and a failed last test is not replaced by an older successful reading. Only an active speed test is polled while monitoring is paused. If the problem recurs, report your model, OpenWrt version and reproduction steps without sharing addresses or device names.
 
 ### Can I add another domain or remove one address?
 
