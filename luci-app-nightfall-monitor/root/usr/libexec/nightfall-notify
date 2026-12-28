@@ -41,11 +41,15 @@ json_escape() {
 # Reserve before the request. Release the lock before network retries so
 # simultaneous collector alerts and scheduled reports share the same limit.
 reserve_slot() (
-	NF_TG_STORE_LOCK="$DIR/tg.rate.lock"
-	unset NF_TG_STORE_LOCK_HELD
-	tg_store_lock || exit 1
 	rf="$DIR/tg.rate"
-	trap 'rm -f "$rf.tmp.$$"; tg_store_unlock' EXIT
+	# Use the same nonblocking flock / checked PID-fallback guard as other
+	# writers, in a separate directory. A stale-owner check on the old
+	# mkdir lock could remove another caller's newly acquired lock.
+	guard_lib=${NF_TG_RATE_GUARD_LIB:-$(dirname "$0")/../share/nightfall/write-lock.sh}
+	[ -r "$guard_lib" ] || exit 1
+	. "$guard_lib"
+	nf_mutation_cleanup() { rm -f "$rf.tmp.$"; }
+	nf_guard_acquire "$DIR/.tg-rate-guard" || exit 1
 	input=$rf; [ -f "$input" ] || input=/dev/null
 	awk -v now="$(date +%s)" '
 		/^[0-9]+$/ && $1 <= now && $1 > now - 3600 { print; count++ }
