@@ -13,14 +13,14 @@ This document reflects the implementation in `.github/workflows/release.yml`, `.
 4. Inspect the test archive and test it on a router. Do not merge with failing CI or unverified network changes.
 
 ## 2. Version and documentation
-Before merging:
+Before preparing a release:
 - Update `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`. When CSS or JS changes, refresh the shared cache-busting `?v=…` parameter in `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` and ensure it is consistent across the referenced assets.
 - Add a top section to root `CHANGELOG.md`: `## vX.Y.Z · Short description`, followed by at least one `- ...` item.
 - Use the same version in all three sections. Start in Russian, then add `### English` and `### 中文`, each followed by a `## vX.Y.Z · …` heading and a list of changes.
 - Synchronize Russian, English, and Chinese README/FAQ files when features, installation, or requirements change.
 - `build-release.sh` copies the root changelog to `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md`; the copies must stay aligned.
 
-`tools/check-release.sh` validates the tag format, the first changelog heading, and the presence of change bullets.
+`tools/check-release.sh` validates the tag format, the first versioned changelog heading and the presence of change bullets. Before preparing a release, collect notes in a top `## Unreleased` section with RU, `### English` and `### 中文` blocks. Branch CI and dry runs allow this section; actual release tags reject it. Before tagging, move it into a new trilingual version section and update version.json. Do not edit published notes.
 
 For a name-lookup change, require `relay-names-native` on **both** OpenWrt 25.12.6 and 25.12.7. Review pairing/rollback instructions and `keep.d`; do not include a user's configuration, passwords, private keys or client identifiers in archives, sources, logs or screenshots. Test the previous release's updater with synthetic settings and distinguish that result from a physical-router test.
 

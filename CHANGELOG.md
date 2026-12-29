@@ -1,3 +1,21 @@
+## Unreleased · Не выпущено / Not released / 尚未发布
+
+- **Английская локализация.** Тема Nightfall, «Обзор» и «Монитор ресурсов» получили английские переводы, включая персонализацию, экран входа и Снежную мастерскую. Каталоги включены в TAR-установку и основные APK-пакеты.
+- **Языки интерфейса.** Сохранён текущий выбор языка LuCI; режим «Авто» распознаёт русский язык браузера даже без системного пакета русского перевода. Исправлены китайские подтверждения учёта трафика, многострочное поле галереи, подсказки резервного копирования и заголовки CSV. Добавлены регрессионные проверки скомпилированных переводов. Стандартные страницы используют переводы LuCI, произвольные сообщения служб, внешние журналы и тексты уведомлений Telegram могут сохранять исходный язык.
+- **Официальный Telegram.** [Новости и релизы](https://t.me/nightfall_openwrt) и [сообщество и поддержка](https://t.me/nightfall_openwrt_community). Ссылки добавлены во все три README.
+
+### English
+
+- **English localization.** The Nightfall theme, Overview and Resource Monitor now include English translations, including Personalization, the login screen and Snow Workshop. Catalogs ship with TAR installations and the main APK packages.
+- **Interface languages.** The selected LuCI language is preserved; Auto recognizes Russian browser preferences even without the system Russian translation package. Fixed Chinese traffic-tracking confirmations, the gallery multiline field, backup messages and CSV headers. Added compiled-catalog regression checks. Standard pages use LuCI translations; free-form service messages, external logs and Telegram notification texts may retain their original language.
+- **Official Telegram.** [News and releases](https://t.me/nightfall_openwrt) and [community and support](https://t.me/nightfall_openwrt_community). Links are included in all three README files.
+
+### 中文
+
+- **英语本地化。** Nightfall 主题、概览和资源监控现在提供英语翻译，包括个性化、登录界面和雪人工坊。翻译目录随 TAR 安装包及主要 APK 软件包提供。
+- **界面语言。** 保留用户选定的 LuCI 语言；即使未安装系统俄语翻译包，“自动”模式也能识别浏览器的俄语偏好。修复中文流量统计确认提示、图库多行文本框、备份提示和 CSV 表头，并新增编译后翻译目录的回归检查。标准页面使用 LuCI 翻译；服务自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
+- **官方 Telegram。** [公告与版本发布](https://t.me/nightfall_openwrt) 和 [社区与支持](https://t.me/nightfall_openwrt_community)。三种语言的 README 均已添加相应链接。
+
 ## v1.33.4 · Широкие таблицы, адаптивные кнопки и контраст Liquid Glass
 
 - **Широкие таблицы LuCI.** На экранах от 900 px длинные команды и пути в списке контейнеров Dockerman можно прокручивать внутри карточки. Для секций с выпадающими списками сохранено прежнее поведение, чтобы меню DNS оставалось видимым. Спасибо [ntbowen](https://github.com/ntbowen) ([#363](https://github.com/Nikolai752/nightfall-openwrt/pull/363)).

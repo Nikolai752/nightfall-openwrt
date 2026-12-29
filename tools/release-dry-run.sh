@@ -10,7 +10,7 @@ mkdir "$stage/source"; tar -xf "$stage/source.tar" -C "$stage/source"; cd "$stag
 : "${PO2LMO:=po2lmo}"; export PO2LMO
 command -v "$PO2LMO" >/dev/null || { echo 'Set PO2LMO first: PO2LMO=$(sh tools/prepare-po2lmo.sh)' >&2; exit 1; }
 version=$(node -p "require('./luci-theme-nightfall/htdocs/luci-static/nightfall/version.json').version")
-sh tools/check-release.sh "v$version"
+sh tools/check-release.sh "v$version" --allow-unreleased
 VERSION="v$version" sh build-release.sh
 (cd dist; sha256sum -c nightfall-root.tar.gz.sha256)
 tar -tf dist/nightfall-root.tar.gz > "$stage/manifest"

@@ -13,14 +13,14 @@
 4. 检查测试归档并在路由器上测试。CI 失败或网络改动尚未验证时不要合并。
 
 ## 2. 版本和文档
-合并前：
+准备发布前：
 - 更新 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`。CSS 或 JS 变更时，更新 `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` 中统一的缓存版本参数 `?v=…`，确保所有引用的资源使用相同参数。
 - 在根目录 `CHANGELOG.md` 顶部添加 `## vX.Y.Z · 简短说明`，并至少添加一条 `- ...` 变更。
 - 三个语言部分使用同一版本号。先写俄语部分，然后写 `### English` 和 `### 中文`。每种语言均须包含 `## vX.Y.Z · …` 标题和变更列表。
 - 功能、安装或要求变化时，同步更新俄语、英语和中文 README/FAQ。
 - `build-release.sh` 会将根目录 CHANGELOG 复制到 `luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md`；两份文件应保持一致。
 
-`tools/check-release.sh` 会检查标签格式、CHANGELOG 第一行版本和变更条目。
+`tools/check-release.sh` 会检查标签格式、CHANGELOG 首个带版本号的标题和变更条目。准备发布前可在顶部 `## Unreleased` 部分收集变更，包含俄语、`### English` 和 `### 中文` 三个部分。分支 CI 和试运行允许该部分，实际发布标签则禁止。打标签前必须将其转为新的三语版本部分并更新 version.json。不要修改已经发布的变更日志。
 
 变更名称查询时，须通过 OpenWrt 25.12.6 **和** 25.12.7 的 `relay-names-native` 检查。核对配对、回退说明和 `keep.d`，不要在发布包、源码、日志或截图中放入真实用户配置、密码、私钥或客户端标识。使用虚构配置从上一版本的官方更新器测试升级，并与实机验证区分。
 
