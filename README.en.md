@@ -30,7 +30,7 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but English UI localization is not yet complete (including the Overview dashboard and Resource Monitor). We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
-**[Snow Workshop](docs/WINTER-BLUE.en.md)** · Personalization → Appearance → Seasons → Winter → Interactive snow. Four seasonal scenes, wildlife, deep snowdrifts, 85 characters, constructor and eight fourth-snowball options including random selection. · [Four seasons](docs/SEASONS.en.md)
+**[Living Seasons](docs/SEASONS.en.md)** · Personalization → Appearance → Seasons. Four seasonal landscapes around the same lake, with wildlife and interactive effects. In winter, clear deep snowdrifts and build snowmen in the Snow Workshop: 85 characters, a constructor and eight fourth-snowball options including random selection.
 
 **v1.33.3 interface.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
 
@@ -70,7 +70,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 ## Features
 
-- Three consistent visual styles, presets, custom colours, living backgrounds, four seasons and Snow Workshop.
+- Three consistent visual styles, presets, custom colours, living backgrounds and four interactive seasons.
 - Status → Overview: Internet, WAN, CPU/RAM, temperature, Wi-Fi/WDS, events and top clients.
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.
