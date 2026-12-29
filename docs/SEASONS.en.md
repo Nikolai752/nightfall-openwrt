@@ -20,6 +20,8 @@ Open **Personalization → Appearance → Seasons**. A thumbnail immediately sel
 
 **Real weather and privacy.** Only Real seasonal weather or the separate Weather background needs external weather requests to Open-Meteo, with wttr.in as a possible fallback. The browser sends coordinates rounded to two decimals; forecasts are cached for 30 minutes. Random and Clear do not need seasonal forecast requests. Coordinates use the existing theme preferences; no additional router service is needed.
 
+Across all seasons and ordinary backgrounds, collapsed sidebar flyouts follow the theme material: Liquid Glass uses translucent glass with the selected blur and a readability tint, macOS uses its frosted material, and Fluent stays opaque. A separate decorative layer samples the actual page backdrop; menu items and hit targets remain native. Turning glass off gives an opaque flyout. Expanded and mobile navigation are unchanged.
+
 ## What the seasons do
 
 | Season | Landscape and actions |

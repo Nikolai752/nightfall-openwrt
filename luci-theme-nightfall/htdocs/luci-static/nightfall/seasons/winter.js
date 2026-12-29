@@ -27,7 +27,7 @@
 		lock.textContent += "html[data-darkmode=\"true\"][data-nf-bg=\"snow\"] body:not(.nf-blank),html[data-darkmode=\"true\"][data-nf-login-season=\"winter\"] body.nf-blank{background:var(--wb6-sky,radial-gradient(ellipse at 10% 110%,#13506a,transparent 58%),radial-gradient(ellipse at 94% -20%,#2a3768,transparent 58%),#081124)!important;background-attachment:fixed!important;isolation:isolate}";
         document.head.appendChild(lock);
 		// Snow is one continuous foreground scene, but the canvas never receives input.
-		lock.textContent += 'html[data-nf-bg="snow"] body.nf-app > #nf-snow-canvas{z-index:799!important;pointer-events:none!important}@media(min-width:900px){html[data-nf-bg="snow"][data-nf-nav="mini"] body.nf-app > header #topmenu > li > a{filter:drop-shadow(0 1px 2px #081628aa)}html[data-nf-bg="snow"][data-nf-nav="mini"] body.nf-app > header #topmenu > li > a:is(:hover,:focus-visible){background:var(--nf-card)!important}}';
+		lock.textContent += 'html[data-nf-bg="snow"] body.nf-app > #nf-snow-canvas{z-index:799!important;pointer-events:none!important}@media(min-width:900px){html[data-nf-bg="snow"][data-nf-nav="mini"] body.nf-app > header #topmenu > li > a{filter:drop-shadow(0 1px 2px #081628aa)}}';
         // Keep native idle/hover surfaces; use only a fine contrast shadow on
         // desktop winter icons/text above pale foreground snow.
         var winterDark='html[data-darkmode="true"][data-nf-bg="snow"] body.nf-app';

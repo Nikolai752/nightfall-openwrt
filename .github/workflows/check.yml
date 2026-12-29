@@ -183,6 +183,7 @@ jobs:
           node tools/test-winter-village.js
           node tools/test-winter-menu.js
           node tools/test-winter-nav-contrast.js
+          node tools/test-mini-sidebar-material.js
           node tools/test-temp.js
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -212,6 +213,7 @@ jobs:
           npx playwright install --with-deps webkit
           NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
+          NF_TEST_ENGINE=webkit node tools/test-mini-sidebar-material.js
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)
