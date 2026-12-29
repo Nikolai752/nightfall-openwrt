@@ -16,6 +16,12 @@
   <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="支持作者 — CloudTips" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-b45309?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://t.me/nightfall_openwrt"><img alt="Telegram · 公告" src="https://img.shields.io/badge/Telegram%20%C2%B7%20%E5%85%AC%E5%91%8A-229ED9?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <a href="https://t.me/nightfall_openwrt_community"><img alt="Community · 论坛" src="https://img.shields.io/badge/Community%20%C2%B7%20%E8%AE%BA%E5%9D%9B-6366f1?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <br><sub>官方动态、版本发布公告以及 Nightfall 用户的分主题讨论。</sub>
+</p>
+
 <p align="center">Nightfall 是免费开源项目。如果它对您有帮助，欢迎通过 CloudTips 支持我的工作，或在 GitHub 上为项目点星。<br><a href="#支持项目">支持项目</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">GitHub 点星</a></p>
 
 [![最新版本](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
