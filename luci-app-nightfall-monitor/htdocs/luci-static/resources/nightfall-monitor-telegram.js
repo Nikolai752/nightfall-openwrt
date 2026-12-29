@@ -95,7 +95,7 @@ function tgBreakdown(parts, last, currentOnly, rangeLabel) {
 	const lastOk = !currentOnly && last && last.length === 4 && last.every(v => Number.isFinite(Number(v)) && Number(v) >= 0);
 	const shown = values.map((v, i) => E('span', {}, [ E('i', { style: 'background:' + TG_PARTS[i][1] }), TG_PARTS[i][0] + ' ', E('b', {}, available[i] ? v + _(' мс') : '—') ]));
 	return E('div', { class: 'nfm-tg-parts' }, [
-		E('div', { class: 'nfm-tg-detail-chart-title' }, [ E('b', {}, _('Разбивка задержки')), E('small', {}, (currentOnly ? _('последний запрос · ') : _('в среднем за ') + (rangeLabel || '24 ч') + ' · ') + (sum || 0) + _(' мс')) ]),
+		E('div', { class: 'nfm-tg-detail-chart-title' }, [ E('b', {}, _('Разбивка задержки')), E('small', {}, (currentOnly ? _('последний запрос · ') : _('в среднем за ') + (rangeLabel || _('24 ч')) + ' · ') + (sum || 0) + _(' мс')) ]),
 		E('div', { class: 'nfm-tg-parts-bar', role: 'img', 'aria-label': _('Разбор задержки по этапам') }, values.map((v, i) => available[i] ? E('i', { style: 'flex:' + Math.max(v, 0.5) + ';background:' + TG_PARTS[i][1], title: TG_PARTS[i][0] + ': ' + v + _(' мс') }) : null).filter(Boolean)),
 		E('div', { class: 'nfm-tg-parts-list' }, shown),
 		currentOnly ? E('div', { class: 'nfm-tg-note' }, available.every(Boolean) ? _('Показаны фактические этапы последнего запроса к Telegram API.') : _('Для части этапов curl не вернул отдельное время; доступные измерения показаны выше.')) :

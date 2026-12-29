@@ -116,7 +116,7 @@ return view.extend({
 				row( _( 'Выпадающий список' ), dd.render()),
 				row( _( 'Переключатель' ), new ui.Checkbox(true, { value_enabled: '1', value_disabled: '0' }).render()),
 				row( _( 'Выбор одного' ), E('label', {}, [ E('input', { type: 'radio', name: 'g', checked: true }), _( ' Один  ' ), E('input', { type: 'radio', name: 'g' }), _( ' Два' ) ])),
-				row( _( 'Многострочное поле' ), new ui.Textarea( _( 'строка 1\nстрока 2' ), { rows: 3 } ).render()),
+				row( _( 'Многострочное поле' ), new ui.Textarea( _( 'строка 1' ) + '\n' + _( 'строка 2' ), { rows: 3 } ).render()),
 				row( _( 'Полоса' ), E('div', { 'class': 'cbi-progressbar', title: '42%' }, E('div', { style: 'width:42%' })))
 			]),
 

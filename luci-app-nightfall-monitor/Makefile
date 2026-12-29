@@ -18,6 +18,9 @@ PKG_LICENSE:=Apache-2.0
 
 define Build/Prepare/luci-app-nightfall-monitor
 	sh ./modules/build.sh "$(PKG_BUILD_DIR)"
+	# English is built into LuCI, so luci.mk creates no separate en package.
+	$(INSTALL_DIR) $(PKG_BUILD_DIR)/root/usr/lib/lua/luci/i18n
+	po2lmo ./po/en/nightfall-monitor.po $(PKG_BUILD_DIR)/root/usr/lib/lua/luci/i18n/nightfall-monitor.en.lmo
 endef
 
 define Package/luci-app-nightfall-monitor/preinst

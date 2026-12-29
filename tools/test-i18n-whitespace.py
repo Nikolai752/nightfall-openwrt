@@ -89,4 +89,18 @@ for pof in ['luci-app-nightfall-monitor/po/zh_Hans/nightfall-monitor.po',
         fail = 1
     else:
         print(f'OK: {pof}: {len(seen)} ключей, пробелов и дубликатов нет')
+
+    en = Path(pof.replace('/zh_Hans/', '/en/'))
+    src = en.read_text(encoding='utf-8')
+    ids, ws, dup = inspect_catalog(src)
+    # English entries use a single line per field. Check every translation,
+    # including shared lookup keys and printf arguments in their original order.
+    entries = re.findall(r'^msgid (".+")\nmsgstr (".*")$', src, re.M)
+    if ws or dup or seen - ids or len(entries) != len(ids):
+        sys.exit(f'{en}: invalid catalog or missing translations: {sorted(seen - ids)[:5]}')
+    for key, value in entries:
+        k, v = po_string(key), po_string(value)
+        if not v.strip() or re.search('[а-яёА-ЯЁ]', v) or re.findall('%[ds%]', k) != re.findall('%[ds%]', v):
+            sys.exit(f'{en}: invalid translation for {k!r}')
+    print(f'OK: {en}: {len(ids)} entries')
 sys.exit(fail)

@@ -29,6 +29,9 @@ endef
 
 define Build/Prepare/luci-theme-nightfall
 	sh ./modules/build.sh "$(PKG_BUILD_DIR)"
+	# English is built into LuCI, so luci.mk creates no separate en package.
+	$(INSTALL_DIR) $(PKG_BUILD_DIR)/root/usr/lib/lua/luci/i18n
+	po2lmo ./po/en/nightfall.po $(PKG_BUILD_DIR)/root/usr/lib/lua/luci/i18n/nightfall.en.lmo
 endef
 
 define Package/luci-theme-nightfall/preinst

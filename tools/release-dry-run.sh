@@ -14,7 +14,9 @@ sh tools/check-release.sh "v$version"
 VERSION="v$version" sh build-release.sh
 (cd dist; sha256sum -c nightfall-root.tar.gz.sha256)
 tar -tf dist/nightfall-root.tar.gz > "$stage/manifest"
-for f in ./www/luci-static/nightfall/nightfall.js ./usr/libexec/nightfall-collector ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo; do
+for f in ./www/luci-static/nightfall/nightfall.js ./usr/libexec/nightfall-collector ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo \
+	./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo ./usr/lib/lua/luci/i18n/nightfall.en.lmo \
+	./usr/lib/lua/luci/i18n/nightfall-monitor.en.lmo; do
 	grep -Fxq "$f" "$stage/manifest" || { echo "Missing payload: $f" >&2; exit 1; }
 done
 printf 'Dry run OK: %.12s; unsigned archive validated in scratch. No tag, release, upload or installation.\n' "$commit"

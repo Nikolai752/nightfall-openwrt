@@ -28,7 +28,7 @@
 
 A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
 
-> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but English UI localization is not yet complete (including the Overview dashboard and Resource Monitor). We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
+> **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the current selection. Standard pages use LuCI translations.
 
 **[Living Seasons](docs/SEASONS.en.md)** · Personalization → Appearance → Seasons. Four seasonal landscapes around the same lake, with wildlife and interactive effects. In winter, clear deep snowdrifts and build snowmen in the Snow Workshop: 85 characters, a constructor and eight fourth-snowball options including random selection.
 
@@ -47,7 +47,7 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 | **📱 Mobile experience** | Responsive pages, quick actions and settings. |
 | **🛠 Diagnostics** | Network checks, event log and internet access controls. |
 
-Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage are available. The UI supports Russian and Simplified Chinese; English UI localization is not yet complete.
+Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage are available. The UI supports English, Russian and Simplified Chinese.
 
 [Device compatibility and test reports](docs/compatibility/README.md) · [Showcase](docs/SHOWCASE.en.md) · [Media kit](docs/media/README.md) · [Contributing](CONTRIBUTING.md)
 

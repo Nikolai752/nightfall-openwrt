@@ -19,6 +19,13 @@ for (let month = 0; month < 12; month++) {
 }
 async function verifyWorkshop(page, dialog, dark, nativeSheet) {
     const title = await page.evaluate(()=>/^en(?:[-_]|$)/i.test(document.documentElement.lang)?'Snow Workshop':'Снежная мастерская');
+    const en = title === 'Snow Workshop';
+    const checkEnglish = async () => {
+        if (!en) return;
+        const labels = await dialog.evaluate(el => [el.textContent, ...Array.from(el.querySelectorAll('[aria-label],[title]'),
+            n => [n.title,n.getAttribute('aria-label')].join(' '))].join(' '));
+        assert.doesNotMatch(labels, /[а-яё]/i);
+    };
     assert.equal(await dialog.getAttribute('aria-label'),title);
     assert.equal(await dialog.locator('.nfw-title').textContent(),title);
     assert(await dialog.evaluate(el => {
@@ -35,16 +42,25 @@ async function verifyWorkshop(page, dialog, dark, nativeSheet) {
     else assert.equal(palette[0],dark?'rgb(11, 32, 53)':'rgb(245, 249, 254)');
     assert.equal(await dialog.locator('.nfw-item').count(),85);
     assert.equal(await dialog.locator('.v5heart').count(),85);
-    await dialog.getByRole('button',{name:'Конструктор',exact:true}).click();
+    if (en) await dialog.locator('.v5heart').first().click();
+    await checkEnglish();
+    await dialog.getByRole('button',{name:en?'Builder':'Конструктор',exact:true}).click();
     assert.equal(await dialog.locator('select.v5picker option').count(),85);
     assert(await dialog.locator('.v5swatch').count() > 20);
     assert(await dialog.locator('.v5save').isVisible());
     assert(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth+1));
-    await dialog.getByRole('button',{name:'Галерея',exact:true}).click();
+    await checkEnglish();
+    await dialog.getByRole('button',{name:en?'Gallery':'Галерея',exact:true}).click();
 }
 async function test(browser, width, login) {
 	const page = await browser.newPage({ viewport:{width, height:760}, hasTouch:width < 768 });
 	const errors = [], loaded = [];
+	if (login && width === 1280) {
+		const po = fs.readFileSync(path.join(theme, 'po/en/nightfall.po'), 'utf8');
+		const catalog = Object.fromEntries([...po.matchAll(/^msgid (".+")\r?\nmsgstr (".*")/gm)]
+			.map(m => [JSON.parse(m[1]), JSON.parse(m[2])]));
+		await page.addInitScript(dict => { window._ = s => dict[s.trim()] || s; }, catalog);
+	}
 	page.on('pageerror', e => errors.push(e.message));
 	await page.route('http://scene.test/**', route => {
 		const file = new URL(route.request().url()).pathname.slice(1);

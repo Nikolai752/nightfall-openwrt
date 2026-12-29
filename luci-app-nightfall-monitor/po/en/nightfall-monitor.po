@@ -1,0 +1,6117 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "(ваш)"
+msgstr " (yours)"
+
+msgid "(входящее на WAN:"
+msgstr " (incoming on WAN: "
+
+msgid "(данные свежие)"
+msgstr " (up to date)"
+
+msgid "(до 25 секунд)…"
+msgstr "(up to 25 seconds)…"
+
+msgid "(до 30 секунд)…"
+msgstr "(up to 30 seconds)…"
+
+msgid "(записей:"
+msgstr " (entries: "
+
+msgid "(нагрузка"
+msgstr " (load "
+
+msgid "(накоплено %s сут из %s)"
+msgstr " (%s of %s days recorded)"
+
+msgid "(обновления, DNS, замер скорости, прокси или VPN на роутере). В список устройств он не входит."
+msgstr " (updates, DNS, speed tests, proxy or VPN on the router). The router is excluded from the device list."
+
+msgid "(по данным устройств)"
+msgstr " (device totals)"
+
+msgid "· автозапуск включён"
+msgstr " · autostart on"
+
+msgid "· автозапуск выключен"
+msgstr " · autostart off"
+
+msgid "· дальше"
+msgstr " · next "
+
+msgid "· за NAT"
+msgstr " · behind NAT"
+
+msgid "· записей"
+msgstr " · entries "
+
+msgid "· и ещё"
+msgstr " · and "
+
+msgid "· канал"
+msgstr " · channel "
+
+msgid "· линк"
+msgstr " · link "
+
+msgid "· обновлено"
+msgstr " · updated "
+
+msgid "· опрос раз в"
+msgstr " · polling every "
+
+msgid "· подключился"
+msgstr " · connected "
+
+msgid "· показаны"
+msgstr " · showing "
+
+msgid "· показаны %s самых активных из %s"
+msgstr " · showing the %s most active of %s"
+
+msgid "· работает"
+msgstr " · running "
+
+msgid "· ушёл"
+msgstr " · left "
+
+msgid "· частный MAC"
+msgstr " · private MAC"
+
+msgid "· через ретранслятор"
+msgstr " · via repeater"
+
+msgid "· шлюз"
+msgstr " · gateway "
+
+msgid "Б"
+msgstr " B"
+
+msgid "Вероятная причина: аппаратное ускорение пакетов (Сеть → Межсетевой экран) скрывает трафик от счётчиков порта."
+msgstr " Hardware flow offloading under Network → Firewall may be hiding traffic from the port counters."
+
+msgid "ГБ"
+msgstr " GB"
+
+msgid "Запись истории Wi-Fi выключена в настройках (WIFI_HIST=0)."
+msgstr " Wi-Fi history is disabled in settings (WIFI_HIST=0)."
+
+msgid "КБ"
+msgstr " KB"
+
+msgid "МБ"
+msgstr " MB"
+
+msgid "Мбит/с"
+msgstr " Mbit/s"
+
+msgid "Обновите тему на роутере до последней версии."
+msgstr " Update the theme on the router to the latest version."
+
+msgid "Причина: на роутере включено аппаратное ускорение пакетов (Сеть → Межсетевой экран), оно скрывает часть трафика от счётчиков порта."
+msgstr " Hardware flow offloading under Network → Firewall hides some traffic from the port counters."
+
+msgid "Пустые клетки — время, за которое истории ещё нет: подробные данные хранятся 7 суток, а длинная история (до"
+msgstr " Blank cells indicate missing history. Detailed data is retained for 7 days. Long-term history (up to "
+
+msgid "Сейчас запись истории Wi-Fi выключена в настройках (WIFI_HIST=0)."
+msgstr " Wi-Fi history recording is currently disabled (WIFI_HIST=0)."
+
+msgid "Сейчас стоит «auto»: роутер выбирает сам, но не всегда удачно."
+msgstr " The router is set to “auto” and may not always pick the best channel."
+
+msgid "Собственный трафик роутера:"
+msgstr " Router traffic: "
+
+msgid "адреса"
+msgstr " addresses"
+
+msgid "в день."
+msgstr " per day."
+
+msgid "групп из"
+msgstr " groups of "
+
+msgid "д"
+msgstr " d "
+
+msgid "дБм"
+msgstr " dBm"
+
+msgid "дБм. Поднесите ближе к роутеру или добавьте точку доступа; если устройство на 2,4 ГГц, проверьте, нет ли помех на канале (карточка ниже)."
+msgstr " dBm. Move closer to the router or add an access point. On 2.4 GHz, check for channel interference in the card below."
+
+msgid "дн."
+msgstr " days"
+
+msgid "за неделю"
+msgstr " this week"
+
+msgid "загружен (сетей на нём:"
+msgstr " is busy (networks on channel: "
+
+msgid "занят не сильнее других: менять канал нет смысла."
+msgstr " is no busier than the alternatives. No change needed."
+
+msgid "записей"
+msgstr " entries"
+
+msgid "и"
+msgstr " and "
+
+msgid "и перезагрузите роутер."
+msgstr " and reboot the router."
+
+msgid "из"
+msgstr "of"
+
+msgid "из диапазона провайдерского NAT (CGNAT или двойной NAT): входящие соединения из интернета и проброс портов, скорее всего, не заработают. Выход: запросить у провайдера «белый» IP."
+msgstr " is in an ISP NAT range (CGNAT or double NAT). Inbound connections and port forwarding are unlikely to work. Ask your ISP for a public IP."
+
+msgid "категорий)"
+msgstr " categories)"
+
+msgid "мин"
+msgstr " min"
+
+msgid "мс"
+msgstr " ms"
+
+msgid "не похож на NAT провайдера: проброс портов и входящие соединения возможны."
+msgstr " does not appear to use ISP NAT. Port forwarding and inbound connections may work."
+
+msgid "отключений за период. Часто виновато энергосбережение Wi‑Fi на устройстве; попробуйте отключить его или включить «Фиксированный MAC» вместо частного."
+msgstr " disconnects in this period. Device Wi-Fi power saving is a common cause. Try disabling it or using a fixed MAC address."
+
+msgid "отключился"
+msgstr " disconnected"
+
+msgid "подключился"
+msgstr " connected"
+
+msgid "раз в час и переживёт перезагрузку роутера."
+msgstr " hourly and survives a router reboot."
+
+msgid "с"
+msgstr "s"
+
+msgid "свободен: менять ничего не нужно."
+msgstr " is clear. No change needed."
+
+msgid "сегодня"
+msgstr "today "
+
+msgid "суток) копится с момента обновления до v1.14.0 и со временем заполнит карту."
+msgstr " days) builds up from the upgrade to v1.14.0 and gradually fills the chart."
+
+msgid "счётчики порта WAN показывали заметно меньше, чем прошло через устройства (аппаратное ускорение пакетов скрывает трафик от порта), поэтому итог взят по данным устройств, без трафика самого роутера. Они совпадают с отчётом по дню (нажмите на день)."
+msgstr " WAN port counters reported much less traffic than device totals, possibly due to hardware offloading. Totals use device data, excluding router traffic. Select a day for the matching daily report."
+
+msgid "устр. ·"
+msgstr " devices · "
+
+msgid "устройств"
+msgstr " devices"
+
+msgid "устройств, на 5 ГГц"
+msgstr " devices, on 5 GHz "
+
+msgid "ч"
+msgstr "h"
+
+msgid "число"
+msgstr " number"
+
+msgid "— лимит будет превышен"
+msgstr " — limit will be exceeded"
+
+msgid "— не было в сети"
+msgstr " — offline"
+
+msgid "% от вчера"
+msgstr "% of yesterday"
+
+msgid "%s %s"
+msgstr "%s %s"
+
+msgid "%s дБм"
+msgstr "%s dBm"
+
+msgid "%s из %s"
+msgstr "%s of %s"
+
+msgid "%s мин"
+msgstr "%s min"
+
+msgid "%s с"
+msgstr "%s s"
+
+msgid "%s ч %s мин"
+msgstr "%s h %s min"
+
+msgid "%s%s"
+msgstr "%s%s"
+
+msgid "%s%s · период %s — %s (%s)"
+msgstr "%s%s · period %s — %s (%s)"
+
+msgid "%s: нет данных"
+msgstr "%s: no data"
+
+msgid "%s: ↓ %s, ↑ %s%s. Нажмите, чтобы увидеть, кто сколько скачал"
+msgstr "%s: ↓ %s, ↑ %s%s. Select for downloads by device"
+
+msgid ") меньше счётчика WAN: часть трафика не приписывается устройствам (аппаратное ускорение пакетов, служебный трафик, устройства вне первой сотни записей)."
+msgstr ") below the WAN counter. Hardware offloading, service traffic and devices beyond the first 100 entries can leave traffic unassigned."
+
+msgid "), но сборщик не работает. Перезапустите его: /etc/init.d/nightfall-collector restart, либо перезагрузите роутер."
+msgstr "), but the collector is stopped. Run /etc/init.d/nightfall-collector restart or reboot the router."
+
+msgid "), но сейчас к нему никто не подключён. Подключите телефон, первые точки появятся примерно через минуту. Проводные устройства здесь не учитываются."
+msgstr "), but no clients are connected. Connect your phone and allow about a minute for samples. Wired devices are excluded."
+
+msgid "), сборщик работает"
+msgstr "), collector running"
+
+msgid "), сигнал читается ("
+msgstr "), signal detected ("
+
+msgid "). Если SSH или LuCI доступны из интернета, закройте их или смените пароль."
+msgstr "). If SSH or LuCI is exposed to the internet, restrict access or change your password."
+
+msgid "). Свободнее канал"
+msgstr "). Less busy channel "
+
+msgid "). Сменить: «Сеть → Беспроводная сеть → Изменить → Канал»."
+msgstr "). Change it under Network → Wireless → Edit → Channel."
+
+msgid ", до %s КБ за раз"
+msgstr ", up to %s KB at a time"
+
+msgid ", нагрузка"
+msgstr ", load "
+
+msgid ", не нашлось имён:"
+msgstr ", names not found: "
+
+msgid ", неизменённые файлы пропускаются"
+msgstr ", unchanged files skipped"
+
+msgid ", но записей в истории нет. Подождите 1–2 минуты и обновите страницу. Если не помогло: /etc/init.d/nightfall-collector restart."
+msgstr ", but no history recorded. Wait 1–2 minutes and refresh. If needed, run /etc/init.d/nightfall-collector restart."
+
+msgid ", но он не смонтирован."
+msgstr ", but it is not mounted."
+
+msgid ", но уровень сигнала разобрать не удалось. Пришлите это сообщение разработчику:"
+msgstr ", but the signal could not be parsed. Send this message to the developer: "
+
+msgid ", обычно около"
+msgstr ", typically around "
+
+msgid ", получено только"
+msgstr ", received only "
+
+msgid ", проброшенных портов нет."
+msgstr ", no forwarded ports."
+
+msgid ", свободно"
+msgstr ", free "
+
+msgid ", цвет — средний сигнал. Если устройство стабильно красное, поднесите его ближе или добавьте повторитель; красное только в определённые часы — помеха от соседей или бытовой техники. Нажмите имя, чтобы увидеть минутный график."
+msgstr ", color shows average signal. If a device is always red, move it closer or add a repeater. Red at certain times may indicate interference from neighboring networks or appliances. Select a name for minute-by-minute data."
+
+msgid ". Если он не нужен, выключите службу."
+msgstr ". Disable the service if unused."
+
+msgid ". Если там «Permission denied» или «Access denied», выйдите из LuCI и войдите снова (нужны новые права)."
+msgstr ". If you see “Permission denied” or “Access denied”, sign out of LuCI and back in to refresh permissions."
+
+msgid ". Если часть устройств умеет 5 ГГц, переведите их туда: быстрее и меньше помех."
+msgstr ". Move compatible devices to 5 GHz for faster connections and less interference."
+
+msgid ". Журнал роутера хранит только последние события с момента загрузки."
+msgstr ". The router log retains only recent events since boot."
+
+msgid ". Итоги считаются только по ним."
+msgstr ". Totals include only these."
+
+msgid ". Нужен пакет etherwake (apk add etherwake)."
+msgstr ". Requires etherwake (apk add etherwake)."
+
+msgid ". Обновите страницу."
+msgstr ". Refresh the page."
+
+msgid ". Обновить: команда /update в Telegram-боте или установщик в терминале роутера (install-update.sh --list покажет версии)."
+msgstr ". Update with /update in the Telegram bot or the installer in the router terminal (install-update.sh --list shows versions)."
+
+msgid ". Проверьте, что они нужны."
+msgstr ". Check whether these are needed."
+
+msgid ". Тёмнее — меньше, ярче — больше (максимум"
+msgstr ". Darker means less, brighter means more (maximum "
+
+msgid ". Это может быть облачная копия камеры или телефона, но стоит убедиться."
+msgstr ". A camera or phone may be backing up to the cloud. Check to be sure."
+
+msgid "1 час"
+msgstr "1 hour"
+
+msgid "2,4 ГГц"
+msgstr "2.4 GHz"
+
+msgid "24 часа"
+msgstr "24 h"
+
+msgid "30 дней"
+msgstr "30 days"
+
+msgid "5 ГГц"
+msgstr "5 GHz"
+
+msgid "6 ГГц"
+msgstr "6 GHz"
+
+msgid "60 ГГц"
+msgstr "60 GHz"
+
+msgid "7 дней"
+msgstr "7 days"
+
+msgid "90 дней"
+msgstr "90 days"
+
+msgid ": вход"
+msgstr ": sign-in "
+
+msgid ": доступ закрыт"
+msgstr ": access blocked"
+
+msgid ": доступ открыт"
+msgstr ": access allowed"
+
+msgid ": неудачная попытка"
+msgstr ": failed attempt "
+
+msgid ": отдано"
+msgstr ": uploaded "
+
+msgid ": сегодня"
+msgstr ": today "
+
+msgid ": сетей на нём"
+msgstr ": networks on channel "
+
+msgid ": средний сигнал"
+msgstr ": average signal "
+
+msgid "; по прогнозу к концу месяца ≈ %s%%"
+msgstr ", projected month-end usage ≈ %s%%"
+
+msgid "API панели"
+msgstr "Dashboard API"
+
+msgid "CDN и инфраструктура"
+msgstr "CDNs and infrastructure"
+
+msgid "Chat id найден:"
+msgstr "Chat ID found: "
+
+msgid "Cloudflare (25 МБ на поток)"
+msgstr "Cloudflare (25 MB per stream)"
+
+msgid "DHCPv6 и RA"
+msgstr "DHCPv6 and RA"
+
+msgid "DNS и DHCP"
+msgstr "DNS and DHCP"
+
+msgid "DNS и инфраструктура"
+msgstr "DNS and infrastructure"
+
+msgid "DNS поверх HTTPS"
+msgstr "DNS over HTTPS"
+
+msgid "DNS-запросы"
+msgstr "DNS queries"
+
+msgid "FTP без шифрования"
+msgstr "Unencrypted FTP"
+
+msgid "HTTP (альт.)"
+msgstr "HTTP (alternate)"
+
+msgid "HTTPS (альт.)"
+msgstr "HTTPS (alternate)"
+
+msgid "Hetzner (Германия, 100 МБ на поток)"
+msgstr "Hetzner (Germany, 100 MB per stream)"
+
+msgid "IP без DNS-имени"
+msgstr "IP without a DNS name"
+
+msgid "LAN-мост"
+msgstr "LAN bridge"
+
+msgid "Lite для слабых роутеров: опрос раз в минуту, без учёта по приложениям и истории Wi‑Fi. Меняется в настройках ниже (LITE)."
+msgstr "Lite mode for low-power routers polls once a minute without per-app tracking or Wi-Fi history. Change LITE below."
+
+msgid "Nightfall monitor — диагностика,"
+msgstr "Nightfall Monitor diagnostics, "
+
+msgid "OVH (Франция, 100 МБ на поток)"
+msgstr "OVH (France, 100 MB per stream)"
+
+msgid "SSH-доступ"
+msgstr "SSH access"
+
+msgid "TCP %s · UDP %s · прочие %s"
+msgstr "TCP %s · UDP %s · other %s"
+
+msgid "Telegram — уведомления и управление"
+msgstr "Telegram notifications and control"
+
+msgid "Telnet без шифрования"
+msgstr "Unencrypted Telnet"
+
+msgid "VK Видео"
+msgstr "VK Video"
+
+msgid "VPN и прокси"
+msgstr "VPN and proxy"
+
+msgid "WAN / интернет"
+msgstr "WAN / Internet"
+
+msgid "Wi-Fi клиентов"
+msgstr "Wi-Fi clients"
+
+msgid "Wi-Fi клиентов: %s"
+msgstr "Wi-Fi clients: %s"
+
+msgid "Wi-Fi клиенты"
+msgstr "Wi-Fi clients"
+
+msgid "Wi-Fi перезапускается…"
+msgstr "Restarting Wi-Fi…"
+
+msgid "Wi-Fi работает ("
+msgstr "Wi-Fi is up ("
+
+msgid "Wi-Fi точка доступа"
+msgstr "Wi-Fi access point"
+
+msgid "Wi‑Fi: загруженность каналов"
+msgstr "Wi-Fi channel congestion"
+
+msgid "bufferbloat: на время теста канал загружается скачиванием (нужен curl)"
+msgstr "Bufferbloat test loads the link with downloads (requires curl)"
+
+msgid "nightfall-журнал.csv"
+msgstr "nightfall-log.csv"
+
+msgid "» отключена."
+msgstr "” disabled."
+
+msgid "» снова в интернете."
+msgstr "” is back online."
+
+msgid "» создана. Добавьте в неё устройства в их карточках."
+msgstr "” created. Assign devices from their cards."
+
+msgid "»). Обычно здесь должно быть «REJECT»."
+msgstr "”). Normally this should be “REJECT”."
+
+msgid "»: данных пока нет."
+msgstr "” has no data yet."
+
+msgid "»? Устройства останутся без группы."
+msgstr "”? Devices will become ungrouped."
+
+msgid "Авто"
+msgstr "Auto"
+
+msgid "Автозамер выключен"
+msgstr "Automatic testing off"
+
+msgid "Автозапуск: вкл"
+msgstr "Autostart on"
+
+msgid "Автозапуск: выкл"
+msgstr "Autostart off"
+
+msgid "Автоматически получать новые записи каждые 20 секунд"
+msgstr "Fetch new entries every 20 seconds"
+
+msgid "Автоматически скопировать не удалось. Выделите текст и скопируйте вручную (Ctrl+C)."
+msgstr "Automatic copy failed. Select the text and copy manually (Ctrl+C)."
+
+msgid "Автоматический замер"
+msgstr "Automatic speed test"
+
+msgid "Автообновление: вкл"
+msgstr "Auto-refresh on"
+
+msgid "Автообновление: выкл"
+msgstr "Auto-refresh off"
+
+msgid "Адрес WAN и CGNAT"
+msgstr "WAN address and CGNAT"
+
+msgid "Адрес WAN появится после ближайшего шага сборщика (раз в 5 минут)."
+msgstr "The WAN address will appear after the next collector cycle (every 5 minutes)."
+
+msgid "Адрес на WAN"
+msgstr "WAN address "
+
+msgid "Адрес узла"
+msgstr "Host address"
+
+msgid "Активные предупреждения:"
+msgstr "Active warnings: "
+
+msgid "Активных соединений нет"
+msgstr "No active connections"
+
+msgid "Аптайм: %s · нагрузка %s"
+msgstr "Uptime: %s · load %s"
+
+msgid "Банки и платежи"
+msgstr "Banking and payments"
+
+msgid "Без группы"
+msgstr "Ungrouped"
+
+msgid "Безопасность"
+msgstr "Security"
+
+msgid "Безопасность и сертификаты"
+msgstr "Security and certificates"
+
+msgid "Беспроводные клиенты ненадолго отключатся."
+msgstr "Wireless clients will disconnect briefly."
+
+msgid "Блокировка и расписание доступны на странице «Обзор» (Статус → Обзор), карточка «Доступ в интернет»."
+msgstr "Manage blocks and schedules in the Internet access card under Status → Overview."
+
+msgid "Блокировки"
+msgstr "Blocks"
+
+msgid "Больше всего трафика сегодня"
+msgstr "Most traffic today"
+
+msgid "Бот с кнопками: меню, блокировка, перезагрузка (0/1)"
+msgstr "Bot buttons for menu, blocking and reboot (0/1)"
+
+msgid "Бот убирает за собой: ответ всегда внизу, команды удаляются (0/1)"
+msgstr "Keep replies at the bottom and delete commands (0/1)"
+
+msgid "Будни"
+msgstr "Weekdays"
+
+msgid "В день"
+msgstr "Per day"
+
+msgid "В журнале много неудачных входов ("
+msgstr "Many failed sign-ins in the log ("
+
+msgid "В журнале роутера записей этой службы нет."
+msgstr "No entries for this service in the router log."
+
+msgid "В начале"
+msgstr "At start"
+
+msgid "В памяти:"
+msgstr "In memory: "
+
+msgid "В сети"
+msgstr "Online"
+
+msgid "В среднем"
+msgstr "Average"
+
+msgid "В среднем за день"
+msgstr "Daily average"
+
+msgid "ВКонтакте"
+msgstr "VK"
+
+msgid "Ваш канал"
+msgstr "Your channel "
+
+msgid "Введите адрес или имя узла: буквы, цифры, точка, дефис."
+msgstr "Enter a host name or address using letters, numbers, periods and hyphens."
+
+msgid "Веб-сервер LuCI"
+msgstr "LuCI web server"
+
+msgid "Веб-терминал"
+msgstr "Web terminal"
+
+msgid "Вернуть интернет"
+msgstr "Restore internet access"
+
+msgid "Вернуть интернет группе"
+msgstr "Restore group access"
+
+msgid "Вернуть на сегодня"
+msgstr "Restore for today"
+
+msgid "Видео (RTSP)"
+msgstr "Video (RTSP)"
+
+msgid "Видео и развлечения"
+msgstr "Video and entertainment"
+
+msgid "Виртуальная машина"
+msgstr "Virtual machine"
+
+msgid "Включать в"
+msgstr "Turn on at"
+
+msgid "Включите его в настройках монитора: История → Настройки → «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления."
+msgstr "Enable it under Monitor → History → Settings → Traffic by app. Allow time for DNS mappings to accumulate."
+
+msgid "Включить автозапуск"
+msgstr "Enable autostart "
+
+msgid "Включён flow offloading: ускоренные соединения не попадают в conntrack-учёт, поэтому цифры по устройствам могут быть занижены. Это ограничение способа подсчёта, настройки файрвола менять не нужно."
+msgstr "Flow offloading is enabled. Offloaded connections bypass conntrack accounting, so device totals may be low. No firewall changes are needed."
+
+msgid "Включён аппаратный flow offloading: часть пакетов обрабатывается аппаратно и может обходить программные счётчики. Поэтому трафик WAN, устройств и приложений может заметно различаться; Nightfall не меняет эту настройку автоматически."
+msgstr "Hardware flow offloading can bypass software counters, causing WAN, device and app totals to differ significantly. Nightfall leaves this setting unchanged."
+
+msgid "Внимание: открыт порт"
+msgstr "Warning, open port "
+
+msgid "Возможные проблемы"
+msgstr "Potential issues"
+
+msgid "Впервые замечено:"
+msgstr "First seen: "
+
+msgid "Время"
+msgstr "Time"
+
+msgid "Время (NTP)"
+msgstr "Time (NTP)"
+
+msgid "Вс"
+msgstr "Sun"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Все службы"
+msgstr "All services"
+
+msgid "Все соединения, включая эту страницу, на время прервутся."
+msgstr "All connections, including this page, will be interrupted briefly."
+
+msgid "Все устройства"
+msgstr "All devices"
+
+msgid "Всего"
+msgstr "Total"
+
+msgid "Всего (по устройствам)"
+msgstr "Device total"
+
+msgid "Всего трафика"
+msgstr "Total traffic"
+
+msgid "Всего через WAN"
+msgstr "WAN total"
+
+msgid "Всего, байт"
+msgstr "Total bytes"
+
+msgid "Всё в порядке"
+msgstr "All clear"
+
+msgid "Вт"
+msgstr "Tue"
+
+msgid "Входящие соединения из интернета на роутер разрешены (политика «"
+msgstr "The router allows incoming internet connections (policy “"
+
+msgid "Вчера"
+msgstr "Yesterday"
+
+msgid "Вчера всего"
+msgstr "Yesterday’s total"
+
+msgid "Выберите узел и нажмите кнопку."
+msgstr "Select a host and press the button."
+
+msgid "Выйдите из LuCI и войдите снова (нужны новые права)."
+msgstr "Sign out of LuCI and sign in again to refresh permissions."
+
+msgid "Выполнить"
+msgstr "Run"
+
+msgid "Выполняю…"
+msgstr "Running…"
+
+msgid "Выходные"
+msgstr "Weekends"
+
+msgid "Вышла новая версия v"
+msgstr "New version available, v"
+
+msgid "Гбит/с"
+msgstr "Gbit/s"
+
+msgid "Государственные сервисы"
+msgstr "Government services"
+
+msgid "Госуслуги"
+msgstr "Gosuslugi"
+
+msgid "Готово: история сохраняется в"
+msgstr "History is now saved in "
+
+msgid "Графики (выбранный период)"
+msgstr "Charts for selected period"
+
+msgid "Графики и события"
+msgstr "Charts and events"
+
+msgid "Групп пока нет. Создайте группу, например «Дети»: расписание и лимит будут действовать на все её устройства сразу."
+msgstr "No groups yet. Create one, such as “Kids”, to apply a schedule and limit to all its devices."
+
+msgid "Группа"
+msgstr "Group"
+
+msgid "Группа «"
+msgstr "Group “"
+
+msgid "Группа удалена."
+msgstr "Group deleted."
+
+msgid "Группы"
+msgstr "Groups"
+
+msgid "Данные о Wi-Fi недоступны"
+msgstr "Wi-Fi data unavailable"
+
+msgid "Данных пока мало: история сигнала копится с запуска сборщика (в режиме Lite не ведётся)."
+msgstr "Signal history starts when the collector starts. It is disabled in Lite mode."
+
+msgid "Данных пока мало: память по программам записывается раз в 15 минут (в режиме Lite не ведётся)."
+msgstr "Memory usage by program is recorded every 15 minutes, except in Lite mode. More data is needed."
+
+msgid "Данных пока мало: сборщик накапливает точки, график заполнится через несколько минут."
+msgstr "The collector is gathering samples. The chart will fill up in a few minutes. "
+
+msgid "Данных пока нет: история сигнала копится раз в минуту с запуска сборщика, только для клиентов Wi-Fi."
+msgstr "No data yet. The collector records signal strength once a minute for Wi-Fi clients only."
+
+msgid "Данных пока нет: сборщик записывает средний сигнал каждого клиента раз в час (первые точки появятся через час после запуска) и хранит их на накопителе, если он подключён."
+msgstr "No data yet. The collector records each client’s average signal hourly, starting one hour after launch. Readings are saved to a connected drive if available."
+
+msgid "Дата"
+msgstr "Date"
+
+msgid "Дзен"
+msgstr "Dzen"
+
+msgid "Диагностика"
+msgstr "Diagnostics"
+
+msgid "Диагностика сети"
+msgstr "Network diagnostics"
+
+msgid "Диагностика скопирована в буфер обмена. IP- и MAC-адреса устройств в неё не входят."
+msgstr "Diagnostics copied to the clipboard. Device IP and MAC addresses are excluded."
+
+msgid "Диапазон не определён"
+msgstr "Unknown band"
+
+msgid "Диапазоны: 2,4 и 5 ГГц"
+msgstr "2.4 and 5 GHz bands"
+
+msgid "Динамика"
+msgstr "Trend"
+
+msgid "Длинная история (шаг 30 мин), суток 7–90"
+msgstr "Long-term history (30 min intervals), 7–90 days"
+
+msgid "Длительность, с"
+msgstr "Duration, s"
+
+msgid "Для честного разделения трафика укажите известные VPN-серверы в формате IP:порт (через запятую): их внешний трафик будет показан как «VPN». Содержимое внутри зашифрованного туннеля определить нельзя. Пустой адрес 1 отключает проверку интернета. Историю безопаснее хранить на USB/SD. Путь внутри /overlay разрешается только при включённом переключателе внутренней флеш-памяти: это ускоряет износ и может заполнить системный раздел, поэтому оставляйте запас свободного места. Корневой / и /rom всегда запрещены. Резервные копии лежат отдельно в nightfall-backups; если USB отключён, копия временно создаётся в /tmp. После сохранения сборщик перезапускается, накопленная история не теряется."
+msgstr "Enter known VPN servers as a comma-separated list of IP:port pairs. Their outer traffic is shown as VPN. Traffic inside an encrypted tunnel cannot be identified. Leave address 1 blank to disable internet checks. Prefer USB/SD storage for history. Paths under /overlay require internal flash writes to be enabled. This increases wear and may fill the system partition, so leave enough free space. Paths / and /rom are always blocked. Backups are stored separately in nightfall-backups, or temporarily in /tmp if USB storage is disconnected. Saving restarts the collector and keeps existing history."
+
+msgid "Для экономии ресурсов режим Lite отключает DNS-журнал и разбор трафика по приложениям. Переключите монитор в режим «Мощный», если роутер справляется с нагрузкой."
+msgstr "Lite mode saves resources by disabling DNS logging and per-app tracking. Switch to Full mode if your router can handle the load."
+
+msgid "Дней с данными:"
+msgstr "Days with data: "
+
+msgid "Добавить окно"
+msgstr "Add interval"
+
+msgid "Доступ в интернет"
+msgstr "Internet access"
+
+msgid "Доступ закрыт. Снять блокировку можно на этой же вкладке в «Доступ в интернет»."
+msgstr "Access blocked. Restore it under Internet access on this tab."
+
+msgid "Драйвер USB-накопителей не загружен. Установите kmod-usb-storage (для USB 3.0 ещё kmod-usb-storage-uas) и перезагрузите роутер."
+msgstr "USB storage driver not loaded. Install kmod-usb-storage and, for USB 3.0, kmod-usb-storage-uas. Then reboot the router."
+
+msgid "Другие адреса IPv6"
+msgstr "Other IPv6 addresses"
+
+msgid "Другие приложения"
+msgstr "Other apps"
+
+msgid "Другое"
+msgstr "Other"
+
+msgid "Ежедневный отчёт в Telegram, время"
+msgstr "Daily Telegram report time"
+
+msgid "Есть замечания"
+msgstr "Needs attention"
+
+msgid "Есть что исправить:"
+msgstr "Needs fixing: "
+
+msgid "Ещё: разбудить устройство, скопировать диагностику, перезагрузить роутер"
+msgstr "More actions include waking a device, copying diagnostics and rebooting the router"
+
+msgid "Жалоб нет: сигнал и стабильность у всех клиентов в норме."
+msgstr "Signal and stability look good for all clients."
+
+msgid "Живые виджеты в боте: «Статус» с кольцами, только личный чат (0/1)"
+msgstr "Live bot widgets with status rings in private chats only (0/1)"
+
+msgid "Журнал"
+msgstr "Log"
+
+msgid "Журнал DNS-запросов выключен. Включить: uci set dhcp.@dnsmasq[0].logqueries=1; uci commit dhcp; /etc/init.d/dnsmasq restart"
+msgstr "DNS logging disabled. Enable with uci set dhcp.@dnsmasq[0].logqueries=1 && uci commit dhcp && /etc/init.d/dnsmasq restart"
+
+msgid "Журнал выключен (JOURNAL=0 в настройках)."
+msgstr "Log disabled (JOURNAL=0 in settings)."
+
+msgid "Журнал обрывов и перезагрузок"
+msgstr "Outage and reboot log"
+
+msgid "Журнал обрывов и перезагрузок (0/1)"
+msgstr "Outage and reboot log (0/1)"
+
+msgid "Журнал перезагрузок и обрывов связи"
+msgstr "Reboot and outage log"
+
+msgid "Журнал роутера"
+msgstr "Router log"
+
+msgid "Журнал событий"
+msgstr "Event log"
+
+msgid "Журнал:"
+msgstr "Log: "
+
+msgid "За"
+msgstr "Over "
+
+msgid "За 24 часа"
+msgstr "Last 24 hours"
+
+msgid "За 30 дней"
+msgstr "Last 30 days"
+
+msgid "За 6 часов"
+msgstr "Last 6 hours"
+
+msgid "За 7 дней"
+msgstr "Last 7 days"
+
+msgid "За всё время"
+msgstr "All time"
+
+msgid "За выбранный период трафик ещё не накоплен."
+msgstr "No traffic recorded for the selected period."
+
+msgid "За прошлый период данных нет: сборщик ведёт суточные итоги с момента установки, сравнение появится позже."
+msgstr "No previous period data. Daily totals start at installation. Comparisons will appear later."
+
+msgid "За ретранслятором"
+msgstr "Behind a repeater"
+
+msgid "За этот период записей нет."
+msgstr "No entries for this period."
+
+msgid "За этот период суточных итогов ещё нет."
+msgstr "No daily totals for this period yet."
+
+msgid "Заблокировать"
+msgstr "Block"
+
+msgid "Заблокировать доступ в интернет для «"
+msgstr "Block internet access for “"
+
+msgid "Загружаю журнал роутера…"
+msgstr "Loading router log…"
+
+msgid "Загружаю историю сигнала…"
+msgstr "Loading signal history…"
+
+msgid "Загружаю статистику приложений…"
+msgstr "Loading app statistics…"
+
+msgid "Загружаю…"
+msgstr "Loading…"
+
+msgid "Загрузка"
+msgstr "Load"
+
+msgid "Загрузка журнала…"
+msgstr "Loading log…"
+
+msgid "Загрузка обычно"
+msgstr "Typical load"
+
+msgid "Загрузка процессора"
+msgstr "CPU load"
+
+msgid "Загрузка, байт/с"
+msgstr "Download, bytes/s"
+
+msgid "Задержка под нагрузкой"
+msgstr "Latency under load"
+
+msgid "Закрепить: запись останется сверху"
+msgstr "Pin entry to top"
+
+msgid "Закреплённые"
+msgstr "Pinned"
+
+msgid "Закрытые адреса"
+msgstr "Blocked addresses"
+
+msgid "Закрытых адресов нет. Закрыть адрес можно кнопкой рядом с нарушителем в «Попытках входа»."
+msgstr "No blocked addresses. Use the button next to an offender under Sign-in attempts to block an address."
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "Закрыть на 24 ч"
+msgstr "Block for 24 h"
+
+msgid "Замер завершён, но результат не прочитан:"
+msgstr "Test finished but the result could not be read: "
+
+msgid "Замер скорости"
+msgstr "Speed test"
+
+msgid "Замеров ещё не было. Нажмите «Измерить сейчас»."
+msgstr "No tests yet. Select “Test now”."
+
+msgid "Записей в истории:"
+msgstr "History entries: "
+
+msgid "Записей пока нет."
+msgstr "No entries yet."
+
+msgid "Записей пока нет: журнал пополняется при обрывах связи (от двух неудачных проверок подряд) и перезагрузках роутера."
+msgstr "No entries yet. The log records outages after two consecutive failed checks and records router reboots."
+
+msgid "Запись заблокирована."
+msgstr "Entry locked. "
+
+msgid "Запись истории Wi-Fi выключена: поставьте WIFI_HIST=1 в настройках сборщика (вкладка «История», внизу) и сохраните."
+msgstr "Wi-Fi history is off. Set WIFI_HIST=1 in collector settings at the bottom of History and save."
+
+msgid "Запись каждые %s с, недельная история — по 5 минут, длинная (30 и 90 дней) — по 30 минут"
+msgstr "Sampled every %s s. Weekly history uses 5-minute intervals and 30/90-day history uses 30-minute intervals."
+
+msgid "Запись на накопитель не ведётся, износ флеш-памяти минимален. Чтобы переживать перезагрузки, укажите папку на USB/SD в настройках ниже."
+msgstr "No disk writes. Flash wear is minimal. To keep history across reboots, choose a USB/SD directory below."
+
+msgid "Запрос DNS"
+msgstr "DNS query "
+
+msgid "Запросов в журнале:"
+msgstr "Queries in log: "
+
+msgid "Запустить"
+msgstr "Start "
+
+msgid "Затем откройте «Система → Точки монтирования», нажмите «Добавить», выберите этот раздел, точка монтирования /mnt/sda1, включите и нажмите «Сохранить и применить». Если там уже есть запись с пометкой «не существует», удалите её и добавьте заново."
+msgstr "Open System → Mount Points, choose Add and select this partition. Set the mount point to /mnt/sda1, enable it and choose Save & Apply. If an entry is marked “does not exist”, remove and recreate it."
+
+msgid "Звонки (STUN)"
+msgstr "Calls (STUN)"
+
+msgid "Здесь появятся результаты ваших проверок (хранятся в этом браузере)."
+msgstr "Test results will appear here and stay in this browser."
+
+msgid "Значения по умолчанию"
+msgstr "Defaults"
+
+msgid "Значок"
+msgstr "Icon"
+
+msgid "Игры"
+msgstr "Games"
+
+msgid "Идёт замер…"
+msgstr "Testing…"
+
+msgid "Из интернета проброшено портов:"
+msgstr "Ports forwarded from the internet: "
+
+msgid "Измерить сейчас"
+msgstr "Test now"
+
+msgid "Измеряю задержку без нагрузки и под нагрузкой (около 20 секунд)…"
+msgstr "Measuring idle and loaded latency (about 20 seconds)…"
+
+msgid "Измеряю потери по маршруту до"
+msgstr "Measuring packet loss on the route to "
+
+msgid "Или интерфейс VPN для Telegram"
+msgstr "Or a VPN interface for Telegram"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "Имя устройства"
+msgstr "Device name"
+
+msgid "Интернет"
+msgstr "Internet"
+
+msgid "Интернет возвращён."
+msgstr "Internet access restored."
+
+msgid "Интернет обычно"
+msgstr "Typical internet connection"
+
+msgid "Интернет отключён."
+msgstr "Internet access disabled."
+
+msgid "Интернет: задержка"
+msgstr "Internet latency"
+
+msgid "Интерфейс"
+msgstr "Interface"
+
+msgid "Интерфейсы"
+msgstr "Interfaces"
+
+msgid "Интерфейсы (сейчас):"
+msgstr "Current interfaces:"
+
+msgid "Информация"
+msgstr "Info"
+
+msgid "Информация:"
+msgstr "Info: "
+
+msgid "Использовано %s%% лимита"
+msgstr "%s%% of limit used"
+
+msgid "История"
+msgstr "History"
+
+msgid "История (графики, трафик по дням и приложениям, журнал) сохраняется на накопитель раз в час и не пропадает при перезагрузке. Флешка не изнашивает память роутера."
+msgstr "Charts, daily and per-app traffic, and logs are saved hourly to the drive and survive reboots. External storage saves the router’s internal flash from wear."
+
+msgid "История проверок"
+msgstr "Test history"
+
+msgid "История сигнала Wi-Fi (0/1)"
+msgstr "Wi-Fi signal history (0/1)"
+
+msgid "История сигнала копится раз в минуту с момента запуска сборщика (она хранится только в памяти). Загляните сюда через несколько минут."
+msgstr "Signal samples are stored in RAM once a minute after the collector starts. Check again in a few minutes."
+
+msgid "История сохраняется между перезагрузками."
+msgstr "History survives reboots. "
+
+msgid "История хранится в памяти и обнуляется при перезагрузке роутера."
+msgstr "History is kept in RAM and cleared on reboot. "
+
+msgid "Итоги за сутки по данным сборщика."
+msgstr "Daily totals from the collector."
+
+msgid "Итоги за сутки, сохранённые сборщиком."
+msgstr "Daily totals saved by the collector."
+
+msgid "Итоги хранятся в памяти и обнулятся при перезагрузке роутера. Чтобы копить месяцы, укажите папку на флешке в настройках сборщика (PERSIST_DIR)."
+msgstr "Totals are kept in RAM and cleared on reboot. For monthly history, set a USB drive directory in collector settings (PERSIST_DIR)."
+
+msgid "Ищу накопители…"
+msgstr "Looking for drives…"
+
+msgid "Кабель"
+msgstr "Wired"
+
+msgid "Каждые 12 часов"
+msgstr "Every 12 hours"
+
+msgid "Каждые 3 часа"
+msgstr "Every 3 hours"
+
+msgid "Каждые 6 часов"
+msgstr "Every 6 hours"
+
+msgid "Каждый день"
+msgstr "Every day"
+
+msgid "Каждый час"
+msgstr "Hourly"
+
+msgid "Как настроить: 1) в Telegram найдите @BotFather, создайте бота командой /newbot и вставьте токен выше; 2) откройте своего бота и нажмите Start; 3) нажмите «Определить chat id», затем «Отправить проверку»; 4) включите «Отправлять уведомления» (1) и сохраните. После этого боту можно писать команды: /status, /clients, /traffic, /apps, /speed, /help (отвечает только вам)."
+msgstr "In Telegram, find @BotFather, create a bot with /newbot and paste the token above. Open your bot and tap Start. Select “Detect chat ID”, then “Send test”. Set “Send notifications” to 1 and save. The bot responds only to you. Commands include /status, /clients, /traffic, /apps, /speed and /help."
+
+msgid "Как настроить: 1) в Telegram найдите @BotFather, создайте бота командой /newbot и вставьте токен выше; 2) откройте своего бота и нажмите Start; 3) нажмите «Определить chat id», затем «Отправить проверку»; 4) включите переключатель «Отправлять уведомления» и сохраните. После этого боту можно писать команды: /status, /clients, /traffic, /apps, /speed, /help (отвечает только вам)."
+msgstr "In Telegram, find @BotFather, create a bot with /newbot and paste the token above. Open your bot and tap Start. Select “Detect chat ID”, then “Send test”. Turn on “Send notifications” and save. The bot responds only to you. Commands include /status, /clients, /traffic, /apps, /speed and /help."
+
+msgid "Камера"
+msgstr "Camera"
+
+msgid "Канал"
+msgstr "Channel "
+
+msgid "Канал роутера определить не удалось."
+msgstr "Could not determine the router’s channel."
+
+msgid "Каналы выше 6 ГГц и ширина канала 80/160 МГц в расчёте упрощены."
+msgstr "The calculation simplifies channels above 6 GHz and 80/160 MHz channel widths."
+
+msgid "Вид списка устройств"
+msgstr "Device list view"
+
+msgid "Выберите устройство, чтобы посмотреть подключение и трафик."
+msgstr "Select a device to see connection details and traffic."
+
+msgid "Доступ и расписание"
+msgstr "Access and schedule"
+
+msgid "Имя и группа"
+msgstr "Name and group"
+
+msgid "Имя, IP или MAC"
+msgstr "Name, IP or MAC"
+
+msgid "Карта"
+msgstr "Map"
+
+msgid "На схеме устройства сгруппированы по данным роутера, без указания физических соединений."
+msgstr "The map groups devices using router data. Physical connections are not shown."
+
+msgid "Отправка"
+msgstr "Upload"
+
+msgid "Поиск устройств"
+msgstr "Find devices"
+
+msgid "Приём"
+msgstr "Download"
+
+msgid "Список"
+msgstr "List"
+
+msgid "Карта сети"
+msgstr "Network map"
+
+msgid "Категории строятся по распознанным именам сервисов. Общие CDN, IP без DNS-имени и неоднозначные домены не приписываются приложениям. VPN / Direct / неизвестный маршрут учитываются независимо от категории."
+msgstr "Categories use recognized service names. Shared CDNs, unnamed IP addresses and ambiguous domains are excluded from app totals. VPN, direct and unknown routes are tracked separately from categories."
+
+msgid "Качество Wi‑Fi по клиентам"
+msgstr "Wi-Fi quality by client"
+
+msgid "Качество связи"
+msgstr "Link quality"
+
+msgid "Кбит/с"
+msgstr "kbit/s"
+
+msgid "Класс:"
+msgstr "Class: "
+
+msgid "Клиентов Wi-Fi:"
+msgstr "Wi-Fi clients: "
+
+msgid "Клиенты Wi-Fi есть ("
+msgstr "Wi-Fi clients connected ("
+
+msgid "Ключевая служба: автозапуск менять нельзя"
+msgstr "Core service. Autostart cannot be changed here"
+
+msgid "Ключевая служба: остановка отсюда отключена"
+msgstr "Core service. Cannot be stopped here"
+
+msgid "Когда накопитель смонтируется, нажмите «Обновить»: он появится здесь."
+msgstr "Once the drive is mounted, select Refresh to list it here."
+
+msgid "Колонка"
+msgstr "Column"
+
+msgid "Компьютер"
+msgstr "Computer"
+
+msgid "Кому управлять ботом в группе (id через запятую)"
+msgstr "Group members allowed to control the bot (comma-separated IDs)"
+
+msgid "Копировать"
+msgstr "Copy"
+
+msgid "Копировать группу"
+msgstr "Copy group"
+
+msgid "Копировать запись"
+msgstr "Copy entry"
+
+msgid "Красным отмечены службы, которые включены в автозапуск, но сейчас не работают. Ключевые службы (сеть, веб-сервер, SSH, файрвол) нельзя остановить отсюда, чтобы не потерять доступ."
+msgstr "Red highlights services set to start automatically that are currently stopped. To avoid losing access, you cannot stop core services here, including networking, web, SSH and firewall services."
+
+msgid "Критический перегрев"
+msgstr "Critical overheating"
+
+msgid "Критический перегрев процессора"
+msgstr "Critical CPU overheating"
+
+msgid "Кто держит соединения"
+msgstr "Connections by device"
+
+msgid "Кто дома"
+msgstr "Who’s home"
+
+msgid "Кто может подключиться"
+msgstr "Who can connect"
+
+msgid "Кто сколько занимает"
+msgstr "Usage by device"
+
+msgid "Кто спрашивает"
+msgstr "Query sources"
+
+msgid "Куда чаще обращаются"
+msgstr "Most frequent destinations"
+
+msgid "Лимит"
+msgstr "Limit"
+
+msgid "Лимит в месяц, ГБ"
+msgstr "Monthly limit, GB"
+
+msgid "Лимит в сутки"
+msgstr "Daily limit"
+
+msgid "Лимит в сутки, МБ"
+msgstr "Daily limit, MB"
+
+msgid "Лимит группы сохранён."
+msgstr "Group limit saved."
+
+msgid "Лимит исчерпан"
+msgstr "Limit reached"
+
+msgid "Лимит каждому"
+msgstr "Limit per device"
+
+msgid "Лимит каждому в сутки, МБ"
+msgstr "Daily limit per device, MB"
+
+msgid "Лимит сохранён."
+msgstr "Limit saved."
+
+msgid "Лимит убран."
+msgstr "Limit removed."
+
+msgid "Лимит, ГБ"
+msgstr "Limit, GB "
+
+msgid "Линии сетки: −40, −50 … −90 дБм сверху вниз. Выше −65 — хороший сигнал, ниже −75 — слабый."
+msgstr "Grid lines run from −40 to −90 dBm in 10 dBm steps. Above −65 is good, below −75 is weak."
+
+msgid "МБ в сутки"
+msgstr "MB per day"
+
+msgid "МБ/сутки"
+msgstr "MB/day"
+
+msgid "Магазины и маркетплейсы"
+msgstr "Shopping and marketplaces"
+
+msgid "Магазины приложений"
+msgstr "App stores"
+
+msgid "Магический пакет будет отправлен в сеть %s. Устройство должно поддерживать Wake-on-LAN."
+msgstr "A magic packet will be sent to network %s. The device must support Wake-on-LAN."
+
+msgid "Маршрут"
+msgstr "Route"
+
+msgid "Маршрут до"
+msgstr "Route to "
+
+msgid "Мессенджеры и звонки"
+msgstr "Messaging and calls"
+
+msgid "Месяц к прошлому"
+msgstr "Month vs. previous month"
+
+msgid "Модель: %s · %s · ядро %s"
+msgstr "Model: %s · %s · kernel %s"
+
+msgid "Монитор ресурсов"
+msgstr "Resource Monitor"
+
+msgid "Мощный"
+msgstr "Full"
+
+msgid "Мощный режим: опрос каждые 15 секунд, доступны все функции. Для слабого роутера включите Lite в настройках ниже (LITE)."
+msgstr "Full mode polls every 15 seconds with all features enabled. For low-power routers enable Lite below (LITE)."
+
+msgid "НЕ ЗАПУЩЕН (данных нет)"
+msgstr "STOPPED (no data)"
+
+msgid "На 2,4 ГГц"
+msgstr "On 2.4 GHz "
+
+msgid "Нагрузка считается по числу соседних сетей и их силе; на 2,4 ГГц учитывается наложение соседних каналов, поэтому советуются только 1, 6 и 11. На 5 ГГц советуются каналы без радиолокационного режима (DFS). Измерено"
+msgstr "Congestion is based on nearby networks and their signal strength. On 2.4 GHz, channel overlap limits recommendations to 1, 6 and 11. On 5 GHz, only non-DFS channels are recommended. Measured "
+
+msgid "Нажмите: карточка устройства"
+msgstr "Open device card"
+
+msgid "Название группы"
+msgstr "Group name"
+
+msgid "Найти службу…"
+msgstr "Find service…"
+
+msgid "Накопители"
+msgstr "Storage devices"
+
+msgid "Накопитель роутера"
+msgstr "Router storage"
+
+msgid "Напрямую"
+msgstr "Direct"
+
+msgid "Настройки недоступны: нужна служба сборщика и обновлённый пакет."
+msgstr "Settings require the collector service and an up-to-date package."
+
+msgid "Настройки предупреждений"
+msgstr "Alert settings"
+
+msgid "Настройки:"
+msgstr "Settings: "
+
+msgid "Настройки: /etc/nightfall-monitor.conf."
+msgstr "Settings in /etc/nightfall-monitor.conf."
+
+msgid "Не в сети"
+msgstr "Offline"
+
+msgid "Не нашлось (NXDOMAIN)"
+msgstr "Not found (NXDOMAIN)"
+
+msgid "Не определено"
+msgstr "Unknown"
+
+msgid "Не отправлено:"
+msgstr "Not sent: "
+
+msgid "Не получилось выполнить команду на роутере."
+msgstr "Could not run command on router."
+
+msgid "Не получилось выполнить команду."
+msgstr "Command failed."
+
+msgid "Не получилось."
+msgstr "Failed."
+
+msgid "Не распознано"
+msgstr "Unrecognized"
+
+msgid "Не сохранено:"
+msgstr "Not saved: "
+
+msgid "Не удалось (%s: %s):"
+msgstr "Failed (%s: %s): "
+
+msgid "Не удалось выполнить"
+msgstr "Could not run"
+
+msgid "Не удалось выполнить проверку: обновите тему на роутере до последней версии."
+msgstr "Check failed. Update the theme on the router to the latest version."
+
+msgid "Не удалось просканировать эфир. Повторите попытку."
+msgstr "Wi-Fi scan failed. Try again."
+
+msgid "Получены неполные данные. Повторите сканирование."
+msgstr "Incomplete results. Scan again."
+
+msgid "Не удалось выполнить:"
+msgstr "Failed to run: "
+
+msgid "Не удалось запустить замер:"
+msgstr "Could not start the test: "
+
+msgid "Не удалось отправить пакет:"
+msgstr "Could not send the packet: "
+
+msgid "Не удалось получить данные"
+msgstr "Could not retrieve data"
+
+msgid "Не удалось получить данные."
+msgstr "Could not retrieve data."
+
+msgid "Не удалось получить журнал. Выйдите из LuCI и войдите снова после обновления."
+msgstr "Could not load the log. Sign out of LuCI and sign back in after updating."
+
+msgid "Не удалось получить список накопителей: обновите тему на роутере до последней версии."
+msgstr "Could not list drives. Update the theme on the router to the latest version."
+
+msgid "Не удалось получить статистику. Проверьте, что сборщик Nightfall запущен."
+msgstr "Could not retrieve statistics. Check that the Nightfall collector is running."
+
+msgid "Не удалось проверить новую версию (нет связи с GitHub)."
+msgstr "Could not check for updates. GitHub is unreachable."
+
+msgid "Не удалось прочитать журнал."
+msgstr "Could not read the log."
+
+msgid "Не удалось скопировать — используйте экспорт CSV"
+msgstr "Copy failed. Use CSV export instead."
+
+msgid "Не удалось создать копию:"
+msgstr "Could not create a backup: "
+
+msgid "Не удалось сохранить историю."
+msgstr "Could not save history. "
+
+msgid "Не хватает драйвера файловой системы: установите"
+msgstr "Missing file system driver. Install "
+
+msgid "Не хватило данных для рекомендации."
+msgstr "Insufficient data for a recommendation."
+
+msgid "Неделя к прошлой"
+msgstr "Week over week"
+
+msgid "Неизв."
+msgstr "Unknown"
+
+msgid "Неизвестное приложение"
+msgstr "Unknown app"
+
+msgid "Неизвестный маршрут"
+msgstr "Unknown route"
+
+msgid "Некорректный ответ"
+msgstr "Invalid response"
+
+msgid "Необычная активность"
+msgstr "Unusual activity"
+
+msgid "Нераспознанных записей пока нет."
+msgstr "No unrecognized entries yet."
+
+msgid "Несколько доменов"
+msgstr "Multiple domains"
+
+msgid "Нет DNS-имени"
+msgstr "No DNS name"
+
+msgid "Нет данных"
+msgstr "No data"
+
+msgid "Нет данных по категориям."
+msgstr "No category data."
+
+msgid "Нет данных: обновите тему на роутере."
+msgstr "No data. Update the theme on the router."
+
+msgid "Нет записей для копирования"
+msgstr "No entries to copy"
+
+msgid "Нет ответа от архиватора."
+msgstr "No response from the archiver."
+
+msgid "Нет ответа от роутера. Выйдите и войдите в LuCI снова (права обновляются при входе)."
+msgstr "Router did not respond. Sign out of LuCI and sign in again to refresh permissions."
+
+msgid "Нет ответа от роутера. Выйдите и войдите в LuCI снова: права доступа обновляются при входе."
+msgstr "No response from the router. Sign out and back in to LuCI to refresh permissions."
+
+msgid "Нет ответа от роутера. Обновите тему на роутере до последней версии."
+msgstr "No response from the router. Update the theme to the latest version."
+
+msgid "Нет ответа."
+msgstr "No response."
+
+msgid "Нет свежих данных. Нужен включённый учёт байтов в conntrack (см. подсказку выше) и работающий сборщик."
+msgstr "No recent data. Enable conntrack byte accounting (see above) and make sure the collector is running."
+
+msgid "Неудачных попыток в журнале: SSH"
+msgstr "Failed login attempts in the log: SSH "
+
+msgid "Ничего не найдено"
+msgstr "No matches"
+
+msgid "Ничего не найдено по выбранным условиям."
+msgstr "No results match the selected criteria."
+
+msgid "Ничего не найдено."
+msgstr "No results."
+
+msgid "Ничего не найдено. Измените фильтр или запрос."
+msgstr "No results. Try a different filter or search term."
+
+msgid "Ничего необычного: трафик устройств в пределах их обычного."
+msgstr "No unusual activity. Device traffic is within its normal range."
+
+msgid "Новая группа: Дети, Гости, Умный дом…"
+msgstr "New group, e.g. Kids, Guests, Smart home…"
+
+msgid "Новые устройства"
+msgstr "New devices"
+
+msgid "Ноутбук"
+msgstr "Laptop"
+
+msgid "Обзор"
+msgstr "Overview"
+
+msgid "Облака и хранилища"
+msgstr "Cloud and storage"
+
+msgid "Обновить"
+msgstr "Refresh"
+
+msgid "Обновление данных раз в 30 секунд"
+msgstr "Data refreshes every 30 seconds"
+
+msgid "Обновления"
+msgstr "Updates"
+
+msgid "Обновления пакетов и прошивки проверяйте в «Система → Программное обеспечение» и «Система → Резервное копирование / обновление»."
+msgstr "Check System → Software for package updates and System → Backup / Flash Firmware for firmware updates."
+
+msgid "Обновляю журнал…"
+msgstr "Refreshing log…"
+
+msgid "Обрыв связи:"
+msgstr "Connection lost: "
+
+msgid "Обрывов интернета"
+msgstr "Internet outages"
+
+msgid "Обрывы и перезагрузки"
+msgstr "Outages and reboots"
+
+msgid "Общий IP (CDN)"
+msgstr "Shared IP (CDN)"
+
+msgid "Общий IP / CDN"
+msgstr "Shared IP / CDN"
+
+msgid "Объединять одинаковые сообщения"
+msgstr "Group identical messages"
+
+msgid "Одноклассники"
+msgstr "Odnoklassniki"
+
+msgid "Окно добавлено."
+msgstr "Time slot added."
+
+msgid "Окно убрано."
+msgstr "Interval removed."
+
+msgid "Определить chat id"
+msgstr "Detect chat ID"
+
+msgid "Остальные программы"
+msgstr "Other programs"
+
+msgid "Остановить"
+msgstr "Stop "
+
+msgid "Отдача"
+msgstr "Upload"
+
+msgid "Отдача, байт/с"
+msgstr "Upload, bytes/s"
+
+msgid "Отключать интернет по расписанию"
+msgstr "Schedule internet downtime"
+
+msgid "Отключать с"
+msgstr "Disable from"
+
+msgid "Отключений"
+msgstr "Disconnections"
+
+msgid "Отключено"
+msgstr "Off"
+
+msgid "Отключено вручную"
+msgstr "Disabled manually"
+
+msgid "Отключено группой"
+msgstr "Disabled by group"
+
+msgid "Отключено по расписанию"
+msgstr "Disabled by schedule"
+
+msgid "Отключилось"
+msgstr "Disconnected"
+
+msgid "Отключить автозапуск"
+msgstr "Disable autostart "
+
+msgid "Отключить всю группу"
+msgstr "Disable entire group"
+
+msgid "Отключить интернет"
+msgstr "Disable internet access"
+
+msgid "Открепить"
+msgstr "Unpin"
+
+msgid "Открытые порты роутера"
+msgstr "Open router ports"
+
+msgid "Открыть"
+msgstr "Open"
+
+msgid "Откуда качать тестовый файл"
+msgstr "Test file source"
+
+msgid "Отладка"
+msgstr "Debug"
+
+msgid "Отмена"
+msgstr "Cancel"
+
+msgid "Отметьте хотя бы один день недели."
+msgstr "Select at least one day of the week."
+
+msgid "Отправить «магический пакет», если устройство поддерживает Wake-on-LAN"
+msgstr "Send a magic packet if the device supports Wake-on-LAN"
+
+msgid "Отправить проверку"
+msgstr "Send test"
+
+msgid "Отправлено"
+msgstr "Sent"
+
+msgid "Отправлено, байт"
+msgstr "Sent, bytes"
+
+msgid "Отправлять уведомления в Telegram (0/1)"
+msgstr "Send Telegram notifications (0/1)"
+
+msgid "Оценка"
+msgstr "Rating"
+
+msgid "Оценка записи на накопитель: около %s %s в сутки."
+msgstr "Estimated writes to drive: about %s %s per day."
+
+msgid "Ошибка"
+msgstr "Error"
+
+msgid "Ошибки"
+msgstr "Errors"
+
+msgid "Ошибки DNS-службы или её конфигурации"
+msgstr "DNS service or configuration errors"
+
+msgid "Ошибки подключения, маршрута или handshake"
+msgstr "Connection, routing or handshake errors"
+
+msgid "Ошибки:"
+msgstr "Errors: "
+
+msgid "Пакет отправлен."
+msgstr "Packet sent."
+
+msgid "Пакет пробуждения отправлен: %s"
+msgstr "Wake-up packet sent: %s"
+
+msgid "Память"
+msgstr "Memory "
+
+msgid "Память по программам за период"
+msgstr "Memory by program over time"
+
+msgid "Память растёт почти непрерывно: возможна утечка. Перезапустите службу и понаблюдайте."
+msgstr "Memory usage keeps rising. This may indicate a leak. Restart the service and monitor it."
+
+msgid "Память ↓"
+msgstr "Memory ↓"
+
+msgid "Память, %"
+msgstr "Memory, %"
+
+msgid "Память: занято %s из %s, кеш %s, swap %s из %s"
+msgstr "Memory: %s of %s used, %s cached, swap %s of %s"
+
+msgid "Панель и LuCI"
+msgstr "Dashboard and LuCI"
+
+msgid "Папка %s находится на встроенной флеш-памяти роутера, её нельзя изнашивать. Укажите папку на USB или SD-карте. Если это eMMC, SSD или SD-карта, которую можно писать, поставьте «Разрешить сохранение на встроенный накопитель» в 1."
+msgstr "Folder %s is on the router’s internal flash. Frequent writes can wear it out. Choose a folder on a USB drive or SD card. For writable eMMC, SSD or SD storage, set “Allow saving to internal storage” to 1."
+
+msgid "Папка для сохранения истории"
+msgstr "History folder"
+
+msgid "Пауза"
+msgstr "Pause"
+
+msgid "Первое событие:"
+msgstr "First event: "
+
+msgid "Первые 12 записей · без ложной атрибуции"
+msgstr "First 12 entries · no guessed assignments"
+
+msgid "Перезагрузить роутер"
+msgstr "Reboot router"
+
+msgid "Перезагрузить роутер?"
+msgstr "Reboot router?"
+
+msgid "Перезагрузка:"
+msgstr "Reboot: "
+
+msgid "Перезапуски, аварийные завершения или нехватка памяти"
+msgstr "Restarts, crashes or low memory"
+
+msgid "Перезапустить"
+msgstr "Restart "
+
+msgid "Перезапустить Wi-Fi"
+msgstr "Restart Wi-Fi"
+
+msgid "Перезапустить Wi-Fi?"
+msgstr "Restart Wi-Fi?"
+
+msgid "Перезапустить сеть"
+msgstr "Restart network"
+
+msgid "Перезапустить сеть?"
+msgstr "Restart network?"
+
+msgid "Переподключений не было с момента запуска сборщика."
+msgstr "No reconnections since the collector started."
+
+msgid "Период"
+msgstr "Period"
+
+msgid "Период памяти"
+msgstr "Memory history period"
+
+msgid "Период статистики приложений"
+msgstr "Application statistics period"
+
+msgid "Пик"
+msgstr "Peak"
+
+msgid "Пик загрузки"
+msgstr "Peak load"
+
+msgid "Пик памяти"
+msgstr "Peak memory"
+
+msgid "Пик процессора"
+msgstr "Peak CPU"
+
+msgid "Пик температуры"
+msgstr "Peak temperature"
+
+msgid "Пик трафика"
+msgstr "Peak traffic"
+
+msgid "Пинг"
+msgstr "Ping "
+
+msgid "Пинг в среднем"
+msgstr "Average ping"
+
+msgid "Пинг до интернета, мс"
+msgstr "Internet ping, ms"
+
+msgid "Пинг до шлюза, мс"
+msgstr "Gateway ping, ms"
+
+msgid "Планировщик задач"
+msgstr "Task scheduler"
+
+msgid "Планшет"
+msgstr "Tablet"
+
+msgid "Платежи в приложениях"
+msgstr "In-app payments"
+
+msgid "Пн"
+msgstr "Mon"
+
+msgid "По адресам в интернете"
+msgstr "By internet address"
+
+msgid "По службам и портам"
+msgstr "By service and port"
+
+msgid "По текущим записям явных повторяющихся проблем не обнаружено."
+msgstr "No clear recurring problems found in the current entries."
+
+msgid "По устройствам за этот день данных нет. Подробные итоги по устройствам копятся с версии 1.15 (в архив уходят сутки, закончившиеся после обновления), а почасовых данных хватает примерно на две недели. Чтобы они переживали перезагрузку, подключите накопитель (История → «Накопители»)."
+msgstr "No device data for this day. Daily device totals are available from version 1.15 for days ending after the update. Hourly data covers about two weeks. Connect a drive to retain history across reboots (History → Drives)."
+
+msgid "Повторов в буфере:"
+msgstr "Repeats in buffer: "
+
+msgid "Повторы: отдельно"
+msgstr "Repeats: separate"
+
+msgid "Повторы: сгруппированы"
+msgstr "Repeats: grouped"
+
+msgid "Повторяющиеся неудачные попытки входа"
+msgstr "Repeated failed logins"
+
+msgid "Подключение"
+msgstr "Connection"
+
+msgid "Подключение и инструменты"
+msgstr "Connection and tools"
+
+msgid "Подключений и отключений пока не было."
+msgstr "No connections or disconnections yet."
+
+msgid "Подключения и отключения"
+msgstr "Connections and disconnections"
+
+msgid "Подключилось"
+msgstr "Connected"
+
+msgid "Подключённых Wi-Fi клиентов нет"
+msgstr "No connected Wi-Fi clients"
+
+msgid "Подробнее во вкладке «Сеть» →"
+msgstr "See Network →"
+
+msgid "Подробности ▾"
+msgstr "Details ▾"
+
+msgid "Подсказки по шаблонам журнала, не окончательный диагноз"
+msgstr "Suggestions based on log patterns. Confirm the cause before taking action."
+
+msgid "Поиск и сервисы"
+msgstr "Search and services"
+
+msgid "Поиск по журналу"
+msgstr "Search log"
+
+msgid "Поиск по журналу роутера"
+msgstr "Search router log"
+
+msgid "Поиск по журналу роутера…"
+msgstr "Search router log…"
+
+msgid "Поиск по журналу…"
+msgstr "Search log…"
+
+msgid "Поиск…"
+msgstr "Search…"
+
+msgid "Пока нет данных о подключениях по Wi‑Fi."
+msgstr "No Wi-Fi connection data yet."
+
+msgid "Пока нет данных: учёт начинается после запуска сборщика, цифры накапливаются в течение дня."
+msgstr "No data yet. Collection starts when the collector runs. Totals accumulate throughout the day."
+
+msgid "Пока пусто"
+msgstr "Nothing here yet"
+
+msgid "Покажет, какие соседние сети мешают вашему Wi‑Fi и какой канал свободнее. Сканирование на несколько секунд отвлекает радиомодуль, поэтому запускается только по кнопке: лучше не во время видеозвонка."
+msgstr "Find nearby networks that interfere with yours and see which channel is less busy. Scanning occupies the radio for a few seconds. Start it manually and avoid scanning during video calls."
+
+msgid "Показано"
+msgstr "Showing "
+
+msgid "Показаны 40 самых активных из"
+msgstr "Showing the 40 most active of "
+
+msgid "Показаны десять самых «толстых» программ. «Возможна утечка» ставится, если память почти все замеры только росла и выросла больше чем на 30% и 5 МБ."
+msgstr "The ten programs using the most memory are shown. “Possible leak” means usage rose in almost every sample and increased by more than 30% and 5 MB."
+
+msgid "Показать"
+msgstr "Show"
+
+msgid "Показать ещё"
+msgstr "Show more "
+
+msgid "Показать ещё ("
+msgstr "Show more ("
+
+msgid "Показать результат"
+msgstr "Show result"
+
+msgid "Показать сигнал в динамике"
+msgstr "Show signal history"
+
+msgid "Показать сигнал в динамике ·"
+msgstr "Show signal history · "
+
+msgid "Получить журнал сейчас"
+msgstr "Fetch log now"
+
+msgid "Понятно"
+msgstr "Got it"
+
+msgid "Попытки входа (LuCI и SSH)"
+msgstr "Login attempts (LuCI and SSH)"
+
+msgid "Попыток входа в журнале нет."
+msgstr "No login attempts in the log."
+
+msgid "Пороги:"
+msgstr "Thresholds: "
+
+msgid "Порт"
+msgstr "Port"
+
+msgid "Порты, которые слушает сам роутер. «Для сети» — доступен с других устройств; из интернета его закрывает межсетевой экран"
+msgstr "Ports the router listens on. “Network” means other devices can connect. The firewall blocks access from the internet"
+
+msgid "Последнее событие:"
+msgstr "Last event: "
+
+msgid "Последние 5 минут"
+msgstr "Last 5 minutes"
+
+msgid "Последние 7 дней"
+msgstr "Last 7 days"
+
+msgid "Последние записи журнала роутера по этой службе"
+msgstr "Latest router log entries for this service"
+
+msgid "Последние события:"
+msgstr "Recent events:"
+
+msgid "Последний замер: CPU %s%%, память %s%%, температура %s, задержка шлюз %s / интернет %s"
+msgstr "Latest sample: CPU %s%%, memory %s%%, temperature %s, latency to gateway %s / internet %s"
+
+msgid "Потери и задержка на каждом узле маршрута"
+msgstr "Loss and latency at each hop"
+
+msgid "Потери пакетов"
+msgstr "Packet loss"
+
+msgid "Потери по маршруту"
+msgstr "Packet loss along route"
+
+msgid "Потоков при замере скорости (1–8)"
+msgstr "Speed test streams (1–8)"
+
+msgid "Почему пусто? Проверить"
+msgstr "Why is this empty? Check"
+
+msgid "Почта (IMAP)"
+msgstr "Mail (IMAP)"
+
+msgid "Почта (POP3)"
+msgstr "Mail (POP3)"
+
+msgid "Почта (SMTP)"
+msgstr "Mail (SMTP)"
+
+msgid "Почта и коммуникации"
+msgstr "Email and communications"
+
+msgid "Предупреждение"
+msgstr "Warning"
+
+msgid "Предупреждение без описания"
+msgstr "Warning without a description"
+
+msgid "Предупреждение о перегреве"
+msgstr "Overheating warning"
+
+msgid "Предупреждения и ошибки"
+msgstr "Warnings and errors"
+
+msgid "Предупреждения:"
+msgstr "Warnings: "
+
+msgid "Предыдущие 7 дней"
+msgstr "Previous 7 days"
+
+msgid "Предыдущий месяц"
+msgstr "Previous month"
+
+msgid "Приложение"
+msgstr "Application"
+
+msgid "Приложения"
+msgstr "Apps"
+
+msgid "Применяю…"
+msgstr "Applying…"
+
+msgid "Принтер"
+msgstr "Printer"
+
+msgid "Принято"
+msgstr "Received"
+
+msgid "Принято, байт"
+msgstr "Received, bytes"
+
+msgid "Приоритет syslog:"
+msgstr "Syslog priority: "
+
+msgid "Приставка"
+msgstr "Set-top box"
+
+msgid "Проброс портов из интернета"
+msgstr "Port forwarding from the internet"
+
+msgid "Проверить всё: шлюз, интернет, DNS"
+msgstr "Test gateway, internet and DNS"
+
+msgid "Проверка всего"
+msgstr "Run all checks"
+
+msgid "Проверка интернета"
+msgstr "Internet check"
+
+msgid "Проверка интернета: адрес 1"
+msgstr "Internet check address 1"
+
+msgid "Проверка интернета: адрес 2"
+msgstr "Internet check address 2"
+
+msgid "Проверка неизвестного трафика"
+msgstr "Check unknown traffic"
+
+msgid "Проверки настроек"
+msgstr "Configuration checks"
+
+msgid "Проверьте, подключён ли накопитель, существует ли папка и есть ли права на запись. После исправления сборщик повторит сохранение автоматически."
+msgstr "Check that the drive is connected, the folder exists and you have write access. The collector will retry automatically."
+
+msgid "Проверяю шлюз, интернет и DNS (до 20 секунд)…"
+msgstr "Checking gateway, internet and DNS (up to 20 seconds)…"
+
+msgid "Проверяю…"
+msgstr "Checking…"
+
+msgid "Прогноз на месяц"
+msgstr "Monthly forecast"
+
+msgid "Программа"
+msgstr "Program"
+
+msgid "Программы"
+msgstr "Programs"
+
+msgid "Программы по памяти"
+msgstr "Programs by memory usage"
+
+msgid "Программы по памяти:"
+msgstr "Programs by memory usage:"
+
+msgid "Продолжить"
+msgstr "Continue"
+
+msgid "Продукты и магазины"
+msgstr "Groceries and shopping"
+
+msgid "Производитель по MAC:"
+msgstr "MAC vendor: "
+
+msgid "Прокси для Telegram (если он закрыт)"
+msgstr "Telegram proxy (if blocked)"
+
+msgid "Пропуски на графике — моменты, когда ответа не было."
+msgstr "Gaps in the chart indicate missing responses."
+
+msgid "Процессов"
+msgstr "Processes"
+
+msgid "Процессор"
+msgstr "CPU "
+
+msgid "Процессор в среднем"
+msgstr "Average CPU"
+
+msgid "Процессор и соединения"
+msgstr "CPU and connections"
+
+msgid "Процессор обычно"
+msgstr "Typical CPU usage"
+
+msgid "Процессор перегрет"
+msgstr "CPU overheating"
+
+msgid "Процессор ↓"
+msgstr "CPU ↓"
+
+msgid "Процессор, %"
+msgstr "CPU, %"
+
+msgid "Процессор, память, температура"
+msgstr "CPU, memory, temperature"
+
+msgid "Процессор: %s яд., %s%% (программы %s%%, система %s%%, прерывания %s%%, ожидание диска %s%%)"
+msgstr "CPU: %s cores, %s%% (user %s%%, system %s%%, interrupts %s%%, I/O wait %s%%)"
+
+msgid "Прочие ("
+msgstr "Other ("
+
+msgid "Пт"
+msgstr "Fri"
+
+msgid "Пустой адрес 1 отключает проверку интернета. Папка для истории — на USB/SD (не во внутренней флеш-памяти). После сохранения сборщик перезапускается, накопленная история не теряется."
+msgstr "Leave address 1 empty to disable internet checks. Store history on USB or SD media to protect internal flash. Saving restarts the collector and preserves existing history."
+
+msgid "Работающих служб не найдено"
+msgstr "No running services found"
+
+msgid "Радиомодули не найдены: включите Wi‑Fi в «Сеть → Беспроводная сеть»."
+msgstr "No radios found. Enable Wi-Fi under Network → Wireless."
+
+msgid "Радиомодули не найдены: ни один Wi-Fi интерфейс сейчас не включён. Включите Wi-Fi в «Сеть → Беспроводная сеть»."
+msgstr "No radios found. All Wi-Fi interfaces are disabled. Enable Wi-Fi under Network → Wireless."
+
+msgid "Раз в сутки"
+msgstr "Once a day"
+
+msgid "Разбудить"
+msgstr "Wake up"
+
+msgid "Разбудить устройство"
+msgstr "Wake device"
+
+msgid "Разница"
+msgstr "Difference"
+
+msgid "Разработка"
+msgstr "Development"
+
+msgid "Разрешить запись во внутреннюю флеш-память (износ и свободное место)"
+msgstr "Allow writes to internal flash (check wear and free space)"
+
+msgid "Разрешить сохранение на встроенный накопитель (0/1)"
+msgstr "Allow saving to internal storage (0/1)"
+
+msgid "Раскрыть подробности записи"
+msgstr "Expand entry details"
+
+msgid "Расписание не задано"
+msgstr "No schedule set"
+
+msgid "Расписание убрано."
+msgstr "Schedule removed."
+
+msgid "Распределение по категориям"
+msgstr "Breakdown by category"
+
+msgid "Распределение прерываний"
+msgstr "Interrupt distribution"
+
+msgid "Режим Lite для слабого роутера: опрос раз в 60 с, без учёта по приложениям и истории Wi‑Fi (0/1)"
+msgstr "Lite mode for low-powered routers. Poll every 60 s and skip application accounting and Wi-Fi history (0/1)"
+
+msgid "Режим и функции мониторинга"
+msgstr "Monitoring mode and features"
+
+msgid "Режим работы"
+msgstr "Operating mode"
+
+msgid "Режим:"
+msgstr "Mode: "
+
+msgid "Резервная копия в Telegram"
+msgstr "Telegram backup"
+
+msgid "Резервная копия отправлена в Telegram файлом (без токена бота)."
+msgstr "Backup sent to Telegram as a file without the bot token."
+
+msgid "Реклама и аналитика"
+msgstr "Ads and analytics"
+
+msgid "Рекомендации"
+msgstr "Recommendations"
+
+msgid "Роутер"
+msgstr "Router"
+
+msgid "Роутер будет недоступен около минуты."
+msgstr "The router will be unavailable for about a minute."
+
+msgid "Роутер видит раздел:"
+msgstr "Router detected partition: "
+
+msgid "Роутер не видит флешку как диск. Проверьте, что она вставлена до конца, попробуйте другой порт или другую флешку (некоторым не хватает питания). Запись в «Точках монтирования» с пометкой «не существует» значит то же самое: раздел с таким UUID сейчас не найден. Подробности на роутере: dmesg | grep -i usb."
+msgstr "The router cannot detect the USB drive. Check that it is fully inserted. Try a different port or drive as power may be insufficient. A “not present” entry under Mount Points also means no partition with that UUID was found. For details run dmesg | grep -i usb on the router."
+
+msgid "Роутер не отдаёт данные радиомодулей (нет ubus iwinfo). Проверьте, что Wi-Fi включён, и установите пакет rpcd-mod-iwinfo."
+msgstr "Radio data unavailable (missing ubus iwinfo). Check that Wi-Fi is enabled and install rpcd-mod-iwinfo."
+
+msgid "Роутер перезагружается… страница обновится сама."
+msgstr "Router rebooting… The page will refresh automatically."
+
+msgid "Роутер перестанет принимать пакеты с этого адреса на 24 часа (до перезагрузки роутера)"
+msgstr "The router will block packets from this address for 24 hours or until it reboots, whichever comes first"
+
+msgid "Роутер скачивает тестовый файл в несколько потоков (каждый поток качает весь файл; по умолчанию 4, число меняется параметром SPEED_STREAMS в /etc/nightfall-monitor.conf) и считает скорость сам, без браузера. Это скорость загрузки до выбранного сервера; адрес меняется в настройках ниже. Если в это время идёт другой трафик, результат занижен."
+msgstr "The router downloads a test file over several streams and measures the speed itself. Each stream downloads the entire file. The default is 4 streams. Adjust SPEED_STREAMS in /etc/nightfall-monitor.conf to change it. This measures download speed from the selected server. Change its address below. Other traffic may lower the result."
+
+msgid "Роутер/точка"
+msgstr "Router/AP"
+
+msgid "Сам роутер (VPN, DNS, обновления)"
+msgstr "Router itself (VPN, DNS, updates)"
+
+msgid "Самое «тяжёлое» устройство"
+msgstr "Top device by traffic"
+
+msgid "Самый тяжёлый день"
+msgstr "Busiest day"
+
+msgid "Сб"
+msgstr "Sat"
+
+msgid "Сбербанк"
+msgstr "Sberbank"
+
+msgid "Сборщик ещё не видел новых устройств."
+msgstr "The collector has seen no new devices yet."
+
+msgid "Сборщик истории монитора"
+msgstr "Monitor history collector"
+
+msgid "Сборщик истории не запущен или ещё ничего не записал. Проверьте на роутере: /etc/init.d/nightfall-collector status; ls /tmp/nightfall"
+msgstr "The history collector is stopped or has yet to record data. Run /etc/init.d/nightfall-collector status; ls /tmp/nightfall on the router"
+
+msgid "Сборщик истории не запущен — сводки нет."
+msgstr "History collector stopped. Summary unavailable."
+
+msgid "Сборщик истории не запущен. На роутере выполните: /etc/init.d/nightfall-collector enable && /etc/init.d/nightfall-collector start"
+msgstr "History collector stopped. Run /etc/init.d/nightfall-collector enable && /etc/init.d/nightfall-collector start on the router"
+
+msgid "Сборщик: %s · WAN %s · шлюз %s · проверка %s · conntrack_acct=%s · flow offloading=%s · история сохраняется: %s"
+msgstr "Collector: %s · WAN %s · gateway %s · check %s · conntrack_acct=%s · flow offloading=%s · saving history: %s"
+
+msgid "Сбросить диагностику"
+msgstr "Reset diagnostics"
+
+msgid "Свободно"
+msgstr "Free"
+
+msgid "Свободно: %s"
+msgstr "Free: %s"
+
+msgid "Свободной памяти меньше"
+msgstr "Free memory below"
+
+msgid "Сводка безопасности"
+msgstr "Security overview"
+
+msgid "Сводка за день"
+msgstr "Daily summary"
+
+msgid "Сводка недели"
+msgstr "Weekly summary"
+
+msgid "Свой адрес (в настройках)"
+msgstr "Custom URL (in settings)"
+
+msgid "Свой адрес впишите в поле «Файл для замера скорости» в настройках ниже."
+msgstr "Enter your URL in the speed test file field below."
+
+msgid "Сегодня"
+msgstr "Today"
+
+msgid "Сегодняшний день ещё не закончен: цифры растут."
+msgstr "Today’s totals are still growing."
+
+msgid "Сейчас"
+msgstr "Now"
+
+msgid "Сейчас больше всех"
+msgstr "Current leader"
+
+msgid "Сейчас в этой группе нет устройств в сети."
+msgstr "No devices in this group are online."
+
+msgid "Сейчас нет заметного трафика"
+msgstr "No significant traffic right now"
+
+msgid "Семья и геолокация"
+msgstr "Family and location"
+
+msgid "Сетевые интерфейсы"
+msgstr "Network interfaces"
+
+msgid "Сетевые службы"
+msgstr "Network services"
+
+msgid "Сеть"
+msgstr "Network"
+
+msgid "Сеть и инфраструктура"
+msgstr "Network and infrastructure"
+
+msgid "Сеть перезапускается…"
+msgstr "Restarting network…"
+
+msgid "Сеть сейчас"
+msgstr "Network now"
+
+msgid "Сигнал"
+msgstr "Signal"
+
+msgid "Сигнал Wi‑Fi по часам"
+msgstr "Hourly Wi-Fi signal"
+
+msgid "Сигнал в основном уверенный."
+msgstr "Signal is generally strong."
+
+msgid "Сигнал сейчас"
+msgstr "Current signal"
+
+msgid "Синхронизация времени"
+msgstr "Time synchronization"
+
+msgid "Системные службы"
+msgstr "System services"
+
+msgid "Системный журнал"
+msgstr "System log"
+
+msgid "Сканировать заново"
+msgstr "Scan again"
+
+msgid "Сканировать эфир"
+msgstr "Scan Wi-Fi"
+
+msgid "Сканирую эфир… это занимает 5–15 секунд."
+msgstr "Scanning Wi-Fi… This takes 5–15 seconds."
+
+msgid "Сканирую…"
+msgstr "Scanning…"
+
+msgid "Скачано"
+msgstr "Downloaded "
+
+msgid "Скачано и отдано: по счётчикам порта WAN."
+msgstr "Downloads and uploads are based on WAN port counters."
+
+msgid "Скачать CSV"
+msgstr "Download CSV"
+
+msgid "Скачать отфильтрованные записи в CSV"
+msgstr "Download filtered entries as CSV"
+
+msgid "Скачать показанные записи в файл CSV"
+msgstr "Download visible entries as CSV"
+
+msgid "Скопировано:"
+msgstr "Copied: "
+
+msgid "Скопировать диагностику"
+msgstr "Copy diagnostics"
+
+msgid "Скопировать отфильтрованные записи"
+msgstr "Copy filtered entries"
+
+msgid "Скорее всего, команда не уложилась в лимит времени ответа роутера; попробуйте узел поближе."
+msgstr "The command probably took too long to respond. Try a closer host."
+
+msgid "Скорость"
+msgstr "Speed"
+
+msgid "Скорость за последние секунды по данным conntrack: по службам (портам) и по адресам в интернете."
+msgstr "Recent transfer rates from conntrack by service (port) and internet address."
+
+msgid "Скорость интернета (WAN)"
+msgstr "Internet speed (WAN)"
+
+msgid "Скорость интернета (замеры роутера)"
+msgstr "Internet speed (router tests)"
+
+msgid "Скорость по интерфейсу"
+msgstr "Interface speed"
+
+msgid "Скрипты без отдельного процесса (%s)"
+msgstr "Scripts without a separate process (%s)"
+
+msgid "Скрыть после просмотра"
+msgstr "Hide after viewing"
+
+msgid "Скрыть ▴"
+msgstr "Hide ▴"
+
+msgid "Слабый"
+msgstr "Weak"
+
+msgid "Слабый сигнал (−75 дБм и ниже) около %s%% времени: поднесите устройство ближе к роутеру или подумайте о повторителе."
+msgstr "Weak signal (−75 dBm or lower) about %s%% of the time. Move the device closer to the router or consider a repeater."
+
+msgid "Слабый — доля времени с сигналом −75 дБм и ниже. «Плохо»: средний сигнал слабый или частые отключения; обычно помогает поднести устройство ближе или сменить канал. Нажмите строку, чтобы увидеть график."
+msgstr "Weak shows the share of time at −75 dBm or lower. “Poor” means a weak average signal or frequent disconnections. Try moving closer or switching channels. Select a row to see the chart."
+
+msgid "Слать предупреждения и перезагрузки (0/1)"
+msgstr "Send alerts and reboot notifications (0/1)"
+
+msgid "Следующий месяц"
+msgstr "Next month"
+
+msgid "Служба"
+msgstr "Service"
+
+msgid "Служба «%s» важна для работы роутера. Соединение с панелью может прерваться на несколько секунд."
+msgstr "The router relies on “%s”. You may lose access to the dashboard for a few seconds."
+
+msgid "Служба:"
+msgstr "Service: "
+
+msgid "Службы"
+msgstr "Services"
+
+msgid "Службы роутера"
+msgstr "Router services"
+
+msgid "Смены адреса ("
+msgstr "Address changes ("
+
+msgid "Собираю данные…"
+msgstr "Collecting data…"
+
+msgid "Собираю отчёт…"
+msgstr "Preparing report…"
+
+msgid "Собираю статистику приложений…"
+msgstr "Collecting application statistics…"
+
+msgid "Собрано из почасовых итогов: точность до часа."
+msgstr "Based on hourly totals, accurate to the nearest hour."
+
+msgid "Событие"
+msgstr "Event"
+
+msgid "Событий пока нет — это хорошо."
+msgstr "No events yet. That’s good news."
+
+msgid "События"
+msgstr "Events"
+
+msgid "События потери или восстановления WAN-соединения"
+msgstr "WAN connection lost or restored"
+
+msgid "Соединений"
+msgstr "Connections"
+
+msgid "Соединения"
+msgstr "Connections"
+
+msgid "Соединения: %s из %s"
+msgstr "Connections: %s of %s"
+
+msgid "Создать группу"
+msgstr "Create group"
+
+msgid "Создать резервную копию сейчас"
+msgstr "Create backup now"
+
+msgid "Создаю и проверяю резервную копию…"
+msgstr "Creating and verifying backup…"
+
+msgid "Сообщать в Telegram о всплеске неудачных входов (0/1)"
+msgstr "Send Telegram alerts for spikes in failed logins (0/1)"
+
+msgid "Сообщать в Telegram о новых версиях темы (0/1)"
+msgstr "Notify me of new theme versions via Telegram (0/1)"
+
+msgid "Сообщать о новых устройствах (0/1)"
+msgstr "Notify me of new devices (0/1)"
+
+msgid "Сообщение отправлено, проверьте Telegram."
+msgstr "Message sent. Check Telegram."
+
+msgid "Соседних сетей не найдено."
+msgstr "No nearby networks found."
+
+msgid "Соседняя сеть"
+msgstr "Nearby network"
+
+msgid "Состояние служб"
+msgstr "Service status"
+
+msgid "Сохранение истории на накопитель выключено, история снова только в памяти."
+msgstr "Saving history to a drive is disabled. History is now kept in memory only."
+
+msgid "Сохранение между перезагрузками"
+msgstr "Keep history across reboots"
+
+msgid "Сохранено, сборщик перезапущен."
+msgstr "Saved. Collector restarted."
+
+msgid "Сохранено."
+msgstr "Saved."
+
+msgid "Сохранить"
+msgstr "Save"
+
+msgid "Сохранить и применить"
+msgstr "Save & Apply"
+
+msgid "Сохранять историю на накопитель"
+msgstr "Save history to a drive"
+
+msgid "Сохранён файл"
+msgstr "File saved "
+
+msgid "Социальные сети"
+msgstr "Social networks"
+
+msgid "Список служб недоступен: нет прав или не поддерживается этой версией LuCI."
+msgstr "Service list unavailable. Check your permissions and LuCI version."
+
+msgid "Справка по настройкам"
+msgstr "Settings help"
+
+msgid "Ср"
+msgstr "Wed"
+
+msgid "Сравнение периодов"
+msgstr "Compare periods"
+
+msgid "Среднее по часам за"
+msgstr "Hourly averages for "
+
+msgid "Средний за период"
+msgstr "Period average"
+
+msgid "Средний пинг"
+msgstr "Average ping"
+
+msgid "Стриминг (RTMP)"
+msgstr "Streaming (RTMP)"
+
+msgid "Строка «Сам роутер» (адрес вашего роутера у провайдера) — это трафик самого роутера: прокси или VPN на нём, обновления, DNS. Трафик устройств через такой прокси считается дважды: у устройства и у роутера. Поэтому в «Всего» и в календаре строка не входит."
+msgstr "“Router itself” shows traffic from the router’s ISP address, including proxies, VPNs, updates and DNS. Traffic through a proxy on the router is counted for both the device and the router. Totals and the calendar exclude the router row to avoid counting it twice."
+
+msgid "Строки — клиенты Wi‑Fi, сверху самые слабые. Столбец —"
+msgstr "Rows show Wi-Fi clients, weakest first. Each column covers "
+
+msgid "Сумма по устройствам ("
+msgstr "Total for devices ("
+
+msgid "Счётчики порта WAN показывают заметно меньше, чем прошло через устройства, поэтому «Скачано» и «Отдано» взяты по данным устройств."
+msgstr "WAN counters report much less traffic than device counters. Downloaded and uploaded amounts use device data."
+
+msgid "Счётчики порта WAN показывают заметно меньше, чем прошло через устройства, поэтому все итоги по трафику (здесь, в календаре и в сравнении периодов) берутся по данным устройств."
+msgstr "WAN counters report much less traffic than device counters. All traffic totals here, in the calendar and in period comparisons use device data."
+
+msgid "Т-Банк"
+msgstr "T-Bank"
+
+msgid "ТБ"
+msgstr "TB"
+
+msgid "Таблица соединений заполнена"
+msgstr "Connection table full"
+
+msgid "Таблица соединений недоступна (нужен nf_conntrack)."
+msgstr "Connection table unavailable (requires nf_conntrack)."
+
+msgid "Телевизор"
+msgstr "TV"
+
+msgid "Телефон"
+msgstr "Phone"
+
+msgid "Температура"
+msgstr "Temperature"
+
+msgid "Температура %s держится выше %s °C уже более %s мин. Проверьте вентиляцию и не накрывайте роутер."
+msgstr "The %s temperature has exceeded %s °C for over %s min. Check ventilation and keep the router uncovered."
+
+msgid "Температура в среднем"
+msgstr "Average temperature"
+
+msgid "Температура и память"
+msgstr "Temperature and memory"
+
+msgid "Температура, °C"
+msgstr "Temperature, °C"
+
+msgid "Температуры (как отдаёт система):"
+msgstr "System temperature readings:"
+
+msgid "Тепловая карта по часам"
+msgstr "Hourly heat map"
+
+msgid "Терминал"
+msgstr "Terminal"
+
+msgid "Тест задержки под нагрузкой"
+msgstr "Latency under load test"
+
+msgid "Токен бота (от @BotFather)"
+msgstr "Bot token (from @BotFather)"
+
+msgid "Только ошибки"
+msgstr "Errors only"
+
+msgid "Топ приложений и доменов"
+msgstr "Top applications and domains"
+
+msgid "Торренты"
+msgstr "Torrents"
+
+msgid "Трафик"
+msgstr "Traffic"
+
+msgid "Трафик за"
+msgstr "Traffic for "
+
+msgid "Трафик за 14 дней"
+msgstr "Traffic over 14 days"
+
+msgid "Трафик по дням"
+msgstr "Daily traffic"
+
+msgid "Трафик по категориям"
+msgstr "Traffic by category"
+
+msgid "Трафик по месяцам"
+msgstr "Monthly traffic"
+
+msgid "Трафик по устройствам"
+msgstr "Traffic by device"
+
+msgid "Трафик приложений"
+msgstr "Application traffic"
+
+msgid "Трафик через WAN: принято и отправлено провайдеру. ↑ больше, чем раньше, ↓ меньше."
+msgstr "WAN traffic received from and sent to the ISP. ↑ more than before, ↓ less."
+
+msgid "Требует внимания"
+msgstr "Needs attention"
+
+msgid "Убрать"
+msgstr "Remove"
+
+msgid "Убрать всё расписание"
+msgstr "Clear entire schedule"
+
+msgid "Уведомление"
+msgstr "Notification"
+
+msgid "Уведомления"
+msgstr "Notifications"
+
+msgid "Уведомления в Telegram"
+msgstr "Telegram notifications"
+
+msgid "Удалить группу"
+msgstr "Delete group"
+
+msgid "Удалить группу «"
+msgstr "Delete group “"
+
+msgid "Укажите корректный MAC-адрес."
+msgstr "Enter a valid MAC address."
+
+msgid "Умный дом"
+msgstr "Smart home"
+
+msgid "Управление ботом"
+msgstr "Bot controls"
+
+msgid "Установлена последняя версия."
+msgstr "The latest version is installed."
+
+msgid "Устройств нет."
+msgstr "No devices."
+
+msgid "Устройства"
+msgstr "Devices"
+
+msgid "Устройства по трафику сегодня"
+msgstr "Devices by traffic today"
+
+msgid "Устройство"
+msgstr "Device"
+
+msgid "Устройство (IP)"
+msgstr "Device (IP)"
+
+msgid "Устройство для статистики приложений"
+msgstr "Device for application statistics"
+
+msgid "Учёт байтов в conntrack выключен, цифр не будет. Включите: sysctl -w net.netfilter.nf_conntrack_acct=1 (и добавьте net.netfilter.nf_conntrack_acct=1 в /etc/sysctl.conf)."
+msgstr "No data because conntrack byte accounting is disabled. Run sysctl -w net.netfilter.nf_conntrack_acct=1 and add net.netfilter.nf_conntrack_acct=1 to /etc/sysctl.conf."
+
+msgid "Учёт приложений недоступен в режиме Lite"
+msgstr "Application accounting is unavailable in Lite mode"
+
+msgid "Учёт трафика по приложениям (0/1)"
+msgstr "Track traffic by application (0/1)"
+
+msgid "Учёт трафика по приложениям выключен"
+msgstr "Application traffic accounting is disabled"
+
+msgid "Файл для замера скорости"
+msgstr "Speed test file"
+
+msgid "Файрвол"
+msgstr "Firewall"
+
+msgid "Флеш"
+msgstr "Flash"
+
+msgid "Флеш занят больше"
+msgstr "Flash usage above"
+
+msgid "Флеш-память"
+msgstr "Flash storage"
+
+msgid "Флеш: %s из %s · /tmp %s"
+msgstr "Flash: %s of %s · /tmp %s"
+
+msgid "Хранение истории"
+msgstr "History storage"
+
+msgid "Хранение истории и износ флеш-памяти"
+msgstr "History storage and flash wear"
+
+msgid "Хранение истории и резервные копии"
+msgstr "History storage and backups"
+
+msgid "Хранить историю здесь"
+msgstr "Store history here"
+
+msgid "Хранить резервных копий на USB/SD (1–20)"
+msgstr "Backups to keep on USB/SD (1–20)"
+
+msgid "Частный (случайный) MAC: у устройства включён «частный адрес Wi‑Fi», производителя по нему узнать нельзя"
+msgstr "Private (randomized) MAC. This device uses a private Wi-Fi address, so the vendor cannot be identified"
+
+msgid "Частые отключения или ошибки аутентификации клиентов"
+msgstr "Frequent disconnections or client authentication errors"
+
+msgid "Часы"
+msgstr "Hours"
+
+msgid "Чаще всего ломятся с адресов"
+msgstr "Most frequent login attempt sources"
+
+msgid "Читаю журнал…"
+msgstr "Reading log…"
+
+msgid "Чт"
+msgstr "Thu"
+
+msgid "Что грузит канал сейчас"
+msgstr "What’s using bandwidth now"
+
+msgid "Что качает (приложения)"
+msgstr "Traffic by application"
+
+msgid "Шина ubus"
+msgstr "ubus"
+
+msgid "Шлюз"
+msgstr "Gateway"
+
+msgid "Экспорт CSV"
+msgstr "Export CSV"
+
+msgid "Экспорт данных в CSV"
+msgstr "Export data as CSV"
+
+msgid "Экспортировано:"
+msgstr "Exported: "
+
+msgid "Эти адреса не могут обращаться к самому роутеру. Закрытие снимается само по сроку или после перезагрузки роутера."
+msgstr "These addresses cannot reach the router itself. Blocks expire automatically or when the router reboots."
+
+msgid "Явных проблем не видно: входящие из интернета закрыты"
+msgstr "No obvious issues. Inbound internet access is blocked"
+
+msgid "Ядра процессора"
+msgstr "CPU cores"
+
+msgid "Ядро"
+msgstr "Core"
+
+msgid "Ядро %s"
+msgstr "Core %s"
+
+msgid "Ядро, буферы и /tmp"
+msgstr "Kernel, buffers and /tmp"
+
+msgid "Яндекс"
+msgstr "Yandex"
+
+msgid "Яндекс.Зеркало (Россия)"
+msgstr "Yandex Mirror (Russia)"
+
+msgid "авг."
+msgstr "Aug"
+
+msgid "апр."
+msgstr "Apr"
+
+msgid "без имени"
+msgstr "unnamed"
+
+msgid "без правил"
+msgstr "no rules"
+
+msgid "без связи"
+msgstr "offline "
+
+msgid "без связи суммарно"
+msgstr "total downtime"
+
+msgid "бит/с"
+msgstr "bit/s"
+
+msgid "блокировка"
+msgstr "block"
+
+msgid "будни"
+msgstr "weekdays"
+
+msgid "в %s раз в %s ч"
+msgstr "%s× at %s h"
+
+msgid "в памяти роутера (/tmp), на флеш-память не пишутся"
+msgstr "in router memory (/tmp), no flash writes"
+
+msgid "в среднем"
+msgstr "on average "
+
+msgid "в это время шёл другой трафик"
+msgstr "other traffic during test"
+
+msgid "включена при загрузке"
+msgstr "enabled at boot"
+
+msgid "время неизвестно"
+msgstr "time unknown"
+
+msgid "время;тип;событие"
+msgstr "time;type;event"
+
+msgid "всего отправлено"
+msgstr "total sent "
+
+msgid "всего принято"
+msgstr "total received "
+
+msgid "всего ↓ %s · ↑ %s"
+msgstr "total ↓ %s · ↑ %s"
+
+msgid "всё стабильно"
+msgstr "stable"
+
+msgid "выключен"
+msgstr "off"
+
+msgid "выключена"
+msgstr "off"
+
+msgid "выключено, история обнуляется при перезагрузке"
+msgstr "disabled, history clears on reboot"
+
+msgid "выходные"
+msgstr "weekends"
+
+msgid "да"
+msgstr "yes"
+
+msgid "датчики Wi-Fi не найдены"
+msgstr "no Wi-Fi sensors found"
+
+msgid "датчиков нет"
+msgstr "no sensors"
+
+msgid "дек."
+msgstr "Dec"
+
+msgid "день"
+msgstr "day"
+
+msgid "для сети"
+msgstr "network"
+
+msgid "дней"
+msgstr "days"
+
+msgid "дня"
+msgstr "days"
+
+msgid "до"
+msgstr "until"
+
+msgid "до интернета"
+msgstr "to the internet"
+
+msgid "до шлюза"
+msgstr "to gateway "
+
+msgid "дома"
+msgstr "at home"
+
+msgid "доступность"
+msgstr "availability"
+
+msgid "есть"
+msgstr "yes"
+
+msgid "ещё не обновлялся"
+msgstr "never updated"
+
+msgid "за точкой доступа"
+msgstr "behind access point"
+
+msgid "или введите MAC-адрес: AA:BB:CC:DD:EE:FF"
+msgstr "or enter MAC address: AA:BB:CC:DD:EE:FF"
+
+msgid "интернет:"
+msgstr "internet: "
+
+msgid "история не собирается"
+msgstr "history collection disabled"
+
+msgid "июл."
+msgstr "Jul"
+
+msgid "июн."
+msgstr "Jun"
+
+msgid "кабель"
+msgstr "wired"
+
+msgid "каждый день"
+msgstr "every day"
+
+msgid "как обычно"
+msgstr "as usual"
+
+msgid "кеш %s · /tmp %s"
+msgstr "cache %s · /tmp %s"
+
+msgid "код возврата %s"
+msgstr "exit code %s"
+
+msgid "лимит"
+msgstr "limit "
+
+msgid "лучший"
+msgstr "best"
+
+msgid "максимум"
+msgstr "maximum"
+
+msgid "мар."
+msgstr "Mar"
+
+msgid "мая"
+msgstr "May"
+
+msgid "минимум"
+msgstr "minimum"
+
+msgid "н/д"
+msgstr "n/a"
+
+msgid "на флеш, одна короткая запись на событие, не больше 200 строк"
+msgstr "to flash, one short entry per event, up to 200 lines"
+
+msgid "нагрузка"
+msgstr "load "
+
+msgid "нажмите на строку — график сигнала · скорость — согласованная, не текущий трафик"
+msgstr "select a row for signal history · speed is the negotiated link rate, not current traffic"
+
+msgid "например /mnt/sda1/nightfall; /overlay — только с разрешением"
+msgstr "e.g. /mnt/sda1/nightfall, /overlay requires permission"
+
+msgid "например 21:00, пусто = выкл"
+msgstr "e.g. 21:00, blank = off"
+
+msgid "например socks5h://127.0.0.1:1080"
+msgstr "e.g. socks5h://127.0.0.1:1080"
+
+msgid "например wg0"
+msgstr "e.g. wg0"
+
+msgid "не в сети"
+msgstr "offline"
+
+msgid "не задан"
+msgstr "unset"
+
+msgid "не определена"
+msgstr "undetermined"
+
+msgid "не работает, хотя включена"
+msgstr "enabled but stopped"
+
+msgid "не собирается"
+msgstr "collection disabled"
+
+msgid "не удалось скачать файл"
+msgstr "file download failed"
+
+msgid "не указан"
+msgstr "unspecified"
+
+msgid "не указано"
+msgstr "unspecified"
+
+msgid "неизвестно"
+msgstr "unknown"
+
+msgid "нет"
+msgstr "no"
+
+msgid "нет в сети"
+msgstr "offline"
+
+msgid "нет данных"
+msgstr "no data"
+
+msgid "нет данных о задержке"
+msgstr "no latency data"
+
+msgid "нет данных о трафике"
+msgstr "no traffic data"
+
+msgid "нет данных:"
+msgstr "no data: "
+
+msgid "нет датчика"
+msgstr "no sensor"
+
+msgid "нет ответа"
+msgstr "no response"
+
+msgid "нет ответа от nightfall-config"
+msgstr "no response from nightfall-config"
+
+msgid "нет ответа от роутера"
+msgstr "no response from router"
+
+msgid "нет прав на запуск (выйдите из LuCI и войдите снова; права обновляются при входе) или не найден /usr/libexec/nightfall-notify"
+msgstr "permission denied (sign out of LuCI and back in to refresh permissions) or missing /usr/libexec/nightfall-notify"
+
+msgid "неудачных входов"
+msgstr "failed logins"
+
+msgid "новых за неделю"
+msgstr "new this week"
+
+msgid "нояб."
+msgstr "Nov"
+
+msgid "нужен сборщик"
+msgstr "collector required"
+
+msgid "нужно, только если chat id группы"
+msgstr "only required for a group chat ID"
+
+msgid "обновляется каждые %s с"
+msgstr "refreshes every %s s"
+
+msgid "обрыв интернета"
+msgstr "internet outage"
+
+msgid "обрыв/перезагрузка"
+msgstr "outage/reboot"
+
+msgid "обрывов за 7 дней"
+msgstr "outages in 7 days"
+
+msgid "обрывов связи"
+msgstr "disconnections"
+
+msgid "ожидание диска"
+msgstr "I/O wait"
+
+msgid "окт."
+msgstr "Oct"
+
+msgid "осталось"
+msgstr "remaining "
+
+msgid "остановлена"
+msgstr "stopped"
+
+msgid "ответ скрипта не разобран"
+msgstr "could not parse script response"
+
+msgid "отдано"
+msgstr "uploaded "
+
+msgid "отключена"
+msgstr "disabled"
+
+msgid "отключено"
+msgstr "disabled"
+
+msgid "открывается в Excel и Google Таблицах"
+msgstr "opens in Excel and Google Sheets"
+
+msgid "отличный (−60 и выше)"
+msgstr "excellent (−60 or higher)"
+
+msgid "память программ — примерно: общие библиотеки входят в каждую"
+msgstr "memory estimates include shared libraries in each program"
+
+msgid "перезагрузка"
+msgstr "reboot"
+
+msgid "пик"
+msgstr "peak "
+
+msgid "пинг до 1.1.1.1"
+msgstr "ping to 1.1.1.1"
+
+msgid "пинг до шлюза и 1.1.1.1, разрешение имён через DNS роутера"
+msgstr "ping gateway and 1.1.1.1, resolve names using router DNS"
+
+msgid "плохо"
+msgstr "poor"
+
+msgid "плохой (ниже −75)"
+msgstr "poor (below −75)"
+
+msgid "по данным устройств"
+msgstr "from device data"
+
+msgid "по подключениям к Wi‑Fi"
+msgstr "based on Wi-Fi connections"
+
+msgid "по счётчикам порта WAN"
+msgstr "from WAN port counters"
+
+msgid "подробности недоступны"
+msgstr "details unavailable"
+
+msgid "портов открыто для сети"
+msgstr "ports open to the network"
+
+msgid "последние"
+msgstr "last "
+
+msgid "последние 7 дней"
+msgstr "last 7 days"
+
+msgid "последний замер"
+msgstr "last sample"
+
+msgid "последняя загрузка"
+msgstr "last boot"
+
+msgid "потери ответов"
+msgstr "packet loss"
+
+msgid "прерывания"
+msgstr "interrupts"
+
+msgid "пример недоступен"
+msgstr "example unavailable"
+
+msgid "приостановлено"
+msgstr "paused"
+
+msgid "пробросов из интернета"
+msgstr "port forwards from the internet"
+
+msgid "программы"
+msgstr "programs"
+
+msgid "процессор"
+msgstr "CPU "
+
+msgid "работает"
+msgstr "running"
+
+msgid "растёт · возможна утечка"
+msgstr "rising · possible leak"
+
+msgid "с 00:00 по данным сборщика"
+msgstr "since 00:00 according to the collector"
+
+msgid "свободно %s"
+msgstr "%s free"
+
+msgid "сейчас"
+msgstr "now"
+
+msgid "сент."
+msgstr "Sep"
+
+msgid "система"
+msgstr "system"
+
+msgid "система не сообщает температуру"
+msgstr "no temperature reported"
+
+msgid "скрытая сеть"
+msgstr "hidden network"
+
+msgid "слабоват (−67…−75)"
+msgstr "weak (−67…−75)"
+
+msgid "событие"
+msgstr "event"
+
+msgid "среднее за 7 дней"
+msgstr "7-day average"
+
+msgid "средний сигнал"
+msgstr "average signal "
+
+msgid "средняя задержка"
+msgstr "average latency"
+
+msgid "сут"
+msgstr "d"
+
+msgid "температура"
+msgstr "temperature "
+
+msgid "терпимо"
+msgstr "fair"
+
+msgid "только сам роутер"
+msgstr "router only"
+
+msgid "точка доступа / мост"
+msgstr "access point / bridge"
+
+msgid "удалённый рабочий стол"
+msgstr "remote desktop"
+
+msgid "устройство"
+msgstr "device"
+
+msgid "учёт по приложениям не включён или данных ещё нет"
+msgstr "application accounting disabled or no data yet"
+
+msgid "февр."
+msgstr "Feb"
+
+msgid "хороший (−60…−67)"
+msgstr "good (−60…−67)"
+
+msgid "хорошо"
+msgstr "good"
+
+msgid "худший"
+msgstr "worst "
+
+msgid "хуже всего"
+msgstr "worst "
+
+msgid "час"
+msgstr "hour"
+
+msgid "частный MAC"
+msgstr "private MAC"
+
+msgid "через ретранслятор · доступен"
+msgstr "via repeater · reachable"
+
+msgid "через ретранслятор · не подтверждён"
+msgstr "via repeater · unconfirmed"
+
+msgid "число, определяется кнопкой"
+msgstr "number, detected with the button"
+
+msgid "шесть часов"
+msgstr "six hours"
+
+msgid "шлюз"
+msgstr "gateway "
+
+msgid "шт"
+msgstr "pcs"
+
+msgid "ядер"
+msgstr "cores"
+
+msgid "ядра"
+msgstr "cores"
+
+msgid "ядро"
+msgstr "core"
+
+msgid "янв."
+msgstr "Jan"
+
+msgid "— выберите устройство —"
+msgstr "— select a device —"
+
+msgid "— только в памяти —"
+msgstr "— memory only —"
+
+msgid "…и держится дольше"
+msgstr "…and lasts longer than"
+
+msgid "↑ всего"
+msgstr "↑ total"
+
+msgid "↑ за день"
+msgstr "↑ today"
+
+msgid "↑ линк"
+msgstr "↑ link"
+
+msgid "↑ отдано"
+msgstr "↑ uploaded"
+
+msgid "↑ отправлено"
+msgstr "↑ sent"
+
+msgid "↑ сейчас"
+msgstr "↑ now"
+
+msgid "↓ всего"
+msgstr "↓ total"
+
+msgid "↓ за день"
+msgstr "↓ today"
+
+msgid "↓ линк"
+msgstr "↓ link"
+
+msgid "↓ принято"
+msgstr "↓ received"
+
+msgid "↓ сейчас"
+msgstr "↓ now"
+
+msgid "↓ скачано"
+msgstr "↓ downloaded"
+
+msgid "−1 мин"
+msgstr "−1 min"
+
+msgid "−2 мин"
+msgstr "−2 min"
+
+msgid "−3 мин"
+msgstr "−3 min"
+
+msgid "−4 мин"
+msgstr "−4 min"
+
+msgid "−5 мин"
+msgstr "−5 min"
+
+msgid "✓ История здесь · отключить"
+msgstr "✓ History stored here · disable"
+
+msgid "✓ Сохранить и применить"
+msgstr "✓ Save & Apply"
+
+msgid "﻿время;приоритет;служба;сообщение"
+msgstr "﻿time;priority;service;message"
+
+msgid "Сборщик истории запущен"
+msgstr "History collector started"
+
+msgid "Нет доступа в интернет"
+msgstr "No internet access"
+
+msgid "Постоянное хранение Nightfall снова работает"
+msgstr "Nightfall persistent storage is working again"
+
+msgid "Нет связи со шлюзом %s"
+msgstr "Cannot reach gateway %s"
+
+msgid "Процессор перегрет: %s °C (порог %s °C)"
+msgstr "CPU overheating at %s °C (threshold %s °C)"
+
+msgid "Критическая температура процессора: %s °C"
+msgstr "Critical CPU temperature of %s °C"
+
+msgid "Мало свободной памяти: занято %s%"
+msgstr "Low memory, %s% used"
+
+msgid "Флеш-память почти заполнена: %s%"
+msgstr "Flash nearly full, %s% used"
+
+msgid "Таблица соединений заполнена на %s%"
+msgstr "Connection table %s% full"
+
+msgid "Процессор загружен на %s% дольше %s мин"
+msgstr "CPU usage at %s% for over %s min"
+
+msgid "Снова в норме: %s (длилось %s)"
+msgstr "Back to normal: %s (lasted %s)"
+
+msgid "Новое устройство в сети:"
+msgstr "New device on the network:"
+
+msgid "(частный адрес Wi-Fi, у телефона он может меняться)"
+msgstr "(private Wi-Fi address, may change on phones)"
+
+msgid "Сохранение во внутреннюю флеш-память запрещено. Включите «Разрешить запись во внутреннюю флеш-память» и учитывайте износ и свободное место"
+msgstr "Internal flash writes are disabled. Consider wear and available space before enabling “Allow writes to internal flash”"
+
+msgid "Постоянная история недоступна: %s не находится на подключённом накопителе с разрешённым типом хранения. Сбор данных продолжается в RAM"
+msgstr "Persistent history unavailable. %s is not on a mounted drive of an allowed type. Data collection continues in RAM"
+
+msgid "Недостаточно свободного места во внутренней флеш-памяти (нужно не менее %s КБ). История продолжает собираться в RAM"
+msgstr "Insufficient internal flash space (at least %s KB needed). History collection continues in RAM"
+
+msgid "%s мин %s с"
+msgstr "%s min %s s"
+
+msgid "Пароль root задан."
+msgstr "A root password is set."
+
+msgid "Пароль root не задан: зайти в роутер может любой из вашей сети."
+msgstr "No root password set. Anyone on your network can access the router."
+
+msgid "SSH: парольный вход root включён (PasswordAuth и RootPasswordAuth). Для защиты отключите парольную аутентификацию и используйте SSH-ключи."
+msgstr "SSH password login for root is enabled (PasswordAuth and RootPasswordAuth). Disable password authentication and use SSH keys for better protection."
+
+msgid "SSH: парольная аутентификация для непривилегированных пользователей разрешена; для root запрещена."
+msgstr "SSH password authentication is allowed for non-root users only."
+
+msgid "SSH: парольный вход root выключен (%s); вход по ключу остаётся доступен."
+msgstr "SSH password login for root is disabled (%s). Key-based login remains available."
+
+msgid "LuCI доступен по http (пароль идёт открытым текстом внутри сети). Включите «Redirect all HTTP to HTTPS»."
+msgstr "LuCI is accessible over HTTP. Passwords travel in plain text across the network. Enable “Redirect all HTTP to HTTPS”."
+
+msgid "LuCI: http перенаправляется на https."
+msgstr "LuCI redirects HTTP to HTTPS."
+
+msgid "Сеть «%s» без пароля: подключиться может любой."
+msgstr "Anyone can connect to “%s” without a password."
+
+msgid "Сеть «%s» использует WEP: он взламывается за минуты, включите WPA2 или WPA3."
+msgstr "Network “%s” uses WEP, which can be broken in minutes. Enable WPA2 or WPA3."
+
+msgid "Сеть «%s»: шифрование %s."
+msgstr "Network “%s” uses %s encryption."
+
+msgid "Сеть «%s» допускает устаревшее шифрование (%s): оставьте WPA2 (psk2+ccmp) или WPA3 (sae)."
+msgstr "Network “%s” allows outdated encryption (%s). Use WPA2 (psk2+ccmp) or WPA3 (sae)."
+
+msgid "Много неудачных входов в роутер: %s за последнее время (SSH и LuCI). Откройте «Монитор → Безопасность»: там можно закрыть адрес нарушителя."
+msgstr "Recent failed router logins: %s (SSH and LuCI). Open Monitor → Security to block the offending address."
+
+msgid "Можно закрывать только внешние адреса (не локальные, не адрес самого роутера)."
+msgstr "You can only block external addresses. Local addresses and the router’s own address are excluded."
+
+msgid "На роутере нет nft: закрытие адресов недоступно."
+msgstr "Address blocking requires nft on the router."
+
+msgid "Некорректный адрес."
+msgstr "Invalid address."
+
+msgid "Не удалось закрыть адрес."
+msgstr "Could not block address."
+
+msgid "Не удалось подготовить правила nft."
+msgstr "Could not prepare nft rules."
+
+msgid "Роутер загружен"
+msgstr "Router started"
+
+msgid "Роутер загружен; данных не было %s"
+msgstr "Router started after a data gap of %s"
+
+msgid "нет связи со шлюзом (кабель, модем или провайдер)"
+msgstr "gateway unreachable (cable, modem or ISP)"
+
+msgid "шлюз отвечал, нет выхода в интернет (провайдер или DNS)"
+msgstr "gateway reachable but no internet access (ISP or DNS)"
+
+msgid "Архив проверен. Состав:"
+msgstr "Archive verified. Contents:"
+
+msgid "Блок принят."
+msgstr "Block accepted."
+
+msgid "Временная загрузка удалена."
+msgstr "Temporary upload deleted."
+
+msgid "Загрузка начата."
+msgstr "Upload started."
+
+msgid "Настройки Nightfall восстановлены."
+msgstr "Nightfall settings restored."
+
+msgid "TG_TOKEN и TG_PROXY не включены. Сетевые настройки OpenWrt не включены."
+msgstr "TG_TOKEN, TG_PROXY and OpenWrt network settings are excluded."
+
+msgid "Сетевые настройки OpenWrt не менялись. TG_TOKEN сохранён из текущей конфигурации."
+msgstr "OpenWrt network settings unchanged. Existing TG_TOKEN retained."
+
+msgid "Перезапустите сборщик: /etc/init.d/nightfall-collector restart"
+msgstr "Restart the collector with /etc/init.d/nightfall-collector restart"
+
+msgid "Предварительный просмотр завершён. Для восстановления выполните:"
+msgstr "Preview complete. To restore, run:"
+
+msgid "Проверьте TG_PROXY и при необходимости задайте его заново."
+msgstr "Check TG_PROXY and set it again if needed."
+
+msgid "архив изменился или прочитан не полностью"
+msgstr "archive changed or could not be read in full"
+
+msgid "архив не найден"
+msgstr "archive not found"
+
+msgid "архив не найден или недоступен для чтения"
+msgstr "archive missing or unreadable"
+
+msgid "архив повреждён или не является gzip-архивом"
+msgstr "archive is corrupt or not in gzip format"
+
+msgid "архив пустой"
+msgstr "empty archive"
+
+msgid "архив пустой или превышает 5 МБ"
+msgstr "archive is empty or larger than 5 MB"
+
+msgid "архив содержит недопустимые пути или файлы"
+msgstr "archive contains invalid paths or files"
+
+msgid "в архиве нет настроек Nightfall"
+msgstr "archive contains no Nightfall settings"
+
+msgid "в архиве обнаружены ссылки или специальные файлы"
+msgstr "archive contains links or special files"
+
+msgid "в архиве отсутствует манифест"
+msgstr "archive manifest missing"
+
+msgid "в распакованной копии обнаружена символическая ссылка"
+msgstr "symbolic link found in extracted backup"
+
+msgid "внешний накопитель отключился до создания копии"
+msgstr "external drive disconnected before backup"
+
+msgid "восстановление отменено; исходные настройки возвращены"
+msgstr "restore canceled. Original settings restored"
+
+msgid "загрузка не найдена"
+msgstr "upload not found"
+
+msgid "запрошен пустой блок за концом архива"
+msgstr "requested an empty block past the end of the archive"
+
+msgid "идентификатор загрузки уже используется"
+msgstr "upload ID already in use"
+
+msgid "имя архива должно оканчиваться на .tar.gz"
+msgstr "archive name must end in .tar.gz"
+
+msgid "каталог резервных копий не может быть символической ссылкой"
+msgstr "backup directory cannot be a symbolic link"
+
+msgid "контрольные суммы не совпали; восстановление запрещено"
+msgstr "checksum mismatch. Restore blocked"
+
+msgid "КРИТИЧЕСКАЯ ОШИБКА: не удалось полностью вернуть исходные настройки. Проверьте /etc вручную"
+msgstr "CRITICAL ERROR. Could not restore all original settings. Check /etc manually"
+
+msgid "на роутере не найдены файлы настроек Nightfall"
+msgstr "no Nightfall settings files found on the router"
+
+msgid "небезопасный каталог резервных копий"
+msgstr "unsafe backup directory"
+
+msgid "неверные параметры загрузки"
+msgstr "invalid upload parameters"
+
+msgid "неверный идентификатор загрузки"
+msgstr "invalid upload ID"
+
+msgid "неверный размер блока"
+msgstr "invalid block size"
+
+msgid "недопустимое имя архива"
+msgstr "invalid archive name"
+
+msgid "недопустимые символы блока"
+msgstr "invalid characters in block"
+
+msgid "неизвестный режим"
+msgstr "unknown mode"
+
+msgid "не найден sha256sum"
+msgstr "sha256sum not found"
+
+msgid "не найден tar"
+msgstr "tar not found"
+
+msgid "не найдена base64. Установите пакет coreutils-base64 (apk add coreutils-base64) или используйте сборку BusyBox с applet base64"
+msgstr "base64 not found. Install coreutils-base64 (apk add coreutils-base64) or use BusyBox with the base64 applet"
+
+msgid "не удалось безопасно декодировать архив"
+msgstr "could not safely decode archive"
+
+msgid "не удалось безопасно начать загрузку"
+msgstr "could not safely start upload"
+
+msgid "не удалось выделить блок архива"
+msgstr "could not extract archive block"
+
+msgid "не удалось закодировать блок архива"
+msgstr "could not encode archive block"
+
+msgid "не удалось записать блок"
+msgstr "could not write block"
+
+msgid "не удалось определить размер архива"
+msgstr "could not determine archive size"
+
+msgid "не удалось открыть /etc"
+msgstr "could not open /etc"
+
+msgid "не удалось передать кодированный блок"
+msgstr "could not transfer encoded block"
+
+msgid "не удалось подготовить архив"
+msgstr "could not prepare archive"
+
+msgid "не удалось подготовить временные файлы"
+msgstr "could not prepare temporary files"
+
+msgid "не удалось подготовить временный блок"
+msgstr "could not prepare temporary block"
+
+msgid "не удалось подготовить защищённый файл секретов"
+msgstr "could not prepare protected secrets file"
+
+msgid "не удалось подготовить конфигурацию"
+msgstr "could not prepare configuration"
+
+msgid "не удалось подготовить транзакцию восстановления"
+msgstr "could not prepare restore transaction"
+
+msgid "не удалось посчитать контрольные суммы"
+msgstr "could not calculate checksums"
+
+msgid "не удалось проверить архив"
+msgstr "could not verify archive"
+
+msgid "не удалось проверить кодированный блок"
+msgstr "could not verify encoded block"
+
+msgid "не удалось проверить прочитанный блок"
+msgstr "could not verify block after reading"
+
+msgid "не удалось проверить размер блока"
+msgstr "could not verify block size"
+
+msgid "не удалось прочитать архив"
+msgstr "could not read archive"
+
+msgid "не удалось распаковать архив"
+msgstr "could not extract archive"
+
+msgid "не удалось собрать архив"
+msgstr "could not assemble archive"
+
+msgid "не удалось создать временный каталог"
+msgstr "could not create temporary directory"
+
+msgid "не удалось создать каталог назначения"
+msgstr "could not create destination directory"
+
+msgid "не удалось создать каталог резервных копий"
+msgstr "could not create backup directory"
+
+msgid "не удалось сохранить TG_PROXY"
+msgstr "could not save TG_PROXY"
+
+msgid "не удалось сохранить TG_TOKEN"
+msgstr "could not save TG_TOKEN"
+
+msgid "не удалось сохранить архив"
+msgstr "could not save archive"
+
+msgid "не удалось сохранить текущие секреты"
+msgstr "could not save current secrets"
+
+msgid "не удалось удалить секреты из копии"
+msgstr "could not remove secrets from backup"
+
+msgid "смещение за пределами архива"
+msgstr "offset outside archive"
+
+msgid "созданный gzip-архив не прошёл проверку целостности"
+msgstr "gzip archive failed integrity check"
+
+msgid "созданный tar-архив не прошёл проверку состава"
+msgstr "tar archive failed contents check"
+
+msgid "создан пустой архив"
+msgstr "created an empty archive"
+
+msgid "точка монтирования изменилась; резервная копия не создана"
+msgstr "mount point changed. Backup not created"
+
+msgid "укажите путь к архиву"
+msgstr "specify archive path"
+
+msgid "Архив загружен: %s"
+msgstr "Archive uploaded: %s"
+
+msgid "архив не найден: %s"
+msgstr "archive not found: %s"
+
+msgid "Ошибка: %s"
+msgstr "Error: %s"
+
+msgid "Резервная копия создана: %s"
+msgstr "Backup created: %s"
+
+msgid "Файлов: %s"
+msgstr "Files: %s"
+
+msgid "неполный base64-блок: %s вместо %s символов"
+msgstr "incomplete base64 block, %s of %s characters"
+
+msgid "неполный блок архива: %s из %s байт"
+msgstr "incomplete archive block, %s of %s bytes"
+
+msgid "не удалось подготовить %s"
+msgstr "could not prepare %s"
+
+msgid "не удалось скопировать %s"
+msgstr "could not copy %s"
+
+msgid "не удалось создать каталог %s"
+msgstr "could not create directory %s"
+
+msgid "небезопасный тип текущего файла %s; восстановление остановлено"
+msgstr "unsafe file type for %s. Restore stopped"
+
+msgid "не удалось сохранить текущий файл %s"
+msgstr "could not save current file %s"
+
+msgid "Ошибка установки %s. Возвращаю исходные настройки…"
+msgstr "Could not install %s. Restoring original settings…"
+
+msgid "Хранилище: USB/SD (%s); оставляем последние %s копий."
+msgstr "USB/SD storage (%s). Keeping the last %s backups."
+
+msgid "Хранилище: временное (%s); постоянный USB/SD не обнаружен или PERSIST_DIR не настроен."
+msgstr "Temporary storage (%s). Persistent USB/SD storage missing or PERSIST_DIR not set."
+
+msgid "Не найден ping"
+msgstr "ping not found"
+
+msgid "Не найден nslookup"
+msgstr "nslookup not found"
+
+msgid "Некорректный адрес узла"
+msgstr "Invalid host address"
+
+msgid "Слишком длинный адрес"
+msgstr "Address too long"
+
+msgid "Нужен curl для создания нагрузки: apk add curl"
+msgstr "Load generation requires curl. Run apk add curl"
+
+msgid "Не установлен traceroute. Установите: apk add traceroute (или opkg install traceroute)"
+msgstr "Install traceroute with apk add traceroute (or opkg install traceroute)"
+
+msgid "❌ Нет ответа от 1.1.1.1: проверьте подключение к интернету"
+msgstr "❌ No reply from 1.1.1.1. Check your internet connection"
+
+msgid "❌ Маршрут по умолчанию не найден (нет подключения к провайдеру)"
+msgstr "❌ No default route found (no ISP connection)"
+
+msgid "Под нагрузкой: ответов нет (канал забит полностью)"
+msgstr "Under load: no replies (link fully saturated)"
+
+msgid "Вывод: сильный bufferbloat. Включите SQM (luci-app-sqm, cake)."
+msgstr "Severe bufferbloat. Enable SQM (luci-app-sqm, cake)."
+
+msgid "Вывод: сильный bufferbloat. Включите SQM (luci-app-sqm, cake) и задайте скорость около 90% от тарифа."
+msgstr "Severe bufferbloat. Enable SQM (luci-app-sqm, cake) and set the speed to about 90% of your plan’s rate."
+
+msgid "Вывод: отлично, очередь не раздувается."
+msgstr "Excellent. No bufferbloat detected."
+
+msgid "Вывод: заметно. Видеозвонки и игры при загруженном канале могут подтормаживать. Поможет SQM (luci-app-sqm, cake)."
+msgstr "Noticeable bufferbloat. Video calls and games may lag when the link is busy. SQM (luci-app-sqm, cake) can help."
+
+msgid "Потери на промежуточном узле, которые не продолжаются дальше, обычно безвредны: узел просто не отвечает на служебные пакеты."
+msgstr "Loss at an intermediate hop that does not persist at later hops is usually harmless. The hop may simply ignore diagnostic packets."
+
+msgid "✅ DNS: %s разрешается за %s мс"
+msgstr "✅ DNS: %s resolved in %s ms"
+
+msgid "✅ DNS: %s разрешается"
+msgstr "✅ DNS: %s resolved"
+
+msgid "❌ DNS: %s не разрешается"
+msgstr "❌ DNS: could not resolve %s"
+
+msgid "✅ Интернет: %s — %s"
+msgstr "✅ Internet: %s — %s"
+
+msgid "❌ Интернет: %s не отвечает"
+msgstr "❌ Internet: no reply from %s"
+
+msgid "✅ Шлюз %s: %s"
+msgstr "✅ Gateway %s: %s"
+
+msgid "Время ответа: %s мс"
+msgstr "Response time: %s ms"
+
+msgid "Задержка до 1.1.1.1 без нагрузки: %s"
+msgstr "Idle latency to 1.1.1.1: %s"
+
+msgid "Задержка под нагрузкой (скачивание в 3 потока): %s"
+msgstr "Latency under load (3 download streams): %s"
+
+msgid "Узел Адрес Потери Среднее"
+msgstr "Hop Address Loss Average"
+
+msgid "PERSIST_DIR: для внутренней флеш-памяти включите «Разрешить сохранение на встроенный накопитель»"
+msgstr "PERSIST_DIR: enable “Allow saving to internal storage” to use internal flash"
+
+msgid "PERSIST_DIR: недопустимые символы"
+msgstr "PERSIST_DIR: invalid characters"
+
+msgid "PERSIST_DIR: нужен абсолютный путь"
+msgstr "PERSIST_DIR: absolute path required"
+
+msgid "PERSIST_DIR: слишком длинный путь"
+msgstr "PERSIST_DIR: path too long"
+
+msgid "PERSIST_DIR: этот системный путь запрещён"
+msgstr "PERSIST_DIR: restricted system path"
+
+msgid "SPEED_URL: недопустимые символы (разрешены буквы, цифры и . _ ~ : / ? = % + -)"
+msgstr "SPEED_URL: invalid characters (allowed: letters, digits and . _ ~ : / ? = % + -)"
+
+msgid "SPEED_URL: нужен адрес http:// или https://"
+msgstr "SPEED_URL: URL must start with http:// or https://"
+
+msgid "SPEED_URL: слишком длинный адрес"
+msgstr "SPEED_URL: URL too long"
+
+msgid "TEMP_WARN должен быть меньше TEMP_CRIT"
+msgstr "TEMP_WARN must be lower than TEMP_CRIT"
+
+msgid "TG_CHAT: нужен числовой chat id"
+msgstr "TG_CHAT: numeric chat ID required"
+
+msgid "TG_IFACE: нужно имя интерфейса, например wg0"
+msgstr "TG_IFACE: enter an interface name, e.g. wg0"
+
+msgid "TG_PROXY: нужен адрес вида socks5h://127.0.0.1:1080 или http://host:port"
+msgstr "TG_PROXY: expected socks5h://127.0.0.1:1080 or http://host:port"
+
+msgid "TG_REPORT: время вида 21:00 или пусто"
+msgstr "TG_REPORT: enter a time like 21:00 or leave blank"
+
+msgid "TG_TOKEN: ожидался токен вида 123456:ABC… от @BotFather"
+msgstr "TG_TOKEN: expected a token like 123456:ABC… from @BotFather"
+
+msgid "TG_USERS: числовые id через запятую, например 123456789,987654321"
+msgstr "TG_USERS: comma-separated numeric IDs, e.g. 123456789,987654321"
+
+msgid "картинка пустая или слишком большая"
+msgstr "image empty or too large"
+
+msgid "настройки темы пустые или слишком большие"
+msgstr "theme settings empty or too large"
+
+msgid "недопустимые символы"
+msgstr "invalid characters"
+
+msgid "некорректный JSON"
+msgstr "invalid JSON"
+
+msgid "нет параметров"
+msgstr "no parameters"
+
+msgid "не удалось записать картинку"
+msgstr "could not save image"
+
+msgid "не удалось записать конфигурацию"
+msgstr "could not write configuration"
+
+msgid "не удалось записать настройки темы"
+msgstr "could not save theme settings"
+
+msgid "не удалось записать фото"
+msgstr "could not save photo"
+
+msgid "нужна картинка png, webp или jpeg"
+msgstr "PNG, WebP or JPEG image required"
+
+msgid "нужно фото webp или jpeg"
+msgstr "WebP or JPEG photo required"
+
+msgid "ожидался JSON-объект"
+msgstr "JSON object expected"
+
+msgid "фото пустое или слишком большое"
+msgstr "photo empty or too large"
+
+msgid "%s: допустимо от %s до %s"
+msgstr "%s: allowed range is %s to %s"
+
+msgid "%s: нужно число"
+msgstr "%s: number required"
+
+msgid "%s: допустимо 0 или 1"
+msgstr "%s: expected 0 or 1"
+
+msgid "%s: недопустимые символы"
+msgstr "%s: invalid characters"
+
+msgid "%s: слишком длинное значение"
+msgstr "%s: value too long"
+
+msgid "неизвестный параметр: %s"
+msgstr "unknown parameter: %s"
+
+msgid "Бот пока ничего не получал. Откройте бота в Telegram, нажмите Start или напишите ему любое сообщение и повторите."
+msgstr "The bot has received no messages yet. Open it in Telegram, tap Start or send it any message and try again."
+
+msgid "не найден nightfall-backup"
+msgstr "nightfall-backup not found"
+
+msgid "не удалось подготовить каталог состояния"
+msgstr "could not prepare state directory"
+
+msgid "не удалось сохранить ссылку на архив"
+msgstr "could not save archive link"
+
+msgid "не указан chat id"
+msgstr "chat ID missing"
+
+msgid "не указан токен бота"
+msgstr "bot token missing"
+
+msgid "резервная копия создана, но архив не найден"
+msgstr "backup created but archive not found"
+
+msgid "неверный MAC-адрес"
+msgstr "invalid MAC address"
+
+msgid "нет способа отправить пакет: установите пакет etherwake (opkg install etherwake или apk add etherwake)"
+msgstr "cannot send packet. Install etherwake (opkg install etherwake or apk add etherwake)"
+
+msgid "не удалось записать список"
+msgstr "could not write list"
+
+msgid "не удалось записать список групп"
+msgstr "could not write group list"
+
+msgid "не удалось записать список устройств"
+msgstr "could not write device list"
+
+msgid "вручную"
+msgstr "manually"
+
+msgid "группа отключена вручную"
+msgstr "group disabled manually"
+
+msgid "достигнут суточный лимит трафика"
+msgstr "daily traffic limit reached"
+
+msgid "расписание"
+msgstr "schedule"
+
+msgid "Закрыть адрес %s для роутера на 24 часа?"
+msgstr "Block %s from accessing the router for 24 hours?"
+
+msgid "%d найдено"
+msgstr "%d found"
+
+msgid "%d обнаружено · %d доступны для проверки"
+msgstr "%d detected · %d available to test"
+
+msgid "Lite для слабых роутеров: опрос раз в минуту, без учёта по приложениям и истории Wi‑Fi. Меняется во вкладке «Настройки» (LITE)."
+msgstr "Lite mode for low-powered routers polls once a minute and skips application accounting and Wi-Fi history. Change LITE under Settings."
+
+msgid "Telegram API будет доступен только через указанный прокси."
+msgstr "The Telegram API will be accessible only through this proxy."
+
+msgid "Telegram API ответил успешно."
+msgstr "Telegram API responded successfully."
+
+msgid "Telegram использует маршрут OpenWrt"
+msgstr "Telegram uses the OpenWrt route"
+
+msgid "Telegram использует стандартную маршрутизацию OpenWrt."
+msgstr "Telegram uses standard OpenWrt routing."
+
+msgid "Telegram не отправляется напрямую"
+msgstr "Direct Telegram traffic is blocked"
+
+msgid "Telegram-бот"
+msgstr "Telegram bot"
+
+msgid "VPN выбран, но изолированный маршрут ещё не применён. Нажмите «Сохранить и применить маршрут»."
+msgstr "VPN selected. The isolated route is pending. Click “Save and apply route”."
+
+msgid "VPN не применён"
+msgstr "VPN pending"
+
+msgid "VPN-выход активен"
+msgstr "VPN exit active"
+
+msgid "VPN-выход для Telegram"
+msgstr "VPN exit for Telegram"
+
+msgid "VPN-выходы не обнаружены."
+msgstr "No VPN exits detected."
+
+msgid "VPN-интерфейс"
+msgstr "VPN interface"
+
+msgid "VPN-менеджер"
+msgstr "VPN manager"
+
+msgid "VPN-режим использует отдельный UID и policy routing. При отсутствии рабочего выхода отправка блокируется."
+msgstr "VPN mode uses a dedicated UID and policy routing. If no working exit is available, sending is blocked."
+
+msgid "· готов к применению"
+msgstr " · ready to apply"
+
+msgid "· можно применять"
+msgstr " · ready to apply"
+
+msgid "АКТИВЕН"
+msgstr "ACTIVE"
+
+msgid "Адреса Telegram"
+msgstr "Telegram addresses"
+
+msgid "Активен · %d выходов"
+msgstr "Active · %d exits"
+
+msgid "Бот и уведомления"
+msgstr "Bot and notifications"
+
+msgid "ВЫБРАН · ПРОВЕРИТЬ"
+msgstr "SELECTED · TEST"
+
+msgid "Выберите VPN-выход для проверки."
+msgstr "Select a VPN exit to test."
+
+msgid "Выберите VPN-выход. Автоматически первый выход не выбирается."
+msgstr "Choose a VPN exit. The first exit is never selected automatically."
+
+msgid "Выберите выход в списке."
+msgstr "Select an exit from the list."
+
+msgid "Выбор VPN применяется только в режиме «Через VPN»."
+msgstr "Exit selection applies only in VPN mode."
+
+msgid "Выбранный выход:"
+msgstr "Selected exit: "
+
+msgid "Выход VPN для Telegram"
+msgstr "Telegram VPN exit"
+
+msgid "Выход только обнаружен. Сначала выполните проверку маршрута."
+msgstr "Exit detected. Test the route first."
+
+msgid "Данные подключения"
+msgstr "Connection details"
+
+msgid "Диагн."
+msgstr "Tests"
+
+msgid "Доступ"
+msgstr "Access"
+
+msgid "Доступные выходы"
+msgstr "Available exits"
+
+msgid "Загружаю состояние…"
+msgstr "Loading status…"
+
+msgid "Загружаю сохранённые настройки Telegram…"
+msgstr "Loading saved Telegram settings…"
+
+msgid "Загрузка данных маршрутизации…"
+msgstr "Loading routing data…"
+
+msgid "Защита"
+msgstr "Protection"
+
+msgid "Защитная блокировка"
+msgstr "Safety block"
+
+msgid "Защитная блокировка активна: Telegram не уйдёт напрямую. Выход:"
+msgstr "Safety block active. Direct Telegram traffic is blocked. Exit: "
+
+msgid "Изолированный маршрут Telegram подтверждён"
+msgstr "Isolated Telegram route confirmed"
+
+msgid "Интерфейс или таблица сейчас недоступны."
+msgstr "Interface or table currently unavailable."
+
+msgid "Интерфейс обнаружен"
+msgstr "Interface detected"
+
+msgid "Используется системный маршрут OpenWrt."
+msgstr "Using the OpenWrt system route."
+
+msgid "Как подключить бота"
+msgstr "How to connect the bot"
+
+msgid "Команды и меню"
+msgstr "Commands and menu"
+
+msgid "Маршрут Telegram"
+msgstr "Telegram route"
+
+msgid "Маршрут ещё не применён."
+msgstr "Route pending."
+
+msgid "Маршрут подтверждён:"
+msgstr "Route confirmed: "
+
+msgid "Маршрут уже активен"
+msgstr "Route already active"
+
+msgid "Маршрут ядра активен:"
+msgstr "Active kernel route: "
+
+msgid "Мощный режим: опрос каждые 15 секунд, доступны все функции. Для слабого роутера включите Lite во вкладке «Настройки» (LITE)."
+msgstr "Full mode polls every 15 seconds and supports all features. For low-powered routers, enable Lite mode under Settings (LITE)."
+
+msgid "НЕДОСТУПЕН"
+msgstr "UNAVAILABLE"
+
+msgid "Настр."
+msgstr "Settings"
+
+msgid "Настройки"
+msgstr "Settings"
+
+msgid "Настройки Telegram сохранены."
+msgstr "Telegram settings saved."
+
+msgid "Настройки бота"
+msgstr "Bot settings"
+
+msgid "Настройки предыдущего маршрута восстановлены."
+msgstr "Previous route settings restored."
+
+msgid "Не проверено"
+msgstr "Untested"
+
+msgid "Не удалось запустить маршрутизацию:"
+msgstr "Could not start routing: "
+
+msgid "Не удалось обнаружить выходы:"
+msgstr "Could not detect exits: "
+
+msgid "Не удалось получить состояние маршрута:"
+msgstr "Could not retrieve route status: "
+
+msgid "Не удалось применить маршрут Telegram. Предыдущие настройки восстановлены."
+msgstr "Could not apply Telegram route. Previous settings restored."
+
+msgid "Не удалось проверить активный маршрут:"
+msgstr "Could not verify active route: "
+
+msgid "Не удалось прочитать статус ядра"
+msgstr "Could not read kernel status"
+
+msgid "Не удалось сохранить настройки Telegram."
+msgstr "Could not save Telegram settings."
+
+msgid "Некорректный ответ nightfall-notify"
+msgstr "Invalid nightfall-notify response"
+
+msgid "Некорректный ответ службы маршрутизации"
+msgstr "Invalid routing service response"
+
+msgid "Некорректный ответ статуса маршрута"
+msgstr "Invalid route status response"
+
+msgid "Обнаружение VPN-выходов ещё не завершено."
+msgstr "VPN exit discovery is still in progress."
+
+msgid "Обнаружение учитывает реальные интерфейсы, метки Steer и policy-routing. Наличие выхода не считается подтверждением маршрута."
+msgstr "Discovery checks actual interfaces, Steer marks and policy routing. Detected routes still need verification."
+
+msgid "Обнаруженная интеграция"
+msgstr "Detected integration"
+
+msgid "Обновить выходы"
+msgstr "Refresh exits"
+
+msgid "Ожидаю загрузку конфигурации…"
+msgstr "Waiting for configuration…"
+
+msgid "Ожидаю подтверждение от OpenWrt"
+msgstr "Waiting for OpenWrt confirmation"
+
+msgid "Определение…"
+msgstr "Detecting…"
+
+msgid "Отдельные правила не установлены. Telegram использует системный маршрут OpenWrt."
+msgstr "No dedicated rules installed. Telegram uses the OpenWrt system route."
+
+msgid "Отдельный маршрут только для Telegram"
+msgstr "Dedicated route for Telegram only"
+
+msgid "Отправить проверочное сообщение по текущему активному способу подключения"
+msgstr "Send a test message over the active connection"
+
+msgid "Ошибка RPC запуска nightfall-notify:"
+msgstr "RPC error starting nightfall-notify: "
+
+msgid "Ошибка обнаружения"
+msgstr "Discovery error"
+
+msgid "Ошибка проверки:"
+msgstr "Test error: "
+
+msgid "ПРОВЕРЕН"
+msgstr "VERIFIED"
+
+msgid "ПРОВЕРИТЬ"
+msgstr "TEST"
+
+msgid "Последняя проверка не пройдена:"
+msgstr "Last test failed: "
+
+msgid "Предыдущие настройки сохранены."
+msgstr "Previous settings retained."
+
+msgid "Применить выбранный выход"
+msgstr "Apply selected exit"
+
+msgid "Проверенный выход ещё не активирован"
+msgstr "Verified exit awaiting activation"
+
+msgid "Проверить выбранный выход"
+msgstr "Test selected exit"
+
+msgid "Проверить ещё раз"
+msgstr "Test again"
+
+msgid "Проверка всё ещё выполняется. Повторите проверку позже; фоновый запрос продолжает работу."
+msgstr "Test still running in the background. Try again later."
+
+msgid "Проверка ещё не выполнялась"
+msgstr "No tests yet"
+
+msgid "Проверка маршрута"
+msgstr "Route test"
+
+msgid "Проверка не пройдена:"
+msgstr "Test failed: "
+
+msgid "Проверка пройдена:"
+msgstr "Test passed: "
+
+msgid "Проверка успешна:"
+msgstr "Test successful: "
+
+msgid "Проверьте соединение с Telegram API"
+msgstr "Check connectivity to the Telegram API"
+
+msgid "Проверяется реальный маршрут процесса Telegram. Остальной трафик роутера не перенаправляется."
+msgstr "Checks the actual route used by the Telegram process. Other router traffic is unaffected."
+
+msgid "Проверяю маршрут через"
+msgstr "Testing route via "
+
+msgid "Проверяю маршрут ядра"
+msgstr "Checking kernel route"
+
+msgid "Проверяю маршрут…"
+msgstr "Checking route…"
+
+msgid "Проверяю, установлен ли отдельный маршрут Telegram…"
+msgstr "Checking for a dedicated Telegram route…"
+
+msgid "Прогр."
+msgstr "Apps"
+
+msgid "Прокси"
+msgstr "Proxy"
+
+msgid "Прокси выбран"
+msgstr "Proxy selected"
+
+msgid "Прокси выбран. Проверка доступности Telegram появится после тестового запроса."
+msgstr "Proxy selected. Telegram availability will appear after a test request."
+
+msgid "Прокси сохранён и готов к проверке."
+msgstr "Proxy saved and ready to test."
+
+msgid "Прокси указан. После сохранения можно проверить Telegram API."
+msgstr "Proxy specified. Save to test the Telegram API."
+
+msgid "Расширенные настройки"
+msgstr "Advanced settings"
+
+msgid "СЕЙЧАС ДЛЯ TELEGRAM"
+msgstr "CURRENT TELEGRAM ROUTE"
+
+msgid "Сейчас реально активен:"
+msgstr "Currently active: "
+
+msgid "Система"
+msgstr "System"
+
+msgid "Системный маршрут"
+msgstr "System route"
+
+msgid "Сначала выберите обнаруженный VPN-выход."
+msgstr "Select a detected VPN exit first."
+
+msgid "Сначала отдельно проверьте выбранный выход."
+msgstr "Test the selected exit separately first."
+
+msgid "Сначала сверяю фактический маршрут Telegram…"
+msgstr "Checking the actual Telegram route first…"
+
+msgid "События и отчёты"
+msgstr "Events and reports"
+
+msgid "Сохранение настроек"
+msgstr "Saving settings"
+
+msgid "Сохранить настройки"
+msgstr "Save settings"
+
+msgid "Сохраняет токен, Chat ID и параметры уведомлений. Маршрут VPN применяется отдельно."
+msgstr "Saves the token, chat ID and notification settings. Apply the VPN route separately."
+
+msgid "Сохраняю настройки Telegram…"
+msgstr "Saving Telegram settings…"
+
+msgid "Сохраняю настройки и применяю проверенный маршрут…"
+msgstr "Saving settings and applying the verified route…"
+
+msgid "Сохранённый VPN-выход не обнаружен. Выберите другой выход или восстановите подключение."
+msgstr "Saved VPN exit missing. Select another exit or restore the connection."
+
+msgid "Сохранённый выход не найден в списке обнаружения."
+msgstr "Saved exit missing from discovery results."
+
+msgid "Сохранённый выход сейчас не готов. Выберите доступный выход."
+msgstr "Saved exit unavailable. Select an available exit."
+
+msgid "Список разрешённых пользователей для управления ботом в групповом чате. В личном чате не требуется."
+msgstr "Users allowed to control the bot in a group chat. Leave blank for private chats."
+
+msgid "Стандартный маршрут OpenWrt"
+msgstr "Default OpenWrt route"
+
+msgid "Статус маршрута"
+msgstr "Route status"
+
+msgid "Тест заблокирован: выбранный VPN-выход недоступен."
+msgstr "Test blocked. Selected VPN exit unavailable."
+
+msgid "Тест заблокирован: не удалось получить свежее подтверждение маршрута ядром. Сообщение не отправлено."
+msgstr "Test blocked. Could not reconfirm the kernel route. No message sent."
+
+msgid "Тест заблокирован: нет выбранного и обнаруженного VPN-выхода. Обновите список и выберите маршрут."
+msgstr "Test blocked. Refresh the list and select a detected VPN exit."
+
+msgid "Тест заблокирован: сначала укажите адрес прокси."
+msgstr "Test blocked. Enter a proxy address first."
+
+msgid "Тест не отправлен:"
+msgstr "Test message not sent: "
+
+msgid "Тест отправляется только после подтверждения реально активного маршрута."
+msgstr "The test message is sent only after the active route is confirmed."
+
+msgid "Укажите адрес прокси для этого режима."
+msgstr "Enter a proxy address for this mode."
+
+msgid "Универсальный Linux policy routing"
+msgstr "Standard Linux policy routing"
+
+msgid "Управление роутером и получение уведомлений через Telegram"
+msgstr "Control your router and receive Telegram notifications"
+
+msgid "Устр."
+msgstr "Devices"
+
+msgid "Читаю сохранённый режим маршрутизации."
+msgstr "Reading saved routing mode."
+
+msgid "Ядро не подтвердило этот маршрут."
+msgstr "Kernel did not confirm this route."
+
+msgid "обнаружен"
+msgstr "detected"
+
+msgid "таблица"
+msgstr "table "
+
+msgid "текущий маршрут"
+msgstr "current route"
+
+msgid "Прокси используется только запросами Nightfall к Telegram API. Для DNS через прокси используйте socks5h://."
+msgstr "Only Nightfall requests to the Telegram API use this proxy. Use socks5h:// to resolve DNS through the proxy."
+
+msgid "Создайте бота через @BotFather, вставьте токен, откройте чат с ботом и нажмите Start. Затем определите Chat ID и отправьте проверку. Команды: /status, /clients, /traffic, /apps, /speed, /help."
+msgstr "Create a bot with @BotFather, paste the token, open a chat with the bot and tap Start. Then detect the chat ID and send a test message. Commands: /status, /clients, /traffic, /apps, /speed, /help."
+
+msgid "Тест не отправлен: сначала выберите, проверьте и примените VPN-выход. Сейчас активный маршрут не совпадает с выбранным."
+msgstr "No test message sent. Select, test and apply a VPN exit first. The active route differs from the selected route."
+
+msgid "Ядро подтверждает только активный выход. Остальные сначала только обнаружены: проверьте кандидата отдельно. Проверка не переключает маршрут; применение выполняется отдельным действием."
+msgstr "The kernel confirms only the active exit. Test other detected exits individually. Testing leaves the route unchanged. Apply separately to switch."
+
+msgid "Выберите доступный VPN-выход"
+msgstr "Select an available VPN exit"
+
+msgid "Укажите VPN-выход для проверки"
+msgstr "Specify a VPN exit to test"
+
+msgid "Выход Steer не готов: интерфейс, таблица или маршрут не прошли базовую проверку"
+msgstr "Steer exit unavailable. Interface, table or route failed the basic check"
+
+msgid "Выход Steer сейчас не готов. Другой активный выход сохранён; отказ текущего выхода блокируется."
+msgstr "Steer exit unavailable. Any other active exit is retained. Traffic is blocked if the current exit fails."
+
+msgid "Для режима через прокси укажите адрес"
+msgstr "Enter an address for proxy mode"
+
+msgid "Для подключения через прокси укажите адрес прокси"
+msgstr "Enter the proxy address to connect"
+
+msgid "Команда ip не найдена"
+msgstr "ip command not found"
+
+msgid "Команда su не найдена"
+msgstr "su command not found"
+
+msgid "adduser не найден"
+msgstr "adduser not found"
+
+msgid "Неизвестный режим маршрутизации Telegram"
+msgstr "Unknown Telegram routing mode"
+
+msgid "Неизвестный тип VPN-выхода"
+msgstr "Unknown VPN exit type"
+
+msgid "Некорректное имя выхода Steer"
+msgstr "Invalid Steer exit name"
+
+msgid "Некорректный UID пользователя Telegram"
+msgstr "Invalid Telegram user UID"
+
+msgid "Недопустимый UID пользователя Telegram"
+msgstr "Telegram user UID not allowed"
+
+msgid "Нет временного места"
+msgstr "No temporary space available"
+
+msgid "Нет свободного приоритета policy routing"
+msgstr "No available policy routing priority"
+
+msgid "Нет свободной таблицы маршрутизации Telegram"
+msgstr "No available Telegram routing table"
+
+msgid "Не удалось получить steer status; другой активный выход сохранён, отказ текущего выхода заблокирован"
+msgstr "Could not retrieve Steer status. Any other active exit is retained. Traffic is blocked if the current exit fails"
+
+msgid "Не удалось получить блокировку маршрута"
+msgstr "Could not acquire route lock"
+
+msgid "Не удалось установить egress guard для VPN-интерфейса"
+msgstr "Could not install VPN interface egress guard"
+
+msgid "Не удалось установить метку и egress guard Steer для Telegram"
+msgstr "Could not set Steer mark and egress guard for Telegram"
+
+msgid "Проверка маршрута Steer не прошла; Telegram заблокирован без обхода через WAN"
+msgstr "Steer route test failed. Telegram blocked with no WAN fallback"
+
+msgid "Проверка маршрута VPN-интерфейса не прошла; Telegram заблокирован без обхода через WAN"
+msgstr "VPN interface route test failed. Telegram blocked with no WAN fallback"
+
+msgid "Ядро не поддерживает uidrange policy routing"
+msgstr "Kernel lacks uidrange policy routing support"
+
+msgid "небезопасный каталог теста Telegram"
+msgstr "unsafe Telegram test directory"
+
+msgid "не удалось защитить каталог теста Telegram"
+msgstr "could not secure Telegram test directory"
+
+msgid "не удалось создать каталог теста Telegram"
+msgstr "could not create Telegram test directory"
+
+msgid "недостаточно места в /tmp для временной копии резервного архива"
+msgstr "insufficient space in /tmp for a temporary backup archive copy"
+
+msgid "не удалось подготовить временную копию для отправки"
+msgstr "could not prepare temporary copy for upload"
+
+msgid "не удалось подготовить файл для VPN-маршрута Telegram"
+msgstr "could not prepare file for Telegram VPN route"
+
+msgid "не удалось проверить свободное место для отправки резервной копии"
+msgstr "could not check free space for backup upload"
+
+msgid "проверка Telegram завершилась без результата"
+msgstr "Telegram test returned no result"
+
+msgid "Не найдена команда chown для временных файлов Telegram"
+msgstr "chown required for temporary Telegram files"
+
+msgid "Не найдена команда su для изолированного VPN-маршрута"
+msgstr "su required for isolated VPN route"
+
+msgid "Не найден модуль маршрутизации Telegram"
+msgstr "Telegram routing module missing"
+
+msgid "Не создан системный пользователь Telegram"
+msgstr "Telegram system user missing"
+
+msgid "не найден curl (apk add curl)"
+msgstr "curl missing (apk add curl)"
+
+msgid "VPN-интерфейс %s сейчас не поднят"
+msgstr "VPN interface %s is down"
+
+msgid "Интерфейс %s не распознан как VPN-туннель или point-to-point"
+msgstr "Interface %s is neither a recognized VPN tunnel nor a point-to-point interface"
+
+msgid "Интерфейс %s сейчас не активен"
+msgstr "Interface %s is inactive"
+
+msgid "Не удалось создать IPv4-маршрут через %s"
+msgstr "Could not create IPv4 route via %s"
+
+msgid "Не удалось создать временный маршрут через %s"
+msgstr "Could not create temporary route via %s"
+
+msgid "Проверка маршрута Steer не пройдена для %s; другой активный выход сохранён, отказ текущего выхода заблокирован"
+msgstr "Steer route test failed for %s. Any other active exit is retained. Traffic is blocked if the current exit fails"
+
+msgid "Не найден %s; обновите пакет Nightfall целиком"
+msgstr "Missing %s. Update the entire Nightfall package"
+
+msgid "Не удалось передать временный файл Telegram пользователю %s"
+msgstr "Could not transfer temporary Telegram file to user %s"
+
+msgid "("
+msgstr "("
+
+msgid "дн"
+msgstr " d "
+
+msgid "мс."
+msgstr " ms."
+
+msgid "назад"
+msgstr " ago"
+
+msgid ": сообщение о простое ещё не доставлено, повторю при следующей удачной проверке."
+msgstr ": downtime notification pending. Will retry after the next successful check."
+
+msgid ", TLS"
+msgstr ", TLS"
+
+msgid ", ответ"
+msgstr ", response "
+
+msgid ", соединение"
+msgstr ", connection "
+
+msgid "12 ч"
+msgstr "12 h"
+
+msgid "24 ч назад"
+msgstr "24 h ago"
+
+msgid "Chat id пока не указан. Для личного чата список пользователей не нужен."
+msgstr "Chat ID missing. A private chat needs no user list."
+
+msgid "SOCKS5 / SOCKS5H / HTTP(S)"
+msgstr "SOCKS5 / SOCKS5H / HTTP(S)"
+
+msgid "Steer"
+msgstr "Steer"
+
+msgid "Telegram API недоступен:"
+msgstr "Telegram API unavailable: "
+
+msgid "Telegram-id пользователя — число, его показывает, например, бот @userinfobot. Прокси и VPN-выход для Telegram настраиваются выше, в блоке «Маршрут Telegram»."
+msgstr "A Telegram user ID is a number. You can look it up with @userinfobot, for example. Configure the Telegram proxy and VPN exit under Telegram route above."
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "Активный выход"
+msgstr "Active exit"
+
+msgid "БОТ"
+msgstr "BOT"
+
+msgid "Бот ещё не опрашивал Telegram"
+msgstr "The bot has yet to poll Telegram"
+
+msgid "Бот запущен"
+msgstr "Bot running"
+
+msgid "Бот отключён"
+msgstr "Bot disabled"
+
+msgid "Бот с кнопками"
+msgstr "Interactive bot"
+
+msgid "Выберите VPN-выход слева, чтобы увидеть подробности."
+msgstr "Select a VPN exit on the left to see details."
+
+msgid "Вызовов Telegram API за 24 часа пока нет."
+msgstr "No Telegram API calls in the last 24 hours."
+
+msgid "Вызовы API за 24 ч"
+msgstr "API calls in 24 h"
+
+msgid "Выключен"
+msgstr "Off"
+
+msgid "Выполняется в фоне раз в 5 минут (раз в минуту при сбое) и раз в 30 секунд, пока открыта вкладка."
+msgstr "Runs every 5 minutes in the background (every minute on failure) and every 30 seconds while this tab is open."
+
+msgid "График задержки Telegram API"
+msgstr "Telegram API latency chart"
+
+msgid "Групповой чат без списка: управлять ботом не сможет никто. Уведомления при этом приходят."
+msgstr "No users listed for this group chat. Nobody can control the bot. Notifications still work."
+
+msgid "Групповой чат: управлять ботом разрешено пользователям:"
+msgstr "Group chat users allowed to control the bot:"
+
+msgid "Дольше всего:"
+msgstr "Slowest stage: "
+
+msgid "Доступ и расширенные настройки"
+msgstr "Access and advanced settings"
+
+msgid "Доступность бота"
+msgstr "Bot availability"
+
+msgid "Доступность бота по получасам за 24 часа"
+msgstr "Bot availability in 30-minute intervals over 24 hours"
+
+msgid "Доступность за 24 ч"
+msgstr "24 h availability"
+
+msgid "Живые виджеты"
+msgstr "Live widgets"
+
+msgid "Загружаю настройки"
+msgstr "Loading settings"
+
+msgid "Загрузка…"
+msgstr "Loading…"
+
+msgid "Из чего складывается задержка"
+msgstr "Latency breakdown"
+
+msgid "Изменения вступают в силу после кнопки «Сохранить настройки» внизу страницы."
+msgstr "Click “Save settings” at the bottom of the page to apply changes."
+
+msgid "Команды бота"
+msgstr "Bot commands"
+
+msgid "Кто управляет ботом в группе"
+msgstr "Who can control the bot in a group"
+
+msgid "Личный чат: бот отвечает только вам, список пользователей не требуется."
+msgstr "Private chat. The bot responds only to you. No user list needed."
+
+msgid "Макс."
+msgstr "Max."
+
+msgid "Меню /menu: статус, клиенты, трафик, блокировка устройств, перезагрузка. Без этого бот только присылает уведомления."
+msgstr "The /menu command shows status, clients, traffic, device blocking and reboot controls. When disabled, the bot only sends notifications."
+
+msgid "Метка (fwmark)"
+msgstr "Mark (fwmark)"
+
+msgid "Не отвечает"
+msgstr "No response"
+
+msgid "Недоступен"
+msgstr "Unavailable"
+
+msgid "Нет опросов уже"
+msgstr "Time since last poll: "
+
+msgid "Неудачные входы"
+msgstr "Failed logins"
+
+msgid "Новые версии темы"
+msgstr "New theme versions"
+
+msgid "Нужно только если Chat id — группа (начинается с «-»). В личном чате бот слушает только владельца."
+msgstr "Required only for group chat IDs (starting with “-”). In private chats the bot listens only to the owner."
+
+msgid "Нужны только числовые id через запятую без пробелов. Проверьте:"
+msgstr "Use comma-separated numeric IDs without spaces. Check:"
+
+msgid "Обнаружен, нужна проверка"
+msgstr "Detected, test required"
+
+msgid "Онлайн"
+msgstr "Online"
+
+msgid "Опросов / ошибок"
+msgstr "Polls / errors"
+
+msgid "Основное время уходит на DNS и TLS-рукопожатие, а не на сам ответ: это не обязательно медленный VPN."
+msgstr "DNS and the TLS handshake account for most of the delay. The VPN may be working normally. "
+
+msgid "Ответ Telegram"
+msgstr "Telegram response"
+
+msgid "Ответ всегда внизу, команды и старые ответы удаляются. Работает только в личном чате."
+msgstr "Keep the latest reply at the bottom and delete commands and older replies. Private chats only."
+
+msgid "Ошибка связи"
+msgstr "Connection error"
+
+msgid "Ошибок связи с момента запуска бота не было."
+msgstr "No connection errors since the bot started."
+
+msgid "Пинг и стабильность сети"
+msgstr "Ping and network stability"
+
+msgid "Пока мало данных: проверки Telegram API выполняются раз в 5 минут, график появится после нескольких проверок."
+msgstr "The Telegram API is checked every 5 minutes. The chart will appear after a few checks."
+
+msgid "Последний опрос"
+msgstr "Last poll "
+
+msgid "Последний опрос не удался"
+msgstr "Last poll failed"
+
+msgid "Последняя ошибка в"
+msgstr "Last error at "
+
+msgid "Последняя проверка: DNS"
+msgstr "Last check: DNS "
+
+msgid "Потери"
+msgstr "Loss "
+
+msgid "Предупреждения и перезагрузки"
+msgstr "Alerts and reboots"
+
+msgid "Проверен, готов к применению"
+msgstr "Verified, ready to apply"
+
+msgid "Проверить сейчас"
+msgstr "Check now"
+
+msgid "Проверка — лёгкий запрос getMe через текущий маршрут Telegram; сообщения не отправляются, маршрут не меняется."
+msgstr "Sends a lightweight getMe request over the current Telegram route without sending messages or changing routes. "
+
+msgid "Разбивка задержки появится после ближайшей успешной проверки."
+msgstr "Latency breakdown will appear after the next successful check."
+
+msgid "Разбор задержки по этапам"
+msgstr "Latency by stage"
+
+msgid "Связь с Telegram API"
+msgstr "Telegram API connection"
+
+msgid "Связь с Telegram API потеряна с"
+msgstr "Telegram API unreachable since "
+
+msgid "Связь с Telegram API пропадала с"
+msgstr "Telegram API was unreachable from "
+
+msgid "Соединение"
+msgstr "Connection"
+
+msgid "Сообщать в Telegram, когда вышла новая версия Nightfall."
+msgstr "Notify me via Telegram when a new Nightfall version is released."
+
+msgid "Сообщать о всплеске неудачных попыток входа в роутер."
+msgstr "Notify me of spikes in failed router logins."
+
+msgid "Сообщение «Статус» с кольцами нагрузки. Только личный чат; если Telegram не поддерживает виджеты, придёт обычный текст."
+msgstr "Status message with load gauges. Private chats only. Telegram falls back to plain text if widgets are unsupported."
+
+msgid "Сообщения о проблемах роутера и о его перезагрузке."
+msgstr "Notifications about router problems and reboots."
+
+msgid "Состояние"
+msgstr "Status"
+
+msgid "Средняя"
+msgstr "Average"
+
+msgid "Средняя задержка"
+msgstr "Average latency"
+
+msgid "Таблица маршрутизации"
+msgstr "Routing table"
+
+msgid "Тип"
+msgstr "Type"
+
+msgid "Уведомления отключены"
+msgstr "Notifications disabled"
+
+msgid "Уведомления работают, команды нет"
+msgstr "Notifications work, commands disabled"
+
+msgid "Фоновая проверка отключена (TG_PROBE=0): график заполняется, только пока открыта вкладка."
+msgstr "Background checks disabled (TG_PROBE=0). The chart updates only while the tab is open."
+
+msgid "Чистый чат"
+msgstr "Clean chat"
+
+msgid "Читаю пульс бота"
+msgstr "Checking bot health"
+
+msgid "без ошибок"
+msgstr "no errors"
+
+msgid "блокировка устройств"
+msgstr "device blocking"
+
+msgid "бот"
+msgstr "bot"
+
+msgid "в среднем за 24 ч ·"
+msgstr "24 h average ·"
+
+msgid "всего"
+msgstr "total "
+
+msgid "гостевой Wi-Fi"
+msgstr "guest Wi-Fi"
+
+msgid "есть сбои"
+msgstr "some failures"
+
+msgid "запросы к api.telegram.org через этот выход"
+msgstr "requests to api.telegram.org through this exit"
+
+msgid "кто в сети"
+msgstr "who’s online"
+
+msgid "меню с кнопками"
+msgstr "button menu"
+
+msgid "много сбоев"
+msgstr "frequent failures"
+
+msgid "ответ есть"
+msgstr "responding"
+
+msgid "отчёт за сутки"
+msgstr "daily report"
+
+msgid "очистить чат"
+msgstr "clear chat"
+
+msgid "ош."
+msgstr "err. "
+
+msgid "проверки"
+msgstr "checks"
+
+msgid "состояние роутера"
+msgstr "router status"
+
+msgid "трафик по приложениям"
+msgstr "application traffic"
+
+msgid "трафик устройств"
+msgstr "device traffic"
+
+msgid "уведомления"
+msgstr "notifications"
+
+msgid "успешных опросов"
+msgstr "successful polls"
+
+msgid "). После восстановления придёт сообщение о простое."
+msgstr "). A downtime notification will follow once service resumes."
+
+msgid "График задержки строится только по активному выходу: проверка через неприменённый выход не отправляет трафик Telegram. Проверьте и примените выход, чтобы начать наблюдение."
+msgstr "The latency chart tracks only the active exit. Testing an exit before applying it sends no Telegram traffic. Test and apply the exit to start monitoring."
+
+msgid "В разбивке по приложениям на %s больше, чем по устройствам (%s). Проверьте, что сравниваются одни и те же сутки и периоды сбора."
+msgstr "Application traffic exceeds the device total by %s (device total %s). Check that the dates and collection periods match."
+
+msgid "По устройствам: %s; в разбивке по приложениям: %s — на %s меньше. Если учёт приложений включили в течение дня, предшествующий трафик не попадает в эту разбивку."
+msgstr "Device total: %s. Application total: %s, a difference of %s. Traffic from before application accounting was enabled today is excluded."
+
+msgid "Telegram-уведомления отключены. Изменения не выполнялись."
+msgstr "Telegram notifications disabled. No changes made."
+
+msgid "Было:"
+msgstr "Before: "
+
+msgid "Исправить компоненты"
+msgstr "Repair components"
+
+msgid "Исправлено:"
+msgstr "Fixed: "
+
+msgid "Локальные системные компоненты готовы. Режим:"
+msgstr "Local system components ready. Mode: "
+
+msgid "Нажмите «Проверить», чтобы посмотреть наличие локальных компонентов."
+msgstr "Click “Check” to inspect local components."
+
+msgid "Найдено"
+msgstr "Found"
+
+msgid "Не определён"
+msgstr "Undetermined"
+
+msgid "Не требуется"
+msgstr "Not required"
+
+msgid "Не удалось запустить фоновую проверку"
+msgstr "Could not start background check"
+
+msgid "Не удалось исправить все компоненты"
+msgstr "Could not repair all components"
+
+msgid "Не удалось получить отчёт"
+msgstr "Could not retrieve report"
+
+msgid "Некорректно"
+msgstr "Invalid"
+
+msgid "Обнаружены отсутствующие или некорректные компоненты. Режим:"
+msgstr "Missing or invalid components found. Mode: "
+
+msgid "Отсутствует"
+msgstr "Missing"
+
+msgid "Ошибка подготовки:"
+msgstr "Setup error: "
+
+msgid "Подробности проверки"
+msgstr "Check details"
+
+msgid "Пользователь nightfall-tg"
+msgstr "nightfall-tg user"
+
+msgid "Проверить"
+msgstr "Check"
+
+msgid "Проверка выполняется дольше ожидаемого. Повторите запрос позже."
+msgstr "Check taking longer than expected. Try again later."
+
+msgid "Проверка и подготовка компонентов…"
+msgstr "Checking and preparing components…"
+
+msgid "Проверка компонентов…"
+msgstr "Checking components…"
+
+msgid "Проверка читает только локальное состояние. «Исправить» может обновить индекс и установить недостающие пакеты через apk/opkg. Telegram API, VPN, Steer и маршруты не проверяются и не меняются."
+msgstr "The check reads local state only. Repair may update the package index and install missing packages via apk/opkg. Neither action checks or changes the Telegram API, VPN, Steer or routes."
+
+msgid "Проверьте подключение и повторите запрос."
+msgstr "Check your connection and try again."
+
+msgid "Системные компоненты Telegram"
+msgstr "Telegram system components"
+
+msgid "Фоновая проверка прервалась или задача исчезла"
+msgstr "Background check interrupted or task missing"
+
+msgid "— проверка выполняется в фоне…"
+msgstr " — running in the background…"
+
+msgid "%d мин"
+msgstr "%d min"
+
+msgid "%d мин %d с"
+msgstr "%d min %d s"
+
+msgid "%d с"
+msgstr "%d s"
+
+msgid "%d ч"
+msgstr "%d h"
+
+msgid "%d ч %d мин"
+msgstr "%d h %d min"
+
+msgid "(тайм-аут)"
+msgstr " (timeout)"
+
+msgid "<1 с"
+msgstr "<1 s"
+
+msgid "API доступен"
+msgstr "API reachable"
+
+msgid "ID не заданы"
+msgstr "No IDs set"
+
+msgid "ID не требуются"
+msgstr "IDs optional"
+
+msgid "ID участников группы — только если требуется доступ в группе"
+msgstr "Group member IDs for group access only"
+
+msgid "Policy routing"
+msgstr "Policy routing"
+
+msgid "RPC: загружаю историю Telegram API… период"
+msgstr "RPC: loading Telegram API history for "
+
+msgid "RPC: история получена, записей API:"
+msgstr "RPC: history loaded, API entries: "
+
+msgid "RPC: ответ истории получен, но не прошёл проверку структуры."
+msgstr "RPC: invalid history response structure. "
+
+msgid "RPC: тайм-аут загрузки истории за 20 секунд. Период"
+msgstr "RPC: history request timed out after 20 seconds. Period "
+
+msgid "TELEGRAM ДОСТУПЕН"
+msgstr "TELEGRAM ONLINE"
+
+msgid "Telegram API"
+msgstr "Telegram API"
+
+msgid "Telegram API доступен"
+msgstr "Telegram API reachable"
+
+msgid "Telegram API доступен через"
+msgstr "Telegram API reachable via "
+
+msgid "Telegram ID пользователей, которым разрешено управлять ботом"
+msgstr "Telegram IDs allowed to control the bot"
+
+msgid "Telegram bot"
+msgstr "Telegram bot"
+
+msgid "VPN-МЕНЕДЖЕР"
+msgstr "VPN MANAGER"
+
+msgid "nightfall-config get не ответил за 15 секунд."
+msgstr "nightfall-config get timed out after 15 seconds."
+
+msgid "· запросы Telegram идут по очереди"
+msgstr " · Telegram requests run in sequence"
+
+msgid "· ожидает проверки"
+msgstr " · awaiting test"
+
+msgid "· проверен, не применён"
+msgstr " · verified, pending activation"
+
+msgid "Бот Telegram"
+msgstr "Telegram bot"
+
+msgid "Бот и уведомления отключены."
+msgstr "Bot and notifications disabled."
+
+msgid "Бот не получает команды уже"
+msgstr "Time since last bot command: "
+
+msgid "Бот отвечает владельцу; группа не настроена."
+msgstr "Bot responds to the owner. No group configured."
+
+msgid "Включите Telegram-уведомления, чтобы начать проверку бота и API."
+msgstr "Enable Telegram notifications to start checking the bot and API."
+
+msgid "Владелец авторизован"
+msgstr "Owner authorized"
+
+msgid "Время и длительность рассчитаны по фактическим отметкам bot.health."
+msgstr "Times and durations use actual bot.health timestamps."
+
+msgid "Выход Telegram"
+msgstr "Telegram exit"
+
+msgid "Выход не выбран"
+msgstr "No exit selected"
+
+msgid "ГРУППОВОЙ ДОСТУП"
+msgstr "GROUP ACCESS"
+
+msgid "Диагностика RPC:"
+msgstr "RPC diagnostics: "
+
+msgid "Диагностика RPC: code="
+msgstr "RPC diagnostics: code="
+
+msgid "Диагностика RPC: загружаю конфигурацию Telegram… запрос"
+msgstr "RPC diagnostics: loading Telegram configuration… request "
+
+msgid "Для доступа к управлению в группе добавьте числовые ID пользователей через запятую."
+msgstr "Enter comma-separated numeric user IDs to allow group control."
+
+msgid "Для каждого выхода проверяются маршрут и реальный ответ Telegram API."
+msgstr "Each exit is tested for routing and an actual Telegram API response."
+
+msgid "Для личного чата оставьте список пустым; для группы укажите Telegram ID через запятую."
+msgstr "Leave blank for a private chat. For a group, enter comma-separated Telegram IDs."
+
+msgid "Для личного чата список пользователей не требуется."
+msgstr "No user list required for private chats."
+
+msgid "Для части этапов curl не вернул отдельное время; доступные измерения показаны выше."
+msgstr "curl returned no separate timings for some stages. Available measurements are shown above."
+
+msgid "Доступ в группе ограничивается списком Telegram ID."
+msgstr "Group access is restricted to the listed Telegram IDs."
+
+msgid "Доступны для проверки"
+msgstr "Available to test"
+
+msgid "За последние 24 часа сбоев не зафиксировано."
+msgstr "No failures recorded in the last 24 hours."
+
+msgid "Загрузка статистики API…"
+msgstr "Loading API statistics…"
+
+msgid "Запрос истории Telegram API не ответил за 20 секунд."
+msgstr "Telegram API history request timed out after 20 seconds."
+
+msgid "Запускается"
+msgstr "Starting"
+
+msgid "Запускаю проверку всех обнаруженных VPN-выходов…"
+msgstr "Testing all detected VPN exits…"
+
+msgid "Изолированный UID"
+msgstr "Isolated UID"
+
+msgid "Интерактивный статус в личном чате"
+msgstr "Interactive status in private chat"
+
+msgid "Интерфейсы и группы найдены в системе"
+msgstr "Interfaces and groups detected on the system"
+
+msgid "История доступности"
+msgstr "Availability history"
+
+msgid "История и расписание фоновых проверок ещё не загружены."
+msgstr "History and background check schedule pending."
+
+msgid "История или расписание не обновлены:"
+msgstr "History or schedule update failed: "
+
+msgid "Источник трафика"
+msgstr "Traffic source"
+
+msgid "Количество найденных VPN-выходов"
+msgstr "VPN exits found"
+
+msgid "Команды"
+msgstr "Commands"
+
+msgid "Конфигурация загружена, запускаю историю Telegram API…"
+msgstr "Configuration loaded. Fetching Telegram API history…"
+
+msgid "Конфигурация получена, проверяю структуру ответа…"
+msgstr "Configuration received. Checking response structure…"
+
+msgid "ЛИЧНЫЙ ЧАТ"
+msgstr "PRIVATE CHAT"
+
+msgid "МАРШРУТ ЕСТЬ · API НЕТ"
+msgstr "ROUTE OK · API DOWN"
+
+msgid "МАРШРУТ НЕ ПРОЙДЕН"
+msgstr "ROUTE FAILED"
+
+msgid "МАРШРУТ ПРОВЕРЕН"
+msgstr "ROUTE VERIFIED"
+
+msgid "Маршрут OpenWrt"
+msgstr "OpenWrt route"
+
+msgid "Меню команд и действий"
+msgstr "Commands and actions menu"
+
+msgid "НАЙДЕНО"
+msgstr "FOUND"
+
+msgid "Назначение"
+msgstr "Destination"
+
+msgid "Найдено VPN-выходов:"
+msgstr "VPN exits found: "
+
+msgid "Настроенный прокси"
+msgstr "Configured proxy"
+
+msgid "Не используется"
+msgstr "Unused"
+
+msgid "Не удалось загрузить настройки Telegram."
+msgstr "Could not load Telegram settings."
+
+msgid "Не удалось запустить отложенную загрузку истории:"
+msgstr "Could not start deferred history request: "
+
+msgid "Не удалось запустить проверку"
+msgstr "Could not start check"
+
+msgid "Не удалось полностью обновить мониторинг Telegram API:"
+msgstr "Telegram API monitoring update incomplete: "
+
+msgid "Не удалось получить историю API:"
+msgstr "Could not retrieve API history: "
+
+msgid "Не удалось получить ответ health-log через LuCI RPC."
+msgstr "No health-log response via LuCI RPC."
+
+msgid "Не удалось прочитать состояние проверки"
+msgstr "Could not read test status"
+
+msgid "Не удалось разобрать ответ nightfall-config:"
+msgstr "Could not parse nightfall-config response: "
+
+msgid "Некорректный JSON health-log:"
+msgstr "Invalid health-log JSON: "
+
+msgid "Нет данных о расписании фоновых проверок."
+msgstr "No background check schedule data."
+
+msgid "Нет ответа"
+msgstr "No response"
+
+msgid "Нет успешных ответов от Telegram; интервал ещё открыт"
+msgstr "No successful Telegram responses. Outage ongoing"
+
+msgid "ОБНАРУЖЕН"
+msgstr "DETECTED"
+
+msgid "ОШИБКА"
+msgstr "ERROR"
+
+msgid "Обнаружение проверяет конфигурацию и policy routing; доступность Telegram подтверждается отдельным API-запросом."
+msgstr "Discovery checks configuration and policy routing. A separate API request confirms Telegram availability."
+
+msgid "Ожидаю данные первой проверки Telegram API…"
+msgstr "Waiting for initial Telegram API test data…"
+
+msgid "Ожидаю историю доступности бота…"
+msgstr "Waiting for bot availability history…"
+
+msgid "Ожидаю первую проверку Telegram API…"
+msgstr "Waiting for the first Telegram API check…"
+
+msgid "Ожидаю первую проверку бота…"
+msgstr "Waiting for the first bot check…"
+
+msgid "Ожидаю первый опрос Telegram после запуска"
+msgstr "Waiting for the first Telegram poll after startup"
+
+msgid "Ожидаю первый ответ бота…"
+msgstr "Waiting for the first bot reply…"
+
+msgid "Определяю режим доступа…"
+msgstr "Detecting access mode…"
+
+msgid "Опросы за 24 ч"
+msgstr "Polls in 24 h"
+
+msgid "Основной endpoint"
+msgstr "Primary endpoint"
+
+msgid "Ответ есть"
+msgstr "Responding"
+
+msgid "Отдельные VPN-интерфейсы не обнаружены. Для TProxy/REDIRECT-менеджера нужен адаптер, который публикует его список выходов."
+msgstr "No dedicated VPN interfaces detected. A TProxy/REDIRECT manager needs an adapter that exposes its exits."
+
+msgid "Ошибка RPC health-log:"
+msgstr "health-log RPC error: "
+
+msgid "Ошибка загрузки конфигурации Telegram:"
+msgstr "Failed to load Telegram configuration: "
+
+msgid "Ошибка проверки Telegram API:"
+msgstr "Telegram API check error: "
+
+msgid "Ошибки за 24 ч"
+msgstr "Errors in 24 h"
+
+msgid "ПРОВЕРЯЕТСЯ"
+msgstr "CHECKING"
+
+msgid "Период графика"
+msgstr "Chart period"
+
+msgid "Подтверждено ядром"
+msgstr "Confirmed by kernel"
+
+msgid "Подтверждены по Telegram API"
+msgstr "Confirmed via Telegram API"
+
+msgid "Пока нет данных по этапам задержки. Последняя успешная проверка не вернула полный тайминг curl."
+msgstr "Latency breakdown unavailable. The last successful check returned incomplete curl timings."
+
+msgid "Показаны фактические этапы последнего запроса к Telegram API."
+msgstr "Actual stages of the most recent Telegram API request."
+
+msgid "Последние события · 24 часа"
+msgstr "Recent events · 24 hours"
+
+msgid "Последний опрос команд завершился ошибкой"
+msgstr "Last command poll failed"
+
+msgid "Последняя проверка API:"
+msgstr "Last API check: "
+
+msgid "Последняя проверка завершилась с ошибкой."
+msgstr "Last check failed."
+
+msgid "Последняя проверка: Telegram API доступен через"
+msgstr "Last check: Telegram API reachable via "
+
+msgid "Проверить все выходы"
+msgstr "Test all exits"
+
+msgid "Проверить все выходы ещё раз"
+msgstr "Retest all exits"
+
+msgid "Проверка"
+msgstr "Check "
+
+msgid "Проверка Telegram API не ответила за 20 секунд."
+msgstr "Telegram API check timed out after 20 seconds."
+
+msgid "Проверка всех выходов по очереди временно направляет запрос Telegram API через каждого кандидата и затем восстанавливает исходный маршрут. Сообщения в чат не отправляются; обычные Telegram-запросы на время проверки блокируются."
+msgstr "Tests each exit in sequence by temporarily routing a Telegram API request through it, then restores the original route. No chat messages are sent. Regular Telegram requests are blocked during testing."
+
+msgid "Проверка завершилась с ошибкой."
+msgstr "Check failed."
+
+msgid "Проверка не запущена:"
+msgstr "Check did not start: "
+
+msgid "Проверка продолжается на роутере. Обновите вкладку позже, чтобы увидеть итог."
+msgstr "The check continues on the router. Refresh the tab later to see the result."
+
+msgid "Проверки API ещё не было"
+msgstr "API check pending"
+
+msgid "Проверок Telegram API пока нет."
+msgstr "No Telegram API checks yet."
+
+msgid "Проверьте список: нужны только числовые ID через запятую без пробелов."
+msgstr "Check the list. Use comma-separated numeric IDs without spaces."
+
+msgid "Проверяется"
+msgstr "Checking"
+
+msgid "Проверяю выходы:"
+msgstr "Testing exits: "
+
+msgid "Разбивка задержки"
+msgstr "Latency breakdown"
+
+msgid "Разрешено ID:"
+msgstr "Allowed IDs: "
+
+msgid "Расписание фоновых проверок пока недоступно:"
+msgstr "Background check schedule unavailable: "
+
+msgid "Режим Telegram"
+msgstr "Telegram mode"
+
+msgid "Режим доступа:"
+msgstr "Access mode: "
+
+msgid "Режим доступа: Chat ID не задан"
+msgstr "Access mode: chat ID missing"
+
+msgid "Сбои за период были, но интервалы недоступности нельзя восстановить по сохранённым данным."
+msgstr "Failures occurred during this period. Saved data is insufficient to reconstruct outage intervals."
+
+msgid "Сбой продолжается"
+msgstr "Outage ongoing"
+
+msgid "Сбой → восстановлено"
+msgstr "Outage → recovered"
+
+msgid "Связь восстановлена, опросы Telegram продолжаются"
+msgstr "Connection restored. Telegram polling continues"
+
+msgid "Следующий фоновый опрос примерно через"
+msgstr "Next background poll in about "
+
+msgid "Служба вернула неполную историю Telegram API (нет bot/stat/api)."
+msgstr "Incomplete Telegram API history returned (missing bot/stat/api)."
+
+msgid "Служба настроек не вернула конфигурацию."
+msgstr "Settings service returned no configuration."
+
+msgid "Текущий режим"
+msgstr "Current mode"
+
+msgid "Транспорт"
+msgstr "Transport"
+
+msgid "Удаление старых ответов бота"
+msgstr "Delete old bot replies"
+
+msgid "Укажите Chat ID, чтобы определить, кто может управлять ботом."
+msgstr "Enter a chat ID to determine who can control the bot."
+
+msgid "Управление ботом разрешено указанным пользователям."
+msgstr "Listed users can control the bot."
+
+msgid "Успешный ответ через выбранные выходы"
+msgstr "Successful response via selected exits"
+
+msgid "Фоновая проверка идёт раз в 5 минут (при сбое — раз в минуту); во вкладке выполняется дополнительное обновление примерно раз в 5 минут."
+msgstr "Background checks run every 5 minutes (every minute on failure). This tab refreshes separately about every 5 minutes."
+
+msgid "Фоновая проверка отключена (TG_PROBE=0): новые точки будут только при открытой вкладке."
+msgstr "Background checks disabled (TG_PROBE=0). New points appear only while the tab is open."
+
+msgid "Фоновый опрос запустится после запуска службы"
+msgstr "Background polling starts when the service starts"
+
+msgid "Фоновый опрос отключён"
+msgstr "Background polling disabled"
+
+msgid "Часть этапов не поддержана текущим способом соединения; показаны все доступные измерения."
+msgstr "This connection method does not support some stages. All available measurements are shown. "
+
+msgid "Через OpenWrt"
+msgstr "Via OpenWrt"
+
+msgid "Через прокси"
+msgstr "Via proxy"
+
+msgid "Читаю Chat ID"
+msgstr "Reading chat ID"
+
+msgid "Ядро проверяет отдельные правила для процесса Telegram; остальной трафик роутера остаётся без изменений."
+msgstr "The kernel checks dedicated rules for the Telegram process. Other router traffic is unaffected."
+
+msgid "в среднем за"
+msgstr "average over "
+
+msgid "выходов. Исходный маршрут восстановлен."
+msgstr " exits. Original route restored."
+
+msgid "групповой чат"
+msgstr "group chat"
+
+msgid "личный чат"
+msgstr "private chat"
+
+msgid "нет подробностей"
+msgstr "no details"
+
+msgid "последний запрос ·"
+msgstr "last request · "
+
+msgid "сек."
+msgstr " sec."
+
+msgid "Источник данных вентилятора"
+msgstr "Fan data source"
+
+msgid "Автоматический"
+msgstr "Automatic"
+
+msgid "Ручной"
+msgstr "Manual"
+
+msgid "Путь к файлу PWM"
+msgstr "PWM file path"
+
+msgid "Максимальное значение PWM"
+msgstr "Maximum PWM value"
+
+msgid "Путь к RPM (необязательно)"
+msgstr "RPM path (optional)"
+
+msgid "Nightfall сам ищет доступные PWM-каналы hwmon и соответствующий RPM, если он предоставляется драйвером."
+msgstr "Nightfall detects available hwmon PWM channels and matching RPM readings when provided by the driver."
+
+msgid "Укажите PWM-путь внутри /sys. Максимум берётся из соседнего файла *_max; если его нет — из поля ниже. RPM-путь необязателен. Все значения только читаются."
+msgstr "Enter a PWM path under /sys. The maximum comes from the adjacent *_max file or the field below if the file is absent. The RPM path is optional. All values are read-only."
+
+msgid "Сбор данных вентилятора отключён. График и плитка не будут показывать значения вентилятора."
+msgstr "Fan data collection disabled. The chart and tile will omit fan readings."
+
+msgid "Вентилятор"
+msgstr "Fan"
+
+msgid "Кулер"
+msgstr "Fan"
+
+msgid "Перегрев вентилятора"
+msgstr "Fan overheating"
+
+msgid "Порог PWM для предупреждения"
+msgstr "PWM alert threshold"
+
+msgid "Предупреждать о перегреве при максимальном PWM (0/1)"
+msgstr "Warn about overheating at maximum PWM (0/1)"
+
+msgid "Рост температуры за это время"
+msgstr "Temperature rise during this period"
+
+msgid "Время непрерывного максимального PWM"
+msgstr "Time at continuous maximum PWM"
+
+msgid "сек"
+msgstr "s"
+
+msgid "Пауза между повторными предупреждениями"
+msgstr "Time between repeated alerts"
+
+msgid "Предупреждать, если PWM долго на максимуме, а температура продолжает расти."
+msgstr "Warn when PWM stays at maximum and temperature keeps rising."
+
+msgid "Не удалось выполнить запрос Telegram API"
+msgstr "Telegram API request failed"
+
+msgid "Не удалось применить маршрут кандидата"
+msgstr "Could not apply candidate route"
+
+msgid "Проверка маршрута завершилась без результата"
+msgstr "Route test returned no result"
+
+msgid "Идёт проверка всех VPN-выходов"
+msgstr "Testing all VPN exits"
+
+msgid "Мониторинг Nightfall"
+msgstr "Nightfall monitoring"
+
+msgid "Доля всех ядер"
+msgstr "Share of all cores"
+
+msgid "Процессы Nightfall"
+msgstr "Nightfall processes"
+
+msgid "Хранилище истории"
+msgstr "History storage"
+
+msgid "Компоненты Nightfall"
+msgstr "Nightfall components"
+
+msgid "Компонент"
+msgstr "Component"
+
+msgid "RSS приблизителен: общая память может учитываться несколько раз. CPU короткоживущих процессов может не попасть в замер."
+msgstr "RSS is approximate. Shared memory may be counted multiple times. CPU usage by short-lived processes may be missed."
+
+msgid "Работает"
+msgstr "Running"
+
+msgid "Ожидание"
+msgstr "Waiting"
+
+msgid "Не запущен"
+msgstr "Stopped"
+
+msgid "Нет свежих данных мониторинга Nightfall"
+msgstr "No recent Nightfall monitoring data"
+
+msgid "Последний замер:"
+msgstr "Last sample:"
+
+msgid "Последний этап учёта"
+msgstr "Last accounting stage"
+
+msgid "Записей DNS Observer"
+msgstr "DNS Observer entries"
+
+msgid "Номинальный интервал Collector:"
+msgstr "Nominal collector interval:"
+
+msgid "Настроенный накопитель"
+msgstr "Configured drive"
+
+msgid "Интервал Collector:"
+msgstr "Collector interval:"
+
+msgid "Постоянная история активна"
+msgstr "Persistent history active"
+
+msgid "Только временная история"
+msgstr "Temporary history only"
+
+msgid "Постоянная история недоступна"
+msgstr "Persistent history unavailable"
+
+msgid "Архив истории:"
+msgstr "History archive:"
+
+msgid "Последнее сохранение:"
+msgstr "Last saved:"
+
+msgid "Нагрузка Nightfall"
+msgstr "Nightfall load"
+
+msgid "Подробнее о хранилище"
+msgstr "Storage details"
+
+msgid "Собственная нагрузка"
+msgstr "Resource usage"
+
+msgid "Интервал Collector"
+msgstr "Collector interval"
+
+msgid "Активные компоненты:"
+msgstr "Active components:"
+
+msgid "Компоненты в норме"
+msgstr "Components healthy"
+
+msgid "Ресурсы Nightfall"
+msgstr "Nightfall resources"
+
+msgid "Скрыть подробности"
+msgstr "Hide details"
+
+msgid "Развернуть"
+msgstr "Expand"
+
+msgid "Свернуть"
+msgstr "Collapse"
+
+msgid "Последнее сохранение"
+msgstr "Last saved"
+
+msgid "Успешно"
+msgstr "Success"
+
+msgid "Последний замер"
+msgstr "Last measurement"
+
+msgid "Нет свежих данных"
+msgstr "No recent data"
+
+msgid "Ошибка импорта"
+msgstr "Import error"
+
+msgid "Карта пуста"
+msgstr "Map empty"
+
+msgid "Карта загружена"
+msgstr "Map loaded"
+
+msgid "Записей DNS"
+msgstr "DNS entries"
+
+msgid "Уникальных IP"
+msgstr "Unique IPs"
+
+msgid "Время импорта"
+msgstr "Import time"
+
+msgid "страниц"
+msgstr "pages"
+
+msgid "Пик памяти скрипта"
+msgstr "Peak script memory"
+
+msgid "Удалённый доступ"
+msgstr "Remote access"
+
+msgid "Интервал"
+msgstr "Interval"
+
+msgid "Последние сбои"
+msgstr "Recent failures"
+
+msgid "Метод"
+msgstr "Method"
+
+msgid "Все проверки успешны"
+msgstr "All checks passed"
+
+msgid "Доля проверок Telegram API без ответа. Старые записи могут быть объединены за пять минут."
+msgstr "Share of unanswered Telegram API checks. Older entries may be grouped into five-minute intervals."
+
+msgid "Проверки"
+msgstr "Checks"
+
+msgid "✅ Шлюз %s доступен на канальном уровне (ARP)"
+msgstr "✅ Gateway %s reachable at the link layer (ARP)"
+
+msgid "⚠️ Шлюз %s не отвечает на ICMP"
+msgstr "⚠️ Gateway %s does not respond to ICMP"
+
+msgid "⚠️ Шлюз %s не отвечает на ICMP; интернет доступен"
+msgstr "⚠️ Gateway %s does not respond to ICMP. Internet reachable"
+
+msgid "⚠️ Шлюз %s не отвечает на ICMP; доступность не подтверждена"
+msgstr "⚠️ Gateway %s does not respond to ICMP. Availability unconfirmed"
+
+msgid "❌ Шлюз %s: не удалось разрешить MAC-адрес (ARP)"
+msgstr "❌ Gateway %s: MAC address resolution failed (ARP)"
+
+msgid "⚠️ Шлюз IPv4 не указан в маршруте до 1.1.1.1 (интерфейс %s)"
+msgstr "⚠️ No IPv4 gateway in the route to 1.1.1.1 (interface %s)"
+
+msgid "⚠️ Не удалось определить маршрут до 1.1.1.1"
+msgstr "⚠️ Could not determine route to 1.1.1.1"
+
+msgid "❌ Не удалось определить маршрут до 1.1.1.1"
+msgstr "❌ Could not determine route to 1.1.1.1"
+
+msgid "❌ Шлюз %s не отвечает"
+msgstr "❌ No reply from gateway %s"
+
+msgid "IPv6-адрес:"
+msgstr "IPv6 address: "
+
+msgid "Детализация по IP пока не накоплена."
+msgstr "No per-IP details collected yet."
+
+msgid "Топ IP назначений"
+msgstr "Top destination IPs"
+
+msgid "По устройству и выбранному периоду · без автоматического назначения приложения"
+msgstr "By device and selected period · no automatic application assignment"
+
+msgid "Действия"
+msgstr "Actions"
+
+msgid "Быстрые действия"
+msgstr "Quick actions"
+
+msgid "Скачать отчёт"
+msgstr "Download report"
+
+msgid "Проверить интернет"
+msgstr "Test internet"
+
+msgid "Обновить данные"
+msgstr "Refresh data"
+
+msgid "Сигнал ретранслятора"
+msgstr "Repeater signal"
+
+msgid "Подробнее"
+msgstr "Details"
+
+msgid "Магнит"
+msgstr "Magnit"
+
+msgid "Смотрим"
+msgstr "Smotrim"
+
+msgid "TVIP · Телевидение"
+msgstr "TVIP · TV"
+
+msgid "Сбер"
+msgstr "Sber"
+
+msgid "Альфа-Банк"
+msgstr "Alfa-Bank"
+
+msgid "ВТБ"
+msgstr "VTB"
+
+msgid "2ГИС"
+msgstr "2GIS"
+
+msgid "Пикабу"
+msgstr "Pikabu"
+
+msgid "Хабр"
+msgstr "Habr"
+
+msgid "СДЭК"
+msgstr "CDEK"
+
+msgid "Авто.ру"
+msgstr "Auto.ru"
+
+msgid "Ассистент"
+msgstr "Assistant"
+
+msgid "Нажмите на устройство"
+msgstr "Select a device"
+
+msgid "Линк %s Мбит/с"
+msgstr "Link %s Mbps"
+
+msgid "Через %s"
+msgstr "Via %s"
+
+msgid "Доступен"
+msgstr "Available"
+
+msgid "Не подтверждён"
+msgstr "Unconfirmed"
+
+msgid "Последняя точка"
+msgstr "Last point"
+
+msgid "Среднее за 5 минут"
+msgstr "5-minute average"
+
+msgid "Точки старше часа — средние за 5 минут. Пробелы — нет замеров."
+msgstr "Points older than an hour are 5-minute averages. Gaps indicate missing samples."
+
+msgid "Пробелы — нет замеров."
+msgstr "Gaps indicate missing samples."
+
+msgid "Слабый сигнал (−75 дБм и ниже) у %s%% точек графика."
+msgstr "Weak signal (−75 dBm or lower) at %s%% of data points."
+
+msgid "Не подтверждено"
+msgstr "Unconfirmed"
+
+msgid "Заблокирован IPv4"
+msgstr "IPv4 blocked"
+
+msgid "За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется."
+msgstr "When a repeater replaces MAC addresses, only IPv4 can be restricted. IPv6 remains accessible."
+
+msgid "Отключить IPv4"
+msgstr "Block IPv4"
+
+msgid "Правило изменено."
+msgstr "Rule updated."
+
+msgid "Правило сохранено."
+msgstr "Rule saved."
+
+msgid "Ретранслятор"
+msgstr "Repeater"
+
+msgid "Общий MAC ретранслятора. Выберите отдельное устройство."
+msgstr "Shared repeater MAC. Select an individual device."
+
+msgid "Правило сохранено. Проверьте аренду DHCP, подключение и правила nftables."
+msgstr "Rule saved. Check the DHCP lease, connection and nftables rules."
+
+msgid "Верните доступ всей группе."
+msgstr "Restore access for the entire group."
+
+msgid "запрос"
+msgstr "request"
+
+msgid "интервал:"
+msgstr "interval:"
+
+msgid "ошибка"
+msgstr "error"
+
+msgid "это адрес самого роутера"
+msgstr "this is the router’s own address"
+
+msgid "общий MAC ретранслятора: выберите отдельное устройство"
+msgstr "shared repeater MAC, select an individual device"
+
+msgid "Настройки доступа заняты. Повторите попытку."
+msgstr "Access settings busy. Try again."
+
+msgid "Критическая температура"
+msgstr "Critical temperature"
+
+msgid "Заполнение флеш-памяти"
+msgstr "Flash usage"
+
+msgid "Длительность высокой нагрузки"
+msgstr "High load duration"
+
+msgid "Заполнение таблицы соединений"
+msgstr "Connection table usage"
+
+msgid "Основной адрес"
+msgstr "Primary address"
+
+msgid "Запасной адрес"
+msgstr "Backup address"
+
+msgid "Интервал сохранения"
+msgstr "Save interval"
+
+msgid "История с шагом 30 минут (7–90)"
+msgstr "History at 30-minute intervals (7–90)"
+
+msgid "Копии на USB/SD (1–20)"
+msgstr "USB/SD backups (1–20)"
+
+msgid "Разрешить запись во внутреннюю флеш-память"
+msgstr "Allow writes to internal flash"
+
+msgid "История сигнала Wi-Fi"
+msgstr "Wi-Fi signal history"
+
+msgid "Количество потоков (1–8)"
+msgstr "Stream count (1–8)"
+
+msgid "Сообщать о новых устройствах"
+msgstr "Notify me of new devices"
+
+msgid "Режим Lite"
+msgstr "Lite mode"
+
+msgid "Учёт трафика по приложениям"
+msgstr "Track traffic by application"
+
+msgid "Опрос раз в 60 с. Учёт по приложениям и история Wi-Fi будут приостановлены."
+msgstr "Poll every 60 s. Application accounting and Wi-Fi history will pause."
+
+msgid "Запись ускоряет износ памяти. Следите за свободным местом."
+msgstr "Writes accelerate flash wear. Monitor free space."
+
+msgid "Режим мониторинга"
+msgstr "Monitoring mode"
+
+msgid "Nightfall найдёт каналы PWM и показания RPM, если их передаёт драйвер."
+msgstr "Nightfall detects PWM channels and RPM readings if the driver provides them."
+
+msgid "Создать резервную копию"
+msgstr "Create backup"
+
+msgid "Настройки мониторинга"
+msgstr "Monitoring settings"
+
+msgid "Чтобы отключить проверку, очистите основной адрес."
+msgstr "Clear the primary address to disable the check."
+
+msgid "Настройки вступают в силу после сохранения. Сборщик перезапустится, история сохранится. Для хранения истории используйте USB или SD. Путь внутри /overlay требует разрешения на запись во внутреннюю память. Пути / и /rom запрещены. Резервные копии хранятся отдельно в nightfall-backups, без накопителя — временно в /tmp."
+msgstr "Saving applies settings and restarts the collector without losing history. Use USB or SD storage for history. Paths under /overlay require internal storage write permission. Paths / and /rom are forbidden. Backups are stored separately in nightfall-backups or temporarily in /tmp if no drive is connected."
+
+msgid "Только просмотр. Для изменений войдите с правами записи."
+msgstr "Read-only. Sign in with write access to make changes."
+
+msgid "За сегодня трафика ещё нет"
+msgstr "No traffic yet today"
+
+msgid "Пауза на 1 час сохранена."
+msgstr "One-hour pause saved."
+
+msgid "Новое"
+msgstr "New"
+
+msgid "новое устройство"
+msgstr "new device"
+
+msgid "новых:"
+msgstr "new: "
+
+msgid "Остальные"
+msgstr "Others"
+
+msgid "отключённых нет"
+msgstr "none disabled"
+
+msgid "отключено:"
+msgstr "disabled: "
+
+msgid "Отключить на 1 час"
+msgstr "Disable for 1 hour"
+
+msgid "Пауза, осталось минут:"
+msgstr "Pause, minutes left: "
+
+msgid "По имени"
+msgstr "By name"
+
+msgid "По скорости"
+msgstr "By speed"
+
+msgid "По трафику"
+msgstr "By traffic"
+
+msgid "Сигнал Wi-Fi:"
+msgstr "Wi-Fi signal: "
+
+msgid "Скорость, последние 3 минуты"
+msgstr "Speed over the last 3 minutes"
+
+msgid "Сортировка"
+msgstr "Sort by"
+
+msgid "Трафик за 7 дней"
+msgstr "Traffic over 7 days"
+
+msgid "Трафик за сегодня"
+msgstr "Traffic today"
+
+msgid "За WDS-мостом"
+msgstr "Behind WDS bridge"
+
+msgid "Сигнал самого клиента здесь не измеряется."
+msgstr "The client’s own signal is not measured here."
+
+msgid "группа изменилась, откройте меню заново"
+msgstr "group changed, reopen the menu"
+
+msgid "длительность нужна числом минут"
+msgstr "enter the duration in minutes"
+
+msgid "пауза от 1 до 1440 минут"
+msgstr "pause must be 1 to 1440 minutes"
+
+msgid "сначала снимите ручную блокировку"
+msgstr "remove the manual block first"
+
+msgid "История накапливается"
+msgstr "Collecting history"
+
+msgid "Есть пропуски замеров"
+msgstr "Some samples missing"
+
+msgid "Учтённые LAN-клиенты (IPv4 и IPv6)"
+msgstr "Tracked LAN clients (IPv4 and IPv6)"
+
+msgid "Ускорение может скрывать часть трафика"
+msgstr "Offloading may hide some traffic"
+
+msgid "24 ч"
+msgstr "24 h"
+
+msgid "Не удалось определить политику входящих соединений WAN."
+msgstr "Could not determine the WAN input policy."
+
+msgid "время;приоритет;служба;сообщение"
+msgstr "time;priority;service;message"
+
+msgid "Не удалось обновить историю"
+msgstr "Could not refresh history"

@@ -1,0 +1,4677 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Архив проверен. Нажмите «Восстановить настройки», когда будете готовы."
+msgstr "Archive verified. Select “Restore settings” when ready."
+
+msgid "Перезагрузите страницу LuCI, чтобы применить настройки персонализации."
+msgstr "Reload LuCI to apply your personalization settings."
+
+msgid "(нажмите, чтобы сменить)"
+msgstr " (select to change)"
+
+msgid "(пропуск до завтра)"
+msgstr "(skipped until tomorrow)"
+
+msgid "/ -92 дБм"
+msgstr " / -92 dBm"
+
+msgid "°C/мин"
+msgstr " °C/min"
+
+msgid "· выключена"
+msgstr " · off"
+
+msgid "· макс"
+msgstr "· max"
+
+msgid "· мин"
+msgstr " · min"
+
+msgid "· сборка"
+msgstr " · build "
+
+msgid "· сейчас"
+msgstr " · now"
+
+msgid "· средн."
+msgstr " · avg"
+
+msgid "· частный MAC"
+msgstr " · private MAC"
+
+msgid "ГБ"
+msgstr " GB"
+
+msgid "ГБ."
+msgstr "GB."
+
+msgid "Два"
+msgstr " Two"
+
+msgid "МБ"
+msgstr " MB"
+
+msgid "МБ из"
+msgstr " MB of "
+
+msgid "МГц"
+msgstr " MHz"
+
+msgid "Мбит/с"
+msgstr " Mbit/s"
+
+msgid "Один"
+msgstr " One "
+
+msgid "Сейчас сессия перезапустится, войдите снова, чтобы применились все изменения."
+msgstr " Your session will restart. Sign in again to apply all changes."
+
+msgid "байт)."
+msgstr " bytes). "
+
+msgid "байт). Скачиваю на устройство…"
+msgstr " bytes). Downloading to device…"
+
+msgid "байт."
+msgstr " bytes."
+
+msgid "д"
+msgstr " d "
+
+msgid "дБ"
+msgstr " dB"
+
+msgid "дБм"
+msgstr " dBm"
+
+msgid "дБм ·"
+msgstr " dBm · "
+
+msgid "дБм · клиентов"
+msgstr " dBm · clients "
+
+msgid "из"
+msgstr "of"
+
+msgid "мин"
+msgstr " min"
+
+msgid "мс"
+msgstr " ms"
+
+msgid "сочетаний домена и маршрута"
+msgstr " domain and route combinations"
+
+msgid "ч"
+msgstr "h"
+
+msgid ". Данные приблизительные: трафик через VPN и шифрованный DNS определить нельзя."
+msgstr ". Estimates exclude traffic that cannot be identified through VPNs or encrypted DNS."
+
+msgid ". Пустое поле вернёт исходное название:"
+msgstr ". Leave blank to restore the original name:"
+
+msgid "/tmp (оперативная память: история, журналы)"
+msgstr "/tmp (RAM for history and logs)"
+
+msgid "1 час"
+msgstr "1 hour"
+
+msgid "1200.9 Мбит/с, 80 МГц, HE-MCS 11, HE-NSS 2"
+msgstr "1200.9 Mbit/s, 80 MHz, HE-MCS 11, HE-NSS 2"
+
+msgid "2,4 ГГц"
+msgstr "2.4 GHz"
+
+msgid "2.4 ГГц"
+msgstr "2.4 GHz"
+
+msgid "3 мес."
+msgstr "3 mo."
+
+msgid "30 дней"
+msgstr "30 days"
+
+msgid "30 мин"
+msgstr "30 min"
+
+msgid "4 часа"
+msgstr "4 hours"
+
+msgid "5 ГГц"
+msgstr "5 GHz"
+
+msgid "5 минут"
+msgstr "5 minutes"
+
+msgid "6 ГГц"
+msgstr "6 GHz"
+
+msgid "60 ГГц"
+msgstr "60 GHz"
+
+msgid "65 Мбит/с, 20 МГц, MCS 7"
+msgstr "65 Mbit/s, 20 MHz, MCS 7"
+
+msgid "7 дней"
+msgstr "7 days"
+
+msgid "72.2 Мбит/с, 20 МГц, MCS 7, Короткий GI"
+msgstr "72.2 Mbit/s, 20 MHz, MCS 7, Short GI"
+
+msgid ": в других браузерах они подтянутся сами."
+msgstr ": other browsers will sync automatically."
+
+msgid ": внимание"
+msgstr ": warning"
+
+msgid ": интернет возвращён."
+msgstr ": internet access restored."
+
+msgid ": интернет отключён."
+msgstr ": internet access disabled."
+
+msgid ": мин"
+msgstr ": min "
+
+msgid ": перегрузка"
+msgstr ": overloaded"
+
+msgid ": сейчас"
+msgstr ": now"
+
+msgid ": сигнал на включение отправлен. Компьютеру нужно 10–30 секунд."
+msgstr ": wake signal sent. Allow 10–30 seconds for the computer to start."
+
+msgid "CDN и инфраструктура"
+msgstr "CDNs and infrastructure"
+
+msgid "CHANGELOG.md временно недоступен. Попробуйте ещё раз позже."
+msgstr "CHANGELOG.md is temporarily unavailable. Try again later."
+
+msgid "DNS и инфраструктура"
+msgstr "DNS and infrastructure"
+
+msgid "IP без DNS-имени"
+msgstr "IP without a DNS name"
+
+msgid "IP без DNS-имени может означать прямое подключение, DoH/DoT, внешний DNS или истёкшую запись. Общие CDN и конфликтующие домены остаются здесь, пока приложение нельзя определить надёжно."
+msgstr "A missing DNS name can indicate a direct IP connection, DoH/DoT, an external DNS server or an expired record. Shared CDNs and conflicting domain matches stay here until the app can be identified reliably."
+
+msgid "MAC-адрес"
+msgstr "MAC address"
+
+msgid "Nightfall — диагностика"
+msgstr "Nightfall diagnostics"
+
+msgid "Nightfall: все элементы"
+msgstr "Nightfall UI gallery"
+
+msgid "Nightfall: все элементы интерфейса"
+msgstr "Nightfall interface components"
+
+msgid "QR-код Wi-Fi"
+msgstr "Wi-Fi QR code"
+
+msgid "QR-код для подключения к Wi-Fi"
+msgstr "Scan to join Wi-Fi"
+
+msgid "SHA-256 подтверждён."
+msgstr "SHA-256 verified."
+
+msgid "SHA-256 роутера:"
+msgstr "Router SHA-256: "
+
+msgid "SHA-256 скачанного файла не совпадает с роутером."
+msgstr "The downloaded file’s SHA-256 does not match the router’s checksum."
+
+msgid "VK Видео"
+msgstr "VK Video"
+
+msgid "WAN не найден"
+msgstr "WAN not found"
+
+msgid "Wi‑Fi"
+msgstr "Wi-Fi"
+
+msgid "Wi‑Fi клиенты"
+msgstr "Wi-Fi clients"
+
+msgid "Wi‑Fi не найден"
+msgstr "Wi-Fi not found"
+
+msgid "Wi‑Fi перезапущен."
+msgstr "Wi-Fi restarted."
+
+msgid "Wi‑Fi сейчас"
+msgstr "Wi-Fi now"
+
+msgid "Wi‑Fi, радио"
+msgstr "Wi-Fi radios "
+
+msgid "»: стрелки меняют ширину и высоту, Delete сбрасывает"
+msgstr "”. Use the arrow keys to resize and Delete to reset"
+
+msgid "Аврора"
+msgstr "Aurora"
+
+msgid "Авто"
+msgstr "Auto"
+
+msgid "Автоматически"
+msgstr "Automatic"
+
+msgid "Админ"
+msgstr "Admin"
+
+msgid "Адрес"
+msgstr "Address"
+
+msgid "Адрес устройства, через которое трафик уходит за пределы вашей сети, обычно роутер провайдера."
+msgstr "The address of the device that forwards traffic outside your network, usually your ISP’s router."
+
+msgid "Активная"
+msgstr "Active"
+
+msgid "Акцент"
+msgstr "Accent"
+
+msgid "Алматы"
+msgstr "Almaty"
+
+msgid "Анимации"
+msgstr "Animations"
+
+msgid "Анимация на фоне страниц"
+msgstr "Animate page backgrounds"
+
+msgid "Анимированный фон"
+msgstr "Animated background"
+
+msgid "Аптайм"
+msgstr "Uptime"
+
+msgid "Аптайм и перезагрузки"
+msgstr "Uptime and reboots"
+
+msgid "Архив создан ("
+msgstr "Archive created ("
+
+msgid "Б"
+msgstr " B"
+
+msgid "Банки и платежи"
+msgstr "Banking and payments"
+
+msgid "Барнаул"
+msgstr "Barnaul"
+
+msgid "Бегущий блик по линии"
+msgstr "Moving highlight along the line"
+
+msgid "Без теней"
+msgstr "No shadows"
+
+msgid "Безопасность"
+msgstr "Security"
+
+msgid "Безопасность и сертификаты"
+msgstr "Security and certificates"
+
+msgid "Белгород"
+msgstr "Belgorod"
+
+msgid "Беспроводные интерфейсы не настроены или выключены."
+msgstr "Wireless interfaces are disabled or not configured."
+
+msgid "Бирюзовый"
+msgstr "Turquoise"
+
+msgid "Блокировка рекламы"
+msgstr "Ad blocking"
+
+msgid "Браузер не умеет определять место. Выберите город."
+msgstr "This browser does not support location detection. Choose a city."
+
+msgid "Будни"
+msgstr "Weekdays"
+
+msgid "Бумага"
+msgstr "Paper"
+
+msgid "Был тих"
+msgstr "Last idle"
+
+msgid "Быстрые действия"
+msgstr "Quick actions"
+
+msgid "В коде нет настроек темы."
+msgstr "No theme settings found in this code."
+
+msgid "В сети"
+msgstr "Online"
+
+msgid "В файл"
+msgstr "To file"
+
+msgid "В этой вкладке никого нет."
+msgstr "No devices in this tab."
+
+msgid "ВКонтакте"
+msgstr "VK"
+
+msgid "Важно"
+msgstr "Important"
+
+msgid "Введите MAC в окне"
+msgstr "Enter the MAC address in the dialog"
+
+msgid "Введите MAC-адрес устройства (AA:BB:CC:DD:EE:FF):"
+msgstr "Enter the device MAC address (AA:BB:CC:DD:EE:FF):"
+
+msgid "Введите лимит в гигабайтах, например 5."
+msgstr "Enter a limit in gigabytes, for example 5."
+
+msgid "Введите текст"
+msgstr "Enter text"
+
+msgid "Вернуть"
+msgstr "Restore"
+
+msgid "Вернуть как в теме"
+msgstr "Use theme defaults"
+
+msgid "Вернуть порядок карточек по умолчанию"
+msgstr "Restore default card order"
+
+msgid "Версия не определена (файл version.json не найден)"
+msgstr "Unknown version (version.json not found)"
+
+msgid "Вид"
+msgstr "Appearance"
+
+msgid "Вид анимации"
+msgstr "Animation style"
+
+msgid "Видео и развлечения"
+msgstr "Video and entertainment"
+
+msgid "Вкладки"
+msgstr "Tabs"
+
+msgid "Включать в"
+msgstr "Turn on at"
+
+msgid "Включаю…"
+msgstr "Enabling…"
+
+msgid "Включено"
+msgstr "Enabled"
+
+msgid "Включите и наблюдайте 20–30 секунд: страница не должна мигать и подпрыгивать."
+msgstr "Turn this on and watch for 20–30 seconds. The page should stay steady without flickering."
+
+msgid "Включить"
+msgstr "Enable "
+
+msgid "Включить по сети (Wake-on-LAN): в компьютере или NAS должна быть включена эта функция"
+msgstr "Wake over the network (Wake-on-LAN). Enable this feature on your PC or NAS first."
+
+msgid "Включить учёт"
+msgstr "Enable tracking"
+
+msgid "Включить учёт трафика по приложениям? Будет включён журнал DNS в dnsmasq (в памяти роутера) и dnsmasq перезапустится на пару секунд."
+msgstr "Enable per-app traffic tracking? This enables in-memory DNS logging and restarts dnsmasq for a few seconds."
+
+msgid "Включить учёт трафика по приложениям?\\n\\nБудет включён журнал DNS в dnsmasq (в памяти роутера) и dnsmasq перезапустится на пару секунд."
+msgstr "Enable per-app traffic tracking?\\n\\nThis enables in-memory DNS logging and restarts dnsmasq for a few seconds."
+
+msgid "Включён"
+msgstr "On"
+
+msgid "Владивосток"
+msgstr "Vladivostok"
+
+msgid "Внешняя сеть: подключение роутера к провайдеру и интернету."
+msgstr "The router’s external connection to your ISP and the internet."
+
+msgid "Волгоград"
+msgstr "Volgograd"
+
+msgid "Волны"
+msgstr "Waves"
+
+msgid "Воронеж"
+msgstr "Voronezh"
+
+msgid "Восстанавливаю настройки…"
+msgstr "Restoring settings…"
+
+msgid "Восстановить настройки"
+msgstr "Restore settings"
+
+msgid "Восстановить настройки Nightfall из выбранного архива? Текущие настройки Nightfall будут заменены. Сетевые настройки OpenWrt не меняются; текущий TG_TOKEN сохраняется."
+msgstr "Restore Nightfall settings from the selected archive? This replaces your Nightfall settings and keeps your OpenWrt network settings and current TG_TOKEN."
+
+msgid "Восстановление не выполнено:"
+msgstr "Restore failed: "
+
+msgid "Время работы"
+msgstr "Uptime"
+
+msgid "Вс"
+msgstr "Sun"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Все устройства"
+msgstr "All devices"
+
+msgid "Всего"
+msgstr "Total"
+
+msgid "Всего трафика"
+msgstr "Total traffic"
+
+msgid "Вставьте сюда код чужой темы (начинается с NF1:)"
+msgstr "Paste a shared theme code here (starts with NF1:)"
+
+msgid "Всё в порядке"
+msgstr "All clear"
+
+msgid "Всё спокойно"
+msgstr "All quiet"
+
+msgid "Всё установилось"
+msgstr "Installation complete"
+
+msgid "Всё хорошо"
+msgstr "All good"
+
+msgid "Вт"
+msgstr "Tue"
+
+msgid "Вторая"
+msgstr "Second"
+
+msgid "Второй вариант"
+msgstr "Second option"
+
+msgid "Вход"
+msgstr "Sign in"
+
+msgid "Вчера"
+msgstr "Yesterday"
+
+msgid "Выберите архив .tar.gz размером до 5 МБ."
+msgstr "Select a .tar.gz archive up to 5 MB."
+
+msgid "Выберите город…"
+msgstr "Choose a city…"
+
+msgid "Выбор одного"
+msgstr "Single choice"
+
+msgid "Выбрать архив"
+msgstr "Select archive"
+
+msgid "Выбрать картинку"
+msgstr "Choose image"
+
+msgid "Выбрать фото"
+msgstr "Choose photo"
+
+msgid "Выделите код и скопируйте вручную."
+msgstr "Select the code and copy it manually."
+
+msgid "Выключать анимации на слабых телефонах"
+msgstr "Disable animations on slower phones"
+
+msgid "Выключаю…"
+msgstr "Disabling…"
+
+msgid "Выключено"
+msgstr "Disabled"
+
+msgid "Выключено."
+msgstr "Disabled."
+
+msgid "Выключить"
+msgstr "Disable"
+
+msgid "Выключить учёт"
+msgstr "Disable tracking"
+
+msgid "Выключить учёт трафика по приложениям? Журнал DNS в dnsmasq будет возвращён к прежним настройкам."
+msgstr "Disable per-app traffic tracking? This restores the previous dnsmasq DNS logging settings."
+
+msgid "Выключить учёт трафика по приложениям?\\n\\nЖурнал DNS в dnsmasq будет возвращён к прежним настройкам."
+msgstr "Disable per-app traffic tracking?\\n\\nThis restores the previous dnsmasq DNS logging settings."
+
+msgid "Выпадающий список"
+msgstr "Dropdown list"
+
+msgid "Высокий пинг"
+msgstr "High latency "
+
+msgid "Выходные"
+msgstr "Weekends"
+
+msgid "Выше"
+msgstr "Move up"
+
+msgid "Гбит/с"
+msgstr "Gbit/s"
+
+msgid "Гирлянда"
+msgstr "String lights"
+
+msgid "Главная"
+msgstr "Home"
+
+msgid "Глубина"
+msgstr "Depth"
+
+msgid "Глубокие"
+msgstr "Deep"
+
+msgid "Город"
+msgstr "City"
+
+msgid "Горы"
+msgstr "Mountains"
+
+msgid "Гостевая сеть по таймеру"
+msgstr "Timed guest Wi-Fi"
+
+msgid "Гостевая сеть по таймеру: создайте отдельную сеть Wi-Fi (например, guest) в Сеть → Беспроводная сеть, и здесь появятся кнопки включения."
+msgstr "To schedule guest access, create a separate Wi-Fi network (e.g. guest) under Network → Wireless. Its controls will appear here."
+
+msgid "Государственные сервисы"
+msgstr "Government services"
+
+msgid "Госуслуги"
+msgstr "Gosuslugi"
+
+msgid "Готово"
+msgstr "Done"
+
+msgid "Готово:"
+msgstr "Done: "
+
+msgid "Градиент"
+msgstr "Gradient"
+
+msgid "Графика"
+msgstr "Graphics"
+
+msgid "Графики"
+msgstr "Charts"
+
+msgid "Графит"
+msgstr "Graphite"
+
+msgid "Гуманист"
+msgstr "Humanist"
+
+msgid "Данных за этот период ещё нет."
+msgstr "No data for this period yet."
+
+msgid "Датчики температуры не найдены или сборщик истории ещё не записал замеры."
+msgstr "No temperature sensors found, or the collector has not recorded readings yet."
+
+msgid "Дать имя"
+msgstr "Name device"
+
+msgid "Действие не удалось выполнить."
+msgstr "Action failed."
+
+msgid "День/ночь"
+msgstr "Day/night"
+
+msgid "Дзен"
+msgstr "Dzen"
+
+msgid "Диагностика скопирована в буфер обмена."
+msgstr "Diagnostics copied to the clipboard."
+
+msgid "Для IP не найдено актуального DNS-имени. Возможны прямое IP-подключение, DoH/DoT, внешний DNS, истёкшая запись или отсутствие DNS-журнала."
+msgstr "No current DNS name for this IP. Possible causes include a direct connection, DoH/DoT, external DNS, an expired record or missing DNS logs."
+
+msgid "Для установленной версии пока нет опубликованного раздела в CHANGELOG.md."
+msgstr "No entry for the installed version in CHANGELOG.md yet."
+
+msgid "До шлюза"
+msgstr "To gateway"
+
+msgid "Добавить"
+msgstr "Add"
+
+msgid "Дождливый вечер"
+msgstr "Rainy evening"
+
+msgid "Дождь"
+msgstr "Rain"
+
+msgid "Долгота"
+msgstr "Longitude"
+
+msgid "Дом"
+msgstr "Home"
+
+msgid "Доступ в интернет"
+msgstr "Internet access"
+
+msgid "Доступна %s."
+msgstr "%s available. "
+
+msgid "Доступно обновление"
+msgstr "Update available"
+
+msgid "Другие приложения"
+msgstr "Other apps"
+
+msgid "Екатеринбург"
+msgstr "Yekaterinburg"
+
+msgid "Есть замечания"
+msgstr "Needs attention"
+
+msgid "Ещё"
+msgstr "More"
+
+msgid "Ещё одно окно: отключать с"
+msgstr "Second interval, disable from"
+
+msgid "Жарко"
+msgstr "Hot "
+
+msgid "Живой"
+msgstr "Live"
+
+msgid "Журнал DNS пока пуст. Подождите несколько минут, пока устройства сделают запросы. Если ничего не появляется, проверьте, что устройства используют DNS роутера (а не DoH/DoT в браузере или телефоне)."
+msgstr "DNS log is empty. Allow a few minutes for devices to make requests. If it stays empty, check whether devices use the router for DNS or use DoH/DoT in the browser or phone."
+
+msgid "Журнал блокировок"
+msgstr "Block log"
+
+msgid "Журнал пока пуст: сборщик записывает перезагрузки с момента установки."
+msgstr "No entries yet. The collector records reboots from installation onward."
+
+msgid "Жёлтый — «внимание», красный — «перегрузка». Работает, когда включены цветные метки."
+msgstr "Yellow indicates a warning and red indicates overload. Requires color badges."
+
+msgid "За 14 дней"
+msgstr "Last 14 days"
+
+msgid "За 7 дней"
+msgstr "Last 7 days"
+
+msgid "За сутки"
+msgstr "Last 24 hours"
+
+msgid "Загружаю список изменений…"
+msgstr "Loading changelog…"
+
+msgid "Загружаю…"
+msgstr "Loading…"
+
+msgid "Загружено"
+msgstr "Downloaded "
+
+msgid "Загрузка"
+msgstr "Load"
+
+msgid "Загрузка или проверка не удалась:"
+msgstr "Download or verification failed: "
+
+msgid "Загрузка…"
+msgstr "Loading…"
+
+msgid "Задать"
+msgstr "Set"
+
+msgid "Закат"
+msgstr "Sunset"
+
+msgid "Закрепить вверху"
+msgstr "Pin to top"
+
+msgid "Закрепить карточку «"
+msgstr "Pin card “"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "Заливка"
+msgstr "Fill"
+
+msgid "Занято"
+msgstr "Used"
+
+msgid "Запас сигнала"
+msgstr "Signal margin"
+
+msgid "Записей пока нет."
+msgstr "No entries yet."
+
+msgid "Запрашиваю погоду…"
+msgstr "Fetching weather…"
+
+msgid "Запрашиваю…"
+msgstr "Requesting…"
+
+msgid "Запуск…"
+msgstr "Starting…"
+
+msgid "Засечки"
+msgstr "Serif"
+
+msgid "Защищённый удалённый доступ к командной строке роутера."
+msgstr "Secure remote access to the router’s command line."
+
+msgid "Звёзды"
+msgstr "Stars"
+
+msgid "Зелёный"
+msgstr "Green"
+
+msgid "Значки"
+msgstr "Icons"
+
+msgid "Золотой"
+msgstr "Gold"
+
+msgid "Игры"
+msgstr "Games"
+
+msgid "Ижевск"
+msgstr "Izhevsk"
+
+msgid "Из файла"
+msgstr "From file"
+
+msgid "Изменения видны сразу на этой странице. Выберите основу и подстройте цвета, форму и шрифт."
+msgstr "Changes appear immediately on this page. Pick a base theme and adjust colors, shapes and fonts."
+
+msgid "Изменить имя"
+msgstr "Rename"
+
+msgid "Изменить подпись карточки (только в этом браузере)"
+msgstr "Edit card label (this browser only)"
+
+msgid "Изменить подпись порта"
+msgstr "Edit port label"
+
+msgid "Изменить раскладку"
+msgstr "Edit layout"
+
+msgid "Имитация опроса (проверка дёргания)"
+msgstr "Simulate polling (check for layout shifts)"
+
+msgid "Имя"
+msgstr "Name"
+
+msgid "Имя Wi‑Fi сети, которое видно в списке сетей на телефоне и ноутбуке."
+msgstr "The Wi-Fi network name shown on phones and laptops."
+
+msgid "Индиго"
+msgstr "Indigo"
+
+msgid "Интернет"
+msgstr "Internet"
+
+msgid "Интернет (пинг)"
+msgstr "Internet (ping)"
+
+msgid "Интернет работает"
+msgstr "Internet online"
+
+msgid "Интернет работает, задержка %s мс"
+msgstr "Internet online, latency %s ms"
+
+msgid "Интернет: нет данных"
+msgstr "Internet status unknown"
+
+msgid "Интернет: нет данных (сборщик не запущен)"
+msgstr "Internet status unknown (collector stopped)"
+
+msgid "Интерфейс"
+msgstr "Interface"
+
+msgid "Информация"
+msgstr "Info"
+
+msgid "Иркутск"
+msgstr "Irkutsk"
+
+msgid "Искры"
+msgstr "Sparks"
+
+msgid "Использовать свою тему"
+msgstr "Use custom theme"
+
+msgid "Исправлено"
+msgstr "Fixed"
+
+msgid "История изменений"
+msgstr "Changelog"
+
+msgid "Итоги по счётчикам порта WAN, а если они занижены (аппаратное ускорение), по данным устройств. Разбивка по устройствам и месяцам: Монитор → История → «Трафик по месяцам»."
+msgstr "Totals use WAN port counters or device totals if hardware acceleration causes undercounting. For a breakdown by device and month, see Monitor → History → Monthly traffic."
+
+msgid "Ищу подключённые устройства…"
+msgstr "Finding connected devices…"
+
+msgid "К Wi‑Fi сейчас не подключено ни одно устройство."
+msgstr "No devices connected to Wi-Fi."
+
+msgid "КБ"
+msgstr " KB"
+
+msgid "Каждый день"
+msgstr "Every day"
+
+msgid "Казань"
+msgstr "Kazan"
+
+msgid "Как в теме"
+msgstr "Theme default"
+
+msgid "Как у темы"
+msgstr "Theme default"
+
+msgid "Какие плитки показывать и как расположить карточки: одной кнопкой"
+msgstr "Choose tiles and arrange cards in one click"
+
+msgid "Калининград"
+msgstr "Kaliningrad"
+
+msgid "Каналы 5 ГГц, которые нужно освобождать при обнаружении радара. Могут быть чище, но иногда переключаются сами."
+msgstr "These 5 GHz channels must be vacated when radar is detected. They may be less congested but can switch automatically."
+
+msgid "Картинка работает в этом браузере. На роутер не сохранена:"
+msgstr "This image works in this browser. Could not save it to the router: "
+
+msgid "Картинка сохранена и на роутере: она видна на входе в любом браузере."
+msgstr "Image saved to the router. It will appear on the login screen in all browsers."
+
+msgid "Карточка"
+msgstr "Card "
+
+msgid "Карточки"
+msgstr "Cards"
+
+msgid "Карточки на входе"
+msgstr "Login cards"
+
+msgid "Кбит/с"
+msgstr "kbit/s"
+
+msgid "Киев"
+msgstr "Kyiv"
+
+msgid "Кнопка"
+msgstr "Button"
+
+msgid "Кнопки"
+msgstr "Buttons"
+
+msgid "Код"
+msgstr "Code"
+
+msgid "Код повреждён."
+msgstr "Invalid code."
+
+msgid "Код скопирован."
+msgstr "Code copied."
+
+msgid "Код темы"
+msgstr "Theme code"
+
+msgid "Кольца на плитках Обзора"
+msgstr "Overview tile rings"
+
+msgid "Команда вернула ошибку"
+msgstr "Command returned an error "
+
+msgid "Команда завершилась с ошибкой."
+msgstr "Command failed."
+
+msgid "Компактная"
+msgstr "Compact"
+
+msgid "Компактные"
+msgstr "Compact"
+
+msgid "Конфетти"
+msgstr "Confetti"
+
+msgid "Копировать"
+msgstr "Copy"
+
+msgid "Копия на роутер пишется только после входа в LuCI."
+msgstr "The copy is saved to the router only after you sign in to LuCI."
+
+msgid "Копия настроек"
+msgstr "Settings backup"
+
+msgid "Космос"
+msgstr "Space"
+
+msgid "Краснодар"
+msgstr "Krasnodar"
+
+msgid "Красноярск"
+msgstr "Krasnoyarsk"
+
+msgid "Красный"
+msgstr "Red"
+
+msgid "Круги"
+msgstr "Circles"
+
+msgid "Круглые"
+msgstr "Round"
+
+msgid "Крупнее"
+msgstr "Larger"
+
+msgid "Крупнее всего:"
+msgstr "Largest:"
+
+msgid "Крупные"
+msgstr "Large"
+
+msgid "Лава"
+msgstr "Lava"
+
+msgid "Лента событий"
+msgstr "Event feed"
+
+msgid "Лепестки"
+msgstr "Petals"
+
+msgid "Лес"
+msgstr "Forest"
+
+msgid "Ливень"
+msgstr "Downpour"
+
+msgid "Лимит в сутки, ГБ"
+msgstr "Daily limit, GB"
+
+msgid "Лимит задан: интернет отключится до конца суток, когда устройство скачает"
+msgstr "Limit set. Internet access will be disabled for the rest of the day once this device downloads"
+
+msgid "Лимит трафика в сутки"
+msgstr "Daily traffic limit"
+
+msgid "Лимит убран."
+msgstr "Limit removed."
+
+msgid "Линейные"
+msgstr "Outline"
+
+msgid "Линия"
+msgstr "Line"
+
+msgid "Листопад"
+msgstr "Falling leaves"
+
+msgid "Логическое разделение сети на изолированные сегменты на одних и тех же кабелях и портах."
+msgstr "Splits a network into isolated segments using the same cables and ports."
+
+msgid "Локальная сеть дома: устройства, подключённые к роутеру кабелем или по Wi‑Fi."
+msgstr "Devices connected to your home router by cable or Wi-Fi."
+
+msgid "Магазины и маркетплейсы"
+msgstr "Shopping and marketplaces"
+
+msgid "Магазины приложений"
+msgstr "App stores"
+
+msgid "Максимальный размер одного пакета в байтах. Обычно 1500, для PPPoE 1492. Слишком большое значение ломает часть сайтов."
+msgstr "Maximum packet size in bytes. Usually 1500, or 1492 for PPPoE. A higher value may prevent some sites from loading."
+
+msgid "Маршрут определяется по доступным правилам маршрутизации. «Не определено» означает, что данных недостаточно; DoH/DoT и сторонний DNS могут ограничивать распознавание приложений."
+msgstr "Routes are inferred from available routing rules. “Unknown” means there is too little data. DoH/DoT and third-party DNS can limit app identification."
+
+msgid "Маска подсети"
+msgstr "Subnet mask"
+
+msgid "Масштаб узора"
+msgstr "Pattern scale"
+
+msgid "Межсетевой экран"
+msgstr "Firewall"
+
+msgid "Межсетевой экран: решает, какой трафик пропускать, а какой блокировать."
+msgstr "Determines which traffic to allow or block."
+
+msgid "Мельче"
+msgstr "Smaller"
+
+msgid "Меняет, какие плитки видны, их порядок, число столбцов и размер карточек. Дальше всё можно подправить вручную."
+msgstr "Changes visible tiles, their order, column count and card size. You can fine-tune them afterward."
+
+msgid "Мессенджеры и звонки"
+msgstr "Messaging and calls"
+
+msgid "Месяц"
+msgstr "Month"
+
+msgid "Минимал"
+msgstr "Minimal"
+
+msgid "Минск"
+msgstr "Minsk"
+
+msgid "Многострочное поле"
+msgstr "Multiline input"
+
+msgid "Монитор ресурсов"
+msgstr "Resource Monitor"
+
+msgid "Моно"
+msgstr "Mono"
+
+msgid "Москва"
+msgstr "Moscow"
+
+msgid "Мост"
+msgstr "Bridge"
+
+msgid "Мост (bridge)"
+msgstr "Network bridge"
+
+msgid "Мощный"
+msgstr "Full"
+
+msgid "Мощный режим: сборщик замеряет каждые 15 секунд, доступны все функции. Для слабого роутера включите Lite в настройках монитора (LITE)."
+msgstr "Full mode samples every 15 seconds and enables all features. For less powerful routers, enable Lite in Monitor settings (LITE)."
+
+msgid "Моё место"
+msgstr "My location"
+
+msgid "Мурманск"
+msgstr "Murmansk"
+
+msgid "Мягкие"
+msgstr "Soft"
+
+msgid "Мягкий"
+msgstr "Soft"
+
+msgid "На роутер"
+msgstr "To router"
+
+msgid "Наведите камеру телефона — он предложит подключиться. Пароль виден только вам и не покидает роутер."
+msgstr "Point your phone camera at the code to join. Only you can see the password. It stays on your router."
+
+msgid "Нагрузка в норме"
+msgstr "Normal load"
+
+msgid "Нагрузка за 1 / 5 / 15 минут"
+msgstr "Load average over 1 / 5 / 15 minutes"
+
+msgid "Нажмите ещё раз"
+msgstr "Press again"
+
+msgid "Нажмите на вкладку: активная подсвечивается акцентным цветом."
+msgstr "Select a tab to highlight it in the accent color."
+
+msgid "Нажмите, чтобы открыть график"
+msgstr "Open chart"
+
+msgid "Найти страницу"
+msgstr "Find a page"
+
+msgid "Найти устройство"
+msgstr "Find a device"
+
+msgid "Накопитель"
+msgstr "Storage"
+
+msgid "Напрямую"
+msgstr "Direct"
+
+msgid "Настройки автоматически сохраняются на роутере и подтягиваются в других браузерах после входа в LuCI."
+msgstr "Settings are saved to the router and synced to your other browsers when you sign in to LuCI."
+
+msgid "Настройки взяты с роутера."
+msgstr "Settings loaded from the router."
+
+msgid "Настройки загружены."
+msgstr "Settings loaded."
+
+msgid "Настройки сохранены на роутере в"
+msgstr "Settings saved on the router in "
+
+msgid "Не в сети"
+msgstr "Offline"
+
+msgid "Не закрывайте страницу и не выключайте роутер."
+msgstr "Keep this page open and leave the router powered on."
+
+msgid "Не определено"
+msgstr "Unknown"
+
+msgid "Не получилось"
+msgstr "Failed"
+
+msgid "Не получилось выполнить действие (нет прав?)."
+msgstr "Action failed. Check your permissions."
+
+msgid "Не получилось выполнить действие:"
+msgstr "Action failed: "
+
+msgid "Не получилось выполнить команду."
+msgstr "Command failed."
+
+msgid "Не получилось отправить сигнал."
+msgstr "Could not send wake signal."
+
+msgid "Не получилось прочитать картинку. Попробуйте PNG или JPG поменьше."
+msgstr "Could not read the image. Try a smaller PNG or JPG."
+
+msgid "Не получилось уменьшить фото. Попробуйте другое."
+msgstr "Could not resize the photo. Try a different one."
+
+msgid "Не получилось: сервис погоды недоступен (в России может быть нужен VPN)."
+msgstr "Weather service unavailable. A VPN may be required in Russia."
+
+msgid "Не распознано"
+msgstr "Unrecognized"
+
+msgid "Не удалось загрузить журнал"
+msgstr "Could not load log"
+
+msgid "Не удалось загрузить настройки с роутера."
+msgstr "Could not load settings from the router."
+
+msgid "Не удалось загрузить список изменений (GitHub не ответил)."
+msgstr "Could not load the changelog. GitHub did not respond."
+
+msgid "Не удалось запустить обновление."
+msgstr "Could not start the update."
+
+msgid "Не удалось получить данные. Если вы только что обновили тему, выйдите и войдите в LuCI снова."
+msgstr "Could not retrieve data. If you just updated the theme, sign out of LuCI and sign in again."
+
+msgid "Не удалось получить погоду."
+msgstr "Could not fetch weather."
+
+msgid "Не удалось получить список устройств. Если вы только что обновили тему, выйдите и войдите в LuCI снова."
+msgstr "Could not load devices. If you just updated the theme, sign out of LuCI and sign in again."
+
+msgid "Не удалось проверить загруженный архив."
+msgstr "Could not verify the uploaded archive."
+
+msgid "Не удалось проверить: GitHub не ответил или исчерпан лимит запросов. Попробуйте позже."
+msgstr "GitHub did not respond or the request limit was reached. Try again later."
+
+msgid "Не удалось прочитать выбранный файл."
+msgstr "Could not read the selected file."
+
+msgid "Не удалось прочитать файл."
+msgstr "Could not read the file."
+
+msgid "Не удалось создать или скачать архив:"
+msgstr "Could not create or download the archive: "
+
+msgid "Не удалось сохранить на роутере"
+msgstr "Could not save to router"
+
+msgid "Не удалось сохранить на роутере: нет связи."
+msgstr "Could not save to router. Connection lost."
+
+msgid "Не удалось сохранить подпись в браузере."
+msgstr "Could not save the label in this browser."
+
+msgid "Неделя"
+msgstr "Week"
+
+msgid "Недопустимый размер архива:"
+msgstr "Invalid archive size: "
+
+msgid "Недоступна"
+msgstr "Unavailable"
+
+msgid "Неизв."
+msgstr "Unknown"
+
+msgid "Неизвестная ошибка."
+msgstr "Unknown error."
+
+msgid "Неизвестно"
+msgstr "Unknown"
+
+msgid "Неизвестное приложение"
+msgstr "Unknown app"
+
+msgid "Неизвестный маршрут"
+msgstr "Unknown route"
+
+msgid "Неон"
+msgstr "Neon"
+
+msgid "Несколько доменов"
+msgstr "Multiple domains"
+
+msgid "Несколько точек доступа образуют одну Wi‑Fi сеть с бесшовным переходом между ними."
+msgstr "Multiple access points form one Wi-Fi network. Devices can move seamlessly between them."
+
+msgid "Нет DNS-имени"
+msgstr "No DNS name"
+
+msgid "Нет данных"
+msgstr "No data"
+
+msgid "Нет данных."
+msgstr "No data."
+
+msgid "Нет доступа к данным Wi‑Fi"
+msgstr "Cannot access Wi-Fi data"
+
+msgid "Нет доступа к месту (нужен HTTPS и разрешение). Выберите город."
+msgstr "Location requires HTTPS and permission. Select a city."
+
+msgid "Нет доступа к настройкам Wi-Fi. Обновите пакет и перезайдите в LuCI."
+msgstr "Cannot access Wi-Fi settings. Update the package and sign in to LuCI again."
+
+msgid "Нет интернета"
+msgstr "No internet"
+
+msgid "Нет ответа от роутера. Выйдите и войдите в LuCI снова (права обновляются при входе)."
+msgstr "Router did not respond. Sign out of LuCI and sign in again to refresh permissions."
+
+msgid "Нет ответа от роутера. Выйдите и войдите снова (права обновляются при входе)."
+msgstr "Router did not respond. Sign out and sign in again to refresh permissions."
+
+msgid "Нет ответа от роутера. Обновите страницу и проверьте версию."
+msgstr "Router did not respond. Reload the page and check the version."
+
+msgid "Нет ответа от роутера. Обновите тему и войдите в LuCI снова."
+msgstr "Router did not respond. Update the theme and sign in to LuCI again."
+
+msgid "Нет прав на запуск обновления. Выйдите и войдите снова, затем повторите; если не помогло, обновите вручную (install-update.sh)."
+msgstr "Update permission denied. Sign out and back in, then retry. If necessary, update manually with install-update.sh."
+
+msgid "Нет прав на резервное копирование. Выйдите и войдите в LuCI заново."
+msgstr "Backup permission denied. Sign out of LuCI and sign in again."
+
+msgid "Нет связи"
+msgstr "Disconnected"
+
+msgid "Нет связи с интернетом"
+msgstr "No internet connection"
+
+msgid "Ниже"
+msgstr "Move down"
+
+msgid "Нижний Новгород"
+msgstr "Nizhny Novgorod"
+
+msgid "Никого нет"
+msgstr "No devices"
+
+msgid "Ничего не найдено"
+msgstr "No matches"
+
+msgid "Новая версия адресов в интернете с гораздо большим пространством, чем IPv4."
+msgstr "A newer internet addressing standard with a much larger address space than IPv4."
+
+msgid "Новое"
+msgstr "New"
+
+msgid "Новое устройство в сети"
+msgstr "New device on the network"
+
+msgid "Новосибирск"
+msgstr "Novosibirsk"
+
+msgid "Новый год"
+msgstr "New Year"
+
+msgid "Новый стандарт защиты Wi‑Fi. Надёжнее WPA2, но старые устройства могут его не поддерживать."
+msgstr "A newer Wi-Fi security standard. It improves on WPA2 but some older devices may not support it."
+
+msgid "Новых устройств: %s. Последнее:"
+msgstr "New devices: %s. Latest:"
+
+msgid "Норма"
+msgstr "Normal"
+
+msgid "Ночной город"
+msgstr "City at night"
+
+msgid "Ночной лес"
+msgstr "Night forest"
+
+msgid "Ночь"
+msgstr "Night"
+
+msgid "Нужно внимание"
+msgstr "Needs attention"
+
+msgid "О теме"
+msgstr "About the theme"
+
+msgid "Обзор"
+msgstr "Overview"
+
+msgid "Облака и хранилища"
+msgstr "Cloud and storage"
+
+msgid "Обновить"
+msgstr "Refresh"
+
+msgid "Обновление Nightfall"
+msgstr "Nightfall update"
+
+msgid "Обновление не выполнено"
+msgstr "Update failed"
+
+msgid "Обновление не запустилось."
+msgstr "Update did not start."
+
+msgid "Обновление, судя по всему, установлено (роутер перезапустил службу). Войдите снова."
+msgstr "The update appears to be installed. The router restarted the service. Sign in again."
+
+msgid "Обновлений: %s. Если страница дёргается, значит, что-то перерисовывается заметно."
+msgstr "Refreshes: %s. If the page jumps, a component is visibly redrawing."
+
+msgid "Обновлять каждые 5 секунд"
+msgstr "Refresh every 5 seconds"
+
+msgid "Обрабатываю картинку…"
+msgstr "Processing image…"
+
+msgid "Обрабатываю фото…"
+msgstr "Processing photo…"
+
+msgid "Общий IP (CDN)"
+msgstr "Shared IP (CDN)"
+
+msgid "Общий IP / CDN"
+msgstr "Shared IP / CDN"
+
+msgid "Объединяет несколько портов или сетей в одну, как будто они подключены к одному коммутатору."
+msgstr "Combines ports or networks as if they were connected to one switch."
+
+msgid "Обычная"
+msgstr "Standard"
+
+msgid "Обычное сообщение для пользователя."
+msgstr "A regular user message."
+
+msgid "Обычные"
+msgstr "Standard"
+
+msgid "Обычный"
+msgstr "Standard"
+
+msgid "Обычный размер. Нажмите, чтобы растянуть на всю ширину"
+msgstr "Standard size. Select to expand to full width"
+
+msgid "Один IP встретился у нескольких известных приложений. Трафик оставлен нераспознанным, чтобы не приписывать его неверному сервису."
+msgstr "Several known apps share this IP. Traffic is left unclassified to avoid assigning it to the wrong service."
+
+msgid "Один столбец (карточки на всю ширину)"
+msgstr "One column (full-width cards)"
+
+msgid "Одноклассники"
+msgstr "Odnoklassniki"
+
+msgid "Однотонный"
+msgstr "Solid color"
+
+msgid "Океан"
+msgstr "Ocean"
+
+msgid "Окно убрано."
+msgstr "Interval removed."
+
+msgid "Округлый"
+msgstr "Rounded"
+
+msgid "Олива"
+msgstr "Olive"
+
+msgid "Омск"
+msgstr "Omsk"
+
+msgid "Онлайн"
+msgstr "Online"
+
+msgid "Оперативная память"
+msgstr "RAM"
+
+msgid "Определяет, какая часть IP-адреса относится к сети, а какая к устройству. Чаще всего 255.255.255.0."
+msgstr "Defines the network and device portions of an IP address. Usually 255.255.255.0."
+
+msgid "Определяю…"
+msgstr "Detecting…"
+
+msgid "Оранжевый"
+msgstr "Orange"
+
+msgid "Орбиты"
+msgstr "Orbits"
+
+msgid "Орхидея"
+msgstr "Orchid"
+
+msgid "Осень"
+msgstr "Autumn"
+
+msgid "Основа"
+msgstr "Base"
+
+msgid "Острые"
+msgstr "Sharp"
+
+msgid "Отдача"
+msgstr "Upload"
+
+msgid "Отключать с"
+msgstr "Disable from"
+
+msgid "Отключить"
+msgstr "Disable"
+
+msgid "Отключить интернет"
+msgstr "Disable internet access"
+
+msgid "Открепить"
+msgstr "Unpin"
+
+msgid "Откройте эту страницу на телефоне и на компьютере, в светлой и тёмной теме, и прокрутите до конца. Всё должно быть читаемо, без обрезанных и налезающих элементов."
+msgstr "Open this page on a phone and a computer in both light and dark modes. Scroll to the bottom and check for clipped or overlapping content."
+
+msgid "Отличный"
+msgstr "Excellent"
+
+msgid "Отложить"
+msgstr "Later"
+
+msgid "Отметьте хотя бы один день недели."
+msgstr "Select at least one day of the week."
+
+msgid "Отправляю Wake-on-LAN пакет…"
+msgstr "Sending Wake-on-LAN packet…"
+
+msgid "Отправляю…"
+msgstr "Sending…"
+
+msgid "Ошибка"
+msgstr "Error"
+
+msgid "Ошибка вызова роутера."
+msgstr "Router request failed."
+
+msgid "Ошибка:"
+msgstr "Error: "
+
+msgid "Пакет пробуждения отправлен:"
+msgstr "Wake packet sent: "
+
+msgid "Пакетов ↓/↑"
+msgstr "Packets ↓/↑"
+
+msgid "Память"
+msgstr "Memory "
+
+msgid "Память, %"
+msgstr "Memory, %"
+
+msgid "Панель обновлена"
+msgstr "Panel updated"
+
+msgid "Пароль"
+msgstr "Password"
+
+msgid "Пароль не задан в настройках (возможно, радиус-сервер)."
+msgstr "No password set in the configuration. A RADIUS server may be in use."
+
+msgid "Пастель"
+msgstr "Pastel"
+
+msgid "Первый вариант"
+msgstr "First option"
+
+msgid "Переводит имена сайтов в IP-адреса. Если DNS не отвечает, сайты не открываются, хотя интернет есть."
+msgstr "Translates site names to IP addresses. If DNS stops responding, sites may fail to open even with a working internet connection."
+
+msgid "Перезагрузить роутер"
+msgstr "Reboot router"
+
+msgid "Перезапускаю Wi‑Fi… устройства переподключатся сами."
+msgstr "Restarting Wi-Fi… Devices will reconnect automatically."
+
+msgid "Перезапустить Wi‑Fi"
+msgstr "Restart Wi-Fi"
+
+msgid "Перезапустить сессию"
+msgstr "Restart session"
+
+msgid "Переименовать «"
+msgstr "Rename “"
+
+msgid "Переключатель"
+msgstr "Switch"
+
+msgid "Перелив"
+msgstr "Shimmer"
+
+msgid "Переместить карточку «"
+msgstr "Move card “"
+
+msgid "Период"
+msgstr "Period"
+
+msgid "Пермь"
+msgstr "Perm"
+
+msgid "Персонализация"
+msgstr "Personalization"
+
+msgid "Пинг"
+msgstr "Ping "
+
+msgid "Платежи в приложениях"
+msgstr "In-app payments"
+
+msgid "Плитки «Сейчас»: показ и порядок"
+msgstr "Show and reorder live tiles"
+
+msgid "Плоский"
+msgstr "Flat"
+
+msgid "Плотность"
+msgstr "Density"
+
+msgid "Плотность стекла"
+msgstr "Glass opacity"
+
+msgid "Плохой"
+msgstr "Poor"
+
+msgid "Пн"
+msgstr "Mon"
+
+msgid "По времени"
+msgstr "By time"
+
+msgid "По дням (скачано + отдано)"
+msgstr "Daily (download + upload)"
+
+msgid "По клику"
+msgstr "On click"
+
+msgid "По наведению"
+msgstr "On hover"
+
+msgid "По расписанию"
+msgstr "Scheduled"
+
+msgid "По умолчанию"
+msgstr "Default"
+
+msgid "Погода"
+msgstr "Weather"
+
+msgid "Погода для фона"
+msgstr "Background weather"
+
+msgid "Подводный мир"
+msgstr "Underwater"
+
+msgid "Подготавливаю загрузку архива…"
+msgstr "Preparing archive download…"
+
+msgid "Поделиться темой"
+msgstr "Share theme"
+
+msgid "Подключён"
+msgstr "Connected"
+
+msgid "Подключённые клиенты (имитация опроса)"
+msgstr "Connected clients (simulated polling)"
+
+msgid "Подключённые клиенты (как на странице Wi-Fi)"
+msgstr "Connected clients (as on the Wi-Fi page)"
+
+msgid "Подключённые флешки и SD-карты, на которые можно сохранять историю: Монитор → История → «Накопители»."
+msgstr "USB drives and SD cards available for history storage under Monitor → History → Storage."
+
+msgid "Подпись для карточки"
+msgstr "Card label"
+
+msgid "Подпись под полем."
+msgstr "Field description."
+
+msgid "Подсказки по терминам"
+msgstr "Term hints"
+
+msgid "Поиск и сервисы"
+msgstr "Search and services"
+
+msgid "Пока мало данных за этот период."
+msgstr "Limited data for this period."
+
+msgid "Пока пусто"
+msgstr "Nothing here yet"
+
+msgid "Пока тихо"
+msgstr "No activity yet"
+
+msgid "Показать все ("
+msgstr "Show all ("
+
+msgid "Показать ещё"
+msgstr "Show more "
+
+msgid "Показать значки перемещения, закрепления и размера на карточках"
+msgstr "Show move, pin and resize controls on cards"
+
+msgid "Показать код моей темы"
+msgstr "Show my theme code"
+
+msgid "Показать окно"
+msgstr "Show window"
+
+msgid "Показать уведомление"
+msgstr "Show notification"
+
+msgid "Показать устройства"
+msgstr "Show devices"
+
+msgid "Показывать «%s»"
+msgstr "Show “%s”"
+
+msgid "Полноэкранное табло: время, скорость, пинг, нагрузка"
+msgstr "Full-screen dashboard with time, speed, ping and load"
+
+msgid "Полный журнал обрывов и перезагрузок: Монитор ресурсов → История."
+msgstr "For all outages and reboots, see Resource Monitor → History."
+
+msgid "Полоса"
+msgstr "Bar"
+
+msgid "Полоса «Сейчас»"
+msgstr "Live bar"
+
+msgid "Полоса состояния интернета"
+msgstr "Internet status bar"
+
+msgid "Получен неполный блок:"
+msgstr "Incomplete block received: "
+
+msgid "Полученный файл не имеет заголовка gzip."
+msgstr "The file has no gzip header."
+
+msgid "Понятно"
+msgstr "Got it"
+
+msgid "Пороги цвета плиток"
+msgstr "Tile color thresholds"
+
+msgid "Порядок плиток «Сейчас»"
+msgstr "Live tile order"
+
+msgid "После включения сеть появится через несколько секунд. Сама выключится по таймеру."
+msgstr "The network will appear within seconds and switch off when the timer expires."
+
+msgid "После обновления темы выйдите из LuCI и войдите заново, затем выполните: /etc/init.d/rpcd restart"
+msgstr "After updating the theme, sign out of LuCI and back in, then run /etc/init.d/rpcd restart"
+
+msgid "Последние перезагрузки"
+msgstr "Recent reboots"
+
+msgid "Последний замер"
+msgstr "Last measurement"
+
+msgid "Постоянное имя для роутера, даже если провайдер меняет внешний IP-адрес."
+msgstr "A permanent name for your router even if your ISP changes its public IP address."
+
+msgid "Потери"
+msgstr "Loss "
+
+msgid "Потери пакетов"
+msgstr "Packet loss"
+
+msgid "Потяните, чтобы изменить размер. Двойное нажатие сбрасывает."
+msgstr "Drag to resize. Double-click to reset."
+
+msgid "Потяните, чтобы переместить карточку (или нажмите ↑ ↓ на этом значке)"
+msgstr "Drag to move the card or use ↑ and ↓ on this icon"
+
+msgid "Почта и коммуникации"
+msgstr "Email and communications"
+
+msgid "Предупреждение"
+msgstr "Warning"
+
+msgid "Приложение: в Chrome и Edge установка работает по HTTPS, на iPhone — «Поделиться → На экран Домой»."
+msgstr "Install via HTTPS in Chrome or Edge. On iPhone, choose Share → Add to Home Screen."
+
+msgid "Применить код"
+msgstr "Apply code"
+
+msgid "Приоритизация трафика: например, звонки и игры получают канал раньше загрузок."
+msgstr "Gives traffic such as calls and games priority over downloads."
+
+msgid "Проблемы"
+msgstr "Problems"
+
+msgid "Пробуждение отменено."
+msgstr "Wake request canceled."
+
+msgid "Проверить"
+msgstr "Check"
+
+msgid "Проверить сейчас"
+msgstr "Check now"
+
+msgid "Проверка gzip не пройдена: архив повреждён или скачан не полностью."
+msgstr "Gzip verification failed. The archive is corrupt or incomplete."
+
+msgid "Проверять обновления раз в неделю"
+msgstr "Check for updates weekly"
+
+msgid "Проверяю…"
+msgstr "Checking…"
+
+msgid "Продукты и магазины"
+msgstr "Groceries and shopping"
+
+msgid "Процессор"
+msgstr "CPU "
+
+msgid "Процессор, %"
+msgstr "CPU, %"
+
+msgid "Прочее"
+msgstr "Other"
+
+msgid "Прошивка"
+msgstr "Firmware"
+
+msgid "Прямо"
+msgstr "Direct"
+
+msgid "Пт"
+msgstr "Fri"
+
+msgid "Пузыри"
+msgstr "Bubbles"
+
+msgid "Работает без перезагрузки"
+msgstr "Works without rebooting"
+
+msgid "Разбудить устройство"
+msgstr "Wake device"
+
+msgid "Разделы"
+msgstr "Sections"
+
+msgid "Размер карточек"
+msgstr "Card size"
+
+msgid "Размер карточки «"
+msgstr "Size of card “"
+
+msgid "Размер скачанного файла не совпадает:"
+msgstr "Downloaded file size mismatch: "
+
+msgid "Размер текста"
+msgstr "Text size"
+
+msgid "Размытие"
+msgstr "Blur"
+
+msgid "Размытие стекла"
+msgstr "Glass blur"
+
+msgid "Разработка"
+msgstr "Development"
+
+msgid "Раскладка «Сейчас»"
+msgstr "Live tile layout"
+
+msgid "Раскладка «Сейчас» одной кнопкой"
+msgstr "One-click live tile layout"
+
+msgid "Раскладка карточек"
+msgstr "Card layout"
+
+msgid "Раскладка:"
+msgstr "Layout:"
+
+msgid "Раскрытие меню"
+msgstr "Open menu"
+
+msgid "Расписание сохранено."
+msgstr "Schedule saved."
+
+msgid "Расписание убрано."
+msgstr "Schedule removed."
+
+msgid "Распространённый стандарт защиты Wi‑Fi паролем. Подходит почти всем устройствам."
+msgstr "A common password-based Wi-Fi security standard supported by most devices."
+
+msgid "Редактор темы"
+msgstr "Theme editor"
+
+msgid "Режим"
+msgstr "Mode"
+
+msgid "Режим Lite бережёт слабый роутер: журнал DNS и разбор по приложениям не ведутся. Чтобы вернуть учёт, выключите Lite в настройках монитора (LITE=0)."
+msgstr "Lite mode reduces router load by disabling DNS logging and per-app tracking. Disable Lite in Monitor settings (LITE=0) to resume tracking."
+
+msgid "Режим Lite: сборщик замеряет раз в 60 секунд, без учёта по приложениям и истории Wi‑Fi. Меняется в «Монитор ресурсов» → настройки (LITE)."
+msgstr "Lite mode samples every 60 seconds without per-app tracking or Wi-Fi history. Change LITE under Resource Monitor → Settings."
+
+msgid "Режим раскладки: потяните ⋮⋮ за заголовок карточки, чтобы переместить её; значки рядом закрепляют карточку и меняют её размер; уголок растягивает. Закончив, нажмите «Вид → Готово»."
+msgstr "Drag ⋮⋮ in a card header to move it. Use the icons to pin or resize the card, or drag a corner. Select Appearance → Done when finished."
+
+msgid "Режим:"
+msgstr "Mode: "
+
+msgid "Резервная копия настроек роутера"
+msgstr "Router settings backup"
+
+msgid "Резервная копия скачана и проверена:"
+msgstr "Backup downloaded and verified: "
+
+msgid "Резервная копия скачана:"
+msgstr "Backup downloaded: "
+
+msgid "Реклама и аналитика"
+msgstr "Ads and analytics"
+
+msgid "Решает, какой трафик пропускать, а какой блокировать."
+msgstr "Decides which traffic to allow or block."
+
+msgid "Розовый"
+msgstr "Pink"
+
+msgid "Ростов-на-Дону"
+msgstr "Rostov-on-Don"
+
+msgid "Роутер"
+msgstr "Router"
+
+msgid "Роутер вернул пустой блок на смещении"
+msgstr "Router returned an empty block at offset "
+
+msgid "Роутер заново проверит, кто сейчас подключён: Wi-Fi по подключению к точке доступа, кабельные по ответу на запрос ARP"
+msgstr "Check connected devices again using access point associations for Wi-Fi and ARP replies for wired clients"
+
+msgid "Роутер направляет сигнал Wi‑Fi в сторону устройства, улучшая скорость и дальность."
+msgstr "The router focuses the Wi-Fi signal toward the device to improve speed and range."
+
+msgid "Роутер не сообщил путь к архиву."
+msgstr "The router did not return the archive path."
+
+msgid "Роутер не сообщил размер и контрольную сумму архива."
+msgstr "The router did not return the archive size and checksum."
+
+msgid "Роутер перезагружается… страница обновится сама, когда он вернётся."
+msgstr "Router rebooting… The page will reload when it comes back online."
+
+msgid "Роутер сам скачает и установит обновление, проверит подпись и откатит при ошибке. После установки нужно войти в LuCI заново."
+msgstr "The router will download the update, verify its signature, install it and roll back on failure. Sign in to LuCI again after installation."
+
+msgid "Роутер сопоставит адреса соединений с именами сайтов из DNS-запросов и покажет, кто сколько скачал. Для этого будет включён журнал DNS в dnsmasq: он пишется в память роутера (не на диск) и обрезается до 1 МБ. Выключить можно здесь же."
+msgstr "The router matches connection addresses to domain names from DNS requests to show downloads by device. This enables dnsmasq logging in RAM, capped at 1 MB. You can turn it off here."
+
+msgid "С засечками"
+msgstr "Serif"
+
+msgid "С правилами"
+msgstr "With rules"
+
+msgid "С роутера"
+msgstr "From router"
+
+msgid "Сакура"
+msgstr "Cherry blossoms"
+
+msgid "Самара"
+msgstr "Samara"
+
+msgid "Санкт-Петербург"
+msgstr "Saint Petersburg"
+
+msgid "Саратов"
+msgstr "Saratov"
+
+msgid "Сб"
+msgstr "Sat"
+
+msgid "Сбербанк"
+msgstr "Sberbank"
+
+msgid "Сбор истории не запущен."
+msgstr "History collection is stopped."
+
+msgid "Сбор статистики по устройствам не запущен."
+msgstr "Device statistics collection is stopped."
+
+msgid "Сборщик истории не запущен: графика нет."
+msgstr "Start the history collector to see the chart."
+
+msgid "Сборщик статистики не запущен или не обновлён до версии с учётом приложений."
+msgstr "The collector is stopped or needs an update to support per-app tracking."
+
+msgid "Сбросить всё"
+msgstr "Reset all"
+
+msgid "Сбросить пороги"
+msgstr "Reset thresholds"
+
+msgid "Сбросить порядок карточек"
+msgstr "Reset card order"
+
+msgid "Сбросить свою тему"
+msgstr "Reset custom theme"
+
+msgid "Сбросить:"
+msgstr "Reset: "
+
+msgid "Свайп между вкладками страницы"
+msgstr "Swipe between page tabs"
+
+msgid "Свернуть / развернуть меню"
+msgstr "Collapse or expand menu"
+
+msgid "Свернуть меню"
+msgstr "Collapse menu"
+
+msgid "Свернуть список"
+msgstr "Collapse list"
+
+msgid "Сверху самые слабые. Цвет полосы: чем длиннее, тем лучше сигнал. График по часам: Монитор → История → «Сигнал Wi‑Fi по часам»."
+msgstr "Weakest first. Longer bars indicate stronger signals. For hourly charts, see Monitor → History → Hourly Wi-Fi signal."
+
+msgid "Светлая"
+msgstr "Light"
+
+msgid "Светлая основа"
+msgstr "Light base"
+
+msgid "Светлая с"
+msgstr "Light from"
+
+msgid "Светлое"
+msgstr "Light"
+
+msgid "Светлячки"
+msgstr "Fireflies"
+
+msgid "Свободно во флеш-памяти"
+msgstr "Free flash space"
+
+msgid "Сводка о роутере"
+msgstr "Router summary"
+
+msgid "Свой цвет"
+msgstr "Custom color"
+
+msgid "Своя картинка на входе"
+msgstr "Custom login image"
+
+msgid "Своё имя"
+msgstr "Custom name"
+
+msgid "Своё имя устройства"
+msgstr "Custom device name"
+
+msgid "Своё фото"
+msgstr "Custom photo"
+
+msgid "Своё фото на фоне входа"
+msgstr "Login background photo"
+
+msgid "Свёрнута. Нажмите, чтобы вернуть обычный размер"
+msgstr "Collapsed. Select to restore standard size"
+
+msgid "Свёрнутое меню (значки)"
+msgstr "Collapsed menu (icons)"
+
+msgid "Сглаживать линии графиков"
+msgstr "Smooth chart lines"
+
+msgid "Сегодня"
+msgstr "Today"
+
+msgid "Сейчас"
+msgstr "Now"
+
+msgid "Сейчас нет заметного трафика от устройств."
+msgstr "No significant device traffic right now."
+
+msgid "Сейчас по Wi‑Fi никто не подключён."
+msgstr "No Wi-Fi clients connected."
+
+msgid "Сейчас:"
+msgstr "Now: "
+
+msgid "Семья и геолокация"
+msgstr "Family and location"
+
+msgid "Сети Wi-Fi не найдены."
+msgstr "No Wi-Fi networks found."
+
+msgid "Сетка"
+msgstr "Grid"
+
+msgid "Сетка на графиках"
+msgstr "Chart grid"
+
+msgid "Сеть"
+msgstr "Network"
+
+msgid "Сеть и инфраструктура"
+msgstr "Network and infrastructure"
+
+msgid "Сигнал"
+msgstr "Signal"
+
+msgid "Сигнал / Шум"
+msgstr "Signal / Noise"
+
+msgid "Сигнал Wi‑Fi"
+msgstr "Wi-Fi signal"
+
+msgid "Синий (по умолчанию)"
+msgstr "Blue (default)"
+
+msgid "Синтвейв"
+msgstr "Synthwave"
+
+msgid "Синхронизация времени через интернет. Нужна для журналов и сертификатов."
+msgstr "Internet time synchronization for logs and certificates."
+
+msgid "Системные службы"
+msgstr "System services"
+
+msgid "Системный"
+msgstr "System"
+
+msgid "Скачано"
+msgstr "Downloaded "
+
+msgid "Сколько «прыжков» через роутеры может пройти пакет, прежде чем будет отброшен."
+msgstr "The maximum number of router hops a packet can make before it is discarded."
+
+msgid "Сколько столбцов карточек на «Обзоре»; карточки плотно, без пустых мест"
+msgstr "Number of columns on Overview. Cards fit together without gaps."
+
+msgid "Сколько трафика у YouTube, Telegram и других"
+msgstr "Traffic used by YouTube, Telegram and other apps"
+
+msgid "Скопировать диагностику"
+msgstr "Copy diagnostics"
+
+msgid "Скопируйте код и отправьте: на другом роутере вставьте его сюда и нажмите «Применить код»."
+msgstr "Copy and share this code. On the other router, paste it here and select “Apply code”."
+
+msgid "Скорость за последние минуты"
+msgstr "Speed over the last few minutes"
+
+msgid "Скорость изменения температуры за последние"
+msgstr "Temperature change rate over the last "
+
+msgid "Скорость приёма / Скорость передачи"
+msgstr "Receive rate / Transmit rate"
+
+msgid "Скорость сейчас"
+msgstr "Current speed"
+
+msgid "Скорость ↑"
+msgstr "Speed ↑"
+
+msgid "Скорость ↓"
+msgstr "Speed ↓"
+
+msgid "Скругление углов"
+msgstr "Corner radius"
+
+msgid "Скругление, пикселей"
+msgstr "Corner radius in pixels"
+
+msgid "Скрыть"
+msgstr "Hide"
+
+msgid "Скрыть журнал"
+msgstr "Hide log"
+
+msgid "Скрыть замечание"
+msgstr "Dismiss warning"
+
+msgid "Скрыть это замечание до изменения состояния"
+msgstr "Hide this warning until the status changes"
+
+msgid "Слабый"
+msgstr "Weak"
+
+msgid "Слишком длинные данные"
+msgstr "Data too long"
+
+msgid "Служба, которая автоматически выдаёт устройствам IP-адрес, шлюз и DNS при подключении к сети."
+msgstr "Automatically assigns an IP address, gateway and DNS servers to devices joining the network."
+
+msgid "Сначала войдите в LuCI."
+msgstr "Sign in to LuCI first."
+
+msgid "Снег"
+msgstr "Snow"
+
+msgid "Собираю данные…"
+msgstr "Collecting data…"
+
+msgid "Собираю диагностику…"
+msgstr "Collecting diagnostics…"
+
+msgid "Событий пока не было."
+msgstr "No events yet."
+
+msgid "Соединений"
+msgstr "Connections"
+
+msgid "Соединения"
+msgstr "Connections"
+
+msgid "Созвездия"
+msgstr "Constellations"
+
+msgid "Создать и скачать"
+msgstr "Create and download"
+
+msgid "Создаю резервную копию…"
+msgstr "Creating backup…"
+
+msgid "Создаёт архив настроек Nightfall на роутере и сразу скачивает его на устройство. Для восстановления выберите ранее сохранённый архив. Секреты Telegram и сетевые настройки OpenWrt в архив не входят."
+msgstr "Creates a Nightfall settings archive on the router and downloads it to your device. To restore settings, select a saved archive. Telegram secrets and OpenWrt network settings are excluded."
+
+msgid "Сопоставляет IP-адреса и MAC-адреса устройств в локальной сети."
+msgstr "Maps IP addresses to MAC addresses on the local network."
+
+msgid "Состав нераспознанного трафика"
+msgstr "Unclassified traffic breakdown"
+
+msgid "Состояние"
+msgstr "Status"
+
+msgid "Состояние роутера"
+msgstr "Router status"
+
+msgid "Сохранить"
+msgstr "Save"
+
+msgid "Социальные сети"
+msgstr "Social networks"
+
+msgid "Сочи"
+msgstr "Sochi"
+
+msgid "Список (select)"
+msgstr "Selection list"
+
+msgid "Список изменений для этой версии не найден."
+msgstr "No changelog found for this version."
+
+msgid "Способ подключения к провайдеру по логину и паролю. Часто встречается у DSL и некоторых оптоволоконных провайдеров."
+msgstr "Connects to your ISP with a username and password. Common with DSL and some fiber providers."
+
+msgid "Ср"
+msgstr "Wed"
+
+msgid "Средние"
+msgstr "Medium"
+
+msgid "Средний"
+msgstr "Medium "
+
+msgid "Стандарт"
+msgstr "Standard"
+
+msgid "Стекло и размытие"
+msgstr "Glass and blur"
+
+msgid "Стиль"
+msgstr "Style"
+
+msgid "Столбики"
+msgstr "Bars"
+
+msgid "Столбцов (без пустых мест)"
+msgstr "Columns (no gaps)"
+
+msgid "Столбцы, раскладка, порядок карточек, QR Wi-Fi"
+msgstr "Columns, layout, card order and Wi-Fi QR code"
+
+msgid "Столбцы:"
+msgstr "Columns:"
+
+msgid "Страница релизов"
+msgstr "Releases"
+
+msgid "Строитель (Яковлевский р-н)"
+msgstr "Stroitel (Yakovlevsky District)"
+
+msgid "Ступени"
+msgstr "Steps"
+
+msgid "Сутки"
+msgstr "24 h"
+
+msgid "Счётчики пока не накопились."
+msgstr "No counter data yet."
+
+msgid "Т-Банк"
+msgstr "T-Bank"
+
+msgid "ТБ"
+msgstr "TB"
+
+msgid "Таблица"
+msgstr "Table"
+
+msgid "Табло"
+msgstr "Dashboard"
+
+msgid "Так выглядит карточка"
+msgstr "Sample card"
+
+msgid "Так выглядят модальные окна."
+msgstr "Sample dialog."
+
+msgid "Текст"
+msgstr "Text"
+
+msgid "Текст, ссылки и кнопки в выбранных цветах."
+msgstr "Text, links and buttons in the selected colors."
+
+msgid "Текстовое поле"
+msgstr "Text field"
+
+msgid "Тема"
+msgstr "Theme"
+
+msgid "Тема применена."
+msgstr "Theme applied."
+
+msgid "Тема:"
+msgstr "Theme: "
+
+msgid "Температура"
+msgstr "Temperature"
+
+msgid "Температура, °C"
+msgstr "Temperature, °C"
+
+msgid "Температуры"
+msgstr "Temperatures"
+
+msgid "Тени карточек"
+msgstr "Card shadows"
+
+msgid "Тепло"
+msgstr "Warm "
+
+msgid "Тестовое окно"
+msgstr "Test dialog"
+
+msgid "Тестовое уведомление"
+msgstr "Test notification"
+
+msgid "Толстая"
+msgstr "Thick"
+
+msgid "Толщина линии"
+msgstr "Line width"
+
+msgid "Тон стекла"
+msgstr "Glass tone"
+
+msgid "Тонкая"
+msgstr "Thin"
+
+msgid "Топ клиентов"
+msgstr "Top clients"
+
+msgid "Точка доступа \"2.4 GHz\" (phy0-ap0)"
+msgstr "Access point \"2.4 GHz\" (phy0-ap0)"
+
+msgid "Точка доступа \"5 GHz\" (phy1-ap0)"
+msgstr "Access point \"5 GHz\" (phy1-ap0)"
+
+msgid "Точки"
+msgstr "Dots"
+
+msgid "Точно перезагрузить?"
+msgstr "Reboot now?"
+
+msgid "Трансляция адресов: все устройства дома выходят в интернет под одним внешним адресом роутера."
+msgstr "Address translation lets home devices share one public IP address on the router."
+
+msgid "Трафик"
+msgstr "Traffic"
+
+msgid "Трафик WAN"
+msgstr "WAN traffic"
+
+msgid "Трафик за сутки"
+msgstr "Daily traffic"
+
+msgid "Трафик по приложениям"
+msgstr "Traffic by app"
+
+msgid "Трафик по часам за сутки"
+msgstr "Hourly traffic over 24 hours"
+
+msgid "Требует внимания"
+msgstr "Needs attention"
+
+msgid "Третий вариант, подлиннее"
+msgstr "Third option with a longer label"
+
+msgid "Туман"
+msgstr "Fog"
+
+msgid "Туманные горы"
+msgstr "Misty mountains"
+
+msgid "Тюмень"
+msgstr "Tyumen"
+
+msgid "Тёмная"
+msgstr "Dark"
+
+msgid "Тёмная основа"
+msgstr "Dark base"
+
+msgid "Тёмная по расписанию"
+msgstr "Scheduled dark mode"
+
+msgid "Тёмная с"
+msgstr "Dark from"
+
+msgid "Тёмное"
+msgstr "Dark"
+
+msgid "Тёплые"
+msgstr "Warm"
+
+msgid "У IP обнаружено несколько разных неизвестных доменов. Нельзя безопасно выбрать один из них."
+msgstr "Several unknown domains share this IP. No single match is reliable."
+
+msgid "Убрать"
+msgstr "Remove"
+
+msgid "Убрать всё расписание"
+msgstr "Clear entire schedule"
+
+msgid "Уведомления"
+msgstr "Notifications"
+
+msgid "Удалить"
+msgstr "Delete"
+
+msgid "Удалённый доступ"
+msgstr "Remote access"
+
+msgid "Улучшено"
+msgstr "Improved"
+
+msgid "Умное управление очередями, снижает задержку под нагрузкой (bufferbloat)."
+msgstr "Smart queue management reduces latency under load (bufferbloat)."
+
+msgid "Уникальный адрес сетевой карты устройства. По нему роутер отличает одно устройство от другого."
+msgstr "A network adapter’s unique address. The router uses it to distinguish devices."
+
+msgid "Установить как приложение"
+msgstr "Install as app"
+
+msgid "Установлена последняя версия (%s)."
+msgstr "You have the latest version (%s)."
+
+msgid "Установлено."
+msgstr "Installed."
+
+msgid "Устройств в сети"
+msgstr "Devices online"
+
+msgid "Устройств не видно."
+msgstr "No devices found."
+
+msgid "Устройство"
+msgstr "Device"
+
+msgid "Устройство, для которого открыты все входящие соединения. Используйте с осторожностью."
+msgstr "All incoming connections are forwarded to this device. Use with caution."
+
+msgid "Устройству отключается выход в интернет (по MAC-адресу). Роутер и локальная сеть остаются доступными, поэтому вернуть доступ можно всегда. Устройства со «случайным» Wi-Fi адресом лучше отключить в настройках самого телефона. То же можно делать кнопками в Telegram-боте."
+msgstr "Blocks internet access by MAC address. The router and local network remain reachable so you can restore access. If your phone uses a randomized Wi-Fi address, disable randomization for this network in the phone settings. You can also manage access in the Telegram bot."
+
+msgid "Уфа"
+msgstr "Ufa"
+
+msgid "Учёт по приложениям выключен режимом Lite"
+msgstr "Lite mode disables per-app tracking"
+
+msgid "Файл nightfall-settings.json сохранён."
+msgstr "nightfall-settings.json saved."
+
+msgid "Файл слишком большой для файла настроек."
+msgstr "Settings file too large."
+
+msgid "Файрвол"
+msgstr "Firewall"
+
+msgid "Фиолетовый"
+msgstr "Purple"
+
+msgid "Флеш-память (настройки и пакеты)"
+msgstr "Flash storage (settings and packages)"
+
+msgid "Фон"
+msgstr "Background"
+
+msgid "Фон входа"
+msgstr "Login background"
+
+msgid "Фон меняется по погоде у вас: солнце, облака, дождь, снег, туман, гроза. Выберите город или введите координаты. Данные берутся в вашем браузере из бесплатных сервисов Open-Meteo и wttr.in, регистрация не нужна, роутер ничего не отправляет. Если оба закрыты у вашего провайдера, нужен VPN на устройстве."
+msgstr "The background follows local weather, including sun, clouds, rain, snow, fog and thunderstorms. Choose a city or enter coordinates. Your browser fetches free data from Open-Meteo and wttr.in without registration. The router sends nothing. If your ISP blocks both services, use a VPN on your device."
+
+msgid "Фон страницы"
+msgstr "Page background"
+
+msgid "Форма"
+msgstr "Shape"
+
+msgid "Фото работает в этом браузере. На роутер не сохранено:"
+msgstr "This photo works in this browser. Could not save it to the router: "
+
+msgid "Фото сохранено и на роутере: оно видно на входе в любом браузере."
+msgstr "Photo saved to the router. It will appear on the login screen in all browsers."
+
+msgid "Хабаровск"
+msgstr "Khabarovsk"
+
+msgid "Холодные"
+msgstr "Cool"
+
+msgid "Хороший"
+msgstr "Good"
+
+msgid "Хост"
+msgstr "Host"
+
+msgid "Хранилище"
+msgstr "Storage"
+
+msgid "Худший"
+msgstr "Worst"
+
+msgid "Цвет акцента"
+msgstr "Accent color"
+
+msgid "Цвет линии по нагрузке (зелёный, жёлтый, красный)"
+msgstr "Color line by load (green, yellow, red)"
+
+msgid "Цвета графиков"
+msgstr "Chart colors"
+
+msgid "Цветные метки"
+msgstr "Color badges"
+
+msgid "Час"
+msgstr "Hour"
+
+msgid "Частицы"
+msgstr "Particles"
+
+msgid "Частный адрес Wi-Fi: у телефона он может меняться."
+msgstr "Private Wi-Fi address. Your phone may change it."
+
+msgid "Часы и дата"
+msgstr "Clock and date"
+
+msgid "Челябинск"
+msgstr "Chelyabinsk"
+
+msgid "Читаю журнал…"
+msgstr "Reading log…"
+
+msgid "Чт"
+msgstr "Thu"
+
+msgid "Что изменится"
+msgstr "What will change"
+
+msgid "Что нового"
+msgstr "What’s new"
+
+msgid "Что показывать на «Обзоре»"
+msgstr "What to show on Overview"
+
+msgid "Что-то требует внимания, но не критично."
+msgstr "Something needs attention but is not critical."
+
+msgid "Широкая. Нажмите, чтобы свернуть"
+msgstr "Wide. Select to collapse"
+
+msgid "Широта"
+msgstr "Latitude"
+
+msgid "Шлюз"
+msgstr "Gateway"
+
+msgid "Шрифт"
+msgstr "Font"
+
+msgid "Шум"
+msgstr "Noise"
+
+msgid "Экран входа"
+msgstr "Login screen"
+
+msgid "Это моё"
+msgstr "This is mine"
+
+msgid "Это не код темы Nightfall (он начинается с NF1:)."
+msgstr "Invalid Nightfall theme code. It should start with NF1:."
+
+msgid "Это не файл настроек Nightfall."
+msgstr "Invalid Nightfall settings file."
+
+msgid "Яндекс"
+msgstr "Yandex"
+
+msgid "Яркие"
+msgstr "Vivid"
+
+msgid "Ярославль"
+msgstr "Yaroslavl"
+
+msgid "адреса"
+msgstr " addresses"
+
+msgid "без пароля"
+msgstr "no password"
+
+msgid "бит/с"
+msgstr "bit/s"
+
+msgid "блокировки, лимиты и расписание"
+msgstr "blocks, limits and schedules"
+
+msgid "браузер не разрешил доступ к буферу обмена"
+msgstr "browser denied clipboard access"
+
+msgid "будни"
+msgstr "weekdays"
+
+msgid "в сети"
+msgstr "online"
+
+msgid "в сети ·"
+msgstr "online ·"
+
+msgid "в сети · Wi-Fi"
+msgstr "online · Wi-Fi"
+
+msgid "важно"
+msgstr "important"
+
+msgid "включена до"
+msgstr "on until "
+
+msgid "включена, без таймера"
+msgstr "on without a timer"
+
+msgid "возвращён"
+msgstr "restored"
+
+msgid "выключена"
+msgstr "off"
+
+msgid "высокая нагрузка процессора"
+msgstr "high CPU load "
+
+msgid "выходные"
+msgstr "weekends"
+
+msgid "до"
+msgstr "until"
+
+msgid "до шлюза"
+msgstr "to gateway "
+
+msgid "за"
+msgstr "over "
+
+msgid "за день"
+msgstr "today"
+
+msgid "значение"
+msgstr "value"
+
+msgid "интернет работает"
+msgstr "internet online"
+
+msgid "исправлено"
+msgstr "fixed"
+
+msgid "история не собирается"
+msgstr "history collection disabled"
+
+msgid "каждый день"
+msgstr "every day"
+
+msgid "код"
+msgstr "code "
+
+msgid "лимит исчерпан"
+msgstr "limit reached"
+
+msgid "макс"
+msgstr "max"
+
+msgid "маска"
+msgstr "mask"
+
+msgid "мост"
+msgstr "bridge"
+
+msgid "нагрузка"
+msgstr "load "
+
+msgid "не в сети"
+msgstr "offline"
+
+msgid "некорректный MAC-адрес"
+msgstr "invalid MAC address"
+
+msgid "нет данных"
+msgstr "no data"
+
+msgid "нет датчика"
+msgstr "no sensor"
+
+msgid "нет замеров за этот период"
+msgstr "no samples during this period"
+
+msgid "нет клиентов Wi‑Fi"
+msgstr "no Wi-Fi clients"
+
+msgid "нет прав"
+msgstr "permission denied"
+
+msgid "нет прав: выйдите и войдите в LuCI заново"
+msgstr "permission denied. Sign out of LuCI and sign in again"
+
+msgid "нет связи"
+msgstr "disconnected"
+
+msgid "нет связи с интернетом"
+msgstr "no internet connection"
+
+msgid "нет сессии"
+msgstr "no session"
+
+msgid "новое"
+msgstr "new"
+
+msgid "объём по приложениям за сутки"
+msgstr "daily traffic by app"
+
+msgid "отключено"
+msgstr "disabled"
+
+msgid "отключён"
+msgstr "disabled"
+
+msgid "отлично"
+msgstr "excellent"
+
+msgid "очень-длинное-имя-устройства-без-пробелов.example.org"
+msgstr "very-long-device-name-without-spaces.example.org"
+
+msgid "ошибка rpc"
+msgstr "RPC error"
+
+msgid "память"
+msgstr "memory "
+
+msgid "память заполнена на"
+msgstr "memory usage "
+
+msgid "перегрев"
+msgstr "overheating "
+
+msgid "перезагрузка"
+msgstr "reboot"
+
+msgid "пинг"
+msgstr "ping "
+
+msgid "плохо"
+msgstr "poor"
+
+msgid "по расписанию"
+msgstr "scheduled"
+
+msgid "подключено по Wi‑Fi"
+msgstr "connected via Wi-Fi"
+
+msgid "потери в среднем"
+msgstr "average loss"
+
+msgid "потери пакетов"
+msgstr "packet loss "
+
+msgid "проверено в"
+msgstr "checked at "
+
+msgid "процессор"
+msgstr "CPU "
+
+msgid "прямые адреса без имени"
+msgstr "direct IPs without names"
+
+msgid "работает"
+msgstr "running"
+
+msgid "режим, аптайм, версии"
+msgstr "mode, uptime and versions"
+
+msgid "роутер не ответил (установлен ли пакет монитора nightfall?)"
+msgstr "router did not respond (is Nightfall Monitor installed?)"
+
+msgid "роутер не принял картинку (после обновления выйдите и войдите в LuCI снова)"
+msgstr "router rejected the image (sign out of LuCI and back in after updating)"
+
+msgid "светлая с"
+msgstr "light from"
+
+msgid "свободно"
+msgstr "free "
+
+msgid "слабовато"
+msgstr "weak"
+
+msgid "средн."
+msgstr "avg"
+
+msgid "строка 1 строка 2"
+msgstr "line 1 line 2"
+
+msgid "строка 1\\nстрока 2"
+msgstr "line 1\\nline 2"
+
+msgid "считаю…"
+msgstr "calculating…"
+
+msgid "счётчики не накоплены"
+msgstr "no counter data yet"
+
+msgid "температура"
+msgstr "temperature "
+
+msgid "улучшено"
+msgstr "improved"
+
+msgid "хорошо"
+msgstr "good"
+
+msgid "худший"
+msgstr "worst "
+
+msgid "частный MAC"
+msgstr "private MAC"
+
+msgid "шлюз"
+msgstr "gateway "
+
+msgid "— пусто —"
+msgstr "— empty —"
+
+msgid "→ стабильно"
+msgstr "→ stable"
+
+msgid "⚙ Вид ▾"
+msgstr "⚙ Appearance ▾"
+
+msgid "🎨 Редактор своей темы"
+msgstr "🎨 Custom theme editor"
+
+msgid "Show password"
+msgstr "Show password"
+
+msgid "без имени"
+msgstr "unnamed"
+
+msgid "Сборщик истории запущен"
+msgstr "History collector started"
+
+msgid "Нет доступа в интернет"
+msgstr "No internet access"
+
+msgid "Постоянное хранение Nightfall снова работает"
+msgstr "Nightfall persistent storage is working again"
+
+msgid "Нет связи со шлюзом %s"
+msgstr "Cannot reach gateway %s"
+
+msgid "Процессор перегрет: %s °C (порог %s °C)"
+msgstr "CPU overheating at %s °C (threshold %s °C)"
+
+msgid "Критическая температура процессора: %s °C"
+msgstr "Critical CPU temperature of %s °C"
+
+msgid "Мало свободной памяти: занято %s%"
+msgstr "Low memory, %s% used"
+
+msgid "Флеш-память почти заполнена: %s%"
+msgstr "Flash nearly full, %s% used"
+
+msgid "Таблица соединений заполнена на %s%"
+msgstr "Connection table %s% full"
+
+msgid "Процессор загружен на %s% дольше %s мин"
+msgstr "CPU usage at %s% for over %s min"
+
+msgid "Снова в норме: %s (длилось %s)"
+msgstr "Back to normal: %s (lasted %s)"
+
+msgid "Новое устройство в сети:"
+msgstr "New device on the network:"
+
+msgid "(частный адрес Wi-Fi, у телефона он может меняться)"
+msgstr "(private Wi-Fi address, may change on phones)"
+
+msgid "Сохранение во внутреннюю флеш-память запрещено. Включите «Разрешить запись во внутреннюю флеш-память» и учитывайте износ и свободное место"
+msgstr "Internal flash writes are disabled. Consider wear and available space before enabling “Allow writes to internal flash”"
+
+msgid "Постоянная история недоступна: %s не находится на подключённом накопителе с разрешённым типом хранения. Сбор данных продолжается в RAM"
+msgstr "Persistent history unavailable. %s is not on a mounted drive of an allowed type. Data collection continues in RAM"
+
+msgid "Недостаточно свободного места во внутренней флеш-памяти (нужно не менее %s КБ). История продолжает собираться в RAM"
+msgstr "Insufficient internal flash space (at least %s KB needed). History collection continues in RAM"
+
+msgid "%s ч %s мин"
+msgstr "%s h %s min"
+
+msgid "%s мин %s с"
+msgstr "%s min %s s"
+
+msgid "%s с"
+msgstr "%s s"
+
+msgid "Catppuccin"
+msgstr "Catppuccin"
+
+msgid "Catppuccin Latte"
+msgstr "Catppuccin Latte"
+
+msgid "Dracula"
+msgstr "Dracula"
+
+msgid "Gruvbox"
+msgstr "Gruvbox"
+
+msgid "Tokyo Night"
+msgstr "Tokyo Night"
+
+msgid "Rosé Pine"
+msgstr "Rosé Pine"
+
+msgid "Solarized Dark"
+msgstr "Solarized Dark"
+
+msgid "Solarized Light"
+msgstr "Solarized Light"
+
+msgid "Liquid Glass"
+msgstr "Liquid Glass"
+
+msgid "Запуск"
+msgstr "Starting"
+
+msgid "Скачиваю архив"
+msgstr "Downloading archive"
+
+msgid "Скачиваю контрольную сумму"
+msgstr "Downloading checksum"
+
+msgid "Проверяю контрольную сумму"
+msgstr "Verifying checksum"
+
+msgid "Проверяю подпись"
+msgstr "Verifying signature"
+
+msgid "Сохраняю копию текущих файлов"
+msgstr "Backing up existing files"
+
+msgid "Устанавливаю"
+msgstr "Installing"
+
+msgid "Архив повреждён."
+msgstr "Archive is corrupt."
+
+msgid "В архиве недопустимые пути."
+msgstr "Archive contains invalid paths."
+
+msgid "В архиве нет файла версии."
+msgstr "Version file missing from archive."
+
+msgid "В архиве нет файлов темы Nightfall."
+msgstr "Nightfall theme files missing from archive."
+
+msgid "В архиве обнаружены недопустимые ссылки или специальные файлы."
+msgstr "Archive contains invalid links or special files."
+
+msgid "В архиве отсутствует корректный файл версии."
+msgstr "Archive lacks a valid version file."
+
+msgid "Контрольная сумма не совпала, архив не установлен."
+msgstr "Checksum mismatch. Archive not installed."
+
+msgid "Не найден curl. Установите его командой: apk add curl"
+msgstr "curl not found. Run apk add curl"
+
+msgid "Не найден usign, подпись релиза проверить нечем."
+msgstr "usign not found. Cannot verify the release signature."
+
+msgid "Не удалось проверить типы записей архива."
+msgstr "Could not verify archive entry types."
+
+msgid "Не удалось скачать архив. Проверьте подключение к интернету."
+msgstr "Could not download archive. Check your internet connection."
+
+msgid "Не удалось создать рабочую папку."
+msgstr "Could not create working directory."
+
+msgid "Не удалось сохранить копию текущих файлов."
+msgstr "Could not back up existing files."
+
+msgid "Ошибка распаковки."
+msgstr "Extraction failed."
+
+msgid "Подпись релиза не подходит, архив не установлен."
+msgstr "Invalid release signature. Archive not installed."
+
+msgid "После установки версия не совпала с версией архива; прежние файлы возвращены."
+msgstr "Installed version did not match the archive. Previous files restored."
+
+msgid "После установки не найдена версия темы."
+msgstr "Theme version missing after installation."
+
+msgid "У релиза нет подписи, обновление остановлено."
+msgstr "Missing release signature. Update stopped."
+
+msgid "У релиза нет файла контрольной суммы, обновление остановлено."
+msgstr "Missing checksum file. Update stopped."
+
+msgid "Установлено: %s -> %s"
+msgstr "Installed: %s -> %s"
+
+msgid "Изменения отменены, прежние файлы восстановлены."
+msgstr "Changes rolled back. Previous files restored."
+
+msgid "КРИТИЧЕСКАЯ ОШИБКА: автоматический откат НЕ выполнен полностью. Требуется ручное восстановление из резервной копии."
+msgstr "CRITICAL ERROR. Automatic rollback incomplete. Restore the backup manually."
+
+msgid "Архив проверен. Состав:"
+msgstr "Archive verified. Contents:"
+
+msgid "Блок принят."
+msgstr "Block accepted."
+
+msgid "Временная загрузка удалена."
+msgstr "Temporary upload deleted."
+
+msgid "Загрузка начата."
+msgstr "Upload started."
+
+msgid "Настройки Nightfall восстановлены."
+msgstr "Nightfall settings restored."
+
+msgid "TG_TOKEN и TG_PROXY не включены. Сетевые настройки OpenWrt не включены."
+msgstr "TG_TOKEN, TG_PROXY and OpenWrt network settings are excluded."
+
+msgid "Сетевые настройки OpenWrt не менялись. TG_TOKEN сохранён из текущей конфигурации."
+msgstr "OpenWrt network settings unchanged. Existing TG_TOKEN retained."
+
+msgid "Перезапустите сборщик: /etc/init.d/nightfall-collector restart"
+msgstr "Restart the collector with /etc/init.d/nightfall-collector restart"
+
+msgid "Предварительный просмотр завершён. Для восстановления выполните:"
+msgstr "Preview complete. To restore, run:"
+
+msgid "Проверьте TG_PROXY и при необходимости задайте его заново."
+msgstr "Check TG_PROXY and set it again if needed."
+
+msgid "архив изменился или прочитан не полностью"
+msgstr "archive changed or could not be read in full"
+
+msgid "архив не найден"
+msgstr "archive not found"
+
+msgid "архив не найден или недоступен для чтения"
+msgstr "archive missing or unreadable"
+
+msgid "архив повреждён или не является gzip-архивом"
+msgstr "archive is corrupt or not in gzip format"
+
+msgid "архив пустой"
+msgstr "empty archive"
+
+msgid "архив пустой или превышает 5 МБ"
+msgstr "archive is empty or larger than 5 MB"
+
+msgid "архив содержит недопустимые пути или файлы"
+msgstr "archive contains invalid paths or files"
+
+msgid "в архиве нет настроек Nightfall"
+msgstr "archive contains no Nightfall settings"
+
+msgid "в архиве обнаружены ссылки или специальные файлы"
+msgstr "archive contains links or special files"
+
+msgid "в архиве отсутствует манифест"
+msgstr "archive manifest missing"
+
+msgid "в распакованной копии обнаружена символическая ссылка"
+msgstr "symbolic link found in extracted backup"
+
+msgid "внешний накопитель отключился до создания копии"
+msgstr "external drive disconnected before backup"
+
+msgid "восстановление отменено; исходные настройки возвращены"
+msgstr "restore canceled. Original settings restored"
+
+msgid "загрузка не найдена"
+msgstr "upload not found"
+
+msgid "запрошен пустой блок за концом архива"
+msgstr "requested an empty block past the end of the archive"
+
+msgid "идентификатор загрузки уже используется"
+msgstr "upload ID already in use"
+
+msgid "имя архива должно оканчиваться на .tar.gz"
+msgstr "archive name must end in .tar.gz"
+
+msgid "каталог резервных копий не может быть символической ссылкой"
+msgstr "backup directory cannot be a symbolic link"
+
+msgid "контрольные суммы не совпали; восстановление запрещено"
+msgstr "checksum mismatch. Restore blocked"
+
+msgid "КРИТИЧЕСКАЯ ОШИБКА: не удалось полностью вернуть исходные настройки. Проверьте /etc вручную"
+msgstr "CRITICAL ERROR. Could not restore all original settings. Check /etc manually"
+
+msgid "на роутере не найдены файлы настроек Nightfall"
+msgstr "no Nightfall settings files found on the router"
+
+msgid "небезопасный каталог резервных копий"
+msgstr "unsafe backup directory"
+
+msgid "неверные параметры загрузки"
+msgstr "invalid upload parameters"
+
+msgid "неверный идентификатор загрузки"
+msgstr "invalid upload ID"
+
+msgid "неверный размер блока"
+msgstr "invalid block size"
+
+msgid "недопустимое имя архива"
+msgstr "invalid archive name"
+
+msgid "недопустимые символы блока"
+msgstr "invalid characters in block"
+
+msgid "неизвестный режим"
+msgstr "unknown mode"
+
+msgid "не найден sha256sum"
+msgstr "sha256sum not found"
+
+msgid "не найден tar"
+msgstr "tar not found"
+
+msgid "не найдена base64. Установите пакет coreutils-base64 (apk add coreutils-base64) или используйте сборку BusyBox с applet base64"
+msgstr "base64 not found. Install coreutils-base64 (apk add coreutils-base64) or use BusyBox with the base64 applet"
+
+msgid "не удалось безопасно декодировать архив"
+msgstr "could not safely decode archive"
+
+msgid "не удалось безопасно начать загрузку"
+msgstr "could not safely start upload"
+
+msgid "не удалось выделить блок архива"
+msgstr "could not extract archive block"
+
+msgid "не удалось закодировать блок архива"
+msgstr "could not encode archive block"
+
+msgid "не удалось записать блок"
+msgstr "could not write block"
+
+msgid "не удалось определить размер архива"
+msgstr "could not determine archive size"
+
+msgid "не удалось открыть /etc"
+msgstr "could not open /etc"
+
+msgid "не удалось передать кодированный блок"
+msgstr "could not transfer encoded block"
+
+msgid "не удалось подготовить архив"
+msgstr "could not prepare archive"
+
+msgid "не удалось подготовить временные файлы"
+msgstr "could not prepare temporary files"
+
+msgid "не удалось подготовить временный блок"
+msgstr "could not prepare temporary block"
+
+msgid "не удалось подготовить защищённый файл секретов"
+msgstr "could not prepare protected secrets file"
+
+msgid "не удалось подготовить конфигурацию"
+msgstr "could not prepare configuration"
+
+msgid "не удалось подготовить транзакцию восстановления"
+msgstr "could not prepare restore transaction"
+
+msgid "не удалось посчитать контрольные суммы"
+msgstr "could not calculate checksums"
+
+msgid "не удалось проверить архив"
+msgstr "could not verify archive"
+
+msgid "не удалось проверить кодированный блок"
+msgstr "could not verify encoded block"
+
+msgid "не удалось проверить прочитанный блок"
+msgstr "could not verify block after reading"
+
+msgid "не удалось проверить размер блока"
+msgstr "could not verify block size"
+
+msgid "не удалось прочитать архив"
+msgstr "could not read archive"
+
+msgid "не удалось распаковать архив"
+msgstr "could not extract archive"
+
+msgid "не удалось собрать архив"
+msgstr "could not assemble archive"
+
+msgid "не удалось создать временный каталог"
+msgstr "could not create temporary directory"
+
+msgid "не удалось создать каталог назначения"
+msgstr "could not create destination directory"
+
+msgid "не удалось создать каталог резервных копий"
+msgstr "could not create backup directory"
+
+msgid "не удалось сохранить TG_PROXY"
+msgstr "could not save TG_PROXY"
+
+msgid "не удалось сохранить TG_TOKEN"
+msgstr "could not save TG_TOKEN"
+
+msgid "не удалось сохранить архив"
+msgstr "could not save archive"
+
+msgid "не удалось сохранить текущие секреты"
+msgstr "could not save current secrets"
+
+msgid "не удалось удалить секреты из копии"
+msgstr "could not remove secrets from backup"
+
+msgid "смещение за пределами архива"
+msgstr "offset outside archive"
+
+msgid "созданный gzip-архив не прошёл проверку целостности"
+msgstr "gzip archive failed integrity check"
+
+msgid "созданный tar-архив не прошёл проверку состава"
+msgstr "tar archive failed contents check"
+
+msgid "создан пустой архив"
+msgstr "created an empty archive"
+
+msgid "точка монтирования изменилась; резервная копия не создана"
+msgstr "mount point changed. Backup not created"
+
+msgid "укажите путь к архиву"
+msgstr "specify archive path"
+
+msgid "Архив загружен: %s"
+msgstr "Archive uploaded: %s"
+
+msgid "архив не найден: %s"
+msgstr "archive not found: %s"
+
+msgid "Ошибка: %s"
+msgstr "Error: %s"
+
+msgid "Резервная копия создана: %s"
+msgstr "Backup created: %s"
+
+msgid "Файлов: %s"
+msgstr "Files: %s"
+
+msgid "неполный base64-блок: %s вместо %s символов"
+msgstr "incomplete base64 block, %s of %s characters"
+
+msgid "неполный блок архива: %s из %s байт"
+msgstr "incomplete archive block, %s of %s bytes"
+
+msgid "не удалось подготовить %s"
+msgstr "could not prepare %s"
+
+msgid "не удалось скопировать %s"
+msgstr "could not copy %s"
+
+msgid "не удалось создать каталог %s"
+msgstr "could not create directory %s"
+
+msgid "небезопасный тип текущего файла %s; восстановление остановлено"
+msgstr "unsafe file type for %s. Restore stopped"
+
+msgid "не удалось сохранить текущий файл %s"
+msgstr "could not save current file %s"
+
+msgid "Ошибка установки %s. Возвращаю исходные настройки…"
+msgstr "Could not install %s. Restoring original settings…"
+
+msgid "Хранилище: USB/SD (%s); оставляем последние %s копий."
+msgstr "USB/SD storage (%s). Keeping the last %s backups."
+
+msgid "Хранилище: временное (%s); постоянный USB/SD не обнаружен или PERSIST_DIR не настроен."
+msgstr "Temporary storage (%s). Persistent USB/SD storage missing or PERSIST_DIR not set."
+
+msgid "неверный MAC-адрес"
+msgstr "invalid MAC address"
+
+msgid "нет способа отправить пакет: установите пакет etherwake (opkg install etherwake или apk add etherwake)"
+msgstr "cannot send packet. Install etherwake (opkg install etherwake or apk add etherwake)"
+
+msgid "Authorization Required"
+msgstr "Authorization Required"
+
+msgid "Logging in…"
+msgstr "Logging in…"
+
+msgid "API недоступен"
+msgstr "API unavailable"
+
+msgid "Telegram-бот и связь с Bot API; подробности на вкладке TG Bot"
+msgstr "Telegram bot and Bot API connection. See the TG Bot tab for details"
+
+msgid "Бот не отвечает"
+msgstr "Bot not responding"
+
+msgid "Бот онлайн"
+msgstr "Bot online"
+
+msgid "В избранное"
+msgstr "Add to favorites"
+
+msgid "Введены русские буквы — проверьте раскладку"
+msgstr "Cyrillic characters detected. Check your keyboard layout"
+
+msgid "Весна"
+msgstr "Spring"
+
+msgid "Включён Caps Lock"
+msgstr "Caps Lock is on"
+
+msgid "Высота сугроба"
+msgstr "Snow depth"
+
+msgid "Доступа нет"
+msgstr "No access"
+
+msgid "Есть SSH-доступ"
+msgstr "SSH available"
+
+msgid "Забыли пароль?"
+msgstr "Forgot password?"
+
+msgid "Замер скорости"
+msgstr "Speed test"
+
+msgid "Запомнить имя"
+msgstr "Remember username"
+
+msgid "Зима"
+msgstr "Winter"
+
+msgid "Избранное"
+msgstr "Favorites"
+
+msgid "Интенсивность снегопада"
+msgstr "Snowfall intensity"
+
+msgid "Интерактивный снег"
+msgstr "Interactive snow"
+
+msgid "Как войти без пароля"
+msgstr "How to sign in without a password"
+
+msgid "Лето"
+msgstr "Summer"
+
+msgid "Миры и фантастика"
+msgstr "Fantasy worlds"
+
+msgid "Неверное имя или пароль. Проверьте раскладку и Caps Lock."
+msgstr "Incorrect username or password. Check your keyboard layout and Caps Lock."
+
+msgid "Недавно использованные"
+msgstr "Recently used"
+
+msgid "Ничего не помогло"
+msgstr "Still can’t sign in"
+
+msgid "Перезагрузите роутер, в начале загрузки, пока быстро мигает индикатор, нажмите reset (кнопка зависит от модели). Подключитесь по кабелю к 192.168.1.1 через telnet и выполните: mount_root; passwd; reboot"
+msgstr "Reboot the router. Early in startup, while the LED blinks rapidly, press Reset (button varies by model). Connect by cable, open a telnet session to 192.168.1.1 and run mount_root, passwd and reboot in order."
+
+msgid "Погода и атмосфера"
+msgstr "Weather and atmosphere"
+
+msgid "Подключитесь и выполните: passwd"
+msgstr "Connect and run passwd"
+
+msgid "Поиск фона"
+msgstr "Find a background"
+
+msgid "Поиск фона…"
+msgstr "Find a background…"
+
+msgid "Природа"
+msgstr "Nature"
+
+msgid "Работает"
+msgstr "Running"
+
+msgid "Развернуть"
+msgstr "Expand"
+
+msgid "Разрешить расчистку мышью и касанием"
+msgstr "Allow clearing with mouse and touch"
+
+msgid "Результаты поиска"
+msgstr "Search results"
+
+msgid "Сброс к заводским настройкам кнопкой reset (около 10 секунд). Все настройки будут потеряны."
+msgstr "Hold Reset for about 10 seconds to restore factory settings. All settings will be lost."
+
+msgid "Свернуть"
+msgstr "Collapse"
+
+msgid "Свет и эффекты"
+msgstr "Light and effects"
+
+msgid "Сезонный эффект входа"
+msgstr "Login season effect"
+
+msgid "Сезоны"
+msgstr "Seasons"
+
+msgid "Сила ветра"
+msgstr "Wind strength"
+
+msgid "Скорость"
+msgstr "Speed"
+
+msgid "Проведите мышью по снегу, чтобы расчистить его. Зажмите снег мышью или пальцем и катите комок. Поставьте два или три комка друг на друга. Четвёртый превратит снеговика в сугроб."
+msgstr "Move the mouse over snow to clear it. Press and hold with a mouse or finger and roll a snowball. Stack two or three snowballs. A fourth turns the snowman into a snowdrift."
+
+msgid "Убрать из избранного"
+msgstr "Remove from favorites"
+
+msgid "Узоры и материалы"
+msgstr "Patterns and materials"
+
+msgid "Устройств"
+msgstr "Devices"
+
+msgid "есть"
+msgstr "yes"
+
+msgid "☀️ Лето"
+msgstr "☀️ Summer"
+
+msgid "❄️ Зима"
+msgstr "❄️ Winter"
+
+msgid "🌸 Весна"
+msgstr "🌸 Spring"
+
+msgid "🍂 Осень"
+msgstr "🍂 Autumn"
+
+msgid "Кулер"
+msgstr "Fan"
+
+msgid "DNS Observer"
+msgstr "DNS Observer"
+
+msgid "Collector"
+msgstr "Collector"
+
+msgid "VPN / Direct"
+msgstr "VPN / Direct"
+
+msgid "выключен"
+msgstr "off"
+
+msgid "не запущен"
+msgstr "stopped"
+
+msgid "недоступен на этой архитектуре"
+msgstr "unavailable on this architecture"
+
+msgid "Collector не запущен"
+msgstr "Collector stopped"
+
+msgid "учёт выключен"
+msgstr "tracking disabled"
+
+msgid "учёт активен сегодня"
+msgstr "tracking active today"
+
+msgid "маршрут не определён"
+msgstr "unknown route"
+
+msgid "ожидает трафик"
+msgstr "waiting for traffic"
+
+msgid "Не удалось подтвердить перезагрузку. Обновите страницу вручную."
+msgstr "Could not confirm reboot. Reload the page manually."
+
+msgid "Распознано по приложениям"
+msgstr "Identified by app"
+
+msgid "Совпадения по IP с картой Steer"
+msgstr "IP matches in the Steer map"
+
+msgid "Дополнительно распознано через Steer"
+msgstr "Additional matches via Steer"
+
+msgid "Обе доли рассчитаны от всего трафика. Они могут пересекаться."
+msgstr "Both percentages use total traffic and may overlap."
+
+msgid "IP-правила"
+msgstr "IP rules"
+
+msgid "Источник неизвестен"
+msgstr "Unknown source"
+
+msgid "Расхождения источников"
+msgstr "Source discrepancies"
+
+msgid "Вне каталога"
+msgstr "Outside catalog"
+
+msgid "Диагностика распознавания"
+msgstr "Identification diagnostics"
+
+msgid "Сегодня с начала сбора в памяти. Расхождения уже входят в итог. Показаны крупнейшие назначения «Прочего»."
+msgstr "Today’s in-memory totals since collection began. Discrepancies are included. Largest destinations in “Other” are shown."
+
+msgid "dnsmasq: нет локального UDP-сокета на порту"
+msgstr "dnsmasq has no local UDP socket on port "
+
+msgid "UDP-порт занят"
+msgstr "UDP port in use"
+
+msgid "UDP-порт свободен"
+msgstr "UDP port available"
+
+msgid "Поиск по списку…"
+msgstr "Search list…"
+
+msgid "дБм · минимум"
+msgstr " dBm · minimum "
+
+msgid "24 ч назад"
+msgstr "24 h ago"
+
+msgid "Без активности"
+msgstr "Inactive"
+
+msgid "Видели недавно"
+msgstr "Seen recently"
+
+msgid "Все приложения"
+msgstr "All apps"
+
+msgid "Доступен"
+msgstr "Available"
+
+msgid "За 24 ч ·"
+msgstr "Last 24 h ·"
+
+msgid "За ретранслятором"
+msgstr "Behind a repeater"
+
+msgid "Загружаю историю…"
+msgstr "Loading history…"
+
+msgid "Клиенты Wi-Fi"
+msgstr "Wi-Fi clients"
+
+msgid "Линк ↑"
+msgstr "Link ↑"
+
+msgid "Линк ↓"
+msgstr "Link ↓"
+
+msgid "Нет замеров за час"
+msgstr "No samples for this hour"
+
+msgid "Нет почасовых данных"
+msgstr "No hourly data"
+
+msgid "Пакетов ↓ / ↑"
+msgstr "Packets ↓ / ↑"
+
+msgid "Показано в карточке"
+msgstr "Shown on card "
+
+msgid "Показать клиентов"
+msgstr "Show clients"
+
+msgid "Роутер видит сигнал до ретранслятора. Сигнал самого клиента доступен на ретрансляторе."
+msgstr "The router sees the repeater’s signal. Check the repeater for the client’s signal."
+
+msgid "Сегодня ↑"
+msgstr "Today ↑"
+
+msgid "Сегодня ↓"
+msgstr "Today ↓"
+
+msgid "Сигнал Wi-Fi"
+msgstr "Wi-Fi signal"
+
+msgid "Сигнал ретранслятора"
+msgstr "Repeater signal"
+
+msgid "Скрыть клиентов"
+msgstr "Hide clients"
+
+msgid "Трафик по часам"
+msgstr "Hourly traffic"
+
+msgid "Час назад"
+msgstr "One hour ago"
+
+msgid "Через"
+msgstr "Via "
+
+msgid "Через мост"
+msgstr "Via bridge"
+
+msgid "через"
+msgstr "via "
+
+msgid "Клиенты"
+msgstr "Clients"
+
+msgid "Сайт"
+msgstr "Website"
+
+msgid "Плеер"
+msgstr "Player"
+
+msgid "Компьютер"
+msgstr "Computer"
+
+msgid "Музыка"
+msgstr "Music"
+
+msgid "Облако"
+msgstr "Cloud"
+
+msgid "Приложения"
+msgstr "Apps"
+
+msgid "Видео"
+msgstr "Video"
+
+msgid "Чат"
+msgstr "Chat"
+
+msgid "Люди"
+msgstr "People"
+
+msgid "Камера"
+msgstr "Camera"
+
+msgid "Поиск"
+msgstr "Search"
+
+msgid "＋ Создать правило"
+msgstr "＋ Create rule"
+
+msgid "Изменить"
+msgstr "Edit"
+
+msgid "＋ Добавить адрес"
+msgstr "＋ Add address"
+
+msgid "Здесь показаны правила, созданные в интерфейсе. Записи, добавленные вручную в файл, сохраняются отдельно."
+msgstr "These rules were created in the interface. Entries added manually to the file are kept separately."
+
+msgid "Название приложения"
+msgstr "App name"
+
+msgid "Новое приложение"
+msgstr "New app"
+
+msgid "Мои правила"
+msgstr "My rules"
+
+msgid "Тип адреса"
+msgstr "Address type"
+
+msgid "Домен"
+msgstr "Domain"
+
+msgid "Порт"
+msgstr "Port"
+
+msgid "Домен или IP"
+msgstr "Domain or IP"
+
+msgid "Убрать адрес из правила?"
+msgstr "Remove this address from the rule?"
+
+msgid "Удалить адрес"
+msgstr "Delete address"
+
+msgid "Удалить правило со всеми адресами?"
+msgstr "Delete the rule and all its addresses?"
+
+msgid "Проверьте название, домены, IP и порты. Добавьте от 1 до 64 адресов."
+msgstr "Check the name, domains, IPs and ports. Add 1 to 64 addresses."
+
+msgid "Название или адрес уже есть в правилах. Выберите существующее правило или уберите повтор."
+msgstr "A rule already uses this name or address. Choose the existing rule or remove the duplicate."
+
+msgid "Список изменился. Откройте правила заново."
+msgstr "The list changed. Reopen the rules."
+
+msgid "Не удалось сохранить правило."
+msgstr "Could not save rule."
+
+msgid "Добавить к приложению"
+msgstr "Add to app"
+
+msgid "Значок"
+msgstr "Icon"
+
+msgid "Домен включает поддомены. Для IP укажите протокол и порт. На общем IP или CDN могут работать разные приложения."
+msgstr "Domains include subdomains. For an IP, specify the protocol and port. Shared IPs and CDNs can serve several apps."
+
+msgid "Правило включено"
+msgstr "Rule enabled"
+
+msgid "Показывать в истории точные совпадения домена из «Прочего»"
+msgstr "Show exact domain matches from “Other” in history"
+
+msgid "Удалить правило"
+msgstr "Delete rule"
+
+msgid "Не удалось загрузить правила."
+msgstr "Could not load rules."
+
+msgid "‹ Назад"
+msgstr "‹ Back"
+
+msgid "＋ Правило"
+msgstr "＋ Rule"
+
+msgid "Домены и IP-адреса приложений"
+msgstr "App domains and IP addresses"
+
+msgid "Для всех устройств и маршрутов"
+msgstr "All devices and routes"
+
+msgid "Подробнее"
+msgstr "Details"
+
+msgid "Магнит"
+msgstr "Magnit"
+
+msgid "Смотрим"
+msgstr "Smotrim"
+
+msgid "TVIP · Телевидение"
+msgstr "TVIP · TV"
+
+msgid "Сбер"
+msgstr "Sber"
+
+msgid "Альфа-Банк"
+msgstr "Alfa-Bank"
+
+msgid "ВТБ"
+msgstr "VTB"
+
+msgid "2ГИС"
+msgstr "2GIS"
+
+msgid "Пикабу"
+msgstr "Pikabu"
+
+msgid "Хабр"
+msgstr "Habr"
+
+msgid "СДЭК"
+msgstr "CDEK"
+
+msgid "Авто.ру"
+msgstr "Auto.ru"
+
+msgid "Ассистент"
+msgstr "Assistant"
+
+msgid "С полуночи ↓"
+msgstr "Since midnight ↓"
+
+msgid "С полуночи ↑"
+msgstr "Since midnight ↑"
+
+msgid "Записано за 24 часа"
+msgstr "Recorded in 24 h"
+
+msgid "Нет записей"
+msgstr "No entries"
+
+msgid "Не удалось обновить историю"
+msgstr "Could not refresh history"
+
+msgid "Коснитесь графика или используйте клавиши ← →, чтобы выбрать время."
+msgstr "Tap the chart or use the ← → keys to select a time."
+
+msgid "Сигнал самого клиента здесь не измеряется."
+msgstr "The client’s own signal is not measured here."
+
+msgid "Данные не со всех интерфейсов Wi‑Fi"
+msgstr "Some Wi-Fi interfaces have no data"
+
+msgid "Не удалось получить данные Wi‑Fi"
+msgstr "Could not retrieve Wi-Fi data"
+
+msgid "Не удалось отобразить список клиентов Wi‑Fi"
+msgstr "Could not display Wi-Fi clients"
+
+msgid "Как это работает"
+msgstr "How it works"
+
+msgid "Расписание и лимит"
+msgstr "Schedule and limit"
+
+msgid "Включить по сети"
+msgstr "Wake on LAN"
+
+msgid "Производитель"
+msgstr "Manufacturer"
+
+msgid "Группа"
+msgstr "Group"
+
+msgid "Подключение"
+msgstr "Connection"
+
+msgid "Расписание"
+msgstr "Schedule"
+
+msgid "Доступ"
+msgstr "Access"
+
+msgid "Без правил"
+msgstr "No rules"
+
+msgid "Нет блокировки"
+msgstr "Unblocked"
+
+msgid "Лимит"
+msgstr "Limit"
+
+msgid "Отключено"
+msgstr "Off"
+
+msgid "Лимит исчерпан"
+msgstr "Limit reached"
+
+msgid "Пауза до завтра"
+msgstr "Paused until tomorrow"
+
+msgid "Ручное правило"
+msgstr "Manual rule"
+
+msgid "Заблокированы"
+msgstr "Blocked"
+
+msgid "Разрешён"
+msgstr "Allowed"
+
+msgid "Заблокирован"
+msgstr "Blocked"
+
+msgid "Блокировка в"
+msgstr "Block at "
+
+msgid "До"
+msgstr "Until "
+
+msgid "Вручную"
+msgstr "Manual"
+
+msgid "Через группу"
+msgstr "Via group"
+
+msgid "Расписание группы"
+msgstr "Group schedule"
+
+msgid "Лимит группы"
+msgstr "Group limit"
+
+msgid "Доступ группы"
+msgstr "Group access"
+
+msgid "Верните доступ всей группе в разделе «Устройства»."
+msgstr "Restore access for the entire group under Devices."
+
+msgid "Действия"
+msgstr "Actions"
+
+msgid "«В сети» означает подключение к роутеру. «Разрешён» означает, что Nightfall не блокирует интернет. Доступность интернета не проверяется."
+msgstr "“Online” means connected to the router. “Allowed” means Nightfall is not blocking internet access. Internet connectivity is not tested."
+
+msgid "Через ретранслятор"
+msgstr "Via repeater"
+
+msgid "Ретранслятор"
+msgstr "Repeater"
+
+msgid "Ретранслятор может подменять MAC. Проверьте действие правила на самом устройстве."
+msgstr "The repeater may replace the MAC address. Check the rule on the device itself."
+
+msgid "Правило сохранено."
+msgstr "Rule saved."
+
+msgid "MAC ретранслятора"
+msgstr "Repeater MAC"
+
+msgid "Состояние соседа"
+msgstr "Neighbor state"
+
+msgid "Проверка ограничения"
+msgstr "Verify restriction"
+
+msgid "Выберите отдельное устройство. Блокировка общего адреса затронет других клиентов."
+msgstr "Select an individual device. Blocking a shared address affects other clients."
+
+msgid "Не подтверждено"
+msgstr "Unconfirmed"
+
+msgid "Заблокирован IPv4"
+msgstr "IPv4 blocked"
+
+msgid "За ретранслятором с подменой MAC ограничивается только IPv4. IPv6 не блокируется."
+msgstr "When a repeater replaces MAC addresses, only IPv4 can be restricted. IPv6 remains accessible."
+
+msgid "Отключить IPv4"
+msgstr "Block IPv4"
+
+msgid "Правило изменено."
+msgstr "Rule updated."
+
+msgid "Применение"
+msgstr "Applying"
+
+msgid "Проверьте аренду DHCP, подключение и правила nftables."
+msgstr "Check the DHCP lease, connection and nftables rules."
+
+msgid "Пауза на время"
+msgstr "Pause temporarily"
+
+msgid "Другие устройства"
+msgstr "Other devices"
+
+msgid "Сетевое оборудование"
+msgstr "Network equipment"
+
+msgid "Подтверждённый WDS-мост"
+msgstr "Verified WDS bridge"
+
+msgid "Проверяю версию"
+msgstr "Checking version"
+
+msgid "Скачиваю и проверяю подписанный архив"
+msgstr "Downloading and verifying signed archive"
+
+msgid "Проверяю содержимое архива"
+msgstr "Checking archive contents"
+
+msgid "Обновление не требуется."
+msgstr "No update needed."
+
+msgid "Устанавливаю версию %s"
+msgstr "Installing version %s"
+
+msgid "--check несовместим с --file"
+msgstr "--check cannot be combined with --file"
+
+msgid "coreutils-base64 установлен, но команда base64 недоступна"
+msgstr "coreutils-base64 is installed but the base64 command is unavailable"
+
+msgid "архив повреждён"
+msgstr "corrupt archive"
+
+msgid "в архиве недопустимые пути"
+msgstr "invalid archive paths"
+
+msgid "в архиве нет файлов темы Nightfall"
+msgstr "Nightfall theme files missing from archive"
+
+msgid "в архиве обнаружены недопустимые ссылки или специальные файлы"
+msgstr "archive contains invalid links or special files"
+
+msgid "для --allow-downgrade укажите --version или --file"
+msgstr "--allow-downgrade requires --version or --file"
+
+msgid "КРИТИЧЕСКАЯ ОШИБКА: откат не выполнен полностью. Требуется ручное восстановление."
+msgstr "CRITICAL ERROR. Rollback incomplete. Manual recovery required."
+
+msgid "неверный номер версии"
+msgstr "invalid version number"
+
+msgid "недоступна временная папка"
+msgstr "temporary directory unavailable"
+
+msgid "не найдена base64 и не обнаружен apk/opkg. Установите coreutils-base64 вручную"
+msgstr "base64 missing and neither apk nor opkg found. Install coreutils-base64 manually"
+
+msgid "Не удалось запустить Collector"
+msgstr "Could not start Collector"
+
+msgid "Не удалось настроить Collector: исправьте причину ошибки и выполните sh /etc/uci-defaults/40_nightfall-collector. После успешной настройки служба запустится."
+msgstr "Could not configure Collector. Resolve the error and run sh /etc/uci-defaults/40_nightfall-collector. The service will start after successful configuration."
+
+msgid "не удалось определить установленную версию"
+msgstr "could not determine installed version"
+
+msgid "не удалось подготовить ключ"
+msgstr "could not prepare key"
+
+msgid "не удалось получить список версий"
+msgstr "could not fetch version list"
+
+msgid "не удалось проверить типы записей архива"
+msgstr "could not verify archive entry types"
+
+msgid "не удалось создать рабочую папку"
+msgstr "could not create working directory"
+
+msgid "не удалось сохранить прежние файлы; обновление отменено, установленная версия не изменена"
+msgstr "could not back up previous files. Update canceled. Installed version unchanged"
+
+msgid "не удалось узнать последнюю версию"
+msgstr "could not determine latest version"
+
+msgid "не удалось установить coreutils-base64 через apk. Выполните: apk update && apk add coreutils-base64"
+msgstr "could not install coreutils-base64 via apk. Run apk update && apk add coreutils-base64"
+
+msgid "не удалось установить coreutils-base64 через opkg. Выполните: opkg update && opkg install coreutils-base64"
+msgstr "could not install coreutils-base64 via opkg. Run opkg update && opkg install coreutils-base64"
+
+msgid "нужен usign (apk add usign или opkg install usign)"
+msgstr "usign required (apk add usign or opkg install usign)"
+
+msgid "Ошибка установки, прежняя версия восстановлена."
+msgstr "Installation failed. Previous version restored."
+
+msgid "после --version нужен номер, например v1.16.2"
+msgstr "specify a version after --version, e.g. v1.16.2"
+
+msgid "Службы Nightfall ещё работают. Установка прервана до замены файлов."
+msgstr "Nightfall services are still running. Installation stopped before replacing files."
+
+msgid "Сначала отключите поиск имён: /usr/libexec/nightfall-relay-names-setup disable"
+msgstr "Disable name lookup first with /usr/libexec/nightfall-relay-names-setup disable"
+
+msgid "список версий пуст"
+msgstr "empty version list"
+
+msgid "Пакет %s уже установлен. Используйте пакетный менеджер вместо TAR."
+msgstr "Package %s already installed. Use the package manager instead of TAR."
+
+msgid "неизвестный параметр: %s (справка: --help)"
+msgstr "unknown option: %s (see --help)"
+
+msgid "нет действительной подписи %s.sig"
+msgstr "no valid signature for %s.sig"
+
+msgid "не удалось скачать и проверить релиз %s"
+msgstr "could not download and verify release %s"
+
+msgid "после установки версия %s, ожидалась %s. Что-то пошло не так: проверьте свободное место (df -h) и повторите с --force."
+msgstr "installed version %s, expected %s. Check free space (df -h) and retry with --force."
+
+msgid "файл не найден: %s"
+msgstr "file not found: %s"
+
+msgid "некорректная версия архива"
+msgstr "invalid archive version"
+
+msgid "ожидался стабильный релиз"
+msgstr "stable release expected"
+
+msgid "контрольная сумма не совпала"
+msgstr "checksum mismatch"
+
+msgid "подпись релиза отсутствует или неверна"
+msgstr "release signature missing or invalid"
+
+msgid "в релизе %s лежит архив версии %s"
+msgstr "release %s contains archive version %s"
+
+msgid "слишком старый релиз, нужна версия от %s"
+msgstr "release too old. Requires %s or later"
+
+msgid "понижение версии запрещено (%s -> %s)"
+msgstr "downgrade blocked (%s -> %s)"
+
+msgid "Пакет %s установлен пакетным менеджером, TAR-обновление отклонено. Обновляйте пересборкой прошивки или смените способ установки: docs/PACKAGED-INSTALLS.md"
+msgstr "Package %s is managed by the package manager. TAR update rejected. Rebuild the firmware or change installation method as described in docs/PACKAGED-INSTALLS.en.md"
+
+msgid "Снеговики"
+msgstr "Snowmen"
+
+msgid "Галерея"
+msgstr "Gallery"
+
+msgid "Конструктор"
+msgstr "Builder"
+
+msgid "Четвёртый комок"
+msgstr "Fourth snowball"
+
+msgid "Случайно"
+msgstr "Random"
+
+msgid "Классика"
+msgstr "Classic"
+
+msgid "Взрыв"
+msgstr "Burst"
+
+msgid "Плюх"
+msgstr "Splash"
+
+msgid "Домино"
+msgstr "Dominoes"
+
+msgid "Побег"
+msgstr "Escape"
+
+msgid "Кристаллы"
+msgstr "Crystals"
+
+msgid "Сюрприз"
+msgstr "Surprise"
+
+msgid "Снежная мастерская"
+msgstr "Snow Workshop"
+
+msgid "Настройки зимы"
+msgstr "Winter settings"
+
+msgid "Выбор сохраняется в этом браузере."
+msgstr "Your selection is saved in this browser."
+
+msgid "Хранилище недоступно. Изменения действуют до перезагрузки."
+msgstr "Storage unavailable. Changes last until reload."
+
+msgid "Персонаж"
+msgstr "Character"
+
+msgid "Случайный выбор"
+msgstr "Random selection"
+
+msgid "Из избранных"
+msgstr "From favorites"
+
+msgid "Случайный образ"
+msgstr "Random look"
+
+msgid "Сохранить и выбрать"
+msgstr "Save and select"
+
+msgid "Вернуть исходный вид"
+msgstr "Restore original look"
+
+msgid "Шарф"
+msgstr "Scarf"
+
+msgid "Шапка и аксессуары"
+msgstr "Hat and accessories"
+
+msgid "Головной убор и очки"
+msgstr "Headwear and glasses"
+
+msgid "Выражение лица"
+msgstr "Expression"
+
+msgid "Шарф появляется на третьем комке. Изменения применятся к новым фигуркам."
+msgstr "The scarf appears on the third snowball. Changes apply to new figures."
+
+msgid "Атмосфера"
+msgstr "Atmosphere"
+
+msgid "Северное сияние"
+msgstr "Northern lights"
+
+msgid "Цвет сияния"
+msgstr "Aurora color"
+
+msgid "Полярный"
+msgstr "Polar"
+
+msgid "Сиреневый"
+msgstr "Lilac"
+
+msgid "Лазурный"
+msgstr "Azure"
+
+msgid "Падающие звёзды"
+msgstr "Shooting stars"
+
+msgid "Автоматическая метель"
+msgstr "Automatic blizzard"
+
+msgid "Случайные события"
+msgstr "Random events"
+
+msgid "Курсор"
+msgstr "Cursor"
+
+msgid "Ветер"
+msgstr "Wind"
+
+msgid "Морозная кисть"
+msgstr "Frost brush"
+
+msgid "Звёздная пыль"
+msgstr "Stardust"
+
+msgid "Фонарик"
+msgstr "Flashlight"
+
+msgid "Вихрь"
+msgstr "Whirlwind"
+
+msgid "Снежная кисть"
+msgstr "Snow brush"
+
+msgid "Лапки"
+msgstr "Paw prints"
+
+msgid "Эффект курсора"
+msgstr "Cursor effect"
+
+msgid "Проведите мышью по свободной части экрана. Форма стрелки не меняется."
+msgstr "Move the mouse over the background. The pointer shape stays unchanged."
+
+msgid "60% снеговики · 30% звери · 8% особые · 2% секретные"
+msgstr "60% snowmen · 30% animals · 8% special · 2% secret"
+
+msgid "А-у-у"
+msgstr "Awooo"
+
+msgid "Абрикос"
+msgstr "Apricot"
+
+msgid "В избранное."
+msgstr "Add to favorites."
+
+msgid "В подборке %s из 85"
+msgstr "%s of 85 selected"
+
+msgid "Ваниль"
+msgstr "Vanilla"
+
+msgid "Время суток"
+msgstr "Time of day"
+
+msgid "Выбрать"
+msgstr "Choose"
+
+msgid "Гранат"
+msgstr "Garnet"
+
+msgid "День"
+msgstr "Day"
+
+msgid "Животные"
+msgstr "Animals"
+
+msgid "Звери"
+msgstr "Animals"
+
+msgid "Интерактивность"
+msgstr "Interaction"
+
+msgid "Ирис"
+msgstr "Iris"
+
+msgid "Карамель"
+msgstr "Caramel"
+
+msgid "Клюква"
+msgstr "Cranberry"
+
+msgid "Корона"
+msgstr "Crown"
+
+msgid "Лазурь"
+msgstr "Azure"
+
+msgid "Лайм"
+msgstr "Lime"
+
+msgid "Лёд"
+msgstr "Ice"
+
+msgid "Максимальная"
+msgstr "Maximum"
+
+msgid "Малиновый бархат"
+msgstr "Raspberry velvet"
+
+msgid "Мандарин"
+msgstr "Tangerine"
+
+msgid "Море"
+msgstr "Sea"
+
+msgid "Мята"
+msgstr "Mint"
+
+msgid "Нажмите ♡ у любимых героев"
+msgstr "Tap ♡ to add favorites"
+
+msgid "Не получилось. Повторить?"
+msgstr "Failed. Try again?"
+
+msgid "Обычное"
+msgstr "Neutral"
+
+msgid "Особые"
+msgstr "Special"
+
+msgid "Очки"
+msgstr "Glasses"
+
+msgid "Пион"
+msgstr "Peony"
+
+msgid "Пихта"
+msgstr "Fir"
+
+msgid "Подмигивание"
+msgstr "Wink"
+
+msgid "Полярный шарф"
+msgstr "Polar scarf"
+
+msgid "Производительность"
+msgstr "Performance"
+
+msgid "Реальная"
+msgstr "Local"
+
+msgid "Свой стиль"
+msgstr "Custom"
+
+msgid "Сезон"
+msgstr "Season"
+
+msgid "Секретные"
+msgstr "Secret"
+
+msgid "Сирень"
+msgstr "Lilac"
+
+msgid "Случайная"
+msgstr "Random"
+
+msgid "Стандартная"
+msgstr "Standard"
+
+msgid "Убрать из избранных."
+msgstr "Remove from favorites."
+
+msgid "Удивление"
+msgstr "Surprised"
+
+msgid "Улыбка"
+msgstr "Smile"
+
+msgid "Ушки"
+msgstr "Ears"
+
+msgid "Цилиндр"
+msgstr "Top hat"
+
+msgid "Черника"
+msgstr "Blueberry"
+
+msgid "Шапка"
+msgstr "Hat"
+
+msgid "Экономная"
+msgstr "Eco"
+
+msgid "Ясная"
+msgstr "Clear"
+
+msgid "Включить учёт трафика по приложениям?"
+msgstr "Enable per-app traffic tracking?"
+
+msgid "Будет включён журнал DNS в dnsmasq (в памяти роутера) и dnsmasq перезапустится на пару секунд."
+msgstr "This enables in-memory DNS logging and restarts dnsmasq for a few seconds."
+
+msgid "Выключить учёт трафика по приложениям?"
+msgstr "Disable per-app traffic tracking?"
+
+msgid "Журнал DNS в dnsmasq будет возвращён к прежним настройкам."
+msgstr "This restores the previous dnsmasq DNS logging settings."
+
+msgid "строка 1"
+msgstr "line 1"
+
+msgid "строка 2"
+msgstr "line 2"
+
+msgid "Помпон"
+msgstr "Pom-pom"
+
+msgid "Джентльмен"
+msgstr "Gentleman"
+
+msgid "Меломан"
+msgstr "Music lover"
+
+msgid "Художник"
+msgstr "Artist"
+
+msgid "Зайчонок"
+msgstr "Bunny"
+
+msgid "Белый медведь"
+msgstr "Polar bear"
+
+msgid "Котёнок"
+msgstr "Kitten"
+
+msgid "Панда"
+msgstr "Panda"
+
+msgid "Лисёнок"
+msgstr "Fox cub"
+
+msgid "Пингвин"
+msgstr "Penguin"
+
+msgid "Совёнок"
+msgstr "Owlet"
+
+msgid "Щенок"
+msgstr "Puppy"
+
+msgid "Тюлень"
+msgstr "Seal"
+
+msgid "Оленёнок"
+msgstr "Fawn"
+
+msgid "Робот"
+msgstr "Robot"
+
+msgid "Космонавт"
+msgstr "Astronaut"
+
+msgid "Ледяной дракон"
+msgstr "Ice dragon"
+
+msgid "Снежный король"
+msgstr "Snow king"
+
+msgid "Ёжик"
+msgstr "Hedgehog"
+
+msgid "Енот"
+msgstr "Raccoon"
+
+msgid "Белочка"
+msgstr "Squirrel"
+
+msgid "Хаски"
+msgstr "Husky"
+
+msgid "Песец"
+msgstr "Arctic fox"
+
+msgid "Снегирь"
+msgstr "Bullfinch"
+
+msgid "Мамонтёнок"
+msgstr "Baby mammoth"
+
+msgid "Дикобраз"
+msgstr "Porcupine"
+
+msgid "Выдра"
+msgstr "Otter"
+
+msgid "Бобр"
+msgstr "Beaver"
+
+msgid "Барсук"
+msgstr "Badger"
+
+msgid "Хомячок"
+msgstr "Hamster"
+
+msgid "Альпака"
+msgstr "Alpaca"
+
+msgid "Пони"
+msgstr "Pony"
+
+msgid "Овечка"
+msgstr "Lamb"
+
+msgid "Летучая мышка"
+msgstr "Bat"
+
+msgid "Ледяной кит"
+msgstr "Ice whale"
+
+msgid "Зимний волшебник"
+msgstr "Winter wizard"
+
+msgid "Снежная фея"
+msgstr "Snow fairy"
+
+msgid "Снежный дух"
+msgstr "Snow spirit"
+
+msgid "Ледяной единорог"
+msgstr "Ice unicorn"
+
+msgid "Северный дракон"
+msgstr "Northern dragon"
+
+msgid "Капибара"
+msgstr "Capybara"
+
+msgid "Бурундук"
+msgstr "Chipmunk"
+
+msgid "Морская выдра"
+msgstr "Sea otter"
+
+msgid "Волчонок"
+msgstr "Wolf cub"
+
+msgid "Лосёнок"
+msgstr "Moose calf"
+
+msgid "Красная панда"
+msgstr "Red panda"
+
+msgid "Лама"
+msgstr "Llama"
+
+msgid "Горный козлик"
+msgstr "Mountain goat"
+
+msgid "Пингвинёнок"
+msgstr "Penguin chick"
+
+msgid "Синичка"
+msgstr "Titmouse"
+
+msgid "Лебедь"
+msgstr "Swan"
+
+msgid "Мышонок"
+msgstr "Mouse"
+
+msgid "Енотовидная собака"
+msgstr "Raccoon dog"
+
+msgid "Сибирский кот"
+msgstr "Siberian cat"
+
+msgid "Самоед"
+msgstr "Samoyed"
+
+msgid "Хранитель леса"
+msgstr "Forest guardian"
+
+msgid "Дух сияния"
+msgstr "Aurora spirit"
+
+msgid "Ледяной голем"
+msgstr "Ice golem"
+
+msgid "Облачный дракон"
+msgstr "Cloud dragon"
+
+msgid "Звёздный оленёнок"
+msgstr "Star fawn"
+
+msgid "Косуля"
+msgstr "Roe deer"
+
+msgid "Кабанчик"
+msgstr "Wild boar"
+
+msgid "Росомаха"
+msgstr "Wolverine"
+
+msgid "Пищуха"
+msgstr "Pika"
+
+msgid "Летяга"
+msgstr "Flying squirrel"
+
+msgid "Филин"
+msgstr "Eagle owl"
+
+msgid "Дятел"
+msgstr "Woodpecker"
+
+msgid "Ворон"
+msgstr "Raven"
+
+msgid "Горностай"
+msgstr "Stoat"
+
+msgid "Рысь"
+msgstr "Lynx"
+
+msgid "Морж"
+msgstr "Walrus"
+
+msgid "Нарвал"
+msgstr "Narwhal"
+
+msgid "Белуха"
+msgstr "Beluga"
+
+msgid "Императорский пингвин"
+msgstr "Emperor penguin"
+
+msgid "Овцебык"
+msgstr "Musk ox"
+
+msgid "Огненный лис"
+msgstr "Fire fox"
+
+msgid "Лунный зайчик"
+msgstr "Moon bunny"
+
+msgid "Кристальный кот"
+msgstr "Crystal cat"
+
+msgid "Облачная овечка"
+msgstr "Cloud sheep"
+
+msgid "Лесной гном"
+msgstr "Forest gnome"
+
+msgid "Морозный феникс"
+msgstr "Frost phoenix"
+
+msgid "Космический кит"
+msgstr "Space whale"
+
+msgid "Великан-малыш"
+msgstr "Little giant"
+
+msgid "Часовщик"
+msgstr "Clockmaker"
+
+msgid "Иллюзионист"
+msgstr "Illusionist"
