@@ -8,7 +8,7 @@
 	var modules = window.NFSeasonModules = window.NFSeasonModules || {};
 	var canvas, ctx, active = null, activeName = '', raf = 0, width = 1, height = 1, dpr = 1;
 	var last = 0, pointer = { x: -1000, y: -1000, vx: 0, vy: 0, active: false, down: false, type: '' };
-	var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+	var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var random = function (a, b) { return a + Math.random() * (b - a); };
 	function seasonName() {
@@ -17,13 +17,13 @@
 		if (login && value === 'off') return '';
 		return value === 'snow' ? 'winter' : value === 'leaves' ? 'autumn' : value;
 	}
-	function motionAllowed() { return !reduced && root.getAttribute('data-nf-motion') !== 'off' && !document.hidden; }
+	function motionAllowed() { return !(reduced && reduced.matches) && root.getAttribute('data-nf-motion') !== 'off' && !document.hidden; }
 	function settings() {
 		return {
 			density: clamp(+(root.getAttribute('data-nf-snow-density') || 55), 0, 100),
 			wind: clamp(+(root.getAttribute('data-nf-snow-wind') || 30), 0, 100),
 			pile: clamp(+(root.getAttribute('data-nf-snow-pile') || 150), 10, 200),
-			interaction: root.getAttribute('data-nf-snow-interaction') !== 'off'
+			interaction: root.getAttribute('data-nf-snow-interaction') !== 'off' && root.getAttribute('data-nf-world-interact') !== 'off'
 		};
 	}
 	function mobileSnowExtension() {
@@ -38,11 +38,15 @@
 		return Math.max(safe, 120);
 	}
 	function resize() {
-		if (!canvas) return;
+		if (!ctx) return;
 		width = Math.max(1, window.innerWidth || 1);
 		var extension = mobileSnowExtension();
 		height = Math.max(1, window.innerHeight || 1) + extension;
 		dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+		if (/^(winter|spring|summer|autumn)$/.test(seasonName())) {
+			var low = width < 768 || root.getAttribute('data-nf-world-quality') === 'eco';
+			dpr = Math.min(dpr, Math.sqrt((low ? 830000 : 3100000)/(width*height)));
+		}
 		canvas.width = Math.round(width * dpr);
 		canvas.height = Math.round(height * dpr);
 		canvas.style.width = width + 'px';
@@ -59,7 +63,6 @@
 		canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0';
 		document.body.appendChild(canvas);
 		ctx = canvas.getContext('2d', { alpha: true });
-		if (ctx) resize();
 	}
 	function stopFrame() {
 		if (raf) window.cancelAnimationFrame(raf);
@@ -69,28 +72,29 @@
 		if (active && active.destroy) active.destroy();
 		active = null;
 		activeName = '';
-		if (ctx) ctx.clearRect(0, 0, width, height);
+		if (canvas) canvas.width = canvas.height = 0;
 	}
 	function frame(now) {
 		raf = 0;
 		if (!active || document.hidden) return;
+		var force = !last, cfg = settings();
 		var dt = clamp((last ? now - last : 16.67) / 16.67, 0.25, 2.5);
 		last = now;
 		var animate = motionAllowed();
-		if (active.update) active.update(dt, now, animate, pointer, settings());
+		if (active.update) active.update(dt, now, animate, pointer, cfg);
 		/* Pointer velocity is an impulse, not a permanent force while the cursor is still. */
 		pointer.vx *= 0.72; pointer.vy *= 0.72;
 		if (Math.abs(pointer.vx) < 0.05) pointer.vx = 0;
 		if (Math.abs(pointer.vy) < 0.05) pointer.vy = 0;
-		if (ctx) {
+		if (ctx && (!active.shouldDraw || active.shouldDraw(force || !animate))) {
 			ctx.clearRect(0, 0, width, height);
-			if (active.draw) active.draw(ctx, width, height, now, pointer, settings());
+			if (active.draw) active.draw(ctx, width, height, now, pointer, cfg);
 		}
 		if (animate) raf = window.requestAnimationFrame(frame);
 	}
 	function start() {
 		var next = seasonName();
-		if (!modules[next]) {
+		if (!Object.prototype.hasOwnProperty.call(modules, next)) {
 			stopFrame(); destroySeason();
 			return;
 		}
@@ -98,12 +102,16 @@
 		if (!ctx) return;
 		if (next !== activeName) {
 			stopFrame(); destroySeason();
+			resize();
 			activeName = next;
-			active = modules[next]({
+			var api = {
 				width: width, height: height, dpr: dpr, root: root,
 				random: random, clamp: clamp, settings: settings,
 				pointer: pointer
-			});
+			};
+			api.world = next === 'winter' && !!window.NFScenery && !document.body.classList.contains('nf-blank');
+			active = modules[next](api);
+			if (next === 'winter' && window.NFScenery) active = window.NFScenery.winter(api, active);
 			if (active && active.resize) active.resize(width, height, dpr);
 		}
 		if (!active) return;
@@ -137,8 +145,19 @@
 		if (document.hidden) { stopFrame(); last = 0; pointer.active = false; pointer.down = false; }
 		else start();
 	});
-	window.addEventListener('resize', function () { resize(); start(); }, { passive: true });
-	document.addEventListener('nf-prefs', start);
+	window.addEventListener('resize', function () { if (active) resize(); start(); }, { passive: true });
+	if (reduced && reduced.addEventListener) reduced.addEventListener('change', start);
+	if (window.MutationObserver) {
+		new MutationObserver(function () {
+			if (active && !document.hidden && !motionAllowed()) start();
+		}).observe(root, {attributes:true, attributeFilter:['data-darkmode']});
+	}
+	var quality = root.getAttribute('data-nf-world-quality');
+	document.addEventListener('nf-prefs', function () {
+		var next = root.getAttribute('data-nf-world-quality');
+		if (active && quality !== next) resize();
+		quality = next; start();
+	});
 	document.addEventListener('nf-season-ready', start);
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
 	else start();

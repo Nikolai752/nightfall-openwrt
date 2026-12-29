@@ -15,12 +15,20 @@
 		}
 		refs.scale.value = String(prefs.bgScale);
 		refs.scale.disabled = prefs.bg === 'mica' || prefs.bg === 'flat' || prefs.bg === 'aurora' || prefs.bg === 'waves' || prefs.bg === 'mesh' || prefs.bg === 'sunset' || prefs.bg === 'ocean' || prefs.bg === 'tod' || prefs.bg === 'weather';
-		if (refs.wxSec) refs.wxSec.hidden = prefs.bg !== 'weather';
-		if (refs.snowSec) refs.snowSec.hidden = prefs.bg !== 'snow';
+		var seasonal = /^(seasonal|snow|spring|summer|leaves)$/.test(prefs.bg);
+		refs.updateSeason(seasonal);
+		refs.patternScale.hidden = seasonal;
+		Object.keys(refs.worldFields).forEach(function(k){ refs.worldFields[k].value = prefs[k]; });
+		refs.worldAnimals.checked = prefs.worldAnimals !== false;
+		refs.worldInteract.checked = prefs.worldInteract !== false;
+		var realWeather = seasonal && prefs.worldWeather === 'real';
+		var weatherHost = realWeather ? refs.wxSlot : refs.wxHome;
+		if (refs.wxSec.parentNode !== weatherHost) weatherHost.appendChild(refs.wxSec);
+		refs.wxSec.hidden = prefs.bg !== 'weather' && !realWeather;
+		if (refs.snowSec) refs.snowSec.hidden = !seasonal || calendarScene(prefs.bg) !== 'snow';
 		refs.snowDensity.value = String(prefs.snowDensity == null ? 55 : prefs.snowDensity);
 		refs.snowWind.value = String(prefs.snowWind == null ? 30 : prefs.snowWind);
 		refs.snowPile.value = String(prefs.snowPile == null ? 150 : prefs.snowPile);
-		refs.snowInteraction.checked = prefs.snowInteraction !== false;
 		if (refs.wxLat) { refs.wxLat.value = prefs.wxLat || ''; refs.wxLon.value = prefs.wxLon || ''; }
 		refs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
 		[ [ 'density', 'normal' ], [ 'font', 'md' ], [ 'fontFam', '' ], [ 'icStyle', 'line' ], [ 'radius', 'md' ], [ 'glass', 'on' ], [ 'chart', 'area' ], [ 'chartPal', 'accent' ], [ 'chartW', '2' ], [ 'loginBg', 'mica' ], [ 'loginSeason', 'off' ], [ 'constKind', 'net' ], [ 'glassTone', 'auto' ], [ 'ovSize', 'md' ] ].forEach(function (k) {

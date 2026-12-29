@@ -30,7 +30,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 
 > **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
-**[Winter Blue v10](docs/WINTER-BLUE.zh-CN.md)** · 在个性化设置中选择雪景并打开 Winter Blue 设置。登录页启用冬季背景后，右下角会显示齿轮按钮。
+**[雪人工坊 · Winter Blue v11](docs/WINTER-BLUE.zh-CN.md)** · 个性化 → 外观 → 季节 → 冬季 → 互动雪景。统一四季风景、动态动物、深雪堆、85 个角色、自定义构建器、八种第四雪球效果。 · [四季](docs/SEASONS.zh-CN.md)
 
 **LuCI 简体中文界面。** [v1.32.2](CHANGELOG.md) 修复了自监控卡片、计量单位和诊断消息中残留的俄文。更新后请重新登录 LuCI 并按 `Ctrl+F5` 强制刷新。
 
@@ -89,6 +89,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 - 12 种强调色，也可自定义颜色。
 - **一键预设主题：** Nord、Dracula、Tokyo Night、Gruvbox、Catppuccin、Rosé Pine、OLED、Terminal、Paper，以及 Night、Aurora、Graphite、Sakura。
 - **动态背景：** Mica、点阵、网格、星空、极光、波浪、流光、粒子、霓虹、日落、海洋、雪、雨、一天中的时间和天气。天气背景使用 Open-Meteo 或 wttr.in，直接在浏览器中获取数据，无需 API 密钥；在某些国家/地区可能需要让设备通过 VPN 访问。另有动画星座效果。
+- **四季：** 统一湖畔风景、时段、天气、动物及互动；雪人工坊提供图库与自定义构建器。[使用说明、截图及设置](docs/SEASONS.zh-CN.md)。
 - **图表：** 面积图、折线图、柱状图、阶梯图；10 种配色、线宽和网格设置；可根据负载显示绿/黄/红色线条，并带有流动高光和数字滚动动画。内存和存储使用条会根据占用率改变颜色。
 - 页面切换动画、闪烁的“在线”指示点和按钮波纹效果；所有动画均可在“个性化”中关闭。
 - “个性化”菜单分为“主题、外观、登录、概览、更多”选项卡。设置保存在路由器上，可在不同浏览器之间同步。

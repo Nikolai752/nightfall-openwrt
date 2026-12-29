@@ -436,7 +436,11 @@ html[data-nf-bg="snow"] body:not(.nf-blank)::before,
 html[data-nf-bg="snow"] body:not(.nf-blank)::after {
 	background-image: none !important; animation: none !important;
 }
-/* Summer is painted entirely by summer.js; disable the former blurred pseudo-scene. */
+/* A single canvas provides weather and particles. Avoid duplicate CSS animations. */
+html[data-nf-bg="spring"] body:not(.nf-blank)::before,
+html[data-nf-bg="spring"] body:not(.nf-blank)::after,
+html[data-nf-bg="leaves"] body:not(.nf-blank)::before,
+html[data-nf-bg="leaves"] body:not(.nf-blank)::after,
 html[data-nf-bg="summer"] body:not(.nf-blank)::before,
 html[data-nf-bg="summer"] body:not(.nf-blank)::after {
 	background: none !important; background-image: none !important;
@@ -742,3 +746,212 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] #view #wi
   .nf-apps-dialog .nf-rule-address:not(.endpoint) input:first-of-type { flex: 1 1 0; }
   .nf-apps-dialog .nf-rule-address button { margin-left: auto; }
 }
+
+/* Seasons share the flyout's accent, controls and preference store. */
+.nf-pop button.nf-world-launch {
+	display:flex; align-items:center; gap:9px; width:100%; margin:8px 0; padding:7px 10px 7px 7px;
+	border:1px solid var(--nf-border); border-radius:12px; font:inherit; font-weight:600;
+	color:inherit; background:var(--nf-ctrl); cursor:pointer;
+}
+.nf-pop .nf-world-launch canvas {width:44px;height:34px;object-fit:cover;border-radius:7px}
+.nf-pop .nf-world-launch span:last-child {margin-left:auto;font-size:12px;font-weight:500;opacity:.85}
+.nf-pop .nf-world-launch::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-right:3px}
+.nf-pop .nf-world-launch:is(.is-current,:hover) {border-color:var(--nf-accent);background:color-mix(in srgb,var(--nf-accent) 8%,transparent)}
+.nf-pop dialog.nf-world {
+	--lake:#f5f9fe; --wave:#fff; --edge:#ceddeb; --ink:#142e47; --muted:#49627a; --tint:var(--nf-accent);
+	width:min(700px,calc(100vw - 24px)); max-width:none; height:fit-content; max-height:92vh; max-height:92dvh;
+	position:fixed; inset:0; margin:auto; padding:0; border-radius:20px; box-sizing:border-box;
+	border:1px solid var(--edge); background:var(--lake); color:var(--ink);
+	box-shadow:0 24px 80px #06142640; overflow:hidden; font:inherit; font-size:14px; text-align:left;
+}
+[data-darkmode="true"] .nf-pop dialog.nf-world {
+	--lake:#0b2035; --wave:#122d47; --edge:#30506b; --ink:#edf7ff; --muted:#adc6de; --tint:#73e5d2;
+}
+.nf-pop dialog.nf-world[open] {display:flex;flex-direction:column}
+.nf-world::backdrop {background:#06122585;backdrop-filter:blur(4px)}
+.nf-world-head {display:flex;align-items:center;gap:8px;padding:13px 20px;background:var(--wave);border-bottom:1px solid var(--edge)}
+.nf-world-head strong {font-size:21px;letter-spacing:-.4px;margin-right:auto;color:inherit}
+.nf-world-head button.nf-world-icon {border:1px solid var(--edge);border-radius:50%;width:36px;height:36px;color:inherit;font:22px/1 system-ui;padding:0;background:transparent;cursor:pointer}
+.nf-world-head .nf-world-icon:is(:hover,[aria-pressed=true]) {color:var(--tint);border-color:currentColor}
+.nf-world-body {padding:20px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.nf-world-scenes,.nf-world-fields,.nf-world-switches,.nf-world-sliders {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.nf-world-scenes button.nf-season-card {position:relative;padding:0;min-width:0;height:auto;border:1px solid var(--edge);border-radius:12px;overflow:hidden;background:var(--wave);font:inherit;font-weight:600;cursor:pointer;color:inherit}
+.nf-season-card canvas {display:block;width:100%;height:auto}
+.nf-season-card span {display:block;line-height:34px;text-align:center}
+.nf-world-scenes button.nf-season-card:is(:hover,[aria-pressed=true]) {border-color:var(--tint);color:var(--tint);box-shadow:0 0 0 1px var(--tint)}
+.nf-world-scenes button.nf-season-card[aria-pressed=true]::after {
+	content:"✓";position:absolute;top:5px;right:5px;border-radius:50%;font:bold 14px/21px system-ui;
+	width:21px;color:#0b3657;background:white;box-shadow:0 1px 5px #071c4370;text-align:center;
+}
+.nf-world-fields,.nf-world-sliders {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+.nf-world .nf-world-field {display:grid;gap:6px;font-size:13px;min-width:0;color:var(--muted)}
+.nf-world .nf-world-field select.nf-sel {width:100%;min-width:0;max-width:100%;height:39px;margin:0;padding:0 10px;border:1px solid var(--edge);border-radius:10px;background-color:var(--wave);color:var(--ink);font:inherit;font-size:14px}
+.nf-world-switches {grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.nf-world-switches label.nf-pop-row {margin:0;padding:10px 12px;border:1px solid var(--edge);border-radius:11px;background:var(--wave);color:inherit;cursor:pointer}
+.nf-world-snow {margin-top:20px;border-top:1px solid var(--edge)}
+.nf-world-sliders .nf-rng {margin:0;min-width:0}
+.nf-world-sliders .nf-rng-t {font-size:13px;gap:5px;color:var(--muted)}
+.nf-world-sliders .nf-rng-t output {color:var(--ink);font-variant-numeric:tabular-nums}
+.nf-world .nf-snow-settings .nfw-row {border:1px solid var(--edge);border-radius:13px;background:var(--wave);padding:12px 14px;margin:16px 0 0}
+.nf-world .nf-snow-settings .nfw-label {color:var(--ink);font-size:14px}
+.nf-world .nf-snow-settings button.nfw-open {font:inherit;font-weight:600;border-radius:10px;padding:9px 14px;color:var(--tint);border:1px solid var(--tint);background:color-mix(in srgb,var(--tint) 9%,transparent);cursor:pointer}
+.nf-world .nf-snow-settings button.nfw-open:hover {background:color-mix(in srgb,var(--tint) 17%,transparent)}
+@media(max-width:680px){
+	.nf-pop dialog.nf-world {width:calc(100vw - 16px);max-height:96dvh;border-radius:16px}
+	.nf-world-head {padding:9px 14px}
+	.nf-world-body {padding:14px}
+	.nf-world-scenes {gap:5px}
+	.nf-world-scenes button.nf-season-card {border-radius:9px;font-size:12px}
+	.nf-world-scenes .nf-season-card canvas {height:52px;object-fit:cover}
+	.nf-world-fields,.nf-world-switches,.nf-world-sliders {grid-template-columns:minmax(0,1fr);gap:9px;margin-top:14px}
+	.nf-world .nf-world-field {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+	.nf-world .nf-world-field select.nf-sel {width:48%;min-width:133px;flex-grow:1;max-width:56%}
+	.nf-world-switches {border-block:1px solid var(--edge);padding:5px 0;gap:0}
+	.nf-world-switches label.nf-pop-row {background:none;border:none;padding:7px 0;min-height:40px}
+	.nf-world-snow {margin-top:0;border:none}
+	.nf-world .nf-snow-settings .nfw-row {padding:10px;margin-top:10px}
+	.nf-world .nf-snow-settings button.nfw-open {padding:9px 10px}
+}
+
+/* Winter belongs to the single Seasons dialog. */
+.nf-world .nf-world-snow[hidden] {display:none!important}
+.nf-world .nf-world-snow {padding:0 12px 12px;border:1px solid var(--edge);border-radius:13px;background:var(--wave);min-width:0}
+.nf-world .nf-world-snow-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;list-style:none;padding:12px 2px;color:var(--ink);font-weight:650;cursor:pointer}
+.nf-world .nf-world-snow-heading::-webkit-details-marker {display:none}
+.nf-world .nf-world-snow-heading::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-right:5px}
+.nf-world .nf-world-snow[open] .nf-world-snow-heading::after {transform:rotate(225deg)}
+.nf-world .nf-world-snow-heading:focus-visible {outline:2px solid var(--tint);outline-offset:3px;border-radius:4px}
+.nf-world .nf-world-sliders {margin-top:5px}
+.nf-world .nf-world-snow:not([open]) {padding-bottom:0}
+.nf-world .nf-snow-settings {min-width:0}
+@media(max-width:640px) {
+  .nf-world .nf-world-snow {margin-top:9px;padding-inline:10px}
+  .nf-world .nf-world-snow-heading {min-height:44px}
+}
+.nf-world .nf-snow-settings .nfw-retained,.nf-world .nf-snow-settings .nfw-atmos-grid {grid-template-columns:minmax(0,1fr);min-width:0}
+.nf-world .nf-snow-settings .nfw-setting,.nf-world .nf-snow-settings .nfw-atmosphere {min-width:0;max-width:100%}
+.nf-world .nf-snow-settings .nfw-setting > span {min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px) {
+  .nf-world .nf-snow-settings .nfw-setting select {min-width:0;max-width:55%;width:55%;flex:0 1 55%}
+}
+/* Native selects inherit the season sheet's contrast rather than opaque host-theme controls. */
+.nf-pop dialog.nf-world {color-scheme:light}
+[data-darkmode="true"] .nf-pop dialog.nf-world {color-scheme:dark}
+.nf-pop dialog.nf-world .nf-world-field select,
+.nf-pop dialog.nf-world .nf-snow-settings .nfw-setting select {
+  background:var(--wave)!important;color:var(--ink)!important;
+  border:1px solid var(--edge);border-radius:9px;
+}
+.nf-pop dialog.nf-world .nf-world-field select:focus-visible,
+.nf-pop dialog.nf-world .nf-snow-settings .nfw-setting select:focus-visible {
+  outline:2px solid var(--tint);outline-offset:2px;
+}
+/* Compact retained winter controls match the two common season switches. */
+.nf-world .nf-snow-settings .nfw-label {min-width:0}
+.nf-world .nf-snow-settings .nfw-snow-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}
+.nf-world .nf-snow-settings .nfw-snow-actions button {color:var(--tint);border:1px solid var(--tint);border-radius:9px;background:color-mix(in srgb,var(--tint) 8%,transparent);font:inherit;font-weight:600;min-height:36px;padding:7px 10px;cursor:pointer}
+.nf-world .nf-snow-settings .nfw-snow-actions button:hover {background:color-mix(in srgb,var(--tint) 16%,transparent)}
+.nf-world .nf-snow-settings .nfw-snow-actions button:focus-visible {outline:2px solid var(--tint);outline-offset:2px}
+.nf-world .nf-snow-settings .nfw-atmosphere {border-top:1px solid var(--edge);padding-top:8px}
+.nf-world .nf-snow-settings .nfw-atmos-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.nf-world .nf-snow-settings .nfw-atmos-grid .nfw-toggle {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;min-height:38px;border:1px solid var(--edge);background:var(--wave);border-radius:10px;font-size:12px;cursor:pointer}
+.nf-world .nf-snow-settings .nfw-atmos-grid .nfw-toggle > span:first-child {min-width:0;overflow-wrap:anywhere}
+.nf-world .nf-snow-settings .nfw-atmos-grid .cbi-checkbox {flex:none}
+@media(max-width:640px) {
+  .nf-world .nf-snow-settings .nfw-row {grid-template-columns:minmax(0,1fr)}
+  .nf-world .nf-snow-settings .nfw-snow-actions {justify-content:stretch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nf-world .nf-snow-settings .nfw-snow-actions button {min-width:0;min-height:42px}
+  .nf-world .nf-snow-settings .nfw-atmos-grid {grid-template-columns:minmax(0,1fr);gap:0}
+  .nf-world .nf-snow-settings .nfw-atmos-grid .nfw-toggle {border:0;border-bottom:1px solid var(--edge);border-radius:0;padding:4px 0;min-height:42px}
+}
+
+/* Snow Workshop: same native seasonal sheet and controls, including login. */
+.nf-snow-settings .nfw-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-width:0}
+.nfw-row .nfw-label {display:grid;gap:4px;font-size:13px;font-weight:600;line-height:1.35}
+.nfw-row .nfw-current {font-size:12px;font-weight:500;color:var(--muted,var(--nf-text-dim))}
+.nfw-retained {grid-column:1/-1;display:grid;gap:10px;font-size:13px;min-width:0}
+.nfw-setting {display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.nfw-setting select {min-width:0;max-width:60%;padding:5px 8px}
+.nfw-atmosphere summary {cursor:pointer;font-weight:600}
+.nfw-atmos-grid {display:grid;gap:8px;padding:8px 0}
+.nfw-toggle {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nfw-atmos-grid .nfw-setting {grid-column:1/-1}
+.nfw-row dialog.nfw-dlg {
+  --sw-shell:var(--lake,#f5f9fe);--sw-card:var(--wave,#fff);--sw-edge:var(--edge,#ceddeb);--sw-ink:var(--ink,#142e47);--sw-muted:var(--muted,#49627a);--sw-accent:var(--tint,var(--nf-accent,#1766cc));
+  --sw-radius:calc(var(--nf-radius,12px) + 2px);
+  position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(940px,calc(100vw - 24px));max-width:none;height:fit-content;max-height:92dvh;background:var(--sw-shell);color:var(--sw-ink);border:1px solid var(--sw-edge);border-radius:20px;padding:0 20px 20px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;box-shadow:0 24px 80px #06142640;font:14px/1.45 system-ui;text-align:left;white-space:normal;color-scheme:light;scroll-padding-top:118px
+}
+[data-darkmode="true"] .nfw-row dialog.nfw-dlg {--sw-shell:var(--lake,#0b2035);--sw-card:var(--wave,#122d47);--sw-edge:var(--edge,#30506b);--sw-ink:var(--ink,#edf7ff);--sw-muted:var(--muted,#adc6de);--sw-accent:var(--tint,#73e5d2);color-scheme:dark}
+.nfw-row dialog.nfw-dlg:not([open]) {display:none!important}
+.nfw-row dialog.nfw-dlg::backdrop {background:#06122585;backdrop-filter:blur(4px)}
+.nfw-row .nfw-dlg .nfw-bar {display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;padding:13px 20px 9px;margin:0 -20px;z-index:3;background:var(--sw-card);border-bottom:1px solid var(--sw-edge)}
+.nfw-row .nfw-dlg .nfw-title {font:650 21px/1.3 system-ui;letter-spacing:-.4px;color:var(--sw-ink)}
+.nfw-row .nfw-dlg button {box-sizing:border-box;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;white-space:normal;text-align:center;min-width:0;height:auto;min-height:0;margin:0;padding:8px 10px;color:var(--sw-ink)!important;background:var(--sw-card)!important;box-shadow:none;border:1px solid var(--sw-edge)!important;border-radius:var(--sw-radius);cursor:pointer;text-transform:none;font:500 13px/1.35 system-ui;overflow-wrap:anywhere;letter-spacing:normal}
+.nfw-row .nfw-dlg button strong {color:inherit;font:650 13px/1.35 system-ui}
+.nfw-row .nfw-dlg button span {font:12px/1.35 system-ui;color:var(--sw-muted)}
+.nfw-row .nfw-dlg button:hover:not(:disabled) {border-color:var(--sw-accent)!important;background:color-mix(in srgb,var(--sw-accent) 7%,var(--sw-card))!important}
+.nfw-row .nfw-dlg button[aria-pressed=true]:not(.v5swatch,.v5heart) {color:var(--sw-ink)!important;border-color:var(--sw-accent)!important;background:color-mix(in srgb,var(--sw-accent) 12%,var(--sw-card))!important;box-shadow:inset 0 0 0 1px var(--sw-accent)}
+.nfw-row .nfw-dlg button[aria-pressed=true]::after {content:none}
+.nfw-row .nfw-dlg button:focus-visible,.nfw-row .nfw-dlg select:focus-visible {outline:2px solid var(--sw-accent)!important;outline-offset:2px}
+.nfw-row .nfw-dlg button:disabled {opacity:.55;cursor:default}
+.nfw-row .nfw-dlg button.nfw-close {width:36px;height:36px;flex:none;padding:0;border:1px solid var(--sw-edge)!important;background:transparent!important;border-radius:50%;font:22px/1 system-ui}
+.nfw-row .nfw-dlg .v5nav {position:sticky;top:59px;z-index:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:7px;background:var(--sw-card);border:1px solid var(--sw-edge);border-radius:13px;margin:12px 0 16px}
+.nfw-row .nfw-dlg .v5nav button {min-height:38px;border-color:transparent!important;border-radius:9px;font-weight:650}
+.nfw-row .nfw-dlg .v5nav button[aria-pressed=true] {border-color:var(--sw-accent)!important}
+.nfw-dlg .v5area {min-width:0}
+.nfw-dlg .v5modes,.nfw-dlg .v5build {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.nfw-row .nfw-dlg .v5modes button {padding:13px;align-items:flex-start;text-align:left;min-height:66px;font-weight:650}
+.nfw-dlg .nfw-list {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.nfw-dlg .v5cell {position:relative;min-width:0}
+.nfw-row .nfw-dlg .nfw-item {width:100%;height:100%;padding:15px 6px 10px}
+.nfw-row .nfw-dlg .nfw-item[aria-pressed=true]::after {content:'✓';position:absolute;top:6px;left:6px;background:var(--sw-card);color:var(--sw-accent);border:1px solid var(--sw-edge);border-radius:50%;width:21px;height:21px;line-height:20px;font-weight:700;text-align:center}
+.nfw-dlg canvas.nfw-pic {display:block;width:min(100%,108px);height:auto;position:static;pointer-events:none}
+.nfw-row .nfw-dlg button.v5heart {position:absolute;top:4px;right:4px;width:32px;height:32px;padding:0;background:var(--sw-card)!important;color:var(--sw-muted)!important;border:1px solid var(--sw-edge)!important;border-radius:50%;font:21px/1 system-ui}
+.nfw-row .nfw-dlg button.v5heart[aria-pressed=true] {color:#b23b62!important;background:color-mix(in srgb,#c24472 12%,var(--sw-card))!important;border-color:#c24472!important}
+[data-darkmode="true"] .nfw-row .nfw-dlg button.v5heart[aria-pressed=true] {color:#ff9abc!important}
+.nfw-dlg .v5note,.nfw-dlg .v5hint {color:var(--sw-muted);font:12px/1.5 system-ui;margin-top:12px}
+.nfw-dlg .v5note {padding-top:12px;border-top:1px solid var(--sw-edge)}
+.nfw-dlg .v5heading {font:650 14px/1.4 system-ui;margin:16px 0 9px;color:var(--sw-ink)}
+.nfw-dlg .v5build {grid-template-columns:minmax(0,32%) minmax(0,1fr);gap:20px}
+.nfw-dlg .v5hero {background:var(--sw-card);border:1px solid var(--sw-edge);border-radius:var(--sw-radius);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:14px;min-width:0}
+.nfw-dlg .v5caption {font:650 19px/1.3 system-ui;text-align:center;overflow-wrap:anywhere}
+.nfw-dlg canvas.v5pic {display:block;width:100%;max-width:225px;height:auto;position:static;pointer-events:none}
+.nfw-row .nfw-dlg select {background:var(--sw-card)!important;color:var(--sw-ink)!important;font:500 14px/1.35 system-ui;border:1px solid var(--sw-edge)!important;border-radius:10px;padding:9px 10px;max-width:100%;appearance:auto}
+.nfw-row .nfw-dlg select.v5picker {width:100%;height:40px}
+.nfw-dlg .v5strip,.nfw-dlg .v5actions {display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.nfw-row .nfw-dlg .v5strip button,.nfw-row .nfw-dlg .v5actions button,.nfw-row .nfw-dlg .v5clear {padding:9px 12px;border-radius:10px;min-height:36px}
+.nfw-row .nfw-dlg .v5strip .v5swatch {background:var(--sw)!important;width:32px;height:32px;min-height:0;padding:0;border:1px solid var(--sw-edge)!important;border-radius:8px}
+.nfw-row .nfw-dlg .v5strip .v5swatch[aria-pressed=true] {border-color:var(--sw-card)!important;box-shadow:0 0 0 2px var(--sw-accent)}
+.nfw-dlg .v5actions {margin-top:24px}
+.nfw-row .nfw-dlg .v5actions .v5save {color:var(--sw-ink)!important;background:color-mix(in srgb,var(--sw-accent) 15%,var(--sw-card))!important;border-color:var(--sw-accent)!important;font-weight:650}
+.nfw-login,.nfw-login>.nfw-row {display:contents}
+.nfw-login>.nfw-row>.nfw-label {display:none}
+body.nf-blank .nfw-login .nfw-open {position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10090;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:0;padding:0;margin:0;color:var(--nf-text,#142e47);background:var(--nf-card,#fff);border:1px solid var(--nf-stroke,#ceddeb);border-radius:50%;box-shadow:0 4px 18px #04132740;cursor:pointer;pointer-events:auto}
+.nfw-login .nfw-open svg {width:23px;height:23px}
+body.nf-blank .nfw-login .nfw-open:hover,body.nf-blank .nfw-login .nfw-open:focus-visible {outline:2px solid var(--nf-accent,#1766cc);outline-offset:2px}
+.nfw-login .nfw-dlg .nfw-retained {padding:12px;border:1px solid var(--sw-edge);border-radius:var(--sw-radius);background:var(--sw-card);margin-top:12px}
+.nfw-login .nfw-dlg .nfw-atmos-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nfw-login .nfw-dlg .nfw-setting select {max-width:60%}
+@media(max-width:780px) {
+  .nfw-row dialog.nfw-dlg {width:calc(100vw - 16px);max-height:96dvh;padding:0 12px 14px;border-radius:16px;scroll-padding-top:114px}
+  .nfw-row .nfw-dlg .nfw-bar {margin-inline:-12px;padding:10px 12px 8px}
+  .nfw-row .nfw-dlg .nfw-title {font-size:18px}
+  .nfw-row .nfw-dlg .v5nav {top:55px;margin-bottom:12px;padding:5px}
+  .nfw-row .nfw-dlg .nfw-list {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .nfw-row .nfw-dlg button strong {font-size:12px}
+  .nfw-row .nfw-dlg button span {font-size:11px}
+}
+@media(max-width:640px) {
+  .nf-snow-settings .nfw-row,.nfw-login .nfw-dlg .nfw-atmos-grid {grid-template-columns:minmax(0,1fr)}
+  .nfw-dlg .v5modes,.nfw-dlg .v5build {grid-template-columns:minmax(0,1fr);gap:8px}
+  .nfw-dlg .v5hero {display:grid;grid-template-columns:35% minmax(0,1fr);gap:8px;padding:10px;position:sticky;top:109px;z-index:1}
+  .nfw-dlg .v5pic {grid-row:span 2;max-height:120px;object-fit:contain}
+  .nfw-dlg .v5caption {font-size:15px}
+  .nfw-row .nfw-dlg .v5modes button {min-height:44px;padding:9px 12px}
+  .nfw-row .nfw-dlg button.v5heart {font-size:18px}
+  .nfw-row .nfw-dlg .nfw-item {padding-top:21px}
+  .nfw-row .nfw-dlg .v5strip button,.nfw-row .nfw-dlg .v5actions button {padding:8px 10px;min-height:40px}
+  .nfw-row .nfw-dlg .v5strip .v5swatch {width:34px;height:34px;min-height:0}
+}
+@media(max-width:350px) {.nfw-row .nfw-dlg .nfw-list {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:600px) {.nfw-row .nfw-dlg .v5nav,.nfw-dlg .v5hero {position:static}}

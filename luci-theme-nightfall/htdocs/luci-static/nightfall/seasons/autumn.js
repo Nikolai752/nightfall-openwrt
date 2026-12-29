@@ -1,28 +1,62 @@
-/*!
- * Nightfall autumn — bounded falling leaves and persistent ground accumulation.
- */
+/*! Nightfall • maple leaves, drifting lake fog and autumn showers. */
 (function (window) {
 	'use strict';
-	var modules=window.NFSeasonModules=window.NFSeasonModules||{};
-	modules.autumn=function(api){
-		var leaves=[],pile=[],w=api.width,h=api.height,rnd=api.random,clamp=api.clamp,wind=0;
-		var colors=['#d9480f','#f59f00','#c92a2a','#e67700','#a8431a'];
-		function seed(p,initial){p.x=rnd(0,w);p.y=initial?rnd(-10,h):rnd(-35,-8);p.vx=rnd(-.2,.2);p.vy=rnd(.32,.78);p.phase=rnd(0,6.28);p.rot=rnd(0,6.28);p.spin=rnd(-.025,.025);p.size=rnd(6,12);p.alpha=rnd(.58,.94);p.color=Math.floor(rnd(0,colors.length));p.settled=false;}
-		function resize(width,height){w=width;h=height;var n=Math.max(36,Math.min(72,Math.round(w/20)));while(leaves.length<n){var p={};seed(p,true);leaves.push(p);}}
-		function settle(p){p.settled=true;p.x=clamp(p.x,0,w);p.y=h-rnd(3,12);p.vx=0;p.vy=0;pile.push({x:p.x,y:p.y,rot:p.rot,size:p.size,color:p.color,alpha:p.alpha});if(pile.length>260)pile.shift();}
-		for(var i=0;i<54;i++){var p={};seed(p,true);leaves.push(p);}
-		return{resize:resize,update:function(dt,now,animate,pointer){
-			if(!animate)return;wind=Math.sin(now*.00019)*.18+Math.sin(now*.00043)*.1;
-			for(var i=0;i<leaves.length;i++){var p=leaves[i];if(p.settled)continue;p.phase+=.02*dt;p.rot+=p.spin*dt;p.vx+=(wind+Math.sin(p.phase)*.12-p.vx)*.012*dt;p.vy+=(.55-p.vy)*.004*dt;
-				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<235&&dist>1){var f=(1-dist/235);p.vx+=(dx/dist)*f*.19*dt+(-dy/dist)*f*.075*dt+pointer.vx*.004*f;p.vy+=(dy/dist)*f*.13*dt+(dx/dist)*f*.06*dt+pointer.vy*.003*f;}}
-				p.vx=clamp(p.vx,-.95,.95);p.vy=clamp(p.vy,.22,.92);p.x+=p.vx*dt;p.y+=p.vy*dt;
-				if(p.y>h-8){settle(p);seed(p,false);}
-				if(p.x<-35)p.x=w+25;if(p.x>w+35)p.x=-25;
-			}},draw:function(ctx){
-			var sun=ctx.createRadialGradient(w*.82,h*.16,2,w*.82,h*.16,Math.min(w,h)*.45);sun.addColorStop(0,'rgba(255,183,91,.18)');sun.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=sun;ctx.fillRect(w*.35,0,w*.65,h*.78);
-			for(var i=0;i<pile.length;i++)drawLeaf(ctx,pile[i],colors);
-			for(var j=0;j<leaves.length;j++)if(!leaves[j].settled)drawLeaf(ctx,leaves[j],colors);ctx.globalAlpha=1;
-		}};
-		function drawLeaf(ctx,p,colors){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(p.size/9,p.size/9);ctx.globalAlpha=p.alpha;ctx.fillStyle=colors[p.color];ctx.beginPath();ctx.moveTo(0,-10);ctx.bezierCurveTo(10,-7,10,6,0,11);ctx.bezierCurveTo(-10,6,-10,-7,0,-10);ctx.fill();ctx.strokeStyle='rgba(65,35,15,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(0,9);ctx.stroke();ctx.restore();}
+	var modules = window.NFSeasonModules = window.NFSeasonModules || {};
+	var art = window.NFScenery, sin = Math.sin;
+	var colors = ['#e85a24','#ffc049','#ce3740','#f69a29','#ae4230'];
+	var maple = new Path2D('M0 8 L-7 9 -6 6 -12 1 -9 0 -10 -5 -5 -3 -5 -6 -2 -3 -3 -10 -1 -9 0 -14 3 -8 5 -10 4 -3 8 -6 8 -3 12 -4 10 1 12 2 6 6 7 9 Z');
+	var veins = new Path2D('M0 13 L0 -10 M-7 -2 L0 5 8 -2');
+	function leaf(c, p, fold) {
+		c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+		c.scale(p.size*fold, p.size);
+		c.fillStyle = colors[p.color]; c.fill(maple);
+		c.strokeStyle = '#6e2b227d'; c.lineWidth = .95; c.stroke(veins); c.restore();
+	}
+	function grove(c, s, rand) {
+		if (s.login) return;
+		[0, 1].forEach(function (side) {
+			c.save();
+			if (side) { c.translate(s.w, 0); c.scale(-1, 1); }
+			for (var j = 0; j < 8; j++) {
+				var x = (7-j)*s.w*.028, y = s.h*(side ? .92 : .86)+j*2;
+				var r = s.scale*(18+rand()*22+j*4);
+				// Root flare extends eight sprite units toward the lake. Anchor even
+				// its outer edge inside the actual curved bank, not a fixed screen Y.
+				y=Math.min(s.h-1,Math.max(y,art.foregroundGround(s,side,x+8*r*.021)+2*s.scale));
+				art.groveTree(c,s,x,y,r,j%2?1:-1);
+			}
+			c.restore();
+		});
+	}
+	modules.autumn = function (api) {
+		var pile = [], next = 0;
+		return art.create(api, {
+			season:3,
+			day:{sky:['#8c9fae','#eeba93','#ffde96'],ridges:['#af7e73','#96605d','#6d4445'],
+				water:['#f5c29b','#bc8a77','#6b5560'],bank:['#974d34','#512f37'],bud:'#faba54'},
+			night:{sky:['#191c39','#65405c','#c97650'],ridges:['#67405c','#503549','#392b42'],
+				water:['#a4574c','#653d52','#241e39'],bank:['#492539','#20192a'],bud:'#e18c46'},
+			resize:function (s) {
+				pile.length = next = 0;s.pile=pile;
+				for(var i=0;i<s.count;i++)pile.push({x:i*s.w/s.count,y:s.h-5-i%8,rot:i,size:.73,color:i%5});next=pile.length;
+				s.particles.forEach(function (p, i) { p.color = i%colors.length; });
+			},
+			decorate:grove,
+			draw:function (c, s, dt, pointer) {
+				pile.forEach(function(p){
+					if(dt>0&&s.wind>1&&p.y>s.h-15&&Math.random()<dt*.55){p.vy=-80-Math.random()*130;p.vx=40+Math.random()*65;}
+					if(!p.vy)return;
+					p.vy+=dt*180;p.y+=dt*p.vy;p.x=(p.x+s.w+dt*(p.vx+40*Math.sin(p.rot)))%s.w;p.rot+=dt*5;
+					if(p.y>=s.h-4){p.vy=0;p.y=s.h-4-Math.random()*9;}
+				});
+				art.falling(s, dt, pointer, function (p) {
+					pile[next] = {x:p.x, y:s.h-3-Math.random()*8, rot:p.rot, color:p.color, size:p.size};
+					next = (next+1)%(s.count*2);
+				});
+				pile.forEach(function (p) { leaf(c, p, 1); });
+				s.particles.forEach(function (p) { leaf(c, p, .27+.73*Math.abs(sin(s.t+p.phase))); });
+
+			}
+		});
 	};
 })(window);

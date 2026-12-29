@@ -30,7 +30,7 @@ A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Moni
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
-**[Winter Blue v10](docs/WINTER-BLUE.en.md)** · Choose Snow in Personalization and open Winter Blue settings. On the sign-in screen the bottom-right gear appears when winter is active.
+**[Snow Workshop · Winter Blue v11](docs/WINTER-BLUE.en.md)** · Personalization → Appearance → Seasons → Winter → Interactive snow. Four seasonal scenes, wildlife, deep snowdrifts, 85 characters, constructor and eight fourth-snowball effects. · [Four seasons](docs/SEASONS.en.md)
 
 **Simplified Chinese in LuCI.** [Version 1.32.2](CHANGELOG.md) fixes Russian labels in the self-monitoring widget, measurement units and diagnostics. After updating, sign in to LuCI again and press `Ctrl+F5`.
 
@@ -90,6 +90,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - 12 accent colors plus a custom color.
 - **Ready-made themes** in one tap: Nord, Dracula, Tokyo Night, Gruvbox, Catppuccin, Rosé Pine, OLED, Terminal, Paper, plus Night, Aurora, Graphite and Sakura.
 - **Live backgrounds:** Mica, dots, grid, stars, aurora, waves, Mesh, Particles, Neon, Sunset, Ocean, Snow, Rain, Time of day and Weather (the background follows the weather where you are; data comes from Open-Meteo or wttr.in straight from your browser, no key needed; a VPN on the device may be required in some countries). Animated "constellations".
+- **Four seasons:** a shared lake, time of day, weather, wildlife and interactivity; Snow Workshop with gallery and constructor. [Guide, screenshots and controls](docs/SEASONS.en.md).
 - **Charts:** area, line, bars, steps; 10 palettes, line width, grid, load-based line colour (green, yellow, red), a running glint, smooth number counters. Memory and storage bars are coloured by level.
 - Animations: smooth page changes, a pulsing "Online" dot, a ripple on buttons (all can be turned off in Personalisation).
 - The Personalisation menu is split into tabs: Theme, Look, Login, Overview, More. Settings are stored on the router and follow you across browsers.

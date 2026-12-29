@@ -29,7 +29,11 @@
 		var key=name; if (key===last) return; last=key;
 		var ticket=++selection;
 		if (!Object.prototype.hasOwnProperty.call(assets,name)) return;
-		var needed=[load(assets[name])];
+		// Register scene factories only after their shared drawing library is available.
+		var scenic = name === 'winter' || name === 'spring' || name === 'summer' || name === 'autumn';
+		var needed = [scenic ? load('seasons/landscape.js').then(function () {
+			if (ticket === selection) return load(assets[name]);
+		}) : load(assets[name])];
 		Promise.all(needed).then(function () {
 			if (ticket!==selection) return;
 			return load('season-core.js').then(function () {

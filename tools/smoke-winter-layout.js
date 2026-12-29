@@ -55,24 +55,39 @@ async function winter(browser, width) {
 	const page = await browser.newPage({ viewport: { width, height: 840 } });
 	const errors = [];
 	page.on('pageerror', e => errors.push(e.message));
+	await page.route('http://winter.test/', r => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+	await page.goto('http://winter.test/');
+	await page.evaluate(() => localStorage.setItem('nightfall.winter.blue.v10', JSON.stringify({
+		wallet: 50, scores: [30], wood: [0,0,0,0,0,0], quests: [1], favTabs: [8,9,14,22,25], props: [[2,0.5,-13]]
+	})));
 	await page.setContent('<html data-nf-bg="snow"><body><div class="nf-snow-settings"></div></body></html>');
 	await page.addStyleTag({ content: 'input[type=search]{box-sizing:content-box!important;min-width:215px!important;padding:10px!important}canvas{pointer-events:none}' });
+	await page.addStyleTag({ path: assets + 'cascade.css' });
 	await page.addScriptTag({ path: assets + 'seasons/winter.js' });
 	await page.addScriptTag({ path: assets + 'season-core.js' });
 	await page.click('.nfw-open');
-	const field = page.locator('.search9');
-	const rect = await field.boundingBox(), side = await page.locator('.sidebar9').boundingBox();
-	assert(rect.x > side.x && rect.x + rect.width < side.x + side.width && rect.height === 36);
-	await field.fill(' ЁЛКА ');
-	const visible = page.locator('.v5nav button:visible');
-	assert.deepEqual(await visible.allTextContents(), ['Деревушка']);
-	await field.fill('xyz');
-	assert(await page.locator('.empty9').isVisible());
-	await field.press('Escape');
-	assert.equal(await visible.count(), 26);
-	await field.fill('ПОГОДА');
-	await field.press('Enter');
-	assert.equal(await visible.getAttribute('aria-pressed'), 'true');
+    const tabs=page.locator('.nfw-dlg .v5nav button:visible');
+    assert.deepEqual(await tabs.allTextContents(),['Галерея','Конструктор']);
+    assert.equal(await page.locator('.nfw-item').count(),85);
+    for(const name of ['Деревушка','Игры','Находки','Приключения','Роутер','Карта'])assert(!(await tabs.allTextContents()).includes(name));
+    async function fit(){
+        assert(await page.locator('.nfw-dlg').evaluate(el=>{let r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;}),'Winter dialog horizontal overflow');
+    }
+    await fit();
+    await tabs.nth(1).click();await fit();
+    await page.locator('.nfw-close').click();
+    await page.locator('.nfw-constructor-open').click();
+    assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true');
+    await page.locator('.v5save').click();
+    const profile=await page.evaluate(()=>JSON.parse(localStorage.getItem('nightfall.winter.blue.v11')));
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('nightfall.winter.blue.v10')).wallet),50);
+    assert.deepEqual(profile.favTabs,[8,9,14,22,25]);
+    assert.deepEqual(profile.props,[[2,0.5,-13]]);
+    assert.equal(profile.wallet,50);
+    assert.equal(profile.mode,0);
+    assert.equal(await page.locator('.nfw-fall-effect option').count(),8);
+    assert.equal(await page.locator('.nfw-cursor-effect option').count(),11);
+    assert.equal(await page.locator('.nfw-row').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
 	assert.deepEqual(errors, []);
 	await page.close();
 }
@@ -81,15 +96,16 @@ async function login(browser, width) {
 	const page = await browser.newPage({ viewport: { width, height: 740 } });
 	const errors = [];
 	page.on('pageerror', e => errors.push(e.message));
-	await page.setContent('<html data-nf-login-season="winter"><body class="nf-blank"><div id="modal_overlay"><form class="modal login"><input type="password"></form></div></body></html>');
+	await page.setContent('<html data-nf-login-season="winter"><body class="nf-blank modal-overlay-active"><div id="modal_overlay"><form class="modal login"><input type="password"></form></div></body></html>');
 	await page.addStyleTag({ content: '#modal_overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center}canvas{pointer-events:none}' });
+	await page.addStyleTag({ path: assets + 'cascade.css' });
 	await page.addScriptTag({ path: assets + 'seasons/winter.js' });
 	await page.addScriptTag({ path: assets + 'season-core.js' });
 	const gear = page.getByRole('button', {name:'Настройки зимы'});
 	await page.fill('input[type=password]', 'test');
 	await gear.click({ timeout: 3500 });
 	assert(await page.locator('dialog').isVisible());
-	assert.equal(await page.locator('.v5nav button:visible').count(), 24);
+	assert.equal(await page.locator('.v5nav button:visible').count(), 2);
 	await page.click('.nfw-close');
 	assert.equal(await page.inputValue('input[type=password]'), 'test');
 	for (const value of ['off', 'winter', 'off']) {
@@ -109,7 +125,7 @@ async function login(browser, width) {
 	try {
 		for (const width of [390, 1440]) await login(browser, width);
 		for (const enabled of [true, false]) await overview(browser, enabled);
-		for (const width of [390, 1119, 1440]) await winter(browser, width);
-		console.log('Overview layout and Winter Blue search OK');
+		for (const width of [320,390,1280,1440]) await winter(browser, width);
+		console.log('Overview layout and Winter Blue snow-only layout OK');
 	} finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

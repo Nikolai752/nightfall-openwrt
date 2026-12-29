@@ -22,7 +22,7 @@
 		[ 'Красноярск', '56.01', '92.85' ], [ 'Воронеж', '51.67', '39.18' ], [ 'Пермь', '58.01', '56.23' ], [ 'Волгоград', '48.71', '44.51' ], [ 'Краснодар', '45.04', '38.98' ], [ 'Саратов', '51.53', '46.03' ],
 		[ 'Тюмень', '57.15', '65.53' ], [ 'Ижевск', '56.85', '53.2' ], [ 'Барнаул', '53.35', '83.77' ], [ 'Иркутск', '52.29', '104.3' ], [ 'Хабаровск', '48.48', '135.08' ], [ 'Владивосток', '43.12', '131.89' ],
 		[ 'Ярославль', '57.63', '39.87' ], [ 'Калининград', '54.71', '20.51' ], [ 'Мурманск', '68.97', '33.07' ], [ 'Сочи', '43.6', '39.73' ], [ 'Минск', '53.9', '27.57' ], [ 'Алматы', '43.24', '76.89' ], [ 'Киев', '50.45', '30.52' ] ];
-	var wxCode = '', wxTimer = 0, wxAt = 0, wxSite = '', wxRequest = null;
+	var wxCode = '', wxWind = 0, wxTimer = 0, wxAt = 0, wxSite = '', wxRequest = null;
 	function wxLocation() { return parseFloat(prefs.wxLat) + ',' + parseFloat(prefs.wxLon); }
 	function todPhase() { var hr = new Date().getHours(); return hr >= 5 && hr < 8 ? 'dawn' : hr >= 8 && hr < 17 ? 'day' : hr >= 17 && hr < 21 ? 'dusk' : 'night'; }
 	function wxKind(code, day) {
@@ -44,11 +44,11 @@
 		if (c >= 176) return 'rain';
 		return 'cloud';
 	}
-	function wxDone(kind, la, lo) {
+	function wxDone(kind, la, lo, wind) {
 		if (wxLocation() !== la + ',' + lo) return false;
-		wxSite = wxLocation();
+		wxSite = wxLocation(); wxWind = Math.max(0, Math.min(300, +wind || 0));
 		wxCode = kind; wxAt = Date.now();
-		try { window.sessionStorage.setItem('nightfall-wx', JSON.stringify({ k: wxCode, t: wxAt, la: la, lo: lo })); } catch (e) { /* ignore */ }
+		try { window.sessionStorage.setItem('nightfall-wx', JSON.stringify({ k: wxCode, wind: wxWind, t: wxAt, la: la, lo: lo })); } catch (e) { /* ignore */ }
 		skyUpdate(); return true;
 	}
 	function getJson(url) { return window.fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }); }
@@ -58,12 +58,12 @@
 		/* сначала Open-Meteo, если он недоступен (в России часто закрыт), то wttr.in */
 		var site = wxLocation();
 		if (wxRequest && wxRequest.site === site) return wxRequest.promise;
-		var request = getJson('https://api.open-meteo.com/v1/forecast?latitude=' + la.toFixed(2) + '&longitude=' + lo.toFixed(2) + '&current=weather_code,is_day')
-			.then(function (j) { var c = j && j.current; if (!c) throw new Error('no'); return wxDone(wxKind(+c.weather_code, +c.is_day === 1), la, lo); })
+		var request = getJson('https://api.open-meteo.com/v1/forecast?latitude=' + la.toFixed(2) + '&longitude=' + lo.toFixed(2) + '&current=weather_code,is_day,wind_speed_10m')
+			.then(function (j) { var c = j && j.current; if (!c) throw new Error('no'); return wxDone(wxKind(+c.weather_code, +c.is_day === 1), la, lo, c.wind_speed_10m); })
 			.catch(function () {
 				if (wxLocation() !== site) return false;
 				return getJson('https://wttr.in/' + la.toFixed(2) + ',' + lo.toFixed(2) + '?format=j1')
-					.then(function (j) { var c = j && j.current_condition && j.current_condition[0]; if (!c) throw new Error('no'); return wxDone(wwoKind(+c.weatherCode, todPhase() !== 'night'), la, lo); });
+					.then(function (j) { var c = j && j.current_condition && j.current_condition[0]; if (!c) throw new Error('no'); return wxDone(wwoKind(+c.weatherCode, todPhase() !== 'night'), la, lo, c.windspeedKmph); });
 			}).catch(function () { return false; }).then(function (ok) {
 				if (wxRequest && wxRequest.promise === request) wxRequest = null;
 				return ok;
@@ -73,22 +73,25 @@
 	}
 	function skyUpdate() {
 		root.setAttribute('data-nf-tod', todPhase());
-		if (prefs.bg === 'weather') {
+		var realScene = prefs.worldWeather === 'real' &&
+			(/^(seasonal|snow|leaves|spring|summer)$/.test(prefs.bg) || (prefs.loginSeason && prefs.loginSeason !== 'off'));
+		if (prefs.bg === 'weather' || realScene) {
 			var site = wxLocation();
-			if (site !== wxSite) { wxCode = ''; wxAt = 0; wxSite = site; }
+			if (site !== wxSite) { wxCode = ''; wxAt = 0; wxWind = 0; wxSite = site; }
 			if (!wxCode) {
 				try {
 					var c = JSON.parse(window.sessionStorage.getItem('nightfall-wx') || 'null');
 					if (c && site === c.la + ',' + c.lo && c.t <= Date.now() && Date.now() - c.t < 1800000) {
-						wxCode = c.k; wxAt = c.t;
+						wxCode = c.k; wxWind = +c.wind || 0; wxAt = c.t;
 					}
 				} catch (e) { /* ignore */ }
 			}
+			root.setAttribute('data-nf-wx-wind', String(wxWind));
 			root.setAttribute('data-nf-wx', wxCode || (todPhase() === 'night' ? 'clear' : 'sun'));
 			if (!wxCode || Date.now() < wxAt || Date.now() - wxAt >= 1800000) wxFetch();
 		}
-		else root.removeAttribute('data-nf-wx');
-		if (!wxTimer && (prefs.bg === 'weather' || prefs.bg === 'tod')) wxTimer = setInterval(function () { skyUpdate(); }, 300000);
+		else { root.removeAttribute('data-nf-wx'); root.removeAttribute('data-nf-wx-wind'); }
+		if (!wxTimer && (realScene || prefs.bg === 'weather' || prefs.bg === 'tod')) wxTimer = setInterval(function () { skyUpdate(); }, 300000);
 	}
 	function applyLook() {
 		var d = pick(prefs.density, [ 'normal', 'compact' ], 'normal'), f = pick(prefs.font, [ 'sm', 'md', 'lg' ], 'md');
@@ -98,10 +101,15 @@
 		root.setAttribute('data-nf-density', d);
 		root.setAttribute('data-nf-radius', r);
 		root.setAttribute('data-nf-glass', g);
+		root.setAttribute('data-nf-world-time', pick(prefs.worldTime,['auto','day','night','theme'],'auto'));
+		root.setAttribute('data-nf-world-weather', pick(prefs.worldWeather,['random','real','clear'],'random'));
+		root.setAttribute('data-nf-world-quality', pick(prefs.worldQuality,['auto','eco','normal','max'],'auto'));
+		root.setAttribute('data-nf-world-animals', on(prefs.worldAnimals));
+		root.setAttribute('data-nf-world-interact', on(prefs.worldInteract));
 		root.setAttribute('data-nf-login-clock', on(prefs.loginClock));
 		root.setAttribute('data-nf-login-info', on(prefs.loginInfo));
 		root.setAttribute('data-nf-login-bg', pick(prefs.loginBg, [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
-		root.setAttribute('data-nf-login-season', pick(prefs.loginSeason, [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
+		root.setAttribute('data-nf-login-season', pick(calendarScene(prefs.loginSeason, true), [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
 		root.setAttribute('data-nf-tod', todPart());
 		root.setAttribute('data-nf-ov-wide', prefs.ovWide ? 'on' : 'off');
 		root.setAttribute('data-nf-ov-cols', pick(String(prefs.ovCols), [ '0', '1', '2', '3' ], '0'));
@@ -227,6 +235,7 @@
 	function set(key, value) {
 		if (key !== 'wxLat' && key !== 'wxLon') themeFade();
 		if (key === 'bg') rememberBg(value);
+		if (key === 'worldInteract') prefs.snowInteraction = value;
 		prefs[key] = value;
 		if (key === 'radius') prefs.cusRadius = 0;
 		if (key === 'ovOrder' || key === 'ovHide') prefs.ovLay = '';
@@ -255,7 +264,17 @@
 	});
 
 	applyAll();
-	window.setInterval(function () { if (prefs.schedule) applyMode(); }, 30000);
+	var lastSeason = calendarScene('seasonal');
+	function checkSeason() {
+		if (prefs.bg !== 'seasonal' && prefs.loginSeason !== 'seasonal') return;
+		var current = calendarScene('seasonal');
+		if (current === lastSeason) return;
+		lastSeason = current;
+		applyAll();
+		refreshPanel();
+	}
+	document.addEventListener('visibilitychange', checkSeason);
+	window.setInterval(function () { if (prefs.schedule) applyMode(); checkSeason(); }, 30000);
 
 	/* ---------- personalisation panel ---------- */
 	var pop = null, btn = null;

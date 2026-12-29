@@ -161,10 +161,23 @@ jobs:
           node tools/smoke.js
           node tools/smoke-layout.js
           node tools/smoke-dropdown.js
+          node tools/smoke-dropdown-stacking.js
           node tools/smoke-login.js
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
           node tools/smoke-overview.js
+          node tools/test-seasonal-scenes.js
+          node tools/test-native-season-prefs.js
+          node tools/test-autumn-shore.js
+          node tools/test-season-terrain-gestures.js
+          node tools/test-summer-idle-butterflies.js
+          node tools/test-winter-fir-shedding.js
+          node tools/test-winter-deep-bank.js
+          node tools/test-winter-snow-growth.js
+          node tools/test-winter-firs.js
+          node tools/test-winter-roll-cap.js
+          node tools/test-winter-snow-lite.js
+          node tools/test-winter-atmosphere-palettes.js
           node tools/smoke-winter-layout.js
           node tools/test-winter-motion.js
           node tools/test-winter-village.js

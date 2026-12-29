@@ -1,6 +1,12 @@
+	// Resolve aliases only for display. Keep the saved choice across season changes.
+	function calendarScene(value, login) {
+		if (value !== 'seasonal') return value;
+		var quarter = Math.floor(((new Date().getMonth() + 1) % 12) / 3);
+		return (login ? ['winter', 'spring', 'summer', 'autumn'] : ['snow', 'spring', 'summer', 'leaves'])[quarter];
+	}
 	function applyBg() {
 		var ok = BGS.some(function (b) { return b[0] === prefs.bg; });
-		root.setAttribute('data-nf-bg', ok ? prefs.bg : 'mica');
+		root.setAttribute('data-nf-bg', ok ? calendarScene(prefs.bg) : 'mica');
 		root.style.setProperty('--nf-bgs', String(Math.max(40, Math.min(250, +prefs.bgScale || 100)) / 100));
 		root.setAttribute('data-nf-snow-density', String(Math.max(0, Math.min(100, prefs.snowDensity == null ? 55 : +prefs.snowDensity))));
 		root.setAttribute('data-nf-snow-wind', String(Math.max(0, Math.min(100, +prefs.snowWind || 0))));

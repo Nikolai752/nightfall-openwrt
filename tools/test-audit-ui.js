@@ -115,6 +115,7 @@ async function lazyScenes() {
  const tick=()=>new Promise(r=>setImmediate(r)); assert.deepStrictEqual(counts,{});
  bg='stars';listeners['nf-prefs']();bg='summer';listeners['nf-prefs']();
  pending['/static/seasons/stars.js'].onload();await tick();assert(!counts['/static/season-core.js']);
+ pending['/static/seasons/landscape.js'].onload();await tick();
  pending['/static/seasons/summer.js'].onload();await tick();pending['/static/season-core.js'].onload();await tick();
  assert.deepStrictEqual(events,['nf-season-ready']);bg='stars';listeners['nf-prefs']();await tick();
  assert.strictEqual(counts['/static/season-core.js'],1);assert.strictEqual(counts['/static/seasons/stars.js'],1);

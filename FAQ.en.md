@@ -10,9 +10,9 @@ The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment a
 
 Connected an extender through transparent WDS? The [native WDS guide](docs/native-wds.md) explains why Nightfall shows downstream devices while the stock wireless association list labels only the connected radio peer. Client signal measurements remain on the extender.
 
-## How do I search Winter Blue and restore snowfall?
+## How do I open Seasons and restore snowfall?
 
-The village panel currently uses Russian labels. Search by part of a section name. Enter opens the first result and Esc clears the query. If snow stops, check density, Nightfall animation and system reduced motion. Open Диагностика to check frame rate. Hard refresh after an upgrade. [Winter Blue](docs/WINTER-BLUE.en.md)
+Open **Personalization → Appearance → Seasons → Winter → Interactive snow**. Set snowfall intensity above zero and enable Interactivity for snowman building and reactions. If cards are dark but the landscape is daytime, set Time of day to Follow theme. Use 200% for a deep bottom snowbank; card-top snow does not get the extra depth, and the bottom bank remains a continuous foreground layer. If snow hides a label, sweep it away with the pointer; native buttons and links still work. On phones, lower the snow depth if needed. The gallery and constructor are in Snow Workshop. Reduced motion or disabled animation leaves a static frame. After upgrading, sign in again and press Ctrl+F5 (reopen the page or web app on phones). [Snow Workshop](docs/WINTER-BLUE.en.md) · [Four seasons](docs/SEASONS.en.md)
 
 ## Contents
 
