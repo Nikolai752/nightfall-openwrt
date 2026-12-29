@@ -69,7 +69,11 @@
 .nfm-log-detail-meta b { color: var(--nfm-text); font-weight: 600; }
 .nfm-log-full { margin: 0; padding: 8px 10px; border-radius: 5px; background: color-mix(in srgb, var(--nfm-card) 85%, transparent); color: var(--nfm-text); font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .nfm-log-more { display: flex; justify-content: center; padding: 8px 0 2px; }
+/* A narrow table/card can occur above the mobile breakpoint with the sidebar open. */
+.nfm-log-tabs { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 720px) {
+  .nfm-log-tabs { display: flex; width: 100%; }
+  .nfm-log-tabs > .nfm-tab { flex: 1 1 120px; min-width: 0; white-space: normal; padding: 6px 8px; overflow-wrap: anywhere; }
   .nfm-rlog .nfm-ev-i { grid-template-columns: 7px 88px minmax(0, 1fr); gap: 6px; padding: 8px 5px; }
   .nfm-rlog .nfm-ev-i time { font-size: 10px; }
   .nfm-log-detail { margin-left: 8px; }

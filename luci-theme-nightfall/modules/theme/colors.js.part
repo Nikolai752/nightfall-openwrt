@@ -49,7 +49,7 @@
 	function hsl(h, s, l) { return rgbToHex(hslToRgb([ h, s, Math.max(0, Math.min(100, l)) ])); }
 
 	/* ---------- apply ---------- */
-	var VARS = [ '--nf-accent', '--nf-accent-hover', '--nf-accent-press', '--nf-on-accent',
+	var VARS = [ '--nf-accent', '--nf-accent-hover', '--nf-accent-press', '--nf-on-accent', '--nf-on-accent-aa',
 		'--primary-color-high', '--primary-color-medium', '--primary-color-low', '--on-primary-color' ];
 
 	function mins(v, def) {
@@ -100,6 +100,7 @@
 		st.setProperty('--nf-accent-hover', hover);
 		st.setProperty('--nf-accent-press', press);
 		st.setProperty('--nf-on-accent', on);
+		st.setProperty('--nf-on-accent-aa', contrast(base, [ 255, 255, 255 ]) >= contrast(base, [ 0, 0, 0 ]) ? '#ffffff' : '#000000');
 		st.setProperty('--primary-color-high', accent);
 		st.setProperty('--primary-color-medium', hsl(c[0], c[1], l - 6));
 		st.setProperty('--primary-color-low', hsl(c[0], c[1], l - 12));

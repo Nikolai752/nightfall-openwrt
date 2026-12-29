@@ -1,4 +1,4 @@
-# Snow Workshop · Winter Blue v11
+# Snow Workshop
 
 Open **Personalization → Appearance → Seasons → Winter → Interactive snow**. Auto exposes this section when winter is active. Adjust snowfall, wind, snowdrift height, the fourth-snowball effect and garland. The Gallery and Constructor buttons open the corresponding tabs in the Snow Workshop. The sign-in screen also has a winter settings gear when its winter effect is active.
 

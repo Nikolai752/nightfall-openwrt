@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
 | Сезоны · Seasons · 四季 | [Все сезоны](SEASONS.md) | [All seasons](SEASONS.en.md) | [四季](SEASONS.zh-CN.md) |
-| Snow Workshop · Winter Blue v11 | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
+| Snow Workshop | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
 | APK → TAR | [Сборка прошивки, миграция и восстановление](PACKAGED-INSTALLS.md) | [Firmware builds, migration and recovery](PACKAGED-INSTALLS.en.md) | [固件构建、迁移与恢复](PACKAGED-INSTALLS.zh-CN.md) |
 | SSH · i18n | [Перевод установщика (EN)](../tools/installer-i18n/README.md) | [Installer translation guide](../tools/installer-i18n/README.md) | [安装程序翻译指南（英文）](../tools/installer-i18n/README.md) |
 | Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |
@@ -17,7 +17,9 @@
 | Telegram | [Telegram, VPN и Steer](TELEGRAM-VPN-COMPATIBILITY.md) | [Telegram, VPN and Steer](TELEGRAM-VPN-COMPATIBILITY.en.md) | [Telegram、VPN 与 Steer](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md) |
 | Steer DNS Map | [Импорт DNS-карты](steer-dns-map.md) | [DNS map import](steer-dns-map.en.md) | [导入 DNS 映射](steer-dns-map.zh-CN.md) |
 | DNS Observer | [DNS Observer и Device Map](dns-observer.ru.md) | [DNS Observer and Device Map](dns-observer.md) | [DNS Observer 和设备映射](dns-observer.zh-CN.md) |
-| Showcase · Презентация · 展示 | [Медиаматериалы](media/README.md) | [Media kit](media/README.md) | [媒体资源](media/README.md) |
+| Showcase · Презентация · 展示 | [Галерея](SHOWCASE.md) | [Showcase](SHOWCASE.en.md) | [功能展示](SHOWCASE.zh-CN.md) |
+| Features · Функции · 功能 | [Подробный справочник](FEATURES.md) | [Feature reference](FEATURES.en.md) | [完整功能参考](FEATURES.zh-CN.md) |
+| Media · Медиаматериалы · 媒体资源 | [Медиаматериалы](media/README.md) | [Media kit](media/README.md) | [媒体资源](media/README.md) |
 | Hardware · Устройства · 设备 | [Совместимость](compatibility/README.md) | [Compatibility](compatibility/README.md) | [兼容性](compatibility/README.md) |
 
 [История изменений · Changelog · 更新日志](../CHANGELOG.md)

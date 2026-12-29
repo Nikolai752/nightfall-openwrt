@@ -161,6 +161,7 @@ jobs:
           node tools/smoke.js
           node tools/smoke-layout.js
           node tools/test-preset-consistency.js
+          node tools/test-startup-layout.js
           node tools/smoke-dropdown.js
           node tools/smoke-dropdown-stacking.js
           node tools/smoke-login.js

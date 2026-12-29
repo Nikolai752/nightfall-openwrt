@@ -1,3 +1,40 @@
+## v1.33.4 · Широкие таблицы, адаптивные кнопки и контраст Liquid Glass
+
+- **Широкие таблицы LuCI.** На экранах от 900 px длинные команды и пути в списке контейнеров Dockerman можно прокручивать внутри карточки. Для секций с выпадающими списками сохранено прежнее поведение, чтобы меню DNS оставалось видимым. Спасибо [ntbowen](https://github.com/ntbowen) ([#363](https://github.com/Nikolai752/nightfall-openwrt/pull/363)).
+- **Монитор ресурсов → Журнал.** Фильтры уровня события переносятся при нехватке ширины. Все пять доступны на телефоне, в том числе при открытом боковом меню. На широком экране компоновка сохранена.
+- **Telegram.** Цвет надписи «Сохранить настройки» теперь подбирается под фон кнопки, в том числе в профиле «Аврора».
+- **Liquid Glass.** Обычные и опасные действия в штатных формах LuCI читаемы при принудительно светлом стекле в тёмной теме и наоборот. Цвет заливки основных кнопок сохранён.
+- **Система → Автозагрузка.** Пять кнопок переносятся по ширине карточки. Длинные русские подписи помещаются и на телефоне, и при открытом боковом меню. Команды управления службами не изменились.
+- **Монитор ресурсов и TG Bot.** Строка состояния, четыре карточки показателей и верхние кнопки «Пауза» и «Действия» используют прозрачный материал Liquid Glass выбранного тона. Другие темы и режим без стекла сохранены.
+- **Панель сохранения LuCI.** «Сохранить» и «Сброс» используют лёгкую стеклянную заливку, сама панель полупрозрачна с достаточным контрастом. «Сохранить и применить» сохраняет акцент, а выпадающие списки и текущая компоновка не меняются.
+- **Документация.** Обновили README и вынесли подробные инструкции в отдельный справочник на трёх языках. В галерее разделили снимки v1.33.3 и примеры исправлений v1.33.4 на демонстрационных данных.
+
+### English
+
+## v1.33.4 · Wide tables, responsive buttons and Liquid Glass contrast
+
+- **Wide LuCI tables.** At 900 px and above, long commands and paths in the Dockerman container list scroll inside the card. Sections with dropdowns retain their previous behavior to keep menus such as DNS Cache visible. Thanks to [ntbowen](https://github.com/ntbowen) ([#363](https://github.com/Nikolai752/nightfall-openwrt/pull/363)).
+- **Resource Monitor → Journal.** Severity filters wrap when space is limited. All five are accessible on phones, including with the sidebar open. The wide layout is retained.
+- **Telegram.** The primary Save settings button uses readable text matched to the profile accent, including Aurora.
+- **Liquid Glass.** Standard and destructive actions in native LuCI forms remain readable with a forced light material on a dark theme or the reverse. Action semantics and primary accent buttons remain unchanged.
+- **System → Startup.** The five actions wrap to fit the card, including long Russian labels on phones and with the sidebar open. Service commands are unchanged.
+- **Resource Monitor and TG Bot.** The status strip, four metric cards and Pause/Actions controls use translucent Liquid Glass material in the selected tone. Other styles and Glass-off rendering are retained.
+- **LuCI save bar.** Save and Reset use a light glass tint. The bar is translucent with readable contrast. Save & Apply retains its accent, with the existing layout and dropdown behavior unchanged.
+- **Documentation.** Shorter READMEs link to detailed guides in three languages. The gallery separates v1.33.3 screenshots from v1.33.4 examples rendered with sample data.
+
+### 中文
+
+## v1.33.4 · 宽表格、自适应按钮与 Liquid Glass 对比度
+
+- **LuCI 宽表格。** 在宽度不小于 900 像素的屏幕上，Dockerman 容器列表中的长命令和路径可在卡片内横向滚动。含下拉列表的区域保留原有行为，避免 DNS 缓存等菜单被裁切。感谢 [ntbowen](https://github.com/ntbowen) ([#363](https://github.com/Nikolai752/nightfall-openwrt/pull/363))。
+- **资源监控 → 日志。** 空间不足时，事件级别筛选器自动换行。手机及侧栏打开时均可使用全部五个筛选器，宽屏布局保持不变。
+- **Telegram。** “保存设置”主按钮的文字颜色适配预设强调色，包括极光预设，确保可读性。
+- **Liquid Glass。** 深色主题强制使用浅色玻璃或相反色调时，原生 LuCI 表单中的普通与危险操作文字保持清晰。操作功能和强调色主按钮不变。
+- **系统 → 自启动。** 五个操作按钮会根据卡片宽度自动换行，手机上或侧栏展开时也能显示较长的俄语标签。服务管理命令保持不变。
+- **资源监控与 TG Bot。** 状态栏、四个指标卡片及顶部暂停/操作按钮采用所选色调的半透明 Liquid Glass 材质。其他风格及关闭玻璃效果时的外观不变。
+- **LuCI 保存栏。** 保存与重置按钮使用淡玻璃材质，保存栏半透明并保持文字对比度。“保存并应用”保留强调色，原有布局及下拉列表行为不变。
+- **文档。** 三种语言的 README 已精简，详细说明移至独立指南。图库分别展示 v1.33.3 的截图和使用模拟数据生成的 v1.33.4 界面改进示例。
+
 ## v1.33.3 · Живые сезоны, единый интерфейс и устройства
 
 - **Единый сезонный пейзаж.** Весна, лето, осень и зима теперь используют одно озеро с берегами, мостиком и домиком. Естественные кроны лиственных деревьев, осенняя роща на фактической линии берега, дневные и ночные палитры. Новый раздел «Персонализация → Вид → Сезоны» содержит выбор сезона (включая «Авто» по календарю), времени суток, погоды, животных, интерактивности и производительности. Независимый сезонный эффект входа сохранён; остальные фоновые режимы сохранены.

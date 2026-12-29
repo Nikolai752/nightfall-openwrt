@@ -21,7 +21,7 @@ function fixture({ style, multiple, nested = false, touch = false, dark = false,
   // A nested form section uses the normal (non-clipping) card radius;
   // the separate rounded-card clipping behavior is not this stacking bug.
   const content = nested ? '<div id="inner" class="cbi-section">' + widget + '</div>' : widget;
-  return '<!doctype html><html data-nf-motion="off" data-nf-settled="" data-nf-style="' + style + '" data-darkmode="' + dark + '"' + (glassOff ? ' data-nf-glass="off"' : '') + (nested ? '' : ' data-nf-radius="round"') + '>' +
+  return '<!doctype html><html data-nf-motion="off" data-nf-settled="" data-nf-style="' + style + '" data-darkmode="' + dark + '"' + (glassOff ? ' data-nf-glass="off"' : ' data-nf-glass="on" data-nf-gtone="auto"') + (nested ? '' : ' data-nf-radius="round"') + '>' +
     '<head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style></head>' +
     '<body data-page="admin-network-dns"' + (touch ? ' class="nf-app nf-has-tabbar"' : '') + '>' +
     '<header><a class="brand">OpenWrt</a><ul class="nav"><li><a>Network</a></li></ul></header>' +
@@ -86,6 +86,40 @@ function bindTestDropdown() {
   document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
 }
 
+// A long unbroken token must scroll inside the card. The last action must
+// remain reachable, including immediately above the mobile breakpoint.
+async function checkWideTable(browser) {
+  const page = await browser.newPage();
+  try {
+    for (const width of [390, 899, 900, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.setContent('<!doctype html><html data-nf-motion="off" data-nf-settled="" data-nf-style="glass" data-nf-glass="on">' +
+        '<head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style></head>' +
+        '<body class="nf-app" data-page="admin-docker-containers"><header><a class="brand">OpenWrt</a></header>' +
+        '<main id="maincontent" class="container"><div id="view"><div class="cbi-map">' +
+        '<div class="cbi-section cbi-tblsection" id="cbi-containers-table"><table class="table cbi-section-table">' +
+        '<tbody><tr class="tr cbi-section-table-row"><td class="td cbi-section-table-cell">172.17.0.7</td>' +
+        '<td class="td cbi-section-table-cell" id="cmd">demo ' + 'X'.repeat(250) + '</td>' +
+        '<td class="td cbi-section-actions"><div><button class="cbi-button cbi-button-edit">Edit</button></div></td>' +
+        '</tr></tbody></table></div></div></div></main></body></html>');
+      const m = await page.evaluate(() => {
+        const card = document.querySelector('.cbi-section'), btn = card.querySelector('button');
+        const doc = document.documentElement.scrollWidth;
+        card.scrollLeft = card.scrollWidth;
+        const scroll = card.scrollLeft, right = btn.getBoundingClientRect().right;
+        const visible = right <= Math.min(innerWidth, card.getBoundingClientRect().right) + 1;
+        document.querySelector('#cmd').textContent = 'demo';
+        return { doc, scroll, visible, spare: card.scrollWidth - card.clientWidth };
+      });
+      const info = width + 'px ' + JSON.stringify(m);
+      assert(m.doc <= width + 1 && m.visible, 'table spills outside the card: ' + info);
+      assert.equal(m.scroll > 0, width >= 900, 'unexpected scrolling: ' + info);
+      assert(m.spare <= 1, 'short table should fit: ' + info);
+    }
+    console.log('Wide table containment passed (390/899/900/1280)');
+  } finally { await page.close(); }
+}
+
 function layers() {
   return ['section', 'inner', 'sibling', 'actions', 'maincontent', 'nf-tabbar'].map(id => {
     const e = document.getElementById(id);
@@ -111,7 +145,80 @@ function overlap(target) {
   return null;
 }
 
+// The sticky footer has its own material. Two highly opaque layers made
+// otherwise translucent Save/Reset appear solid. Keep the primary action
+// unchanged and the destructive Reset semantic, including opposite tones.
+async function checkSaveMaterial(browser) {
+  for (const width of [320,390,1280]) {
+    const touch = width < 900;
+    const page = await browser.newPage({ viewport: {width,height:844}, isMobile:touch, hasTouch:touch });
+    try {
+      await page.setContent(fixture({ style:'glass', multiple:false, touch }));
+      await page.locator('#actions').scrollIntoViewIfNeeded();
+      const result = await page.evaluate(() => {
+        const root = document.documentElement, panel = document.getElementById('actions');
+        const buttons = [...panel.querySelectorAll('button')], failures = [];
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        const pixel = c => {
+          ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);
+          return [...ctx.getImageData(0,0,1,1).data];
+        };
+        const mix = (top,base) => top.slice(0,3).map((v,i)=>v*top[3]/255 + base[i]*(1-top[3]/255));
+        const lum = rgb => rgb.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+          .reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+        const ratio = (a,b) => (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+        const measure = el => {
+          const s=getComputedStyle(el),r=el.getBoundingClientRect();
+          return {bg:pixel(s.backgroundColor),fg:pixel(s.color),blur:s.backdropFilter,
+            geometry:[r.x,r.y,r.width,r.height,s.position,s.zIndex],
+            hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+        };
+        const state = (style,dark,glass,tone) => {
+          Object.assign(root.dataset,{nfStyle:style,darkmode:String(dark),nfGlass:glass,nfGtone:tone});
+          // read styles immediately after each real attribute transition
+          return [panel,...buttons].map(measure);
+        };
+        for (const dark of [false,true]) {
+          const off=state('glass',dark,'off','auto');
+          for (const tone of ['auto','light','dark']) {
+            const on=state('glass',dark,'on',tone);
+            const fgTone = tone==='auto'?(dark?'dark':'light'):tone;
+            if (!(on[0].bg[3] >= (fgTone==='dark'?183:167) && on[0].bg[3] < 240 &&
+                on[0].blur.includes('blur(') && on[1].bg[3]===255 &&
+                on[2].bg[3] >= 18 && on[2].bg[3]<=22 && on[3].bg[3]>=28 && on[3].bg[3]<=33 &&
+                on[3].fg[0]>on[3].fg[1] && on[3].fg[0]>on[3].fg[2]))
+              failures.push({dark,tone,reason:'surface',on});
+            if (JSON.stringify(on[1].bg)!==JSON.stringify(off[1].bg) ||
+                JSON.stringify(on[1].fg)!==JSON.stringify(off[1].fg) ||
+                on.some((e,i)=>JSON.stringify(e.geometry)!==JSON.stringify(off[i].geometry)||!e.hit))
+              failures.push({dark,tone,reason:'primary/action geometry changed',on,off});
+            // Test the conservative contrast extremes: a fully black/white
+            // backdrop behind the translucent panel and each button.
+            for (const button of on.slice(1)) for (const c of [0,255])
+              if (ratio(button.fg,mix(button.bg,mix(on[0].bg,[c,c,c])))<4.5)
+                failures.push({dark,tone,reason:'AA contrast',button});
+          }
+          for (const style of ['','mac']) {
+            const a=state(style,dark,'off','auto'),b=state(style,dark,'on','auto');
+            if (getComputedStyle(panel).getPropertyValue('--nf-footer-fill').trim())
+              failures.push({style,dark,reason:'Glass footer token leaked to another style'});
+            // Global style machinery may change other surfaces; the new
+            // Glass-only footer must not alter secondary button fills.
+            if (JSON.stringify(a.slice(1).map(e=>[e.bg,e.fg]))!==JSON.stringify(b.slice(1).map(e=>[e.bg,e.fg])))
+              failures.push({style,dark,reason:'non-Glass actions changed'});
+          }
+        }
+        return failures;
+      });
+      assert.deepEqual(result,[],width+'px Save material regression');
+    } finally { await page.close(); }
+  }
+  console.log('LuCI Glass Save action material/contrast passed (18 profiles, 3 widths)');
+}
+
 module.exports = async function checkDropdownStacking(browser) {
+  await checkWideTable(browser);
   for (const variant of [{ style: 'glass' }, { style: 'glass', dark: true }, { style: 'glass', glassOff: true }, { style: 'fluent' }]) {
     for (const c of [
       { width: 1199, height: 875, multiple: false },
@@ -123,6 +230,11 @@ module.exports = async function checkDropdownStacking(browser) {
       const page = await browser.newPage({ viewport: { width: c.width, height: c.height }, isMobile: !!c.touch, hasTouch: !!c.touch });
       try {
         await page.setContent(fixture({ ...variant, ...c }));
+        // DNS Cache can share a section with a table in an inactive tab.
+        // The list must still extend beyond the card and accept clicks.
+        if (c.multiple && !c.touch) await page.locator('#section').evaluate(section => {
+          section.insertAdjacentHTML('beforeend', '<table class="table cbi-section-table" style="display:none"></table>');
+        });
         await page.evaluate(bindTestDropdown);
         if (c.touch) await page.addScriptTag({ content: mobile + '\ninitMobileDropdowns();' });
         const before = await page.evaluate(layers);
@@ -174,6 +286,7 @@ module.exports = async function checkDropdownStacking(browser) {
     }
   }
   console.log('LuCI #238 dropdown / save-panel stacking regression passed');
+  await checkSaveMaterial(browser);
 };
 
 if (require.main === module) (async () => {

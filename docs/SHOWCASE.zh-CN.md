@@ -1,0 +1,178 @@
+# Nightfall 功能展示 · v1.33.3
+
+[Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md)
+
+> 以下 **Nightfall v1.33.3** 新截图在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
+
+## v1.33.4 预览
+
+这些截图来自 PR #362 的开发版本，使用模拟数据。v1.33.4 中的自启动操作按钮会根据卡片宽度自动换行。[更新日志](../CHANGELOG.md)。
+
+| 修复 | 截图 |
+| --- | --- |
+| 窄屏日志 | [1](media/showcase-v1.33.4-preview/journal-mobile.jpg) |
+| 极光预设中的 Telegram 对比度 | [2](media/showcase-v1.33.4-preview/telegram-aurora.jpg) |
+| Liquid Glass 强制色调 | [3](media/showcase-v1.33.4-preview/glass-forced-tone.jpg) |
+| 320 px 自启动页面 | [4](media/showcase-v1.33.4-preview/startup-320.jpg) |
+| 玻璃 TG Bot（浅色 / 深色冬季） | [5a](media/showcase-v1.33.4-preview/telegram-glass-light.jpg) · [5b](media/showcase-v1.33.4-preview/telegram-glass-dark.jpg) |
+| 保存栏（浅色 / 深色冬季） | [6a](media/showcase-v1.33.4-preview/save-glass-light.jpg) · [6b](media/showcase-v1.33.4-preview/save-glass-dark.jpg) |
+
+
+[概览](#概览) · [设备与访问控制](#设备与访问控制) · [资源监控](#资源监控) · [Telegram](#telegram) · [四季与个性化](#四季与个性化) · [移动端](#移动端) · [原生 LuCI 页面](#原生-luci-页面) · [安装与维护](#安装与维护)
+
+## 概览
+
+实时状态及 WAN 卡片、展开详情、历史和事件、流量排名、Wi-Fi 以及已确认的 WDS 分组。
+
+![概览](media/showcase-v1.33.3/overview-desktop.jpg)
+
+<details>
+<summary>更多示例</summary>
+
+![概览](media/showcase-v1.33.3/overview-light.jpg)
+
+![设备与访问控制](media/showcase-v1.33.3/overview-access-desktop.jpg)
+
+</details>
+
+## 设备与访问控制
+
+列表、拓扑图和统一设备详情：连接方式、地址、当前速率、当日流量、图表、名称、分组、限额及计划。LAN/VLAN 客户端最近三分钟的互联网速率汇总在路由器 RAM 中积累，即使 LuCI 关闭；它并非 WAN 端口速率。单设备实时图在页面打开期间积累。
+
+![设备与访问控制](media/showcase-v1.33.3/devices-list-desktop.jpg)
+
+![设备与访问控制](media/showcase-v1.33.3/devices-detail-desktop.jpg)
+
+<details>
+<summary>更多示例</summary>
+
+![设备与访问控制](media/showcase-v1.33.3/devices-map-desktop.jpg)
+
+</details>
+
+## 资源监控
+
+13 个选项卡，涵盖实时指标、网络诊断、历史、访问控制、服务和设置。
+
+![资源监控](media/showcase-v1.33.3/monitor-overview-desktop.jpg)
+
+| 选项卡 | 功能 | 截图 |
+| --- | --- | --- |
+| 概览 | CPU、RAM、温度、互联网、实时图表及 Nightfall 资源。 | [打开截图](media/showcase-v1.33.3/monitor-overview-desktop.jpg) |
+| 网络 | 接口速率、连接、DNS、WAN 地址/CGNAT 与流量。 | [打开截图](media/showcase-v1.33.3/monitor-net-desktop.jpg) |
+| Wi-Fi | 关联客户端、信号、已确认的 WDS 客户端、热图及信道诊断。 | [打开截图](media/showcase-v1.33.3/monitor-wifi-desktop.jpg) |
+| 设备 | 访问控制、分组、计划与设备流量；同一访问控制卡片也在概览中。 | [打开截图](media/showcase-v1.33.3/overview-access-desktop.jpg) |
+| 流量 | 应用、类别、VPN/直连/未知路由、自定义规则。 | [打开截图](media/showcase-v1.33.3/monitor-apps-desktop.jpg) |
+| 程序 | 进程及程序内存历史。 | [打开截图](media/showcase-v1.33.3/monitor-procs-desktop.jpg) |
+| 服务 | 服务状态和管理，保护关键服务。 | [打开截图](media/showcase-v1.33.3/monitor-svcs-desktop.jpg) |
+| 诊断 | Ping、DNS、路由、丢包、测速及检查历史。 | [打开截图](media/showcase-v1.33.3/monitor-diag-desktop.jpg) |
+| 安全 | 登录、端口、规则、告警及配置检查。 | [打开截图](media/showcase-v1.33.3/monitor-sec-desktop.jpg) |
+| 日志 | 事件流、路由器日志、搜索与 CSV。 | [打开截图](media/showcase-v1.33.3/monitor-log-desktop.jpg) |
+| 历史记录 | 时序图表、日历及周期对比。 | [打开截图](media/showcase-v1.33.3/monitor-hist-desktop.jpg) |
+| TG Bot | Telegram 状态、API 可用性、路由和通知。 | [打开截图](media/showcase-v1.33.3/monitor-tg-desktop.jpg) |
+| 设置 | 完整/Lite 模式、阈值、历史存储及备份。 | [打开截图](media/showcase-v1.33.3/monitor-settings-desktop.jpg) |
+
+<details>
+<summary>Wi-Fi · 流量</summary>
+
+![Wi-Fi](media/showcase-v1.33.3/monitor-wifi-desktop.jpg)
+
+![流量](media/showcase-v1.33.3/monitor-apps-desktop.jpg)
+
+</details>
+
+<details>
+<summary>网络 · 诊断</summary>
+
+![网络](media/showcase-v1.33.3/monitor-net-desktop.jpg)
+
+![诊断](media/showcase-v1.33.3/monitor-diag-desktop.jpg)
+
+</details>
+
+<details>
+<summary>程序 · 服务</summary>
+
+![程序](media/showcase-v1.33.3/monitor-procs-desktop.jpg)
+
+![服务](media/showcase-v1.33.3/monitor-svcs-desktop.jpg)
+
+</details>
+
+<details>
+<summary>安全 · 日志 · 历史记录 · 设置</summary>
+
+![安全](media/showcase-v1.33.3/monitor-sec-desktop.jpg)
+
+![日志](media/showcase-v1.33.3/monitor-log-desktop.jpg)
+
+![历史记录](media/showcase-v1.33.3/monitor-hist-desktop.jpg)
+
+![设置](media/showcase-v1.33.3/monitor-settings-desktop.jpg)
+
+</details>
+
+## Telegram
+
+机器人状态、Telegram API 检查、可用性和错误历史、告警、路由及 VPN 出口验证。完整指南说明机器人命令及通知。
+
+![Telegram](media/showcase-v1.33.3/monitor-tg-desktop.jpg)
+
+[完整功能参考](FEATURES.zh-CN.md) · [Telegram / Steer](TELEGRAM-VPN-COMPATIBILITY.zh-CN.md)
+
+## 四季与个性化
+
+Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+
+![四季与个性化](media/showcase-v1.33.3/season-picker-desktop.jpg)
+
+![Four seasonal scenes · v1.33.3](media/seasons-v1.33.3.jpg)
+
+<details>
+<summary>更多示例</summary>
+
+![雪人工坊 — 图库](media/showcase-v1.33.3/snow-workshop-desktop.jpg)
+
+![雪人工坊 — 构建器](media/showcase-v1.33.3/snow-constructor-desktop.jpg)
+
+</details>
+
+[四季](SEASONS.zh-CN.md) · [雪人工坊](WINTER-BLUE.zh-CN.md)
+
+## 移动端
+
+自适应卡片、底部导航、可滚动的选项卡和紧凑或全屏对话框。可将 LuCI 添加至手机主屏幕。
+
+![移动端](media/showcase-v1.33.3/mobile-triptych.jpg)
+
+<details>
+<summary>更多示例</summary>
+
+<p align="center">
+  <img src="media/showcase-v1.33.3/devices-list-mobile.jpg" width="30%" alt="移动端">
+  <img src="media/showcase-v1.33.3/monitor-overview-mobile.jpg" width="30%" alt="移动端">
+  <img src="media/showcase-v1.33.3/monitor-tg-mobile.jpg" width="30%" alt="移动端">
+</p>
+
+</details>
+
+## 原生 LuCI 页面
+
+标准页面使用 Nightfall 样式并保留 LuCI 原有逻辑。示例为系统、DNS 和无线，标准表单文字取决于已安装的 LuCI 翻译。
+
+![LuCI System · macOS](media/showcase-v1.33.3/luci-system-system.jpg)
+
+<details>
+<summary>更多示例</summary>
+
+![LuCI DNS · Liquid Glass](media/showcase-v1.33.3/luci-network-dns.jpg)
+
+![LuCI Wireless · Liquid Glass](media/showcase-v1.33.3/luci-network-wireless.jpg)
+
+</details>
+
+## 安装与维护
+
+签名 TAR 安装与更新、兼容性检查和回滚、备份、Lite 模式及外置历史存储。APK→TAR 为单独迁移路径，并非更新全部 OpenWrt 软件包。
+
+[README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md) · [APK → TAR](PACKAGED-INSTALLS.zh-CN.md) · [Backup](backup-restore.zh-CN.md) · [Traffic / IPv6 / RAM](traffic-accounting.zh-CN.md) · [WDS](native-wds.md) · [FAQ](../FAQ.zh-CN.md)
