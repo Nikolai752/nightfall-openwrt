@@ -16,6 +16,12 @@
   <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="Support the author — CloudTips" src="https://img.shields.io/badge/Support%20the%20author-b45309?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://t.me/nightfall_openwrt"><img alt="Telegram · News" src="https://img.shields.io/badge/Telegram%20%C2%B7%20News-229ED9?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <a href="https://t.me/nightfall_openwrt_community"><img alt="Community · Forum" src="https://img.shields.io/badge/Community%20%C2%B7%20Forum-6366f1?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <br><sub>Official news, release announcements and topic-based discussions with Nightfall users.</sub>
+</p>
+
 <p align="center">Nightfall is free and open source. If you find it useful, you can support my work through CloudTips or leave a star on GitHub.<br><a href="#support-the-project">Support the project</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">Star on GitHub</a></p>
 
 [![Latest Release](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -28,7 +34,7 @@
 
 A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
 
-> **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the current selection. Standard pages use LuCI translations.
+> **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the language setting; on Auto, LuCI follows the browser language. Russian is available for Nightfall even without the system translation package. Install the corresponding LuCI language package for standard OpenWrt pages. Device names, free-form service messages, external logs and Telegram notification texts may remain in their original language.
 
 **[Living Seasons](docs/SEASONS.en.md)** · Personalization → Appearance → Seasons. Four seasonal landscapes around the same lake, with wildlife and interactive effects. In winter, clear deep snowdrifts and build snowmen in the Snow Workshop: 85 characters, a constructor and eight fourth-snowball options including random selection.
 

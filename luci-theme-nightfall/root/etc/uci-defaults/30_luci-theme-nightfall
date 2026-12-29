@@ -12,6 +12,11 @@ set_opt() {
 	fi
 }
 
+# Russian is Nightfall's source language. Register it even when the optional
+# system luci-i18n-base-ru package is absent, so auto can honor ru browsers.
+# As with the themes below, preserve any existing entry and luci.main.lang.
+set_opt languages.ru 'Русский'
+
 set_opt themes.Nightfall /luci-static/nightfall
 
 set_opt themes.NightfallDark /luci-static/nightfall-dark

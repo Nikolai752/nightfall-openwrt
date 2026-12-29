@@ -90,7 +90,7 @@ for p in $pkgs; do
 	grep -Fq "$marker" "$work/$p.adb"
 	case "$p" in
 		luci-app-nightfall-monitor) grep -Fq nightfall-monitor.en.lmo "$work/$p.adb" ;;
-		luci-theme-nightfall) grep -Fq nightfall.en.lmo "$work/$p.adb" ;;
+		luci-theme-nightfall) grep -Fq nightfall.en.lmo "$work/$p.adb"; grep -Fq 30_luci-theme-nightfall "$work/$p.adb" ;;
 	esac
 	printf 'Native APK built and inspected: %s\n' "$apk"
 done

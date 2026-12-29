@@ -6,6 +6,14 @@ sh luci-theme-nightfall/modules/build.sh || exit 1
 sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
 python3 tools/test-i18n-whitespace.py || exit 1
+sh tools/test-luci-language.sh || exit 1
+# CI supplies the pinned LuCI build (tools/prepare-po2lmo.sh). Offline source
+# checks still work without it; invoke this test directly to prepare it locally.
+if [ -n "${PO2LMO:-}" ]; then
+  node tools/test-lmo-i18n.js || exit 1
+else
+  echo "Compiled LuCI catalog test: skipped (set PO2LMO to the pinned LuCI build)"
+fi
 sh tools/test-journal-i18n.sh || exit 1
 sh tools/test-audit-collector.sh || exit 1
 sh tools/test-client-speed-history.sh || exit 1

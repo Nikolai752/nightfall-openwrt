@@ -16,6 +16,12 @@
   <a href="https://pay.cloudtips.ru/p/7e7fa6da"><img alt="支持作者 — CloudTips" src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-b45309?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <a href="https://t.me/nightfall_openwrt"><img alt="Telegram · 公告" src="https://img.shields.io/badge/Telegram%20%C2%B7%20%E5%85%AC%E5%91%8A-229ED9?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <a href="https://t.me/nightfall_openwrt_community"><img alt="Community · 论坛" src="https://img.shields.io/badge/Community%20%C2%B7%20%E8%AE%BA%E5%9D%9B-6366f1?style=for-the-badge&logo=telegram&logoColor=white"></a>
+  <br><sub>官方动态、版本发布公告以及 Nightfall 用户的分主题讨论。</sub>
+</p>
+
 <p align="center">Nightfall 是免费开源项目。如果它对您有帮助，欢迎通过 CloudTips 支持我的工作，或在 GitHub 上为项目点星。<br><a href="#支持项目">支持项目</a> · <a href="https://github.com/Nikolai752/nightfall-openwrt/stargazers">GitHub 点星</a></p>
 
 [![最新版本](https://img.shields.io/github/v/release/Nikolai752/nightfall-openwrt?style=flat-square&color=0078d4&label=release)](https://github.com/Nikolai752/nightfall-openwrt/releases)
@@ -28,7 +34,7 @@
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
 
-> **界面语言。** 主题、概览和资源监控支持俄语、英语和简体中文。请在“系统 → 系统 → 语言和界面”中选择语言。安装时保留当前选择。标准页面使用 LuCI 自带的翻译。
+> **界面语言。** 主题、概览和资源监控支持俄语、英语和简体中文。请在“系统 → 系统 → 语言和界面”中选择语言。安装时保留语言设置；选择“自动”时，LuCI 会根据浏览器语言决定界面语言。即使未安装系统俄语翻译包，Nightfall 也可以使用俄语。标准 OpenWrt 页面需要相应的 LuCI 语言包。设备名称、服务的自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
 
 **[四季](docs/SEASONS.zh-CN.md)** · 个性化 → 外观 → 季节。同一湖畔的四季风景，包含动态动物和互动效果。冬季可清理深雪堆，并在雪人工坊堆雪人：85 个角色、自定义构建器和八种第四雪球选项（含随机选择）。
 

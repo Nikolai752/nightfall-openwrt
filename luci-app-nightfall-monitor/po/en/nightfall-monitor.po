@@ -3434,9 +3434,6 @@ msgstr "✓ History stored here · disable"
 msgid "✓ Сохранить и применить"
 msgstr "✓ Save & Apply"
 
-msgid "﻿время;приоритет;служба;сообщение"
-msgstr "﻿time;priority;service;message"
-
 msgid "Сборщик истории запущен"
 msgstr "History collector started"
 
