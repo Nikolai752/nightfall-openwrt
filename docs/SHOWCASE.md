@@ -120,13 +120,13 @@ Windows 11 (Mica), Liquid Glass и macOS, 30 готовых пресетов, с
 <details>
 <summary>Другие примеры</summary>
 
-![Snow Workshop — gallery](media/showcase-v1.33.3/snow-workshop-desktop.jpg)
+![Снежная мастерская — галерея](media/showcase-v1.33.3/snow-workshop-desktop.jpg)
 
-![Snow Workshop — constructor](media/showcase-v1.33.3/snow-constructor-desktop.jpg)
+![Снежная мастерская — конструктор](media/showcase-v1.33.3/snow-constructor-desktop.jpg)
 
 </details>
 
-[Seasons](SEASONS.md) · [Snow Workshop](WINTER-BLUE.md)
+[Четыре сезона](SEASONS.md) · [Снежная мастерская](WINTER-BLUE.md)
 
 ## Мобильный интерфейс
 

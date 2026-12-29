@@ -26,13 +26,13 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
+A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
 
-> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
+> **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but English UI localization is not yet complete (including the Overview dashboard and Resource Monitor). We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
-**[Snow Workshop · Winter Blue v11](docs/WINTER-BLUE.en.md)** · Personalization → Appearance → Seasons → Winter → Interactive snow. Four seasonal scenes, wildlife, deep snowdrifts, 85 characters, constructor and eight fourth-snowball effects. · [Four seasons](docs/SEASONS.en.md)
+**[Snow Workshop](docs/WINTER-BLUE.en.md)** · Personalization → Appearance → Seasons → Winter → Interactive snow. Four seasonal scenes, wildlife, deep snowdrifts, 85 characters, constructor and eight fourth-snowball options including random selection. · [Four seasons](docs/SEASONS.en.md)
 
-**v1.33.3 interface.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three-minute client speed from router RAM, and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
+**v1.33.3 interface.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
 
 [Monitoring and access changes in v1.31.0](docs/audit-v1.31.0.md#english)
 
@@ -189,9 +189,9 @@ Directly on the router (over SSH), one command:
 ```sh
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/uninstall.sh | sh
 ```
-The script switches back to the default theme and removes everything: the theme, the resource monitor, the bot, the history collector, menu entries (including "Nightfall: all elements"), rpcd permissions, LuCI settings entries and caches. Your settings (`/etc/nightfall-*`) are kept so a reinstall restores everything. Options (after `sh -s --`):
+The script switches back to the default theme and removes Nightfall theme, Resource Monitor, bot, history collector, menu entries (including "Nightfall: all elements"), rpcd permissions, LuCI settings entries and caches. Volatile history in `/tmp/nightfall` is cleared; settings (`/etc/nightfall-*`) are retained by default for reinstallation. External `PERSIST_DIR` history, backups on external storage and browser data are not removed, even with `--wipe`. Options (after `sh -s --`):
 
-- `--wipe` delete everything, including settings, device lists, the journal and the bot token;
+- `--wipe` additionally removes known Nightfall settings, device lists, the journal, bot token and Relay name-sync configuration;
 - `--theme-only` only switch back to the default theme and leave the files.
 
 If a snapshot of the original dnsmasq settings exists, a full uninstall first checks that they can be restored. On failure it leaves the snapshot and Nightfall files in place. Do not delete the snapshot by hand; see [how to retry](docs/traffic-accounting.en.md).
@@ -200,7 +200,7 @@ If LuCI will not open at all: `uci set luci.main.mediaurlbase=/luci-static/boots
 
 ## Configuration
 
-- Appearance: the "Personalization" button at the bottom left. Colors and sizes are defined at the top of `cascade.css` (`--nf-accent`, `--nf-bg`, `--nf-radius`).
+- Appearance: use the "Personalization" button at the bottom left to change colours and sizes. For development, variables (`--nf-accent`, `--nf-bg`, `--nf-radius`) are in `luci-theme-nightfall/modules/cascade/base.css.part`; `cascade.css` is generated during the build, so manual edits can be lost when updating.
 - Set alert thresholds, internet check addresses and the history folder in Resource Monitor → Settings or in `/etc/nightfall-monitor.conf`.
 - Collector service: `/etc/init.d/nightfall-collector start|stop|restart|enable|disable`. Without it the history, traffic accounting and the Telegram bot do not work (the bot is started by the same service).
 - Per-device traffic accounting requires `net.netfilter.nf_conntrack_acct=1`:
@@ -215,11 +215,12 @@ v1.31.2 adds [optional client name lookup for Nightfall Relay](docs/relay-client
 ## Requirements and compatibility
 
 - **Target platform — OpenWrt 25.12 with LuCI.** Compatibility with 23.05 and 24.10 is unconfirmed because LuCI templates and menus may differ. Versions 21.02 and earlier are unsupported.
-- **Architecture:** the LuCI interface is architecture-independent. The universal TAR ships an optional static AArch64 DNS Observer. The current Collector starts Observer automatically only when `uname -m` is `aarch64` or `arm64` and full application accounting is enabled. Even a separately compiled native Observer on another architecture is not started automatically; that integration needs separate changes and testing.
+- **Architecture:** the LuCI interface is architecture-independent. The universal TAR ships an optional static AArch64 DNS Observer. The Collector service starts Observer automatically only when `uname -m` is `aarch64` or `arm64`, `APPS=1`, Lite is off, the executable is present, and the LAN interface is successfully resolved. Even a separately compiled native Observer on another architecture is not started automatically; that integration needs separate changes and testing.
 - **Storage:** before installation, check `df -h /overlay /tmp` for room for the unpacked release and temporary installation files. Flash capacity alone does not determine free space.
 - **RAM:** history is kept in `/tmp`. On routers with 64 MB or less it takes a noticeable share of memory.
 - **Temperature** is read from `/sys/class/thermal` and `/sys/class/hwmon`. If a model has no such sensors, temperature will not be shown; everything else works.
 - **Per-device traffic accounting** requires `nf_conntrack` (see "Configuration").
+- **Dependencies:** TAR updates use an available downloader (`curl`, `uclient-fetch` or `wget`); signature verification requires `usign`. Telegram and latency-under-load diagnostics require `curl`. For APK installations, the package manager handles dependencies.
 - **Name synchronization only:** a verified native WDS peer, certificate-validated HTTPS and patched rpcd are required; `openssl` is needed for source setup. Native checks cover OpenWrt 25.12.6 and 25.12.7. Basic WDS display has no such requirements.
 
 ## Status

@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
 | Сезоны · Seasons · 四季 | [Все сезоны](SEASONS.md) | [All seasons](SEASONS.en.md) | [四季](SEASONS.zh-CN.md) |
-| Snow Workshop · Winter Blue v11 | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
+| Snow Workshop | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
 | APK → TAR | [Сборка прошивки, миграция и восстановление](PACKAGED-INSTALLS.md) | [Firmware builds, migration and recovery](PACKAGED-INSTALLS.en.md) | [固件构建、迁移与恢复](PACKAGED-INSTALLS.zh-CN.md) |
 | SSH · i18n | [Перевод установщика (EN)](../tools/installer-i18n/README.md) | [Installer translation guide](../tools/installer-i18n/README.md) | [安装程序翻译指南（英文）](../tools/installer-i18n/README.md) |
 | Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |

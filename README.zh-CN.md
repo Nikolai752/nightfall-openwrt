@@ -26,13 +26,13 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
+Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
 
 > **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
-**[雪人工坊 · Winter Blue v11](docs/WINTER-BLUE.zh-CN.md)** · 个性化 → 外观 → 季节 → 冬季 → 互动雪景。统一四季风景、动态动物、深雪堆、85 个角色、自定义构建器、八种第四雪球效果。 · [四季](docs/SEASONS.zh-CN.md)
+**[雪人工坊](docs/WINTER-BLUE.zh-CN.md)** · 个性化 → 外观 → 季节 → 冬 → 交互式积雪。统一四季风景、动态动物、深雪堆、85 个角色、自定义构建器、八种第四雪球选项（含随机选择）。 · [四季](docs/SEASONS.zh-CN.md)
 
-**v1.33.3 界面。** LuCI、设备页面与资源监控采用统一风格，新增独立设备详情卡片、路由器 RAM 中最近三分钟客户端速率及扩展四季场景。[查看功能展示](docs/SHOWCASE.zh-CN.md)。更新后重新登录并按 `Ctrl+F5`；手机上请关闭并重新打开网页或网页应用。
+**v1.33.3 界面。** LuCI、设备页面与资源监控采用统一风格，新增独立设备详情卡片、路由器 RAM 中最近三分钟 LAN/VLAN 客户端互联网流量的合计速率（LuCI 关闭时仍会采集；非 WAN 速率或单设备历史）及扩展四季场景。[查看功能展示](docs/SHOWCASE.zh-CN.md)。更新后重新登录并按 `Ctrl+F5`；手机上请关闭并重新打开网页或网页应用。
 
 [v1.31.0 监控与权限变更](docs/audit-v1.31.0.md#简体中文)
 
@@ -211,9 +211,9 @@ LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝�
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/uninstall.sh | sh
 ```
 
-脚本会切换回默认主题，并移除 Nightfall 主题、资源监控、机器人、历史采集器、菜单项、rpcd 权限、LuCI 设置和缓存。默认保留 `/etc/nightfall-*` 中的设置，以便以后重新安装时恢复。参数（放在 `sh -s --` 后）：
+脚本会切换回默认主题，并移除 Nightfall 主题、资源监控、机器人、历史采集器、菜单项、rpcd 权限、LuCI 设置和缓存。`/tmp/nightfall` 中的临时历史会被清除；默认保留 `/etc/nightfall-*` 中的设置供重新安装使用。外部 `PERSIST_DIR` 历史、外部存储上的备份及浏览器数据不会被删除，即使使用 `--wipe`。参数（放在 `sh -s --` 后）：
 
-- `--wipe`：删除所有内容，包括设置、设备列表、日志和机器人 Token。
+- `--wipe`：额外删除已知的 Nightfall 设置、设备列表、日志、机器人 Token 和 Relay 名称同步配置。
 - `--theme-only`：仅切换回默认主题，不删除文件。
 
 若存在原有 dnsmasq 设置的快照，完整卸载会先检查能否恢复这些设置。失败时保留快照及 Nightfall 文件。请勿手动删除快照；可参阅[如何重试](docs/traffic-accounting.zh-CN.md)。
@@ -227,7 +227,7 @@ uci commit luci
 
 ## 配置
 
-- **主题外观：** 点击左下角的“个性化”按钮。颜色和尺寸变量位于 `cascade.css` 文件开头（`--nf-accent`、`--nf-bg`、`--nf-radius`）。
+- **主题外观：** 点击左下角的“个性化”按钮。在此调整颜色和尺寸。开发时，变量（`--nf-accent`、`--nf-bg`、`--nf-radius`）位于 `luci-theme-nightfall/modules/cascade/base.css.part`；`cascade.css` 由构建生成，手动修改可能在更新时丢失。
 - 在“资源监控 → 设置”中配置告警阈值、互联网检查地址和历史目录，或编辑 `/etc/nightfall-monitor.conf`。
 - **采集器服务：** `/etc/init.d/nightfall-collector start|stop|restart|enable|disable`。停止该服务后，历史记录、流量统计和 Telegram 机器人都无法正常工作（机器人由同一服务启动）。
 - **设备流量统计：** 需要 `net.netfilter.nf_conntrack_acct=1`。可执行 `echo "net.netfilter.nf_conntrack_acct=1" >> /etc/sysctl.conf && sysctl -p`。启用 Flow Offloading 后，部分流量可能无法统计，数值可能偏低。
@@ -240,11 +240,12 @@ v1.31.2 新增 [Nightfall Relay 可选客户端名称查询](docs/relay-client-n
 ## 系统要求与兼容性
 
 - **目标平台为 OpenWrt 25.12 和 LuCI。** 23.05 和 24.10 的 LuCI 模板及菜单可能不同，尚未确认兼容性。21.02 及更早版本不受支持。
-- **架构：**LuCI 界面不依赖 CPU 架构；通用 TAR 还包含可选的静态 AArch64 DNS Observer。当前 Collector 仅在 `uname -m` 为 `aarch64` 或 `arm64` 且启用完整应用统计时自动启动 Observer。在其他架构上，即使单独编译了原生 Observer，也不会自动启动；此集成需要另行修改和测试。
+- **架构：**LuCI 界面不依赖 CPU 架构；通用 TAR 还包含可选的静态 AArch64 DNS Observer。Collector 服务仅在 `uname -m` 为 `aarch64` 或 `arm64`、`APPS=1`、Lite 已关闭、Observer 可执行文件存在且成功识别 LAN 接口时自动启动 Observer。在其他架构上，即使单独编译了原生 Observer，也不会自动启动；此集成需要另行修改和测试。
 - **存储：**安装前请用 `df -h /overlay /tmp` 确认解包和安装临时文件都有足够的可用空间。仅凭闪存的总容量无法判断剩余空间。
 - **RAM：** 历史数据保存在 `/tmp`。对于 RAM 不超过 64 MB 的路由器，占用可能比较明显。
 - **温度：** 从 `/sys/class/thermal` 和 `/sys/class/hwmon` 读取。如果设备没有相应传感器，则不会显示温度，其他功能不受影响。
 - **设备流量统计：** 需要 `nf_conntrack`（见“配置”）。
+- **依赖：** TAR 更新使用可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 `usign`。Telegram 和带负载延迟诊断需要 `curl`。安装 APK 时由包管理器处理依赖。
 - **仅名称同步：**需要可唯一确认的原生 WDS 对端、经过证书验证的 HTTPS 和已修复的 rpcd；首次设置主路由器需 `openssl`。原生检查覆盖 OpenWrt 25.12.6、25.12.7。仅显示 WDS 不需要这些条件。
 
 ## 测试状态

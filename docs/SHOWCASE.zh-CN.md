@@ -120,13 +120,13 @@ Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色�
 <details>
 <summary>更多示例</summary>
 
-![Snow Workshop — gallery](media/showcase-v1.33.3/snow-workshop-desktop.jpg)
+![雪人工坊 — 图库](media/showcase-v1.33.3/snow-workshop-desktop.jpg)
 
-![Snow Workshop — constructor](media/showcase-v1.33.3/snow-constructor-desktop.jpg)
+![雪人工坊 — 构建器](media/showcase-v1.33.3/snow-constructor-desktop.jpg)
 
 </details>
 
-[Seasons](SEASONS.zh-CN.md) · [Snow Workshop](WINTER-BLUE.zh-CN.md)
+[四季](SEASONS.zh-CN.md) · [雪人工坊](WINTER-BLUE.zh-CN.md)
 
 ## 移动端
 

@@ -10,17 +10,17 @@
 - Three styles: Windows 11 (Mica, cards), Liquid Glass (translucent blurred materials) and macOS (frosted surfaces). Shared palettes, fonts and radii apply to cards, forms, tables and dialogs in LuCI, Resource Monitor and Devices.
 - Light and dark modes, switching automatically by system setting or by schedule.
 - 12 accent colors plus a custom color.
-- **Ready-made themes** in one tap: Nord, Dracula, Tokyo Night, Gruvbox, Catppuccin, Rosé Pine, OLED, Terminal, Paper, plus Night, Aurora, Graphite and Sakura.
-- **Live backgrounds:** Mica, dots, grid, stars, aurora, waves, Mesh, Particles, Neon, Sunset, Ocean, Snow, Rain, Time of day and Weather (the background follows the weather where you are; data comes from Open-Meteo or wttr.in straight from your browser, no key needed; a VPN on the device may be required in some countries). Animated "constellations".
+- **30 one-tap presets**, for example: Nord, Dracula, Tokyo Night, Gruvbox, Catppuccin, Rosé Pine, OLED, Terminal, Paper, plus Night, Aurora, Graphite and Sakura.
+- **31 background options** (including Auto and four seasons), for example Mica, dots, grid, stars, aurora, waves, Mesh, Particles, Neon, Sunset, Ocean, Snow, Rain, Time of day and Weather (the background follows the weather where you are; data comes from Open-Meteo or wttr.in straight from your browser, no key needed; a VPN on the device may be required in some countries). Animated "constellations".
 - **Four seasons:** a shared lake, time of day, weather, wildlife and interactivity; Snow Workshop with gallery and constructor. [Guide, screenshots and controls](SEASONS.en.md).
 - **Charts:** area, line, bars, steps; 10 palettes, line width, grid, load-based line colour (green, yellow, red), a running glint, smooth number counters. Memory and storage bars are coloured by level.
 - Animations: smooth page changes, a pulsing "Online" dot, a ripple on buttons (all can be turned off in Personalisation).
-- The Personalisation menu is split into tabs: Theme, Look, Login, Overview, More. Settings are stored on the router and follow you across browsers.
+- The Personalization menu has five tabs: Theme, Appearance, Login, Overview, More. Main preferences sync to the router after login and follow you across browsers; background favourites and Snow Workshop favourites/custom designs stay local.
 - Collapsible menu, page search (`Ctrl+K` or `/`), quick theme toggle button.
 - Mobile layout: bottom section bar, settings shown as cards, a compact one-row "Apply / Save / Reset" bar that adapts to the phone screen. Dropdowns fit the available space and empty tables are centered.
 - **Liquid Glass forms (v1.33.2):** an open dropdown in a standard LuCI form stays above the save bar, including DNS settings. The normal stacking order returns on close. [Troubleshooting](../FAQ.en.md).
 - Lock-screen style login page with a router summary (shown to local-network clients only).
-- Can be added to a phone home screen as an app. Appearance settings are stored on the router and survive switching browsers.
+- Can be added to a phone home screen as an app. Main appearance preferences saved to the router after login survive switching browsers.
 - A "System → Nightfall: all elements" page with every button, form, table and notification, to check the look quickly on phone and desktop.
 
 **Overview**
@@ -70,7 +70,7 @@
 - Overview and Resource Monitor → Devices show LAN presence and internet access separately. An online device may still be blocked. Allowed means Nightfall permits access, without testing connectivity. Blocked shows active restrictions. With rules also includes scheduled windows and quotas inherited from groups. Expand a row for details and actions. Wide Monitor cards also show quick actions. Schedules use router time.
 
 **Login screen**
-- The three summary cards (internet, current speed, speed test, uptime, firmware, temperature, load, memory, device count) are chosen in Personalize → Login screen. You can also upload your own picture instead of the logo. The summary is shown on the local network only.
+- The three summary cards (internet, current speed, speed test, uptime, firmware, temperature, load, memory, device count) are chosen in Personalization → Login → Cards on login. You can also upload your own picture instead of the logo. The summary is shown on the local network only.
 
 **Backup**
 - The bot's Backup button creates a verified local archive and sends it to Telegram; the local copy remains on the router. Telegram secrets and OpenWrt network settings are excluded. LuCI can create an archive; you can receive it as a file and safely restore it through the Telegram bot or over SSH.
