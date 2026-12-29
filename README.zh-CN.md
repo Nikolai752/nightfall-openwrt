@@ -26,7 +26,7 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
+Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。更新和 Telegram 功能需要 `curl`。
 
 > **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
 
@@ -84,7 +84,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 ## 功能
 
 ### 主题
-- 两种风格：Windows 11（Mica、卡片）和 Liquid Glass（半透明磨砂卡片）。
+- 三种风格：Windows 11（Mica、卡片）、Liquid Glass（半透明模糊材质）和 macOS（磨砂材质）。原生 LuCI、资源监控和设备页面的卡片、表单、表格及对话框使用统一的配色、字体与圆角。
 - 浅色和深色模式，可跟随系统或按计划自动切换。
 - 12 种强调色，也可自定义颜色。
 - **一键预设主题：** Nord、Dracula、Tokyo Night、Gruvbox、Catppuccin、Rosé Pine、OLED、Terminal、Paper，以及 Night、Aurora、Graphite、Sakura。
@@ -145,7 +145,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11 和 Liquid Glass
 ### Telegram 通知和机器人
 - 如果与 Telegram 失去连接超过 60 秒，机器人会跳过积压的命令和按钮操作。收到连接恢复通知后，请重新执行仍需要的操作。
 - 可通知互联网断开/恢复、过热、内存不足、路由器重启和新设备接入。机器人提供状态、客户端、流量、设备封锁、重启等按钮，并支持每日报告。
-- **独立的“状态 → 设备”页面：** 默认列表可按名称、IP 或 MAC 地址搜索，并按组筛选。切换到地图即可用示意图代替列表，当前被阻止的设备也会显示。两种视图均打开同一设备面板，且不会将列表下移。面板顶部以独立卡片显示连接、IP 和 MAC，随后显示当前下载/上传速率和今日流量。宽窗口并排显示速率及七日流量图表，窄窗口改为上下排列。仅在设置流量限额后显示用量进度条。 顶部速率图显示最近三分钟 LAN/VLAN 客户端（IPv4 和 IPv6）的已计量互联网总速率。即使关闭 LuCI，Collector 也仅在路由器 RAM 中保留时间戳、间隔和接收/发送总速率，不保存地址或名称。总量可能大于旧版设备列表中当前 IPv4 设备的总量。采样缺失不会被填补；Collector 停止时没有新数据，重启后重新积累历史。流量卸载可能导致计量不完整。该历史不会写入 USB 或闪存。展开“名称和分组”编辑名称、图标与分组，展开“访问和计划”设置封锁、计划和限额。仅在有数据时才标注 Wi-Fi 或观测到的 LAN 端口；“未确定”不等于有线。
+- **独立的“状态 → 设备”页面：** 默认列表可按名称、IP 或 MAC 地址搜索，并按组筛选。切换到地图即可用示意图代替列表，当前被阻止的设备也会显示。两种视图均打开同一设备面板，且不会将列表下移。面板顶部以独立卡片显示连接、IP 和 MAC，随后显示当前下载/上传速率和今日流量。宽窗口并排显示速率及七日流量图表，窄窗口改为上下排列。仅在设置流量限额后显示用量进度条。 顶部速率图显示最近三分钟 LAN/VLAN 客户端（IPv4 和 IPv6）的已计量互联网总速率。即使关闭 LuCI，Collector 也仅在路由器 RAM 中保留时间戳、间隔和接收/发送总速率，不保存地址或名称。总量可能大于旧版设备列表中当前 IPv4 设备的总量。采样缺失不会被填补；Collector 停止时没有新数据，重启后重新积累历史。流量卸载可能导致计量不完整。该数据并非 WAN 端口速率；每台设备的实时图表仍在页面打开时积累。新增汇总（最多 64 条采样）不写入浏览器、USB 或闪存。[图表说明](docs/traffic-accounting.zh-CN.md#三分钟客户端速率)。展开“名称和分组”编辑名称、图标与分组，展开“访问和计划”设置封锁、计划和限额。仅在有数据时才标注 Wi-Fi 或观测到的 LAN 端口；“未确定”不等于有线。
 - **分组管理：** 可创建“儿童”“访客”“智能家居”等分组。分组规则会同时应用于所有成员，包括断网、时间计划和每日流量限额。也可通过 Telegram 机器人管理分组。
 - **互联网访问控制：** 可在概览卡片或机器人中手动断开某个设备的互联网，也可按星期和多个时间段设置计划，或按每日流量限额自动断网。直连客户端按 MAC 地址限制互联网访问（独立的 nft `inet nightfall` 表），仍可访问路由器本身。对于会替换 MAC 地址的 Wi-Fi 中继器，仅限制经有效、唯一且有到期时间的 DHCPv4 租约确认的客户端 IPv4 转发，同时匹配 LAN 接口与中继器 MAC 地址。不会单独封锁已识别的共享 MAC 地址，也不涵盖此类中继器后的 IPv6。使用随机 Wi-Fi 地址的手机，最好在手机自身设置中管理。
 - 概览、设备页和 Telegram 会标明仅限 IPv4 的规则。“未确认”（⚠️）表示无法在 nftables 中确认当前连接对应的限制。请检查租约、连接状态及 `/usr/libexec/nightfall-block diagnose` 的输出。多个 IPv4 地址共用同一个 MAC 地址时，即使中继器有自己的租约，Nightfall 也会保护这个共享地址，避免整体封锁。升级后，每日限额从新采样开始按 MAC 地址单独计量。原有的 IP 流量统计会保留，不会占用新设备的限额。
