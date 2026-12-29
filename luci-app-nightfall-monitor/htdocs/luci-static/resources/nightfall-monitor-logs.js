@@ -77,7 +77,7 @@ return baseclass.extend({
 			const list = rows.slice(0, 30);
 			jrnBox.replaceChildren(...(list.length ? list.map(r => E('div', { class: 'nfm-jr ' + r[1] }, [
 				E('span', { class: 'ic' }, r[1] === 'outage' ? '⚠' : '⟳'), E('time', {}, fmtTs(r[0])),
-				E('span', {}, r[1] === 'outage' ? _('Обрыв связи: ') + r[3] : r[3]), E('b', {}, r[1] === 'outage' ? fmtDur(r[2]) : '') ]))
+				E('span', {}, r[1] === 'outage' ? _('Обрыв связи: ') + trEv(r[3]) : trEv(r[3])), E('b', {}, r[1] === 'outage' ? fmtDur(r[2]) : '') ]))
 				: [ E('div', { class: 'nfm-empty' }, disabled ? _('Журнал выключен (JOURNAL=0 в настройках).') : _('Записей пока нет: журнал пополняется при обрывах связи (от двух неудачных проверок подряд) и перезагрузках роутера.')) ]));
 		}
 
