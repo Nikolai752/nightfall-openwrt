@@ -4,6 +4,9 @@
 
 > These new **Nightfall v1.33.3** images were captured in an isolated browser using the actual theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, readings and events are synthetic; no real-router screenshots are used. They demonstrate the UI, not hardware benchmark results.
 
+> This gallery is pinned to the published v1.33.3. Later layout and contrast fixes belong to the next release and are not represented as already shipped.
+
+
 [Overview](#overview) · [Devices and access](#devices-and-access) · [Resource Monitor](#resource-monitor) · [Telegram](#telegram) · [Seasons and personalization](#seasons-and-personalization) · [Mobile experience](#mobile-experience) · [Stock LuCI pages](#stock-luci-pages) · [Installation and maintenance](#installation-and-maintenance)
 
 ## Overview

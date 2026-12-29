@@ -232,6 +232,50 @@ const modules = Object.entries(MODULES).map(([name, source]) => name === 'Charts
 	new Function('baseclass', 'Charts', source)(baseclass, charts));
 window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevId', ...Object.keys(MODULES), SRC.replace(/^'require[^\\n]*\\n/gm, '')))(viewM, rpcM, fsM, pollM, uiM, netM, { identify: () => null }, ...modules);
 `;
+// Regression: the real router log severity controls must fit and be operable,
+// including the filters previously clipped by .nfm-card on phones.
+async function checkJournalFilterLayout(p, vn, vp, mobile) {
+	const keys = ['all', 'warn', 'err', 'info', 'debug'];
+	const attrs = ['data-nf-style', 'data-darkmode', 'data-nf-glass', 'data-nf-gtone'];
+	const previous = await p.evaluate(attrs => ({values:attrs.map(a => document.documentElement.getAttribute(a)), maxWidth:document.getElementById('m').style.maxWidth}), attrs);
+	const palettes = ['', 'mac', 'glass'].flatMap(style => ['false', 'true'].map(dark => [style, dark, dark === 'true' ? 'dark' : 'light']));
+	palettes.push(['glass', 'true', 'light'], ['glass', 'false', 'dark']);
+	try {
+		for (const width of (mobile ? [320, vp.width] : [768, 900, vp.width])) {
+			await p.setViewportSize({width, height:vp.height});
+			// Simulate the native desktop sidebar at the 900px breakpoint; the
+			// Monitor fixture itself has no LuCI sidebar.
+			await p.evaluate(({width,previous}) => {document.getElementById('m').style.maxWidth=width===900?'580px':previous.maxWidth;}, {width,previous});
+			for (const [style, dark, tone] of palettes) {
+				await p.evaluate(({style, dark, tone}) => Object.assign(document.documentElement.dataset, {nfStyle:style, darkmode:dark, nfGlass:'on', nfGtone:tone}), {style,dark,tone});
+				const label = `${vn}/${width}/${style || 'fluent'}/${dark}/${tone}`;
+				const tabs = p.locator('.nfm-log-tabs');
+				const geometry = await tabs.evaluate(el => {
+					const t = el.getBoundingClientRect(), c = el.closest('.nfm-card').getBoundingClientRect();
+					return { fits:t.left >= c.left - 1 && t.right <= c.right + 1 && t.right <= innerWidth + 1,
+						wrap:getComputedStyle(el).flexWrap, rows:new Set([...el.querySelectorAll('button')].map(e=>Math.round(e.getBoundingClientRect().top))).size, buttons:[...el.querySelectorAll('button')].map(e => {const r=e.getBoundingClientRect(); return r.left >= c.left - 1 && r.right <= c.right + 1 && r.right <= innerWidth + 1;})};
+				});
+				if (!geometry.fits || geometry.buttons.length !== 5 || geometry.buttons.some(x => !x) || geometry.wrap !== 'wrap' || (width >= 1280 && geometry.rows !== 1)) {
+					bad(label + ': clipped severity filter: ' + JSON.stringify(geometry)); continue;
+				}
+				for (const key of keys) {
+					const btn = tabs.locator('button[data-k="' + key + '"]');
+					await btn.scrollIntoViewIfNeeded();
+					const hit = await btn.evaluate(e => {const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+					if (!hit) { bad(label + ': severity control is covered: ' + key); continue; }
+					if (mobile) await btn.tap(); else await btn.click();
+					if (!(await btn.evaluate(e => e.classList.contains('on')))) bad(label + ': severity click did not select ' + key);
+				}
+				const all = tabs.locator('button[data-k="all"]');
+				await all.focus(); await all.press('Enter');
+				if (!(await all.evaluate(e => e.classList.contains('on')))) bad(label + ': severity keyboard selection failed');
+			}
+		}
+	} finally {
+		await p.evaluate(({attrs,previous}) => {attrs.forEach((a,i) => previous.values[i] == null ? document.documentElement.removeAttribute(a) : document.documentElement.setAttribute(a,previous.values[i]));document.getElementById('m').style.maxWidth=previous.maxWidth;}, {attrs,previous});
+		await p.setViewportSize(vp);
+	}
+}
 (async () => {
 	const b = await (process.env.NF_WIFI_ONLY && process.env.NF_WIFI_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? { executablePath: process.env.NF_TEST_BROWSER_EXEC } : {});
 	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', apps: 'Трафик по категориям', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
@@ -299,6 +343,13 @@ window.__mod = (new Function('view', 'rpc', 'fs', 'poll', 'ui', 'network', 'DevI
 			await checkWifiClients(p, vn, vp, OUT);
 			if (errs.length) bad(vn + ': ' + errs.join('; '));
 			console.log('Wi-Fi clients: ' + vn + ' OK'); await p.close(); continue;
+		}
+		if (process.env.NF_UI_LAYOUT_ONLY) {
+			await p.locator('.nfm-ti[data-ic="log"]').click();
+			await p.evaluate(() => window.__runMonitorTick());
+			await checkJournalFilterLayout(p, vn, vp, mobile);
+			errs.filter(e => !/Failed to load resource|404/.test(e)).forEach(e => bad(vn + ': ' + e));
+			await p.close(); continue;
 		}
 		const fanLegendSelector = '.nfm-legend .nfm-leg:has(.c-fan)';
 		const initialFanLegend = (await p.locator(fanLegendSelector).textContent()).replace(/\s+/g, '');
@@ -1246,6 +1297,7 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!pt.includes('Память по программам за период') || !pt.includes('возможна утечка')) bad(vn + ': нет карточки памяти по программам с признаком утечки');
 			}
 			if (k === 'log') {
+				if (vn === 'desktop' || vn === 'mobile') await checkJournalFilterLayout(p, vn, vp, mobile);
 				/* Reset search and date range before testing pinning. Fixture timestamps are relative to now. */
 				await p.fill('.nfm-search[aria-label="Поиск по журналу"]', '');
 				await p.selectOption('select[aria-label="Период"]', '0');

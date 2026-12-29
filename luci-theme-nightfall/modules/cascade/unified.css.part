@@ -136,3 +136,15 @@ html[data-nf-style] .nf-pop dialog.nf-world :is(.nf-season-card, .nf-world-snow,
 }
 html[data-nf-style] .nf-pop dialog.nf-world :is(.nf-world-field, .nfw-setting) select { border-radius: var(--nf-field-radius); }
 html[data-nf-style] :is(.nf-qr-box, .nf-upd-box:not(.sheet), .nf-dlg) { border-radius: var(--nf-dialog-radius); }
+
+/* Opposite Glass material tone: retain solid-button accents, but adapt text-only actions to their surface. */
+html[data-darkmode="false"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] :is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	--error-color-high: #ffabb3; --nf-material-accent: color-mix(in srgb, var(--nf-accent) 45%, white);
+}
+html[data-darkmode="true"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] :is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	--error-color-high: #a52c32; --nf-material-accent: color-mix(in srgb, var(--nf-accent) 40%, black);
+}
+html[data-darkmode="false"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] :is(.cbi-section, .modal, .nf-dlg, .nfm-card, .nf-dv-dialog) :is(.cbi-button-action, .cbi-button-reload, .cbi-button-edit, .cbi-button-positive, .cbi-button-add, .cbi-button-fieldadd):not(.important):not(.primary):not(.cbi-section-actions .cbi-button-edit),
+html[data-darkmode="true"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] :is(.cbi-section, .modal, .nf-dlg, .nfm-card, .nf-dv-dialog) :is(.cbi-button-action, .cbi-button-reload, .cbi-button-edit, .cbi-button-positive, .cbi-button-add, .cbi-button-fieldadd):not(.important):not(.primary):not(.cbi-section-actions .cbi-button-edit) {
+	color: var(--nf-material-accent); --on-color: var(--nf-material-accent);
+}

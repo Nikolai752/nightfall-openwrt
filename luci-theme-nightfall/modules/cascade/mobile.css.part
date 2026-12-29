@@ -565,3 +565,15 @@ body:is([data-page="admin-status-routes"], [data-page="admin-status-routesj"]) #
 	body[data-page="admin-network-diagnostics"] #view table.table .td { width: 100%; min-width: 0; }
 	body[data-page="admin-network-diagnostics"] #view table.table input { width: 100%; }
 }
+
+/* Stock LuCI Startup table uses .table, not .cbi-section-table. Keep actions within phone cards. */
+@media (max-width: 600px) {
+	body[data-page="admin-system-startup"] #view table.table { display: block; width: 100%; min-width: 0; }
+	body[data-page="admin-system-startup"] #view table.table .table-titles { display: none; }
+	body[data-page="admin-system-startup"] #view table.table tbody { display: block; width: 100%; }
+	body[data-page="admin-system-startup"] #view table.table .tr:not(.table-titles) { display: flex; flex-wrap: wrap; width: 100%; min-width: 0; box-sizing: border-box; }
+	body[data-page="admin-system-startup"] #view table.table .td:not(.cbi-section-actions) { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions { flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; }
+	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 6px; white-space: normal; }
+	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions button { min-width: 0; width: 100%; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+}

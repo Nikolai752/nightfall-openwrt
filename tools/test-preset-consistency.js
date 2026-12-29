@@ -17,8 +17,8 @@ const fixture = [
 	'<ul class="nav" id="topmenu"></ul><div id="indicators"></div><button class="nf-pers"></button></header>',
 	'<main id="maincontent" class="container"><div id="view"><div class="cbi-map"><section class="cbi-section">',
 	'<input type="text" class="cbi-input-text"><select class="cbi-input-select"></select>',
-	'<textarea class="cbi-input-textarea"></textarea></section></div>',
-	'<div class="nfm"><div class="nfm-card">Monitor</div></div>',
+	'<textarea class="cbi-input-textarea"></textarea><button class="cbi-button cbi-button-add">Add</button><button class="cbi-button cbi-button-remove">Delete</button></section></div>',
+	'<div class="nfm"><div class="nfm-card"><div class="nfm-tg-page"><button class="nfm-act nfm-act-primary">Save settings</button></div></div></div>',
 	'<div class="nf-dv"><div class="nf-dv-stat">Device</div><div class="nf-dv-roster">List</div></div>',
 	'</div></main></body></html>'
 ].join('');
@@ -46,10 +46,19 @@ const fixture = [
 		await p.addStyleTag({ content: monitor.dashboard + monitor.telegram + devices +
 			'* { animation: none !important; transition: none !important; }' });
 		await p.locator('.nf-pers-main').evaluate(e => e.click());
-		const results = await p.evaluate(() => {
+		const collect = () => p.evaluate(() => {
 			const results = [], root = document.documentElement;
 			const buttons = document.querySelectorAll('.nf-presets[aria-label="Стиль"] button');
 			const style = selector => getComputedStyle(document.querySelector(selector));
+			function contrast(selector) {
+				const s = style(selector);
+				const lum = v => {
+					const a = v.match(/[\d.]+/g).map(Number), scale = v.startsWith('color(srgb') ? 1 : 255;
+					return a.slice(0, 3).map(x => x / scale).reduce((n, x, i) => n + [ .2126, .7152, .0722 ][i] * (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4), 0);
+				};
+				const a = lum(s.color), b = lum(s.backgroundColor);
+				return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+			}
 			function sample(name) {
 				root.classList.remove('nf-tx');
 				const card = selector => {
@@ -57,7 +66,7 @@ const fixture = [
 					return [s.backgroundColor, s.color, s.borderRadius, s.fontFamily, s.backdropFilter];
 				};
 				results.push({
-					name, luci: card('.cbi-section'), monitor: card('.nfm-card'),
+					name, tgContrast: contrast('.nfm-tg-page .nfm-act-primary'), nativeContrast: [contrast('.cbi-button-add'), contrast('.cbi-button-remove')], luci: card('.cbi-section'), monitor: card('.nfm-card'),
 					device: card('.nf-dv-stat'), list: card('.nf-dv-roster'),
 					fields: ['input.cbi-input-text', 'select.cbi-input-select', 'textarea.cbi-input-textarea']
 						.map(s => style('#view ' + s).borderRadius),
@@ -82,6 +91,7 @@ const fixture = [
 			sample('off');
 			return results;
 		});
+		const results = await collect();
 		assert.ok(new Set(results.map(r => r.name)).size >= 33);
 		for (const r of results) {
 			for (const key of ['monitor', 'device', 'list'])
@@ -89,11 +99,20 @@ const fixture = [
 			assert.equal(new Set(r.fields).size, 1, r.name + ' form controls');
 			assert.notEqual(r.shadow, 'deep', r.name + ' inherited editor shadow');
 			assert.equal(r.season, r.text, r.name + ' season dialog');
+			assert.ok(r.tgContrast >= 4.5, r.name + ' Telegram text contrast ' + r.tgContrast);
+			if (r.name.startsWith('forced-')) assert.ok(r.nativeContrast.every(x => x >= 4.5), r.name + ' native Add/Delete text contrast ' + r.nativeContrast);
 			if (r.name === 'off') assert.equal(r.luci[4], 'none');
 			if (r.name === 'glass') assert.match(r.luci[4], /blur/);
 		}
+		for (const width of [320, 390]) {
+			await p.setViewportSize({width,height:800});
+			for (const r of await collect()) {
+				assert.ok(r.tgContrast >= 4.5, width + '/' + r.name + ' Telegram text contrast ' + r.tgContrast);
+				if (r.name.startsWith('forced-')) assert.ok(r.nativeContrast.every(x => x >= 4.5), width + '/' + r.name + ' native Add/Delete contrast ' + r.nativeContrast);
+			}
+		}
 		assert.deepEqual(errors, []);
-		console.log('Preset consistency passed for ' + results.length + ' combinations');
+		console.log('Preset consistency passed for ' + results.length + ' combinations; action contrast at 320/390/1280');
 	} finally {
 		await browser.close();
 	}
