@@ -61,3 +61,5 @@ Check all five assets, successful `sha256sum -c`, successful `usign -V` with the
 | Official GitHub Release | TAR.GZ + SHA-256 + SIG + install-update.sh + SIG | Yes | Installation and automatic updates |
 
 Verify the test ZIP source and PR commit. Only the matching test installer uses the disposable public key. Installed clients require the release key for subsequent updates. When changing `install.sh`, refresh its SHA-256 in all three READMEs. Back up before testing.
+
+See also: [APK channel groundwork](APK-FEED-STATUS.en.md). No APK publication is included in this stage.

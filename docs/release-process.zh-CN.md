@@ -61,3 +61,5 @@ Release 工作流会：
 | 正式 GitHub Release | TAR.GZ + SHA-256 + SIG + install-update.sh + SIG | 有 | 安装和自动更新 |
 
 请核对测试 ZIP 的来源及 PR 提交。一次性公钥仅用于配套测试安装程序。安装后，更新仍需正式发布密钥签名。更改 `install.sh` 时请同步更新三种语言 README 中的 SHA-256。测试前请先备份。
+
+另见：[APK 渠道基础工作](APK-FEED-STATUS.zh-CN.md)。本阶段不发布 APK 软件包。

@@ -31,7 +31,13 @@ if [ ! -f "$MARKER" ]; then
 fi
 
 [ -x "$INIT" ] || exit 1
-"$INIT" enable 2>/dev/null || exit 1
-"$INIT" restart 2>/dev/null || exit 1
+# OpenWrt's APK post-upgrade wrapper exports PKG_UPGRADE=1. Its stock
+# default_postinst handles starting the package's init script after defaults;
+# never re-enable a service the administrator disabled during an APK upgrade.
+# Fresh/image installs and the existing TAR installer retain their behavior.
+if [ "${PKG_UPGRADE:-0}" != 1 ] || ! command -v apk >/dev/null 2>&1; then
+    "$INIT" enable 2>/dev/null || exit 1
+    "$INIT" restart 2>/dev/null || exit 1
+fi
 chmod 644 "$ETC_DIR/nightfall-prefs.json" "$ETC_DIR/nightfall-logo.json" "$ETC_DIR/nightfall-bg.json" 2>/dev/null
 exit 0
