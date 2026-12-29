@@ -34,8 +34,6 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 **v1.33.3 interface.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
 
-[Monitoring and access changes in v1.31.0](docs/audit-v1.31.0.md#english)
-
 ## Nightfall at a glance
 
 | Feature | What Nightfall offers |
@@ -175,7 +173,7 @@ LuCI and Telegram verify the archive with the same embedded key and attempt roll
 
 By default, the installer downloads the archive from GitHub and `gh-proxy.com` in parallel. If neither source provides a valid archive, it tries `ghproxy.net`. After verification, the installer caches the working mirror in `/tmp` and prefers it on the next download. Set `NF_MIRRORS` to override the list. Version checks use the direct GitHub API and signed `latest.json`. Mirrors may delay discovery of a new release.
 
-The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12.
+The available downloader depends on the installation method and environment (`curl`, `uclient-fetch`, or `wget`); `usign` is required for signature verification and is already present in OpenWrt 25.12. See the [changelog](CHANGELOG.md) for version history.
 
 **SSH installer language.** Since v1.32.1, help, progress, errors and recovery instructions are available in Russian, English and Simplified Chinese. The installer checks LuCI first, then the SSH session locale. To override the language, add `--lang ru`, `--lang en` or `--lang zh-cn`.
 

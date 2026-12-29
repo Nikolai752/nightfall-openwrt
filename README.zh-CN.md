@@ -28,13 +28,11 @@
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
 
-> **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译。Network、Firewall 等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“System → System → Language and Style”选择“简体中文（Simplified Chinese）”。安装程序只注册该语言，不会自动切换当前语言。
+> **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译；英语界面（包括概览和资源监控）的翻译尚未完成。欢迎通过 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 参与英语翻译。网络、防火墙等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“系统 → 系统 → 语言和界面”选择简体中文。安装程序会注册 `zh_cn`，但不会自动切换当前语言。
 
 **[四季](docs/SEASONS.zh-CN.md)** · 个性化 → 外观 → 季节。同一湖畔的四季风景，包含动态动物和互动效果。冬季可清理深雪堆，并在雪人工坊堆雪人：85 个角色、自定义构建器和八种第四雪球选项（含随机选择）。
 
 **v1.33.3 界面。** LuCI、设备页面与资源监控采用统一风格，新增独立设备详情卡片、路由器 RAM 中最近三分钟 LAN/VLAN 客户端互联网流量的合计速率（LuCI 关闭时仍会采集；非 WAN 速率或单设备历史）及扩展四季场景。[查看功能展示](docs/SHOWCASE.zh-CN.md)。更新后重新登录并按 `Ctrl+F5`；手机上请关闭并重新打开网页或网页应用。
-
-[v1.31.0 监控与权限变更](docs/audit-v1.31.0.md#简体中文)
 
 ## 快速了解 Nightfall
 
@@ -80,17 +78,9 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 
 **[完整功能参考](docs/FEATURES.zh-CN.md)** · **[Nightfall 功能展示](docs/SHOWCASE.zh-CN.md)**
 
-### 主题
+### 低性能路由器的 Lite 模式
 
-[完整功能参考](docs/FEATURES.zh-CN.md#主题)
-
-### 概览
-
-[完整功能参考](docs/FEATURES.zh-CN.md#概览)
-
-### 资源监控（Status → Resource Monitor）
-
-[完整功能参考](docs/FEATURES.zh-CN.md#资源监控status--resource-monitor)
+[完整功能参考](docs/FEATURES.zh-CN.md#低性能路由器的-lite-模式)
 
 ### Nightfall 占用多少 CPU 和内存？
 
@@ -98,25 +88,13 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 
 ### 按应用统计流量
 
-[完整功能参考](docs/FEATURES.zh-CN.md#按应用统计流量)
-
-### Telegram 通知和机器人
-
-[完整功能参考](docs/FEATURES.zh-CN.md#telegram-通知和机器人)
-
-### 低性能路由器的 Lite 模式
-
-[完整功能参考](docs/FEATURES.zh-CN.md#低性能路由器的-lite-模式)
-
-### 应用流量统计的工作方式
-
 [完整功能参考](docs/FEATURES.zh-CN.md#应用流量统计的工作方式)
 
 ### 其他监控功能
 
 [完整功能参考](docs/FEATURES.zh-CN.md#其他监控功能)
 
-### Telegram 通知与机器人设置
+### Telegram 通知和机器人
 
 [完整功能参考](docs/FEATURES.zh-CN.md#telegram-通知与机器人设置)
 
@@ -191,13 +169,13 @@ PR 测试构建使用一次性密钥，仅可搭配同一次可信 Actions 运�
 
 ### 从界面更新
 
-LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝试回滚。更新后会重新启动会话；再次登录后，可查看来自 `CHANGELOG.md` 的“更新内容”提示。
+LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝试回滚。更新后会重新启动会话。使用同一浏览器再次登录时，将显示来自 `CHANGELOG.md` 的“更新内容”提示；只有点击“知道了”才会确认该版本。全新安装不会显示此提示。如果暂时无法读取更新日志，将在下次登录时重试。
 
 默认情况下，安装程序会同时从 GitHub 和 `gh-proxy.com` 下载归档。如果两个来源都无法提供通过验证的归档，则尝试备用镜像 `ghproxy.net`。验证通过后，安装程序会将可用镜像缓存在 `/tmp` 中，下次下载时优先使用。可通过 `NF_MIRRORS` 自定义镜像列表。版本检查使用 GitHub 官方 API 和签名的 `latest.json`。镜像可能延迟显示新版本。
 
-根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。
+根据安装方式和运行环境，需要可用的下载工具（`curl`、`uclient-fetch` 或 `wget`）；签名验证需要 **usign**，OpenWrt 25.12 已包含。版本历史请查看[更新日志](CHANGELOG.md)。
 
-**SSH 安装程序语言。** 从 v1.32.1 起，帮助、安装进度、错误和恢复提示均支持俄语、英语和简体中文。安装程序优先使用 LuCI 语言，其次读取 SSH 会话的语言设置。也可添加 `--lang zh-cn`、`--lang en` 或 `--lang ru` 手动选择。
+**SSH 安装程序语言。** 从 v1.32.1 起，帮助、安装进度、错误和恢复提示均支持俄语、英语和简体中文。安装程序优先使用 LuCI 语言，其次读取 SSH 会话的语言设置。也可添加 `--lang ru`、`--lang en` 或 `--lang zh-cn` 手动选择。
 
 > **固件预装了 Nightfall APK？** 从 1.32.0 起，可通过 SSH 一次性切换到签名 TAR 更新。之后可使用 LuCI、SSH 或 Telegram 更新。已有 TAR 安装照常更新即可。
 
@@ -211,19 +189,14 @@ LuCI 和 Telegram 使用同一内置公钥验证签名，解压失败时会尝�
 wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/uninstall.sh | sh
 ```
 
-脚本会切换回默认主题，并移除 Nightfall 主题、资源监控、机器人、历史采集器、菜单项、rpcd 权限、LuCI 设置和缓存。`/tmp/nightfall` 中的临时历史会被清除；默认保留 `/etc/nightfall-*` 中的设置供重新安装使用。外部 `PERSIST_DIR` 历史、外部存储上的备份及浏览器数据不会被删除，即使使用 `--wipe`。参数（放在 `sh -s --` 后）：
+脚本会切换回默认主题，并移除 Nightfall 主题、资源监控、机器人、历史采集器、菜单项（包括“Nightfall：所有元素”）、rpcd 权限、LuCI 设置和缓存。`/tmp/nightfall` 中的临时历史会被清除；默认保留 `/etc/nightfall-*` 中的设置供重新安装使用。外部 `PERSIST_DIR` 历史、外部存储上的备份及浏览器数据不会被删除，即使使用 `--wipe`。参数（放在 `sh -s --` 后）：
 
 - `--wipe`：额外删除已知的 Nightfall 设置、设备列表、日志、机器人 Token 和 Relay 名称同步配置。
 - `--theme-only`：仅切换回默认主题，不删除文件。
 
 若存在原有 dnsmasq 设置的快照，完整卸载会先检查能否恢复这些设置。失败时保留快照及 Nightfall 文件。请勿手动删除快照；可参阅[如何重试](docs/traffic-accounting.zh-CN.md)。
 
-如果 LuCI 完全无法打开，可执行：
-
-```sh
-uci set luci.main.mediaurlbase=/luci-static/bootstrap
-uci commit luci
-```
+如果 LuCI 完全无法打开，可执行：`uci set luci.main.mediaurlbase=/luci-static/bootstrap; uci commit luci`。
 
 ## 配置
 
@@ -264,13 +237,7 @@ v1.31.2 新增 [Nightfall Relay 可选客户端名称查询](docs/relay-client-n
 
 ## 发布新版本
 
-发布包使用 [usign](https://git.openwrt.org/project/usign.git) 密钥签名。只需创建一次密钥，可在任意路由器上执行：
-
-```sh
-usign -G -c "Nightfall release key" -s nf.sec -p nf.pub
-```
-
-将 `nf.pub` 的内容放入 `luci-theme-nightfall/root/etc/nightfall-release.pub`，将 `nf.sec` 的内容保存为仓库 Secret：`NIGHTFALL_SIGN_KEY`（Settings → Secrets and variables → Actions）。
+发布包使用 [usign](https://git.openwrt.org/project/usign.git) 密钥签名。只需在任意路由器上创建一次密钥：`usign -G -c "Nightfall release key" -s nf.sec -p nf.pub`，将 `nf.pub` 的内容放入 `luci-theme-nightfall/root/etc/nightfall-release.pub`，将 `nf.sec` 的内容保存为仓库 Secret：`NIGHTFALL_SIGN_KEY`（Settings → Secrets and variables → Actions）。
 
 主题版本保存在 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`（“关于”页面也会显示该版本）。发布前应使其与 `CHANGELOG.md` 顶部版本号一致；`tools/check.sh` 会检查这一点。资源缓存版本（`header.ut` 中的 `?v=…`）无需手动修改，`build-release.sh` 会自动写入发布版本号。
 
