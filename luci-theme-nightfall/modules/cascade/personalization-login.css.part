@@ -197,6 +197,24 @@ header .nav li.active > a, header .nav .dropdown-menu li.active > a, header .nav
 /* Status → Overview only (scoped by body[data-page]): masonry columns (no gaps under short cards); wide tables span the full width.
    Other LuCI apps (e.g. luci-app-zapret2) also render #view > .cbi-section.fade-in and must stay single-column. */
 .cbi-section { min-width: 0; max-width: 100%; }
+/* Sections dominated by a wide data table (e.g. dockerman containers): keep
+   the table inside the card and scroll it horizontally. Unbreakable cell
+   content (long tokens, paths) has no wrap opportunities, so without this the
+   table renders far past the card edge and spills over neighbouring layout.
+   Expanding the card instead was rejected: page-level horizontal scrolling
+   conflicts with the fixed sidebar and viewport-bound decorative backgrounds.
+   Tables that fit are unaffected (no scrollbar appears). Desktop only: below
+   the 900px breakpoint tables switch to the mobile flex-card layout. */
+@media (min-width: 900px) {
+	/* Sections containing expanding controls (.cbi-dropdown) are excluded:
+	   overflow-x:auto forces overflow-y away from visible, which would clip
+	   open dropdown lists inside the card (observed on DNS → Cache: the
+	   dropdown shrank from 588px to 98px). Sections with both a wide table
+	   and a dropdown therefore keep the previous rendering. */
+	.cbi-section:has(.cbi-section-table):not(:has(.cbi-dropdown)) {
+		overflow-x: auto;
+	}
+}
 @media (min-width: 900px) {
 	body[data-page="admin-status-overview"] #view:has(> .cbi-section.fade-in) {
 		display: block;
