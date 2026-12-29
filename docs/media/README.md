@@ -2,24 +2,24 @@
 
 [Русский README](../../README.md) · [English README](../../README.en.md) · [简体中文](../../README.zh-CN.md)
 
-Use these existing project images when introducing Nightfall in a community, article or review. / Используйте эти изображения для обзоров проекта. / 欢迎在社区、文章和评测中使用以下项目图片。
+**Current showcase · Актуальная галерея · 当前功能展示 (v1.33.3):** [RU](../SHOWCASE.md) · [EN](../SHOWCASE.en.md) · [简体中文](../SHOWCASE.zh-CN.md)
 
-| Asset · Материал · 图片 | Source · Источник · 来源 | Data · Данные · 数据 |
-| --- | --- | --- |
-| Project banner | [SVG](nightfall-banner-light.svg) | Branding |
-| Dark desktop | [PNG](../demo/desktop-dark.png) | Demo / 模拟 / демонстрация |
-| Light desktop | [PNG](../demo/desktop-light.png) | Demo / 模拟 / демонстрация |
-| Nord preset | [PNG](../demo/desktop-nord.png) | Demo / 模拟 / демонстрация |
-| Router overview | [PNG](../overview.png) | Real router / 实机 / реальный роутер |
-| Resource Monitor | [PNG](../monitor.png) | Real router / 实机 / реальный роутер |
-| Mobile demo | [PNG](../demo/mobile-dark.png) | Demo / 模拟 / демонстрация |
-| Mobile monitor | [PNG](../mobile.png) | Real router / 实机 / реальный роутер |
-| Mobile overview | [PNG](../mobile1.png) | Real router / 实机 / реальный роутер |
-| Four seasonal scenes (v1.33.3) | [JPG](seasons-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
-| Seasonal mobile view | [JPG](seasons-mobile-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
-| Snow accumulation | [JPG](snow-growth-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
-| Foreground snow clearing | [JPG](snow-clearing-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
+Use the current synthetic screenshots for reviews and community posts. All values and device identities are demonstration data, not a real router. / Для публикаций используйте актуальные синтетические снимки. Данные и имена устройств вымышлены. / 转载请使用当前模拟截图，所有数据和设备身份均为示例。
 
-Please credit [Nightfall OpenWrt](https://github.com/Nikolai752/nightfall-openwrt), keep the demo/real-router distinction, and check images for personal information before reposting. / Указывайте источник, отличайте демонстрационные данные от реальных и проверяйте снимки на наличие личных данных. / 请注明来源，区分模拟数据与实机数据，并在转载前检查隐私信息。
+| Asset · Материал · 图片 | Image |
+| --- | --- |
+| Project banner | [SVG](nightfall-banner-light.svg) |
+| Overview · Обзор · 概览 | [Dark](showcase-v1.33.3/overview-desktop.jpg) · [Light](showcase-v1.33.3/overview-light.jpg) |
+| Devices · Устройства · 设备 | [List](showcase-v1.33.3/devices-list-desktop.jpg) · [Map](showcase-v1.33.3/devices-map-desktop.jpg) · [Details](showcase-v1.33.3/devices-detail-desktop.jpg) |
+| Resource Monitor · Монитор ресурсов · 资源监控 | [Overview](showcase-v1.33.3/monitor-overview-desktop.jpg) · [Wi-Fi](showcase-v1.33.3/monitor-wifi-desktop.jpg) · [Traffic](showcase-v1.33.3/monitor-apps-desktop.jpg) |
+| Telegram | [Dashboard](showcase-v1.33.3/monitor-tg-desktop.jpg) |
+| Stock LuCI · Штатные страницы · 原生页面 | [System](showcase-v1.33.3/luci-system-system.jpg) · [DNS](showcase-v1.33.3/luci-network-dns.jpg) |
+| Mobile · Смартфон · 移动端 | [Triptych](showcase-v1.33.3/mobile-triptych.jpg) |
+| Seasons · Сезоны · 四季 | [Picker](showcase-v1.33.3/season-picker-desktop.jpg) · [Scenes](seasons-v1.33.3.jpg) · [Mobile scenes](seasons-mobile-v1.33.3.jpg) |
+| Snow Workshop · Снежная мастерская · 雪人工坊 | [Gallery](showcase-v1.33.3/snow-workshop-desktop.jpg) · [Constructor](showcase-v1.33.3/snow-constructor-desktop.jpg) · [Snow growth](snow-growth-v1.33.3.jpg) · [Snow clearing](snow-clearing-v1.33.3.jpg) |
 
-See the repository [license](../../LICENSE) and [notices](../../NOTICE). The banner is a project presentation asset. Earlier router screenshots illustrate previous layouts; the four new v1.33.3 seasonal examples use synthetic data.
+[Capture provenance and full image directory](showcase-v1.33.3/README.md).
+
+The November 2026 images are historical and are no longer recommended for reposting: they show previous layouts, and some were real-router captures. They have not been added to the new showcase. / Ноябрьские изображения исторические и больше не рекомендуются для републикации: прежний интерфейс, часть снимков сделана на реальном роутере. / 旧版 2026 年 11 月截图仅作历史记录，部分来自真实路由器，不再建议转载。
+
+Please credit [Nightfall OpenWrt](https://github.com/Nikolai752/nightfall-openwrt) and see [license](../../LICENSE) and [notices](../../NOTICE). / Указывайте источник. / 请注明来源。
