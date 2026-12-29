@@ -129,6 +129,7 @@ async function geometry(page) {
         }
       }
     }
+    await require('./smoke-dropdown-stacking')(browser);
     console.log('Mobile LuCI dropdown layout regression passed');
   } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

@@ -14,7 +14,7 @@ This document reflects the implementation in `.github/workflows/release.yml`, `.
 
 ## 2. Version and documentation
 Before merging:
-- Update `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`.
+- Update `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`. When CSS or JS changes, refresh the shared cache-busting `?v=…` parameter in `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` and ensure it is consistent across the referenced assets.
 - Add a top section to root `CHANGELOG.md`: `## vX.Y.Z · Short description`, followed by at least one `- ...` item.
 - Use the same version in all three sections. Start in Russian, then add `### English` and `### 中文`, each followed by a `## vX.Y.Z · …` heading and a list of changes.
 - Synchronize Russian, English, and Chinese README/FAQ files when features, installation, or requirements change.

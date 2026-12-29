@@ -95,6 +95,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - The Personalisation menu is split into tabs: Theme, Look, Login, Overview, More. Settings are stored on the router and follow you across browsers.
 - Collapsible menu, page search (`Ctrl+K` or `/`), quick theme toggle button.
 - Mobile layout: bottom section bar, settings shown as cards, a compact one-row "Apply / Save / Reset" bar that adapts to the phone screen. Dropdowns fit the available space and empty tables are centered.
+- **Liquid Glass forms (v1.33.2):** an open dropdown in a standard LuCI form stays above the save bar, including DNS settings. The normal stacking order returns on close. [Troubleshooting](FAQ.en.md).
 - Lock-screen style login page with a router summary (shown to local-network clients only).
 - Can be added to a phone home screen as an app. Appearance settings are stored on the router and survive switching browsers.
 - A "System → Nightfall: all elements" page with every button, form, table and notification, to check the look quickly on phone and desktop.

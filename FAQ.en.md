@@ -41,7 +41,7 @@ wget -qO- https://raw.githubusercontent.com/Nikolai752/nightfall-openwrt/main/in
 The script detects the latest version and finishes with a message such as **Installed version X (was Y)**. To check versions without installing: **... | sh -s -- --check**. To install a specific published version: **... | sh -s -- --version vX.Y.Z** (replace this with an existing release tag). After installation, select the theme under **System → System → Language and Style** (or add **--activate** to the command).
 
 ### How can I preview a translation without installing or changing LuCI settings?
-Download and verify the [v1.33.1 installer](docs/PACKAGED-INSTALLS.en.md). Run `sh install-update.sh --help --lang en` for English or `sh install-update.sh --help --lang zh-cn` for Simplified Chinese. The option applies to this run only. If neither LuCI nor the SSH environment specifies a supported language, the installer uses Russian.
+Download and verify the [installer of the selected published release](docs/PACKAGED-INSTALLS.en.md). Run `sh install-update.sh --help --lang en` for English or `sh install-update.sh --help --lang zh-cn` for Simplified Chinese. The option applies to this run only. If neither LuCI nor the SSH environment specifies a supported language, the installer uses Russian.
 
 ### Why is the TAR update refused on a packaged installation?
 The regular updater checks installed package names and stops on a conflict to avoid overwriting packaged files. Do not remove packages by hand. Since 1.32.0, APK users can [migrate to TAR over SSH](docs/PACKAGED-INSTALLS.en.md). For opkg, use the builder’s feed or a new firmware image.
@@ -274,6 +274,11 @@ The archive does not contain OpenWrt network settings. Only Nightfall settings a
 ---
 
 ## Theme appearance and settings
+
+### The save bar covers an open dropdown in Liquid Glass ([#238](https://github.com/Nikolai752/nightfall-openwrt/issues/238))
+
+For example Network → DNS → Logging → Log facility, or Cache → Cache arbitrary resource records. This is a Glass stacking issue, not a DNS service malfunction. Version 1.33.2 corrects the stacking order while the list is open. Update to the signed stable v1.33.2 or newer **once it is published**, sign in to LuCI again and press Ctrl+F5; on a phone, close and reopen the page or web app. Until the update is available, temporarily choose Windows 11 (Mica/Fluent) in Personalization. If the problem persists, include the Nightfall version, browser, theme style, viewport size and specific form field; redact IP/MAC addresses and private details from screenshots.
+
 
 ### Where did the buttons below Overview go?
 
