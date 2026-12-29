@@ -153,6 +153,36 @@ jobs:
               --candidate-version "${CANDIDATE_VERSION#v}"
           done
 
+      - name: Verify upgrade from the published v1.33.3 on stock OpenWrt
+        if: steps.build.outputs.version == 'v1.33.4' || startsWith(steps.build.outputs.version, 'v1.33.4-')
+        env:
+          CANDIDATE_VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/nf-release-1333"
+          mkdir -m 700 "$previous"
+          url=https://github.com/Nikolai752/nightfall-openwrt/releases/download/v1.33.3
+          for file in nightfall-root.tar.gz nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 120 --max-filesize 10485760 "$url/$file" -o "$previous/$file"
+          done
+          (cd "$previous" && printf '%s\n' \
+            'ceb527b1832f6c33613d57a06784460e83d2aefa5c2be2782fe7e4bb85ac6edb  nightfall-root.tar.gz' \
+            '746e97f67f7d0d7a504306b7a411c7e1e06a531af4481f2b22ec204433a3bcc2  nightfall-root.tar.gz.sig' \
+            '7fa81a3cf238c64a52fc7e4bbcbf4c57d44a70e52f8dbffe7e6f5d7a9f5cf5f8  install-update.sh' \
+            '16ee702a23cd500be90603238ac7ea46e7335071db2d0c475c59a190ed6934c0  install-update.sh.sig' | sha256sum -c -)
+          usign -V -p luci-theme-nightfall/root/etc/nightfall-release.pub \
+            -m "$previous/install-update.sh" -x "$previous/install-update.sh.sig"
+          for version in 25.12.6 25.12.7; do
+            fixture="$RUNNER_TEMP/nf-release-upgrade-$version"
+            sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
+            sudo python3 tools/test-release-upgrade.py --rootfs "$fixture/rootfs" \
+              --old-version 1.33.3 --old-archive "$previous/nightfall-root.tar.gz" \
+              --old-installer "$previous/install-update.sh" \
+              --candidate-archive dist/nightfall-root.tar.gz --candidate-installer dist/install-update.sh \
+              --candidate-version "${CANDIDATE_VERSION#v}"
+          done
+
       - name: Upload installable archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

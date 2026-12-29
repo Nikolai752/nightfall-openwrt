@@ -4,7 +4,7 @@
 
 **Current showcase · Актуальная галерея · 当前功能展示 (v1.33.3):** [RU](../SHOWCASE.md) · [EN](../SHOWCASE.en.md) · [简体中文](../SHOWCASE.zh-CN.md)
 
-**Upcoming v1.33.4 preview (not released) · Предварительные снимки · 尚未发布的预览:** [RU](../SHOWCASE.md#предварительно-v1334) · [EN](../SHOWCASE.en.md#v1334-preview) · [简体中文](../SHOWCASE.zh-CN.md#v1334-预览) · [Provenance](showcase-v1.33.4-preview/README.md).
+**v1.33.4 development screenshots · Снимки при подготовке v1.33.4 · v1.33.4 开发版本截图** [RU](../SHOWCASE.md#предварительно-v1334) · [EN](../SHOWCASE.en.md#v1334-preview) · [简体中文](../SHOWCASE.zh-CN.md#v1334-预览) · [Provenance](showcase-v1.33.4-preview/README.md).
 
 Use the current synthetic screenshots for reviews and community posts. All values and device identities are demonstration data, not a real router. / Для публикаций используйте актуальные синтетические снимки. Данные и имена устройств вымышлены. / 转载请使用当前模拟截图，所有数据和设备身份均为示例。
 

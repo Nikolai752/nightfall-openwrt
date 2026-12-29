@@ -34,7 +34,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 
 **已发布的 v1.33.3。** LuCI、设备页面与资源监控采用统一风格，新增独立设备详情卡片、路由器 RAM 中最近三分钟 LAN/VLAN 客户端互联网流量的合计速率（LuCI 关闭时仍会采集；非 WAN 速率或单设备历史）及扩展四季场景。[查看功能展示](docs/SHOWCASE.zh-CN.md)。更新后重新登录并按 `Ctrl+F5`；手机上请关闭并重新打开网页或网页应用。
 
-**即将发布的 v1.33.4（尚未发布）。** 六项界面修复：窄屏日志筛选器换行、极光预设中的 Telegram 按钮对比度、Liquid Glass 相反色调下的操作文字可读性、自启动页面的自适应布局、TG Bot 卡片和监控按钮的玻璃材质、LuCI 保存栏的玻璃材质。[预览截图](docs/SHOWCASE.zh-CN.md#v1334-预览) · [更新日志草稿](docs/CHANGELOG-v1.33.4-draft.md#中文)。
+**v1.33.4 界面改进。** 宽表格可在卡片内横向滚动，自启动操作按钮和日志筛选器会在空间不足时自动换行。改进了 Telegram 按钮对比度和 Liquid Glass 面板样式。[示例](docs/SHOWCASE.zh-CN.md#v1334-预览) · [更新日志](CHANGELOG.md)
 
 ## 快速了解 Nightfall
 

@@ -4,11 +4,9 @@
 
 > These new **Nightfall v1.33.3** images were captured in an isolated browser using the actual theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, readings and events are synthetic; no real-router screenshots are used. They demonstrate the UI, not hardware benchmark results.
 
-> The main gallery below is pinned to the published v1.33.3. Later layout and contrast fixes belong to the next release and are not represented as already shipped.
-
 ## v1.33.4 preview
 
-The upcoming release **has not been published**. Actual PR #362 rendering with synthetic data. Six fixes are shown separately from the released v1.33.3 showcase. [Draft changelog](CHANGELOG-v1.33.4-draft.md#english).
+These example screens use synthetic data from the development build of PR #362. In v1.33.4, Startup actions wrap to the available card width. [Changelog](../CHANGELOG.md).
 
 | Fix | Screenshots |
 | --- | --- |

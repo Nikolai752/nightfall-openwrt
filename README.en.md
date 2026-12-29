@@ -34,7 +34,7 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 **Released v1.33.3.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
 
-**Upcoming v1.33.4 (not yet released).** Six UI fixes: wrapping journal filters on narrow screens, Telegram button contrast in Aurora, readable actions with an opposite Liquid Glass tone, responsive Startup controls, Glass TG Bot cards and monitor actions, and a Glass LuCI save bar. [Preview screenshots](docs/SHOWCASE.en.md#v1334-preview) · [Draft changelog](docs/CHANGELOG-v1.33.4-draft.md#english).
+**Interface updates in v1.33.4.** Wide tables scroll inside their cards. Startup actions and journal filters wrap when space is limited. Telegram buttons have better contrast and Liquid Glass panels use consistent styling. [Examples](docs/SHOWCASE.en.md#v1334-preview) · [Changelog](CHANGELOG.md)
 
 ## Nightfall at a glance
 

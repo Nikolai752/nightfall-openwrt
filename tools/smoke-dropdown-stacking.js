@@ -86,6 +86,40 @@ function bindTestDropdown() {
   document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
 }
 
+// A long unbroken token must scroll inside the card. The last action must
+// remain reachable, including immediately above the mobile breakpoint.
+async function checkWideTable(browser) {
+  const page = await browser.newPage();
+  try {
+    for (const width of [390, 899, 900, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.setContent('<!doctype html><html data-nf-motion="off" data-nf-settled="" data-nf-style="glass" data-nf-glass="on">' +
+        '<head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style></head>' +
+        '<body class="nf-app" data-page="admin-docker-containers"><header><a class="brand">OpenWrt</a></header>' +
+        '<main id="maincontent" class="container"><div id="view"><div class="cbi-map">' +
+        '<div class="cbi-section cbi-tblsection" id="cbi-containers-table"><table class="table cbi-section-table">' +
+        '<tbody><tr class="tr cbi-section-table-row"><td class="td cbi-section-table-cell">172.17.0.7</td>' +
+        '<td class="td cbi-section-table-cell" id="cmd">demo ' + 'X'.repeat(250) + '</td>' +
+        '<td class="td cbi-section-actions"><div><button class="cbi-button cbi-button-edit">Edit</button></div></td>' +
+        '</tr></tbody></table></div></div></div></main></body></html>');
+      const m = await page.evaluate(() => {
+        const card = document.querySelector('.cbi-section'), btn = card.querySelector('button');
+        const doc = document.documentElement.scrollWidth;
+        card.scrollLeft = card.scrollWidth;
+        const scroll = card.scrollLeft, right = btn.getBoundingClientRect().right;
+        const visible = right <= Math.min(innerWidth, card.getBoundingClientRect().right) + 1;
+        document.querySelector('#cmd').textContent = 'demo';
+        return { doc, scroll, visible, spare: card.scrollWidth - card.clientWidth };
+      });
+      const info = width + 'px ' + JSON.stringify(m);
+      assert(m.doc <= width + 1 && m.visible, 'table spills outside the card: ' + info);
+      assert.equal(m.scroll > 0, width >= 900, 'unexpected scrolling: ' + info);
+      assert(m.spare <= 1, 'short table should fit: ' + info);
+    }
+    console.log('Wide table containment passed (390/899/900/1280)');
+  } finally { await page.close(); }
+}
+
 function layers() {
   return ['section', 'inner', 'sibling', 'actions', 'maincontent', 'nf-tabbar'].map(id => {
     const e = document.getElementById(id);
@@ -184,6 +218,7 @@ async function checkSaveMaterial(browser) {
 }
 
 module.exports = async function checkDropdownStacking(browser) {
+  await checkWideTable(browser);
   for (const variant of [{ style: 'glass' }, { style: 'glass', dark: true }, { style: 'glass', glassOff: true }, { style: 'fluent' }]) {
     for (const c of [
       { width: 1199, height: 875, multiple: false },
@@ -195,6 +230,11 @@ module.exports = async function checkDropdownStacking(browser) {
       const page = await browser.newPage({ viewport: { width: c.width, height: c.height }, isMobile: !!c.touch, hasTouch: !!c.touch });
       try {
         await page.setContent(fixture({ ...variant, ...c }));
+        // DNS Cache can share a section with a table in an inactive tab.
+        // The list must still extend beyond the card and accept clicks.
+        if (c.multiple && !c.touch) await page.locator('#section').evaluate(section => {
+          section.insertAdjacentHTML('beforeend', '<table class="table cbi-section-table" style="display:none"></table>');
+        });
         await page.evaluate(bindTestDropdown);
         if (c.touch) await page.addScriptTag({ content: mobile + '\ninitMobileDropdowns();' });
         const before = await page.evaluate(layers);
