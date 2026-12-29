@@ -566,14 +566,16 @@ body:is([data-page="admin-status-routes"], [data-page="admin-status-routesj"]) #
 	body[data-page="admin-network-diagnostics"] #view table.table input { width: 100%; }
 }
 
-/* Stock LuCI Startup table uses .table, not .cbi-section-table. Keep actions within phone cards. */
-@media (max-width: 600px) {
+/* Startup shares horizontal space with the sidebar. Size its actions by the card width. */
+body[data-page="admin-system-startup"] #view .cbi-section[data-tab="init"] { container: nf-startup / inline-size; }
+@container nf-startup (max-width: 800px) {
+	body[data-page="admin-system-startup"] #view table.table .td[data-title]:not(.cbi-section-actions)::before { content: attr(data-title); display: block; font-weight: 600; }
 	body[data-page="admin-system-startup"] #view table.table { display: block; width: 100%; min-width: 0; }
 	body[data-page="admin-system-startup"] #view table.table .table-titles { display: none; }
 	body[data-page="admin-system-startup"] #view table.table tbody { display: block; width: 100%; }
 	body[data-page="admin-system-startup"] #view table.table .tr:not(.table-titles) { display: flex; flex-wrap: wrap; width: 100%; min-width: 0; box-sizing: border-box; }
 	body[data-page="admin-system-startup"] #view table.table .td:not(.cbi-section-actions) { flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions { flex: 1 1 100%; min-width: 0; max-width: 100%; white-space: normal; }
-	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 6px; white-space: normal; }
-	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions button { min-width: 0; width: 100%; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: 6px; white-space: normal; }
+	body[data-page="admin-system-startup"] #view table.table .td.cbi-section-actions button { min-width: 0; width: 100%; margin: 0; padding-inline: 6px; white-space: normal; overflow-wrap: anywhere; }
 }

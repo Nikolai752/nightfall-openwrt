@@ -102,10 +102,14 @@ async function checkRace(browser, root, mobile) {
 		}
 		// Negative control: the atomic snapshot must expose an actual styling
 		// regression, rather than wait for the desired values or accept empties.
+		// Isolate the artificial shadow from CSS transitions during both injection
+		// and removal. Leave the actual interaction checks above untouched.
+		const instant=await page.addStyleTag({content:'html button.nf-blk-log-toggle{transition:none!important}'});
 		const forced=await page.addStyleTag({content:'html button.nf-blk-log-toggle{background-color:rgb(214,37,37)!important;background-image:linear-gradient(red,blue)!important;box-shadow:0 0 3px red!important}'});
 		const wrong=await journalStyle(page,'normal','false');
 		assert.equal(wrong.background,'rgb(214, 37, 37)');assert.notEqual(wrong.image,'none');assert.notEqual(wrong.shadow,'none');assert.notDeepEqual(wrong,expected);
 		await forced.evaluate(e=>e.remove());await forced.dispose();assert.deepEqual(await journalStyle(page,'normal','false'),expected);
+		await instant.evaluate(e=>e.remove());await instant.dispose();
 		assert.deepEqual(await page.evaluate(()=>__journalCalls.filter(op=>!['list','log'].includes(op))),[],'journal/refresh must not send writes');
 		assert.deepEqual(errors,[]);
 		if(process.env.NF_TEST_EXPECT_DETACHED_EMPTY==='1')assert.equal(detachedEmpty,12,'expected original Chromium detached-handle symptom');

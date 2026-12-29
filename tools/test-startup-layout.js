@@ -34,5 +34,29 @@ const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 			await p.close();
 		}
 		console.log('Native Startup layout/actions passed: '+count+' combinations, 320/390/1280');
+		// Long localized labels above the phone breakpoint, including the desktop sidebar.
+		const ru = page.replace('lang="en"', 'lang="ru"').replace('dnsmasq', 'nightfall-collector')
+			.replaceAll('Start priority', 'Приоритет').replaceAll('Initscript', 'Скрипт инициализации')
+			.replace('>Enabled<', '>Включено<').replace('>Start<', '>Старт<')
+			.replace('>Restart<', '>Перезапустить<').replace('>Reload<', '>Перезагрузить<').replace('>Stop<', '>Остановить<');
+		const mobileCss = fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/nightfall/mobile.css'), 'utf8');
+		for (const width of [320, 390, 600, 601, 640, 768, 899, 900, 1024, 1280]) {
+			const size = { width, height: 820 };
+			const p = await b.newPage({ viewport: size, screen: size, isMobile: width <= 854, hasTouch: width <= 854 });
+			await p.setContent(ru);
+			await p.addStyleTag({ content: css + (width <= 854 ? mobileCss : '') + '\n* { animation:none !important; transition:none !important; }' });
+			const fits = await p.evaluate(() => {
+				const card = document.querySelector('.cbi-section').getBoundingClientRect();
+				const buttons = [...document.querySelectorAll('.cbi-section-actions button')];
+				return document.documentElement.scrollWidth <= innerWidth + 1 && buttons.length === 5 && buttons.every(btn => {
+					const r = btn.getBoundingClientRect();
+					return r.width > 0 && r.height > 0 && r.left >= card.left - 1 && r.right <= card.right + 1 &&
+						btn.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+				});
+			});
+			assert.ok(fits, 'Russian Startup actions clipped or covered at ' + width);
+			await p.close();
+		}
+		console.log('Russian Startup actions fit at 10 viewport widths');
 	}finally{await b.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
