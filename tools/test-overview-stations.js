@@ -95,10 +95,19 @@ module.exports = async function checkStations(browser) {
 			}
 			if (process.env.NF_STATION_PREVIEW && [1280,390].includes(width)) await p.locator('#sample').screenshot({path:process.env.NF_STATION_PREVIEW+'-'+width+'.png'});
 			if (width===1280) {
-				await p.locator('#sample').evaluate(el=>el.style.width='360px');
-				assert(!(await table.locator('.nf-ac-head').isVisible()),'personalized narrow card responds to card width on desktop');
-				assert(await table.evaluate(el=>el.scrollWidth-el.clientWidth<=2));
-				await p.locator('#sample').evaluate(el=>el.style.width='');
+				// applyColumns intentionally clears inline width when repacking the
+				// real Overview grid. Give this container-query fixture a stable
+				// width independent of that writer, and explicitly exercise resize.
+				const normalWidth=await p.locator('#sample').evaluate(el=>el.getBoundingClientRect().width);
+				const narrow=await p.addStyleTag({content:'html #view #sample{width:360px!important;max-width:360px!important;box-sizing:border-box}'});
+				try {
+					await p.evaluate(()=>window.dispatchEvent(new Event('resize')));
+					assert(Math.abs(await p.locator('#sample').evaluate(el=>el.getBoundingClientRect().width)-360)<1,'card fixture must actually be 360 px');
+					assert(!(await table.locator('.nf-ac-head').isVisible()),'personalized narrow card responds to card width on desktop');
+					assert(await table.evaluate(el=>el.scrollWidth-el.clientWidth<=2));
+				} finally { await narrow.evaluate(el=>el.remove()); await narrow.dispose(); }
+				await p.evaluate(()=>window.dispatchEvent(new Event('resize')));
+				assert(Math.abs(await p.locator('#sample').evaluate(el=>el.getBoundingClientRect().width)-normalWidth)<2,'normal fixture width restored');
 			}
 			if (width===768 && requested===overview) {
 				// Tablet CSS also gives the stock table's header cells mobile field labels.

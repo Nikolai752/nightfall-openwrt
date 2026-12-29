@@ -4,6 +4,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const path
 const checkOverviewAccess = require('./test-overview-access');
 const checkWirelessWds = require('./test-wireless-wds');
 const checkOverviewData = require('./test-overview-interactions');
+const { journalStyle } = require('./test-overview-journal-style');
 const ROOT = path.join(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/resources/nightfall-overview.js'), 'utf8');
 const CSS = path.join(ROOT, 'luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
@@ -268,12 +269,13 @@ window.__mod = mod; mod.__init__();
 		await journal.waitFor({ state: 'visible' });
 		try {
 			for (const expanded of ['false', 'true']) {
-				if (await journal.getAttribute('aria-expanded') !== expanded) bad(vn + ': journal toggle state');
+				// Exercise the link's normal state before pointer/keyboard states.
+				// Snapshot the current connected node, not a handle that a refresh
+				// could detach between locating and evaluating it.
+				if (vn === 'desktop') await p.mouse.move(0, 0);
+				await p.evaluate(() => document.activeElement?.blur());
 				const checkStyle = async state => {
-					const style = await journal.evaluate(el => {
-						const c = getComputedStyle(el);
-						return { background: c.backgroundColor, image: c.backgroundImage, shadow: c.boxShadow };
-					});
+					const style = await journalStyle(p, state, expanded);
 					if (style.background !== 'rgba(0, 0, 0, 0)' || style.image !== 'none' || style.shadow !== 'none')
 						bad(vn + ': у ссылки журнала появился фон (' + state + '): ' + JSON.stringify(style));
 				};
