@@ -166,6 +166,7 @@ jobs:
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
           node tools/smoke-overview.js
+          node tools/test-overview-journal-style.js
           node tools/test-seasonal-scenes.js
           node tools/test-native-season-prefs.js
           node tools/test-autumn-shore.js
