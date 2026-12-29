@@ -171,3 +171,44 @@ html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-top > .nfm-btn {
 html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-top > .nfm-btn:hover {
 	background: color-mix(in srgb, var(--nf-glass-fill) 94%, var(--nf-text) 6%);
 }
+/* Match the Glass material without creating nested backdrop roots.
+ * The footer is an action surface: retain a minimum tint for readable text on
+ * arbitrary wallpapers, even with the card opacity slider set very low. */
+html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="light"],[data-nf-gtone="auto"]:not([data-darkmode="true"])) .cbi-page-actions:not(.modal *) {
+ --nf-footer-fill: rgba(248,250,255,clamp(.66,calc(.42 * var(--nf-gk,1)),.92));
+ --nf-footer-reset: #74151e;
+}
+html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"],[data-nf-gtone="auto"][data-darkmode="true"]) .cbi-page-actions:not(.modal *) {
+ --nf-footer-fill: rgba(24,28,40,clamp(.72,calc(.50 * var(--nf-gk,1)),.92));
+ --nf-footer-reset: #ffd5d8;
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] .cbi-page-actions:not(.modal *) {
+ color-scheme: dark; --nf-text: #f2f4f8; --nf-text-dim: #c3ccdc; --nf-card: #20232f; --nf-flyout: #252936;
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] .cbi-page-actions:not(.modal *) {
+ color-scheme: light; --nf-text: #14171f; --nf-text-dim: #414958; --nf-card: #f7f9ff; --nf-flyout: #f7f9ff;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) {
+ background: var(--nf-footer-fill, var(--nf-glass-fill)) !important;
+ border-color: var(--nf-glass-bd);
+ -webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+ backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) :is(.cbi-button-save, .cbi-button-reset, .cbi-button-negative):not(.cbi-button-apply):not(.cbi-button-primary):not(.cbi-dropdown) {
+ color: var(--nf-text) !important;
+ --on-color: var(--nf-text);
+ background: color-mix(in srgb,var(--nf-text) 8%,transparent);
+ border-color: color-mix(in srgb,var(--nf-text) 25%,transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) :is(.cbi-button-save, .cbi-button-reset, .cbi-button-negative):not(.cbi-button-apply):not(.cbi-button-primary):not(.cbi-dropdown):hover {
+ background: color-mix(in srgb,var(--nf-text) 14%,transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) :is(.cbi-button-reset, .cbi-button-negative):not(.cbi-button-apply):not(.cbi-button-primary):not(.cbi-dropdown) {
+ color: var(--nf-footer-reset) !important;
+ --on-color: var(--nf-footer-reset);
+ background: color-mix(in srgb,var(--nf-card) 12%,transparent);
+ border-color: color-mix(in srgb,var(--nf-footer-reset) 45%,transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) :is(.cbi-button-reset, .cbi-button-negative):not(.cbi-button-apply):not(.cbi-button-primary):not(.cbi-dropdown):hover {
+ background: color-mix(in srgb,var(--nf-card) 20%,transparent);
+}
