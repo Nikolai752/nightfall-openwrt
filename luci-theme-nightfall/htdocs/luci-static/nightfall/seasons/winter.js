@@ -60,7 +60,7 @@
 		var cursorOver=false,cursorMagic=0;
         var plantedFirs=[],firTap=null,firPress=null,rollingTrail=[];
         var owner = null, previous = false, releaseX, releaseY, movedAt = 0;
-		var slides = [], cards = [], surfaces = [], cache = new WeakMap(), ledgeAge = 999, cursorSet = false, swallowClick = 0, lastPile = -1;
+		var slides = [], cards = [], flakeCovers = [], surfaces = [], cache = new WeakMap(), ledgeAge = 999, cursorSet = false, swallowClick = 0, lastPile = -1;
 		var floor = { cur: [], cap: [], base: [], seed: [], x: 0, y: 0, w: 0, on: true };
 		var lastScroll = -1, lastGrowthNow = null;
 		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -202,6 +202,15 @@
                 e.toggleAttribute('data-nf-snow-ink',ink);
             });
         }
+		// LuCI inserts the form asynchronously. Refresh its bounds on the next
+		// frame instead of waiting for the periodic ledge scan.
+		var content = document.getElementById('maincontent');
+		function refreshBounds() {
+			ledgeAge = 999;
+			if (still() && api.redrawStatic) api.redrawStatic();
+		}
+		var contentObserver = content && window.ResizeObserver && new ResizeObserver(refreshBounds);
+		if (contentObserver) contentObserver.observe(content);
 		function layout(dt) {
 			var requestedPile=api.settings().pile,pile=requestedPile; if(api.climate&&api.climate.month===1)pile=Math.min(200,pile*1.18); var login = document.body.classList.contains('nf-blank');
 			var vh = viewH(), scroll = window.scrollY;
@@ -220,9 +229,19 @@
 			surfaces.length = 0;
 			var header = document.querySelector('body > header'), hr = header && header.getBoundingClientRect();
 			var minTop = hr && hr.height < 160 ? Math.max(12, hr.bottom) : 12;
+			// Reuse the ledge layout pass, including cards whose top has scrolled off screen.
+			flakeCovers.length = 0;
+			function cover(r) {
+				if (r.width && r.height && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < w)
+					flakeCovers.push(r);
+			}
+			document.querySelectorAll('#maincontent .cbi-page-actions, #maincontent .nfm-top, #tabmenu, #view > h2, #view > .tabs, #view > .cbi-tabmenu, #view .cbi-map-descr, #view > .cbi-map > h2, #view .nf-dv').forEach(function (el) {
+				cover(el.getBoundingClientRect());
+			});
 			cards.forEach(function (el, index) {
 				if (!el.isConnected) return;
 				var r = el.getBoundingClientRect();
+				cover(r);
 				if (r.width < 105 || r.height < 36 || r.top < minTop || r.top >= vh - 8 || r.right <= 0 || r.left >= w) return;
 				var s = cache.get(el);
 				if (!s) {
@@ -509,6 +528,7 @@ var displaced=0;
 			if (!navigation(ev) && held && ev.cancelable && ev.touches.length === 1) ev.preventDefault();
 		}
 		var listeners = [
+			[document, 'scrollend', refreshBounds, false],
 			[document, 'pointerleave', leave, false], [document, 'visibilitychange', hide, false],
 			[document, 'lostpointercapture', up, true],
 			[window, 'selectstart', preventSelection, true], [window, 'dragstart', preventSelection, true],
@@ -1768,6 +1788,12 @@ var begin9=performance.now();var dark = api.climate ? api.climate.dark : api.roo
 					f=flakes[i];if(f.ice)crystal(ctx,f);
 				}
 
+				// Only snowfall has been painted here. Ledges, uninterrupted ground
+				// snow, snowmen and cursor effects are all drawn afterwards.
+				flakeCovers.forEach(function (r) {
+					ctx.clearRect(r.left, r.top, r.width, r.height);
+				});
+
 				if(prefs.stars&&dark&&age>0){
 					var ti=(age+238)%480/69;
 					if(ti<1){
@@ -1792,6 +1818,7 @@ var begin9=performance.now();var dark = api.climate ? api.climate.dark : api.roo
 				ctx.restore();drawCost+=performance.now()-begin9;drawCount++;
 			},
 			destroy: function () {
+				if (contentObserver) contentObserver.disconnect();
 				if (loginStyle) loginStyle.setProperty('z-index', oldZ, priority);
                 navInk(true);
 				listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });

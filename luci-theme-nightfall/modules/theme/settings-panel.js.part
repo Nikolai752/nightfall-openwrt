@@ -238,7 +238,7 @@
 		refs.preset = {};
 		var presets = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Стиль') }, PRESETS.map(function (pr) {
 			return refs.preset[pr[0]] = h('button', { type: 'button', text: tr(pr[1]), onclick: function () {
-				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0 }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
+				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
 			} });
 		}));
 		refs.schedule = h('input', { type: 'checkbox', onchange: function (ev) { set('schedule', ev.target.checked); } });

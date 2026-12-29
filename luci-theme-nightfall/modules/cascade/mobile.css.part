@@ -225,6 +225,28 @@ html[data-darkmode="false"] select option, html[data-darkmode="false"] select op
 	html .controls > div > label { display: block; }
 	html .controls .cbi-button, html .controls button, html .controls input[type="text"] { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; margin: 0; }
 	html .controls input[type="text"] { display: block; text-align: left; }
+	/* The package manager also injects nowrap and 250px minimums. */
+	#view .controls:has(#disk-space-label),
+	#view .controls:has(#disk-space-label) > div {
+		grid-template-columns: minmax(0, 1fr); min-width: 0; white-space: normal;
+	}
+	#view .controls:has(#disk-space-label) > div > * { min-width: 0; max-width: 100%; }
+	#view .controls:has(#disk-space-label) .control-group {
+		display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 6px;
+	}
+	#view .controls:has(#disk-space-label) .control-group > * {
+		min-width: 0; max-width: 100%; box-sizing: border-box; white-space: normal; height: auto;
+	}
+	#view .controls:has(#disk-space-label) .control-group:has(input) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	@media (max-width: 359px) {
+		#view .controls:has(#disk-space-label) .control-group:has(input) { grid-template-columns: minmax(0, 1fr); }
+	}
+	#view #disk-space-label + .cbi-progressbar { margin-top: 3.2em; }
+	#view #disk-space-label + .cbi-progressbar::before {
+		top: auto; bottom: calc(100% + 4px); width: 100%; white-space: normal; line-height: 1.25;
+	}
 	/* нижняя панель плотнее закрывает контент под собой */
 	html[data-nf-style="glass"] .cbi-page-actions { background: color-mix(in srgb, var(--nf-flyout, var(--nf-card, #fff)) 90%, transparent) !important; }
 	/* длинные значения не раздвигают страницу */
@@ -536,3 +558,10 @@ html[data-darkmode="true"] .nf-cl-b.warn { color: #fca5a5; }
 	.nf-app-health-item { padding:5px 8px; font-size:11px; }
 }
 
+/* Long translated headings and wider preset fonts must fit the available column. */
+body:is([data-page="admin-status-routes"], [data-page="admin-status-routesj"]) #view table.table :is(.th, .td) { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+	body[data-page="admin-network-diagnostics"] #view table.table .tr { display: flex; flex-direction: column; }
+	body[data-page="admin-network-diagnostics"] #view table.table .td { width: 100%; min-width: 0; }
+	body[data-page="admin-network-diagnostics"] #view table.table input { width: 100%; }
+}

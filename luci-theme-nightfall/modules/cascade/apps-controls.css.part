@@ -244,9 +244,9 @@ html[data-nf-style="mac"] .cbi-button, html[data-nf-style="mac"] .btn, html[data
 	border-radius: 8px; border-color: var(--nf-stroke-strong); box-shadow: 0 1px 1px rgba(0, 0, 0, .06); font-weight: 500; }
 html[data-nf-style="mac"] .cbi-button-action, html[data-nf-style="mac"] .cbi-button-apply, html[data-nf-style="mac"] .cbi-button-save, html[data-nf-style="mac"] .cbi-button-positive {
 	background: var(--nf-accent); border-color: transparent; color: var(--nf-on-accent); }
-html[data-nf-style="mac"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="color"]), html[data-nf-style="mac"] select, html[data-nf-style="mac"] .cbi-dropdown {
+html[data-nf-style="mac"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="color"]), html[data-nf-style="mac"] select, html[data-nf-style="mac"] textarea.cbi-input-textarea, html[data-nf-style="mac"] .cbi-dropdown {
 	border-radius: 8px; border: 1px solid var(--nf-stroke-strong); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .04); }
-html[data-nf-style="mac"] input:focus-visible, html[data-nf-style="mac"] select:focus-visible, html[data-nf-style="mac"] .cbi-button:focus-visible {
+html[data-nf-style="mac"] input:focus-visible, html[data-nf-style="mac"] select:focus-visible, html[data-nf-style="mac"] textarea.cbi-input-textarea:focus-visible, html[data-nf-style="mac"] .cbi-button:focus-visible {
 	outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--nf-accent) 32%, transparent); border-color: var(--nf-accent); }
 html[data-nf-style="mac"] header .nav > li > a, html[data-nf-style="mac"] .nf-pers, html[data-nf-style="mac"] .nf-navbtn { border-radius: 8px; }
 html[data-nf-style="mac"] header .nav > li.active > a { background: color-mix(in srgb, var(--nf-accent) 16%, transparent); color: var(--nf-accent); box-shadow: none; }

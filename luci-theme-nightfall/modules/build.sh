@@ -72,4 +72,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/interaction-fixes.css.part \
     cascade/overview-stations.css.part \
     cascade/overview-leases.css.part \
-    cascade/dropdowns.css.part
+    cascade/dropdowns.css.part \
+    cascade/unified.css.part

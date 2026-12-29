@@ -1,0 +1,138 @@
+/* Shared Nightfall surfaces. Keep the standalone monitor's fallback styles intact. */
+html[data-nf-style] {
+	--nf-field-radius: var(--nf-radius-sm);
+	--nf-inner-radius: var(--nf-radius-in, var(--nf-radius-sm));
+	--nf-dialog-radius: var(--nf-radius);
+}
+html[data-nf-radius="sharp"] { --nf-field-radius: 2px; --nf-inner-radius: 2px; }
+html[data-nf-radius="round"] { --nf-field-radius: 10px; }
+html[data-nf-style="mac"] { --nf-field-radius: var(--nf-radius-sm); }
+html[data-nf-style="glass"] { --nf-field-radius: 14px; --nf-dialog-radius: 24px; }
+
+/* Resolve variables on the card itself. A tone override on a parent cannot
+ * change a var() reference that was already resolved at the document root. */
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	color-scheme: dark;
+	--nf-text: #f2f4f8; --nf-text-dim: #c3ccdc; --nf-card: #20232f; --nf-card-alt: #2a2e3b;
+	--nf-flyout: #252936; --nf-stroke: rgb(255 255 255 / 12%); --nf-stroke-strong: rgb(255 255 255 / 24%);
+	--nf-hover: rgb(255 255 255 / 9%); --nf-input-line: rgb(255 255 255 / 46%);
+	color: var(--nf-text);
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	color-scheme: light;
+	--nf-text: #14171f; --nf-text-dim: #414958; --nf-card: #f7f9ff; --nf-card-alt: #edf1fa;
+	--nf-flyout: #f7f9ff; --nf-stroke: rgb(20 23 31 / 12%); --nf-stroke-strong: rgb(20 23 31 / 24%);
+	--nf-hover: rgb(20 23 31 / 7%); --nf-input-line: rgb(20 23 31 / 46%);
+	color: var(--nf-text);
+}
+html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-nf-gtone="light"])
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	--nf-ctrl: color-mix(in srgb, var(--nf-text) 5%, var(--nf-card));
+	--nf-ctrl-hover: color-mix(in srgb, var(--nf-text) 10%, var(--nf-card));
+	--nf-ctrl-active: color-mix(in srgb, var(--nf-text) 14%, var(--nf-card));
+	--nf-input-bg: var(--nf-ctrl);
+	--background-color-high: var(--nf-card); --background-color-low: var(--nf-card-alt);
+	--text-color-highest: var(--nf-text); --text-color-medium: var(--nf-text-dim);
+}
+
+/* Inherit the active palette inside the monitor and device rows. */
+html[data-nf-style] :is(.nfm, .nfm-card) {
+	--nfm-text: var(--nf-text); --nfm-dim: var(--nf-text-dim);
+	--nfm-card: var(--nf-card); --nfm-card2: var(--nf-card-alt);
+	--nfm-border: var(--nf-stroke);
+	color: var(--nfm-text);
+}
+html[data-nf-style] .nf-dv :is(.nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+	--dv-fallback: var(--nf-card); --dv-card: var(--nf-card); --dv-ctrl: var(--nf-ctrl);
+	--dv-text: var(--nf-text); --dv-dim: var(--nf-text-dim); --dv-line: var(--nf-stroke);
+	color: var(--dv-text);
+}
+html[data-nf-style] .nf-dv :is(.nf-dv-stat, .nf-dv-roster, .nf-dv-catalog),
+html[data-nf-style] .nfm .nfm-card {
+	border-radius: var(--nf-radius);
+	background: var(--nf-card);
+	border-color: var(--nf-stroke);
+	box-shadow: var(--nf-shadow-card);
+}
+html[data-nf-style="mac"] :is(.nf-dv, .nfm) :is(.nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nfm-card) {
+	border-color: transparent;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-dv, .nfm) :is(.nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nfm-card) {
+	background: var(--nf-glass-fill);
+	border-color: var(--nf-glass-bd);
+	-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+	backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+	box-shadow: 0 10px 34px rgba(40,50,120,.14), inset 0 1px 0 var(--nf-glass-in);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-card {
+	--nfm-card: color-mix(in srgb, var(--nf-glass-fill) 85%, transparent);
+	--nfm-card2: color-mix(in srgb, var(--nf-text) 7%, transparent);
+	--nfm-border: var(--nf-glass-bd);
+}
+html[data-nf-style="glass"][data-nf-glass="off"] :is(.cbi-section, .nf-tile, .nf-pop, .modal, .nf-dlg, .cbi-page-actions) {
+	-webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html[data-nf-style="glass"][data-nf-glass="off"] :is(.cbi-section, .nf-tile) {
+	box-shadow: var(--nf-shadow-card) !important; border-color: var(--nf-stroke) !important;
+}
+html[data-nf-style="glass"][data-nf-glass="off"] :is(.cbi-page-actions:not(.modal *), .nf-dlg, .nf-pop, .modal:not(.login)) {
+	background: var(--nf-card) !important;
+}
+html[data-nf-style] .nf-dv :is(.nf-dv-modes, .nf-dv-grp, .nf-dv-map-node, .nf-dv-lane, .nf-dv-disclosure, .nf-dv-icon),
+html[data-nf-style] .nf-dv .nf-dv-panel :is(.nf-dv-pair, .nf-dv-devlive, .nf-dv-kv > div),
+html[data-nf-style] .nfm :is(.nfm-cfg-g, .nfm-tile, .nfm-flash-stat, .nfm-tg-metric) {
+	border-radius: var(--nf-inner-radius);
+}
+html[data-nf-style] .nf-dv .nf-dv-dialog {
+	background: var(--nf-card); border-color: var(--nf-stroke-strong);
+	border-top-color: var(--nf-accent); border-radius: var(--nf-dialog-radius);
+	box-shadow: var(--nf-shadow-dialog); font-family: var(--font-sans);
+}
+html[data-nf-style] .nf-dv.nf-dv-narrow .nf-dv-dialog { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-dialog {
+	background: color-mix(in srgb, var(--nf-flyout) 94%, transparent);
+	-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+	backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+}
+
+/* Keep editor controls aligned with the standard LuCI form controls. */
+html[data-nf-style] #view .cbi-page-actions:not(.modal *) { border-radius: var(--nf-radius); }
+html[data-nf-style] #view :is(textarea.cbi-input-textarea, select.cbi-input-select, .nf-dv-sort, .nf-dv-search),
+html[data-nf-style] .nfm :is(.nfm-in, .nfm-sel, .nfm-search) {
+	border-radius: var(--nf-field-radius);
+}
+html[data-nf-style] .nfm :is(.nfm-in, .nfm-sel, .nfm-search):not(:focus):not(:disabled) {
+	color: var(--nf-text); background-color: var(--nf-input-bg);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm :is(.nfm-in, .nfm-sel, .nfm-search):not(:focus):not(:disabled) {
+	background-color: color-mix(in srgb, var(--nf-glass-fill) 70%, transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="off"] #view :is(.nf-dv-sort, .nf-dv-search, input.cbi-input-text, textarea.cbi-input-textarea, select.cbi-input-select, .cbi-dropdown:not(.btn):not(.cbi-button)):not(:focus-within):not([open]) {
+	background-color: var(--nf-input-bg);
+}
+html[data-nf-style]:not([data-nf-style="glass"]) .nfm :is(.nfm-btn, .nfm-act, .nfm-tabs .nfm-tab),
+html[data-nf-style] .nf-dv :is(.nf-dv-mode, .nf-dv-chip) { border-radius: var(--nf-field-radius); }
+
+html[data-nf-style="glass"] .nf-dv :is(.nf-dv-mode, .nf-dv-chip, .nf-dv-modes) { border-radius: 999px; }
+
+/* Opaque dialog layers use the current palette even when the scenery is blue. */
+html[data-nf-style] .nf-pop dialog.nf-world,
+html[data-nf-style] .nfw-row dialog.nfw-dlg {
+	--lake: var(--nf-card-alt); --wave: var(--nf-card); --edge: var(--nf-stroke-strong);
+	--ink: var(--nf-text); --muted: var(--nf-text-dim); --tint: var(--nf-accent);
+	border-radius: var(--nf-dialog-radius);
+	box-shadow: var(--nf-shadow-dialog); font-family: var(--font-sans);
+}
+html[data-nf-style] .nfw-row dialog.nfw-dlg {
+	--sw-shell: var(--lake); --sw-card: var(--wave); --sw-edge: var(--edge);
+	--sw-ink: var(--ink); --sw-muted: var(--muted); --sw-accent: var(--tint);
+	--sw-radius: var(--nf-field-radius);
+}
+html[data-nf-style] .nfw-row .nfw-dlg :is(button, button strong, button span, select, .nfw-title) { font-family: inherit; }
+html[data-nf-style] .nf-pop dialog.nf-world :is(.nf-season-card, .nf-world-snow, .nf-world-switches .nf-pop-row, .nfw-row, .nfw-toggle) {
+	border-radius: var(--nf-inner-radius);
+}
+html[data-nf-style] .nf-pop dialog.nf-world :is(.nf-world-field, .nfw-setting) select { border-radius: var(--nf-field-radius); }
+html[data-nf-style] :is(.nf-qr-box, .nf-upd-box:not(.sheet), .nf-dlg) { border-radius: var(--nf-dialog-radius); }

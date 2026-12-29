@@ -182,9 +182,15 @@
 		}
 		if (tx) {
 			var base = card || bg || 'transparent';
-			st.setProperty('--nf-text', tx); st.setProperty('--nf-text-dim', mix(tx, 66, base)); st.setProperty('--nf-stroke', mix(tx, 12, 'transparent'));
+			// Keep smaller labels readable on low-contrast preset palettes.
+			var ink = hexToRgb(tx), surface = hexToRgb(base), muted = 66;
+			if (ink && surface) {
+				var blended = function (x, i) { return surface[i] + (x - surface[i]) * muted / 100; };
+				while (muted < 100 && contrast(ink.map(blended), surface) < 4.5) muted += 2;
+			}
+			st.setProperty('--nf-text', tx); st.setProperty('--nf-text-dim', mix(tx, muted, base)); st.setProperty('--nf-stroke', mix(tx, 12, 'transparent'));
 			st.setProperty('--nf-stroke-strong', mix(tx, 24, 'transparent')); st.setProperty('--nf-hover', mix(tx, 7, 'transparent')); st.setProperty('--nf-input-line', mix(tx, 50, 'transparent'));
-			st.setProperty('--text-color-highest', tx); st.setProperty('--text-color-high', tx); st.setProperty('--text-color-medium', mix(tx, 66, base)); st.setProperty('--text-color-low', mix(tx, 40, base));
+			st.setProperty('--text-color-highest', tx); st.setProperty('--text-color-high', tx); st.setProperty('--text-color-medium', mix(tx, muted, base)); st.setProperty('--text-color-low', mix(tx, 40, base));
 		}
 		var r = Math.max(0, Math.min(28, +prefs.cusRadius || 0));
 		if (r) { st.setProperty('--nf-radius', r + 'px'); st.setProperty('--nf-radius-sm', Math.max(2, Math.round(r / 2)) + 'px'); st.setProperty('--nf-radius-in', Math.round(r * .65) + 'px'); root.setAttribute('data-nf-radius', 'md'); }

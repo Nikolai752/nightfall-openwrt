@@ -158,6 +158,29 @@ html[data-nf-style="mac"] .cbi-tooltip.error {
   html body { overflow-x:hidden; }
 }
 
+/* System time and its sync controls must also fit narrow translated forms. */
+#view #localtime + br + .control-group {
+  flex-wrap: wrap; gap: 6px; max-width: 100%; height: auto; margin-top: 6px;
+}
+#view #localtime + br + .control-group > .cbi-button {
+  flex: 1 1 auto; margin: 0; max-width: 100%; white-space: normal; height: auto; min-height: 32px;
+}
+@media (max-width: 640px) {
+  #view #localtime + br + .control-group > .cbi-button { min-height: 44px; }
+}
+
+/* LuCI can pair an instance name with a long translated Add button (DNS/DHCP). */
+@media screen and (max-width: 640px) {
+  #view .cbi-section-create:has(.cbi-section-create-name) {
+    display: flex; flex-wrap: wrap; max-width: 100%; padding-left: 0; box-sizing: border-box;
+  }
+  #view .cbi-section-create > div:has(.cbi-section-create-name) { flex: 1 1 180px; min-width: 0; }
+  #view .cbi-section-create .cbi-section-create-name { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  #view .cbi-section-create:has(.cbi-section-create-name) > .cbi-button-add {
+    max-width: calc(100% - 6px); white-space: normal; height: auto; min-height: 32px;
+  }
+}
+
 /* Standard LuCI Network → Wireless: keep radio/AP rows inside narrow phones. */
 @media screen and (max-width:640px) {
   html body[data-page="admin-network-wireless"] #view,

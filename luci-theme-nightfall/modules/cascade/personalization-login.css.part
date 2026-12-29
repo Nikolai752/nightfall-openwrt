@@ -86,7 +86,7 @@
 @keyframes nf-pop { from { opacity: 0; transform: translateY(8px) scale(.97); } }
 @keyframes nf-slide { from { opacity: 0; transform: translateX(-8px); } }
 
-html:not([data-nf-motion="off"]) #maincontent { animation: nf-fade .25s ease both; }
+html:not([data-nf-motion="off"]) #maincontent { animation: nf-fade .25s ease backwards; }
 html:not([data-nf-motion="off"]):not([data-nf-settled]) .cbi-section, html:not([data-nf-motion="off"]):not([data-nf-settled]) fieldset.cbi-section,
 html:not([data-nf-motion="off"]):not([data-nf-settled]) .nfm-card, html:not([data-nf-motion="off"]):not([data-nf-settled]) .cbi-page-actions { animation: nf-rise .38s cubic-bezier(.2, .7, .2, 1) both; }
 html:not([data-nf-motion="off"]):not([data-nf-settled]) .cbi-section:nth-of-type(2), html:not([data-nf-motion="off"]):not([data-nf-settled]) .nfm-grid > .nfm-card:nth-child(2) { animation-delay: .04s; }

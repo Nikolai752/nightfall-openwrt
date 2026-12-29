@@ -107,7 +107,12 @@
 			var api = {
 				width: width, height: height, dpr: dpr, root: root,
 				random: random, clamp: clamp, settings: settings,
-				pointer: pointer
+				pointer: pointer,
+				redrawStatic: function () {
+					if (!raf && !document.hidden && !motionAllowed()) {
+						last = 0; raf = window.requestAnimationFrame(frame);
+					}
+				}
 			};
 			api.world = next === 'winter' && !!window.NFScenery && !document.body.classList.contains('nf-blank');
 			active = modules[next](api);
