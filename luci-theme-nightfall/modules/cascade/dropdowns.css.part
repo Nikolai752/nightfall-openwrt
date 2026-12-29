@@ -1,3 +1,12 @@
+/* #238: Glass cards create their own stacking contexts via backdrop-filter.
+ * Lift the containing section(s), not the list, above the sticky save bar
+ * (40 on desktop, 5 on mobile). Only the open widget activates this rule;
+ * navigation and modal overlays stay in their existing, higher layers. */
+html[data-nf-style="glass"] #view .cbi-section:has(.cbi-dropdown[open] > ul.dropdown) {
+	position: relative;
+	z-index: 41;
+}
+
 /* #200: rich LuCI menus on narrow viewports. No desktop or closed-widget
  * geometry changes. The theme keeps LuCI's original option nodes and events. */
 @media (max-width: 899px) {
