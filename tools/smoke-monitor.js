@@ -779,6 +779,59 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				};
 				if (await p.locator('.nfm-tg-metric').count() !== 4 || await p.locator('.nfm-tg-dialog[open]').count())
 					bad(vn + ': TG Bot compact dashboard missing');
+				// The dashboard strip/metrics and shared top controls are not .nfm-card.
+				// Exercise their real DOM across appearance modes, including the opposite
+				// glass tone, and ensure the ordinary cards still use the same material.
+				const materialFailures = await p.evaluate(() => {
+					const root = document.documentElement, failures = [];
+					const attrs = ['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'];
+					const saved = attrs.map(k => [k,root.getAttribute(k)]);
+					const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+					const ctx = canvas.getContext('2d');
+					const pixel = color => {
+						ctx.clearRect(0,0,1,1); ctx.fillStyle = color; ctx.fillRect(0,0,1,1);
+						return [...ctx.getImageData(0,0,1,1).data];
+					};
+					const styleOf = el => {
+						const css = getComputedStyle(el);
+						return { bg: pixel(css.backgroundColor), fg: pixel(css.color),
+							blur: css.backdropFilter, tone: css.colorScheme };
+					};
+					try {
+						for (const style of ['', 'mac', 'glass']) for (const dark of [false,true]) {
+							for (const [glass,tone] of style === 'glass' ?
+								[['off','auto'],['on','auto'],['on','light'],['on','dark']] :
+								[['off','auto'],['on','auto']]) {
+								root.setAttribute('data-nf-style',style);
+								root.setAttribute('data-nf-glass',glass);
+								root.setAttribute('data-nf-gtone',tone);
+								if (dark) root.setAttribute('data-darkmode','true'); else root.removeAttribute('data-darkmode');
+								const ref = document.querySelector('.nfm-tg-page .nfm-card');
+								const items = [...document.querySelectorAll('.nfm-tg-strip,.nfm-tg-metric,.nfm-top > .nfm-btn')];
+								const standard = styleOf(ref);
+								const on = style === 'glass' && glass === 'on';
+								for (const el of items) {
+									const actual = styleOf(el);
+									// Color-mix uses a tinted fill for the strip; it must still be translucent.
+									const strip = el.classList.contains('nfm-tg-strip');
+									const isTop = el.parentElement.classList.contains('nfm-top');
+									const sameTone = actual.fg.every((v,i) => Math.abs(v-standard.fg[i]) <= 1);
+									const matchFill = actual.bg.every((v,i) => Math.abs(v-standard.bg[i]) <= 1);
+									const material = on ? actual.bg[3] > 0 && actual.bg[3] < 255 &&
+										(actual.blur.includes('blur(')) && sameTone &&
+										(strip ? actual.bg[3] > standard.bg[3] : matchFill) &&
+										(isTop || actual.blur === standard.blur) :
+										actual.bg[3] === 255 && actual.blur === 'none';
+									if (!material) failures.push({style,dark,glass,tone,classes:el.className,actual,standard});
+								}
+							}
+						}
+					} finally {
+						for (const [k,v] of saved) { if(v === null) root.removeAttribute(k); else root.setAttribute(k,v); }
+					}
+					return failures;
+				});
+				if (materialFailures.length) bad(vn + ': TG/Monitor glass material ' + JSON.stringify(materialFailures.slice(0,8)));
 				const destinations = await p.locator('.nfm-tg-page [data-open]').evaluateAll(nodes => nodes.map(n => n.dataset.open));
 				if (destinations.length !== 12 || new Set(destinations).size !== destinations.length)
 					bad(vn + ': повторяющиеся или отсутствующие окна TG Bot ' + destinations.join(', '));

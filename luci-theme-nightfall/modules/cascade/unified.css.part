@@ -12,7 +12,7 @@ html[data-nf-style="glass"] { --nf-field-radius: 14px; --nf-dialog-radius: 24px;
 /* Resolve variables on the card itself. A tone override on a parent cannot
  * change a var() reference that was already resolved at the document root. */
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: dark;
 	--nf-text: #f2f4f8; --nf-text-dim: #c3ccdc; --nf-card: #20232f; --nf-card-alt: #2a2e3b;
 	--nf-flyout: #252936; --nf-stroke: rgb(255 255 255 / 12%); --nf-stroke-strong: rgb(255 255 255 / 24%);
@@ -20,7 +20,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: light;
 	--nf-text: #14171f; --nf-text-dim: #414958; --nf-card: #f7f9ff; --nf-card-alt: #edf1fa;
 	--nf-flyout: #f7f9ff; --nf-stroke: rgb(20 23 31 / 12%); --nf-stroke-strong: rgb(20 23 31 / 24%);
@@ -28,7 +28,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-nf-gtone="light"])
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	--nf-ctrl: color-mix(in srgb, var(--nf-text) 5%, var(--nf-card));
 	--nf-ctrl-hover: color-mix(in srgb, var(--nf-text) 10%, var(--nf-card));
 	--nf-ctrl-active: color-mix(in srgb, var(--nf-text) 14%, var(--nf-card));
@@ -147,4 +147,27 @@ html[data-darkmode="true"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gt
 html[data-darkmode="false"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] :is(.cbi-section, .modal, .nf-dlg, .nfm-card, .nf-dv-dialog) :is(.cbi-button-action, .cbi-button-reload, .cbi-button-edit, .cbi-button-positive, .cbi-button-add, .cbi-button-fieldadd):not(.important):not(.primary):not(.cbi-section-actions .cbi-button-edit),
 html[data-darkmode="true"][data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] :is(.cbi-section, .modal, .nf-dlg, .nfm-card, .nf-dv-dialog) :is(.cbi-button-action, .cbi-button-reload, .cbi-button-edit, .cbi-button-positive, .cbi-button-add, .cbi-button-fieldadd):not(.important):not(.primary):not(.cbi-section-actions .cbi-button-edit) {
 	color: var(--nf-material-accent); --on-color: var(--nf-material-accent);
+}
+
+/* Glass surfaces outside standard .nfm-card panels: TG summary/metrics and shared Monitor top actions. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm :is(.nfm-tg-strip, .nfm-tg-metric),
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-top > .nfm-btn {
+	--nfm-text: var(--nf-text); --nfm-dim: var(--nf-text-dim); --nfm-border: var(--nf-glass-bd);
+	color: var(--nfm-text); background: var(--nf-glass-fill); border-color: var(--nf-glass-bd);
+	-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+	backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
+	box-shadow: 0 10px 34px rgba(40,50,120,.14), inset 0 1px 0 var(--nf-glass-in);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-tg-strip {
+	background: color-mix(in srgb, var(--signal) 10%, var(--nf-glass-fill));
+	border-color: color-mix(in srgb, var(--signal) 45%, var(--nf-glass-bd));
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-tg-metric:hover { border-color: var(--tone); }
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-top > .nfm-btn {
+	-webkit-backdrop-filter: blur(min(var(--nf-gblur), 12px)) saturate(190%);
+	backdrop-filter: blur(min(var(--nf-gblur), 12px)) saturate(190%);
+	box-shadow: inset 0 1px 0 var(--nf-glass-in);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-top > .nfm-btn:hover {
+	background: color-mix(in srgb, var(--nf-glass-fill) 94%, var(--nf-text) 6%);
 }
