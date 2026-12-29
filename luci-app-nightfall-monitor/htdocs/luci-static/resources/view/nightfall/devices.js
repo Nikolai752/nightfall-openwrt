@@ -16,37 +16,25 @@ const BLOCK = '/usr/libexec/nightfall-block';
 const HIST = '/usr/libexec/nightfall-history';
 const EVERY = 3;   /* секунд между обновлениями */
 const LIVE_SECONDS = 180;
-const LIVE_CACHE = 'nightfall-devices-live-total-v1';
-const LIVE_CACHE_LIMIT = 64;
-// Persist only the anonymous total of observed LAN clients, never device
-// identifiers, names, rates by MAC/IP or daily totals. Old data expires even
-// if the router clock is reset. A missing/disabled browser store is harmless.
-function loadLiveTotals(now, ts) {
-	try {
-		const raw = localStorage.getItem(LIVE_CACHE);
-		if (!raw || raw.length > 10000) return [];
-		const v = JSON.parse(raw), age = Date.now() - v.saved;
-		if (v.v !== 1 || !Number.isFinite(age) || age < 0 || age > LIVE_SECONDS * 1000 ||
-			!Array.isArray(v.rows) || v.rows.length > LIVE_CACHE_LIMIT) return [];
-		let prev = 0;
-		const rows = [];
-		for (const r of v.rows) {
-			if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite) || r[0] <= prev ||
-				r[1] < 1 || r[1] > LIVE_SECONDS || r[2] < 0 || r[3] < 0) return [];
-			prev = r[0];
-			if (r[0] > 0 && r[0] <= ts && r[0] <= now && now - r[0] <= LIVE_SECONDS)
-				rows.push({ ts:r[0], step:r[1], total:[r[2],r[3]], by:new Map(), cached:true });
-		}
-		return rows;
-	} catch (_) { return []; }
+// The server ring contains only aggregate LAN-client Internet rates, unlike
+// the older browser-only sum over displayed IPv4 rows. Keep legacy fallback
+// only while an older backend is still serving the page.
+function clientSpeed(raw, now) {
+	if (!raw) return null;
+	const invalid = {state:'unavailable', points:[]};
+	if (!['ok','partial','gap','stale','disabled','unavailable'].includes(raw.state) ||
+		!Array.isArray(raw.rows) || raw.rows.length>64) return invalid;
+	let prev=0;
+	const points=[];
+	for(const row of raw.rows) {
+		if (!Array.isArray(row) || row.length!==5 || !row.every(Number.isFinite) || row[0]<=prev ||
+			row[0]>now || now-row[0]>LIVE_SECONDS || row[1]<1 || row[1]>LIVE_SECONDS ||
+			row[2]<0 || row[3]<0 || ![0,1].includes(row[4])) return invalid;
+		prev=row[0];
+		points.push({ts:row[0],step:row[1],total:[row[2],row[3]],partial:row[4]===1});
+	}
+	return {state:raw.state,points};
 }
-function saveLiveTotals(points) {
-	try {
-		localStorage.setItem(LIVE_CACHE, JSON.stringify({ v:1, saved:Date.now(),
-			rows:points.slice(-LIVE_CACHE_LIMIT).map(p => [p.ts,p.step,...p.total]) }));
-	} catch (_) { /* private browsing, storage disabled or quota reached */ }
-}
-
 const PIE = [ 'var(--dv-accent)', '#8b6fd6', '#1fa58a', '#e8952f', '#8a919e' ];   /* четыре крупнейших и остальные */
 
 const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
@@ -148,13 +136,13 @@ function spark() {
 		node.append(area, line);
 		return [ area, line ];
 	});
-	return { node, set(samples, now, mac) {
+	return { node, set(samples, now, mac, strict=false) {
 		const segments = [];
 		let segment, prev = 0, max = 12500;
 		for (const point of samples) {
 			const pair = mac ? point.by.get(mac) : point.total;
 			if (!pair) { segment = null; continue; }
-			if (!segment || point.ts - prev > 2 * point.step) {
+			if (!segment || point.ts - prev > (strict ? point.step + 1 : 2 * point.step)) {
 				segment = [];
 				segments.push(segment);
 			}
@@ -217,6 +205,7 @@ const DVCSS = `
 .nf-dv-live .nf-dv-live-time { display:flex; justify-content:space-between; gap:0; color:var(--dv-dim); font-size:11px; }
 .nf-dv-live-time span:nth-child(2), .nf-dv-live-time span:nth-child(3) { text-align:center; }
 .nf-dv-live-time span:last-child { text-align:end; }
+.nf-dv-live .nf-dv-live-scope:empty { display:none; }
 .nf-dv-live .nf-dv-live-status { min-height:16px; color:var(--dv-dim); overflow-wrap:anywhere; }
 .nf-dv-legend { flex:1; min-width:0; display:flex; flex-direction:column; }
 .nf-dv .nf-dv-legend button { display:flex; align-items:center; gap:8px; min-width:0; width:100%; min-height:22px; padding:0 4px; border:0; border-radius:6px; background:transparent; color:var(--dv-text); font:inherit; font-size:12px; cursor:pointer; }
@@ -396,7 +385,7 @@ return view.extend({
 
 	render() {
 		const S = { devs: [], groups: [], groupsOk: false, rate: {}, day: {}, sig: {}, wifi: {}, history: false,
-			live: [], share: {}, sort: 'name', fresh: {}, week: [], now: 0, tick: 0, sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
+			live: [], clientSpeed:null, share: {}, sort: 'name', fresh: {}, week: [], now: 0, tick: 0, sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
 		const root = E('div', { class: 'nf-dv' });
 		const roster = E('section', { class: 'nf-dv-roster', 'aria-label': _('Устройства') });
 		const listBox = E('div', { class: 'nf-dv-list', id: 'nf-dv-list' });
@@ -431,14 +420,15 @@ return view.extend({
 		const onlineNum = E('span'), onlineText = E('strong'), onlineSub = E('small');
 		const nowRx = E('b'), nowTx = E('b'), dayNum = E('span'), legend = E('div', { class: 'nf-dv-legend' });
 		const liveStatus = E('small', { class: 'nf-dv-live-status' });
+		const liveScope = E('small', { class: 'nf-dv-live-scope' });
 		const stats = E('div', { class: 'nf-dv-stats' }, [
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring' }, [ onlineRing.node, onlineNum ]),
 				E('div', {}, [ E('small', {}, [ _('В сети') ]), onlineText, onlineSub ]) ]),
 			E('div', { class: 'nf-dv-stat nf-dv-live' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]),
-				E('div', {}, [ nowRx, nowTx ]), totalChart.node,
+				liveScope, E('div', {}, [ nowRx, nowTx ]), totalChart.node,
 				E('div', { class:'nf-dv-live-time' }, [ _('−3 мин'), _('−2 мин'), _('−1 мин'), _('Сейчас') ].map(t => E('span',{},[t]))), liveStatus ]),
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring', title: _('Трафик за сегодня') }, [ dayRing.node, dayNum ]), legend ]) ]);
-		let legendKey = '', todayKey = '', lastPoll = 0, loadedTotals = false;
+		let legendKey = '', todayKey = '', lastPoll = 0;
 		function sample(h, step) {
 			const clock = Date.now() / 1000;
 			const now = h && +h.now || S.now + (lastPoll ? Math.max(0, clock - lastPoll) : 0);
@@ -446,16 +436,8 @@ return view.extend({
 			S.now = now;
 			S.live = S.live.filter(p => p.ts <= now && now - p.ts <= LIVE_SECONDS);
 			if (!S.history || !S.ok) return;
-			const ts = +h.ts;
-			if (!loadedTotals) {
-				loadedTotals = true;
-				S.live = loadLiveTotals(now, ts);
-			}
-			const last = S.live[S.live.length - 1];
-			if (last && last.ts >= ts && !last.cached) return;
-			// A restored aggregate at the current timestamp is replaced by the
-			// fresh authenticated snapshot; only that sample gains MAC mapping.
-			if (last && last.cached && last.ts === ts) S.live.pop();
+			const ts = +h.ts, last = S.live[S.live.length - 1];
+			if (last && last.ts >= ts) return;
 			const total = [ 0, 0 ], by = new Map(), owners = new Map();
 			for (const d of S.devs) if (d.online && d.ip)
 				owners.set(d.ip, owners.has(d.ip) ? null : d.mac.toLowerCase());
@@ -465,8 +447,7 @@ return view.extend({
 				if (mac) by.set(mac, pair);
 			}
 			S.live.push({ ts, step, total, by });
-			if (S.live.length > LIVE_CACHE_LIMIT) S.live.splice(0, S.live.length - LIVE_CACHE_LIMIT);
-			saveLiveTotals(S.live);
+
 		}
 		function drawStats() {
 			const online = S.devs.filter(d => d.online).length;
@@ -476,15 +457,20 @@ return view.extend({
 			const stopped = S.devs.filter(d => d.active).length;
 			const fresh = S.devs.filter(isNew).length;
 			setText(onlineSub, [ fresh && _('новых: ') + fresh, stopped ? _('отключено: ') + stopped : _('отключённых нет') ].filter(Boolean).join(' · '));
-			const last = S.history && S.ok && S.live[S.live.length - 1];
+			const server = S.clientSpeed;
+			const points = server ? server.points : S.live;
+			const current = server ? ['ok','partial'].includes(server.state) : S.history && S.ok;
+			const last = current && points[points.length - 1];
+			setText(liveScope, server ? _('Учтённые LAN-клиенты (IPv4 и IPv6)') : '');
 			setText(nowRx, '↓ ' + (last ? mbit(last.total[0]) : '—'));
 			setText(nowTx, '↑ ' + (last ? mbit(last.total[1]) : '—'));
-			totalChart.set(S.live, S.now);
-			const span = S.live.length > 1 ? S.live[S.live.length-1].ts - S.live[0].ts : 0;
-			const gaps = S.live.some((p,i) => i>0 && p.ts - S.live[i-1].ts > 2 * p.step);
+			totalChart.set(points, S.now, null, !!server);
+			const span = points.length > 1 ? points[points.length-1].ts - points[0].ts : 0;
+			const gaps = points.some((p,i) => i>0 && p.ts - points[i-1].ts > (server ? p.step+1 : 2*p.step));
 			setText(liveStatus, !last ? _('Нет данных') :
-				(span < LIVE_SECONDS - 2*last.step ? _('История накапливается') :
-					gaps ? _('Есть пропуски замеров') : ''));
+				server && (server.state==='partial'||points.some(p=>p.partial)) ? _('Ускорение может скрывать часть трафика') :
+				gaps ? _('Есть пропуски замеров') :
+				(span < LIVE_SECONDS - 2*last.step ? _('История накапливается') : ''));
 
 			/* один IP считаем один раз, даже если он остался за старой записью */
 			const seen = new Set(), used = [];
@@ -1012,6 +998,8 @@ return view.extend({
 				}
 				if (h && /^[0-9]{8}$/.test(h.today)) todayKey = String(h.today);
 				sample(h, step);
+				if (h && h.clientSpeed) S.clientSpeed = clientSpeed(h.clientSpeed, S.now);
+				else if (S.clientSpeed) S.clientSpeed = {state:'unavailable',points:S.clientSpeed.points.filter(p=>p.ts<=S.now&&S.now-p.ts<=LIVE_SECONDS)};
 				S.wifi = {}; S.sig = {};
 				wifi.forEach(assoc => (assoc || []).forEach(c => {
 					if (!c.mac) return;

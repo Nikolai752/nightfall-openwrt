@@ -326,7 +326,7 @@ async function checkBlockMessages(browser) {
 	} finally { await page.close(); }
 }
 
-async function checkLiveCache(browser) {
+async function checkServerSpeed(browser) {
 	const context = await browser.newContext({ viewport:{width:1280,height:800} });
 	await context.route('http://devices.test/', r=>r.fulfill({ contentType:'text/html', body:'<!doctype html>' }));
 	const key='nightfall-devices-live-total-v1';
@@ -337,44 +337,49 @@ async function checkLiveCache(browser) {
 	}
 	const totalCurve = p=>p.locator('.nf-dv-live .nf-dv-spark path').nth(1);
 	const status=p=>p.locator('.nf-dv-live-status');
+	// At first opening after three minutes without a browser, the real backend
+	// already has consecutive 15s rows including IPv6/other LAN clients.
+	const rows=Array.from({length:12},(_,i)=>[9825+i*15,15,1250000+i*1000,1000000,0]);
 	try {
-		const p=await open();
-		assert.equal(await status(p).innerText(),'История накапливается');
+		const p=await open({clientSpeed:{state:'ok',rows}});
 		assert.equal(await p.locator('.nf-dv-live-time span').count(),4);
-		assert.match(await totalCurve(p).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/);
-		await p.evaluate(async()=>{
-			for(let i=0;i<8;i++){__devicesTest.history.now+=15;__devicesTest.history.ts+=15;await __devTick();}
-		});
+		assert.equal((await totalCurve(p).getAttribute('d')).match(/L/g).length,11);
+		assert.match(await p.locator('.nf-dv-live').innerText(),/10 Мбит\/с[\s\S]*8,0 Мбит\/с/);
+		assert.match(await p.locator('.nf-dv-live-scope').innerText(),/IPv4 и IPv6/);
+		assert.match(await row(p,'00').locator('.nf-dv-traffic').innerText(),/6,0 Мбит\/с[\s\S]*4,0 Мбит\/с/);
 		const before=await totalCurve(p).getAttribute('d');
-		assert.equal((before.match(/L/g)||[]).length,8);
-		const stored=await p.evaluate(k=>localStorage.getItem(k),key);
-		assert(!/192\.0\.2|02:00:00|iPhone/.test(stored),'aggregate cache has no client identifiers');
-		assert.deepEqual(JSON.parse(stored).rows.map(r=>r.length),Array(9).fill(4));
+		assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null,'RAM history does not write browser storage');
+		await row(p,'00').click();
+		assert.match(await panel(p).locator('.nf-dv-spark path').nth(1).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'aggregate history cannot become MAC history');
 		await p.close();
-		const q=await open({now:10120,ts:10110});
-		assert.equal(await totalCurve(q).getAttribute('d'),before,'previous genuine samples survive same-origin reopening');
-		await row(q,'00').click();
-		assert.match(await panel(q).locator('.nf-dv-spark path').nth(1).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'cached aggregate cannot become MAC history');
-		await q.keyboard.press('Escape');
-		await q.evaluate(async()=>{__devicesTest.history.now+=75;__devicesTest.history.ts+=75;await __devTick();});
-		assert.equal((await totalCurve(q).getAttribute('d')).match(/M/g).length,2,'missed polls leave a real gap');
-		await q.evaluate(async()=>{__devicesTest.history.now+=200;await __devTick();});
-		assert.equal(await totalCurve(q).getAttribute('d'),'');
-		assert.equal(await status(q).innerText(),'Нет данных');
-		await q.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k));v.saved=Date.now()-181000;localStorage.setItem(k,JSON.stringify(v));},key);
+		const q=await open({clientSpeed:{state:'ok',rows}});
+		assert.equal(await totalCurve(q).getAttribute('d'),before,'server history available on reopening without browser cache');
+		await q.evaluate(async()=>{
+			const h=__devicesTest.history;
+			h.clientSpeed={state:'ok',rows:h.clientSpeed.rows.filter((_,i)=>i!==6)};
+			await __devTick();
+		});
+		assert.equal((await totalCurve(q).getAttribute('d')).match(/M/g).length,2,'even one missed server interval leaves a real gap');
+		assert.equal(await status(q).innerText(),'Есть пропуски замеров');
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed.state='partial';await __devTick();});
+		assert.equal(await status(q).innerText(),'Ускорение может скрывать часть трафика');
+		for(const state of ['gap','stale','disabled','unavailable']) {
+			await q.evaluate(async state=>{__devicesTest.history.clientSpeed.state=state;await __devTick();},state);
+			assert.match(await q.locator('.nf-dv-live').innerText(),/↓ —[\s\S]*↑ —/,'missing fresh sample must not become zero');
+			assert.equal(await status(q).innerText(),'Нет данных');
+		}
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed={state:'ok',rows:[[9990,15,0,0,0]]};await __devTick();});
+		assert.match(await q.locator('.nf-dv-live').innerText(),/↓ 0,0 Мбит\/с[\s\S]*↑ 0,0 Мбит\/с/,'confirmed idle sample is a true zero');
+		assert.equal(await status(q).innerText(),'История накапливается');
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed={state:'ok',rows:[[9990,15,100,100,0],[9990,15,100,100,0]]};await __devTick();});
+		assert.equal(await totalCurve(q).getAttribute('d'),'','invalid server rows fail closed');
 		await q.close();
-		const stale=await open({now:10120,ts:10110});
-		assert.match(await totalCurve(stale).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'browser TTL prevents old data surviving a router clock reset');
-		await stale.evaluate(k=>localStorage.setItem(k,'not-json'),key);await stale.close();
-		const malformed=await open({now:10120,ts:10110});
-		assert.match(await totalCurve(malformed).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'malformed storage safely ignored');
-		await malformed.close();
 	} finally { await context.close(); }
 }
 
 async function checkDevices(browser) {
 	await checkBlockMessages(browser);
-	await checkLiveCache(browser);
+	await checkServerSpeed(browser);
 	const replay = await browser.newPage({ timezoneId:'Pacific/Honolulu' });
 	try {
 		await start(replay);
