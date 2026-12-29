@@ -14,7 +14,7 @@ export NF_RULES_USER
 
 info_json() {
 	printf '{'
-	[ -r "$DIR/info" ] && awk '/^(persist_dir|journal_file|targets)=/ {next} { i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
+	[ -r "$DIR/info" ] && awk '/^(persist_dir|journal_file|targets|client_speed_session)=/ {next} { i = index($0, "="); if (i < 2) next; v = substr($0, i + 1); gsub(/["\\]/, "", v)
 		printf "%s\"%s\":\"%s\"", (n++ ? "," : ""), substr($0, 1, i - 1), v }' "$DIR/info"
 	printf '}'
 }
@@ -73,6 +73,54 @@ devs_json() {   # devs_json FILE [skip-first-line]
 	printf '['
 	[ -r "$1" ] && awk -v skip="$2" 'NR == 1 && skip { next } NF >= 3 { printf "%s[\"%s\",%s,%s]", (n++ ? "," : ""), $1, $2, $3 }' "$1"
 	printf ']'
+}
+
+# Read the tiny RAM ring and the existing per-cycle commit marker together.
+# Fail closed on old format, clock rollback, stale Collector, or write failures.
+client_speed_json() {
+	local acct_now=0 cs_proc="${NF_PROC:-/proc}" result
+	[ -r "$cs_proc/sys/net/netfilter/nf_conntrack_acct" ] && read -r acct_now < "$cs_proc/sys/net/netfilter/nf_conntrack_acct" 2>/dev/null
+	if [ ! -r "$DIR/info" ] || [ ! -r "$DIR/collector.timing" ] || [ ! -r "$DIR/client.speed.ram" ]; then
+		printf '{"state":"unavailable","rows":[]}'
+		return
+	fi
+	if result=$(awk -v now="$now" -v rate_ts="$ts" -v acct_now="$acct_now" '
+		FILENAME==ARGV[1] {
+			if ($0 ~ /^client_speed_session=/) { split($0,a,"="); session=a[2] }
+			if ($0 ~ /^step=/) { split($0,a,"="); step=a[2]+0 }
+			next
+		}
+		FILENAME==ARGV[2] {
+			for(i=1;i<=NF;i++){split($i,a,"=");tim[a[1]]=a[2]}
+			next
+		}
+		FNR==1 { head_ok=(session!="" && $0=="session " session && tim["speed_session"]==session); next }
+		{
+			if (FNR>65 || NF!=5 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $2<=0 || $2>180 || $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ || $5 !~ /^[01]$/ || $1<=prev || $1>now) { bad=1; next }
+			prev=$1+0
+			if (now-$1<=180) {
+				row[++n]=sprintf("[%.0f,%.0f,%.0f,%.0f,%d]",$1,$2,$3,$4,$5)
+				last=$1+0; partial=$5+0
+			}
+		}
+		END {
+			state="unavailable"
+			if (!head_ok || bad) n=0
+			else if (acct_now!=1) state="disabled"
+			else if (n>0) {
+				stale=(step*2>30?step*2:30)
+				if (now-last>stale) state="stale"
+				else if (last!=rate_ts || last!=tim["start"] || tim["speed_sample"] !~ /^(ok|partial)$/) state="gap"
+				else state=(partial?"partial":"ok")
+			}
+			printf "{\"state\":\"%s\",\"rows\":[",state
+			for(i=1;i<=n;i++)printf "%s%s",(i>1?",":""),row[i]
+			printf "]}"
+		}' "$DIR/info" "$DIR/collector.timing" "$DIR/client.speed.ram" 2>/dev/null) && [ -n "$result" ]; then
+		printf "%s" "$result"
+	else
+		printf '{"state":"unavailable","rows":[]}'
+	fi
 }
 
 neigh_json() {  # соседи по сети: «адрес → MAC» (IPv4 и IPv6), чтобы привязывать трафик к устройству, а не к адресу
@@ -180,6 +228,7 @@ devices)
 	printf '{"now":%s,"ts":%s,"today":"%s","rate":' "$now" "${ts:-0}" "$day"
 	devs_json "$DIR/dev.rate" 1
 	printf ',"day":'; devs_json "$DIR/dev.day"
+	printf ',"clientSpeed":'; client_speed_json
 	printf ',"yday":'; devs_json "$DIR/dev.yday"
 	printf ',"neigh":'; neigh_json
 	printf ',"leases":'; leases_json

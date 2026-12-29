@@ -538,6 +538,55 @@ ok "Quota follows the owner, not the IP, while dev.day preserves all traffic"
   done
   grep -qx '2001:db8:1:100b::12 350 350' "$DIR/dev.day" && [ "$(wc -l < "$DIR/dev.day")" -eq 1 ]
 ) || fail "global IPv6 LAN, WAN and router separation"
+# Real production accounting -> optional RAM graph, including separate v4/v6
+# flows of one dual-stack endpoint, two proxied WDS owners, guest and VLAN.
+(
+  DIR="$TMP/live-mixed"; mkdir "$DIR"; CT="$DIR/ct"; APPS=0; dtm=15; now=$NOW
+  LEASES="$DIR/leases"; NF_NEIGH="$DIR/neigh"; export NF_NEIGH
+  printf '%s\n' "0 02:00:00:00:00:10 192.168.1.10 direct *" "0 02:00:00:00:00:20 192.168.1.20 wds *" "0 02:00:00:00:00:20 192.168.1.30 offline *" "0 02:00:00:00:00:40 198.51.100.2 guest *" "0 02:00:00:00:00:50 192.0.2.2 vlan *" >"$LEASES"
+  printf '%s\n' '2001:db8:1:100b::10 dev br-lan lladdr 02:00:00:00:00:10 REACHABLE' '192.168.1.20 dev br-lan lladdr 02:00:00:00:00:20 REACHABLE' '192.168.1.30 dev br-lan lladdr 02:00:00:00:00:20 STALE' >"$NF_NEIGH"
+  ip() {
+    command ip "$@"
+    case "$*" in
+      "-4 route show table main") printf '%s\n' '198.51.100.0/24 dev br-guest proto kernel scope link' '192.0.2.0/24 dev br-vlan proto kernel scope link' ;;
+      "-4 addr show") printf '%s\n' 'inet 198.51.100.1/24 brd 198.51.100.255 scope global br-guest' 'inet 192.0.2.1/24 brd 192.0.2.255 scope global br-vlan' ;;
+    esac
+  }
+  flow() { printf 'ipv%s 2 tcp 6 300 ESTABLISHED src=%s dst=%s sport=%s dport=443 bytes=%s bytes=%s mark=0\n' "$1" "$2" "$3" "$4" "$(($5*n))" "$(($6*n))"; }
+  for n in 0 1; do
+    { flow 4 192.168.1.10 203.0.113.8 10010 75 750
+      flow 4 192.168.1.10 203.0.113.8 10011 75 750 # second distinct flow, same endpoint
+      flow 6 2001:db8:1:100b::10 2001:db8:99::8 10011 300 3000
+      flow 4 192.168.1.20 203.0.113.8 10020 450 4500
+      flow 4 192.168.1.30 203.0.113.8 10030 75 750
+      flow 4 198.51.100.2 203.0.113.8 10040 600 6000
+      flow 4 192.0.2.2 203.0.113.8 10050 900 9000
+      flow 4 192.168.1.1 203.0.113.8 10060 15000 15000
+      flow 4 198.51.100.1 203.0.113.8 10061 15000 15000
+      flow 4 192.168.1.10 192.168.1.20 10062 15000 15000
+      flow 6 2001:db8:ffff::21 2001:db8:99::8 10063 15000 15000
+      flow 4 203.0.113.9 1.1.1.1 10064 15000 15000; } > "$CT"
+    do_devices || exit 1
+    [ "${dev_rate_published:-0}" = 1 ] || exit 1
+    [ "$n" = 1 ] || now=$((now+15))
+  done
+  # Only six distinct, observed Internet source addresses were accounted.
+  [ "$(wc -l < "$DIR/dev.rate")" -eq 7 ] || exit 1
+  grep -qx '192.168.1.10 100 10' "$DIR/dev.rate" || exit 1
+  grep -qx '2001:db8:1:100b::10 200 20' "$DIR/dev.rate" || exit 1
+  grep -qx '192.168.1.20 300 30' "$DIR/dev.rate" || exit 1
+  grep -qx '192.168.1.30 50 5' "$DIR/dev.rate" || exit 1
+  grep -qx '198.51.100.2 400 40' "$DIR/dev.rate" || exit 1
+  grep -qx '192.0.2.2 600 60' "$DIR/dev.rate" || exit 1
+  sha256sum "$DIR/dev.rate" "$DIR/dev.day" "$DIR/ct.state" >"$DIR/accounting.sha"
+  awk '/^client_speed_record\(\)/{v=1} /^client_speed_tick\(\)/{v=0} v{print}' "$COLLECTOR" >"$DIR/fn"
+  . "$DIR/fn"
+  client_speed_session="fixture.1"; client_speed_partial=0
+  client_speed_record || exit 1
+  grep -qx "$now 15 1650 165 0" "$DIR/client.speed.ram" || exit 1
+  sha256sum -c "$DIR/accounting.sha" >/dev/null || exit 1
+) || fail "RAM aggregate actual IPv4/IPv6/WDS/guest/VLAN accounting"
+ok "RAM aggregate actual 1650/165, previous displayed online IPv4 subset 1400/140; multiple flows per endpoint summed once and excluded traffic not counted, byte ledgers untouched"
 sh -n "$COLLECTOR"
 
 # Контроль чувствительности: искусственно возвращаем старое окончание AWK без "$CT".
