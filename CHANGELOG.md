@@ -1,3 +1,25 @@
+## v1.33.2 · Исправление раскрывающихся списков Liquid Glass
+
+- **Формы LuCI.** Открытые раскрывающиеся списки в стеклянных карточках (например, «Сеть → DNS → Журнал» и «Кэш») больше не перекрываются панелью «Сохранить и применить / Сохранить / Сброс». В обычных и вложенных формах исправлен порядок слоёв только на время открытия списка; после закрытия исходный порядок восстанавливается. Одиночный и множественный выбор, модальные окна и мобильная навигация сохранены.
+- **Проверка.** Добавлен браузерный регрессионный тест с проверкой реальных кликов и касаний, светлого и тёмного Glass, отключённого стекла и Fluent. Это визуальное исправление: DNS Observer, учёт трафика, история, службы и установщик не менялись. Проверено на синтетических данных и обработчиках LuCI 25.12 в браузере; отдельного испытания на физическом роутере не проводилось.
+- После обновления войдите в LuCI заново, на компьютере нажмите Ctrl+F5, на телефоне повторно откройте страницу или веб-приложение. Спасибо [pronuman](https://github.com/pronuman) за [отчёт со снимками в #238](https://github.com/Nikolai752/nightfall-openwrt/issues/238#issuecomment-8169898178).
+
+### English
+
+## v1.33.2 · Liquid Glass dropdown layout fix
+
+- **LuCI forms.** Open dropdown lists within Glass cards (for example Network → DNS → Logging and Cache) no longer appear behind the “Save & apply / Save / Reset” bar. The stacking order of standard and nested forms changes only while a dropdown is open and is restored on close. Single and multiple selection, modal dialogs and mobile navigation remain available.
+- **Verification.** Added a browser regression test for real clicks and taps, light and dark Glass, glass-disabled mode and Fluent. This is a visual fix: DNS Observer, traffic accounting, history, services and the installer are unchanged. Validated with synthetic data and LuCI 25.12 widget handlers in a browser; no separate physical-router test was performed.
+- After updating, sign in again and press Ctrl+F5 on desktop; on a phone, close and reopen the page or web app. Thanks to [pronuman](https://github.com/pronuman) for the [screenshots in #238](https://github.com/Nikolai752/nightfall-openwrt/issues/238#issuecomment-8169898178).
+
+### 中文
+
+## v1.33.2 · 修复 Liquid Glass 下拉列表层级
+
+- **LuCI 表单。** Glass 卡片中打开的下拉列表（例如“网络 → DNS → 日志”和“缓存”）不再被“保存并应用 / 保存 / 重置”操作栏遮挡。普通表单与嵌套表单仅在下拉列表打开时调整层级，关闭后恢复原有层级。单选、多选、模态窗口和移动端导航保持可用。
+- **验证。** 新增浏览器回归测试，覆盖实际点击和触摸、浅色与深色 Glass、关闭玻璃效果及 Fluent。此次仅修复界面显示，DNS Observer、流量统计、历史记录、服务和安装程序不变。使用模拟数据与 LuCI 25.12 原生控件处理程序进行了浏览器测试，未单独进行实体路由器测试。
+- 更新后请重新登录 LuCI，电脑端按 Ctrl+F5，手机端关闭并重新打开网页或 Web 应用。感谢 [pronuman](https://github.com/pronuman) 在 [#238 中提供截图反馈](https://github.com/Nikolai752/nightfall-openwrt/issues/238#issuecomment-8169898178)。
+
 ## v1.33.1 · Надёжность статистики, диагностики и Telegram
 
 - **Wi-Fi и диагностика.** Сканирование ведёт отдельный статус каждого интерфейса. Ошибка драйвера, таймаут или неполный результат больше не выдаются за свободный канал; данные других радиомодулей сохраняются. Убраны конфликты параллельных сканирований. Замер скорости использует сохранённый источник и расписание, ждёт сохранения настроек и не подменяет неудачный результат прошлым успешным. Повреждённая история браузера не блокирует монитор; длинные результаты диагностики переносятся, а нетипичный вывод df не ломает JSON. [#352](https://github.com/Nikolai752/nightfall-openwrt/pull/352)

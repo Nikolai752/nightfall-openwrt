@@ -14,7 +14,7 @@
 
 ## 2. 版本和文档
 合并前：
-- 更新 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`。
+- 更新 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`。CSS 或 JS 变更时，更新 `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` 中统一的缓存版本参数 `?v=…`，确保所有引用的资源使用相同参数。
 - 在根目录 `CHANGELOG.md` 顶部添加 `## vX.Y.Z · 简短说明`，并至少添加一条 `- ...` 变更。
 - 三个语言部分使用同一版本号。先写俄语部分，然后写 `### English` 和 `### 中文`。每种语言均须包含 `## vX.Y.Z · …` 标题和变更列表。
 - 功能、安装或要求变化时，同步更新俄语、英语和中文 README/FAQ。
