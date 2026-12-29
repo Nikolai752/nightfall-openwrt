@@ -2,6 +2,14 @@
 
 [Русский](traffic-accounting.md) · [English](traffic-accounting.en.md) · [简体中文](traffic-accounting.zh-CN.md)
 
+## Three minutes of client speed
+
+In **Status → Devices**, the top RX/TX chart sums already-published accounted Internet rates for LAN/VLAN clients with IPv4 and IPv6. It is not a measurement of the WAN port, internal LAN traffic or the router's own connections. Values can therefore differ from WAN and from the older sum of current IPv4 device rows.
+
+After a successful cycle Collector keeps up to 64 samples from the last 180 seconds in `/tmp/nightfall/client.speed.ram`: timestamp, interval, aggregate RX/TX and an incomplete-accounting flag. This new series contains no IP/MAC addresses, names or per-device history; it is not copied into browser storage, backups, or persistent USB/flash history. An individual device's speed chart accumulates on the open page; daily and multi-day cumulative counters retain their existing storage rules. The new series reuses published rates without another conntrack scan; a failed write does not cancel primary accounting.
+
+No-data, accumulating-history, sample-gap and offloading warnings describe data quality, not zero traffic. Collector must be running with conntrack accounting enabled, and several consecutive successful cycles are needed. Stale or failed samples are not interpolated. Clock discontinuities and Collector restart begin a new series. With flow offloading, do not treat the chart as a complete throughput measurement.
+
 ## My rules
 
 1. Go to Overview → Traffic by application → Unrecognized. Select ＋ Rule beside a domain. Choose a catalog app, your existing rule or a new name and icon.

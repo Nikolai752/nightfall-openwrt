@@ -15,7 +15,11 @@ Use these existing project images when introducing Nightfall in a community, art
 | Mobile demo | [PNG](../demo/mobile-dark.png) | Demo / 模拟 / демонстрация |
 | Mobile monitor | [PNG](../mobile.png) | Real router / 实机 / реальный роутер |
 | Mobile overview | [PNG](../mobile1.png) | Real router / 实机 / реальный роутер |
+| Four seasonal scenes (v1.33.3) | [JPG](seasons-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
+| Seasonal mobile view | [JPG](seasons-mobile-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
+| Snow accumulation | [JPG](snow-growth-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
+| Foreground snow clearing | [JPG](snow-clearing-v1.33.3.jpg) | Demo / 模拟 / демонстрация |
 
 Please credit [Nightfall OpenWrt](https://github.com/Nikolai752/nightfall-openwrt), keep the demo/real-router distinction, and check images for personal information before reposting. / Указывайте источник, отличайте демонстрационные данные от реальных и проверяйте снимки на наличие личных данных. / 请注明来源，区分模拟数据与实机数据，并在转载前检查隐私信息。
 
-See the repository [license](../../LICENSE) and [notices](../../NOTICE). The banner is a new project presentation asset; screenshots are reused from their existing paths.
+See the repository [license](../../LICENSE) and [notices](../../NOTICE). The banner is a project presentation asset. Earlier router screenshots illustrate previous layouts; the four new v1.33.3 seasonal examples use synthetic data.

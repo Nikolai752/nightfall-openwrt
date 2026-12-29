@@ -160,15 +160,31 @@ jobs:
           npx playwright install --with-deps chromium
           node tools/smoke.js
           node tools/smoke-layout.js
+          node tools/test-preset-consistency.js
           node tools/smoke-dropdown.js
+          node tools/smoke-dropdown-stacking.js
           node tools/smoke-login.js
           node tools/smoke-widget.js
           node tools/smoke-monitor.js
           node tools/smoke-overview.js
+          node tools/test-overview-journal-style.js
+          node tools/test-seasonal-scenes.js
+          node tools/test-native-season-prefs.js
+          node tools/test-autumn-shore.js
+          node tools/test-season-terrain-gestures.js
+          node tools/test-summer-idle-butterflies.js
+          node tools/test-winter-fir-shedding.js
+          node tools/test-winter-deep-bank.js
+          node tools/test-winter-snow-growth.js
+          node tools/test-winter-firs.js
+          node tools/test-winter-roll-cap.js
+          node tools/test-winter-snow-lite.js
+          node tools/test-winter-atmosphere-palettes.js
           node tools/smoke-winter-layout.js
           node tools/test-winter-motion.js
           node tools/test-winter-village.js
           node tools/test-winter-menu.js
+          node tools/test-winter-nav-contrast.js
           node tools/test-temp.js
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -178,6 +194,27 @@ jobs:
           path: tools/out/
           if-no-files-found: warn
           retention-days: 7
+
+  chromium-glass:
+    name: Chromium (modern) · Glass forms and navigation
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - run: |
+          sh luci-theme-nightfall/modules/build.sh
+          # Keep the existing 1.49 structural baseline in check. Its Chromium
+          # 131 headless compositor fails the independent optical blur control;
+          # use the verified Chromium 151 compositor for mandatory pixel assertions.
+          npm install --no-save playwright@1.62.0
+          npx playwright install --with-deps --only-shell chromium
+          node tools/test-glass-forms.js
+          node tools/test-mini-sidebar-material.js
 
   mobile-webkit:
     name: WebKit · Wi-Fi and access panels (desktop + phone)
@@ -198,6 +235,7 @@ jobs:
           npx playwright install --with-deps webkit
           NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
+          NF_TEST_ENGINE=webkit node tools/test-mini-sidebar-material.js
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)

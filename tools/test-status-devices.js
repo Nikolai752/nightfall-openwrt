@@ -23,11 +23,11 @@ const domMethods = fs.existsSync(externalDOM) ? (() => {
 const blockCatalog = require('./test-block-error-catalog');
 const asciiLong = 'PC' + 'LongDeviceName'.repeat(7);
 
-async function start(page, dark = false) {
+async function start(page, dark = false, initial = null) {
 	await page.setContent('<!doctype html><html lang="ru" data-nf-style="fluent" data-darkmode="' + dark + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
 		'<body data-page="' + route.replaceAll('/', '-') + '"><main id="maincontent"><div id="view"></div></main></body></html>');
 	await page.addStyleTag({ content: read(theme + 'cascade.css') + read(theme + 'mobile.css') });
-	await page.evaluate(({ src, fmt, domMethods, asciiLong }) => {
+	await page.evaluate(({ src, fmt, domMethods, asciiLong, initial }) => {
 		const fixtureDOM = (tag, attrs, body) => {
 			const el = document.createElement(tag);
 			for (const [k,v] of Object.entries(attrs || {})) {
@@ -52,6 +52,7 @@ async function start(page, dark = false) {
 			...(i===0?{from:'02:00',to:'06:00',days:'12345'}:{}) }));
 		// Deterministic router timestamps, independent of the host clock.
 		const history = { now:10000, ts:9990, today:'20261222', info:{step:15}, rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
+		Object.assign(history,initial || {});
 		const calls = [];
 		const fs = { exec: async (cmd, args) => {
 			calls.push([ cmd, ...args ]);
@@ -85,7 +86,7 @@ async function start(page, dark = false) {
 		const page = new Function('view','rpc','fs','poll','Format',src)(view,rpc,fs,poll,Format).render();
 		document.getElementById('view').append(page);
 		window.__devicesTest = { devices, groups, history, calls };
-	}, { src, fmt, domMethods, asciiLong });
+	}, { src, fmt, domMethods, asciiLong, initial });
 }
 
 const row = (page, suffix) => page.locator('.nf-dv-item[data-mac="02:00:00:00:00:' + suffix + '"]');
@@ -109,6 +110,40 @@ const overflow = page => page.evaluate(() => {
 	const d = document.documentElement, roster = document.querySelector('.nf-dv-roster'), panel = document.querySelector('.nf-dv-panel .nf-dv-detail-scroll');
 	return [ d.scrollWidth-d.clientWidth, roster.scrollWidth-roster.clientWidth, panel ? panel.scrollWidth-panel.clientWidth : 0 ];
 });
+
+// Assert rendered geometry rather than just CSS class names. Shared details
+// must group identity, live rates and charts before quota and actions in every skin.
+async function assertDetailLayout(card) {
+	assert.equal(await card.locator(".nf-dv-detail-charts").count(),1,"detail charts must share one responsive grid");
+	const g = await card.evaluate(el => {
+		const pane = el.querySelector('.nf-dv-detail-scroll');
+		const child = s => pane.querySelector(s);
+		const rect = e => { const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}; };
+		return { width:el.clientWidth, order:[...pane.children].map(c=>c.className),
+			facts:[...child('.nf-dv-kv').children].map(rect), rates:[...child('.nf-dv-traffic').children].map(rect),
+			charts:[...child('.nf-dv-detail-charts').children].map(rect), actions:rect(child('.nf-dv-access')),
+			quotaHidden:child('.nf-dv-bar').hidden,
+			quota:rect(child('.nf-dv-bar')), closed:[...pane.querySelectorAll('.nf-dv-disclosure')].every(e=>!e.open) };
+	});
+	const sameRow=(a,b)=>Math.abs(a.y-b.y)<2 && a.x+a.w<=b.x+2;
+	const below=(a,b)=>a.y+a.h<=b.y+2;
+	assert.deepEqual(g.order.filter(c=>/nf-dv-(kv|traffic|detail-charts|bar|access|disclosure)/.test(c)),
+		['nf-dv-kv','nf-dv-traffic','nf-dv-detail-charts','nf-dv-bar','nf-dv-row nf-dv-access','nf-dv-disclosure','nf-dv-disclosure']);
+	assert.equal(g.facts.length,3); assert.equal(g.rates.length,2); assert.equal(g.charts.length,2);
+	if(g.width>540) {
+		assert(sameRow(g.facts[0],g.facts[1])&&sameRow(g.facts[1],g.facts[2]),JSON.stringify(g));
+		assert(sameRow(g.charts[0],g.charts[1]),JSON.stringify(g));
+	} else {
+		assert(below(g.facts[0],g.facts[2])&&below(g.facts[1],g.facts[2]),JSON.stringify(g));
+		assert(below(g.charts[0],g.charts[1]),JSON.stringify(g));
+	}
+	assert(sameRow(g.rates[0],g.rates[1]),JSON.stringify(g));
+	assert(below(g.facts.reduce((a,b)=>a.y+a.h>b.y+b.h?a:b),g.rates[0]),JSON.stringify(g));
+	assert(below(g.rates[0],g.charts[0]),JSON.stringify(g));
+	assert(below(g.charts.reduce((a,b)=>a.y+a.h>b.y+b.h?a:b),g.quotaHidden?g.actions:g.quota),JSON.stringify(g));
+	if(!g.quotaHidden)assert(below(g.quota,g.actions),JSON.stringify(g));
+	assert(g.closed);
+}
 
 async function run(browser, width, deep) {
 	const mobile = width < 900;
@@ -154,6 +189,8 @@ async function run(browser, width, deep) {
 		assert(Math.abs(box.x + box.width / 2 - width / 2) < 12, 'window is centered at '+width);
 		if (!mobile) assert(box.y > 0 && box.y + box.height < 765, 'window floats on desktop');
 		assert.match(await card.locator('.nf-dv-kv').innerText(), /Wi-Fi · -54 дБм/);
+		await assertDetailLayout(card);
+		assert(await card.locator('.nf-dv-bar').isVisible(), 'configured quota visible');
 		assert.equal(await first.getAttribute('aria-expanded'), 'true');
 		assert(await card.getByRole('textbox',{name:'Имя устройства'}).isHidden());
 		assert(await card.getByRole('button',{name:'Отключить интернет'}).isVisible());
@@ -220,6 +257,8 @@ async function run(browser, width, deep) {
 		const updated = panel(page);
 		for (const [style,dark] of [['fluent',false],['fluent',true],['mac',false],['mac',true],['glass',false],['glass',true]]) {
 			await skin(page,style,dark);
+			await assertDetailLayout(updated);
+			assert(await updated.locator('.nf-dv-bar').isHidden(), 'no quota = no artificial progress bar');
 			const spill = await overflow(page);
 			assert(spill.every(n=>n<=2), 'horizontal overflow '+ JSON.stringify({ width, style, dark, spill }));
 			const x = await updated.getByRole('button',{name:'Закрыть'}).boundingBox(), vp = page.viewportSize();
@@ -287,8 +326,60 @@ async function checkBlockMessages(browser) {
 	} finally { await page.close(); }
 }
 
+async function checkServerSpeed(browser) {
+	const context = await browser.newContext({ viewport:{width:1280,height:800} });
+	await context.route('http://devices.test/', r=>r.fulfill({ contentType:'text/html', body:'<!doctype html>' }));
+	const key='nightfall-devices-live-total-v1';
+	async function open(initial) {
+		const p=await context.newPage(); await p.goto('http://devices.test/'); await start(p,false,initial);
+		await row(p,'00').waitFor();
+		return p;
+	}
+	const totalCurve = p=>p.locator('.nf-dv-live .nf-dv-spark path').nth(1);
+	const status=p=>p.locator('.nf-dv-live-status');
+	// At first opening after three minutes without a browser, the real backend
+	// already has consecutive 15s rows including IPv6/other LAN clients.
+	const rows=Array.from({length:12},(_,i)=>[9825+i*15,15,1250000+i*1000,1000000,0]);
+	try {
+		const p=await open({clientSpeed:{state:'ok',rows}});
+		assert.equal(await p.locator('.nf-dv-live-time span').count(),4);
+		assert.equal((await totalCurve(p).getAttribute('d')).match(/L/g).length,11);
+		assert.match(await p.locator('.nf-dv-live').innerText(),/10 Мбит\/с[\s\S]*8,0 Мбит\/с/);
+		assert.match(await p.locator('.nf-dv-live-scope').innerText(),/IPv4 и IPv6/);
+		assert.match(await row(p,'00').locator('.nf-dv-traffic').innerText(),/6,0 Мбит\/с[\s\S]*4,0 Мбит\/с/);
+		const before=await totalCurve(p).getAttribute('d');
+		assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null,'RAM history does not write browser storage');
+		await row(p,'00').click();
+		assert.match(await panel(p).locator('.nf-dv-spark path').nth(1).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'aggregate history cannot become MAC history');
+		await p.close();
+		const q=await open({clientSpeed:{state:'ok',rows}});
+		assert.equal(await totalCurve(q).getAttribute('d'),before,'server history available on reopening without browser cache');
+		await q.evaluate(async()=>{
+			const h=__devicesTest.history;
+			h.clientSpeed={state:'ok',rows:h.clientSpeed.rows.filter((_,i)=>i!==6)};
+			await __devTick();
+		});
+		assert.equal((await totalCurve(q).getAttribute('d')).match(/M/g).length,2,'even one missed server interval leaves a real gap');
+		assert.equal(await status(q).innerText(),'Есть пропуски замеров');
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed.state='partial';await __devTick();});
+		assert.equal(await status(q).innerText(),'Ускорение может скрывать часть трафика');
+		for(const state of ['gap','stale','disabled','unavailable']) {
+			await q.evaluate(async state=>{__devicesTest.history.clientSpeed.state=state;await __devTick();},state);
+			assert.match(await q.locator('.nf-dv-live').innerText(),/↓ —[\s\S]*↑ —/,'missing fresh sample must not become zero');
+			assert.equal(await status(q).innerText(),'Нет данных');
+		}
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed={state:'ok',rows:[[9990,15,0,0,0]]};await __devTick();});
+		assert.match(await q.locator('.nf-dv-live').innerText(),/↓ 0,0 Мбит\/с[\s\S]*↑ 0,0 Мбит\/с/,'confirmed idle sample is a true zero');
+		assert.equal(await status(q).innerText(),'История накапливается');
+		await q.evaluate(async()=>{__devicesTest.history.clientSpeed={state:'ok',rows:[[9990,15,100,100,0],[9990,15,100,100,0]]};await __devTick();});
+		assert.equal(await totalCurve(q).getAttribute('d'),'','invalid server rows fail closed');
+		await q.close();
+	} finally { await context.close(); }
+}
+
 async function checkDevices(browser) {
 	await checkBlockMessages(browser);
+	await checkServerSpeed(browser);
 	const replay = await browser.newPage({ timezoneId:'Pacific/Honolulu' });
 	try {
 		await start(replay);

@@ -112,6 +112,10 @@ do_report() {
 
 # ---------- основной цикл ----------
 now=$(date +%s); started=$now
+# Short-lived client speed is deliberately not restored/persisted.
+client_speed_session="$started.$$"
+client_speed_prev_ts=; client_speed_prev_up=
+rm -f "$DIR/client.speed.ram" "$DIR/client.speed.ram.tmp" 2>/dev/null || :
 # Состояние постоянного хранилища определяется заново при каждой записи.
 # Не создаём PERSIST_DIR до подтверждения внешнего mount: иначе отсутствующая USB станет каталогом на overlay.
 persist_ok=0; persist_error=0; persist_error_notified=0; persist_need_restore=1

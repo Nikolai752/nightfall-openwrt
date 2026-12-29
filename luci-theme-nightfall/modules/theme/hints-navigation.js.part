@@ -112,27 +112,76 @@
 	/* то же для иконок в заголовках карточек: без задержки, чтобы заголовок не подпрыгивал после опроса */
 	function scheduleIcons() { addIcons(); }
 
-	/* Keep flyouts beside the icon rail as it scrolls. */
+	/* Keep flyouts beside the icon rail as it scrolls. A fixed header is a
+	 * separate compositing context: a filter on its nested UL cannot sample
+	 * the underlying page. Paint only the backdrop as a body sibling below
+	 * the header; the real menu never moves and retains all native events. */
 	function initMiniFlyouts(menu) {
 		var rail = menu.closest('header');
 		if (!rail || menu.dataset.nfFlyouts) return;
 		menu.dataset.nfFlyouts = '1';
 		rail.classList.add('nf-mini-ready');
+		var materials = new Map(), pending = 0;
+		var supported = window.CSS && (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'));
+		var resize = supported && window.ResizeObserver ? new ResizeObserver(scheduleFlyouts) : null;
+		function dropMaterial(panel, layer) {
+			if (resize) resize.unobserve(panel);
+			panel.removeAttribute('data-nf-mini-material');
+			layer.remove();
+			materials.delete(panel);
+		}
 		function placeFlyouts() {
-			if (document.documentElement.getAttribute('data-nf-nav') !== 'mini' || window.innerWidth < 900) return;
-			menu.querySelectorAll(':scope > li.dropdown:hover, :scope > li.dropdown:focus-within').forEach(function (item) {
+			var root = document.documentElement;
+			var mini = root.getAttribute('data-nf-nav') === 'mini' && window.innerWidth >= 900;
+			var style = root.getAttribute('data-nf-style');
+			var glass = mini && supported && !document.hidden && !document.body.classList.contains('modal-overlay-active') &&
+				rail.parentNode === document.body && root.getAttribute('data-nf-glass') === 'on' && (style === 'glass' || style === 'mac');
+			var seen = new Set();
+			if (mini) menu.querySelectorAll(':scope > li.dropdown:hover, :scope > li.dropdown:focus-within').forEach(function (item) {
 				var panel = item.querySelector(':scope > .dropdown-menu');
 				if (!panel || !panel.offsetHeight) return;
 				var rect = item.getBoundingClientRect();
 				var top = Math.max(4, Math.min(rect.top, window.innerHeight - panel.offsetHeight - 4));
 				panel.style.setProperty('--nf-fly-top', top + 'px');
 				panel.style.setProperty('--nf-fly-left', rect.right + 'px');
+				if (!glass) return;
+				seen.add(panel);
+				var layer = materials.get(panel);
+				if (!layer) {
+					layer = document.createElement('div');
+					layer.className = 'nf-mini-flyout-material';
+					layer.setAttribute('aria-hidden', 'true');
+					// Same z-index, earlier tree order: above scenery, under header.
+					document.body.insertBefore(layer, rail);
+					materials.set(panel, layer);
+					panel.setAttribute('data-nf-mini-material', '');
+					if (resize) resize.observe(panel);
+				}
+				var box = panel.getBoundingClientRect();
+				layer.style.left = box.left + 'px';
+				layer.style.top = box.top + 'px';
+				layer.style.width = box.width + 'px';
+				layer.style.height = box.height + 'px';
+				layer.style.borderRadius = getComputedStyle(panel).borderRadius;
+				layer.style.zIndex = getComputedStyle(rail).zIndex;
 			});
+			materials.forEach(function (layer, panel) { if (!seen.has(panel)) dropMaterial(panel, layer); });
+		}
+		function scheduleFlyouts() {
+			if (!pending) pending = window.requestAnimationFrame(function () { pending = 0; placeFlyouts(); });
 		}
 		menu.addEventListener('mouseover', placeFlyouts);
 		menu.addEventListener('focusin', placeFlyouts);
+		menu.addEventListener('mouseout', scheduleFlyouts);
+		menu.addEventListener('focusout', scheduleFlyouts);
 		rail.addEventListener('scroll', placeFlyouts, { passive: true });
 		window.addEventListener('resize', placeFlyouts);
+		document.addEventListener('nf-prefs', placeFlyouts);
+		document.addEventListener('visibilitychange', placeFlyouts);
+		if (supported && window.MutationObserver) {
+			new MutationObserver(scheduleFlyouts).observe(menu, { childList: true, subtree: true });
+			new MutationObserver(scheduleFlyouts).observe(document.body, { attributes: true, attributeFilter: [ 'class' ] });
+		}
 	}
 
 	function initPill() {

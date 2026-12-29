@@ -16,6 +16,25 @@ const BLOCK = '/usr/libexec/nightfall-block';
 const HIST = '/usr/libexec/nightfall-history';
 const EVERY = 3;   /* секунд между обновлениями */
 const LIVE_SECONDS = 180;
+// The server ring contains only aggregate LAN-client Internet rates, unlike
+// the older browser-only sum over displayed IPv4 rows. Keep legacy fallback
+// only while an older backend is still serving the page.
+function clientSpeed(raw, now) {
+	if (!raw) return null;
+	const invalid = {state:'unavailable', points:[]};
+	if (!['ok','partial','gap','stale','disabled','unavailable'].includes(raw.state) ||
+		!Array.isArray(raw.rows) || raw.rows.length>64) return invalid;
+	let prev=0;
+	const points=[];
+	for(const row of raw.rows) {
+		if (!Array.isArray(row) || row.length!==5 || !row.every(Number.isFinite) || row[0]<=prev ||
+			row[0]>now || now-row[0]>LIVE_SECONDS || row[1]<1 || row[1]>LIVE_SECONDS ||
+			row[2]<0 || row[3]<0 || ![0,1].includes(row[4])) return invalid;
+		prev=row[0];
+		points.push({ts:row[0],step:row[1],total:[row[2],row[3]],partial:row[4]===1});
+	}
+	return {state:raw.state,points};
+}
 const PIE = [ 'var(--dv-accent)', '#8b6fd6', '#1fa58a', '#e8952f', '#8a919e' ];   /* четыре крупнейших и остальные */
 
 const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
@@ -117,13 +136,13 @@ function spark() {
 		node.append(area, line);
 		return [ area, line ];
 	});
-	return { node, set(samples, now, mac) {
+	return { node, set(samples, now, mac, strict=false) {
 		const segments = [];
 		let segment, prev = 0, max = 12500;
 		for (const point of samples) {
 			const pair = mac ? point.by.get(mac) : point.total;
 			if (!pair) { segment = null; continue; }
-			if (!segment || point.ts - prev > 2 * point.step) {
+			if (!segment || point.ts - prev > (strict ? point.step + 1 : 2 * point.step)) {
 				segment = [];
 				segments.push(segment);
 			}
@@ -180,6 +199,14 @@ const DVCSS = `
 .nf-dv-live > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; font-variant-numeric:tabular-nums; }
 .nf-dv-live b:first-child { color:var(--dv-accent); } .nf-dv-live b:last-child { color:#8b6fd6; }
 .nf-dv-spark { display:block; width:100%; height:64px; }
+.nf-dv-live .nf-dv-spark { height:110px; flex:none; border-bottom:1px solid var(--dv-line);
+  background:linear-gradient(to right,var(--dv-line) 1px,transparent 1px) left top/33.333% 100%,
+    linear-gradient(to bottom,var(--dv-line) 1px,transparent 1px) left top/100% 33.333%; }
+.nf-dv-live .nf-dv-live-time { display:flex; justify-content:space-between; gap:0; color:var(--dv-dim); font-size:11px; }
+.nf-dv-live-time span:nth-child(2), .nf-dv-live-time span:nth-child(3) { text-align:center; }
+.nf-dv-live-time span:last-child { text-align:end; }
+.nf-dv-live .nf-dv-live-scope:empty { display:none; }
+.nf-dv-live .nf-dv-live-status { min-height:16px; color:var(--dv-dim); overflow-wrap:anywhere; }
 .nf-dv-legend { flex:1; min-width:0; display:flex; flex-direction:column; }
 .nf-dv .nf-dv-legend button { display:flex; align-items:center; gap:8px; min-width:0; width:100%; min-height:22px; padding:0 4px; border:0; border-radius:6px; background:transparent; color:var(--dv-text); font:inherit; font-size:12px; cursor:pointer; }
 .nf-dv-legend i { flex:none; width:8px; height:8px; border-radius:50%; }
@@ -261,19 +288,39 @@ const DVCSS = `
 .nf-dv-map-node b { margin-top:3px; }
 .nf-dv-map-node small { display:block; margin-top:2px; color:var(--dv-dim); font-size:12px; overflow-wrap:anywhere; }
 .nf-dv-side { min-width:0; position:sticky; top:40px; }
-.nf-dv-panel { display:flex; flex-direction:column; max-height:min(770px,calc(100vh - 100px)); max-height:min(770px,calc(100dvh - 100px)); }
+.nf-dv-panel { container:device-detail / inline-size; display:flex; flex-direction:column; max-height:min(770px,calc(100vh - 100px)); max-height:min(770px,calc(100dvh - 100px)); }
 .nf-dv-h { display:flex; align-items:center; gap:8px; padding:10px 12px; min-width:0; }
 .nf-dv-h > div { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
 .nf-dv-h strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .nf-dv-x { flex:none; width:44px; height:44px; padding:0; border-color:var(--dv-line); font-size:20px; }
-.nf-dv-detail-scroll { min-height:0; padding:0 12px 12px; overflow:auto; overscroll-behavior:contain; }
-.nf-dv-panel .nf-dv-traffic { gap:8px; }
-.nf-dv-panel .nf-dv-pair { padding:8px; border-radius:9px; background:var(--dv-ctrl); font-size:14px; }
-.nf-dv-kv { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; margin:10px 0; }
-.nf-dv-kv > div { display:flex; flex-direction:column; min-width:0; }
+.nf-dv-detail-scroll { min-height:0; padding:12px 16px 16px; overflow:auto; overscroll-behavior:contain; }
+.nf-dv-panel > .nf-dv-h { border-bottom:1px solid var(--dv-line); padding:12px 16px; }
+.nf-dv-panel > .nf-dv-h strong { font-size:17px; line-height:1.35; }
+.nf-dv-panel .nf-dv-traffic { gap:8px; margin:0 0 10px; }
+.nf-dv-panel .nf-dv-pair, .nf-dv-kv > div, .nf-dv-panel .nf-dv-devlive {
+  box-sizing:border-box; min-width:0; padding:10px; border:1px solid var(--dv-line); border-radius:11px; background:var(--dv-ctrl);
+}
+.nf-dv-panel .nf-dv-pair { font-size:14px; gap:4px; }
+.nf-dv-kv { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+.nf-dv-kv > div { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.nf-dv-detail-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+.nf-dv-panel .nf-dv-devlive { display:flex; flex-direction:column; justify-content:space-between; gap:8px; margin:0; min-height:146px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-spark { height:96px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-week { margin:0; min-height:96px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-week b { overflow-wrap:anywhere; }
+@container device-detail (max-width:540px) {
+  .nf-dv-kv { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nf-dv-kv > div:last-child { grid-column:1 / -1; }
+  .nf-dv-detail-charts { grid-template-columns:minmax(0,1fr); }
+  .nf-dv-detail-scroll { padding:10px 12px 12px; }
+  .nf-dv-panel > .nf-dv-h { padding:10px 12px; }
+}
+@container device-detail (max-width:310px) {
+  .nf-dv-kv { grid-template-columns:minmax(0,1fr); }
+}
 .nf-dv-kv b { font-size:13px; overflow-wrap:anywhere; }
 .nf-dv-kv .mono { font-family:ui-monospace,Consolas,monospace; }
-.nf-dv-dialog { box-sizing:border-box; inset:0; margin:auto; width:min(calc(100% - 24px),560px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
+.nf-dv-dialog { box-sizing:border-box; inset:0; margin:auto; width:min(calc(100% - 24px),720px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
   padding:0 0 env(safe-area-inset-bottom); border:1px solid var(--dv-line); border-top:3px solid var(--dv-accent); border-radius:16px;
   box-shadow:0 18px 50px rgba(0,0,0,.28);
   background:color-mix(in srgb,var(--dv-card) 48%,var(--dv-fallback)); color:var(--dv-text); overflow:hidden; overscroll-behavior:contain; }
@@ -328,7 +375,7 @@ html:has(.nf-dv-dialog[open]) { overscroll-behavior:none; }
 .nf-dv-narrow .nf-dv-stats { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-side { position:static; }
-.nf-dv-narrow .nf-dv-dialog { inset:auto 0 0; margin:auto auto 0; width:min(100%,560px); border-radius:16px 16px 0 0; }
+.nf-dv-narrow .nf-dv-dialog { inset:auto 0 0; margin:auto auto 0; width:min(100%,720px); border-radius:16px 16px 0 0; }
 .nf-dv-modal .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-mode, .nf-dv-narrow .nf-dv-chip { min-height:40px; }
 `;
@@ -338,7 +385,7 @@ return view.extend({
 
 	render() {
 		const S = { devs: [], groups: [], groupsOk: false, rate: {}, day: {}, sig: {}, wifi: {}, history: false,
-			live: [], share: {}, sort: 'name', fresh: {}, week: [], now: 0, tick: 0, sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
+			live: [], clientSpeed:null, share: {}, sort: 'name', fresh: {}, week: [], now: 0, tick: 0, sel: null, filter: null, query: '', mode: 'list', note: '', noteMac: null, busy: false, ok: null };
 		const root = E('div', { class: 'nf-dv' });
 		const roster = E('section', { class: 'nf-dv-roster', 'aria-label': _('Устройства') });
 		const listBox = E('div', { class: 'nf-dv-list', id: 'nf-dv-list' });
@@ -372,11 +419,14 @@ return view.extend({
 		const onlineRing = donut(), dayRing = donut(), totalChart = spark();
 		const onlineNum = E('span'), onlineText = E('strong'), onlineSub = E('small');
 		const nowRx = E('b'), nowTx = E('b'), dayNum = E('span'), legend = E('div', { class: 'nf-dv-legend' });
+		const liveStatus = E('small', { class: 'nf-dv-live-status' });
+		const liveScope = E('small', { class: 'nf-dv-live-scope' });
 		const stats = E('div', { class: 'nf-dv-stats' }, [
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring' }, [ onlineRing.node, onlineNum ]),
 				E('div', {}, [ E('small', {}, [ _('В сети') ]), onlineText, onlineSub ]) ]),
 			E('div', { class: 'nf-dv-stat nf-dv-live' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]),
-				E('div', {}, [ nowRx, nowTx ]), totalChart.node ]),
+				liveScope, E('div', {}, [ nowRx, nowTx ]), totalChart.node,
+				E('div', { class:'nf-dv-live-time' }, [ _('−3 мин'), _('−2 мин'), _('−1 мин'), _('Сейчас') ].map(t => E('span',{},[t]))), liveStatus ]),
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring', title: _('Трафик за сегодня') }, [ dayRing.node, dayNum ]), legend ]) ]);
 		let legendKey = '', todayKey = '', lastPoll = 0;
 		function sample(h, step) {
@@ -397,6 +447,7 @@ return view.extend({
 				if (mac) by.set(mac, pair);
 			}
 			S.live.push({ ts, step, total, by });
+
 		}
 		function drawStats() {
 			const online = S.devs.filter(d => d.online).length;
@@ -406,10 +457,20 @@ return view.extend({
 			const stopped = S.devs.filter(d => d.active).length;
 			const fresh = S.devs.filter(isNew).length;
 			setText(onlineSub, [ fresh && _('новых: ') + fresh, stopped ? _('отключено: ') + stopped : _('отключённых нет') ].filter(Boolean).join(' · '));
-			const last = S.history && S.ok && S.live[S.live.length - 1];
+			const server = S.clientSpeed;
+			const points = server ? server.points : S.live;
+			const current = server ? ['ok','partial'].includes(server.state) : S.history && S.ok;
+			const last = current && points[points.length - 1];
+			setText(liveScope, server ? _('Учтённые LAN-клиенты (IPv4 и IPv6)') : '');
 			setText(nowRx, '↓ ' + (last ? mbit(last.total[0]) : '—'));
 			setText(nowTx, '↑ ' + (last ? mbit(last.total[1]) : '—'));
-			totalChart.set(S.live, S.now);
+			totalChart.set(points, S.now, null, !!server);
+			const span = points.length > 1 ? points[points.length-1].ts - points[0].ts : 0;
+			const gaps = points.some((p,i) => i>0 && p.ts - points[i-1].ts > (server ? p.step+1 : 2*p.step));
+			setText(liveStatus, !last ? _('Нет данных') :
+				server && (server.state==='partial'||points.some(p=>p.partial)) ? _('Ускорение может скрывать часть трафика') :
+				gaps ? _('Есть пропуски замеров') :
+				(span < LIVE_SECONDS - 2*last.step ? _('История накапливается') : ''));
 
 			/* один IP считаем один раз, даже если он остался за старой записью */
 			const seen = new Set(), used = [];
@@ -737,14 +798,17 @@ return view.extend({
 			const node = E('div', { class: 'nf-dv-panel' }, [
 				E('div', { class: 'nf-dv-h' }, [ iconMark, E('div', {}, [ nameLabel, state ]), close ]),
 				E('div', { class: 'nf-dv-detail-scroll' }, [
-					notice, warning, rates.node,
-					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]), chart.node ]),
-					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Трафик за 7 дней') ]), days.node ]),
-					E('div', { class: 'nf-dv-row nf-dv-access' }, [ access, pause ]),
+					notice, warning,
 					E('div', { class: 'nf-dv-kv' }, [ E('div', {}, [ E('small', {}, [ _('Подключение') ]), link, wave.node ]),
 						E('div', {}, [ E('small', {}, [ 'IP' ]), ip ]),
 						E('div', {}, [ E('small', {}, [ 'MAC' ]), E('b', { class: 'mono' }, [ mac ]) ]) ]),
+					rates.node,
+					E('div', { class: 'nf-dv-detail-charts' }, [
+						E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]), chart.node ]),
+						E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Трафик за 7 дней') ]), days.node ])
+					]),
 					bar,
+					E('div', { class: 'nf-dv-row nf-dv-access' }, [ access, pause ]),
 					disclosure(_('Имя и группа'), [ E('div', { class: 'nf-dv-row' }, [ name, icon, grp, meta ]) ], 'edit'),
 					disclosure(_('Доступ и расписание'), [
 						schedule.node,
@@ -934,6 +998,8 @@ return view.extend({
 				}
 				if (h && /^[0-9]{8}$/.test(h.today)) todayKey = String(h.today);
 				sample(h, step);
+				if (h && h.clientSpeed) S.clientSpeed = clientSpeed(h.clientSpeed, S.now);
+				else if (S.clientSpeed) S.clientSpeed = {state:'unavailable',points:S.clientSpeed.points.filter(p=>p.ts<=S.now&&S.now-p.ts<=LIVE_SECONDS)};
 				S.wifi = {}; S.sig = {};
 				wifi.forEach(assoc => (assoc || []).forEach(c => {
 					if (!c.mac) return;

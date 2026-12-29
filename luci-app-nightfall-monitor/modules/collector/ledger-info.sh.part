@@ -47,6 +47,7 @@ write_info() {
 		echo "step=$STEP"
 		echo "mode=$MODE"
 		echo "started=$started"
+		echo "client_speed_session=${client_speed_session:-}"
 		echo "wan_dev=$wdev"
 		echo "gateway=$gw"
 		echo "targets=$PING_TARGET $PING_TARGET2"

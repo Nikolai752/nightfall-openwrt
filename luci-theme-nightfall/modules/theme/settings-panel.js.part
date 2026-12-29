@@ -42,9 +42,9 @@
 			var original = null;
 			var choose = refs.bg[key] = h('button', { type: 'button', 'class': 'nf-bg-card', 'data-bg': key, text: tr(item[1]), 'aria-label': tr(item[1]),
 				onclick: function (ev) { ev.stopPropagation(); original = null; rememberBg(key); set('bg', key); },
-				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onmouseenter: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', calendarScene(key)); document.dispatchEvent(new CustomEvent('nf-prefs')); },
 				onmouseleave: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } },
-				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', key); document.dispatchEvent(new CustomEvent('nf-prefs')); },
+				onfocus: function () { if (original === null) original = root.getAttribute('data-nf-bg') || 'mica'; root.setAttribute('data-nf-bg', calendarScene(key)); document.dispatchEvent(new CustomEvent('nf-prefs')); },
 				onblur: function () { if (original !== null) { root.setAttribute('data-nf-bg', original); original = null; document.dispatchEvent(new CustomEvent('nf-prefs')); } }
 			});
 			var star = h('button', { type: 'button', 'class': 'nf-bg-star', text: bgLibrary.favorites.indexOf(key) >= 0 ? '★' : '☆',
@@ -93,8 +93,10 @@
 				return;
 			}
 			if (bgLibrary.favorites.length) refs.bgCatalog.appendChild(bgGroup(tr('Избранное'), bgLibrary.favorites, true, ''));
-			if (bgLibrary.recent.length) refs.bgCatalog.appendChild(bgGroup(tr('Недавно использованные'), bgLibrary.recent, true, ''));
+			var recent = bgLibrary.recent.filter(function(key){return !/^(seasonal|spring|summer|leaves|snow)$/.test(key);});
+			if (recent.length) refs.bgCatalog.appendChild(bgGroup(tr('Недавно использованные'), recent, true, ''));
 			BG_CATEGORIES.forEach(function (c) {
+				if (c[0] === 'seasons') return;
 				refs.bgCatalog.appendChild(bgGroup(tr(c[1]), c[2], bgLibrary.category === c[0], c[0]));
 			});
 		}
@@ -102,18 +104,19 @@
 		renderBgCatalog();
 		refs.scale = h('input', { type: 'range', min: '40', max: '250', step: '10', 'aria-label': tr('Масштаб узора'),
 			oninput: function (ev) { set('bgScale', +ev.target.value); } });
-		refs.snowDensity = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Интенсивность снегопада'), oninput: function (ev) { set('snowDensity', +ev.target.value); } });
-		refs.snowWind = h('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': tr('Сила ветра'), oninput: function (ev) { set('snowWind', +ev.target.value); } });
-		refs.snowPile = h('input', { type: 'range', min: '10', max: '200', step: '5', 'aria-label': tr('Высота сугроба'), oninput: function (ev) { set('snowPile', +ev.target.value); } });
-		refs.snowInteraction = h('input', { type: 'checkbox', onchange: function (ev) { set('snowInteraction', ev.target.checked); } });
-		refs.snowSec = h('div', { 'class': 'nf-pop-sec nf-snow-settings', hidden: true }, [
-			h('div', { 'class': 'nf-pop-l', text: tr('Интерактивный снег') }),
-			h('div', { 'class': 'nf-pop-note', text: tr('Проведите мышью по снегу, чтобы расчистить его. Зажмите снег мышью или пальцем и катите комок. Поставьте два или три комка друг на друга. Четвёртый превратит снеговика в сугроб.') }),
-			rng(tr('Интенсивность снегопада'), refs.snowDensity, '%'),
-			rng(tr('Сила ветра'), refs.snowWind, '%'),
-			rng(tr('Высота сугроба'), refs.snowPile, '%'),
-			h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Разрешить расчистку мышью и касанием') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.snowInteraction ]) ])
-		]);
+		// Dragging updates the scene locally. Persist once, when the slider is released.
+		function snowSlider(key,attr,title,min,max) {
+			return h('input',{type:'range',min:min,max:max,step:5,'aria-label':tr(title),
+				oninput:function(){
+					root.setAttribute('data-nf-snow-'+attr,this.value);
+					paintRange(this);
+				},
+				onchange:function(){set(key,+this.value);}
+			});
+		}
+		refs.snowDensity=snowSlider('snowDensity','density','Интенсивность снегопада',0,100);
+		refs.snowWind=snowSlider('snowWind','wind','Сила ветра',0,100);
+		refs.snowPile=snowSlider('snowPile','pile','Высота сугроба',10,200);
 
 		function seg2(key, label, items, grid) {
 			var m = refs[key] = {};
@@ -126,10 +129,116 @@
 			var c = refs[key] = h('input', { type: 'checkbox', onchange: function (ev) { set(key, ev.target.checked); } });
 			return h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: label }), h('span', { 'class': 'cbi-checkbox' }, [ c ]) ]);
 		}
+		function seasonChoice(key,title,values) {
+			var select=refs.worldFields[key]=h('select',{'class':'nf-sel','aria-label':tr(title),
+				onchange:function(ev){set(key,ev.target.value);}
+			}, values.map(function(pair){return h('option',{value:pair[0],text:tr(pair[1])});}));
+			return h('label',{'class':'nf-world-field'},[h('span',{text:tr(title)}), select]);
+		}
+		// Static miniatures, generated once without running additional scenes.
+		function landscapeThumb(index) {
+			var canvas=h('canvas',{width:240,height:136,'aria-hidden':'true'}), c=canvas.getContext('2d');
+			if(!c)return canvas;
+			var p=[
+				['#242e67','#ffb691','#68649a','#353769','#1c204b','#7466ad'],
+				['#73c3ea','#ffe3e5','#aa9dc5','#598b88','#473956','#f995bb'],
+				['#21ace1','#fff1ac','#72abbd','#1b8c81','#074657','#85ba42'],
+				['#ee8864','#ffe39b','#c37c67','#953d2b','#612838','#f5a327'],
+				['#3568af','#ffe0d2','#839ac6','#345482','#163559','#eefaff']
+			][index];
+			function grad(y,end,a,b){var g=c.createLinearGradient(0,y,0,end);g.addColorStop(0,a);g.addColorStop(1,b);return g;}
+			function shape(d,color){c.fillStyle=color;c.fill(new Path2D(d));}
+			function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();}
+			c.fillStyle=grad(0,89,p[0],p[1]);c.fillRect(0,0,240,136);
+			dot(145,45,29,'#fff8dc30');dot(145,45,18,'#fff6d8');
+			if(!index)dot(151,38,16,grad(0,89,p[0],p[1]));
+			shape('M0 81L64 35L107 75L123 61L151 78L204 37L240 60V100H0',p[2]);
+			shape('M37 54L64 35L91 60L67 47L66 54L56 48ZM173 61L204 37L225 50L203 46L199 51L194 48Z','#ffffffa8');
+			shape('M0 52Q56 59 99 84Q163 94 240 57V100H0',p[3]);
+			c.fillStyle=grad(86,136,p[1],p[5]);c.fillRect(0,86,240,50);
+			for(var j=0;j<12;j++){c.fillStyle='#fffee6ae';c.fillRect(140+Math.sin(j*5)*13-j,87+j*4,11+j*1.6,2);}
+			shape('M0 80Q65 89 109 111Q43 107 0 124ZM240 78Q215 76 166 100L240 94',p[4]);
+			shape('M0 135Q51 113 138 134Q213 133 240 104V136H0',p[4]);
+			[13,38,58,77,189,208,235].forEach(function(x,i){
+				c.save();c.translate(x,i>3?91:96+i*3);c.scale(1,(i===1?1.12:i===6?.9:.48+i%3*.09));
+				c.fillStyle=p[4];c.fillRect(-2,-62,5,64);
+				if(index>0&&index<4) {
+					dot(-7,-41,16,p[4]);dot(6,-53,18,p[5]);dot(-5,-66,15,p[5]);dot(-14,-49,12,p[5]);dot(-6,-71,9,'#fff4c260');
+				} else {
+					shape('M0 -77L-13 -44L-7 -46L-20 -21L-10 -25L-24 -4Q0 3 22 -6L11 -25L19 -21L8 -46L12 -44Z',p[4]);
+					if(index===4)shape('M0 -78L-12 -48L0 -56L11 -48ZM-7 -45L-18 -26L0 -35L16 -27L8 -44L0 -49ZM-12 -22L-21 -10L0 -17L19 -10L9 -21L0 -27Z',p[5]);
+				}
+				c.restore();
+			});
+			if(index===4||!index)for(j=0;j<27;j++)dot(j*59%237,j*j*23%117,1+j%3*.43,'#ffffffcd');
+			return canvas;
+		}
+		refs.worldFields={}; refs.seasonCards={};
+		var names={}, thumbs={};
+		var cards=[['seasonal','Авто'],['spring','Весна'],['summer','Лето'],['leaves','Осень'],['snow','Зима']].map(function(pair,i){
+			var key=pair[0];
+			names[key]=tr(pair[1]);thumbs[key]=landscapeThumb(i);
+			return refs.seasonCards[key]=h('button',{type:'button','class':'nf-season-card','data-season':key,
+				onclick:function(){set('bg',key);}},[thumbs[key],h('span',{text:names[key]})]);
+		});
+		var thumb=h('canvas',{width:240,height:136,'aria-hidden':'true'}),summary=h('span',{});
+		refs.worldLaunch=h('button',{type:'button','class':'nf-world-launch','aria-haspopup':'dialog',onclick:function(){
+			refs.worldPanel.showModal();
+			(refs.seasonCards[prefs.bg]||cards[0]).focus({preventScroll:true});
+			refs.worldBody.scrollTop=0;
+		}},[thumb,h('span',{text:tr('Сезоны')}),summary]);
+		var star=h('button',{type:'button','class':'nf-world-icon',onclick:function(){
+			var i=bgLibrary.favorites.indexOf(prefs.bg);
+			if(i<0)bgLibrary.favorites.unshift(prefs.bg);else bgLibrary.favorites.splice(i,1);
+			saveBgLibrary();refreshPanel();
+		}});
+		refs.updateSeason=function(active){
+			var scene=calendarScene(prefs.bg), fav=bgLibrary.favorites.indexOf(prefs.bg)>=0;
+			Object.keys(names).forEach(function(k){refs.seasonCards[k].setAttribute('aria-pressed',String(prefs.bg===k));});
+			var ctx=thumb.getContext('2d');
+			if(ctx)ctx.drawImage(thumbs[scene]||thumbs.seasonal,0,0);
+			summary.textContent=active?(prefs.bg==='seasonal'?names.seasonal+' · ':'')+names[scene]:tr('Выбрать');
+			star.hidden=!active;star.textContent=fav?'★':'☆';star.setAttribute('aria-pressed',String(fav));
+			star.title=active?names[prefs.bg]+' · '+tr(fav?'Убрать из избранного':'В избранное'):'';
+			star.setAttribute('aria-label',star.title);
+			refs.worldLaunch.classList.toggle('is-current',active);
+		};
+		refs.worldPanel=h('dialog',{'class':'nf-world','aria-label':tr('Сезоны'),
+			onkeydown:function(ev){if(ev.key==='Escape')ev.stopPropagation();},
+                onclose:function(){if(refs.worldLaunch.isConnected) refs.worldLaunch.focus({preventScroll:true});},
+			onclick:function(ev){
+				if(ev.target!==this)return;
+				var r=this.getBoundingClientRect();
+				if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)this.close();
+			}
+		},[
+			h('div',{'class':'nf-world-head'},[h('strong',{text:tr('Сезоны')}),star,
+				h('button',{type:'button','class':'nf-world-icon','aria-label':tr('Закрыть'),text:'×',onclick:function(){refs.worldPanel.close();}})]),
+			refs.worldBody=h('div',{'class':'nf-world-body'},[
+				h('div',{'class':'nf-world-scenes',role:'group','aria-label':tr('Сезон')},cards),
+				h('div',{'class':'nf-world-fields'},[
+					seasonChoice('worldTime','Время суток',[['auto','Авто'],['day','День'],['night','Ночь'],['theme','Как у темы']]),
+					seasonChoice('worldWeather','Погода',[['random','Случайная'],['real','Реальная'],['clear','Ясная']]),
+					seasonChoice('worldQuality','Производительность',[['auto','Авто'],['eco','Экономная'],['normal','Стандартная'],['max','Максимальная']])
+				]),
+				refs.wxSlot=h('div',{}),
+				h('div',{'class':'nf-world-switches'},[sw('worldAnimals',tr('Животные')),sw('worldInteract',tr('Интерактивность'))]),
+				refs.snowSec=h('details',{'class':'nf-world-snow',hidden:true,open:''},[
+                        h('summary',{'class':'nf-world-snow-heading',text:tr('Интерактивный снег')}),
+					h('div',{'class':'nf-world-sliders'},[
+						rng(tr('Интенсивность снегопада'),refs.snowDensity,'%'),
+						rng(tr('Сила ветра'),refs.snowWind,'%'),
+						rng(tr('Высота сугроба'),refs.snowPile,'%')
+					]),
+					h('div',{'class':'nf-snow-settings'})
+				])
+			])
+		]);
+
 		refs.preset = {};
 		var presets = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Стиль') }, PRESETS.map(function (pr) {
 			return refs.preset[pr[0]] = h('button', { type: 'button', text: tr(pr[1]), onclick: function () {
-				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0 }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
+				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
 			} });
 		}));
 		refs.schedule = h('input', { type: 'checkbox', onchange: function (ev) { set('schedule', ev.target.checked); } });
@@ -229,7 +338,7 @@
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
 			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
-		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true)).concat(loginExtras()));
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'seasonal', tr('Авто') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true)).concat(loginExtras()));
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
@@ -311,8 +420,8 @@
 				h('label', { 'class': 'nf-pop-c' }, [ h('span', { text: tr('Свой цвет') }), refs.color ])
 			]),
 			pane('look', [
-				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), refs.bgSearch, refs.bgCatalog,
-				rng(tr('Масштаб узора'), refs.scale, '%'), refs.snowSec,
+				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), refs.bgSearch, refs.worldLaunch, refs.bgCatalog,
+				refs.worldPanel, refs.wxHome = h('div',{}), refs.patternScale = rng(tr('Масштаб узора'), refs.scale, '%'),
 				refs.wxSec = h('div', { 'class': 'nf-pop-sec', hidden: true }, [
 					h('div', { 'class': 'nf-pop-l', text: tr('Погода для фона') }),
 					h('div', { 'class': 'nf-pop-note', text: tr('Фон меняется по погоде у вас: солнце, облака, дождь, снег, туман, гроза. Выберите город или введите координаты. Данные берутся в вашем браузере из бесплатных сервисов Open-Meteo и wttr.in, регистрация не нужна, роутер ничего не отправляет. Если оба закрыты у вашего провайдера, нужен VPN на устройстве.') }),

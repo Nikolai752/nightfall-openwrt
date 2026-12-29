@@ -1,24 +1,89 @@
-/*!
- * Nightfall spring — slow sakura petals with gentle drift and swirl.
- */
+/*! Nightfall • spring rain in a flowering cherry grove. */
 (function (window) {
 	'use strict';
-	var modules=window.NFSeasonModules=window.NFSeasonModules||{};
-	modules.spring=function(api){
-		var petals=[],w=api.width,h=api.height,rnd=api.random,clamp=api.clamp,wind=0;
-		var colors=['#ffc1d5','#ffd8e5','#f6a9c5','#fff0f4','#f8b7cc'];
-		function seed(p,initial){p.x=rnd(-20,w+20);p.y=initial?rnd(-20,h):rnd(-35,-8);p.vx=rnd(-.18,.18);p.vy=rnd(.22,.62);p.phase=rnd(0,6.28);p.rot=rnd(0,6.28);p.spin=rnd(-.012,.012);p.size=rnd(5,11);p.alpha=rnd(.5,.9);p.color=Math.floor(rnd(0,colors.length));p.life=0;}
-		function resize(width,height){w=width;h=height;while(petals.length<Math.max(28,Math.min(58,Math.round(w/24)))){var p={};seed(p,true);petals.push(p);}}
-		for(var i=0;i<44;i++){var p={};seed(p,true);petals.push(p);}
-		return{resize:resize,update:function(dt,now,animate,pointer){
-			if(!animate)return;wind=Math.sin(now*.00022)*.16+Math.sin(now*.00051)*.08;
-			for(var i=0;i<petals.length;i++){var p=petals[i];p.phase+=.018*dt;p.rot+=p.spin*dt;p.vx+=(wind+Math.sin(p.phase)*.12-p.vx)*.018*dt;p.vy+=(.42-p.vy)*.006*dt;
-				if(pointer.active){var dx=p.x-pointer.x,dy=p.y-pointer.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<205&&dist>1){var force=(1-dist/205);p.vx+=(dx/dist)*force*.14*dt+(-dy/dist)*force*.055*dt+pointer.vx*.003*force;p.vy+=(dy/dist)*force*.10*dt+(dx/dist)*force*.045*dt+pointer.vy*.002*force;}}
-				p.vx=clamp(p.vx,-.85,.85);p.vy=clamp(p.vy,.16,.85);p.x+=p.vx*dt;p.y+=(p.vy+Math.sin(p.phase)*.16)*dt;
-				if(p.y>h+35||p.x<-45||p.x>w+45)seed(p,false);
-			}},draw:function(ctx){
-			var bloom=ctx.createRadialGradient(w*.5,0,2,w*.5,0,Math.min(w,h)*.65);bloom.addColorStop(0,'rgba(255,176,205,.16)');bloom.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=bloom;ctx.fillRect(0,0,w,h*.72);
-			for(var i=0;i<petals.length;i++){var p=petals[i];ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.scale(p.size/8,p.size/8);ctx.globalAlpha=p.alpha;ctx.fillStyle=colors[p.color];ctx.beginPath();ctx.moveTo(0,-9);ctx.bezierCurveTo(9,-8,10,4,0,10);ctx.bezierCurveTo(-10,4,-9,-8,0,-9);ctx.fill();ctx.restore();}ctx.globalAlpha=1;
-		}};
+	var modules = window.NFSeasonModules = window.NFSeasonModules || {};
+	var art = window.NFScenery, sin = Math.sin, cos = Math.cos;
+	function flower(c, x, y, radius, angle, shade) {
+		c.save(); c.translate(x, y); c.rotate(angle); c.scale(radius, radius);
+		for (var i = 0; i < 5; i++) {
+			c.rotate(1.25664);
+			c.fillStyle = shade; c.beginPath(); c.moveTo(0, .04);
+			c.bezierCurveTo(-.9, -.68, -.3, -1.32, 0, -.87);
+			c.bezierCurveTo(.32, -1.32, .85, -.64, 0, .04); c.fill();
+			art.oval(c, 0, -.22, .09, .24, '#df62868c');
+		}
+		art.oval(c, 0, 0, .16, .16, '#ffd07d'); c.restore();
+	}
+	function blossom(c, s, rand) {
+		s.buds = []; s.butterfly=art.butterfly;
+		var right=true,scale=Math.min(s.w/720,s.scale);
+		function layer(width) {
+			var canvas=document.createElement('canvas');
+			canvas.width=width*(s.lite?1:2);canvas.height=375*(s.lite?1:2);
+			c=canvas.getContext('2d');c.scale(canvas.width/width,canvas.height/375);
+			return canvas;
+		}
+		var colors = s.dark ? ['#ab628a','#e594b0','#ffd2da','#de83ac'] :
+			['#f37d9d','#ffa6bc','#fff5ef','#ffccd2'];
+		function limb(x, y, len, angle, depth) {
+			var ex = x+len*cos(angle), ey = y+len*sin(angle);
+			c.lineCap = 'round'; c.lineWidth = depth*depth*.49 + .65;
+			c.strokeStyle = s.dark ? '#36233f' : '#654052';
+			c.beginPath(); c.moveTo(x, y);
+			c.quadraticCurveTo(x+len*.34, y+len*(sin(angle)*.6+.16), ex, ey); c.stroke();
+			if (depth) {
+				limb(ex, ey, len*(.66+.14*rand()), angle+.33*rand()-.22, depth-1);
+				limb(ex, ey, len*.62, angle+(depth%2 ? 1 : -1)*(.48+rand()*.5), depth-1);
+			}
+			if (depth < 3) {
+				for (var j = 0; j < 5; j++) {
+					var px = ex+(rand()-.5)*35, py = ey+(rand()-.5)*28;
+					if (!j) art.oval(c, px, py, 7, 2.3, s.dark ? '#638793' : '#8ead73', rand()*3);
+					else {
+						var radius = 3.2+rand()*6.6, tilt = rand()*2, shade = colors[Math.floor(rand()*4)];
+						if (j === 1 && depth === 2) {
+							var anchor=right?s.w:0;
+							s.buds.push({ x:anchor+(right?-1:1)*px*scale,y:py*scale,anchor:anchor,px:(right?-1:1)*px*scale,py:py*scale, angle:tilt, shade:shade });
+						} else if(s.month!==3 || j===1) flower(c, px, py, radius*(s.month===3? .48:1), tilt, s.month===5&&j===3?'#8fbd60':shade);
+					}
+				}
+			}
+		}
+		s.right=layer(485);
+		limb(-12, 42, 94, .46, 5); limb(55, 76, 80, 1.15, 4);
+		limb(-10, 4, 130, .07, 5);
+		right=false; s.left=layer(320); limb(-14, 176, 88, -.34, 4);
+	}
+	modules.spring = function (api) {
+		return art.create(api, {
+			season:1,
+			day:{sky:['#81bddd','#f7d8df','#ffe9d0'],ridges:['#ad9bbb','#838ba7','#547886'],
+				water:['#f7d9de','#83b8be','#4e8495'],bank:['#5c857f','#274e62'],bud:'#ffd3da'},
+			night:{sky:['#172045','#654972','#e4a0ab'],ridges:['#624e7f','#444465','#2b395c'],
+				water:['#bf86a4','#564d79','#1d3155'],bank:['#2c3457','#101f3e'],bud:'#eb91b2'},
+			decorate:blossom,
+			draw:function (c, s, dt, pointer) {
+				var sway=s.wind*.018+.048*sin((s.t-s.shake)*13)*Math.exp(-2*(s.t-s.shake));
+				var size=Math.min(s.w/720,s.scale);
+				c.save();c.translate(s.w,0);c.rotate(sway);c.scale(-size,size);
+				c.drawImage(s.right,0,0,485,375);c.restore();
+				c.save();c.rotate(sway);c.scale(size,size);c.drawImage(s.left,0,0,320,375);c.restore();
+				s.buds.forEach(function (bud, i) {
+					bud.x=bud.anchor+bud.px*cos(sway)-bud.py*sin(sway);
+					bud.y=bud.px*sin(sway)+bud.py*cos(sway);
+					var bloom = .5+.5*sin(s.t*.32+i*1.3);
+					flower(c, bud.x, bud.y, (3+7*bloom)*Math.min(s.w/720, s.scale), bud.angle, bud.shade);
+				});
+				art.falling(s, dt, pointer);
+				s.particles.forEach(function (p, i) {
+					c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+					c.scale(p.size, p.size*(.28+.72*Math.abs(sin(s.t+p.phase))));
+					c.fillStyle = ['#fa819bee','#ffc7d9ed','#fff0eaf0'][i%3];
+					c.beginPath(); c.moveTo(0, 7); c.bezierCurveTo(-9, -2, -3, -9, 0, -5);
+					c.bezierCurveTo(4, -10, 8, 1, 0, 7); c.fill(); c.restore();
+				});
+
+			}
+		});
 	};
 })(window);

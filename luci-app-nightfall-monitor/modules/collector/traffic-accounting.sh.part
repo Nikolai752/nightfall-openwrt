@@ -101,6 +101,8 @@ archive_devday() {   # итоги устройств за закончившие
 
 do_devices() {  # трафик по устройствам: разница счётчиков conntrack между замерами
 	local ledger limit saved_mask map_fresh=0
+	# Observation only: the optional RAM graph may use a successfully published rate.
+	dev_rate_published=0
 	[ "$APPS" = 1 ] || rm -f "$DIR/apps.sources" "$DIR/apps.other" "$DIR/ct.apps.state" "$DIR/ct.apps.state.new" || return 1
 	[ -r "$CT" ] || return 0
 	# Refresh the authoritative endpoint map before app attribution. Observer L2 MACs are
@@ -920,7 +922,7 @@ first=0; [ -f "$DIR/ct.state" ] || first=1
 	else
 		rm -f "$DIR/ct.apps.state.new"
 	fi
-	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate"
+	[ -f "$DIR/dev.rate.new" ] && mv "$DIR/dev.rate.new" "$DIR/dev.rate" && dev_rate_published=1
 	for ledger in dev.day dev.attributed apps.day apps.ip.day apps.sources apps.other; do
 		[ -f "$DIR/$ledger.tmp" ] || continue
 		mv "$DIR/$ledger.new" "$DIR/$ledger" || return 1

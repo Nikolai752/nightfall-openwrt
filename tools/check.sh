@@ -7,6 +7,7 @@ sh luci-app-nightfall-monitor/modules/build.sh || exit 1
 sh tools/test-module-build.sh || exit 1
 python3 tools/test-i18n-whitespace.py || exit 1
 sh tools/test-audit-collector.sh || exit 1
+sh tools/test-client-speed-history.sh || exit 1
 sh tools/test-audit-storage.sh || exit 1
 node tools/test-audit-ui.js || exit 1
 sh tools/test-airscan.sh || exit 1
@@ -20,9 +21,14 @@ fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static
 M=luci-app-nightfall-monitor/htdocs/luci-static
-FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/seasons/aurora.js $T/nightfall/seasons/fogmount.js $T/nightfall/seasons/rain.js $T/nightfall/seasons/underwater.js $T/nightfall/seasons/stars.js $T/nightfall/seasons/sunset-ocean.js $T/nightfall/seasons/worlds.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js"
+FILES="$T/nightfall/mobile.css $T/nightfall/nightfall.js $T/nightfall/season-core.js $T/nightfall/seasons/loader.js $T/nightfall/seasons/landscape.js $T/nightfall/seasons/winter.js $T/nightfall/seasons/spring.js $T/nightfall/seasons/summer.js $T/nightfall/seasons/autumn.js $T/nightfall/seasons/aurora.js $T/nightfall/seasons/fogmount.js $T/nightfall/seasons/rain.js $T/nightfall/seasons/underwater.js $T/nightfall/seasons/stars.js $T/nightfall/seasons/sunset-ocean.js $T/nightfall/seasons/worlds.js $T/nightfall/nightfall-empty.js $T/resources/nightfall-overview.js"
 
 prev=${1:-$(git tag --sort=-v:refname 2>/dev/null | head -1)}
+# v1.33.3 deliberately removes the old village/game runtime and shares scenery.
+# Only its exact published v1.33.2 predecessor needs a revised size baseline;
+# after the next tag the ordinary 10% truncation guard applies again.
+season_refactor=0
+if [ "$prev" = v1.33.2 ] && [ "$(git rev-parse --verify "$prev^{commit}" 2>/dev/null)" = 28475734bb729edd875fb301ae36b466f16e6ddf ]; then season_refactor=1; fi
 echo "== Размеры (сравнение с ${prev:-—}) =="
 for f in $FILES; do
   [ -f "$f" ] || { err "нет файла $f"; continue; }
@@ -31,7 +37,21 @@ for f in $FILES; do
   [ -n "$prev" ] && old=$(git show "$prev:$f" 2>/dev/null | wc -c)
   echo "$f: $now (было $old)"
   # усадка более чем на 10% — подозрение на усечение
-  if [ "$old" -gt 0 ] && [ $((now * 100 / old)) -lt 90 ]; then err "$f уменьшился более чем на 10%"; fi
+  if [ "$old" -gt 0 ] && [ $((now * 100 / old)) -lt 90 ]; then
+    retained=0
+    if [ "$season_refactor" = 1 ]; then
+      case "$f" in
+        "$T/nightfall/seasons/winter.js") retained=104006 ;;
+        "$T/nightfall/seasons/summer.js") retained=6531 ;;
+      esac
+    fi
+    if [ "$retained" -gt 0 ] && [ $((now * 100 / retained)) -ge 90 ] &&
+       [ "$(wc -c < "$T/nightfall/seasons/landscape.js")" -ge 55065 ]; then
+      echo "OK: намеренная сезонная переработка v1.33.3; проверенный остаток и общий модуль на месте"
+    else
+      err "$f уменьшился более чем на 10%"
+    fi
+  fi
 done
 
 # Check the view and its modules together across releases.
@@ -139,7 +159,7 @@ echo "== Сезонные фоны =="
 for season in snow leaves spring summer aurora fogmount rain underwater stars sunset ocean mountains waves forest space; do
   grep -R -q "html\\[data-nf-bg=\"$season\"\\] body:not(.nf-blank) > #nf-snow-canvas" "$T/nightfall" --include='*.css' || err "canvas не изолирован для сезона $season"
 done
-for f in season-core.js seasons/loader.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js seasons/aurora.js seasons/fogmount.js seasons/rain.js seasons/underwater.js seasons/stars.js seasons/sunset-ocean.js seasons/worlds.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
+for f in season-core.js seasons/loader.js seasons/landscape.js seasons/winter.js seasons/spring.js seasons/summer.js seasons/autumn.js seasons/aurora.js seasons/fogmount.js seasons/rain.js seasons/underwater.js seasons/stars.js seasons/sunset-ocean.js seasons/worlds.js; do [ -s "$T/nightfall/$f" ] || err "нет сезонного модуля $f"; done
 grep -q "modules.summer" "$T/nightfall/seasons/summer.js" || err "летняя сцена не зарегистрирована"
 grep -q "modules.spring" "$T/nightfall/seasons/spring.js" || err "весенняя сцена не зарегистрирована"
 grep -q "modules.autumn" "$T/nightfall/seasons/autumn.js" || err "осенняя сцена не зарегистрирована"

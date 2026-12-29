@@ -26,11 +26,11 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-A LuCI theme in the style of Windows 11 and Liquid Glass, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
+A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is needed only for updates and Telegram.
 
 > **Language note.** The theme and Resource Monitor currently include Russian and Simplified Chinese (`zh_Hans`) translations, but the Overview dashboard and Resource Monitor interface are not yet translated into English. We are looking for volunteers to help with the English UI translation; contributions are welcome via [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues). Standard LuCI pages (Network, Firewall, etc.) continue to use the translations supplied by LuCI. To switch to Simplified Chinese, use System → System → Language and Style after installation; installation registers `zh_cn` but does not change the selected language automatically.
 
-**[Winter Blue v10](docs/WINTER-BLUE.en.md)** · Choose Snow in Personalization and open Winter Blue settings. On the sign-in screen the bottom-right gear appears when winter is active.
+**[Snow Workshop · Winter Blue v11](docs/WINTER-BLUE.en.md)** · Personalization → Appearance → Seasons → Winter → Interactive snow. Four seasonal scenes, wildlife, deep snowdrifts, 85 characters, constructor and eight fourth-snowball effects. · [Four seasons](docs/SEASONS.en.md)
 
 **Simplified Chinese in LuCI.** [Version 1.32.2](CHANGELOG.md) fixes Russian labels in the self-monitoring widget, measurement units and diagnostics. After updating, sign in to LuCI again and press `Ctrl+F5`.
 
@@ -85,11 +85,12 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 ## Features
 
 **Theme**
-- Two styles: Windows 11 (Mica, cards) and Liquid Glass (translucent blurred cards).
+- Three styles: Windows 11 (Mica, cards), Liquid Glass (translucent blurred materials) and macOS (frosted surfaces). Shared palettes, fonts and radii apply to cards, forms, tables and dialogs in LuCI, Resource Monitor and Devices.
 - Light and dark modes, switching automatically by system setting or by schedule.
 - 12 accent colors plus a custom color.
 - **Ready-made themes** in one tap: Nord, Dracula, Tokyo Night, Gruvbox, Catppuccin, Rosé Pine, OLED, Terminal, Paper, plus Night, Aurora, Graphite and Sakura.
 - **Live backgrounds:** Mica, dots, grid, stars, aurora, waves, Mesh, Particles, Neon, Sunset, Ocean, Snow, Rain, Time of day and Weather (the background follows the weather where you are; data comes from Open-Meteo or wttr.in straight from your browser, no key needed; a VPN on the device may be required in some countries). Animated "constellations".
+- **Four seasons:** a shared lake, time of day, weather, wildlife and interactivity; Snow Workshop with gallery and constructor. [Guide, screenshots and controls](docs/SEASONS.en.md).
 - **Charts:** area, line, bars, steps; 10 palettes, line width, grid, load-based line colour (green, yellow, red), a running glint, smooth number counters. Memory and storage bars are coloured by level.
 - Animations: smooth page changes, a pulsing "Online" dot, a ripple on buttons (all can be turned off in Personalisation).
 - The Personalisation menu is split into tabs: Theme, Look, Login, Overview, More. Settings are stored on the router and follow you across browsers.
@@ -139,7 +140,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 **Devices and groups** (standalone Status → Devices page)
 - Start with the list: search by name, IP or MAC and filter by group. Switch to Map for a schematic view instead of the list; it also includes devices with an active block. Both views open the same device panel without pushing the list down.
-- Current download/upload rates and today’s totals come first, followed by the connection, IP and MAC. Expand Name and group to edit the name, icon or group, or Access and schedule for blocking, schedules and quotas. Wi-Fi and observed LAN ports are shown only when supported by data. An unknown connection does not mean a wired client.
+- Connection, IP and MAC have separate cards at the top, followed by current download/upload rates and today’s totals. Speed and seven-day traffic charts are side by side in wide windows and stacked in narrow windows. The usage bar appears only when a quota is configured. The top chart shows the accounted Internet rates of LAN/VLAN clients (IPv4 and IPv6) over the last three minutes. Collector keeps only timestamps, intervals and aggregate RX/TX in router RAM even when LuCI is closed; no addresses or names are retained. The total may exceed the old summary of current IPv4 rows in the device list. Gaps stay unfilled; stopping Collector leaves no fresh data and restarting it begins a new window. Flow offloading can make accounting incomplete. It is not WAN port speed; each device’s live chart accumulates while the page is open. The new aggregate (up to 64 samples) is not stored in the browser, USB or flash. [What the chart measures](docs/traffic-accounting.en.md#three-minutes-of-client-speed). Expand Name and group to edit the name, icon or group, or Access and schedule for blocking, schedules and quotas. Wi-Fi and observed LAN ports are shown only when supported by data. An unknown connection does not mean a wired client.
 - Groups ("Kids", "Guests", "Smart home"): rules apply to every device of a group at once: block, "from … to …" schedule, a daily quota for each. Groups can also be controlled from the bot.
 
 **Internet access**

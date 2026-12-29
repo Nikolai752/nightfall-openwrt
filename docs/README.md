@@ -3,11 +3,12 @@
 | Раздел · Topic · 主题 | Русский | English | 简体中文 |
 | --- | --- | --- | --- |
 | Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
-| Winter Blue v10 | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
+| Сезоны · Seasons · 四季 | [Все сезоны](SEASONS.md) | [All seasons](SEASONS.en.md) | [四季](SEASONS.zh-CN.md) |
+| Snow Workshop · Winter Blue v11 | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |
 | APK → TAR | [Сборка прошивки, миграция и восстановление](PACKAGED-INSTALLS.md) | [Firmware builds, migration and recovery](PACKAGED-INSTALLS.en.md) | [固件构建、迁移与恢复](PACKAGED-INSTALLS.zh-CN.md) |
 | SSH · i18n | [Перевод установщика (EN)](../tools/installer-i18n/README.md) | [Installer translation guide](../tools/installer-i18n/README.md) | [安装程序翻译指南（英文）](../tools/installer-i18n/README.md) |
 | Диагностика · Help · 排查 | [Частые вопросы](../FAQ.md) | [FAQ](../FAQ.en.md) | [常见问题](../FAQ.zh-CN.md) |
-| Монитор · Monitor · 监控 | [Трафик, VPN и IPv6](traffic-accounting.md) | [Traffic, VPN and IPv6](traffic-accounting.en.md) | [流量、VPN 和 IPv6](traffic-accounting.zh-CN.md) |
+| Монитор · Monitor · 监控 | [Трафик, VPN, IPv6 и скорость клиентов](traffic-accounting.md) | [Traffic, VPN, IPv6 and client speed](traffic-accounting.en.md) | [流量、VPN、IPv6 和客户端速率](traffic-accounting.zh-CN.md) |
 | Публикация · Publishing · 发布 | [Выпуск релиза](release-process.md) | [Release process](release-process.en.md) | [发布流程](release-process.zh-CN.md) |
 | WDS | [Устройства за мостом](native-wds.md) | [Native WDS](native-wds.md) | [原生 WDS](native-wds.md) |
 | Nightfall Relay | [Сопряжение и имена клиентов](relay-client-names.md) | [Pairing and client names](relay-client-names.en.md) | [配对与客户端名称](relay-client-names.zh-CN.md) |
