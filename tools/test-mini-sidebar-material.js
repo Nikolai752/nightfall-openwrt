@@ -210,5 +210,5 @@ module.exports=checkMiniSidebar;
 if(require.main===module)(async()=>{
  const engine=process.env.NF_TEST_ENGINE==='webkit'?webkit:chromium;
  const browser=await engine.launch(process.env.NF_TEST_BROWSER_EXEC?{executablePath:process.env.NF_TEST_BROWSER_EXEC}:{});
- try{await checkMiniSidebar(browser);}finally{await browser.close();}
+ try{await checkMiniSidebar(browser);if(process.env.NF_TEST_ENGINE==='webkit')await require('./test-community')(browser,true);}finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

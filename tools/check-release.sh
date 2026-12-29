@@ -9,6 +9,36 @@ printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
   exit 1
 }
 FIRST=$(sed -n '1p' CHANGELOG.md)
+# PR/branch checks and explicit dry runs may validate the last published
+# version beneath an Unreleased draft. A real release tag must never do so.
+REF=${GITHUB_REF:-}
+ALLOW_UNRELEASED=0
+case "${GITHUB_REF_TYPE:-}:$REF" in
+  tag:*|*:refs/tags/*) ;;
+  *)
+    if [ "${2:-}" = --allow-unreleased ] || [ "${GITHUB_REF_TYPE:-}" = branch ] || [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
+      ALLOW_UNRELEASED=1
+    fi ;;
+esac
+case "$FIRST" in
+  '## Unreleased'|'## Unreleased · '*)
+    [ "$ALLOW_UNRELEASED" = 1 ] || {
+      echo 'ОШИБКА: перед выпуском тега перенесите Unreleased в новый версионный раздел CHANGELOG.' >&2; exit 1;
+    }
+    awk '
+      BEGIN { lang="ru" }
+      NR == 1 { next }
+      /^## v[0-9]/ { exit }
+      /^## / { bad=1; exit }
+      /^### English$/ { if (lang != "ru") bad=1; lang="en"; next }
+      /^### 中文$/ { if (lang != "en") bad=1; lang="zh"; next }
+      /^- / { count[lang]++ }
+      END { if (bad || !count["ru"] || !count["en"] || !count["zh"]) exit 1 }
+    ' CHANGELOG.md || {
+      echo 'ОШИБКА: для Unreleased нужны непустые блоки на русском, английском и китайском.' >&2; exit 1;
+    }
+    FIRST=$(sed -n '/^## v[0-9]/{p;q;}' CHANGELOG.md) ;;
+esac
 case "$FIRST" in
   "## v$VERSION · "*) ;;
   *) echo "ОШИБКА: верхний раздел CHANGELOG.md должен начинаться с ## v$VERSION" >&2; exit 1 ;;

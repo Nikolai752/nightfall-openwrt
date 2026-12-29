@@ -901,7 +901,7 @@ coats.push('#c68f5b','#896859','#785751','#d7a47c','#b28265','#8a7560','#3d5c74'
 				var any=button(modes,'','Случайный выбор',function(){choose(-1);});
 				add(any,'span','','60% снеговики · 30% звери · 8% особые · 2% секретные');
 				var fav=button(modes,'','Из избранных',function(){choose(-2);});
-				add(fav,'span','',prefs.favs.length?'В подборке '+prefs.favs.length+' из 85':'Нажмите ♡ у любимых героев');
+				add(fav,'span','',prefs.favs.length?tr('В подборке %s из 85').replace('%s',prefs.favs.length):'Нажмите ♡ у любимых героев');
 				fav.disabled=!prefs.favs.length;mark(any,prefs.mode===-1);mark(fav,prefs.mode===-2);
 				var list=add(area,'div','nfw-list');
 				names.forEach(function(name,k){
@@ -916,7 +916,7 @@ coats.push('#c68f5b','#896859','#785751','#d7a47c','#b28265','#8a7560','#3d5c74'
 						if(!prefs.favs.length&&prefs.mode===-2)prefs.mode=-1;
 						persist();var y=dlg.scrollTop;render();dlg.scrollTop=y;area.querySelectorAll('.v5heart')[k].focus({preventScroll:true});
 					});
-					heart.setAttribute('aria-label',(liked?'Убрать из избранных. ':'В избранное. ')+name);mark(heart,liked);
+					heart.setAttribute('aria-label',tr(liked?'Убрать из избранных.':'В избранное.')+' '+tr(name));mark(heart,liked);
 				});
 			}
 			function builder(){
@@ -925,7 +925,7 @@ coats.push('#c68f5b','#896859','#785751','#d7a47c','#b28265','#8a7560','#3d5c74'
 				var a=(prefs.styles[editor]||[editor%5,editor%5,0,0]).slice();
 				function paint(){avatar(pic,editor,a);}
 				paint();
-				var picker=add(panel,'select','v5picker');picker.setAttribute('aria-label','Персонаж');
+				var picker=add(panel,'select','v5picker');picker.setAttribute('aria-label',tr('Персонаж'));
 				names.forEach(function(n,i){var opt=add(picker,'option','',n);opt.value=i;});picker.value=editor;
 				picker.onchange=function(){editor=+picker.value;render();};
 				var rows=[];
@@ -937,7 +937,7 @@ coats.push('#c68f5b','#896859','#785751','#d7a47c','#b28265','#8a7560','#3d5c74'
 					if(i===2)opts.push('Ушки');if(i===0)opts=opts.concat(['Лёд','Пион','Индиго','Олива','Карамель','Черника','Пихта','Графит','Ваниль','Море','Лайм','Гранат','Ирис','Абрикос']);
 					var buttons=opts.map(function(n,j){
 						var b=button(strip,i<2?'v5swatch':'',i<2?'':n,function(){a[i]=j;update();});
-						if(i<2){b.style.setProperty('--sw',(i===0&&j===5?'#44dce0':colors[j][1]));b.title=n;b.setAttribute('aria-label',name+' · '+n);}
+						if(i<2){b.style.setProperty('--sw',(i===0&&j===5?'#44dce0':colors[j][1]));b.title=tr(n);b.setAttribute('aria-label',tr(name)+' · '+tr(n));}
 						return b;
 					});rows.push(buttons);
 				});
@@ -1327,7 +1327,7 @@ function pose8(c,k,x,y,r){
  var v=Math.sin(steps7*.033+k),u=Math.max(0,v);
  if(k===55){var q=steps7%240/240;pine(c,x-24,y,12+q*26);}if(k===57)for(var j=0;j<4;j++)rect6(c,x-12+j*6,y-6-Math.abs(Math.sin(steps7*.026+j))*26,5,5,'#bdfaff');
 if(k===40||k===42||k===50){ell(c,x,y,2*r,.47*r,'#77cdee');if(k===40)for(var j=0;j<3;j++)dot(c,x+j*6,y-23-u*14-j*4,4,'#e4faff77');}
- if(k===43&&v>.25)text7(c,'А-у-у',x,y-r*4,10);
+ if(k===43&&v>.25)text7(c,window._?window._('А-у-у'):'А-у-у',x,y-r*4,10);
  if(k===44||k===54||k===59)for(var i=0;i<5;i++)star(c,x-i*5,y-i*r*.53+v*5,1.9);
  if(k===47||k===53)return -60*u;
  if(k===49||k===56||k===58)return -55-26*v;

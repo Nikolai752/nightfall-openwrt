@@ -56,6 +56,7 @@ bundle htdocs/luci-static/nightfall/nightfall.js 644 \
     theme/theme-editor.js.part \
     theme/backup.js.part \
     theme/updates.js.part \
+    theme/community.js.part \
     theme/refresh-startup.js.part
 
 bundle htdocs/luci-static/nightfall/cascade.css 644 \
@@ -73,4 +74,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/overview-stations.css.part \
     cascade/overview-leases.css.part \
     cascade/dropdowns.css.part \
-    cascade/unified.css.part
+    cascade/unified.css.part \
+    cascade/community.css.part

@@ -79,8 +79,9 @@ ensure_symlink /etc/nightfall-bg.json "$STAGE/www/luci-static/nightfall/bg.json"
 # luci.mk: <basename>.<language-alias>.lmo.
 PO2LMO=${PO2LMO:-po2lmo}
 I18N_COUNT=0
+HAS_ZH=0
 for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
-	for po in "$pkg"/po/zh_Hans/*.po; do
+	for po in "$pkg"/po/zh_Hans/*.po "$pkg"/po/en/*.po; do
 		[ -f "$po" ] || continue
 		command -v "$PO2LMO" >/dev/null 2>&1 || {
 			echo "ОШИБКА: найден перевод $po, но po2lmo не найден. Выполните: PO2LMO=\$(sh tools/prepare-po2lmo.sh) sh build-release.sh" >&2
@@ -88,8 +89,12 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
 		}
 		mkdir -p "$STAGE/usr/lib/lua/luci/i18n"
 		name=$(basename "$po" .po)
-		"$PO2LMO" "$po" "$STAGE/usr/lib/lua/luci/i18n/$name.zh-cn.lmo"
-		[ -s "$STAGE/usr/lib/lua/luci/i18n/$name.zh-cn.lmo" ] || {
+		case "$po" in
+			*/zh_Hans/*) lang=zh-cn; HAS_ZH=1 ;;
+			*/en/*) lang=en ;;
+		esac
+		"$PO2LMO" "$po" "$STAGE/usr/lib/lua/luci/i18n/$name.$lang.lmo"
+		[ -s "$STAGE/usr/lib/lua/luci/i18n/$name.$lang.lmo" ] || {
 			echo "ОШИБКА: po2lmo не создал каталог перевода для $po." >&2
 			exit 1
 		}
@@ -97,7 +102,7 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
 	done
 done
 
-if [ "$I18N_COUNT" -gt 0 ]; then
+if [ "$HAS_ZH" = 1 ]; then
 	mkdir -p "$STAGE/etc/uci-defaults"
 	cat > "$STAGE/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" <<'EOF'
 #!/bin/sh

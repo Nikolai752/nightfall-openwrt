@@ -153,7 +153,7 @@ if [ "$THEME_ONLY" = 0 ]; then
 	fi
 	remove_owned usr/share/ucode/luci/template/themes/nightfall footer.ut header.ut sysauth.ut
 	remove_owned usr/share/ucode/luci/template/themes nightfall-dark nightfall-light
-	remove_owned usr/lib/lua/luci/i18n nightfall-monitor.zh-cn.lmo nightfall.zh-cn.lmo
+	remove_owned usr/lib/lua/luci/i18n nightfall-monitor.zh-cn.lmo nightfall.zh-cn.lmo nightfall-monitor.en.lmo nightfall.en.lmo
 	remove_owned www/luci-static/resources/view/nightfall devices.js gallery.js login.js monitor.js
 	remove_owned usr/share/luci/menu.d luci-app-nightfall-monitor.json luci-theme-nightfall.json
 	remove_owned usr/share/nightfall/licenses LICENSE NOTICE musl-COPYRIGHT

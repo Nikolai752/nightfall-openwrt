@@ -187,7 +187,7 @@
 			var m = out.match(/Архив загружен:\s*(\/[^\s]+\.tar\.gz)/);
 			if (!m) throw new Error(out || tr('Не удалось проверить загруженный архив.'));
 			backupRestorePath = m[1]; refs.backupApply.hidden = false;
-			backupNote(out + tr('\nАрхив проверен. Нажмите «Восстановить настройки», когда будете готовы.'));
+			backupNote(out + '\n' + tr('Архив проверен. Нажмите «Восстановить настройки», когда будете готовы.'));
 		}).catch(function (e) {
 			backupExec([ 'upload-abort', id ]).catch(function () {});
 			backupNote(tr('Загрузка или проверка не удалась: ') + e.message, true);
@@ -198,7 +198,7 @@
 		if (!window.confirm(tr('Восстановить настройки Nightfall из выбранного архива? Текущие настройки Nightfall будут заменены. Сетевые настройки OpenWrt не меняются; текущий TG_TOKEN сохраняется.'))) return;
 		backupBusyState(true); backupNote(tr('Восстанавливаю настройки…'));
 		backupExec([ 'restore', backupRestorePath, 'apply' ]).then(function (out) {
-			backupNote(out + tr('\nПерезагрузите страницу LuCI, чтобы применить настройки персонализации.'));
+			backupNote(out + '\n' + tr('Перезагрузите страницу LuCI, чтобы применить настройки персонализации.'));
 			backupRestorePath = ''; refs.backupApply.hidden = true;
 		}).catch(function (e) { backupNote(tr('Восстановление не выполнено: ') + e.message, true); }).then(function () { backupBusyState(false); });
 	}

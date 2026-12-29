@@ -347,7 +347,7 @@ function appsCard() {
 			body.replaceChildren(E('div', { class: 'nf-apps-off' }, [
 				E('b', {}, tr('Сколько трафика у YouTube, Telegram и других')),
 				E('span', {}, tr('Роутер сопоставит адреса соединений с именами сайтов из DNS-запросов и покажет, кто сколько скачал. Для этого будет включён журнал DNS в dnsmasq: он пишется в память роутера (не на диск) и обрезается до 1 МБ. Выключить можно здесь же.')),
-				E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => toggle('enable', tr('Включить учёт трафика по приложениям?\n\nБудет включён журнал DNS в dnsmasq (в памяти роутера) и dnsmasq перезапустится на пару секунд.')) }, tr('Включить учёт'))
+				E('button', { type: 'button', class: 'cbi-button cbi-button-action', click: () => toggle('enable', tr('Включить учёт трафика по приложениям?') + '\n\n' + tr('Будет включён журнал DNS в dnsmasq (в памяти роутера) и dnsmasq перезапустится на пару секунд.')) }, tr('Включить учёт'))
 			]));
 			return;
 		}
@@ -510,7 +510,7 @@ function appsCard() {
 		body.replaceChildren(E('div', { class: 'nf-apps-bar' }, [ seg, sel ]), ...content,
 			E('div', { class: 'nf-apps-f' }, [
 				E('span', {}, tr('Маршрут определяется по доступным правилам маршрутизации. «Не определено» означает, что данных недостаточно; DoH/DoT и сторонний DNS могут ограничивать распознавание приложений.')),
-				E('button', { type: 'button', class: 'nf-apps-stop', click: () => toggle('disable', tr('Выключить учёт трафика по приложениям?\n\nЖурнал DNS в dnsmasq будет возвращён к прежним настройкам.')) }, tr('Выключить учёт'))
+				E('button', { type: 'button', class: 'nf-apps-stop', click: () => toggle('disable', tr('Выключить учёт трафика по приложениям?') + '\n\n' + tr('Журнал DNS в dnsmasq будет возвращён к прежним настройкам.')) }, tr('Выключить учёт'))
 			]));
 	}
 

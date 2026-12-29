@@ -31,6 +31,7 @@ let fail = 0; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 		await p.screenshot({ path: path.join(OUT, name + '.png') });
 		await p.close();
 	}
+	try { await require('./test-community')(b); } catch (e) { bad(e.stack || String(e)); }
 	await b.close();
 	console.log(fail ? 'ДЫМОВОЙ ТЕСТ НЕ ПРОЙДЕН' : 'ДЫМОВОЙ ТЕСТ ПРОЙДЕН'); process.exit(fail);
 })();

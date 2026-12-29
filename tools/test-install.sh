@@ -36,7 +36,9 @@ mkrel() { # версия [версия_внутри_архива]
 	mkdir -p "$s/usr/share/ucode/luci/template/themes" "$s/www/luci-static"
 	mkdir -p "$s/usr/lib/lua/luci/i18n" "$s/etc/uci-defaults"
 	printf "theme zh-cn catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo"
+	printf "theme en catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall.en.lmo"
 	printf "monitor zh-cn catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo"
+	printf "monitor en catalog\\n" > "$s/usr/lib/lua/luci/i18n/nightfall-monitor.en.lmo"
 	cat > "$s/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" <<'EOF'
 #!/bin/sh
 uci -q set luci.languages.zh_cn='简体中文 (Simplified Chinese)'
@@ -96,7 +98,9 @@ echo "$out" | grep -q "Установлена версия 2.0.0" && pass "в к
 [ "$(stat -c %a "$R/usr/libexec/nightfall-doctor")" = 700 ] && pass "Doctor mode preserved" || fail "Doctor mode"
 [ -x "$R/usr/libexec/nightfall-config" ] && pass "скрипты исполняемые" || fail "нет прав на исполнение"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo" ] && pass "перевод темы zh_Hans установлен" || fail "нет LMO каталога темы"
+[ -s "$R/usr/lib/lua/luci/i18n/nightfall.en.lmo" ] && pass "перевод темы en установлен" || fail "нет LMO каталога темы"
 [ -s "$R/usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo" ] && pass "перевод монитора zh_Hans установлен" || fail "нет LMO каталога монитора"
+[ -s "$R/usr/lib/lua/luci/i18n/nightfall-monitor.en.lmo" ] && pass "перевод монитора en установлен" || fail "нет LMO каталога монитора"
 [ -s "$R/etc/uci-defaults/41_luci-i18n-nightfall-zh-cn" ] && pass "язык zh_cn зарегистрирован для LuCI" || fail "нет uci-defaults регистрации zh_cn"
 
 echo "== старый архив в /tmp не используется (v1.0.9 из отчёта) =="
@@ -243,7 +247,9 @@ for notice in LICENSE NOTICE LICENSES/musl-COPYRIGHT; do
   cmp "$notice" "$T/notice" || fail "archive differs from $notice"
 done
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод темы zh_Hans"
+tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall.en.lmo >/dev/null || fail "в реальном архиве отсутствует перевод темы en"
 tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.zh-cn.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора zh_Hans"
+tar -xOf "$ARCH" ./usr/lib/lua/luci/i18n/nightfall-monitor.en.lmo >/dev/null || fail "в реальном архиве отсутствует перевод монитора en"
 tar -xOf "$ARCH" ./etc/uci-defaults/41_luci-i18n-nightfall-zh-cn >/dev/null || fail "в реальном архиве отсутствует регистрация zh_cn"
 mkfs() { r=$1; rm -rf "$r"; mkdir -p "$r/tmp" "$r/etc"; tar -xzf "$ARCH" -C "$r"; for f in monitor.conf prefs.json logo.json bg.json known.list block.list; do echo x > "$r/etc/nightfall-$f"; done; echo x > "$r/tmp/nightfall-root.tar.gz"; mkdir -p "$r/tmp/nightfall"; }
 # This real release-format TAR ships an explicit sysupgrade keep list, not
@@ -273,7 +279,14 @@ left() { find "$1" -iname '*nightfall*' 2>/dev/null | grep -v '/etc/nightfall-';
 
 R=$T/u1; mkfs "$R"
 [ -n "$(left "$R")" ] && pass "до удаления файлы Nightfall на месте" || fail "тестовая установка пуста"
+for name in nightfall nightfall-monitor; do
+  mkdir -p "$R/usr/lib/lua/luci/i18n"
+  touch "$R/usr/lib/lua/luci/i18n/$name.en.lmo"
+done
 out=$(un "$R"); echo "$out" | sed 's/^/   | /'
+for name in nightfall nightfall-monitor; do
+  [ ! -e "$R/usr/lib/lua/luci/i18n/$name.en.lmo" ] || fail "$name.en.lmo остался после удаления"
+done
 [ -z "$(left "$R")" ] && pass "по умолчанию удалены ВСЕ файлы темы, монитора, меню и ACL" || { fail "после удаления остались:"; left "$R"; }
 [ -f "$R/etc/nightfall-monitor.conf" ] && pass "настройки сохранены" || fail "настройки удалены без --wipe"
 [ ! -e "$R/usr/share/luci/menu.d/luci-theme-nightfall.json" ] && pass "пункт меню «Nightfall: все элементы» убран" || fail "осталось меню галереи"

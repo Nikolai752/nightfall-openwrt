@@ -34,7 +34,9 @@
 
 Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
 
-> **语言说明：** Nightfall 主题和资源监控提供俄语与简体中文（`zh_Hans`）翻译；英语界面（包括概览和资源监控）的翻译尚未完成。欢迎通过 [Issues](https://github.com/Nikolai752/nightfall-openwrt/issues) 参与英语翻译。网络、防火墙等标准 LuCI 页面使用 LuCI 自身安装的语言包。安装后，可前往“系统 → 系统 → 语言和界面”选择简体中文。安装程序会注册 `zh_cn`，但不会自动切换当前语言。
+> **界面语言。** 主题、概览和资源监控支持俄语、英语和简体中文。请在“系统 → 系统 → 语言和界面”中选择语言。安装时保留语言设置；选择“自动”时，LuCI 会根据浏览器语言决定界面语言。即使未安装系统俄语翻译包，Nightfall 也可以使用俄语。标准 OpenWrt 页面需要相应的 LuCI 语言包。设备名称、服务的自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
+
+**v1.33.5 界面改进。** 在俄语和简体中文之外新增英语本地化。个性化旁的**项目 Telegram**菜单提供[公告与版本发布](https://t.me/nightfall_openwrt)及[社区与支持](https://t.me/nightfall_openwrt_community)链接。折叠侧栏仅显示纸飞机图标；手机可通过顶部菜单打开。链接与路由器 Telegram 机器人设置无关。[更新日志](CHANGELOG.md)。
 
 **[四季](docs/SEASONS.zh-CN.md)** · 个性化 → 外观 → 季节。同一湖畔的四季风景，包含动态动物和互动效果。冬季可清理深雪堆，并在雪人工坊堆雪人：85 个角色、自定义构建器和八种第四雪球选项（含随机选择）。
 
@@ -53,7 +55,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 | **📱 移动端** | 自适应页面、快捷操作及设置。 |
 | **🛠 诊断** | 网络检测、事件日志和互联网访问控制。 |
 
-目标平台为 OpenWrt 25.12 与 LuCI。支持 Lite 模式及外部存储历史记录。界面提供俄语和简体中文，英语界面翻译尚未完成。
+目标平台为 OpenWrt 25.12 与 LuCI。支持 Lite 模式及外部存储历史记录。界面支持俄语、英语和简体中文。
 
 [设备兼容性与实机测试反馈](docs/compatibility/README.md) · [功能展示](docs/SHOWCASE.zh-CN.md) · [媒体资源](docs/media/README.md) · [参与贡献](CONTRIBUTING.md)
 
