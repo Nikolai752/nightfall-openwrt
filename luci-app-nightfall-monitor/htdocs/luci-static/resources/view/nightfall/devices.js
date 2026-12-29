@@ -16,6 +16,37 @@ const BLOCK = '/usr/libexec/nightfall-block';
 const HIST = '/usr/libexec/nightfall-history';
 const EVERY = 3;   /* секунд между обновлениями */
 const LIVE_SECONDS = 180;
+const LIVE_CACHE = 'nightfall-devices-live-total-v1';
+const LIVE_CACHE_LIMIT = 64;
+// Persist only the anonymous total of observed LAN clients, never device
+// identifiers, names, rates by MAC/IP or daily totals. Old data expires even
+// if the router clock is reset. A missing/disabled browser store is harmless.
+function loadLiveTotals(now, ts) {
+	try {
+		const raw = localStorage.getItem(LIVE_CACHE);
+		if (!raw || raw.length > 10000) return [];
+		const v = JSON.parse(raw), age = Date.now() - v.saved;
+		if (v.v !== 1 || !Number.isFinite(age) || age < 0 || age > LIVE_SECONDS * 1000 ||
+			!Array.isArray(v.rows) || v.rows.length > LIVE_CACHE_LIMIT) return [];
+		let prev = 0;
+		const rows = [];
+		for (const r of v.rows) {
+			if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isFinite) || r[0] <= prev ||
+				r[1] < 1 || r[1] > LIVE_SECONDS || r[2] < 0 || r[3] < 0) return [];
+			prev = r[0];
+			if (r[0] > 0 && r[0] <= ts && r[0] <= now && now - r[0] <= LIVE_SECONDS)
+				rows.push({ ts:r[0], step:r[1], total:[r[2],r[3]], by:new Map(), cached:true });
+		}
+		return rows;
+	} catch (_) { return []; }
+}
+function saveLiveTotals(points) {
+	try {
+		localStorage.setItem(LIVE_CACHE, JSON.stringify({ v:1, saved:Date.now(),
+			rows:points.slice(-LIVE_CACHE_LIMIT).map(p => [p.ts,p.step,...p.total]) }));
+	} catch (_) { /* private browsing, storage disabled or quota reached */ }
+}
+
 const PIE = [ 'var(--dv-accent)', '#8b6fd6', '#1fa58a', '#e8952f', '#8a919e' ];   /* четыре крупнейших и остальные */
 
 const callIwDevs = rpc.declare({ object: 'iwinfo', method: 'devices', expect: { devices: [] } });
@@ -180,6 +211,13 @@ const DVCSS = `
 .nf-dv-live > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; font-variant-numeric:tabular-nums; }
 .nf-dv-live b:first-child { color:var(--dv-accent); } .nf-dv-live b:last-child { color:#8b6fd6; }
 .nf-dv-spark { display:block; width:100%; height:64px; }
+.nf-dv-live .nf-dv-spark { height:110px; flex:none; border-bottom:1px solid var(--dv-line);
+  background:linear-gradient(to right,var(--dv-line) 1px,transparent 1px) left top/33.333% 100%,
+    linear-gradient(to bottom,var(--dv-line) 1px,transparent 1px) left top/100% 33.333%; }
+.nf-dv-live .nf-dv-live-time { display:flex; justify-content:space-between; gap:0; color:var(--dv-dim); font-size:11px; }
+.nf-dv-live-time span:nth-child(2), .nf-dv-live-time span:nth-child(3) { text-align:center; }
+.nf-dv-live-time span:last-child { text-align:end; }
+.nf-dv-live .nf-dv-live-status { min-height:16px; color:var(--dv-dim); overflow-wrap:anywhere; }
 .nf-dv-legend { flex:1; min-width:0; display:flex; flex-direction:column; }
 .nf-dv .nf-dv-legend button { display:flex; align-items:center; gap:8px; min-width:0; width:100%; min-height:22px; padding:0 4px; border:0; border-radius:6px; background:transparent; color:var(--dv-text); font:inherit; font-size:12px; cursor:pointer; }
 .nf-dv-legend i { flex:none; width:8px; height:8px; border-radius:50%; }
@@ -261,19 +299,39 @@ const DVCSS = `
 .nf-dv-map-node b { margin-top:3px; }
 .nf-dv-map-node small { display:block; margin-top:2px; color:var(--dv-dim); font-size:12px; overflow-wrap:anywhere; }
 .nf-dv-side { min-width:0; position:sticky; top:40px; }
-.nf-dv-panel { display:flex; flex-direction:column; max-height:min(770px,calc(100vh - 100px)); max-height:min(770px,calc(100dvh - 100px)); }
+.nf-dv-panel { container:device-detail / inline-size; display:flex; flex-direction:column; max-height:min(770px,calc(100vh - 100px)); max-height:min(770px,calc(100dvh - 100px)); }
 .nf-dv-h { display:flex; align-items:center; gap:8px; padding:10px 12px; min-width:0; }
 .nf-dv-h > div { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
 .nf-dv-h strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 .nf-dv-x { flex:none; width:44px; height:44px; padding:0; border-color:var(--dv-line); font-size:20px; }
-.nf-dv-detail-scroll { min-height:0; padding:0 12px 12px; overflow:auto; overscroll-behavior:contain; }
-.nf-dv-panel .nf-dv-traffic { gap:8px; }
-.nf-dv-panel .nf-dv-pair { padding:8px; border-radius:9px; background:var(--dv-ctrl); font-size:14px; }
-.nf-dv-kv { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; margin:10px 0; }
-.nf-dv-kv > div { display:flex; flex-direction:column; min-width:0; }
+.nf-dv-detail-scroll { min-height:0; padding:12px 16px 16px; overflow:auto; overscroll-behavior:contain; }
+.nf-dv-panel > .nf-dv-h { border-bottom:1px solid var(--dv-line); padding:12px 16px; }
+.nf-dv-panel > .nf-dv-h strong { font-size:17px; line-height:1.35; }
+.nf-dv-panel .nf-dv-traffic { gap:8px; margin:0 0 10px; }
+.nf-dv-panel .nf-dv-pair, .nf-dv-kv > div, .nf-dv-panel .nf-dv-devlive {
+  box-sizing:border-box; min-width:0; padding:10px; border:1px solid var(--dv-line); border-radius:11px; background:var(--dv-ctrl);
+}
+.nf-dv-panel .nf-dv-pair { font-size:14px; gap:4px; }
+.nf-dv-kv { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+.nf-dv-kv > div { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+.nf-dv-detail-charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 10px; }
+.nf-dv-panel .nf-dv-devlive { display:flex; flex-direction:column; justify-content:space-between; gap:8px; margin:0; min-height:146px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-spark { height:96px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-week { margin:0; min-height:96px; }
+.nf-dv-panel .nf-dv-devlive .nf-dv-week b { overflow-wrap:anywhere; }
+@container device-detail (max-width:540px) {
+  .nf-dv-kv { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .nf-dv-kv > div:last-child { grid-column:1 / -1; }
+  .nf-dv-detail-charts { grid-template-columns:minmax(0,1fr); }
+  .nf-dv-detail-scroll { padding:10px 12px 12px; }
+  .nf-dv-panel > .nf-dv-h { padding:10px 12px; }
+}
+@container device-detail (max-width:310px) {
+  .nf-dv-kv { grid-template-columns:minmax(0,1fr); }
+}
 .nf-dv-kv b { font-size:13px; overflow-wrap:anywhere; }
 .nf-dv-kv .mono { font-family:ui-monospace,Consolas,monospace; }
-.nf-dv-dialog { box-sizing:border-box; inset:0; margin:auto; width:min(calc(100% - 24px),560px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
+.nf-dv-dialog { box-sizing:border-box; inset:0; margin:auto; width:min(calc(100% - 24px),720px); max-width:none; max-height:min(87vh,720px); max-height:min(87dvh,720px);
   padding:0 0 env(safe-area-inset-bottom); border:1px solid var(--dv-line); border-top:3px solid var(--dv-accent); border-radius:16px;
   box-shadow:0 18px 50px rgba(0,0,0,.28);
   background:color-mix(in srgb,var(--dv-card) 48%,var(--dv-fallback)); color:var(--dv-text); overflow:hidden; overscroll-behavior:contain; }
@@ -328,7 +386,7 @@ html:has(.nf-dv-dialog[open]) { overscroll-behavior:none; }
 .nf-dv-narrow .nf-dv-stats { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-side { position:static; }
-.nf-dv-narrow .nf-dv-dialog { inset:auto 0 0; margin:auto auto 0; width:min(100%,560px); border-radius:16px 16px 0 0; }
+.nf-dv-narrow .nf-dv-dialog { inset:auto 0 0; margin:auto auto 0; width:min(100%,720px); border-radius:16px 16px 0 0; }
 .nf-dv-modal .nf-dv-grid { grid-template-columns:minmax(0,1fr); }
 .nf-dv-narrow .nf-dv-mode, .nf-dv-narrow .nf-dv-chip { min-height:40px; }
 `;
@@ -372,13 +430,15 @@ return view.extend({
 		const onlineRing = donut(), dayRing = donut(), totalChart = spark();
 		const onlineNum = E('span'), onlineText = E('strong'), onlineSub = E('small');
 		const nowRx = E('b'), nowTx = E('b'), dayNum = E('span'), legend = E('div', { class: 'nf-dv-legend' });
+		const liveStatus = E('small', { class: 'nf-dv-live-status' });
 		const stats = E('div', { class: 'nf-dv-stats' }, [
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring' }, [ onlineRing.node, onlineNum ]),
 				E('div', {}, [ E('small', {}, [ _('В сети') ]), onlineText, onlineSub ]) ]),
 			E('div', { class: 'nf-dv-stat nf-dv-live' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]),
-				E('div', {}, [ nowRx, nowTx ]), totalChart.node ]),
+				E('div', {}, [ nowRx, nowTx ]), totalChart.node,
+				E('div', { class:'nf-dv-live-time' }, [ _('−3 мин'), _('−2 мин'), _('−1 мин'), _('Сейчас') ].map(t => E('span',{},[t]))), liveStatus ]),
 			E('div', { class: 'nf-dv-stat' }, [ E('div', { class: 'nf-dv-ring', title: _('Трафик за сегодня') }, [ dayRing.node, dayNum ]), legend ]) ]);
-		let legendKey = '', todayKey = '', lastPoll = 0;
+		let legendKey = '', todayKey = '', lastPoll = 0, loadedTotals = false;
 		function sample(h, step) {
 			const clock = Date.now() / 1000;
 			const now = h && +h.now || S.now + (lastPoll ? Math.max(0, clock - lastPoll) : 0);
@@ -386,8 +446,16 @@ return view.extend({
 			S.now = now;
 			S.live = S.live.filter(p => p.ts <= now && now - p.ts <= LIVE_SECONDS);
 			if (!S.history || !S.ok) return;
-			const ts = +h.ts, last = S.live[S.live.length - 1];
-			if (last && last.ts >= ts) return;
+			const ts = +h.ts;
+			if (!loadedTotals) {
+				loadedTotals = true;
+				S.live = loadLiveTotals(now, ts);
+			}
+			const last = S.live[S.live.length - 1];
+			if (last && last.ts >= ts && !last.cached) return;
+			// A restored aggregate at the current timestamp is replaced by the
+			// fresh authenticated snapshot; only that sample gains MAC mapping.
+			if (last && last.cached && last.ts === ts) S.live.pop();
 			const total = [ 0, 0 ], by = new Map(), owners = new Map();
 			for (const d of S.devs) if (d.online && d.ip)
 				owners.set(d.ip, owners.has(d.ip) ? null : d.mac.toLowerCase());
@@ -397,6 +465,8 @@ return view.extend({
 				if (mac) by.set(mac, pair);
 			}
 			S.live.push({ ts, step, total, by });
+			if (S.live.length > LIVE_CACHE_LIMIT) S.live.splice(0, S.live.length - LIVE_CACHE_LIMIT);
+			saveLiveTotals(S.live);
 		}
 		function drawStats() {
 			const online = S.devs.filter(d => d.online).length;
@@ -410,6 +480,11 @@ return view.extend({
 			setText(nowRx, '↓ ' + (last ? mbit(last.total[0]) : '—'));
 			setText(nowTx, '↑ ' + (last ? mbit(last.total[1]) : '—'));
 			totalChart.set(S.live, S.now);
+			const span = S.live.length > 1 ? S.live[S.live.length-1].ts - S.live[0].ts : 0;
+			const gaps = S.live.some((p,i) => i>0 && p.ts - S.live[i-1].ts > 2 * p.step);
+			setText(liveStatus, !last ? _('Нет данных') :
+				(span < LIVE_SECONDS - 2*last.step ? _('История накапливается') :
+					gaps ? _('Есть пропуски замеров') : ''));
 
 			/* один IP считаем один раз, даже если он остался за старой записью */
 			const seen = new Set(), used = [];
@@ -737,14 +812,17 @@ return view.extend({
 			const node = E('div', { class: 'nf-dv-panel' }, [
 				E('div', { class: 'nf-dv-h' }, [ iconMark, E('div', {}, [ nameLabel, state ]), close ]),
 				E('div', { class: 'nf-dv-detail-scroll' }, [
-					notice, warning, rates.node,
-					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]), chart.node ]),
-					E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Трафик за 7 дней') ]), days.node ]),
-					E('div', { class: 'nf-dv-row nf-dv-access' }, [ access, pause ]),
+					notice, warning,
 					E('div', { class: 'nf-dv-kv' }, [ E('div', {}, [ E('small', {}, [ _('Подключение') ]), link, wave.node ]),
 						E('div', {}, [ E('small', {}, [ 'IP' ]), ip ]),
 						E('div', {}, [ E('small', {}, [ 'MAC' ]), E('b', { class: 'mono' }, [ mac ]) ]) ]),
+					rates.node,
+					E('div', { class: 'nf-dv-detail-charts' }, [
+						E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Скорость, последние 3 минуты') ]), chart.node ]),
+						E('div', { class: 'nf-dv-devlive' }, [ E('small', {}, [ _('Трафик за 7 дней') ]), days.node ])
+					]),
 					bar,
+					E('div', { class: 'nf-dv-row nf-dv-access' }, [ access, pause ]),
 					disclosure(_('Имя и группа'), [ E('div', { class: 'nf-dv-row' }, [ name, icon, grp, meta ]) ], 'edit'),
 					disclosure(_('Доступ и расписание'), [
 						schedule.node,

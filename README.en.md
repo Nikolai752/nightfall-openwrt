@@ -139,7 +139,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 **Devices and groups** (standalone Status → Devices page)
 - Start with the list: search by name, IP or MAC and filter by group. Switch to Map for a schematic view instead of the list; it also includes devices with an active block. Both views open the same device panel without pushing the list down.
-- Current download/upload rates and today’s totals come first, followed by the connection, IP and MAC. Expand Name and group to edit the name, icon or group, or Access and schedule for blocking, schedules and quotas. Wi-Fi and observed LAN ports are shown only when supported by data. An unknown connection does not mean a wired client.
+- Connection, IP and MAC have separate cards at the top, followed by current download/upload rates and today’s totals. Speed and seven-day traffic charts are side by side in wide windows and stacked in narrow windows. The usage bar appears only when a quota is configured. The top speed chart accumulates the observed total of active LAN clients over three minutes. The browser briefly retains timestamps and aggregate RX/TX only (no names, IPs or MACs) across page reloads. Gaps remain unfilled, and the router is not polled while the page is closed. Expand Name and group to edit the name, icon or group, or Access and schedule for blocking, schedules and quotas. Wi-Fi and observed LAN ports are shown only when supported by data. An unknown connection does not mean a wired client.
 - Groups ("Kids", "Guests", "Smart home"): rules apply to every device of a group at once: block, "from … to …" schedule, a daily quota for each. Groups can also be controlled from the bot.
 
 **Internet access**

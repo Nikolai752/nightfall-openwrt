@@ -23,11 +23,11 @@ const domMethods = fs.existsSync(externalDOM) ? (() => {
 const blockCatalog = require('./test-block-error-catalog');
 const asciiLong = 'PC' + 'LongDeviceName'.repeat(7);
 
-async function start(page, dark = false) {
+async function start(page, dark = false, initial = null) {
 	await page.setContent('<!doctype html><html lang="ru" data-nf-style="fluent" data-darkmode="' + dark + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>' +
 		'<body data-page="' + route.replaceAll('/', '-') + '"><main id="maincontent"><div id="view"></div></main></body></html>');
 	await page.addStyleTag({ content: read(theme + 'cascade.css') + read(theme + 'mobile.css') });
-	await page.evaluate(({ src, fmt, domMethods, asciiLong }) => {
+	await page.evaluate(({ src, fmt, domMethods, asciiLong, initial }) => {
 		const fixtureDOM = (tag, attrs, body) => {
 			const el = document.createElement(tag);
 			for (const [k,v] of Object.entries(attrs || {})) {
@@ -52,6 +52,7 @@ async function start(page, dark = false) {
 			...(i===0?{from:'02:00',to:'06:00',days:'12345'}:{}) }));
 		// Deterministic router timestamps, independent of the host clock.
 		const history = { now:10000, ts:9990, today:'20261222', info:{step:15}, rate:[['192.0.2.1',750000,500000]], day:[['192.0.2.1',2097152,1048576]] };
+		Object.assign(history,initial || {});
 		const calls = [];
 		const fs = { exec: async (cmd, args) => {
 			calls.push([ cmd, ...args ]);
@@ -85,7 +86,7 @@ async function start(page, dark = false) {
 		const page = new Function('view','rpc','fs','poll','Format',src)(view,rpc,fs,poll,Format).render();
 		document.getElementById('view').append(page);
 		window.__devicesTest = { devices, groups, history, calls };
-	}, { src, fmt, domMethods, asciiLong });
+	}, { src, fmt, domMethods, asciiLong, initial });
 }
 
 const row = (page, suffix) => page.locator('.nf-dv-item[data-mac="02:00:00:00:00:' + suffix + '"]');
@@ -109,6 +110,40 @@ const overflow = page => page.evaluate(() => {
 	const d = document.documentElement, roster = document.querySelector('.nf-dv-roster'), panel = document.querySelector('.nf-dv-panel .nf-dv-detail-scroll');
 	return [ d.scrollWidth-d.clientWidth, roster.scrollWidth-roster.clientWidth, panel ? panel.scrollWidth-panel.clientWidth : 0 ];
 });
+
+// Assert rendered geometry rather than just CSS class names. Shared details
+// must group identity, live rates and charts before quota and actions in every skin.
+async function assertDetailLayout(card) {
+	assert.equal(await card.locator(".nf-dv-detail-charts").count(),1,"detail charts must share one responsive grid");
+	const g = await card.evaluate(el => {
+		const pane = el.querySelector('.nf-dv-detail-scroll');
+		const child = s => pane.querySelector(s);
+		const rect = e => { const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}; };
+		return { width:el.clientWidth, order:[...pane.children].map(c=>c.className),
+			facts:[...child('.nf-dv-kv').children].map(rect), rates:[...child('.nf-dv-traffic').children].map(rect),
+			charts:[...child('.nf-dv-detail-charts').children].map(rect), actions:rect(child('.nf-dv-access')),
+			quotaHidden:child('.nf-dv-bar').hidden,
+			quota:rect(child('.nf-dv-bar')), closed:[...pane.querySelectorAll('.nf-dv-disclosure')].every(e=>!e.open) };
+	});
+	const sameRow=(a,b)=>Math.abs(a.y-b.y)<2 && a.x+a.w<=b.x+2;
+	const below=(a,b)=>a.y+a.h<=b.y+2;
+	assert.deepEqual(g.order.filter(c=>/nf-dv-(kv|traffic|detail-charts|bar|access|disclosure)/.test(c)),
+		['nf-dv-kv','nf-dv-traffic','nf-dv-detail-charts','nf-dv-bar','nf-dv-row nf-dv-access','nf-dv-disclosure','nf-dv-disclosure']);
+	assert.equal(g.facts.length,3); assert.equal(g.rates.length,2); assert.equal(g.charts.length,2);
+	if(g.width>540) {
+		assert(sameRow(g.facts[0],g.facts[1])&&sameRow(g.facts[1],g.facts[2]),JSON.stringify(g));
+		assert(sameRow(g.charts[0],g.charts[1]),JSON.stringify(g));
+	} else {
+		assert(below(g.facts[0],g.facts[2])&&below(g.facts[1],g.facts[2]),JSON.stringify(g));
+		assert(below(g.charts[0],g.charts[1]),JSON.stringify(g));
+	}
+	assert(sameRow(g.rates[0],g.rates[1]),JSON.stringify(g));
+	assert(below(g.facts.reduce((a,b)=>a.y+a.h>b.y+b.h?a:b),g.rates[0]),JSON.stringify(g));
+	assert(below(g.rates[0],g.charts[0]),JSON.stringify(g));
+	assert(below(g.charts.reduce((a,b)=>a.y+a.h>b.y+b.h?a:b),g.quotaHidden?g.actions:g.quota),JSON.stringify(g));
+	if(!g.quotaHidden)assert(below(g.quota,g.actions),JSON.stringify(g));
+	assert(g.closed);
+}
 
 async function run(browser, width, deep) {
 	const mobile = width < 900;
@@ -154,6 +189,8 @@ async function run(browser, width, deep) {
 		assert(Math.abs(box.x + box.width / 2 - width / 2) < 12, 'window is centered at '+width);
 		if (!mobile) assert(box.y > 0 && box.y + box.height < 765, 'window floats on desktop');
 		assert.match(await card.locator('.nf-dv-kv').innerText(), /Wi-Fi · -54 дБм/);
+		await assertDetailLayout(card);
+		assert(await card.locator('.nf-dv-bar').isVisible(), 'configured quota visible');
 		assert.equal(await first.getAttribute('aria-expanded'), 'true');
 		assert(await card.getByRole('textbox',{name:'Имя устройства'}).isHidden());
 		assert(await card.getByRole('button',{name:'Отключить интернет'}).isVisible());
@@ -220,6 +257,8 @@ async function run(browser, width, deep) {
 		const updated = panel(page);
 		for (const [style,dark] of [['fluent',false],['fluent',true],['mac',false],['mac',true],['glass',false],['glass',true]]) {
 			await skin(page,style,dark);
+			await assertDetailLayout(updated);
+			assert(await updated.locator('.nf-dv-bar').isHidden(), 'no quota = no artificial progress bar');
 			const spill = await overflow(page);
 			assert(spill.every(n=>n<=2), 'horizontal overflow '+ JSON.stringify({ width, style, dark, spill }));
 			const x = await updated.getByRole('button',{name:'Закрыть'}).boundingBox(), vp = page.viewportSize();
@@ -287,8 +326,55 @@ async function checkBlockMessages(browser) {
 	} finally { await page.close(); }
 }
 
+async function checkLiveCache(browser) {
+	const context = await browser.newContext({ viewport:{width:1280,height:800} });
+	await context.route('http://devices.test/', r=>r.fulfill({ contentType:'text/html', body:'<!doctype html>' }));
+	const key='nightfall-devices-live-total-v1';
+	async function open(initial) {
+		const p=await context.newPage(); await p.goto('http://devices.test/'); await start(p,false,initial);
+		await row(p,'00').waitFor();
+		return p;
+	}
+	const totalCurve = p=>p.locator('.nf-dv-live .nf-dv-spark path').nth(1);
+	const status=p=>p.locator('.nf-dv-live-status');
+	try {
+		const p=await open();
+		assert.equal(await status(p).innerText(),'История накапливается');
+		assert.equal(await p.locator('.nf-dv-live-time span').count(),4);
+		assert.match(await totalCurve(p).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/);
+		await p.evaluate(async()=>{
+			for(let i=0;i<8;i++){__devicesTest.history.now+=15;__devicesTest.history.ts+=15;await __devTick();}
+		});
+		const before=await totalCurve(p).getAttribute('d');
+		assert.equal((before.match(/L/g)||[]).length,8);
+		const stored=await p.evaluate(k=>localStorage.getItem(k),key);
+		assert(!/192\.0\.2|02:00:00|iPhone/.test(stored),'aggregate cache has no client identifiers');
+		assert.deepEqual(JSON.parse(stored).rows.map(r=>r.length),Array(9).fill(4));
+		await p.close();
+		const q=await open({now:10120,ts:10110});
+		assert.equal(await totalCurve(q).getAttribute('d'),before,'previous genuine samples survive same-origin reopening');
+		await row(q,'00').click();
+		assert.match(await panel(q).locator('.nf-dv-spark path').nth(1).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'cached aggregate cannot become MAC history');
+		await q.keyboard.press('Escape');
+		await q.evaluate(async()=>{__devicesTest.history.now+=75;__devicesTest.history.ts+=75;await __devTick();});
+		assert.equal((await totalCurve(q).getAttribute('d')).match(/M/g).length,2,'missed polls leave a real gap');
+		await q.evaluate(async()=>{__devicesTest.history.now+=200;await __devTick();});
+		assert.equal(await totalCurve(q).getAttribute('d'),'');
+		assert.equal(await status(q).innerText(),'Нет данных');
+		await q.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k));v.saved=Date.now()-181000;localStorage.setItem(k,JSON.stringify(v));},key);
+		await q.close();
+		const stale=await open({now:10120,ts:10110});
+		assert.match(await totalCurve(stale).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'browser TTL prevents old data surviving a router clock reset');
+		await stale.evaluate(k=>localStorage.setItem(k,'not-json'),key);await stale.close();
+		const malformed=await open({now:10120,ts:10110});
+		assert.match(await totalCurve(malformed).getAttribute('d'),/^M283\.3 [0-9.]+h-1$/,'malformed storage safely ignored');
+		await malformed.close();
+	} finally { await context.close(); }
+}
+
 async function checkDevices(browser) {
 	await checkBlockMessages(browser);
+	await checkLiveCache(browser);
 	const replay = await browser.newPage({ timezoneId:'Pacific/Honolulu' });
 	try {
 		await start(replay);
