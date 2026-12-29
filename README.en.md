@@ -32,7 +32,9 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 **[Living Seasons](docs/SEASONS.en.md)** · Personalization → Appearance → Seasons. Four seasonal landscapes around the same lake, with wildlife and interactive effects. In winter, clear deep snowdrifts and build snowmen in the Snow Workshop: 85 characters, a constructor and eight fourth-snowball options including random selection.
 
-**v1.33.3 interface.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
+**Released v1.33.3.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
+
+**Upcoming v1.33.4 (not yet released).** Six UI fixes: wrapping journal filters on narrow screens, Telegram button contrast in Aurora, readable actions with an opposite Liquid Glass tone, responsive Startup controls, Glass TG Bot cards and monitor actions, and a Glass LuCI save bar. [Preview screenshots](docs/SHOWCASE.en.md#v1334-preview) · [Draft changelog](docs/CHANGELOG-v1.33.4-draft.md#english).
 
 ## Nightfall at a glance
 

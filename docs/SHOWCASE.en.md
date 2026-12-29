@@ -4,7 +4,20 @@
 
 > These new **Nightfall v1.33.3** images were captured in an isolated browser using the actual theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, readings and events are synthetic; no real-router screenshots are used. They demonstrate the UI, not hardware benchmark results.
 
-> This gallery is pinned to the published v1.33.3. Later layout and contrast fixes belong to the next release and are not represented as already shipped.
+> The main gallery below is pinned to the published v1.33.3. Later layout and contrast fixes belong to the next release and are not represented as already shipped.
+
+## v1.33.4 preview
+
+The upcoming release **has not been published**. Actual PR #362 rendering with synthetic data. Six fixes are shown separately from the released v1.33.3 showcase. [Draft changelog](CHANGELOG-v1.33.4-draft.md#english).
+
+| Fix | Screenshots |
+| --- | --- |
+| Journal on narrow screens | [1](media/showcase-v1.33.4-preview/journal-mobile.jpg) |
+| Telegram contrast in Aurora | [2](media/showcase-v1.33.4-preview/telegram-aurora.jpg) |
+| Forced Liquid Glass tone | [3](media/showcase-v1.33.4-preview/glass-forced-tone.jpg) |
+| Startup at 320 px | [4](media/showcase-v1.33.4-preview/startup-320.jpg) |
+| Glass TG Bot, light / dark winter | [5a](media/showcase-v1.33.4-preview/telegram-glass-light.jpg) · [5b](media/showcase-v1.33.4-preview/telegram-glass-dark.jpg) |
+| Save bar, light / dark winter | [6a](media/showcase-v1.33.4-preview/save-glass-light.jpg) · [6b](media/showcase-v1.33.4-preview/save-glass-dark.jpg) |
 
 
 [Overview](#overview) · [Devices and access](#devices-and-access) · [Resource Monitor](#resource-monitor) · [Telegram](#telegram) · [Seasons and personalization](#seasons-and-personalization) · [Mobile experience](#mobile-experience) · [Stock LuCI pages](#stock-luci-pages) · [Installation and maintenance](#installation-and-maintenance)

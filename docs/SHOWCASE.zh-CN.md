@@ -4,7 +4,20 @@
 
 > 以下 **Nightfall v1.33.3** 新截图在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
 
-> 本图库固定展示已发布的 v1.33.3。后续布局和对比度修复属于下一版本，不代表当前版本已包含这些修复。
+> 下方主图库固定展示已发布的 v1.33.3。后续布局和对比度修复属于下一版本，不代表当前版本已包含这些修复。
+
+## v1.33.4 预览
+
+即将发布的版本**尚未发布**。以下使用 PR #362 的真实界面与模拟数据，六项修复与已发布 v1.33.3 图库分开展示。[更新日志草稿](CHANGELOG-v1.33.4-draft.md#中文)。
+
+| 修复 | 截图 |
+| --- | --- |
+| 窄屏日志 | [1](media/showcase-v1.33.4-preview/journal-mobile.jpg) |
+| 极光预设中的 Telegram 对比度 | [2](media/showcase-v1.33.4-preview/telegram-aurora.jpg) |
+| Liquid Glass 强制色调 | [3](media/showcase-v1.33.4-preview/glass-forced-tone.jpg) |
+| 320 px 自启动页面 | [4](media/showcase-v1.33.4-preview/startup-320.jpg) |
+| 玻璃 TG Bot（浅色 / 深色冬季） | [5a](media/showcase-v1.33.4-preview/telegram-glass-light.jpg) · [5b](media/showcase-v1.33.4-preview/telegram-glass-dark.jpg) |
+| 保存栏（浅色 / 深色冬季） | [6a](media/showcase-v1.33.4-preview/save-glass-light.jpg) · [6b](media/showcase-v1.33.4-preview/save-glass-dark.jpg) |
 
 
 [概览](#概览) · [设备与访问控制](#设备与访问控制) · [资源监控](#资源监控) · [Telegram](#telegram) · [四季与个性化](#四季与个性化) · [移动端](#移动端) · [原生 LuCI 页面](#原生-luci-页面) · [安装与维护](#安装与维护)
