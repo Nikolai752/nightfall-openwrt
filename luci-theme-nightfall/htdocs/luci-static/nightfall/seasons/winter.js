@@ -28,10 +28,10 @@
         document.head.appendChild(lock);
 		// Snow is one continuous foreground scene, but the canvas never receives input.
 		lock.textContent += 'html[data-nf-bg="snow"] body.nf-app > #nf-snow-canvas{z-index:799!important;pointer-events:none!important}@media(min-width:900px){html[data-nf-bg="snow"][data-nf-nav="mini"] body.nf-app > header #topmenu > li > a{filter:drop-shadow(0 1px 2px #081628aa)}html[data-nf-bg="snow"][data-nf-nav="mini"] body.nf-app > header #topmenu > li > a:is(:hover,:focus-visible){background:var(--nf-card)!important}}';
-        // A white bank also sits behind the dark transparent navigation. Give
-        // only its labels an unobtrusive readable backing, not the whole scene.
+        // Keep native idle/hover surfaces; use only a fine contrast shadow on
+        // desktop winter icons/text above pale foreground snow.
         var winterDark='html[data-darkmode="true"][data-nf-bg="snow"] body.nf-app';
-        lock.textContent+=winterDark+' > footer > span{background-color:rgba(13,27,48,.84);color:#e5edf8;border-radius:var(--nf-radius-sm,8px);padding:4px 8px}'+winterDark+' > footer > span a{color:inherit}@media(min-width:900px){'+winterDark+' > header :is(.nf-navbtn,.nf-pers){background-color:rgba(13,27,48,.80)}'+winterDark+' > header :is(.nf-navbtn,.nf-pers):is(:hover,:focus-visible,[aria-expanded="true"]){background-color:rgba(24,43,69,.94)}}@media(max-width:899px){'+winterDark+' #nf-tabbar{background-color:rgba(13,27,48,.84)}}';
+        lock.textContent+=winterDark+' > footer > span{background-color:rgba(13,27,48,.84);color:#e5edf8;border-radius:var(--nf-radius-sm,8px);padding:4px 8px}'+winterDark+' > footer > span a{color:inherit}@media(min-width:900px){'+winterDark+' > header :is(.nf-navbtn,.nf-pers){filter:drop-shadow(0 1px 2px #0e223ad0)}'+winterDark+' > header :is(.nf-navbtn,.nf-pers)[data-nf-snow-ink]{color:#223951;filter:drop-shadow(0 1px 1px #ffffff90)}}@media(max-width:899px){'+winterDark+' #nf-tabbar{background-color:rgba(13,27,48,.84)}}';
 		function clearSelection() {
 			if (!held) return;
 			var sel = window.getSelection();
@@ -185,6 +185,23 @@
 					el.matches('.nf-tile, [data-nf-card]');
 			});
 		}
+        // A white icon over the deep white bank needs darker ink, not a
+        // winter-only button surface. Sample just the three existing controls
+        // at the existing layout cadence, with hysteresis at the snow edge.
+        var navInkSelector='body > header .nf-navbtn,body > header .nf-pers';
+        function navInk(reset){
+            if(loginPage)return;
+            var active=!reset&&w>=900&&api.root.getAttribute('data-darkmode')==='true';
+            document.querySelectorAll(navInkSelector).forEach(function(e){
+                if(!active){e.removeAttribute('data-nf-snow-ink');return;}
+                var r=e.getBoundingClientRect(),t=e.querySelector('span'),label=t&&t.getBoundingClientRect(),
+                    y=r.top+r.height/2,icon=label&&label.width?r.left+21:r.left+r.width/2,
+                    limit=Math.max(top(floor,icon-8),top(floor,icon+8));
+                if(label&&label.width)limit=Math.max(limit,top(floor,label.left),top(floor,label.right));
+                var ink=r.height>0&&y>limit+(e.hasAttribute('data-nf-snow-ink')?-3:5);
+                e.toggleAttribute('data-nf-snow-ink',ink);
+            });
+        }
 		function layout(dt) {
 			var requestedPile=api.settings().pile,pile=requestedPile; if(api.climate&&api.climate.month===1)pile=Math.min(200,pile*1.18); var login = document.body.classList.contains('nf-blank');
 			var vh = viewH(), scroll = window.scrollY;
@@ -218,7 +235,7 @@
 				}
 				surfaces.push(s);
 			});
-			surfaces.push(floor);obstacles=surfaces.slice(0,-1).slice(0,w<768?5:12);
+			surfaces.push(floor);obstacles=surfaces.slice(0,-1).slice(0,w<768?5:12);navInk(false);
 		}
 		function collect(x, y, radius, allowFloor) {
 			var area = 0;
@@ -1776,6 +1793,7 @@ var begin9=performance.now();var dark = api.climate ? api.climate.dark : api.roo
 			},
 			destroy: function () {
 				if (loginStyle) loginStyle.setProperty('z-index', oldZ, priority);
+                navInk(true);
 				listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
 				api.root.style.removeProperty("--wb6-sky");ambientReset();brush.length=0;plantedFirs.length=0;rollingTrail.length=0;firTap=firPress=null;endGallery(); unlock(); if(sky)sky.remove(); lock.remove(); setCursor(''); balls.length = 0; slides.length = 0; held = null;
 			}
