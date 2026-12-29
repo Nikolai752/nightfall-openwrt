@@ -4273,3 +4273,24 @@ msgstr "第 1 行"
 
 msgid "строка 2"
 msgstr "第 2 行"
+
+msgid "Nightfall в Telegram"
+msgstr "Nightfall 官方 Telegram"
+
+msgid "Telegram проекта"
+msgstr "项目 Telegram"
+
+msgid "Официальные каналы проекта"
+msgstr "项目官方频道"
+
+msgid "Новости и релизы"
+msgstr "公告与版本发布"
+
+msgid "Анонсы обновлений и инструкции"
+msgstr "更新公告与使用指南"
+
+msgid "Сообщество и поддержка"
+msgstr "社区与支持"
+
+msgid "Обсуждения и помощь"
+msgstr "讨论与帮助"

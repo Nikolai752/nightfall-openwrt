@@ -10,6 +10,10 @@ The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment a
 
 Connected an extender through transparent WDS? The [native WDS guide](docs/native-wds.md) explains why Nightfall shows downstream devices while the stock wireless association list labels only the connected radio peer. Client signal measurements remain on the extender.
 
+## Where are the official Telegram channels?
+
+Starting with v1.33.5, open Project Telegram next to Personalization. In the collapsed sidebar it is the paper-plane icon; on phones, open the top menu first. Select [News and releases](https://t.me/nightfall_openwrt) or [Community and support](https://t.me/nightfall_openwrt_community). The public links require no bot setup or token.
+
 ## How do I open Seasons and restore snowfall?
 
 Open **Personalization → Appearance → Seasons → Winter → Interactive snow**. Set snowfall intensity above zero and enable Interactivity for snowman building and reactions. If cards are dark but the landscape is daytime, set Time of day to Follow theme. Use 200% for a deep bottom snowbank; card-top snow does not get the extra depth, and the bottom bank remains a continuous foreground layer. If snow hides a label, sweep it away with the pointer; native buttons and links still work. On phones, lower the snow depth if needed. The gallery and constructor are in Snow Workshop. Reduced motion or disabled animation leaves a static frame. After upgrading, sign in again and press Ctrl+F5 (reopen the page or web app on phones). [Snow Workshop](docs/WINTER-BLUE.en.md) · [Four seasons](docs/SEASONS.en.md)

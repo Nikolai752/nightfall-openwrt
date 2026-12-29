@@ -4,6 +4,8 @@
 
 **Simplified Chinese in LuCI.** [Version 1.32.2](../CHANGELOG.md) fixes Russian labels in the self-monitoring widget, measurement units and diagnostics. After updating, sign in to LuCI again and press `Ctrl+F5`.
 
+**Official project channels:** Project Telegram next to Personalization opens release news and the community. These public links are separate from router bot settings.
+
 ## Features
 
 **Theme**

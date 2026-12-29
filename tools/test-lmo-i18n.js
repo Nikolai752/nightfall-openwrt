@@ -39,7 +39,8 @@ try {
 		'Архив проверен. Нажмите «Восстановить настройки», когда будете готовы.',
 		'Перезагрузите страницу LuCI, чтобы применить настройки персонализации.',
 		'время;тип;событие', 'время;приоритет;служба;сообщение',
-		'Снежная мастерская', 'Монитор ресурсов'
+		'Снежная мастерская', 'Монитор ресурсов',
+		"Nightfall в Telegram", "Telegram проекта", "Официальные каналы проекта", "Новости и релизы", "Анонсы обновлений и инструкции", "Сообщество и поддержка", "Обсуждения и помощь"
 	];
 	const expected = {
 		en: [
@@ -47,13 +48,15 @@ try {
 			'Disable per-app traffic tracking?', 'This restores the previous dnsmasq DNS logging settings.',
 			'line 1','line 2', 'Archive verified. Select “Restore settings” when ready.',
 			'Reload LuCI to apply your personalization settings.', 'time;type;event', 'time;priority;service;message',
-			'Snow Workshop', 'Resource Monitor'
+			'Snow Workshop', 'Resource Monitor',
+			"Nightfall on Telegram", "Project Telegram", "Official project channels", "News and releases", "Update announcements and guides", "Community and support", "Discussions and help"
 		],
 		'zh-cn': [
 			'启用按应用流量统计？','将启用 dnsmasq 的 DNS 日志（存于路由器内存），dnsmasq 会重启几秒钟。',
 			'关闭按应用流量统计？','dnsmasq 的 DNS 日志将恢复原设置。',
 			'第 1 行','第 2 行','归档已验证。准备好后请点击“恢复设置”。','请刷新 LuCI 页面以应用个性化设置。',
-			'时间;类型;事件','时间;优先级;服务;消息','雪人工坊','资源监控'
+			'时间;类型;事件','时间;优先级;服务;消息','雪人工坊','资源监控',
+			"Nightfall 官方 Telegram", "项目 Telegram", "项目官方频道", "公告与版本发布", "更新公告与使用指南", "社区与支持", "讨论与帮助"
 		],
 		ru: keys
 	};
@@ -93,6 +96,6 @@ try {
 			assert.equal(header.match(/\n/g).length,1);
 			assert(!header.includes('\\n'));
 		}
-		console.log(`Compiled LuCI catalogs ${lang}: confirmation, gallery, backup and CSV passed`);
+		console.log(`Compiled LuCI catalogs ${lang}: confirmation, gallery, backup, CSV and community menu passed`);
 	}
 } finally { fs.rmSync(temp, {recursive:true, force:true}); }

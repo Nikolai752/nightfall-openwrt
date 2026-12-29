@@ -56,10 +56,12 @@
 		pop.querySelector('.nf-seg[aria-label="' + tr('Режим') + '"]').toggleAttribute('data-fixed', root.hasAttribute('data-nf-fixed') || !!prefs.schedule);
 	}
 
+	var closeCommunity = null;
 	function toggle(open) {
 		if (!pop) buildPanel();
 
 		var show = open == null ? !pop.classList.contains('open') : open;
+		if (show && closeCommunity) closeCommunity(false);
 		pop.classList.toggle('open', show);
 		if (btn) btn.setAttribute('aria-expanded', String(show));
 	}
@@ -87,6 +89,9 @@
 		btn.classList.remove('nf-pers'); btn.classList.add('nf-pers-main', 'nf-pers');
 		btn = document.querySelector('.nf-pers-main');
 		refreshQuick();
+		closeCommunity = initCommunity(btn, function () {
+			if (pop && pop.classList.contains('open')) toggle(false);
+		});
 
 		initTabbar();
 		initMobile();

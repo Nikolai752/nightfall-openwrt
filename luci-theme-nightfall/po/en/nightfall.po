@@ -4675,3 +4675,24 @@ msgstr "Clockmaker"
 
 msgid "Иллюзионист"
 msgstr "Illusionist"
+
+msgid "Nightfall в Telegram"
+msgstr "Nightfall on Telegram"
+
+msgid "Telegram проекта"
+msgstr "Project Telegram"
+
+msgid "Официальные каналы проекта"
+msgstr "Official project channels"
+
+msgid "Новости и релизы"
+msgstr "News and releases"
+
+msgid "Анонсы обновлений и инструкции"
+msgstr "Update announcements and guides"
+
+msgid "Сообщество и поддержка"
+msgstr "Community and support"
+
+msgid "Обсуждения и помощь"
+msgstr "Discussions and help"

@@ -123,7 +123,7 @@
 			for (var n = t; n && n !== document.body; n = n.parentNode) {
 				if (n.nodeType !== 1) continue;
 				if (/^(INPUT|SELECT|TEXTAREA|CANVAS|SVG|svg)$/.test(n.tagName) || n.isContentEditable) return true;
-				if (n.matches && n.matches('.nf-pop, #nf-sheet, .modal, .cbi-dropdown, .nf-live-grid, #nf-tabbar')) return true;
+				if (n.matches && n.matches('.nf-pop, .nf-community-pop, #nf-sheet, .modal, .cbi-dropdown, .nf-live-grid, #nf-tabbar')) return true;
 				if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return true;
 			}
 			return false;
