@@ -104,16 +104,7 @@
 		var nb = h('button', { type: 'button', 'class': 'nf-navbtn', title: tr('Свернуть / развернуть меню'), onclick: function () { set('navMini', !prefs.navMini); } }, [ h('span', { text: tr('Свернуть меню') }) ]);
 		qbtn.parentNode.insertBefore(nb, qbtn);
 
-		/* Ctrl/Cmd+K or "/" focuses the menu search */
-		document.addEventListener('keydown', function (ev) {
-			var t = ev.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-			var hit = ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') || (ev.key === '/' && !typing && !ev.ctrlKey && !ev.metaKey && !ev.altKey);
-			var f = document.getElementById('nf-find');
-			if (!hit || !f) return;
-			ev.preventDefault();
-			document.body.classList.add('nf-nav-open');
-			f.focus(); f.select();
-		});
+		/* Menu keyboard navigation is owned by menu-nightfall.js. */
 
 		btn.addEventListener('click', function (ev) { ev.stopPropagation(); toggle(); });
 		document.addEventListener('click', function (ev) {

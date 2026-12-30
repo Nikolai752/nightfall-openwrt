@@ -75,4 +75,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/overview-leases.css.part \
     cascade/dropdowns.css.part \
     cascade/unified.css.part \
-    cascade/community.css.part
+    cascade/community.css.part \
+    cascade/menu-search.css.part

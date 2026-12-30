@@ -4704,3 +4704,26 @@ msgstr "钟表匠"
 msgid "Иллюзионист"
 msgstr "幻术师"
 
+msgid "Очистить"
+msgstr "清除"
+
+msgid "Навигация"
+msgstr "导航"
+
+msgid "Быстрый переход"
+msgstr "快速导航"
+
+msgid "Найдено: %d"
+msgstr "找到 %d 项结果"
+
+msgid "Например, монитор"
+msgstr "例如：监控"
+
+msgid "Попробуйте другой запрос"
+msgstr "请尝试其他搜索词"
+
+msgid "Выбор"
+msgstr "选择"
+
+msgid "Открыть"
+msgstr "打开"

@@ -218,6 +218,7 @@ jobs:
           node tools/test-glass-forms.js
           node tools/test-overview-app-glass.js
           node tools/test-mini-sidebar-material.js
+          NF_TEST_SEARCH_PIXELS=1 node tools/test-navigation-search.js
 
   mobile-webkit:
     name: WebKit · Wi-Fi and access panels (desktop + phone)
@@ -239,6 +240,7 @@ jobs:
           NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
           NF_TEST_ENGINE=webkit node tools/test-mini-sidebar-material.js
+          NF_TEST_ENGINE=webkit node tools/test-navigation-search.js
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)

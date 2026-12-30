@@ -279,6 +279,10 @@ logread | grep -Ei 'nightfall|telegram|nightfall-tg' | tail -n 60
 
 ## 主题外观与设置
 
+### 侧边栏折叠后，怎样查找页面？
+
+点击侧边栏的放大镜，或按 **Ctrl+K**（Mac 上为 **Cmd+K**）。在手机上，先打开顶部菜单，再点搜索框。输入页面或栏目名称，然后点选结果；也可以用方向键选择并按 **Enter** 打开。按 **Esc** 关闭搜索。搜索结果只包含当前 LuCI 菜单中可访问的页面。这里搜索的是菜单，不会扫描 Wi-Fi。[进一步了解导航](docs/FEATURES.zh-CN.md)。
+
 ### Liquid Glass 中已打开的下拉列表被保存栏遮挡（[#238](https://github.com/Nikolai752/nightfall-openwrt/issues/238)）
 
 例如“网络 → DNS → 日志 → 日志设施”或“缓存 → 缓存任意资源记录”。这是 Glass 卡片的层级问题，并非 DNS 服务故障。v1.33.2 修复了下拉列表打开时的层级。**正式发布后**，请更新至带签名的稳定版 v1.33.2 或更新版本，重新登录 LuCI 并按 Ctrl+F5；手机端请关闭并重新打开网页或 Web 应用。更新可用前，可在个性化设置中临时选择 Windows 11（Mica/Fluent）。若问题仍存在，请注明 Nightfall 版本、浏览器、主题样式、窗口尺寸及具体表单字段，并隐藏截图中的 IP、MAC 地址和个人信息。
