@@ -89,7 +89,7 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle:focus-visible { 
   background: var(--nf-card) !important;
 }
 html[data-nf-style="glass"][data-nf-glass="on"] #view .network-status-table:has(~ #wifi_assoclist_table) > .ifacebox {
-  background: color-mix(in srgb, var(--nf-card) 78%, transparent) !important;
+  background: color-mix(in srgb, var(--nf-accent) 8%, transparent) !important;
 }
 #view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-head {
   padding: 8px 14px;

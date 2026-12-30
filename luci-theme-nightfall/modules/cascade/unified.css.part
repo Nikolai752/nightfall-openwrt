@@ -366,9 +366,11 @@ html[data-nf-style="glass"][data-nf-glass="on"] :is(.nfw-dlg .nfw-bar, .nfw-dlg 
 	-webkit-backdrop-filter: blur(14px);
 	backdrop-filter: blur(14px);
 }
-html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-world, .nfw-dlg) {
-	--wave: color-mix(in srgb, var(--nf-card) 36%, transparent);
-	--sw-card: var(--wave);
+/* Match the scoped dialog palettes above. Only the outer shell needs blur. */
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-pop dialog.nf-world, .nfw-row dialog.nfw-dlg) {
+	--wave: color-mix(in srgb, var(--nf-accent) 8%, transparent);
+	--edge: color-mix(in srgb, var(--nf-accent) 22%, var(--nf-stroke));
+	--tint: color-mix(in srgb, var(--nf-accent) 45%, var(--ink));
 }
 /* The same device panel opens in the sidebar without native dialog support. */
 html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv :is(.nf-dv-side, .nf-dv-dialog, .nf-dv-catalog) {

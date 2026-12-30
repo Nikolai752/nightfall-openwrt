@@ -116,8 +116,18 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				<div class="nf-quick-menu"></div><details class="nf-viewmenu" open><div class="nf-viewlist"></div></details>
 				<div class="nf-community-pop"></div><div class="nf-board"></div>
 				<div class="nf-dlg-bg nf-apps-overlay"><div class="nf-dlg nf-apps-dialog"></div></div>
-				<div class="nf-pop nf-ed"><div class="nfw-row"><dialog class="nfw-dlg" open></dialog></div>
-					<dialog class="nf-world" open></dialog></div>
+				<div class="nf-pop nf-ed"><dialog class="nf-world" open>
+					<div class="nf-world-scenes"><button class="nf-season-card">Winter</button></div>
+					<label class="nf-world-field"><select class="nf-sel"></select></label>
+					<details class="nf-world-snow" open><div class="nf-snow-settings"><div class="nfw-row">
+						<div class="nfw-atmos-grid"><label class="nfw-toggle">Lights</label></div>
+						<dialog class="nfw-dlg" open><button class="nfw-item">Snowman</button></dialog>
+					</div></div></details>
+				</dialog></div>
+				<div id="view"><div class="cbi-section">
+					<div class="network-status-table"><div class="ifacebox"><div class="ifacebox-head active">radio0</div></div></div>
+					<table id="wifi_assoclist_table"></table>
+				</div></div>
 				<div id="nf-sheet" class="open"><div class="nf-sheet-p"></div></div>
 				<div id="nf-tip"></div><div class="nf-dtip"></div>
 				<div class="nf-dv"><div class="nf-dv-note nf-dv-toast">Saved</div></div>
@@ -157,6 +167,12 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 						if ((paint(item).ink > 128) !== dark) bad.push([darkmode,nfGtone,item.outerHTML]);
 					}
 					const baseline = panels.map(paint);
+					const inner = document.querySelectorAll('.nf-season-card, .nf-world-field select, .nf-world-snow, .nfw-toggle, .nfw-item, .ifacebox');
+					for (const item of inner) {
+						const s = paint(item);
+						if (s.alpha <= 0 || s.alpha > 110 || s.image !== 'none' || s.blur !== 'none' || (s.ink > 128) !== dark)
+							bad.push([darkmode,nfGtone,item.className,s]);
+					}
 					for (const item of document.querySelectorAll('.nf-pop .nf-bg-group, .nf-pop .nf-bg-group button')) {
 						if (paint(item).alpha > 110) bad.push([darkmode,nfGtone,item.className,'opaque gallery']);
 					}
@@ -183,6 +199,9 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 							bad.push([darkmode,nfGtone,el.className || el.id,s,dense]);
 					});
 					root.dataset.nfGlass = 'off';
+					for (const item of inner) {
+						if (paint(item).alpha < 240) bad.push([darkmode,nfGtone,item.className,'disabled']);
+					}
 					if (paint(document.querySelector('.nf-dlg')).blur !== 'none') bad.push('disabled');
 				}
 				return bad;
