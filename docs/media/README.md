@@ -2,7 +2,9 @@
 
 [Русский README](../../README.md) · [English README](../../README.en.md) · [简体中文](../../README.zh-CN.md)
 
-**Current showcase · Актуальная галерея · 当前功能展示 (v1.33.3):** [RU](../SHOWCASE.md) · [EN](../SHOWCASE.en.md) · [简体中文](../SHOWCASE.zh-CN.md)
+**Showcase · Галерея · 功能展示 (v1.33.3–v1.33.6):** [RU](../SHOWCASE.md) · [EN](../SHOWCASE.en.md) · [简体中文](../SHOWCASE.zh-CN.md)
+
+**v1.33.6 development comparisons · Сравнения при подготовке v1.33.6 · v1.33.6 开发版本对比** [RU](../SHOWCASE.md#v1336) · [EN](../SHOWCASE.en.md#v1336) · [简体中文](../SHOWCASE.zh-CN.md#v1336) · [Provenance](showcase-v1.33.6-preview/README.md).
 
 **v1.33.4 development screenshots · Снимки при подготовке v1.33.4 · v1.33.4 开发版本截图** [RU](../SHOWCASE.md#предварительно-v1334) · [EN](../SHOWCASE.en.md#v1334-preview) · [简体中文](../SHOWCASE.zh-CN.md#v1334-预览) · [Provenance](showcase-v1.33.4-preview/README.md).
 

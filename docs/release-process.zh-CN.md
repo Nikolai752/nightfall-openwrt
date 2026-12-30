@@ -12,6 +12,8 @@
 3. 测试 ZIP 中的归档使用一次性密钥签名，请用同一 ZIP 内的安装程序验证。日常安装请使用稳定版。
 4. 检查测试归档并在路由器上测试。CI 失败或网络改动尚未验证时不要合并。
 
+**验证 v1.33.6 候选版。** “Test build archive” 在隔离的原版 OpenWrt 25.12.6 和 25.12.7 根文件系统中，将官方 v1.33.5 升级到已签名的测试构建。它使用固定的 SHA‑256 值和发布公钥验证原版文件，确认配置、历史数据和配对信息保留，并检查损坏的归档或降级尝试不会更改目标。这不是路由器实机测试，也不会发布版本：只有稳定版发布工作流会更新 `latest.json` 及其签名。
+
 ## 2. 版本和文档
 准备发布前：
 - 更新 `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`。CSS 或 JS 变更时，更新 `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` 中统一的缓存版本参数 `?v=…`，确保所有引用的资源使用相同参数。
