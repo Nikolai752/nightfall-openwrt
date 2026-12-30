@@ -65,6 +65,27 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				assert.deepEqual(result, [true,true,true,true,true,true], JSON.stringify({style,dark,width,result}));
 			}
 		}
+		// Native LuCI UITextfield password markup (including the separate mobile.css).
+		// The row used to have height 30px with 44px children, covering the hint.
+		const passwordPage = await browser.newPage({ viewport: {width:320,height:760}, isMobile:true, hasTouch:true });
+		try {
+			await passwordPage.setContent('<!doctype html><html data-nf-style="glass" data-nf-glass="on"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body class="nf-app"><main id="maincontent"><div id="view"><div class="cbi-section"><div class="cbi-value"><label class="cbi-value-title">Password</label><div class="cbi-value-field"><div><div class="control-group"><input class="cbi-input-password" type="password"><button class="cbi-button cbi-button-neutral" aria-label="Reveal/hide password">∗</button></div></div><div class="cbi-value-description">Password strength: Strong</div></div></div></div></div></main></body></html>');
+			await passwordPage.addStyleTag({content:fs.readFileSync(path.join(assets,'cascade.css'),'utf8') + '\n@media only screen and (max-device-width:854px){' + fs.readFileSync(path.join(assets,'mobile.css'),'utf8') + '}'});
+			for (const width of [320,390,768,1280]) {
+				await passwordPage.setViewportSize({width,height:760});
+				const failures = await passwordPage.evaluate(() => {
+					const bad=[], root=document.documentElement, field=document.querySelector('.cbi-input-password');
+					const group=field.parentElement, button=group.querySelector('button'), desc=document.querySelector('.cbi-value-description');
+					for(const nfStyle of ['', 'glass', 'mac']) for(const darkmode of ['true','false']) for(const nfGlass of ['on','off']) for(const type of ['password','text']) {
+						Object.assign(root.dataset,{nfStyle,darkmode,nfGlass});field.type=type;
+						const a=group.getBoundingClientRect(), b=field.getBoundingClientRect(), c=button.getBoundingClientRect(), d=desc.getBoundingClientRect();
+						if(a.bottom+1 < Math.max(b.bottom,c.bottom) || d.top+1 < Math.max(b.bottom,c.bottom) || c.right>innerWidth+1 || (innerWidth<=899 && (b.right>c.left+1 || c.width<44)))
+							bad.push([nfStyle,darkmode,nfGlass,type,a.bottom,b.bottom,c.bottom,c.width,d.top]);
+					}return bad;
+				});
+				assert.deepEqual(failures, [], 'Password field containment at '+width+': '+JSON.stringify(failures));
+			}
+		} finally { await passwordPage.close(); }
 		// Check the effective paint, including sticky headers and nested cards.
 		// A fixed 94% tint still passed the old "has backdrop-filter" check.
 		await p.evaluate(() => {

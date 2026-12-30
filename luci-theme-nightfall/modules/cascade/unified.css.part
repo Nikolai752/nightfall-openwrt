@@ -473,3 +473,18 @@ html[data-nf-style] #modal_overlay > .modal > .nfm-dc { min-width: 0; }
 	}
 	html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i > span { grid-column: 2; }
 }
+
+/* LuCI's mobile sheet assumes 30px control groups, but the password field
+ * and reveal button use 44px touch targets. Let this pair size its own row
+ * so subsequent descriptions cannot overlap it; keep desktop unchanged. */
+@media (max-width: 899px) {
+	html[data-nf-style] #view .control-group:has(> input.cbi-input-password) {
+		display: flex; align-items: stretch; gap: 6px; height: auto; min-height: 44px; max-width: 100%;
+	}
+	html[data-nf-style] #view .control-group > input.cbi-input-password {
+		min-width: 0; flex: 1 1 0; width: auto;
+	}
+	html[data-nf-style] #view .control-group > input.cbi-input-password + button {
+		margin-left: 0; min-width: 44px; flex: 0 0 auto; border-radius: var(--nf-field-radius);
+	}
+}
