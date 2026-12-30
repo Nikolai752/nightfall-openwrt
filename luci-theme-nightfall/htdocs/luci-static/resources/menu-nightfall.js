@@ -254,15 +254,20 @@ return baseclass.extend({
 			])
 		]);
 		document.body.appendChild(panel);
-		const mq = window.matchMedia('(max-width: 899px)');
-		const mode = () => mq.matches ? 'mobile' : document.documentElement.dataset.nfNav === 'mini' ? 'mini' : 'full';
+		/* During a WebKit viewport change, a retained MediaQueryList may expose
+		 * the previous width until its change event; a new query uses current CSS. */
+		const mode = () => window.matchMedia('(max-width: 899px)').matches ? 'mobile' : document.documentElement.dataset.nfNav === 'mini' ? 'mini' : 'full';
 		const burger = () => document.querySelector('header .nf-burger');
 		const drawer = open => {
 			document.body.classList.toggle('nf-nav-open', open);
 			if (burger()) burger().setAttribute('aria-expanded', String(open));
 		};
 		const visible = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-		const focus = el => { if (visible(el)) { el.focus({ preventScroll: true }); return true; } return false; };
+		const focus = el => {
+			if (!visible(el)) return false;
+			el.focus({ preventScroll: true });
+			return document.activeElement === el;
+		};
 		const dialogOpen = () => document.body.classList.contains('modal-overlay-active') ||
 			Array.from(document.querySelectorAll('.modal, .nf-dlg, .nf-pop.open, [role="dialog"]:not(#nf-search-panel)')).some(visible);
 		let selection = [], index = -1, openedMode = null, previous = null, openedDrawer = false, composing = false;
@@ -302,7 +307,7 @@ return baseclass.extend({
 		}
 		function close(returnFocus, restoreDrawer) {
 			if (panel.hidden) return;
-			const oldMode = openedMode, oldPrevious = previous, wasOpened = openedDrawer;
+			const oldMode = openedMode, oldPrevious = previous, wasOpened = openedDrawer, current = mode();
 			panel.hidden = true;
 			trigger.setAttribute('aria-expanded', 'false');
 			input.setAttribute('aria-expanded', 'false');
@@ -310,16 +315,24 @@ return baseclass.extend({
 			document.body.classList.remove('nf-search-open');
 			openedMode = previous = null;
 			openedDrawer = composing = false;
-			if (restoreDrawer && oldMode === 'mobile' && wasOpened) drawer(false);
+			if (restoreDrawer && oldMode === 'mobile' && (wasOpened || current !== oldMode)) drawer(false);
 			if (returnFocus) {
-				if (oldMode === 'mobile' && wasOpened && restoreDrawer && mode() === 'mobile') focus(burger());
-				else if (!focus(oldPrevious)) focus(mode() === 'mini' ? trigger : mode() === 'mobile' && !document.body.classList.contains('nf-nav-open') ? burger() : input);
+				const fallback = current === 'mini' ? trigger : current === 'mobile' && !document.body.classList.contains('nf-nav-open') ? burger() : input;
+				if (oldMode !== current || oldMode === 'mobile' && wasOpened && restoreDrawer || !focus(oldPrevious))
+					focus(fallback);
 			}
 		}
-		function position() {
+		/* Resize and preference observers may not have run their next frame yet.
+		 * Reconcile before processing a new action as well as from layout updates,
+		 * otherwise that frame can close a freshly invoked shortcut. */
+		function reconcile(returnFocus) {
 			if (panel.hidden) return;
-			if (openedMode !== mode()) { close(panel.contains(document.activeElement), true); return; }
-			if (openedMode === 'mobile' && !document.body.classList.contains('nf-nav-open')) { close(panel.contains(document.activeElement), false); return; }
+			if (openedMode !== mode()) close(returnFocus, true);
+			else if (openedMode === 'mobile' && !document.body.classList.contains('nf-nav-open')) close(returnFocus, false);
+		}
+		function position() {
+			reconcile(panel.contains(document.activeElement));
+			if (panel.hidden) return;
 			if (dialogOpen()) { close(false, true); return; }
 			const vv = window.visualViewport;
 			const vx = vv ? vv.offsetLeft : 0, vy = vv ? vv.offsetTop : 0;
@@ -336,6 +349,7 @@ return baseclass.extend({
 			panel.style.setProperty('--nf-search-height', Math.max(110, vy + vh - top - 12) + 'px');
 		}
 		function open(origin, value) {
+			reconcile(false);
 			if (mode() === 'full' || dialogOpen()) return;
 			if (!panel.hidden) { query.focus({ preventScroll: true }); query.select(); return; }
 			previous = origin;
@@ -384,7 +398,10 @@ return baseclass.extend({
 				location.href = inlineHits[Math.max(0, inlineIndex)].href;
 			}
 		});
-		trigger.addEventListener('click', () => panel.hidden ? open(trigger) : close(true, true));
+		trigger.addEventListener('click', () => {
+			reconcile(false);
+			if (panel.hidden) open(trigger); else close(true, true);
+		});
 		closeButton.addEventListener('click', () => close(true, true));
 		clear.addEventListener('click', () => { query.value = ''; renderResults(); query.focus({ preventScroll: true }); });
 		query.addEventListener('compositionstart', () => { composing = true; });
@@ -413,6 +430,7 @@ return baseclass.extend({
 			const hit = !ev.altKey && ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k' || !typing && ev.key === '/' && !ev.ctrlKey && !ev.metaKey);
 			if (!hit || dialogOpen()) return;
 			ev.preventDefault();
+			reconcile(false);
 			if (mode() === 'full') { input.focus(); input.select(); }
 			else open(mode() === 'mini' ? trigger : document.body.classList.contains('nf-nav-open') ? input : burger());
 		}, true);

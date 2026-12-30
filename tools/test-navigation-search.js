@@ -89,6 +89,56 @@ async function run(browser){
   assert(g.overflow<=Math.max(overflow,g.viewport[0])+1,msg+' — no new viewport overflow');
   assert(g.shadow!=='none'||g.border!=='none',msg+' — panel must have a visual boundary');return g;
  }
+ // Real viewport and keyboard. Hold only RAF during a resize so that a user
+ // shortcut can arrive before a slow browser has processed the new layout.
+ // Resolve real animation frames rather than sleeping or ignoring focus errors.
+ async function holdLayout(p){
+  await p.evaluate(()=>{
+   const raf=window.requestAnimationFrame.bind(window),caf=window.cancelAnimationFrame.bind(window);
+   const callbacks=new Map();let ticket=0;
+   window.requestAnimationFrame=cb=>{const n=--ticket;callbacks.set(n,cb);return n;};
+   window.cancelAnimationFrame=n=>{if(!callbacks.delete(n))caf(n);};
+   window.__nfReleaseLayout=()=>{window.requestAnimationFrame=raf;window.cancelAnimationFrame=caf;
+    for(const cb of callbacks.values())raf(cb);
+    delete window.__nfReleaseLayout;return new Promise(done=>raf(()=>raf(done)));};
+  });
+ }
+ async function resizeChecks(){
+  for(const [from,to,mini] of [[390,1280,true],[1280,390,true],[390,1280,false]]){
+   const f=await fixture(browser,{width:from,mini}),p=f.page;try{
+    if(from<900)await p.locator('.nf-burger').click();
+    await open(p);await holdLayout(p);await p.setViewportSize({width:to,height:800});
+    await p.keyboard.press('Control+k');await p.evaluate(()=>window.__nfReleaseLayout());
+    const full=to>=900&&!mini;const id=full?'nf-find':'nf-search-query';
+    assert.deepEqual(await p.evaluate(()=>({hidden:document.querySelector('#nf-search-panel').hidden,id:document.activeElement?.id})),
+     {hidden:full,id},'Ctrl+K before the resize frame must honor the new mode '+from+'→'+to+' mini='+mini);
+    if(!full){await p.locator(inputSel).fill('Demo');await checkGeometry(p,'resized search',await p.evaluate(()=>document.documentElement.scrollWidth));await p.keyboard.press('Escape');await closed(p);}
+    assert.deepEqual(f.errors,[]);
+   }finally{await f.ctx.close();}
+  }
+  // No mocked frames here: WebKit can deliver a cached MediaQueryList's
+  // change event after the shortcut even though a fresh CSS query is current.
+  {const f=await fixture(browser,{width:1280,mini:true}),p=f.page;try{
+   await open(p);
+   for(let turn=0;turn<16;turn++){
+    const width=turn%2===0?390:1280;
+    await p.setViewportSize({width,height:800});await p.keyboard.press('Control+k');
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    assert.deepEqual(await p.evaluate(()=>({hidden:document.querySelector('#nf-search-panel').hidden,id:document.activeElement?.id})),
+     {hidden:false,id:'nf-search-query'},'Shortcut must survive the viewport media transition '+turn+' at '+width);
+    if(turn%4===0){await p.keyboard.press('Escape');await closed(p);}
+   }
+   assert.deepEqual(f.errors,[]);
+  }finally{await f.ctx.close();}}
+  // With no new open request the old mobile dialog must close and a usable
+  // desktop rail control must receive focus before a new Ctrl+K opens it again.
+  const f=await fixture(browser,{width:390,mini:true}),p=f.page;try{
+   await p.locator('.nf-burger').click();await open(p);await p.setViewportSize({width:1280,height:800});await closed(p);
+   await p.waitForFunction(()=>document.activeElement===document.querySelector('.nf-search-trigger'));
+   await open(p);await p.keyboard.press('Escape');await closed(p);assert.deepEqual(f.errors,[]);
+  }finally{await f.ctx.close();}
+ }
+ if(process.env.NF_TEST_SEARCH_RESIZE_ONLY==='1'){await resizeChecks();console.log('Navigation search resize + focus handoff OK');return;}
  // Original expanded desktop affordance still filters real rendered category links.
  {const f=await fixture(browser);const p=f.page;try{
  const original=p.locator('#nf-find');
@@ -196,19 +246,7 @@ async function run(browser){
  await p.locator(inputSel).press('Escape');await closed(p);
  assert.deepEqual(f.destinations,[]);assert.deepEqual(f.errors,[]);
  }finally{await f.ctx.close();}}
- // Resize while the mobile drawer is open must not leave the page obscured
- // by an inaccessible search dialog at the desktop breakpoint.
- {const f=await fixture(browser,{width:390,mini:true});const p=f.page;try{
- await p.locator('.nf-burger').click();await open(p);
- await p.setViewportSize({width:1280,height:800});
- if(await p.locator(panelSel).isVisible()){
-  await p.locator(inputSel).fill('Demo');
-  await checkGeometry(p,'resize to desktop',await p.evaluate(()=>document.documentElement.scrollWidth));
-  await p.keyboard.press('Escape');await closed(p);
- }
- await open(p);await p.keyboard.press('Escape');await closed(p);
- assert.deepEqual(f.errors,[]);
- }finally{await f.ctx.close();}}
+ await resizeChecks();
  if(process.env.NF_TEST_SEARCH_PIXELS==='1')for(const width of [320,1280]){
   const f=await fixture(browser,{width,mini:true,touch:width===320}),p=f.page,dlg=p.locator(panelSel);
   try{
