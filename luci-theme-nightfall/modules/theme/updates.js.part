@@ -281,12 +281,6 @@
 					sec.appendChild(h('div', { 'class': 'nf-cl-row' }, [ h('span', { 'class': 'nf-cl-b ' + k[0], text: k[1] }), inlineMd(h('span', { 'class': 'nf-cl-x' }), txt) ]));
 				} else sec.appendChild(h(/^###/.test(ln) ? 'h6' : 'p', { text: ln.replace(/^#+\s*/, '') }));
 			});
-			/* Move a repeated category to the heading. Keep mixed rows and warnings labelled. */
-			var labels = sec.querySelectorAll('.nf-cl-b');
-			if (labels.length > 1 && Array.prototype.every.call(labels, function (label) { return label.classList.contains('new'); })) {
-				head.appendChild(labels[0]);
-				for (var j = 1; j < labels.length; j++) labels[j].remove();
-			}
 			wrap.appendChild(sec);
 		});
 		return wrap;

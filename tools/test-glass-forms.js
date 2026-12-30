@@ -107,7 +107,12 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					<div class="modal"><div class="nfm-evlist"></div><div class="button-row"></div></div>
 					<div class="modal"><select class="nfm-sel"></select><div class="alert-message warning nf-test-nested-alert">Invalid form input</div><div class="button-row"></div></div>
 				</div>
-				<div class="nf-pop"></div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
+				<div class="nf-pop">
+					<div class="nf-tabs"><button aria-selected="true">More</button></div>
+					<div class="nf-seg nf-seg-grid"><button aria-pressed="true">Click</button></div>
+					<section class="nf-bg-group"><button class="nf-bg-group-head">Nature</button>
+						<button class="nf-bg-card">Ocean</button></section>
+				</div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
 				<div class="nf-quick-menu"></div><details class="nf-viewmenu" open><div class="nf-viewlist"></div></details>
 				<div class="nf-community-pop"></div><div class="nf-board"></div>
 				<div class="nf-dlg-bg nf-apps-overlay"><div class="nf-dlg nf-apps-dialog"></div></div>
@@ -152,6 +157,15 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 						if ((paint(item).ink > 128) !== dark) bad.push([darkmode,nfGtone,item.outerHTML]);
 					}
 					const baseline = panels.map(paint);
+					for (const item of document.querySelectorAll('.nf-pop .nf-bg-group, .nf-pop .nf-bg-group button')) {
+						if (paint(item).alpha > 110) bad.push([darkmode,nfGtone,item.className,'opaque gallery']);
+					}
+					for (const group of document.querySelectorAll('.nf-pop .nf-tabs, .nf-pop .nf-seg')) {
+						const track = paint(group), selected = paint(group.firstElementChild);
+						if (track.alpha <= 0 || track.alpha >= selected.alpha || selected.alpha > 110 ||
+							track.blur !== 'none' || selected.blur !== 'none' || (selected.ink > 128) !== dark)
+							bad.push([darkmode,nfGtone,group.className,track,selected]);
+					}
 					for (const el of document.querySelectorAll('.nf-dlg-h, .nfm-tg-head, .button-row, .nf-wchart, .nf-dv-grp, .nfm-card .nfm-card, .nfm-cfg-actions')) {
 						const s = paint(el);
 						// Only sticky action bars need their own blur over scrolling form fields.

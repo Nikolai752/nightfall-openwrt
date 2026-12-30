@@ -609,7 +609,6 @@ body[data-page="admin-system-startup"] #view .cbi-section[data-tab="init"] { con
 }
 .nf-upd-card > .nf-upd-log .nf-cl { background: none; margin: 0; border: 0; padding: 0; }
 .nf-upd-card > .nf-upd-log .nf-cl-head { align-items: center; margin: 0; padding: 18px 0 12px; gap: 5px 12px; }
-.nf-upd-log .nf-cl-head .nf-cl-b { width: auto; min-width: 0; padding: 2px 9px; margin-inline-start: auto; }
 .nf-upd-card > .nf-upd-log .nf-cl-t { font-size: 1.08em; overflow-wrap: anywhere; }
 .nf-upd-card > .nf-upd-log .nf-cl-row { padding: 12px 0; font-weight: 400; line-height: 1.52; }
 .nf-upd-card > .nf-upd-log .nf-cl + .nf-cl { border-top: 2px solid var(--nf-stroke); }
@@ -625,7 +624,6 @@ body[data-page="admin-system-startup"] #view .cbi-section[data-tab="init"] { con
 	.nf-upd-card:has(> .nf-upd-log) .nf-upd-ht { display: block; }
 	.nf-upd-card:has(> .nf-upd-log) .nf-upd-vers { margin-top: 6px; justify-self: auto; }
 	.nf-upd-card > .nf-upd-log { padding-inline: 16px; }
-	.nf-upd-card > .nf-upd-log .nf-cl-t { order: 1; flex-basis: 100%; }
 	.nf-upd-card > .nf-upd-log .nf-cl-row { flex-direction: column; gap: 5px; }
 }
 @media (max-height: 460px) {
