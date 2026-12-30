@@ -376,6 +376,10 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 		await p.evaluate(async () => { const m = window.__mod; const d = await m.load(); document.getElementById('m').appendChild(m.render(d)); });
 		await p.waitForTimeout(2500);
 		await p.waitForFunction(() => window.__mod._state.last);
+		if (process.env.NF_MONITOR_MATERIAL_ONLY || vn === 'desktop') {
+			await require('./test-monitor-action-material')(p, !!process.env.NF_MONITOR_MATERIAL_ONLY && vn === 'desktop');
+			if (process.env.NF_MONITOR_MATERIAL_ONLY) { await p.close(); continue; }
+		}
 		await checkNativeWdsEntry(p, vn);
 		if (process.env.NF_WIFI_ONLY) {
 			await p.waitForFunction(() => window.__mod._state.last);

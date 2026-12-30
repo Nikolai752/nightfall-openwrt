@@ -218,6 +218,8 @@ jobs:
           node tools/test-glass-forms.js
           node tools/test-overview-app-glass.js
           node tools/test-mini-sidebar-material.js
+          sh luci-app-nightfall-monitor/modules/build.sh
+          NF_MONITOR_MATERIAL_ONLY=1 node tools/smoke-monitor.js
           NF_TEST_SEARCH_PIXELS=1 node tools/test-navigation-search.js
 
   mobile-webkit:

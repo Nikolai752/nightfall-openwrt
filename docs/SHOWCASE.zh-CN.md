@@ -124,6 +124,8 @@
 
 Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
 
+在 Liquid Glass 模式下，资源监视器中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。
+
 ![四季与个性化](media/showcase-v1.33.3/season-picker-desktop.jpg)
 
 ![Four seasonal scenes · v1.33.3](media/seasons-v1.33.3.jpg)

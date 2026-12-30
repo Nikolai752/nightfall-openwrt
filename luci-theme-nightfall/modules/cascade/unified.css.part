@@ -14,7 +14,7 @@ html[data-nf-style="glass"] { --nf-field-radius: 14px; --nf-dialog-radius: 24px;
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
 :is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
-	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn, .nfm-shortcuts > .nfm-act, .nfm-self-summary > .nfm-self-toggle) {
 	color-scheme: dark;
 	--nf-text: #f2f4f8; --nf-text-dim: #c3ccdc; --nf-card: #20232f; --nf-card-alt: #2a2e3b;
 	--nf-flyout: #252936; --nf-stroke: rgb(255 255 255 / 12%); --nf-stroke-strong: rgb(255 255 255 / 24%);
@@ -24,7 +24,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
 :is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
-	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn, .nfm-shortcuts > .nfm-act, .nfm-self-summary > .nfm-self-toggle) {
 	color-scheme: light;
 	--nf-text: #14171f; --nf-text-dim: #414958; --nf-card: #f7f9ff; --nf-card-alt: #edf1fa;
 	--nf-flyout: #f7f9ff; --nf-stroke: rgb(20 23 31 / 12%); --nf-stroke-strong: rgb(20 23 31 / 24%);
@@ -34,7 +34,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
 html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-nf-gtone="light"])
 :is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
-	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn, .nfm-shortcuts > .nfm-act, .nfm-self-summary > .nfm-self-toggle) {
 	--nf-ctrl: color-mix(in srgb, var(--nf-text) 5%, var(--nf-card));
 	--nf-ctrl-hover: color-mix(in srgb, var(--nf-text) 10%, var(--nf-card));
 	--nf-ctrl-active: color-mix(in srgb, var(--nf-text) 14%, var(--nf-card));
@@ -289,6 +289,53 @@ html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data
 	--nf-popup-fill: rgb(17 22 36 / max(var(--nf-overlay-floor, 0), clamp(.56, calc(.62 * var(--nf-gk, 1)), .88)));
 	--nf-popup-dim: #d3deef;
 	--nf-menu-fill: rgb(17 22 36 / max(var(--nf-overlay-floor, 0), clamp(.72, calc(.73 * var(--nf-gk, 1)), .94)));
+}
+
+/* Shortcuts and the disclosure label are on the wallpaper, not inside a
+ * .nfm-card. Give them one real material and the menu's contrast floor.
+ * Do not turn the buttons inside an already-blurred dialog into blur layers. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm
+:is(.nfm-shortcuts > .nfm-act, .nfm-self-summary > .nfm-self-toggle) {
+	color: var(--nf-text);
+	border: 1px solid color-mix(in srgb, var(--nf-accent) 28%, var(--nf-glass-bd));
+	border-radius: 999px;
+	background-color: var(--nf-card);
+	box-shadow: inset 0 1px 0 var(--nf-glass-in);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-nf-style="glass"][data-nf-glass="on"] .nfm
+	:is(.nfm-shortcuts > .nfm-act, .nfm-self-summary > .nfm-self-toggle) {
+		--nf-action-tint: 9%;
+		background-color: color-mix(in srgb, var(--nf-accent) var(--nf-action-tint), var(--nf-menu-fill));
+		-webkit-backdrop-filter: blur(min(var(--nf-gblur, 28px), 12px)) saturate(170%);
+		backdrop-filter: blur(min(var(--nf-gblur, 28px), 12px)) saturate(170%);
+	}
+	html[data-nf-style="glass"][data-nf-glass="on"] .nfm
+	:is(.nfm-shortcuts > .nfm-act:enabled:is(:hover, :focus-visible),
+	    .nfm-self-summary:is(:hover, :focus-visible) > .nfm-self-toggle) {
+		--nf-action-tint: 17%;
+		border-color: color-mix(in srgb, var(--nf-accent) 60%, var(--nf-glass-bd));
+	}
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-shortcuts > .nfm-act:focus-visible {
+	outline: 2px solid currentColor; outline-offset: 2px;
+}
+
+/* Within a Monitor card use a tint only. Retain the native primary, danger,
+ * selected and disabled affordances; no second backdrop for nested controls. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-card
+:where(.nfm-btn, .nfm-mini):not(:disabled):not([aria-pressed="true"]):not(.on):not(.danger):not(.primary) {
+	background-color: color-mix(in srgb, var(--nf-accent) 10%, transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-card
+:where(.nfm-btn, .nfm-mini):not(:disabled):not([aria-pressed="true"]):not(.on):not(.danger):not(.primary):is(:hover, :focus-visible) {
+	background-color: color-mix(in srgb, var(--nf-accent) 19%, transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"] .nfm .nfm-card {
+	--nfm-log-crit: #ffabb3; --nfm-log-warn: #ffda87; --nfm-log-info: #a7d2ff;
+}
+html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"] .nfm .nfm-card {
+	--nfm-log-crit: #80192c; --nfm-log-warn: #674200; --nfm-log-info: #134b76;
 }
 
 /* Keep ordinary LuCI pages, the login form and the standalone monitor intact.

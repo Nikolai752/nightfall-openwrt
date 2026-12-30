@@ -124,6 +124,8 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 
 Windows 11 (Mica), Liquid Glass and macOS, 30 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
 
+In Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons.
+
 ![Seasons and personalization](media/showcase-v1.33.3/season-picker-desktop.jpg)
 
 ![Four seasonal scenes · v1.33.3](media/seasons-v1.33.3.jpg)

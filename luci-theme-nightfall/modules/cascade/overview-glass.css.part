@@ -173,8 +173,15 @@ html[data-nf-style="glass"] .nf-pop, html[data-nf-style="glass"] .modal, html[da
 }
 html[data-nf-style="glass"] .cbi-button, html[data-nf-style="glass"] .btn, html[data-nf-style="glass"] input[type="button"], html[data-nf-style="glass"] button.cbi-button { border-radius: 999px; }
 html[data-nf-style="glass"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]), html[data-nf-style="glass"] select, html[data-nf-style="glass"] textarea.cbi-input-textarea, html[data-nf-style="glass"] .cbi-dropdown { border-radius: 14px; background-color: color-mix(in srgb, var(--nf-glass-fill) 70%, transparent); }
-html[data-nf-style="glass"] .ifacebox, html[data-nf-style="glass"] .ifacebadge, html[data-nf-style="glass"] .cbi-section .cbi-section, html[data-nf-style="glass"] .ifacebox .ifacebox-body { background-color: color-mix(in srgb, var(--nf-glass-fill) 60%, transparent) !important; border-color: var(--nf-glass-bd) !important; box-shadow: none !important; }
-html[data-nf-style="glass"] .ifacebox .ifacebox-head { background-color: color-mix(in srgb, var(--nf-accent) 22%, transparent) !important; color: var(--nf-text) !important; border-bottom-color: var(--nf-glass-bd) !important; }
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.ifacebox, .ifacebadge, .cbi-section .cbi-section) { background-color: color-mix(in srgb, var(--nf-glass-fill) 60%, transparent) !important; border-color: var(--nf-glass-bd) !important; box-shadow: none !important; }
+html[data-nf-style="glass"][data-nf-glass="on"] .ifacebox .ifacebox-head { background-color: color-mix(in srgb, var(--nf-accent) 22%, transparent) !important; color: var(--nf-text) !important; border-bottom-color: var(--nf-glass-bd) !important; }
+/* Native Overview uses the same ifacebox for upstreams and Ethernet ports.
+ * Tint only the outer card; stacking a second fill inside grays out the glass.
+ * The off state inherits LuCI's solid box and semantic header colors. */
+html[data-nf-style="glass"][data-nf-glass="on"] body[data-page="admin-status-overview"] .cbi-section .ifacebox {
+	background-color: color-mix(in srgb, var(--nf-accent) 10%, transparent) !important;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .ifacebox .ifacebox-body { background-color: transparent !important; }
 html[data-nf-style="glass"] .cbi-section .table .th { background: transparent; }
 html[data-nf-style="glass"] header .nav > li > a, html[data-nf-style="glass"] .nf-pers, html[data-nf-style="glass"] .nf-navbtn { border-radius: 14px; }
 html[data-nf-style="glass"] header .nav > li.active > a { background: var(--nf-glass-fill); box-shadow: inset 0 1px 0 var(--nf-glass-in); }
@@ -718,6 +725,9 @@ body > .nf-mini-flyout-material { display: none; position: fixed; z-index: 800; 
 		html[data-nf-nav="mini"][data-nf-style="glass"][data-nf-glass="on"] body.nf-app > header #topmenu.nav > li > .dropdown-menu[data-nf-mini-material] {
 			background: var(--nf-flyout);
 			background: var(--nf-menu-fill, var(--nf-flyout));
+			/* The sibling material filters the scene. The panel adds only a
+			 * restrained accent highlight, never another dark fill/filter. */
+			background-image: linear-gradient(125deg, color-mix(in srgb, var(--nf-accent) 9%, transparent), transparent 74%);
 			border-color: var(--nf-glass-bd);
 			box-shadow: var(--nf-shadow-flyout), inset 0 1px 0 var(--nf-glass-in);
 		}
