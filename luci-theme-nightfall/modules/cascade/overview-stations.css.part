@@ -71,3 +71,83 @@ html #view #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle:focus-visible { 
 }
 /* Keep the compact table's SSID and WDS markers in the same column. */
 #wifi_assoclist_table.nf-assoc-compact .nf-ac-row .nf-wds-badge { vertical-align:middle; }
+
+/* Only the native Overview radio group has the station list as a sibling.
+ * Let the actual card width decide when there is room for two columns. */
+#view .network-status-table:has(~ #wifi_assoclist_table) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) > .ifacebox {
+  container: nf-radio / inline-size;
+  min-width: 0;
+  margin: 0;
+  white-space: normal;
+  color: var(--nf-text);
+  background: var(--nf-card) !important;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] #view .network-status-table:has(~ #wifi_assoclist_table) > .ifacebox {
+  background: color-mix(in srgb, var(--nf-card) 78%, transparent) !important;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-head {
+  padding: 8px 14px;
+  font-size: calc(14px * var(--nf-fsz, 1));
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: max-content auto;
+  flex: 1 0 auto;
+  height: auto;
+  padding: 12px 14px;
+  gap: 12px;
+  background: none !important;
+  font-size: calc(13px * var(--nf-fsz, 1));
+  line-height: 1.55;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body > * {
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  color: var(--nf-text);
+  overflow-wrap: anywhere;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebadge {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--nf-stroke);
+  border-radius: 0;
+  background: none !important;
+  box-shadow: none;
+  text-shadow: none;
+  line-height: inherit;
+  color: inherit;
+  align-items: flex-start;
+  white-space: normal;
+}
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebadge > span { min-width: 0; overflow: visible; }
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebadge img { width: 18px; height: 18px; margin: 1px 8px 0 0; }
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body .nowrap { white-space: normal !important; }
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body strong { color: var(--nf-text-dim); font-weight: 600; }
+#view .network-status-table:has(~ #wifi_assoclist_table) .ifacebadge button {
+  margin: 6px 0 0; max-width: 100%; height: auto; white-space: normal;
+}
+@container nf-radio (min-width: 520px) {
+  #view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body { grid-template-columns: 1fr 1.05fr; grid-template-rows: auto; }
+  #view .network-status-table:has(~ #wifi_assoclist_table) .ifacebox-body > div:not(:empty) {
+    padding-inline-start: 14px; border-inline-start: 1px solid var(--nf-stroke);
+  }
+  #view .network-status-table:has(~ #wifi_assoclist_table) .ifacebadge:first-child { border: 0; padding: 0; }
+}

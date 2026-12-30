@@ -120,7 +120,11 @@
 		[ 'Top', 'Apps', 'Block', 'Wifi', 'Events', 'Health', 'Quick' ].forEach(function (k) { root.setAttribute('data-nf-ov-' + k.toLowerCase(), on(prefs['ov' + k])); });
 		root.setAttribute('data-nf-hints', on(prefs.hints));
 		root.setAttribute('data-nf-gtone', pick(prefs.glassTone, [ 'auto', 'light', 'dark' ], 'auto'));
-		root.style.setProperty('--nf-gblur', Math.max(0, Math.min(60, +prefs.glassBlur || 0)) + 'px');
+		var blur = Math.max(0, Math.min(60, +prefs.glassBlur || 0));
+		root.style.setProperty('--nf-gblur', blur + 'px');
+		/* Avoid legible background text under floating panels at low blur.
+		 * Fade the opacity floor out as the user's blur increases. */
+		root.style.setProperty('--nf-overlay-floor', String(Math.max(0, Math.min(1, (20 - blur) / 12))));
 		root.style.setProperty('--nf-gk', String(Math.max(30, Math.min(170, +prefs.glassAlpha || 100)) / 100));
 		root.setAttribute('data-nf-style', pick(prefs.style, [ '', 'glass', 'mac' ], ''));
 		root.setAttribute('data-nf-chart', pick(prefs.chart, [ 'area', 'line', 'bars', 'step' ], 'area'));

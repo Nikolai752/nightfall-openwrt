@@ -12,7 +12,7 @@ html[data-nf-style="glass"] { --nf-field-radius: 14px; --nf-dialog-radius: 24px;
 /* Resolve variables on the card itself. A tone override on a parent cannot
  * change a var() reference that was already resolved at the document root. */
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
 	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: dark;
@@ -22,7 +22,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
 	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: light;
@@ -32,7 +32,7 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-nf-gtone="light"])
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-search-panel, .nf-sheet-p, .nf-board,
 	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
 	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	--nf-ctrl: color-mix(in srgb, var(--nf-text) 5%, var(--nf-card));
@@ -281,14 +281,14 @@ html[data-nf-style][data-nf-glass="off"] dialog::backdrop {
 /* Floating panels need a little more contrast than cards. Use the same
  * density and blur controls, including when the glass tone is forced. */
 html[data-nf-style="glass"][data-nf-glass="on"] {
-	--nf-popup-fill: rgb(250 252 255 / clamp(.44, calc(.50 * var(--nf-gk, 1)), .86));
+	--nf-popup-fill: rgb(250 252 255 / max(var(--nf-overlay-floor, 0), clamp(.44, calc(.50 * var(--nf-gk, 1)), .86)));
 	--nf-popup-dim: #384354;
-	--nf-menu-fill: rgb(250 252 255 / clamp(.62, calc(.68 * var(--nf-gk, 1)), .92));
+	--nf-menu-fill: rgb(250 252 255 / max(var(--nf-overlay-floor, 0), clamp(.62, calc(.68 * var(--nf-gk, 1)), .92)));
 }
 html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-darkmode="true"]:not([data-nf-gtone="light"])) {
-	--nf-popup-fill: rgb(17 22 36 / clamp(.56, calc(.62 * var(--nf-gk, 1)), .88));
+	--nf-popup-fill: rgb(17 22 36 / max(var(--nf-overlay-floor, 0), clamp(.56, calc(.62 * var(--nf-gk, 1)), .88)));
 	--nf-popup-dim: #d3deef;
-	--nf-menu-fill: rgb(17 22 36 / clamp(.72, calc(.73 * var(--nf-gk, 1)), .94));
+	--nf-menu-fill: rgb(17 22 36 / max(var(--nf-overlay-floor, 0), clamp(.72, calc(.73 * var(--nf-gk, 1)), .94)));
 }
 
 /* Keep ordinary LuCI pages, the login form and the standalone monitor intact.

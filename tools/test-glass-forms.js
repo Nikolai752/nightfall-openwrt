@@ -181,6 +181,10 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 			.map(name => fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/modules/theme', name + '.js.part'), 'utf8'))
 			.join('\n');
 		await p.addScriptTag({content: core + `
+			window.setPanelBlur = function (mode, glassTone, glassBlur) {
+				prefs = Object.assign({}, DEFAULTS, { style:'glass', glass:'on', glassAlpha:40, mode, glassTone, glassBlur, motion:false });
+				applyMode(); applyLook(); applyCustom();
+			};
 			window.checkPresets = function (check) {
 				for (const [id, , options] of PRESETS) {
 					for (const mode of ['light', 'dark']) {
@@ -193,6 +197,25 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				}
 			};
 		})();`});
+		const leaks = await p.evaluate(() => {
+			const bad = [];
+			const panels = document.querySelectorAll('.modal, .nf-dlg, dialog, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p, .nf-viewlist, .nf-quick-menu, #nf-tip, .nfm-tip, .cbi-tooltip, ul.dropdown');
+			const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+			for (const mode of ['light', 'dark']) for (const tone of ['auto', 'light', 'dark']) {
+				for (const blur of [0, 8, 28]) {
+					window.setPanelBlur(mode, tone, blur);
+					for (const panel of panels) {
+						ctx.clearRect(0,0,1,1);
+						ctx.fillStyle = getComputedStyle(panel).backgroundColor;
+						ctx.fillRect(0,0,1,1);
+						const alpha = ctx.getImageData(0,0,1,1).data[3];
+						if (blur <= 8 ? alpha !== 255 : alpha === 255) bad.push([mode, tone, blur, panel.className, alpha]);
+					}
+				}
+			}
+			return bad;
+		});
+		assert.deepEqual(leaks, [], 'Panels must be solid at low blur and regain glass at normal blur');
 		for (const width of [320, 375, 390, 430, 768, 899, 900, 1280, 1920]) {
 			await p.setViewportSize({width, height:760});
 			const errors = await p.evaluate(() => {

@@ -244,14 +244,19 @@
 		});
 		return out;
 	}
-	/* **жирный** и `код` из CHANGELOG.md */
+	/* **жирный**, `код` и ссылки из CHANGELOG.md.
+	 * Remote release notes are untrusted. Keep markup as text and only
+	 * enable explicit HTTPS links to the project's two link providers. */
 	function inlineMd(el, text) {
-		String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(function (part) {
-			if (!part) return;
-			if (/^\*\*[^*]+\*\*$/.test(part)) el.appendChild(h('b', { text: part.slice(2, -2) }));
-			else if (/^`[^`]+`$/.test(part)) el.appendChild(h('code', { text: part.slice(1, -1) }));
-			else el.appendChild(document.createTextNode(part));
-		});
+		var token = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]\n]+)\]\((https:\/\/(?:github\.com|t\.me)\/[^\s()]+)\)/g;
+		var src = String(text), start = 0, match;
+		while ((match = token.exec(src))) {
+			if (match.index > start) el.appendChild(document.createTextNode(src.slice(start, match.index)));
+			if (match[4]) el.appendChild(h('a', { text: match[3], href: match[4], target: '_blank', rel: 'noopener noreferrer' }));
+			else el.appendChild(h(match[1] ? 'b' : 'code', { text: match[1] || match[2] }));
+			start = token.lastIndex;
+		}
+		if (start < src.length) el.appendChild(document.createTextNode(src.slice(start)));
 		return el;
 	}
 	/* тип пункта по первым словам: новое / исправлено / важно / улучшено */
@@ -276,6 +281,12 @@
 					sec.appendChild(h('div', { 'class': 'nf-cl-row' }, [ h('span', { 'class': 'nf-cl-b ' + k[0], text: k[1] }), inlineMd(h('span', { 'class': 'nf-cl-x' }), txt) ]));
 				} else sec.appendChild(h(/^###/.test(ln) ? 'h6' : 'p', { text: ln.replace(/^#+\s*/, '') }));
 			});
+			/* Move a repeated category to the heading. Keep mixed rows and warnings labelled. */
+			var labels = sec.querySelectorAll('.nf-cl-b');
+			if (labels.length > 1 && Array.prototype.every.call(labels, function (label) { return label.classList.contains('new'); })) {
+				head.appendChild(labels[0]);
+				for (var j = 1; j < labels.length; j++) labels[j].remove();
+			}
 			wrap.appendChild(sec);
 		});
 		return wrap;
