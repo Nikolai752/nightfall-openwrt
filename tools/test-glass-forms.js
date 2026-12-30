@@ -17,6 +17,8 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				<input class="cbi-input-text" type="text"><textarea class="cbi-input-textarea"></textarea>
 				<div class="cbi-section-create"><div><input class="cbi-section-create-name" type="text"></div>
 				<button class="cbi-button cbi-button-add">Добавить экземпляр сервера</button></div>
+				<div class="cbi-dynlist nf-test-dynlist"><div class="add-item"><input class="cbi-input-text" type="text"><button class="cbi-button">Добавить SSH-ключ</button></div></div>
+				<div class="cbi-dynlist nf-test-plus"><div class="add-item"><input class="cbi-input-text" type="text"><div class="cbi-button cbi-button-add">+</div></div></div>
 			</div></div></div></div></body></html>`);
 		await p.addStyleTag({ content: fs.readFileSync(path.join(assets, 'cascade.css'), 'utf8') +
 			'#stripes { position:fixed; inset:0; background:repeating-linear-gradient(90deg,black 0 5px,white 5px 10px); }' });
@@ -52,10 +54,15 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					const input = getComputedStyle(document.querySelector('.cbi-input-text'));
 					const notes = getComputedStyle(document.querySelector('textarea'));
 					const button = document.querySelector('.cbi-button-add').getBoundingClientRect();
+					const labelled = document.querySelector('.nf-test-dynlist button'), rect = labelled.getBoundingClientRect();
+					const range = document.createRange(); range.selectNodeContents(labelled);
+					const fits = [...range.getClientRects()].every(r => r.left >= rect.left && r.right <= rect.right && r.top >= rect.top && r.bottom <= rect.bottom);
+					const plus = document.querySelector('.nf-test-plus .cbi-button-add').getBoundingClientRect();
 					return [input.borderRadius === notes.borderRadius, input.backgroundColor === notes.backgroundColor,
-						button.left >= 0 && button.right <= innerWidth + 1, root.scrollWidth <= innerWidth + 1];
+						button.left >= 0 && button.right <= innerWidth + 1, root.scrollWidth <= innerWidth + 1,
+						fits && rect.right <= innerWidth + 1, innerWidth > 899 || plus.width === 44];
 				}, {style, dark});
-				assert.deepEqual(result, [true,true,true,true], JSON.stringify({style,dark,width,result}));
+				assert.deepEqual(result, [true,true,true,true,true,true], JSON.stringify({style,dark,width,result}));
 			}
 		}
 		// Check the effective paint, including sticky headers and nested cards.
@@ -77,7 +84,7 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					<div class="modal"><div class="nfm nfm-dr"></div><div class="button-row"></div></div>
 					<div class="modal"><textarea class="nfm-diag"></textarea><div class="button-row"></div></div>
 					<div class="modal"><div class="nfm-evlist"></div><div class="button-row"></div></div>
-					<div class="modal"><select class="nfm-sel"></select><div class="button-row"></div></div>
+					<div class="modal"><select class="nfm-sel"></select><div class="alert-message warning nf-test-nested-alert">Invalid form input</div><div class="button-row"></div></div>
 				</div>
 				<div class="nf-pop"></div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
 				<div class="nf-quick-menu"></div><details class="nf-viewmenu" open><div class="nf-viewlist"></div></details>
@@ -88,7 +95,7 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				<div id="nf-sheet" class="open"><div class="nf-sheet-p"></div></div>
 				<div id="nf-tip"></div><div class="nf-dtip"></div>
 				<div class="nf-dv"><div class="nf-dv-note nf-dv-toast">Saved</div></div>
-				<div id="maincontent"><div class="alert-message notice">Notice</div></div>
+				<div id="maincontent"><div class="alert-message notice">Notice</div><div class="alert-message warning">Warning</div><div class="alert-message danger">Error</div><div class="alert-message success">Success</div></div>
 				<div class="nfm"><div class="nfm-card"><div class="nfm-tip"></div></div></div>
 				<div id="view"><div class="cbi-section"><div class="cbi-tooltip"></div>
 					<div class="cbi-dropdown" open><ul class="dropdown" data-nf-mobile-menu><li>Network</li></ul></div>
@@ -117,7 +124,7 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					const panels = [...document.querySelectorAll([
 						'.modal, .nf-dlg, dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-quick-menu, .nf-viewlist',
 						'.nf-community-pop, .nf-board, .nf-sheet-p, #nf-tip, .nf-dtip, .nf-dv-toast, .nfm-tip',
-						'.alert-message, .cbi-tooltip, .cbi-dropdown > ul.dropdown, header, .nf-dv-side > .nf-dv-panel'
+						'#maincontent > .alert-message, .cbi-tooltip, .cbi-dropdown > ul.dropdown, header, .nf-dv-side > .nf-dv-panel'
 					].join(','))];
 					const dark = nfGtone === 'dark' || (nfGtone === 'auto' && darkmode === 'true');
 					for (const item of document.querySelectorAll('ul.dropdown li, ul.dropdown span')) {
@@ -179,6 +186,25 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					const blur = glass === 'on' && (style === 'mac' || style === 'glass');
 					const base = style === '' || (style === 'mac' && glass === 'on') ? '--nf-flyout' : '--nf-card';
 					const expected = getComputedStyle(probe);
+					if (glass === 'off') {
+						const nested = document.querySelector('.nf-test-nested-alert');
+						if (style === 'glass') {
+							probe.style.backgroundColor = 'var(--nf-warn-bg)';
+							const ns = getComputedStyle(nested);
+							if (ns.backgroundColor !== expected.backgroundColor || ns.backdropFilter !== 'none')
+								bad.push([id, mode, 'nested form warning remains translucent', ns.backgroundColor]);
+						}
+						{
+							const banner = document.querySelector('#maincontent > .alert-message.warning');
+							const colors = ['--nf-warn-bg','--nf-error-bg','--nf-ok-bg','--nf-info-bg'];
+							const banners = [banner, document.querySelector('#maincontent > .alert-message.danger'), document.querySelector('#maincontent > .alert-message.success'), document.querySelector('#maincontent > .alert-message.notice')];
+							banners.forEach((el, i) => {
+								probe.style.backgroundColor = 'var(' + colors[i] + ')';
+								if (getComputedStyle(el).backgroundColor !== expected.backgroundColor)
+									bad.push([id, mode, 'severity fill not preserved', el.className, getComputedStyle(el).backgroundColor, expected.backgroundColor]);
+							});
+						}
+					}
 					for (const el of panels) {
 						const s = getComputedStyle(el);
 						const token = activeGlass ? (el.matches(menus) ? '--nf-menu-fill' : '--nf-popup-fill') : base;

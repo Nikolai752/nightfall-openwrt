@@ -421,6 +421,11 @@ header [data-indicator="uci-changes"]::before { background: #f7630c; }
 #maincontent > .alert-message { position: sticky; top: 12px; z-index: 70; box-shadow: var(--nf-shadow-flyout); backdrop-filter: blur(16px); }
 @media (max-width:640px) {
 	#maincontent > .alert-message { position: static; }
+	/* LuCI notifications put the body and Dismiss into separate flex cells.
+	 * Stack them on phones so a long secondary action cannot force overflow. */
+	#maincontent > .alert-message:has(> div:last-child > button.btn) { flex-wrap: wrap; gap: 4px; }
+	#maincontent > .alert-message:has(> div:last-child > button.btn) > div { flex: 1 1 100% !important; min-width: 0; overflow-wrap: anywhere; }
+	#maincontent > .alert-message:has(> div:last-child > button.btn) button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* wide CBI tables scroll inside dialogs (WireGuard peers etc.) */

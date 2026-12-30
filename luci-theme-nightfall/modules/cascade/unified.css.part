@@ -257,9 +257,22 @@ html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"]) .nf
 	--nf-wink: var(--nf-text);
 	--nf-wdim: var(--nf-text-dim);
 }
-html[data-nf-style][data-nf-glass="off"] :is(.nf-board, #maincontent > .alert-message) {
+html[data-nf-style][data-nf-glass="off"] .nf-board {
 	background: var(--nf-card) !important;
 }
+/* Native LuCI notifications and form warnings may be nested inside a modal.
+ * With material disabled they are solid; keep the other presets' semantic
+ * warning/error/success paints instead of replacing all banners. */
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message, .cbi-section-error) {
+	background: var(--nf-card) !important;
+	color: var(--nf-text);
+	border-color: var(--nf-stroke) !important;
+}
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message).warning { background: var(--nf-warn-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message):is(.error, .danger),
+html[data-nf-style="glass"][data-nf-glass="off"] .cbi-section-error { background: var(--nf-error-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message).success { background: var(--nf-ok-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message):is(.notice, .info) { background: var(--nf-info-bg) !important; }
 html[data-nf-style][data-nf-glass="off"] dialog::backdrop {
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
@@ -428,4 +441,35 @@ html[data-nf-style="glass"][data-nf-glass="on"] .modal:has(> :is(.nfm-dr, .nfm-w
 		border-bottom-left-radius: var(--nf-dialog-radius);
 		border-bottom-right-radius: var(--nf-dialog-radius);
 	}
+}
+
+/* Monitor-generated LuCI dialogs can contain long device names, log tokens and
+ * three independent actions. Keep the content and controls inside the shell
+ * rather than imposing a viewport-based minimum on a padded dialog. */
+html[data-nf-style] #modal_overlay > .modal > .nfm-evlist {
+	min-width: 0 !important;
+	max-width: 100%;
+	--nfm-dim: var(--nf-text-dim);
+	--nfm-border: var(--nf-stroke);
+}
+html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i > span,
+html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > h4 {
+	overflow-wrap: anywhere;
+}
+html[data-nf-style] #modal_overlay > .modal > .nfm-dc { min-width: 0; }
+@media (max-width: 420px) {
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row > button {
+		min-width: 0;
+		white-space: normal;
+	}
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row > button:first-child { grid-column: 1 / -1; }
+	html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i {
+		grid-template-columns: 8px minmax(0, 1fr);
+		gap: 4px 8px;
+	}
+	html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i > span { grid-column: 2; }
 }

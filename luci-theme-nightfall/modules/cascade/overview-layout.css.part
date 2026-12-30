@@ -23,6 +23,11 @@ html[data-nf-edit] .cbi-section[data-nf-card] { outline: 1px dashed color-mix(in
 .nf-fold-arrow { margin-left: auto; color: var(--nf-text-dim); }
 .nf-fold:not(.nf-open) > :not(.cbi-title):not(.nf-rs) { display: none !important; }
 .nf-fold:not(.nf-open) { min-height: 0 !important; }
+/* In the tablet toolbar the trigger is at inline-start (<=899px);
+ * anchoring its 260px panel to the opposite edge puts QR off-screen. */
+@media (min-width: 701px) and (max-width: 899px) {
+	.nf-viewlist { inset-inline: 0 auto; }
+}
 @media (max-width: 700px) {
 	.nf-viewmenu { display: block; }
 	.nf-viewlist { position: static; margin-top: 6px; min-width: 0; box-shadow: none; }

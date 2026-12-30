@@ -94,13 +94,14 @@ function liveStrip() {
 		if (!boardEl) return;
 		clearInterval(boardTimer); boardEl.remove(); boardEl = null;
 		if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+		if (R.boardBtn.isConnected) R.boardBtn.focus({ preventScroll: true });
 	}
 	function openBoard() {
 		if (boardEl) return;
 		const val = E('div', { class: 'nf-bd-v' }), clock = E('div', { class: 'nf-bd-clock' }), date = E('div', { class: 'nf-bd-date' });
 		const cell = (k, title) => { const v = E('div', { class: 'nf-bd-n' }), s = E('div', { class: 'nf-bd-s' }); return { k, v, s, el: E('div', { class: 'nf-bd-c', 'data-k': k }, [ E('div', { class: 'nf-bd-t' }, title), v, s ]) }; };
 		const cells = [ cell('net', tr('Интернет')), cell('wan', tr('Трафик')), cell('cpu', tr('Процессор')), cell('temp', tr('Температура')), cell('mem', tr('Память')) ];
-		boardEl = E('div', { class: 'nf-board', role: 'dialog', 'aria-label': tr('Табло') }, [
+		boardEl = E('div', { class: 'nf-board', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Табло') }, [
 			E('button', { type: 'button', class: 'nf-bd-x', 'aria-label': tr('Закрыть') }, '✕'), clock, date,
 			E('div', { class: 'nf-bd-grid' }, cells.map(c => c.el)) ]);
 		const tick = () => {
@@ -117,23 +118,35 @@ function liveStrip() {
 		tick(); boardTimer = setInterval(tick, 1000);
 		boardEl.addEventListener('click', closeBoard);
 		document.body.appendChild(boardEl);
+		boardEl.querySelector('.nf-bd-x').focus({ preventScroll: true });
 		const rq = boardEl.requestFullscreen || boardEl.webkitRequestFullscreen;
 		if (rq) { try { const p = rq.call(boardEl); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 	}
-	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeBoard(); });
+	document.addEventListener('keydown', ev => { if (boardEl) { if (ev.key === 'Escape') closeBoard(); else keepOverviewTab(ev, boardEl); } });
 	document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) closeBoard(); });
 	R.boardBtn.addEventListener('click', openBoard);
 	function openQr() {
 		if (document.querySelector('.nf-qr-ov')) return;
 		const esc = v => String(v).replace(/([\\;,:"])/g, '\\$1');
 		const body = E('div', { class: 'nf-qr-body' }, tr('Загрузка…'));
-		const ov = E('div', { class: 'nf-qr-ov' }, E('div', { class: 'nf-qr-box' }, [
+		const viewMenu = R.qrBtn.closest('details');
+		const opener = viewMenu ? viewMenu.querySelector('summary') : R.qrBtn;
+		if (viewMenu) viewMenu.open = false;
+		const ov = E('div', { class: 'nf-qr-ov' }, E('div', { class: 'nf-qr-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('QR-код Wi-Fi') }, [
 			E('div', { class: 'nf-qr-h' }, [ E('b', {}, tr('QR-код Wi-Fi')), E('button', { type: 'button', class: 'nf-linkbtn', 'data-close': '1' }, tr('Закрыть')) ]),
 			body,
 			E('div', { class: 'nf-qr-note' }, tr('Наведите камеру телефона — он предложит подключиться. Пароль виден только вам и не покидает роутер.'))
 		]));
-		ov.addEventListener('click', ev => { if (ev.target === ov || (ev.target.getAttribute && ev.target.getAttribute('data-close'))) ov.remove(); });
+		const closeQr = () => {
+			document.removeEventListener('keydown', onQrKey);
+			ov.remove();
+			if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+		};
+		const onQrKey = ev => { if (ev.key === 'Escape') closeQr(); else keepOverviewTab(ev, ov.firstElementChild); };
+		ov.addEventListener('click', ev => { if (ev.target === ov || (ev.target.getAttribute && ev.target.getAttribute('data-close'))) closeQr(); });
 		document.body.appendChild(ov);
+		document.addEventListener('keydown', onQrKey);
+		ov.querySelector('[data-close]').focus({ preventScroll: true });
 		callUci('wireless').then(v => {
 			const list = Object.keys(v).map(k => v[k]).filter(x => x['.type'] === 'wifi-iface' && x.mode !== 'sta' && x.ssid);
 			body.textContent = '';
@@ -171,7 +184,7 @@ function liveStrip() {
 				fs.exec(GUESTBIN, [ 'status' ]).then(r => { let st = null; try { st = JSON.parse(r.stdout); } catch (e) { /* ignore */ } return st; }).catch(() => null).then(st => {
 					const until = {}; ((st && st.list) || []).forEach(x => { until[x[0]] = x[1]; });
 					const hm = t => { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-					const reopen = () => { ov.remove(); window.setTimeout(openQr, 400); };
+					const reopen = () => { if (ov.isConnected) { closeQr(); window.setTimeout(openQr, 400); } };
 					const act = (b, args) => { b.disabled = true; fs.exec(GUESTBIN, args).then(reopen).catch(() => { b.disabled = false; }); };
 					gbox.appendChild(E('div', { class: 'nf-qr-gh' }, tr('Гостевая сеть по таймеру')));
 					cands.forEach(id => {
@@ -188,7 +201,6 @@ function liveStrip() {
 			body.appendChild(gbox);
 		}).catch(() => { body.textContent = tr('Нет доступа к настройкам Wi-Fi. Обновите пакет и перезайдите в LuCI.'); });
 	}
-	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const o = document.querySelector('.nf-qr-ov'); if (o) o.remove(); } });
 	R.qrBtn.addEventListener('click', openQr);
 	R.edit.addEventListener('click', () => {
 		const root = document.documentElement, on = !root.hasAttribute('data-nf-edit');
@@ -198,7 +210,7 @@ function liveStrip() {
 		window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60);
 	});
 	document.addEventListener('click', ev => { const m = document.querySelector('.nf-viewmenu[open]'); if (m && !m.contains(ev.target)) m.open = false; });
-	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const m = document.querySelector('.nf-viewmenu[open]'); if (m) m.open = false; } });
+	document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const m = document.querySelector('.nf-viewmenu[open]'); if (m) { m.open = false; m.querySelector('summary').focus({ preventScroll: true }); } } });
 
 	const paintCols = () => { const cur = document.documentElement.getAttribute('data-nf-ov-cols') || '0'; R.cols.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.getAttribute('data-c') === cur)); };
 	R.cols.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('button[data-c]'); if (!b) return; if (window.Nightfall && window.Nightfall.set) window.Nightfall.set('ovCols', b.getAttribute('data-c')); paintCols(); window.setTimeout(() => window.dispatchEvent(new Event('resize')), 60); });

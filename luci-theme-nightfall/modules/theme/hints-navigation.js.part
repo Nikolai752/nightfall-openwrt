@@ -85,6 +85,8 @@
 			if (t) { ev.preventDefault(); ev.stopPropagation(); if (tipOwner === t) hideTip(); else showTip(t); } else hideTip();
 		}, true);
 		window.addEventListener('scroll', hideTip, true);
+		window.addEventListener('resize', hideTip);
+		if (window.visualViewport) window.visualViewport.addEventListener('resize', hideTip);
 	});
 
 	/* ---- icons in card titles (Overview, Monitor): one set, drawn per style in CSS ---- */

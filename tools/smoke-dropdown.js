@@ -129,6 +129,21 @@ async function geometry(page) {
         }
       }
     }
+    // A native mobile page may open a long list upward into the fixed brand
+    // header. Geometry alone is not enough: the first row must win hit tests.
+    for (const dark of [false, true]) for (const multiple of [false, true]) {
+      const page = await browser.newPage({ viewport: {width:320,height:667}, isMobile:true, hasTouch:true });
+      try {
+        await page.setContent(fixture(false, multiple, 'fluent', dark).replace('<body>', '<body class="nf-app"><header style="position:fixed;left:0;right:0;top:0;height:52px;z-index:99999;background:#344"><a class="brand">OpenWrt</a></header>'));
+        await page.addStyleTag({content:'#maincontent{padding-top:340px!important}'});
+        await page.addScriptTag({content:js+'\ninitMobileDropdowns();'});
+        await open(page);
+        await page.waitForFunction(()=>document.querySelector('ul.dropdown').hasAttribute('data-nf-mobile-menu'));
+        await page.waitForTimeout(180);
+        const g = await geometry(page);
+        assert(g.up && g.top >= 56-1 && g.hit && g.bottom <= g.anchorTop+1, JSON.stringify({dark,multiple,g}));
+      } finally { await page.close(); }
+    }
     await require('./smoke-dropdown-stacking')(browser);
     console.log('Mobile LuCI dropdown layout regression passed');
   } finally { await browser.close(); }

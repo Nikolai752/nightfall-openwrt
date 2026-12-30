@@ -222,7 +222,9 @@ html[data-darkmode="false"] select option, html[data-darkmode="false"] select op
 	/* списки значений (DNS, домены): поле на всю ширину, «+» — отдельная кнопка справа */
 	html .cbi-dynlist > .add-item { gap: 6px; align-items: stretch; }
 	html .cbi-dynlist > .add-item > input { flex: 1 1 0; min-width: 0; box-sizing: border-box; }
-	html .cbi-dynlist > .add-item > button, html .cbi-dynlist > .add-item > .cbi-button-add { flex: 0 0 44px; width: 44px; min-width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+	html .cbi-dynlist > .add-item > .cbi-button-add { flex: 0 0 44px; width: 44px; min-width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+	/* A native SSH Keys form uses an ordinary labelled button, not "+". */
+	html .cbi-dynlist > .add-item > button:not(.cbi-button-add) { flex: 0 1 auto; min-width: 44px; max-width: 60%; min-height: 44px; width: auto; padding: 0 10px; white-space: normal; overflow-wrap: anywhere; }
 	/* панель фильтра и кнопок на странице «Пакеты» */
 	html .controls { display: grid; gap: 10px; }
 	html .controls > div { display: grid; gap: 8px; margin: 0; }

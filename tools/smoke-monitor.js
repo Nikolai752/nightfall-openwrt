@@ -139,6 +139,8 @@ const EXEC = async (cmd, args) => {
 	}
 	if (n === 'nightfall-config' && args[0] === 'get') return JSON.stringify({ ok: true, values: { FAN_MODE: 'auto', FAN_PWM_PATH: '', FAN_PWM_MAX: '255', FAN_RPM_PATH: '', FAN_ALERTS: '0', FAN_ALERT_PWM: '100', FAN_ALERT_HOLD: '300', FAN_ALERT_RISE: '2', FAN_ALERT_COOLDOWN: '21600', TG: '1', TG_ALERTS: '1', TG_BOT: '1', TG_CLEAN: '0', TG_UPDATES: '1', TG_SEC: '1', TG_WIDGETS: '0', TG_REPORT: '', TG_TOKEN: '123456:TESTTOKEN', TG_CHAT: '123456789', TG_USERS: '', TG_PROXY: '', TG_IFACE: '', TG_ROUTE_MODE: 'vpn', TG_ROUTE_OUTPUT: 'steer:zm_vpn2' } });
 	if (n === 'nightfall-diag' && args[0] === 'check') return run(n, args, { PATH: DIAG_BIN + path.delimiter + ENV.PATH });
+	if (n === 'nightfall-log' && args[0] === 'read' && args[1] === '1500')
+		return JSON.stringify({ rows: [ ['12:00:00','err','uhttpd','Synthetic long token: ' + 'token'.repeat(100)] ] });
 	if (n === 'nightfall-sec' || n === 'nightfall-diag' || n === 'nightfall-log') return run(n, args);
 	if (n === 'nightfall-dns') return run(n, args, { NF_LOGREAD: path.join(T, 'dnslogread'), NF_UCI: path.join(T, 'uci_dns') });
 	if (n === 'nightfall-history' && args[0] === 'wifi') {
@@ -216,9 +218,17 @@ const fsM = {
 // below the page makes WebKit scroll the page instead of the dialog body.
 const uiM = { addNotification() {}, showModal(t, c) {
 	const overlay = document.getElementById('modal_overlay') || document.createElement('div');
-	overlay.id = 'modal_overlay'; const d = document.createElement('div'); d.id = 'mock-modal'; d.className = 'modal';
+	overlay.id = 'modal_overlay';
+	if (!overlay.hasAttribute('tabindex')) {
+		overlay.setAttribute('tabindex', '-1');
+		// LuCI UI.cancelModal() clicks the first matching .btn, not the last.
+		overlay.addEventListener('keydown', ev => {
+			if (ev.key === 'Escape') overlay.querySelector('.right > button, .right > .btn, .button-row > .btn')?.click();
+		});
+	}
+	const d = document.createElement('div'); d.id = 'mock-modal'; d.className = 'modal';
 	const h = document.createElement('h4'); h.append(t); d.append(h); [].concat(c).forEach(x => d.append(x));
-	overlay.replaceChildren(d); document.body.append(overlay); document.body.classList.add('modal-overlay-active'); return d;
+	overlay.replaceChildren(d); document.body.append(overlay); document.body.classList.add('modal-overlay-active'); overlay.focus(); return d;
 }, hideModal() { document.getElementById('modal_overlay')?.remove(); document.body.classList.remove('modal-overlay-active'); }, tabs: {}, createHandlerFn: f => f };
 // Smoke-тест проверяет статичный набор фикстур. Таймер LuCI-поллинга здесь отключён:
 // периодический rerender заменял DOM вкладок во время Playwright click и вызывал случайные таймауты.
@@ -276,6 +286,35 @@ async function checkJournalFilterLayout(p, vn, vp, mobile) {
 		await p.setViewportSize(vp);
 	}
 }
+// The actual Monitor opens these via ui.showModal() (the fixture supplies its shell).
+async function checkReportModalContainment(p, vn, vp, kind) {
+	const panel = p.locator('#mock-modal');
+	const attrs = ['data-nf-style','data-darkmode','data-nf-glass','data-nf-gtone'];
+	const old = await p.evaluate(attrs => attrs.map(a => [a,document.documentElement.getAttribute(a)]),attrs);
+	try {
+		for (const width of [320,375,390,768,1280]) {
+			await p.setViewportSize({width,height:vp.height});
+			for (const style of ['', 'glass', 'mac']) for (const dark of ['false','true']) for (const glass of ['on','off']) {
+				await p.evaluate(({style,dark,glass}) => {
+					Object.assign(document.documentElement.dataset,{nfStyle:style,darkmode:dark,nfGlass:glass,nfGtone:'auto'});
+				},{style,dark,glass});
+				const geometry = await panel.evaluate(el => {
+					const r=el.getBoundingClientRect(), log=el.querySelector(':scope > .nfm-evlist');
+					const buttons=[...el.querySelectorAll(':scope > .button-row > button')];
+					return {modal:el.scrollWidth-el.clientWidth,
+						log:log ? log.scrollWidth-log.clientWidth : 0,
+						buttons:buttons.map(b=>{const x=b.getBoundingClientRect();return x.width>0 && x.left>=r.left-1 && x.right<=r.right+1;})};
+				});
+				if (geometry.modal>2 || geometry.log>2 || geometry.buttons.length!==(kind==='service'?1:3) || geometry.buttons.some(ok=>!ok))
+					bad(vn + '/' + width + '/' + style + '/' + dark + '/' + glass + ': ' + kind + ' dialog overflow ' + JSON.stringify(geometry));
+			}
+		}
+	} finally {
+		await p.evaluate(old => old.forEach(([a,v])=>v===null ? document.documentElement.removeAttribute(a) : document.documentElement.setAttribute(a,v)),old);
+		await p.setViewportSize(vp);
+	}
+}
+
 (async () => {
 	const b = await (process.env.NF_WIFI_ONLY && process.env.NF_WIFI_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? { executablePath: process.env.NF_TEST_BROWSER_EXEC } : {});
 	const names = { wifi: 'Wi-Fi клиенты', devs: 'Доступ в интернет', apps: 'Трафик по категориям', diag: 'Диагностика сети', sec: 'Сводка безопасности', log: 'Журнал событий' };
@@ -501,6 +540,10 @@ async function checkJournalFilterLayout(p, vn, vp, mobile) {
 				await search.fill('');
 				if (!(await details.evaluate(el => el.open))) bad(vn + ': список скриптов потерял состояние после очистки поиска');
 				await summary.click();
+				await p.locator('.nfm-svc').filter({ hasText: 'uhttpd' }).getByRole('button', { name:'Журнал', exact:true }).click();
+				await p.locator('#mock-modal .nfm-evlist').getByText(/Synthetic long token/).waitFor();
+				await checkReportModalContainment(p,vn,vp,'service');
+				await p.locator('#mock-modal').getByRole('button',{name:'Закрыть',exact:true}).click();
 			}
 			if (k === 'log') {
 				for (const w of [ 'Обрыв связи', 'Камера: доступ закрыт', 'Камера: доступ открыт' ]) if (!vis.includes(w)) bad(vn + ': в «Журнале» нет «' + w + '»');
@@ -1396,7 +1439,17 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				if (!mt.includes('Трафик за 14 дней') || !mt.includes('192.168.1.20') || !mt.includes('Впервые замечено')) bad(vn + ': карточка устройства не открылась: ' + mt.slice(0, 120));
 				if (/NaN|undefined|не число Б/.test(mt)) bad(vn + ': карточка устройства содержит нечисловой трафик');
 				if (!/МБ|ГБ|КБ|Б/.test(mt)) bad(vn + ': карточка устройства не отформатировала объём трафика');
+				await checkReportModalContainment(p,vn,vp,'device');
 				await p.screenshot({ path: path.join(OUT, 'monitor-devcard-' + vn + '.png') });
+				let escapedConfirm = false;
+				const reject = async d => { escapedConfirm = true; await d.dismiss(); };
+				p.on('dialog', reject);
+				try {
+					await p.locator('#modal_overlay').focus();
+					await p.keyboard.press('Escape');
+					if (escapedConfirm || await p.locator('#mock-modal').isVisible())
+						bad(vn + ': Escape must close the device card and must not invoke an action');
+				} finally { p.off('dialog', reject); }
 				await p.evaluate(() => { document.getElementById('modal_overlay')?.remove(); document.body.classList.remove('modal-overlay-active'); });
 			}
 			if (k === 'devs') await p.screenshot({ path: path.join(OUT, 'monitor-devs-' + vn + '.png') });
