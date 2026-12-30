@@ -216,6 +216,7 @@ jobs:
           npm install --no-save playwright@1.62.0
           npx playwright install --with-deps --only-shell chromium
           node tools/test-glass-forms.js
+          node tools/test-personalization-switches.js
           node tools/test-overview-app-glass.js
           node tools/test-mini-sidebar-material.js
           sh luci-app-nightfall-monitor/modules/build.sh
