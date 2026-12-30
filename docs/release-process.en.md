@@ -12,6 +12,8 @@ This document reflects the implementation in `.github/workflows/release.yml`, `.
 3. The test ZIP pairs an archive signed with a disposable key and a matching installer. Use a stable release for routine installation.
 4. Inspect the test archive and test it on a router. Do not merge with failing CI or unverified network changes.
 
+**Qualifying the v1.33.6 candidate.** “Test build archive” upgrades the official v1.33.5 release to the signed test build in isolated stock OpenWrt 25.12.6 and 25.12.7 roots. It checks the source artifacts against pinned SHA‑256 hashes and the public release key, verifies that settings, history and pairing survive, and checks that a damaged archive or an attempted downgrade leaves the target unchanged. This is neither a physical-router test nor a publication: only the stable release workflow updates `latest.json` and its signature.
+
 ## 2. Version and documentation
 Before preparing a release:
 - Update `luci-theme-nightfall/htdocs/luci-static/nightfall/version.json`. When CSS or JS changes, refresh the shared cache-busting `?v=…` parameter in `luci-theme-nightfall/ucode/template/themes/nightfall/header.ut` and ensure it is consistent across the referenced assets.

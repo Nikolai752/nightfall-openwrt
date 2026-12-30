@@ -150,7 +150,7 @@ async function checkMiniSidebar(browser){
      if(style==='glass'){assert(near(alpha(v.fly.bg),mode==='dark'?.73:.68),desc);materialMatches(v,28,desc);}
      else if(style==='mac'){assert(near(alpha(v.fly.bg),.86),desc);materialMatches(v,22,desc);}
      else{assert.equal(alpha(v.fly.bg),1,desc);assert.equal(v.fly.blur,'none',desc);await noLayer();}
-     if(['mica','snow'].includes(bg)&&style==='glass'&&mode==='light')await pixelProof();
+     if(style==='glass' && (bg==='snow' || (bg==='mica' && mode==='light')))await pixelProof();
      if(bg==='mica'&&style==='mac'&&mode==='light')await pixelProof();
      if(bg==='mica'&&style==='glass'&&mode==='dark'){
       await page.evaluate(()=>document.body.classList.add('modal-overlay-active'));await noLayer();
@@ -176,14 +176,25 @@ async function checkMiniSidebar(browser){
    }
   }
   await prefs({bg:'mica',style:'glass',navMini:true});
-  for(const mode of ['light','dark'])for(const glass of ['on','off'])for(const a of [40,160]){
-   await prefs({mode,glass,glassAlpha:a,glassBlur:a===40?0:48});await show(true);
-   const v=await read(),desc=JSON.stringify({mode,glass,a,v});
+  for(const mode of ['light','dark'])for(const glass of ['on','off'])for(const [a,blur] of [[40,0],[40,48],[160,48]]){
+   await prefs({mode,glass,glassAlpha:a,glassBlur:blur});await show(true);
+   const v=await read(),desc=JSON.stringify({mode,glass,a,blur,v});
+   // The native Overview marks both upstreams and Ethernet ports as ifacebox.
+   // Only the outside is tinted. Off must restore the opaque palette material.
+   const port=await page.locator('#fixture-bottom .ifacebox').first().evaluate(e=>{
+    const inner=getComputedStyle(e.querySelector('.ifacebox-body'));
+    return [getComputedStyle(e).backgroundColor,inner.backgroundColor,inner.backdropFilter];
+   });
+   assert(near(alpha(port[0]),glass==='on'?.10:1),JSON.stringify({mode,glass,port}));
+   assert.equal(alpha(port[1]),0);assert.equal(port[2],'none');
    if(glass==='off'){assert.equal(alpha(v.fly.bg),1,desc);assert.equal(v.fly.blur,'none',desc);await noLayer();}
    else{
-    assert(alpha(v.fly.bg)>= (mode==='dark'?.71:.61)&&alpha(v.fly.bg)<1,desc);
-    materialMatches(v,a===40?0:48,desc);
-    assert(v.icon.blur.includes('blur('+(a===40?0:12)+'px)'),desc);
+    // At zero blur, protect text even at minimum density. With blur restored,
+    // the same density must return to the menu's normal translucent tint.
+    if(blur===0)assert.equal(alpha(v.fly.bg),1,desc);
+    else assert(near(alpha(v.fly.bg),a===40?(mode==='dark'?.72:.62):(mode==='dark'?.94:.92)),desc);
+    materialMatches(v,blur,desc);
+    assert(v.icon.blur.includes('blur('+Math.min(blur,12)+'px)'),desc);
     const base=mode==='dark'?[1,1,1]:[0,0,0],bg=mix(rgba(v.fly.bg),base),active=mix(rgba(v.current.bg),bg),text=rgba(v.current.color);
     assert(contrast(text,bg)>=4.5&&contrast(text,active)>=4.5,'worst-case panel text contrast '+desc);
    }

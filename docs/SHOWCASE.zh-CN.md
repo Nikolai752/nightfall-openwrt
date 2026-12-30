@@ -1,8 +1,19 @@
-# Nightfall 功能展示 · v1.33.3
+# Nightfall 功能展示 · v1.33.6
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md)
 
-> 以下 **Nightfall v1.33.3** 新截图在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
+> 主要的 v1.33.3 截图和更新版本的对比图均在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
+
+## v1.33.6
+
+对比图来自 PR #368 的隔离测试版本，使用模拟数据。网络和端口预览使用原生 LuCI 模板；在 Chromium 151 中进行视觉验证。图片内文字为俄语。[截图来源](media/showcase-v1.33.6-preview/README.md) · [更新日志](../CHANGELOG.md)。
+
+| 改动 | 对比图 |
+| --- | --- |
+| 资源监控快捷操作 | [JPG](media/showcase-v1.33.6-preview/monitor-actions.jpg) |
+| 折叠侧栏菜单 | [JPG](media/showcase-v1.33.6-preview/sidebar-menu.jpg) |
+| 原生网络和以太网端口卡片 | [JPG](media/showcase-v1.33.6-preview/stock-network-ports.jpg) |
+| 四个图表开关 | [JPG](media/showcase-v1.33.6-preview/chart-switches.jpg) |
 
 ## v1.33.4 预览
 
@@ -123,6 +134,8 @@
 ## 四季与个性化
 
 Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+
+从 v1.33.6 起，在 Liquid Glass 模式下，资源监控中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。低模糊设置 (0–8 px) 下，浮动面板使用不透明底色，便于阅读。
 
 ![四季与个性化](media/showcase-v1.33.3/season-picker-desktop.jpg)
 

@@ -36,11 +36,13 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 > **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the language setting; on Auto, LuCI follows the browser language. Russian is available for Nightfall even without the system translation package. Install the corresponding LuCI language package for standard OpenWrt pages. Device names, free-form service messages, external logs and Telegram notification texts may remain in their original language.
 
+**Interface updates in v1.33.6.** Glass quick-action buttons and collapsed-sidebar menus follow the selected palette. Seasons, Snow Workshop and nested network/Wi-Fi tiles use accent tint without a second blur layer. Search and journal contrast, Wi-Fi card responsiveness and the What’s new dialog have been improved; chart switches reflect saved settings. Release notes intentionally use a solid backdrop for readability. [Before/after examples](docs/SHOWCASE.en.md#v1336) · [Changelog](CHANGELOG.md). Check [releases](https://github.com/Nikolai752/nightfall-openwrt/releases/latest) for stable-release availability.
+
 **Interface updates in v1.33.5.** English localization alongside Russian and Simplified Chinese. **Project Telegram** next to Personalization opens [news and releases](https://t.me/nightfall_openwrt) or [community and support](https://t.me/nightfall_openwrt_community). The collapsed sidebar shows a paper-plane icon; use the top menu on phones. These links are independent of the router’s Telegram bot settings. **LuCI page search** uses the familiar field, a magnifier in the collapsed sidebar or the phone’s top menu; `Ctrl+K` / `Cmd+K` or `/` when not typing in a field. Menus and dialogs follow the selected style, including Glass-off mode. [Changelog](CHANGELOG.md).
 
 **[Living Seasons](docs/SEASONS.en.md)** · Personalization → Appearance → Seasons. Four seasonal landscapes around the same lake, with wildlife and interactive effects. In winter, clear deep snowdrifts and build snowmen in the Snow Workshop: 85 characters, a constructor and eight fourth-snowball options including random selection.
 
-**Released v1.33.3.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
+**Interface updates in v1.33.3.** Unified styling across LuCI, Devices and Monitor, separate client detail cards, three minutes of aggregate LAN/VLAN client Internet traffic speed in router RAM (accumulated with LuCI closed as well; not WAN speed or per-device history), and expanded seasonal scenes. [View the showcase](docs/SHOWCASE.en.md). After updating, sign in again and press `Ctrl+F5`; on a phone, close and reopen the page or web app.
 
 **Interface updates in v1.33.4.** Wide tables scroll inside their cards. Startup actions and journal filters wrap when space is limited. Telegram buttons have better contrast and Liquid Glass panels use consistent styling. [Examples](docs/SHOWCASE.en.md#v1334-preview) · [Changelog](CHANGELOG.md)
 
@@ -63,7 +65,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 ## Screenshots
 
-> Current desktop and mobile UI, v1.33.3, synthetic data.
+> The main screenshots below show v1.33.3 with synthetic data. [Interface changes in v1.33.6](docs/SHOWCASE.en.md#v1336) are illustrated separately.
 
 [![Nightfall v1.33.3 · Overview](docs/media/showcase-v1.33.3/overview-desktop.jpg)](docs/SHOWCASE.en.md)
 

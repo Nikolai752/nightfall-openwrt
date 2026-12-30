@@ -161,6 +161,22 @@ async function run(browser){
  assert(await p.locator(panelSel).getByRole('listbox').count()===1);
  await input.fill('  СЛУЖБЫ  ');
  assert(await options(p).count()>=2,'Category search returns its accessible pages');
+ // Search lives under body. A forced glass tone must change its ink as well as its fill.
+ const mismatches=await p.evaluate(()=>{
+  const root=document.documentElement, keys=['data-nf-style','data-nf-glass','data-nf-gtone','data-darkmode'];
+  const old=keys.map(k=>root.getAttribute(k)),bad=[];
+  try {
+   for(const tone of ['light','dark']){
+    Object.assign(root.dataset,{nfStyle:'glass',nfGlass:'on',nfGtone:tone,darkmode:String(tone==='light')});
+    for(const sel of ['#nf-search-title','#nf-search-query','.nf-search-option']){
+     const ink=getComputedStyle(document.querySelector(sel)).color;
+     if(ink!==(tone==='dark'?'rgb(242, 244, 248)':'rgb(20, 23, 31)'))bad.push([tone,sel,ink]);
+    }
+   }
+  }finally{keys.forEach((k,i)=>old[i]==null?root.removeAttribute(k):root.setAttribute(k,old[i]));}
+  return bad;
+ });
+ assert.deepEqual(mismatches,[],'Forced glass tones must also apply to search text');
  await input.fill('denied-private-page-123');
  assert(await p.locator('.nf-search-empty').isVisible());assert.equal(await options(p).count(),0);assert.equal(await p.locator('.nf-search-count').textContent(),'Найдено: 0');
  await input.press('Enter');assert.deepEqual(f.destinations,[]);

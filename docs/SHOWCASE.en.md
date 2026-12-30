@@ -1,8 +1,19 @@
-# Nightfall showcase · v1.33.3
+# Nightfall showcase · v1.33.6
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md)
 
-> These new **Nightfall v1.33.3** images were captured in an isolated browser using the actual theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, readings and events are synthetic; no real-router screenshots are used. They demonstrate the UI, not hardware benchmark results.
+> The main v1.33.3 screenshots and later comparisons were captured in an isolated browser using real Nightfall theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, metrics and events are demo data; no real-router screenshots are used. The images illustrate the interface, not hardware-test results.
+
+## v1.33.6
+
+Isolated test-build comparisons from PR #368 with synthetic data. Network and port previews use real LuCI templates; visual checks ran in Chromium 151. Image labels are in Russian. [Capture provenance](media/showcase-v1.33.6-preview/README.md) · [Changelog](../CHANGELOG.md).
+
+| Change | Comparison |
+| --- | --- |
+| Monitor quick actions | [JPG](media/showcase-v1.33.6-preview/monitor-actions.jpg) |
+| Collapsed sidebar menu | [JPG](media/showcase-v1.33.6-preview/sidebar-menu.jpg) |
+| Stock Network and Ethernet-port panels | [JPG](media/showcase-v1.33.6-preview/stock-network-ports.jpg) |
+| Four chart switches | [JPG](media/showcase-v1.33.6-preview/chart-switches.jpg) |
 
 ## v1.33.4 preview
 
@@ -123,6 +134,8 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 ## Seasons and personalization
 
 Windows 11 (Mica), Liquid Glass and macOS, 30 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
+
+In v1.33.6 Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons. At low blur settings (0–8 px), floating panels use a solid surface for readability.
 
 ![Seasons and personalization](media/showcase-v1.33.3/season-picker-desktop.jpg)
 

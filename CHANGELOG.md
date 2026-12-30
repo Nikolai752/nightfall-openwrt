@@ -1,3 +1,37 @@
+## v1.33.6 · Liquid Glass, персонализация и читаемость интерфейса
+
+- **Персонализация и сезоны.** В Liquid Glass вкладки, переключатели, категории фонов и выбранные элементы получили лёгкую заливку цветом акцента. В окнах «Сезоны» и «Снежная мастерская» вложенные элементы окрашиваются без дополнительного размытия, сохраняя различимость активных настроек.
+- **Контраст окон и поиска страниц.** Принудительно светлый или тёмный тон стекла применяется и к компактному поиску, меню и отдельным действиям монитора. При малом размытии (0–8 px) подложка всплывающих панелей становится непрозрачной, а при увеличении значения до 20 px плавно возвращается к штатной плотности. Количество размытия и плотность по-прежнему настраиваются независимо.
+- **Монитор ресурсов.** Кнопки сворачивания, перезапуска сети и Wi-Fi, пробуждения устройства, копирования диагностики и скачивания отчёта используют стеклянный материал непосредственно поверх фона. Внутри уже размытых карточек применяется лёгкая тонировка, а не второй слой размытия. Цвета важных действий, состояний доступности и предупреждений журнала учитывают выбранный тон; команды управления не изменились.
+- **Обзор — сеть, порты и Wi-Fi.** В Liquid Glass карточки подключений IPv4/IPv6 и портов LAN/WAN используют прозрачную акцентную заливку без дополнительной плотной подложки внутри. Блоки радиомодулей и беспроводных сетей перестраиваются по фактической ширине карточки; длинные параметры и подписи переносятся, настройки и действия WPS остаются доступными. В режиме без стекла используются непрозрачные материалы темы. В свёрнутом боковом меню добавлен мягкий акцентный оттенок без второго слоя размытия.
+- **Журнал обновлений.** Окно «Что нового» получило непрозрачную, читаемую подложку выбранного тона, улучшенную компоновку заголовка, версий, списка изменений и кнопок на ПК и телефоне. Жирный текст и фрагменты кода поддерживаются как раньше. Ссылки Markdown на `https://github.com/` и `https://t.me/` теперь можно открыть; остальные ссылки остаются текстом.
+- **Сохранённые настройки графиков.** При открытии персонализации и после перезагрузки страницы флажки «Сетка на графиках», «Кольца на плитках Обзора», «Цвет линии по нагрузке» и «Бегущий блик по линии» теперь отражают фактически сохранённые значения. Сами функции графиков сохранены.
+- **Проверки.** Расширены браузерные регрессии оформления, контраста, поиска, меню, кнопок монитора, портов и персонализации, включая проверку реального размытия по пикселям Chromium. Использованы изолированные среды и демонстрационные данные; отдельная проверка физического роутера не проводилась.
+
+### English
+
+## v1.33.6 · Liquid Glass, personalization and interface readability
+
+- **Personalization and seasons.** In Liquid Glass, tabs, selectors, background categories and selected controls now use subtle accent tints. Nested elements in Seasons and Snow Workshop are tinted without an additional blur layer, keeping active settings distinguishable.
+- **Popup and page-search contrast.** Forced light or dark glass tones also apply to compact search, menus and standalone Monitor actions. At low blur (0–8 px), popup surfaces become opaque; as blur increases towards 20 px, they gradually return to their normal density. Blur and density remain independently configurable.
+- **Resource Monitor.** The collapse, restart network and Wi-Fi, wake device, copy diagnostics and download report controls use glass material directly over the wallpaper. Controls within already-blurred cards use a light tint rather than a second blur layer. Important actions, availability states and journal severity colors account for the selected tone; management commands are unchanged.
+- **Overview — network, ports and Wi-Fi.** In Liquid Glass, IPv4/IPv6 connections and LAN/WAN port cards use translucent accent tints without an extra dense inner fill. Radio and wireless-network blocks adapt to the actual card width; long parameters and labels wrap, while existing settings and WPS actions remain available. Glass-off mode uses solid theme materials. The collapsed sidebar gains a subtle accent tint without a second blur layer.
+- **Update journal.** The What's new dialog has a solid, readable surface in the selected tone, with an improved header, version display, change list and action layout on desktop and phones. Bold text and inline code still work. Markdown links to `https://github.com/` and `https://t.me/` can now be opened; other links remain plain text.
+- **Saved chart settings.** When opening Personalization or reloading the page, the Chart grid, Overview tile rings, Load-based line color and Running highlight switches now reflect their actual saved values. The chart functions themselves are retained.
+- **Verification.** Expanded browser regression checks for styling, contrast, search, menus, Monitor buttons, ports and personalization, including actual Chromium pixel-level blur verification. Tests used isolated environments and sample data; no separate physical-router test was performed.
+
+### 中文
+
+## v1.33.6 · Liquid Glass、个性化与界面可读性
+
+- **个性化与季节设置。** Liquid Glass 模式中的选项卡、选择控件、背景分类及选中项采用柔和的强调色填充。“季节”和“雪人工坊”窗口中的嵌套元素仅着色，不叠加额外的模糊层，同时保持选中设置清晰可辨。
+- **弹窗与页面搜索对比度。** 强制浅色或深色玻璃色调也应用于紧凑搜索、菜单及资源监控中的独立操作按钮。模糊值较低（0–8 px）时，浮动面板背景变为不透明；随着模糊值逐渐增加至 20 px，恢复正常密度。模糊程度与密度仍可分别调整。
+- **资源监控。** 折叠、重启网络及 Wi-Fi、唤醒设备、复制诊断和下载报告按钮直接在背景上使用玻璃材质。已经模糊的卡片内部仅添加淡色填充，不叠加第二层模糊。重要操作、可用状态及日志级别的颜色随所选色调调整，管理命令保持不变。
+- **概览 — 网络、端口与 Wi-Fi。** Liquid Glass 模式中的 IPv4/IPv6 连接及 LAN/WAN 端口卡片采用半透明强调色填充，不再叠加较厚重的内部背景。无线电模块及无线网络区域根据卡片实际宽度自适应排版，较长的参数和标签可换行，现有设置及 WPS 操作保持可用。关闭玻璃效果时使用不透明的主题材质。折叠侧栏菜单增加柔和的强调色，不叠加第二层模糊。
+- **更新日志。** “更新内容”窗口采用符合当前色调的实色背景，提高可读性，并改进桌面端及手机端的标题、版本、变更列表和操作按钮布局。粗体和行内代码的显示方式不变。现在可以打开指向 `https://github.com/` 和 `https://t.me/` 的 Markdown 链接；其他链接仍以纯文本显示。
+- **已保存的图表设置。** 打开个性化界面或重新加载页面后，图表网格线、概览磁贴圆环、按负载改变线条颜色及流动高光开关会正确反映实际保存的设置。原有图表功能保持不变。
+- **验证。** 扩展了样式、对比度、搜索、菜单、资源监控按钮、端口及个性化的浏览器回归测试，包括 Chromium 实际像素级模糊验证。测试使用隔离环境和模拟数据，未单独进行实体路由器测试。
+
 ## v1.33.5 · Английский интерфейс и Telegram проекта
 
 - **Английская локализация.** Тема Nightfall, «Обзор» и «Монитор ресурсов» получили английские переводы, включая персонализацию, экран входа и Снежную мастерскую. Каталоги включены в TAR-установку и основные APK-пакеты.

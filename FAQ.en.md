@@ -279,6 +279,12 @@ The archive does not contain OpenWrt network settings. Only Nightfall settings a
 
 ## Theme appearance and settings
 
+### Why does glass sometimes look opaque, and why is the moving highlight not moving?
+
+In **Personalization → Appearance**, select Liquid Glass, check whether glass is enabled, and set Glass tone and Glass blur. In v1.33.6, floating panels intentionally become solid at 0–8 px so background text cannot interfere with reading. The protective surface fades continuously up to 20 px; the What’s new dialog remains solid. A 100% Glass opacity setting is the standard density, not full opacity. Nested buttons are accent-tinted instead of applying another blur filter.
+
+In the same tab, check Moving highlight along the line, Animations and Disable animations on slower phones. Automatic suppression can also activate on a low-powered computer; the system reduced-motion setting disables highlights independently. Starting with v1.33.6, moving highlight, grid, Overview tile rings and load-colour switches show the saved state after reopening the panel. After installing the published update, sign in again and press Ctrl+F5; reopen the page or web app on phones. [Examples](docs/SHOWCASE.en.md#v1336).
+
 ### How do I find a page when the sidebar is collapsed?
 
 Select the magnifier in the sidebar or press **Ctrl+K** (**Cmd+K** on Mac). On a phone, open the top menu and tap its search field. Type a page or section name, then select a result or use the arrow keys and **Enter**. **Esc** closes search. It only finds pages already available in your LuCI menu. This is menu search, not a Wi‑Fi scan. [More about navigation](docs/FEATURES.en.md).
@@ -297,7 +303,7 @@ Settings are stored on the router and loaded in other browsers after sign-in. Pr
 
 1. Update to the latest version and sign in to LuCI again.
 2. Under **Personalization → More**, check whether the settings were saved to the router.
-3. If the issue remains, open **http://ROUTER-IP/luci-static/nightfall/prefs.json** and attach the displayed contents to an Issue.
+3. If the issue remains, open `/luci-static/nightfall/prefs.json` on the same router and report the response status and only the relevant redacted fields. Do not publish the entire file, coordinates, device names or private preferences.
 
 ### The "Search" and "Edit" dialogs are too narrow on desktop ([#83](https://github.com/Nikolai752/nightfall-openwrt/issues/83))
 LuCI dialogs adapt to their content. In v1.15.2, settings forms were made wider; in v1.15.3, the **Found Wi-Fi access points** dialog was made full width. Update Nightfall and hard-refresh the page.

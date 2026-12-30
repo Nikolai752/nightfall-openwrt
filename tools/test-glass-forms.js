@@ -107,12 +107,27 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					<div class="modal"><div class="nfm-evlist"></div><div class="button-row"></div></div>
 					<div class="modal"><select class="nfm-sel"></select><div class="alert-message warning nf-test-nested-alert">Invalid form input</div><div class="button-row"></div></div>
 				</div>
-				<div class="nf-pop"></div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
+				<div class="nf-pop">
+					<div class="nf-tabs"><button aria-selected="true">More</button></div>
+					<div class="nf-seg nf-seg-grid"><button aria-pressed="true">Click</button></div>
+					<section class="nf-bg-group"><button class="nf-bg-group-head">Nature</button>
+						<button class="nf-bg-card">Ocean</button></section>
+				</div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
 				<div class="nf-quick-menu"></div><details class="nf-viewmenu" open><div class="nf-viewlist"></div></details>
 				<div class="nf-community-pop"></div><div class="nf-board"></div>
 				<div class="nf-dlg-bg nf-apps-overlay"><div class="nf-dlg nf-apps-dialog"></div></div>
-				<div class="nf-pop nf-ed"><div class="nfw-row"><dialog class="nfw-dlg" open></dialog></div>
-					<dialog class="nf-world" open></dialog></div>
+				<div class="nf-pop nf-ed"><dialog class="nf-world" open>
+					<div class="nf-world-scenes"><button class="nf-season-card">Winter</button></div>
+					<label class="nf-world-field"><select class="nf-sel"></select></label>
+					<details class="nf-world-snow" open><div class="nf-snow-settings"><div class="nfw-row">
+						<div class="nfw-atmos-grid"><label class="nfw-toggle">Lights</label></div>
+						<dialog class="nfw-dlg" open><button class="nfw-item">Snowman</button></dialog>
+					</div></div></details>
+				</dialog></div>
+				<div id="view"><div class="cbi-section">
+					<div class="network-status-table"><div class="ifacebox"><div class="ifacebox-head active">radio0</div></div></div>
+					<table id="wifi_assoclist_table"></table>
+				</div></div>
 				<div id="nf-sheet" class="open"><div class="nf-sheet-p"></div></div>
 				<div id="nf-tip"></div><div class="nf-dtip"></div>
 				<div class="nf-dv"><div class="nf-dv-note nf-dv-toast">Saved</div></div>
@@ -152,6 +167,21 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 						if ((paint(item).ink > 128) !== dark) bad.push([darkmode,nfGtone,item.outerHTML]);
 					}
 					const baseline = panels.map(paint);
+					const inner = document.querySelectorAll('.nf-season-card, .nf-world-field select, .nf-world-snow, .nfw-toggle, .nfw-item, .ifacebox');
+					for (const item of inner) {
+						const s = paint(item);
+						if (s.alpha <= 0 || s.alpha > 110 || s.image !== 'none' || s.blur !== 'none' || (s.ink > 128) !== dark)
+							bad.push([darkmode,nfGtone,item.className,s]);
+					}
+					for (const item of document.querySelectorAll('.nf-pop .nf-bg-group, .nf-pop .nf-bg-group button')) {
+						if (paint(item).alpha > 110) bad.push([darkmode,nfGtone,item.className,'opaque gallery']);
+					}
+					for (const group of document.querySelectorAll('.nf-pop .nf-tabs, .nf-pop .nf-seg')) {
+						const track = paint(group), selected = paint(group.firstElementChild);
+						if (track.alpha <= 0 || track.alpha >= selected.alpha || selected.alpha > 110 ||
+							track.blur !== 'none' || selected.blur !== 'none' || (selected.ink > 128) !== dark)
+							bad.push([darkmode,nfGtone,group.className,track,selected]);
+					}
 					for (const el of document.querySelectorAll('.nf-dlg-h, .nfm-tg-head, .button-row, .nf-wchart, .nf-dv-grp, .nfm-card .nfm-card, .nfm-cfg-actions')) {
 						const s = paint(el);
 						// Only sticky action bars need their own blur over scrolling form fields.
@@ -169,6 +199,9 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 							bad.push([darkmode,nfGtone,el.className || el.id,s,dense]);
 					});
 					root.dataset.nfGlass = 'off';
+					for (const item of inner) {
+						if (paint(item).alpha < 240) bad.push([darkmode,nfGtone,item.className,'disabled']);
+					}
 					if (paint(document.querySelector('.nf-dlg')).blur !== 'none') bad.push('disabled');
 				}
 				return bad;
@@ -181,6 +214,10 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 			.map(name => fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/modules/theme', name + '.js.part'), 'utf8'))
 			.join('\n');
 		await p.addScriptTag({content: core + `
+			window.setPanelBlur = function (mode, glassTone, glassBlur) {
+				prefs = Object.assign({}, DEFAULTS, { style:'glass', glass:'on', glassAlpha:40, mode, glassTone, glassBlur, motion:false });
+				applyMode(); applyLook(); applyCustom();
+			};
 			window.checkPresets = function (check) {
 				for (const [id, , options] of PRESETS) {
 					for (const mode of ['light', 'dark']) {
@@ -193,6 +230,25 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				}
 			};
 		})();`});
+		const leaks = await p.evaluate(() => {
+			const bad = [];
+			const panels = document.querySelectorAll('.modal, .nf-dlg, dialog, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p, .nf-viewlist, .nf-quick-menu, #nf-tip, .nfm-tip, .cbi-tooltip, ul.dropdown');
+			const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+			for (const mode of ['light', 'dark']) for (const tone of ['auto', 'light', 'dark']) {
+				for (const blur of [0, 8, 28]) {
+					window.setPanelBlur(mode, tone, blur);
+					for (const panel of panels) {
+						ctx.clearRect(0,0,1,1);
+						ctx.fillStyle = getComputedStyle(panel).backgroundColor;
+						ctx.fillRect(0,0,1,1);
+						const alpha = ctx.getImageData(0,0,1,1).data[3];
+						if (blur <= 8 ? alpha !== 255 : alpha === 255) bad.push([mode, tone, blur, panel.className, alpha]);
+					}
+				}
+			}
+			return bad;
+		});
+		assert.deepEqual(leaks, [], 'Panels must be solid at low blur and regain glass at normal blur');
 		for (const width of [320, 375, 390, 430, 768, 899, 900, 1280, 1920]) {
 			await p.setViewportSize({width, height:760});
 			const errors = await p.evaluate(() => {
