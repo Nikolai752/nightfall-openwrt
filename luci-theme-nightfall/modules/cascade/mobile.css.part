@@ -41,8 +41,12 @@ body.nf-blank .nf-hint { display: none !important; }
 	.nf-dlg-h { flex-wrap: wrap; gap: 8px 12px; }
 	.nf-dlg-h h4 { flex: 1 1 0; min-width: 0; }
 	.nf-dlg-x { order: 2; margin-left: auto; }
-	.nf-dlg-h .nf-dseg { order: 3; flex: 1 1 100%; display: flex; }
+	.nf-dlg-h .nf-dseg { order: 3; flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; }
 	.nf-dseg button { flex: 1 1 0; height: 32px; padding: 0 8px; }
+}
+@media (max-width: 360px) {
+	/* All five standard ranges fit in one row; long labels may wrap to the next. */
+	.nf-dseg button { padding-inline: 4px; }
 }
 
 @media (max-width: 899px) {

@@ -214,6 +214,57 @@ html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) 
  background: color-mix(in srgb,var(--nf-card) 20%,transparent);
 }
 
+/* Keep the preset's palette and shape in the theme, LuCI and Monitor.
+ * The mobile action sheet sits flush against the bottom of the viewport. */
+html[data-nf-style] :is(.nf-dv-side > .nf-dv-panel, .nfm-tg-page dialog.nfm-tg-dialog, .nfm dialog.nfm-quick) {
+	border-radius: var(--nf-dialog-radius);
+}
+@media (max-width: 640px) {
+	html[data-nf-style] .nfm dialog.nfm-quick { border-radius: var(--nf-dialog-radius) var(--nf-dialog-radius) 0 0; }
+}
+html[data-nf-style] :is(.nf-viewlist, .nf-quick-menu, #nf-tip, .nf-dtip, .nfm-tip, .nf-dv-toast) {
+	border-radius: var(--nf-radius);
+}
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown,
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown > li,
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown > li > span {
+	color: var(--nf-text) !important;
+}
+
+/* Windows and custom palettes supply a solid flyout. macOS supplies a
+ * translucent one, with a solid card fallback when filters are unavailable. */
+html[data-nf-style=""] { --nf-panel-fill: var(--nf-flyout); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-nf-style="mac"][data-nf-glass="on"] {
+		--nf-panel-fill: var(--nf-flyout);
+		--nf-panel-filter: saturate(180%) blur(28px);
+	}
+}
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"])
+:is(.modal:not(.login), .nf-dlg, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p,
+	.nf-dv-side > .nf-dv-panel, dialog:is(.nf-world, .nfw-dlg, .nf-dv-dialog, .nfm-tg-dialog, .nfm-quick),
+	.nf-viewlist, .nf-quick-menu, .nf-dtip, .nfm-tip, #nf-tip, .nf-dv-toast, .cbi-tooltip:not(.error),
+	.cbi-dropdown[open] > ul.dropdown) {
+	color: var(--nf-text);
+	background: var(--nf-panel-fill, var(--nf-card)) !important;
+	-webkit-backdrop-filter: var(--nf-panel-filter, none);
+	backdrop-filter: var(--nf-panel-filter, none);
+}
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"])
+:is(.nfm-tg-page .nfm-tg-head, .nf-world-head) { background: transparent; }
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"]) .nf-w-detail .nf-wcharts {
+	--nf-wsurface: var(--nf-card-alt);
+	--nf-wink: var(--nf-text);
+	--nf-wdim: var(--nf-text-dim);
+}
+html[data-nf-style][data-nf-glass="off"] :is(.nf-board, #maincontent > .alert-message) {
+	background: var(--nf-card) !important;
+}
+html[data-nf-style][data-nf-glass="off"] dialog::backdrop {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
 /* Floating panels need a little more contrast than cards. Use the same
  * density and blur controls, including when the glass tone is forced. */
 html[data-nf-style="glass"][data-nf-glass="on"] {
@@ -255,11 +306,6 @@ html[data-nf-style="glass"][data-nf-glass="on"]
 		-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(165%);
 		backdrop-filter: blur(var(--nf-gblur)) saturate(165%);
 		box-shadow: var(--nf-shadow-flyout), inset 0 1px 0 var(--nf-glass-in);
-	}
-	/* Only the closed action button uses the accent foreground. */
-	html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown,
-	html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown > li > span {
-		color: var(--nf-text) !important;
 	}
 }
 

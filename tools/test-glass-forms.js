@@ -86,7 +86,8 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				<div class="nf-pop nf-ed"><div class="nfw-row"><dialog class="nfw-dlg" open></dialog></div>
 					<dialog class="nf-world" open></dialog></div>
 				<div id="nf-sheet" class="open"><div class="nf-sheet-p"></div></div>
-				<div id="nf-tip"></div><div class="nf-dtip"></div><div class="nf-dv-toast">Saved</div>
+				<div id="nf-tip"></div><div class="nf-dtip"></div>
+				<div class="nf-dv"><div class="nf-dv-note nf-dv-toast">Saved</div></div>
 				<div id="maincontent"><div class="alert-message notice">Notice</div></div>
 				<div class="nfm"><div class="nfm-card"><div class="nfm-tip"></div></div></div>
 				<div id="view"><div class="cbi-section"><div class="cbi-tooltip"></div>
@@ -146,6 +147,53 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 			});
 			assert.deepEqual(failures, [], 'Floating panels at ' + width + ': ' + JSON.stringify(failures));
 		}
-		console.log('Glass rendered, LuCI forms and popup density/blur OK');
+		// Exercise the real preset definitions, including custom card/text colours
+		// and radii. Keep the fixture local and skip persistence and RPC calls.
+		const core = ['preferences-sync', 'colors', 'login', 'backgrounds-animation', 'appearance-weather', 'backup']
+			.map(name => fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/modules/theme', name + '.js.part'), 'utf8'))
+			.join('\n');
+		await p.addScriptTag({content: core + `
+			window.checkPresets = function (check) {
+				for (const [id, , options] of PRESETS) {
+					for (const mode of ['light', 'dark']) {
+						for (const glass of ['on', 'off']) {
+							prefs = Object.assign({}, DEFAULTS, options, { mode, glass, motion:false });
+							applyMode(); applyLook(); applyCustom();
+							check(id, mode, glass, options.style);
+						}
+					}
+				}
+			};
+		})();`});
+		for (const width of [320, 375, 390, 430, 768, 899, 900, 1280, 1920]) {
+			await p.setViewportSize({width, height:760});
+			const errors = await p.evaluate(() => {
+				const bad = [];
+				const panels = document.querySelectorAll('.modal, .nf-dlg, dialog, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p, .nf-viewlist, .nf-quick-menu, .nf-dtip, .nfm-tip, #nf-tip, .nf-dv-toast, .cbi-tooltip, ul.dropdown');
+				const probe = document.body.appendChild(document.createElement('span'));
+				probe.style.color = 'var(--nf-text)';
+				probe.style.borderTopLeftRadius = 'var(--nf-dialog-radius)';
+				const menus = '.nf-viewlist, .nf-quick-menu, #nf-tip, .nf-dtip, .nfm-tip, .nf-dv-toast, .cbi-tooltip, ul.dropdown';
+				window.checkPresets((id, mode, glass, style) => {
+					const activeGlass = style === 'glass' && glass === 'on';
+					const blur = glass === 'on' && (style === 'mac' || style === 'glass');
+					const base = style === '' || (style === 'mac' && glass === 'on') ? '--nf-flyout' : '--nf-card';
+					const expected = getComputedStyle(probe);
+					for (const el of panels) {
+						const s = getComputedStyle(el);
+						const token = activeGlass ? (el.matches(menus) ? '--nf-menu-fill' : '--nf-popup-fill') : base;
+						probe.style.backgroundColor = 'var(' + token + ')';
+						if (s.backgroundColor !== expected.backgroundColor || s.color !== expected.color ||
+							s.backdropFilter.includes('blur(') !== blur ||
+							(el.matches('dialog') && s.borderTopLeftRadius !== expected.borderTopLeftRadius))
+							bad.push([id, mode, glass, el.className || el.id, s.backgroundColor, s.color, s.borderTopLeftRadius]);
+					}
+				});
+				probe.remove();
+				return bad;
+			});
+			assert.deepEqual(errors, [], 'Preset panels at ' + width + ': ' + JSON.stringify(errors.slice(0, 5)));
+		}
+		console.log('Glass rendered, LuCI forms, popup density/blur and preset palettes OK');
 	} finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

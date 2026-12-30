@@ -216,6 +216,26 @@ window.__mod = mod; mod.__init__();
 			await appsHeader.click();
 			await p.waitForFunction(() => !document.querySelector('#view .nf-apps.nf-fold')?.classList.contains('nf-open'));
 		}
+		// In the narrowest supported viewport the last chart range must be on-screen
+		// and clickable without scrolling the whole Internet dialog sideways.
+		if (vn === 'mobile') {
+			await p.setViewportSize({width:320, height:vp.height});
+			await p.locator('.nf-tile[data-tile="net"]').click();
+			const detail = p.locator('.nf-dlg-bg.on .nf-dlg');
+			const ranges = detail.locator('.nf-dseg button');
+			await ranges.last().waitFor({state:'visible'});
+			const fits = await detail.evaluate(el => {
+				const box = el.getBoundingClientRect(), buttons = [...el.querySelectorAll('.nf-dseg button')];
+				return buttons.length === 5 && el.scrollWidth <= el.clientWidth + 1 &&
+					buttons.every(btn => { const r = btn.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right; });
+			});
+			if (!fits) bad('320px: history ranges overflow the Internet dialog');
+			await ranges.last().click();
+			await detail.locator('.nf-dseg button:last-child[aria-pressed="true"]').waitFor();
+			await p.keyboard.press('Escape');
+			await p.locator('.nf-dlg-bg').waitFor({state:'detached'});
+			await p.setViewportSize(vp);
+		}
 		// Real overview dialogs, not a duplicate HTML mock. Mixed-length and zero totals.
 		// The real theme sets data-nf-hide from its tile preferences. This
 		// fixture stubs Nightfall, so the stylesheet hides day/stor by default.
