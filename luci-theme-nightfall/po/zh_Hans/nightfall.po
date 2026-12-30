@@ -3477,6 +3477,7 @@ msgstr "🌸 春"
 
 msgid "🍂 Осень"
 msgstr "🍂 秋"
+
 msgid "Кулер"
 msgstr "风扇"
 
@@ -4294,3 +4295,412 @@ msgstr "社区与支持"
 
 msgid "Обсуждения и помощь"
 msgstr "讨论与帮助"
+
+msgid "60% снеговики · 30% звери · 8% особые · 2% секретные"
+msgstr "60% 雪人 · 30% 萌兽 · 8% 特殊 · 2% 隐藏"
+
+msgid "А-у-у"
+msgstr "嗷呜～"
+
+msgid "Абрикос"
+msgstr "杏色"
+
+msgid "В избранное."
+msgstr "加入收藏。"
+
+msgid "В подборке %s из 85"
+msgstr "已选 %s / 85"
+
+msgid "Ваниль"
+msgstr "香草"
+
+msgid "Время суток"
+msgstr "时段"
+
+msgid "Выбрать"
+msgstr "选择"
+
+msgid "Гранат"
+msgstr "石榴红"
+
+msgid "День"
+msgstr "白天"
+
+msgid "Животные"
+msgstr "动物"
+
+msgid "Звери"
+msgstr "萌兽"
+
+msgid "Интерактивность"
+msgstr "交互"
+
+msgid "Ирис"
+msgstr "鸢尾"
+
+msgid "Карамель"
+msgstr "焦糖"
+
+msgid "Клюква"
+msgstr "蔓越莓"
+
+msgid "Корона"
+msgstr "皇冠"
+
+msgid "Лазурь"
+msgstr "蔚蓝"
+
+msgid "Лайм"
+msgstr "青柠"
+
+msgid "Лёд"
+msgstr "冰"
+
+msgid "Максимальная"
+msgstr "最高"
+
+msgid "Малиновый бархат"
+msgstr "树莓丝绒"
+
+msgid "Мандарин"
+msgstr "蜜橘"
+
+msgid "Море"
+msgstr "海"
+
+msgid "Мята"
+msgstr "薄荷"
+
+msgid "Нажмите ♡ у любимых героев"
+msgstr "点击喜爱角色的 ♡ 进行收藏"
+
+msgid "Не получилось. Повторить?"
+msgstr "失败了。重试？"
+
+msgid "Обычное"
+msgstr "常规"
+
+msgid "Особые"
+msgstr "特殊"
+
+msgid "Очки"
+msgstr "眼镜"
+
+msgid "Пион"
+msgstr "牡丹"
+
+msgid "Пихта"
+msgstr "冷杉"
+
+msgid "Подмигивание"
+msgstr "眨眼"
+
+msgid "Полярный шарф"
+msgstr "极地围巾"
+
+msgid "Производительность"
+msgstr "性能"
+
+msgid "Реальная"
+msgstr "真实"
+
+msgid "Свой стиль"
+msgstr "自定义"
+
+msgid "Сезон"
+msgstr "季节"
+
+msgid "Секретные"
+msgstr "隐藏"
+
+msgid "Сирень"
+msgstr "丁香"
+
+msgid "Случайная"
+msgstr "随机"
+
+msgid "Стандартная"
+msgstr "标准"
+
+msgid "Убрать из избранных."
+msgstr "取消收藏。"
+
+msgid "Удивление"
+msgstr "惊讶"
+
+msgid "Улыбка"
+msgstr "微笑"
+
+msgid "Ушки"
+msgstr "耳朵"
+
+msgid "Цилиндр"
+msgstr "礼帽"
+
+msgid "Черника"
+msgstr "蓝莓"
+
+msgid "Шапка"
+msgstr "帽子"
+
+msgid "Экономная"
+msgstr "节能"
+
+msgid "Ясная"
+msgstr "晴朗"
+
+msgid "Помпон"
+msgstr "绒球"
+
+msgid "Джентльмен"
+msgstr "绅士"
+
+msgid "Меломан"
+msgstr "乐迷"
+
+msgid "Художник"
+msgstr "艺术家"
+
+msgid "Зайчонок"
+msgstr "小兔子"
+
+msgid "Белый медведь"
+msgstr "北极熊"
+
+msgid "Котёнок"
+msgstr "小猫"
+
+msgid "Панда"
+msgstr "熊猫"
+
+msgid "Лисёнок"
+msgstr "小狐狸"
+
+msgid "Пингвин"
+msgstr "企鹅"
+
+msgid "Совёнок"
+msgstr "小猫头鹰"
+
+msgid "Щенок"
+msgstr "小狗"
+
+msgid "Тюлень"
+msgstr "海豹"
+
+msgid "Оленёнок"
+msgstr "小鹿"
+
+msgid "Робот"
+msgstr "机器人"
+
+msgid "Космонавт"
+msgstr "宇航员"
+
+msgid "Ледяной дракон"
+msgstr "冰龙"
+
+msgid "Снежный король"
+msgstr "雪王"
+
+msgid "Ёжик"
+msgstr "小刺猬"
+
+msgid "Енот"
+msgstr "浣熊"
+
+msgid "Белочка"
+msgstr "小松鼠"
+
+msgid "Хаски"
+msgstr "哈士奇"
+
+msgid "Песец"
+msgstr "北极狐"
+
+msgid "Снегирь"
+msgstr "红腹灰雀"
+
+msgid "Мамонтёнок"
+msgstr "小猛犸象"
+
+msgid "Дикобраз"
+msgstr "豪猪"
+
+msgid "Выдра"
+msgstr "水獭"
+
+msgid "Бобр"
+msgstr "河狸"
+
+msgid "Барсук"
+msgstr "獾"
+
+msgid "Хомячок"
+msgstr "仓鼠"
+
+msgid "Альпака"
+msgstr "羊驼"
+
+msgid "Пони"
+msgstr "矮马"
+
+msgid "Овечка"
+msgstr "小绵羊"
+
+msgid "Летучая мышка"
+msgstr "小蝙蝠"
+
+msgid "Ледяной кит"
+msgstr "冰鲸"
+
+msgid "Зимний волшебник"
+msgstr "冬日巫师"
+
+msgid "Снежная фея"
+msgstr "雪精灵"
+
+msgid "Снежный дух"
+msgstr "雪之灵"
+
+msgid "Ледяной единорог"
+msgstr "冰独角兽"
+
+msgid "Северный дракон"
+msgstr "北方龙"
+
+msgid "Капибара"
+msgstr "水豚"
+
+msgid "Бурундук"
+msgstr "花栗鼠"
+
+msgid "Морская выдра"
+msgstr "海獭"
+
+msgid "Волчонок"
+msgstr "小狼"
+
+msgid "Лосёнок"
+msgstr "小驼鹿"
+
+msgid "Красная панда"
+msgstr "小熊猫"
+
+msgid "Лама"
+msgstr "美洲驼"
+
+msgid "Горный козлик"
+msgstr "小山羊"
+
+msgid "Пингвинёнок"
+msgstr "小企鹅"
+
+msgid "Синичка"
+msgstr "山雀"
+
+msgid "Лебедь"
+msgstr "天鹅"
+
+msgid "Мышонок"
+msgstr "小老鼠"
+
+msgid "Енотовидная собака"
+msgstr "貉"
+
+msgid "Сибирский кот"
+msgstr "西伯利亚猫"
+
+msgid "Самоед"
+msgstr "萨摩耶"
+
+msgid "Хранитель леса"
+msgstr "森林守护者"
+
+msgid "Дух сияния"
+msgstr "极光精灵"
+
+msgid "Ледяной голем"
+msgstr "冰魔像"
+
+msgid "Облачный дракон"
+msgstr "云龙"
+
+msgid "Звёздный оленёнок"
+msgstr "星之小鹿"
+
+msgid "Косуля"
+msgstr "狍子"
+
+msgid "Кабанчик"
+msgstr "小野猪"
+
+msgid "Росомаха"
+msgstr "狼獾"
+
+msgid "Пищуха"
+msgstr "鼠兔"
+
+msgid "Летяга"
+msgstr "飞鼠"
+
+msgid "Филин"
+msgstr "雕鸮"
+
+msgid "Дятел"
+msgstr "啄木鸟"
+
+msgid "Ворон"
+msgstr "渡鸦"
+
+msgid "Горностай"
+msgstr "白鼬"
+
+msgid "Рысь"
+msgstr "猞猁"
+
+msgid "Морж"
+msgstr "海象"
+
+msgid "Нарвал"
+msgstr "独角鲸"
+
+msgid "Белуха"
+msgstr "白鲸"
+
+msgid "Императорский пингвин"
+msgstr "帝企鹅"
+
+msgid "Овцебык"
+msgstr "麝牛"
+
+msgid "Огненный лис"
+msgstr "火狐"
+
+msgid "Лунный зайчик"
+msgstr "月兔"
+
+msgid "Кристальный кот"
+msgstr "水晶猫"
+
+msgid "Облачная овечка"
+msgstr "云朵羊"
+
+msgid "Лесной гном"
+msgstr "森林侏儒"
+
+msgid "Морозный феникс"
+msgstr "冰霜凤凰"
+
+msgid "Космический кит"
+msgstr "太空鲸"
+
+msgid "Великан-малыш"
+msgstr "小巨人"
+
+msgid "Часовщик"
+msgstr "钟表匠"
+
+msgid "Иллюзионист"
+msgstr "幻术师"
+
