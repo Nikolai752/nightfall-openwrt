@@ -169,7 +169,8 @@ return baseclass.extend({
 			const id = mac ? devId(mac, h.name) : null;
 			const label = (mac && devName(mac)) || names[ip] || ip || _('Устройство');
 			const body = E('div', { class: 'nfm nfm-dc' }, E('div', { class: 'nfm-empty' }, _('Собираю данные…')));
-			const acts = [];
+			// LuCI maps Escape to the first .btn in the modal button row.
+			const acts = [ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ];
 			if (mac) {
 				acts.push(E('button', { class: 'btn cbi-button-negative', click: () => { if (window.confirm(_('Заблокировать доступ в интернет для «') + label + '»?')) fs.exec('/usr/libexec/nightfall-block', [ 'block', mac ]).then(res => {
 					const result = JSON.parse(res.stdout || '{}');
@@ -177,7 +178,7 @@ return baseclass.extend({
 					ui.hideModal(); window.alert(_('Доступ закрыт. Снять блокировку можно на этой же вкладке в «Доступ в интернет».')); }).catch(() => window.alert(_('Не получилось.'))); } }, _('Заблокировать')));
 				acts.push(E('button', { class: 'btn', title: _('Отправить «магический пакет», если устройство поддерживает Wake-on-LAN'), click: () => wakeDevice(mac) }, _('Разбудить')));
 			}
-			ui.showModal(label, [ body, E('div', { class: 'button-row' }, acts.concat([ E('button', { class: 'btn', click: ui.hideModal }, _('Закрыть')) ])) ]);
+			ui.showModal(label, [ body, E('div', { class: 'button-row' }, acts) ]);
 			const J = a => callHistory(a).catch(() => null);
 			Promise.all([ J([ 'devdaily' ]), J([ 'apps', 'summary' ]), mac ? J([ 'wifi', mac ]) : Promise.resolve(null), J([ 'known' ]) ]).then(([ dd, ap, wf, kn ]) => {
 				const currentIps = new Set(deviceIps);

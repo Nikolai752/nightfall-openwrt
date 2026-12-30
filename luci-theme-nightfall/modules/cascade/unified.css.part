@@ -12,7 +12,9 @@ html[data-nf-style="glass"] { --nf-field-radius: 14px; --nf-dialog-radius: 24px;
 /* Resolve variables on the card itself. A tone override on a parent cannot
  * change a var() reference that was already resolved at the document root. */
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: dark;
 	--nf-text: #f2f4f8; --nf-text-dim: #c3ccdc; --nf-card: #20232f; --nf-card-alt: #2a2e3b;
 	--nf-flyout: #252936; --nf-stroke: rgb(255 255 255 / 12%); --nf-stroke-strong: rgb(255 255 255 / 24%);
@@ -20,7 +22,9 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="dark"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	color-scheme: light;
 	--nf-text: #14171f; --nf-text-dim: #414958; --nf-card: #f7f9ff; --nf-card-alt: #edf1fa;
 	--nf-flyout: #f7f9ff; --nf-stroke: rgb(20 23 31 / 12%); --nf-stroke-strong: rgb(20 23 31 / 24%);
@@ -28,7 +32,9 @@ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-gtone="light"]
 	color: var(--nf-text);
 }
 html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-nf-gtone="light"])
-:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-dialog, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
+:is(.cbi-section, .nf-tile, .modal, .nf-dlg, .nfm-card, .nf-dv-stat, .nf-dv-roster, .nf-dv-catalog, .nf-dv-side, .nf-dv-dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-community-pop, .nf-sheet-p, .nf-board,
+	.nf-world, .nfw-dlg, .nfm-tg-dialog, .nfm-quick, .nf-quick-menu, .nf-viewlist, .nf-dtip, .nfm-tip, .nf-dv-toast, :where(#nf-tip, #maincontent > .alert-message),
+	:where(.cbi-tooltip:not(.error), .cbi-dropdown[open] > ul.dropdown), [data-nf-mini-material], .nf-nav-open > header, .nfm-tg-strip, .nfm-tg-metric, .nfm-top > .nfm-btn) {
 	--nf-ctrl: color-mix(in srgb, var(--nf-text) 5%, var(--nf-card));
 	--nf-ctrl-hover: color-mix(in srgb, var(--nf-text) 10%, var(--nf-card));
 	--nf-ctrl-active: color-mix(in srgb, var(--nf-text) 14%, var(--nf-card));
@@ -91,11 +97,6 @@ html[data-nf-style] .nf-dv .nf-dv-dialog {
 	box-shadow: var(--nf-shadow-dialog); font-family: var(--font-sans);
 }
 html[data-nf-style] .nf-dv.nf-dv-narrow .nf-dv-dialog { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-dialog {
-	background: color-mix(in srgb, var(--nf-flyout) 94%, transparent);
-	-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
-	backdrop-filter: blur(var(--nf-gblur)) saturate(190%);
-}
 
 /* Keep editor controls aligned with the standard LuCI form controls. */
 html[data-nf-style] #view .cbi-page-actions:not(.modal *) { border-radius: var(--nf-radius); }
@@ -117,7 +118,7 @@ html[data-nf-style] .nf-dv :is(.nf-dv-mode, .nf-dv-chip) { border-radius: var(--
 
 html[data-nf-style="glass"] .nf-dv :is(.nf-dv-mode, .nf-dv-chip, .nf-dv-modes) { border-radius: 999px; }
 
-/* Opaque dialog layers use the current palette even when the scenery is blue. */
+/* Seasonal dialog layers use the current palette even when the scenery is blue. */
 html[data-nf-style] .nf-pop dialog.nf-world,
 html[data-nf-style] .nfw-row dialog.nfw-dlg {
 	--lake: var(--nf-card-alt); --wave: var(--nf-card); --edge: var(--nf-stroke-strong);
@@ -211,4 +212,279 @@ html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) 
 }
 html[data-nf-style="glass"][data-nf-glass="on"] .cbi-page-actions:not(.modal *) :is(.cbi-button-reset, .cbi-button-negative):not(.cbi-button-apply):not(.cbi-button-primary):not(.cbi-dropdown):hover {
  background: color-mix(in srgb,var(--nf-card) 20%,transparent);
+}
+
+/* Keep the preset's palette and shape in the theme, LuCI and Monitor.
+ * The mobile action sheet sits flush against the bottom of the viewport. */
+html[data-nf-style] :is(.nf-dv-side > .nf-dv-panel, .nfm-tg-page dialog.nfm-tg-dialog, .nfm dialog.nfm-quick) {
+	border-radius: var(--nf-dialog-radius);
+}
+@media (max-width: 640px) {
+	html[data-nf-style] .nfm dialog.nfm-quick { border-radius: var(--nf-dialog-radius) var(--nf-dialog-radius) 0 0; }
+}
+html[data-nf-style] :is(.nf-viewlist, .nf-quick-menu, #nf-tip, .nf-dtip, .nfm-tip, .nf-dv-toast) {
+	border-radius: var(--nf-radius);
+}
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown,
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown > li,
+html[data-nf-style] .cbi-page-actions .cbi-dropdown[open] > ul.dropdown > li > span {
+	color: var(--nf-text) !important;
+}
+
+/* Windows and custom palettes supply a solid flyout. macOS supplies a
+ * translucent one, with a solid card fallback when filters are unavailable. */
+html[data-nf-style=""] { --nf-panel-fill: var(--nf-flyout); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-nf-style="mac"][data-nf-glass="on"] {
+		--nf-panel-fill: var(--nf-flyout);
+		--nf-panel-filter: saturate(180%) blur(28px);
+	}
+}
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"])
+:is(.modal:not(.login), .nf-dlg, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p,
+	.nf-dv-side > .nf-dv-panel, dialog:is(.nf-world, .nfw-dlg, .nf-dv-dialog, .nfm-tg-dialog, .nfm-quick),
+	.nf-viewlist, .nf-quick-menu, .nf-dtip, .nfm-tip, #nf-tip, .nf-dv-toast, .cbi-tooltip:not(.error),
+	.cbi-dropdown[open] > ul.dropdown) {
+	color: var(--nf-text);
+	background: var(--nf-panel-fill, var(--nf-card)) !important;
+	-webkit-backdrop-filter: var(--nf-panel-filter, none);
+	backdrop-filter: var(--nf-panel-filter, none);
+}
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"])
+:is(.nfm-tg-page .nfm-tg-head, .nf-world-head) { background: transparent; }
+html[data-nf-style]:is(:not([data-nf-style="glass"]), [data-nf-glass="off"]) .nf-w-detail .nf-wcharts {
+	--nf-wsurface: var(--nf-card-alt);
+	--nf-wink: var(--nf-text);
+	--nf-wdim: var(--nf-text-dim);
+}
+html[data-nf-style][data-nf-glass="off"] .nf-board {
+	background: var(--nf-card) !important;
+}
+/* Native LuCI notifications and form warnings may be nested inside a modal.
+ * With material disabled they are solid; keep the other presets' semantic
+ * warning/error/success paints instead of replacing all banners. */
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message, .cbi-section-error) {
+	background: var(--nf-card) !important;
+	color: var(--nf-text);
+	border-color: var(--nf-stroke) !important;
+}
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message).warning { background: var(--nf-warn-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message):is(.error, .danger),
+html[data-nf-style="glass"][data-nf-glass="off"] .cbi-section-error { background: var(--nf-error-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message).success { background: var(--nf-ok-bg) !important; }
+html[data-nf-style="glass"][data-nf-glass="off"] :is(#maincontent > .alert-message, .alert-message):is(.notice, .info) { background: var(--nf-info-bg) !important; }
+html[data-nf-style][data-nf-glass="off"] dialog::backdrop {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+/* Floating panels need a little more contrast than cards. Use the same
+ * density and blur controls, including when the glass tone is forced. */
+html[data-nf-style="glass"][data-nf-glass="on"] {
+	--nf-popup-fill: rgb(250 252 255 / clamp(.44, calc(.50 * var(--nf-gk, 1)), .86));
+	--nf-popup-dim: #384354;
+	--nf-menu-fill: rgb(250 252 255 / clamp(.62, calc(.68 * var(--nf-gk, 1)), .92));
+}
+html[data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"], [data-darkmode="true"]:not([data-nf-gtone="light"])) {
+	--nf-popup-fill: rgb(17 22 36 / clamp(.56, calc(.62 * var(--nf-gk, 1)), .88));
+	--nf-popup-dim: #d3deef;
+	--nf-menu-fill: rgb(17 22 36 / clamp(.72, calc(.73 * var(--nf-gk, 1)), .94));
+}
+
+/* Keep ordinary LuCI pages, the login form and the standalone monitor intact.
+ * A solid fallback is essential for browsers without backdrop filtering. */
+html[data-nf-style="glass"][data-nf-glass="on"]
+:is(.modal:not(.login), .nf-dlg, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p,
+	.nf-board, .nf-dv-side > .nf-dv-panel, dialog:is(.nf-world, .nfw-dlg, .nf-dv-dialog, .nfm-tg-dialog, .nfm-quick)) {
+	-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(165%) !important;
+	backdrop-filter: blur(var(--nf-gblur)) saturate(165%) !important;
+	--nf-text-dim: var(--nf-popup-dim);
+	color: var(--nf-text);
+	background: var(--nf-popup-surface, var(--nf-card)) !important;
+	border-color: var(--nf-glass-bd) !important;
+	box-shadow: 0 22px 64px rgb(12 24 55 / 26%), inset 0 1px 0 var(--nf-glass-in) !important;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	html[data-nf-style="glass"][data-nf-glass="on"] {
+		--nf-popup-surface: var(--nf-popup-fill);
+	}
+	html[data-nf-style="glass"][data-nf-glass="on"]
+	:is(.nf-viewlist, .nf-quick-menu, .cbi-dropdown[open] > ul.dropdown, .cbi-tooltip:not(.error),
+		#nf-tip, .nf-dtip, .nfm-tip, .nf-dv-toast, #maincontent > .alert-message, body.nf-nav-open > header) {
+		--nf-text-dim: var(--nf-popup-dim);
+		--text-color-high: var(--nf-text);
+		color: var(--nf-text);
+		background: var(--nf-menu-fill) !important;
+		border-color: var(--nf-glass-bd);
+		-webkit-backdrop-filter: blur(var(--nf-gblur)) saturate(165%);
+		backdrop-filter: blur(var(--nf-gblur)) saturate(165%);
+		box-shadow: var(--nf-shadow-flyout), inset 0 1px 0 var(--nf-glass-in);
+	}
+}
+
+/* A filter on the wrapper isolates the dialog from the page. Put the
+ * light background blur on a sibling layer, as with native ::backdrop. */
+html[data-nf-style="glass"][data-nf-glass="on"]
+:is(.nf-dlg-bg, .nf-qr-ov, .nf-upd-modal, body:not(.nf-blank) #modal_overlay, #nf-sheet.open) {
+	background: transparent !important;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+html[data-nf-style="glass"][data-nf-glass="on"]
+:is(.nf-dlg-bg, .nf-qr-ov, .nf-upd-modal, body:not(.nf-blank) #modal_overlay, #nf-sheet.open)::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background: rgb(9 17 35 / 20%);
+	-webkit-backdrop-filter: blur(min(4px, var(--nf-gblur)));
+	backdrop-filter: blur(min(4px, var(--nf-gblur)));
+}
+html[data-nf-style="glass"][data-nf-glass="on"]
+dialog:is(.nf-world, .nfw-dlg, .nf-dv-dialog, .nfm-tg-dialog, .nfm-quick)::backdrop {
+	background: rgb(9 17 35 / 20%);
+	-webkit-backdrop-filter: blur(min(4px, var(--nf-gblur, 28px)));
+	backdrop-filter: blur(min(4px, var(--nf-gblur, 28px)));
+}
+
+/* Share the panel tint. Only blur a sticky header when rows scroll beneath it. */
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-dlg-h, .nfm-tg-head, .nf-world-head) {
+	background: transparent;
+}
+@supports (container-type: scroll-state) {
+	html[data-nf-style="glass"][data-nf-glass="on"] .nf-dlg { container-type: scroll-state; }
+	@container not scroll-state(scrollable: top) {
+		html[data-nf-style="glass"][data-nf-glass="on"] .nf-dlg-h {
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+		}
+	}
+}
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nfw-dlg .nfw-bar, .nfw-dlg .v5nav) {
+	background: color-mix(in srgb, var(--nf-popup-fill) 42%, transparent);
+	-webkit-backdrop-filter: blur(14px);
+	backdrop-filter: blur(14px);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-world, .nfw-dlg) {
+	--wave: color-mix(in srgb, var(--nf-card) 36%, transparent);
+	--sw-card: var(--wave);
+}
+/* The same device panel opens in the sidebar without native dialog support. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv :is(.nf-dv-side, .nf-dv-dialog, .nf-dv-catalog) {
+	--dv-ctrl: color-mix(in srgb, var(--nf-card) 30%, transparent);
+	--dv-dim: var(--nf-popup-dim);
+	--nf-ctrl: color-mix(in srgb, var(--nf-card) 46%, transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-catalog .nf-dv-grp {
+	background: var(--dv-ctrl);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv.nf-dv-modal dialog.nf-dv-dialog {
+	border-top-width: 1px;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv-dialog .nf-dv-x {
+	border-radius: 50%;
+	border-color: transparent;
+	color: var(--dv-dim);
+	font-size: 24px;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-w-detail .nf-wchart {
+	background: color-mix(in srgb, var(--nf-wsurface) 36%, transparent);
+	box-shadow: inset 0 0 0 1px var(--nf-stroke);
+	--nf-wdim: var(--nf-popup-dim);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-w-detail .nf-dlg-x:not(:hover) {
+	border-color: transparent;
+	background: transparent;
+}
+html[data-nf-style="glass"][data-nf-glass="on"]
+:is(.nfm-tg-dialog, .nfm-quick, .modal .nfm, .modal > .nfm-diag, .modal > .nfm-evlist, .modal > .nfm-sel) {
+	--nfm-text: var(--nf-text);
+	--nfm-dim: var(--nf-text-dim);
+	--nfm-border: var(--nf-stroke);
+	--nfm-card: color-mix(in srgb, var(--nf-card) 42%, transparent);
+	--nfm-card2: color-mix(in srgb, var(--nf-text) 9%, transparent);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-community-item:not(:hover) {
+	background: color-mix(in srgb, var(--nf-card) 35%, transparent);
+}
+/* The surrounding Monitor card or dialog already filters the wallpaper. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-card .nfm-card,
+html[data-nf-style="glass"][data-nf-glass="on"] .modal .nfm .nfm-card,
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm .nfm-cfg-actions {
+	background: color-mix(in srgb, var(--nf-card) 18%, transparent);
+	border-color: var(--nf-stroke);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	box-shadow: inset 0 1px 0 var(--nf-glass-in);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nfm-app-donut-center {
+	/* Soften the sectors underneath the total without washing out the ring. */
+	background: var(--nf-menu-fill);
+	-webkit-backdrop-filter: blur(18px);
+	backdrop-filter: blur(18px);
+}
+html[data-nf-style="glass"][data-nf-glass="on"] #modal_overlay > .modal:has(> :is(.nfm-dr, .nfm-dc, .nfm-wd)) > .button-row {
+	background: transparent !important;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .modal:has(> :is(.nfm-dr, .nfm-wd, .nfm-evlist, .nfm-diag)) > .button-row .btn:only-child:not(:hover) {
+	background: color-mix(in srgb, var(--nf-card) 42%, transparent);
+}
+@media (max-width: 899px) {
+	html[data-nf-style="glass"][data-nf-glass="on"] .nf-pop-h {
+		background: var(--nf-popup-fill);
+		-webkit-backdrop-filter: blur(14px);
+		backdrop-filter: blur(14px);
+	}
+	html[data-nf-style="glass"][data-nf-glass="on"] .modal:not(.login) > .button-row {
+		background: var(--nf-popup-fill) !important;
+		border-bottom-left-radius: var(--nf-dialog-radius);
+		border-bottom-right-radius: var(--nf-dialog-radius);
+	}
+}
+
+/* Monitor-generated LuCI dialogs can contain long device names, log tokens and
+ * three independent actions. Keep the content and controls inside the shell
+ * rather than imposing a viewport-based minimum on a padded dialog. */
+html[data-nf-style] #modal_overlay > .modal > .nfm-evlist {
+	min-width: 0 !important;
+	max-width: 100%;
+	--nfm-dim: var(--nf-text-dim);
+	--nfm-border: var(--nf-stroke);
+}
+html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i > span,
+html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > h4 {
+	overflow-wrap: anywhere;
+}
+html[data-nf-style] #modal_overlay > .modal > .nfm-dc { min-width: 0; }
+@media (max-width: 420px) {
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row > button {
+		min-width: 0;
+		white-space: normal;
+	}
+	html[data-nf-style] #modal_overlay > .modal:has(> .nfm-dc) > .button-row > button:first-child { grid-column: 1 / -1; }
+	html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i {
+		grid-template-columns: 8px minmax(0, 1fr);
+		gap: 4px 8px;
+	}
+	html[data-nf-style] #modal_overlay > .modal > .nfm-evlist .nfm-ev-i > span { grid-column: 2; }
+}
+
+/* LuCI's mobile sheet assumes 30px control groups, but the password field
+ * and reveal button use 44px touch targets. Let this pair size its own row
+ * so subsequent descriptions cannot overlap it; keep desktop unchanged. */
+@media (max-width: 899px) {
+	html[data-nf-style] #view .control-group:has(> input.cbi-input-password) {
+		display: flex; align-items: stretch; gap: 6px; height: auto; min-height: 44px; max-width: 100%;
+	}
+	html[data-nf-style] #view .control-group > input.cbi-input-password {
+		min-width: 0; flex: 1 1 0; width: auto;
+	}
+	html[data-nf-style] #view .control-group > input.cbi-input-password + button {
+		margin-left: 0; min-width: 44px; flex: 0 0 auto; border-radius: var(--nf-field-radius);
+	}
 }

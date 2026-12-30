@@ -212,6 +212,19 @@ const DETAIL = {
 const INFO = { up: 1, cli: 1, day: 1, stor: 1 };
 const DRANGE = { h: [ 'fine', 3600, 'Час' ], d: [ 'coarse', 86400, 'Сутки' ], w: [ 'coarse', 604800, 'Неделя' ], m: [ 'long', 2592000, 'Месяц' ], q: [ 'long', 7776000, '3 мес.' ] };
 
+/* Custom modal surfaces are not native <dialog>s. Keep keyboard navigation
+ * within the visible controls without preventing normal scrolling or closing. */
+function keepOverviewTab(ev, dialog) {
+	if (ev.key !== 'Tab' || !dialog || !dialog.isConnected) return;
+	const items = Array.from(dialog.querySelectorAll('button, a[href], input, select, textarea, [tabindex]'))
+		.filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+	if (!items.length) return;
+	const first = items[0], last = items[items.length - 1], active = document.activeElement;
+	if (!dialog.contains(active) || (ev.shiftKey ? active === first : active === last)) {
+		ev.preventDefault(); (ev.shiftKey ? last : first).focus({ preventScroll: true });
+	}
+}
+
 function openDetail(key, from) {
 	if (INFO[key] && !document.querySelector('.nf-dlg-bg')) return openInfo(key, from);
 	const cfg = DETAIL[key];
@@ -234,7 +247,7 @@ function openDetail(key, from) {
 
 	const bg = E('div', { class: 'nf-dlg-bg' });
 	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
-	const onKey = ev => { if (ev.key === 'Escape') close(); };
+	const onKey = ev => { if (ev.key === 'Escape') close(); else keepOverviewTab(ev, bg.firstElementChild); };
 	const dlg = E('div', { class: 'nf-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(cfg.title) }, [
 		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': cfg.icon || (key === 'wan' || key === 'net' ? 'net' : key === 'cpu' ? 'system' : key) }), tr(cfg.title) ]), seg,
 			E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),
@@ -317,7 +330,7 @@ function openInfo(key, from) {
 	const T = { up: [ tr('Аптайм и перезагрузки'), 'system' ], cli: [ tr('Wi‑Fi клиенты'), 'wifi' ], day: [ tr('Трафик за сутки'), 'net' ], stor: [ tr('Хранилище'), 'system' ] }[key];
 	const body = E('div', { class: 'nf-info' }, E('div', { class: 'nf-empty' }, tr('Загружаю…')));
 	const bg = E('div', { class: 'nf-dlg-bg' });
-	const onKey = ev => { if (ev.key === 'Escape') close(); };
+	const onKey = ev => { if (ev.key === 'Escape') close(); else keepOverviewTab(ev, bg.firstElementChild); };
 	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
 	bg.appendChild(E('div', { class: 'nf-dlg nf-dlg-info' + (key === 'day' ? ' nf-dlg-day' : key === 'stor' ? ' nf-dlg-storage' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': T[0] }, [
 		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': T[1] }), T[0] ]), E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),

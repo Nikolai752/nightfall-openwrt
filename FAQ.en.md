@@ -279,6 +279,10 @@ The archive does not contain OpenWrt network settings. Only Nightfall settings a
 
 ## Theme appearance and settings
 
+### How do I find a page when the sidebar is collapsed?
+
+Select the magnifier in the sidebar or press **Ctrl+K** (**Cmd+K** on Mac). On a phone, open the top menu and tap its search field. Type a page or section name, then select a result or use the arrow keys and **Enter**. **Esc** closes search. It only finds pages already available in your LuCI menu. This is menu search, not a Wi‑Fi scan. [More about navigation](docs/FEATURES.en.md).
+
 ### The save bar covers an open dropdown in Liquid Glass ([#238](https://github.com/Nikolai752/nightfall-openwrt/issues/238))
 
 For example Network → DNS → Logging → Log facility, or Cache → Cache arbitrary resource records. This is a Glass stacking issue, not a DNS service malfunction. Version 1.33.2 corrects the stacking order while the list is open. Update to the signed stable v1.33.2 or newer **once it is published**, sign in to LuCI again and press Ctrl+F5; on a phone, close and reopen the page or web app. Until the update is available, temporarily choose Windows 11 (Mica/Fluent) in Personalization. If the problem persists, include the Nightfall version, browser, theme style, viewport size and specific form field; redact IP/MAC addresses and private details from screenshots.

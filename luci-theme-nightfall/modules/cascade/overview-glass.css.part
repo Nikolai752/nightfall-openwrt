@@ -716,14 +716,10 @@ body > .nf-mini-flyout-material { display: none; position: fixed; z-index: 800; 
 	 * Menu text needs a higher minimum tint than ordinary glass cards. */
 	@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 		html[data-nf-nav="mini"][data-nf-style="glass"][data-nf-glass="on"] body.nf-app > header #topmenu.nav > li > .dropdown-menu[data-nf-mini-material] {
-			--nf-menu-glass-tint: clamp(62%, calc(68% * var(--nf-gk, 1)), 92%);
 			background: var(--nf-flyout);
-			background: color-mix(in srgb, var(--nf-flyout) var(--nf-menu-glass-tint), transparent);
+			background: var(--nf-menu-fill, var(--nf-flyout));
 			border-color: var(--nf-glass-bd);
 			box-shadow: var(--nf-shadow-flyout), inset 0 1px 0 var(--nf-glass-in);
-		}
-		html[data-nf-nav="mini"][data-nf-style="glass"][data-nf-glass="on"][data-darkmode="true"] body.nf-app > header #topmenu.nav > li > .dropdown-menu[data-nf-mini-material] {
-			--nf-menu-glass-tint: clamp(72%, calc(73% * var(--nf-gk, 1)), 94%);
 		}
 		html[data-nf-nav="mini"][data-nf-style="glass"][data-nf-glass="on"] body.nf-app > header #topmenu.nav > li.active > a {
 			background: color-mix(in srgb, var(--nf-glass-fill) 85%, var(--nf-accent) 12%) !important;

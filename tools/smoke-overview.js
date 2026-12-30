@@ -216,6 +216,77 @@ window.__mod = mod; mod.__init__();
 			await appsHeader.click();
 			await p.waitForFunction(() => !document.querySelector('#view .nf-apps.nf-fold')?.classList.contains('nf-open'));
 		}
+
+		// A modal can look correct while the keyboard acts on the page behind it.
+		// Use genuine entry points and check both tab edges, Escape and focus return.
+		const viewToggle = p.locator('.nf-viewmenu > summary');
+		const checkKeys = async (trigger, surface, restored = trigger) => {
+			await trigger.focus(); await trigger.press('Enter');
+			const modal = p.locator(surface);
+			await modal.waitFor({state:'visible'});
+			if (!(await modal.evaluate(e=>e.contains(document.activeElement))) ||
+			    await modal.getAttribute('aria-modal') !== 'true') bad(vn + ': initial focus/semantics: ' + surface);
+			const edges = modal.locator('button:visible:enabled, input:visible:enabled, select:visible:enabled, [tabindex="0"]:visible');
+			for (const [edge, key] of [[edges.last(), 'Tab'], [edges.first(), 'Shift+Tab']]) {
+				await edge.focus(); await p.keyboard.press(key);
+				if (!(await modal.evaluate(e=>e.contains(document.activeElement)))) bad(vn + ': ' + key + ' escaped ' + surface);
+			}
+			await p.keyboard.press('Escape');
+			await modal.waitFor({state:'detached'});
+			await p.waitForFunction(el=>el === document.activeElement, await restored.elementHandle(), {timeout:3000});
+		};
+		await checkKeys(p.locator('.nf-tile[data-tile="net"]'), '.nf-dlg');
+		// Usually hidden by the stock layout; test the ordinary enabled tile.
+		const priorHide = await p.evaluate(() => {
+			const root = document.documentElement, old = root.getAttribute('data-nf-hide');
+			root.setAttribute('data-nf-hide', (old || '').split(/\s+/).filter(k=>k !== 'up').join(' '));
+			return old;
+		});
+		await checkKeys(p.locator('.nf-tile[data-tile="up"]'), '.nf-dlg');
+		await p.evaluate(old => { if (old == null) document.documentElement.removeAttribute('data-nf-hide'); else document.documentElement.setAttribute('data-nf-hide',old); }, priorHide);
+		await viewToggle.click();
+		await checkKeys(p.locator('.nf-viewmenu').getByRole('button',{name:'QR Wi-Fi'}), '.nf-qr-box', viewToggle);
+		await checkKeys(p.getByRole('button',{name:'Табло',exact:true}), '.nf-board');
+		// 701–899px uses a left-aligned action row but (unlike phones) an absolute menu.
+		if (vn === 'desktop') {
+			for (const width of [701,768,899]) {
+				await p.setViewportSize({width,height:vp.height});
+				await viewToggle.click();
+				const menu = p.locator('.nf-viewmenu[open] .nf-viewlist');
+				const inside = await menu.evaluate(e=>{ const r=e.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth+1; });
+				if (!inside) bad(width + 'px: View menu extends outside the viewport');
+				await menu.getByRole('button',{name:'QR Wi-Fi'}).click();
+				await p.locator('.nf-qr-box button[data-close]').click();
+			}
+			await p.setViewportSize(vp);
+		}
+		// Native WOL prompt, invalid input: no packet, an inline error and a reusable button.
+		const wake = p.locator('.nf-quick button.nf-qa').filter({hasText:'Разбудить устройство'});
+		await wake.click();
+		p.once('dialog', d=>d.accept('invalid-synthetic-input'));
+		await p.locator('.nf-quick').getByRole('button',{name:'Введите MAC в окне',exact:true}).click();
+		await p.locator('.nf-quick [role="status"]').filter({hasText:'некорректный MAC-адрес'}).waitFor();
+		if (!(await wake.isEnabled())) bad(vn + ': WOL validation left the button disabled');
+		// In the narrowest supported viewport the last chart range must be on-screen
+		// and clickable without scrolling the whole Internet dialog sideways.
+		if (vn === 'mobile') {
+			await p.setViewportSize({width:320, height:vp.height});
+			await p.locator('.nf-tile[data-tile="net"]').click();
+			const detail = p.locator('.nf-dlg-bg.on .nf-dlg');
+			const ranges = detail.locator('.nf-dseg button');
+			await ranges.last().waitFor({state:'visible'});
+			const fits = await detail.evaluate(el => {
+				const box = el.getBoundingClientRect(), buttons = [...el.querySelectorAll('.nf-dseg button')];
+				return buttons.length === 5 && el.scrollWidth <= el.clientWidth + 1 &&
+					buttons.every(btn => { const r = btn.getBoundingClientRect(); return r.width > 0 && r.left >= box.left && r.right <= box.right; });
+			});
+			if (!fits) bad('320px: history ranges overflow the Internet dialog');
+			await ranges.last().click();
+			await detail.locator('.nf-dseg button:last-child[aria-pressed="true"]').waitFor();
+			await p.keyboard.press('Escape');
+			await p.locator('.nf-dlg-bg').waitFor({state:'detached'});
+			await p.setViewportSize(vp);
+		}
 		// Real overview dialogs, not a duplicate HTML mock. Mixed-length and zero totals.
 		// The real theme sets data-nf-hide from its tile preferences. This
 		// fixture stubs Nightfall, so the stylesheet hides day/stor by default.

@@ -22,9 +22,13 @@ function quickCard() {
 			}
 			window.clearTimeout(timer);
 			b.classList.remove('arm'); caption.textContent = label; b.disabled = true;
-			Promise.resolve(run()).catch(err => {
+			// Keep the native prompt in the user's click handler. A failed
+			// synchronous validation must take the same path as an RPC rejection.
+			let pending;
+			try { pending = run(); } catch (err) { pending = Promise.reject(err); }
+			Promise.resolve(pending).catch(err => {
 				note.textContent = tr('Не получилось выполнить действие: ') + (err && err.message ? err.message : err || tr('нет прав'));
-			}).then(() => { b.disabled = false; });
+			}).then(() => { caption.textContent = label; b.disabled = false; });
 		});
 		return b;
 	}

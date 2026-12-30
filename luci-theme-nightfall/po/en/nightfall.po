@@ -4696,3 +4696,27 @@ msgstr "Community and support"
 
 msgid "Обсуждения и помощь"
 msgstr "Discussions and help"
+
+msgid "Очистить"
+msgstr "Clear"
+
+msgid "Навигация"
+msgstr "Navigation"
+
+msgid "Быстрый переход"
+msgstr "Quick navigation"
+
+msgid "Найдено: %d"
+msgstr "Matches: %d"
+
+msgid "Например, монитор"
+msgstr "E.g. monitor"
+
+msgid "Попробуйте другой запрос"
+msgstr "Try a different query"
+
+msgid "Выбор"
+msgstr "Select"
+
+msgid "Открыть"
+msgstr "Open"

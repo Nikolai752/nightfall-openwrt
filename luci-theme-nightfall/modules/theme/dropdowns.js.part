@@ -45,6 +45,15 @@
 				}
 			}
 			var modal = widget.closest('.modal');
+			/* The mobile header sits above an ordinary form's stacking context.
+			 * Keep the first choice below it, but do not constrain native dialogs
+			 * which already calculate their own clipping area. */
+			var header = !modal && document.querySelector('body > header');
+			if (header && !header.contains(widget) && /^(fixed|sticky)$/.test(getComputedStyle(header).position)) {
+				var hr = header.getBoundingClientRect();
+				if (hr.top <= top && hr.bottom > top && hr.bottom <= rect.top && hr.left < right && hr.right > left)
+					top = hr.bottom + 4;
+			}
 			var footer = modal ? modal.querySelector(':scope > .button-row') : document.getElementById('nf-tabbar');
 			if (footer) {
 				var fr = footer.getBoundingClientRect();

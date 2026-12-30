@@ -160,6 +160,7 @@ jobs:
           npx playwright install --with-deps chromium
           node tools/smoke.js
           node tools/smoke-layout.js
+          node tools/test-native-wireless-scan-layout.js
           node tools/test-preset-consistency.js
           node tools/test-startup-layout.js
           node tools/smoke-dropdown.js
@@ -215,7 +216,9 @@ jobs:
           npm install --no-save playwright@1.62.0
           npx playwright install --with-deps --only-shell chromium
           node tools/test-glass-forms.js
+          node tools/test-overview-app-glass.js
           node tools/test-mini-sidebar-material.js
+          NF_TEST_SEARCH_PIXELS=1 node tools/test-navigation-search.js
 
   mobile-webkit:
     name: WebKit · Wi-Fi and access panels (desktop + phone)
@@ -237,6 +240,7 @@ jobs:
           NF_WIFI_ONLY=1 NF_WIFI_BROWSER=webkit node tools/smoke-monitor.js
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
           NF_TEST_ENGINE=webkit node tools/test-mini-sidebar-material.js
+          NF_TEST_ENGINE=webkit node tools/test-navigation-search.js
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)

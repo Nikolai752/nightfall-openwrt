@@ -16,7 +16,7 @@ const fixture = [
 	'<body class="nf-app" data-page="admin-system-system"><header><a class="brand">LuCI</a>',
 	'<ul class="nav" id="topmenu"></ul><div id="indicators"></div><button class="nf-pers"></button></header>',
 	'<main id="maincontent" class="container"><div id="view"><div class="cbi-map"><section class="cbi-section">',
-	'<input type="text" class="cbi-input-text"><select class="cbi-input-select"></select>',
+	'<div class="cbi-value-title">MTU</div><input type="text" class="cbi-input-text"><select class="cbi-input-select"></select>',
 	'<textarea class="cbi-input-textarea"></textarea><button class="cbi-button cbi-button-add">Add</button><button class="cbi-button cbi-button-remove">Delete</button></section></div>',
 	'<div class="nfm"><div class="nfm-card"><div class="nfm-tg-page"><button class="nfm-act nfm-act-primary">Save settings</button></div></div></div>',
 	'<div class="nf-dv"><div class="nf-dv-stat">Device</div><div class="nf-dv-roster">List</div></div>',
@@ -110,6 +110,45 @@ const fixture = [
 				assert.ok(r.tgContrast >= 4.5, width + '/' + r.name + ' Telegram text contrast ' + r.tgContrast);
 				if (r.name.startsWith('forced-')) assert.ok(r.nativeContrast.every(x => x >= 4.5), width + '/' + r.name + ' native Add/Delete contrast ' + r.nativeContrast);
 			}
+		}
+		// Open a real glossary hint, not a pre-positioned tooltip fixture. Resizing
+		// while the tooltip is visible must not leave it anchored off-screen.
+		await p.setViewportSize({width:1280,height:800});
+		await p.keyboard.press('Escape');
+		const hint = p.locator('.nf-hint').first(), tip = p.locator('#nf-tip');
+		await hint.focus();
+		await p.locator('#nf-tip.on').waitFor();
+		await p.setViewportSize({width:320,height:800});
+		await p.waitForFunction(() => !document.querySelector('#nf-tip.on'), null, {timeout:3000});
+		await hint.blur(); await hint.focus();
+		await p.locator('#nf-tip.on').waitFor();
+		assert(await tip.evaluate(el=> {const r=el.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight;}), 'Fresh tooltip stays within narrow viewport');
+		// Native LuCI ui.addNotification() renders two inline flex cells, a
+		// potentially long secondary button in the message, and Dismiss.
+		// Keep them all reachable on narrow viewports, without hiding overflow.
+		await p.evaluate(() => {
+			const msg = document.createElement('div');
+			msg.className = 'alert-message warning fade-in';
+			msg.style.display = 'flex';
+			msg.innerHTML = '<div style="flex:10"><h4>Legacy rules detected</h4><p>Mixing nftables and legacy iptables rules is discouraged and can lead to incomplete traffic filtering.</p><button class="btn cbi-button">Open iptables rules overview…</button></div><div style="flex:1 1 auto;display:flex"><button class="btn" style="margin-left:auto;margin-top:auto">Dismiss</button></div>';
+			document.querySelector('#maincontent').prepend(msg);
+		});
+		for (const width of [320,390]) {
+			await p.setViewportSize({width,height:800});
+			const bad = await p.evaluate(() => {
+				const box = document.querySelector('#maincontent>.alert-message'), bad = [];
+				for (const button of document.querySelectorAll('.nf-presets button')) {
+					button.click();
+					for (const mode of ['light','dark']) for (const glass of ['on','off']) {
+						Nightfall.set('mode',mode); Nightfall.set('glass',glass);
+						document.documentElement.classList.remove('nf-tx');
+						const b = box.getBoundingClientRect();
+						if(box.scrollWidth>box.clientWidth+1 || [...box.querySelectorAll('button')].some(x=>x.getBoundingClientRect().right>b.right || x.getBoundingClientRect().left<b.left)) bad.push([button.textContent,mode,glass,box.scrollWidth-box.clientWidth]);
+					}
+				}
+				return bad;
+			});
+			assert.deepEqual(bad, [], 'Native notification actions overflow at '+width);
 		}
 		assert.deepEqual(errors, []);
 		console.log('Preset consistency passed for ' + results.length + ' combinations; action contrast at 320/390/1280');

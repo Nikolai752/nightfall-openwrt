@@ -4,6 +4,8 @@
 - **Языки интерфейса.** Сохранён текущий выбор языка LuCI; режим «Авто» распознаёт русский язык браузера даже без системного пакета русского перевода. Исправлены китайские подтверждения учёта трафика, многострочное поле галереи, подсказки резервного копирования и заголовки CSV. Добавлены регрессионные проверки скомпилированных переводов. Стандартные страницы используют переводы LuCI, произвольные сообщения служб, внешние журналы и тексты уведомлений Telegram могут сохранять исходный язык.
 - **Китайская локализация.** Добавлены 139 недостающих переводов на упрощённый китайский: 136 в теме (настройки сезонов и Снежная мастерская) и 3 в Мониторе ресурсов. Спасибо [ntbowen](https://github.com/ntbowen) за [#366](https://github.com/Nikolai752/nightfall-openwrt/pull/366).
 - **Официальный Telegram.** [Новости и релизы](https://t.me/nightfall_openwrt) и [сообщество и поддержка](https://t.me/nightfall_openwrt_community). Ссылки добавлены во все три README и в компактное меню «Telegram проекта» рядом с персонализацией. В свёрнутом меню остаётся значок самолётика, на телефоне пункт доступен через верхнее меню. Ссылки открываются только по нажатию; настройки Telegram-бота не затрагиваются.
+- **Поиск страниц.** В свёрнутом боковом меню и на телефоне появился компактный поиск по доступным страницам LuCI. На широком экране с развёрнутым меню сохранено привычное поле. Поддерживаются Ctrl+K / Cmd+K, стрелки и Enter, касания, очистка и закрытие по Esc; результаты показывают названия разделов. Поиск работает локально, без обращения к внешним сервисам. Интерфейс поиска переведён на английский и упрощённый китайский.
+- **Оформление окон.** Меню действий, подсказки и диалоги используют материал выбранного стиля и тона, включая отключённое стекло. Исправлены выходы за границы в журнале служб, карточке устройства, штатном окне сканирования Wi-Fi и поле пароля на узких экранах; Esc в карточке устройства закрывает окно вместо запуска блокировки.
 
 ### English
 
@@ -13,6 +15,8 @@
 - **Interface languages.** The selected LuCI language is preserved; Auto recognizes Russian browser preferences even without the system Russian translation package. Fixed Chinese traffic-tracking confirmations, the gallery multiline field, backup messages and CSV headers. Added compiled-catalog regression checks. Standard pages use LuCI translations; free-form service messages, external logs and Telegram notification texts may retain their original language.
 - **Chinese localization.** Added 139 missing Simplified Chinese translations: 136 in the theme (season settings and Snow Workshop) and 3 in Resource Monitor. Thanks to [ntbowen](https://github.com/ntbowen) for [#366](https://github.com/Nikolai752/nightfall-openwrt/pull/366).
 - **Official Telegram.** [News and releases](https://t.me/nightfall_openwrt) and [community and support](https://t.me/nightfall_openwrt_community). Links are included in all three README files and in a compact Project Telegram menu next to Personalization. The collapsed sidebar shows the paper-plane icon; phones use the top menu. Links open only on request, without affecting Telegram bot settings.
+- **Page search.** The collapsed sidebar and phones now have compact search for available LuCI pages. The expanded desktop menu retains its familiar search field. Ctrl+K / Cmd+K, arrow keys and Enter, touch, clear and Escape are supported; results show their section. Search runs locally without contacting external services. Search controls are available in English and Simplified Chinese.
+- **Popup styling.** Action menus, tooltips and dialogs follow the selected style and material tone, including Glass-off mode. Fixed narrow-screen overflow in the service log, device details, native Wi-Fi scan and password field; Escape in device details closes the dialog instead of starting a block action.
 
 ### 中文
 
@@ -22,6 +26,8 @@
 - **界面语言。** 保留用户选定的 LuCI 语言；即使未安装系统俄语翻译包，“自动”模式也能识别浏览器的俄语偏好。修复中文流量统计确认提示、图库多行文本框、备份提示和 CSV 表头，并新增编译后翻译目录的回归检查。标准页面使用 LuCI 翻译；服务自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
 - **中文本地化。** 补充了 139 条简体中文翻译：主题新增 136 条（季节设置和雪人工坊），资源监控新增 3 条。感谢 [ntbowen](https://github.com/ntbowen) 提交 [#366](https://github.com/Nikolai752/nightfall-openwrt/pull/366)。
 - **官方 Telegram。** [公告与版本发布](https://t.me/nightfall_openwrt) 和 [社区与支持](https://t.me/nightfall_openwrt_community)。三种语言的 README 均已添加相应链接，个性化旁还新增了紧凑的“项目 Telegram”菜单。折叠侧栏只显示纸飞机图标；手机可通过顶部菜单打开。仅在用户点击时打开链接，不影响 Telegram 机器人设置。
+- **页面搜索。** 折叠侧栏及手机界面新增紧凑搜索，可查找可访问的 LuCI 页面；桌面端展开菜单保留原有搜索框。支持 Ctrl+K / Cmd+K、方向键和 Enter、触屏、清除及 Esc 关闭，结果显示所属栏目。搜索在本地运行，不访问外部服务。搜索控件已提供英语和简体中文翻译。
+- **弹窗样式。** 操作菜单、提示和对话框跟随当前风格及材质色调，包括关闭玻璃效果的模式。修复窄屏下服务日志、设备详情、原生 Wi-Fi 扫描窗口及密码输入框的溢出问题；在设备详情中按 Esc 关闭窗口，而非触发封禁操作。
 
 ## v1.33.4 · Широкие таблицы, адаптивные кнопки и контраст Liquid Glass
 
