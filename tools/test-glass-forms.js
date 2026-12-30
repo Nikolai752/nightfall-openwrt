@@ -58,6 +58,56 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				assert.deepEqual(result, [true,true,true,true], JSON.stringify({style,dark,width,result}));
 			}
 		}
-		console.log('Glass rendered, LuCI notes and server controls OK (5 widths, 6 palettes)');
+		// Check the effective paint, including sticky headers and nested cards.
+		// A fixed 94% tint still passed the old "has backdrop-filter" check.
+		await p.evaluate(() => {
+			document.body.innerHTML = `
+				<div class="nf-dlg-bg on"><div class="nf-dlg"><div class="nf-dlg-h">Internet</div>
+					<div class="nf-w-detail"><div class="nf-wcharts"><div class="nf-wchart"></div></div></div>
+				</div></div>
+				<div class="nf-dv nf-dv-modal"><dialog class="nf-dv-dialog"></dialog></div>
+				<div class="nfm"><div class="nfm-tg-page"><dialog class="nfm-tg-dialog"><div class="nfm-tg-head"></div></dialog></div>
+					<dialog class="nfm-quick"></dialog><div class="nfm-card"><div class="nfm-card"></div><div class="nfm-cfg-actions"></div></div>
+				</div>
+				<div id="modal_overlay"><div class="modal"><div class="nfm nfm-dr"></div><div class="button-row"></div></div></div>
+				<div class="nf-pop"></div><div class="nf-qr-box"></div><div class="nf-upd-box"></div>
+				<div class="nf-quick-menu"></div><div class="nf-viewlist"></div><div class="nf-community-pop"></div>`;
+		});
+		for (const width of [390, 1280]) {
+			await p.setViewportSize({width, height:760});
+			const failures = await p.evaluate(() => {
+				const root = document.documentElement, bad = [];
+				const ctx = document.createElement('canvas').getContext('2d');
+				function paint(el) {
+					const s = getComputedStyle(el);
+					ctx.clearRect(0,0,1,1);
+					ctx.fillStyle = s.backgroundColor;
+					ctx.fillRect(0,0,1,1);
+					return {alpha:ctx.getImageData(0,0,1,1).data[3], blur:s.backdropFilter};
+				}
+				for (const darkmode of ['true','false']) for (const nfGtone of ['auto','light','dark']) {
+					Object.assign(root.dataset, {nfStyle:'glass', nfGlass:'on', darkmode, nfGtone});
+					root.style.setProperty('--nf-gblur', '21px');
+					root.style.setProperty('--nf-gk', '1');
+					const panels = [...document.querySelectorAll('.modal, .nf-dlg, dialog, .nf-pop, .nf-qr-box, .nf-upd-box, .nf-quick-menu, .nf-viewlist, .nf-community-pop')];
+					const baseline = panels.map(paint);
+					for (const el of document.querySelectorAll('.nf-dlg-h, .nfm-tg-head, .button-row, .nf-wchart, .nfm-card .nfm-card, .nfm-cfg-actions')) {
+						const s = paint(el);
+						if (s.alpha > 110 || s.blur !== 'none') bad.push([darkmode,nfGtone,el.className,s]);
+					}
+					root.style.setProperty('--nf-gk', '1.4');
+					panels.forEach((el,i) => {
+						const s = baseline[i], dense = paint(el);
+						if (!s.blur.includes('blur(21px)') || s.alpha < 100 || s.alpha > 190 || dense.alpha <= s.alpha)
+							bad.push([darkmode,nfGtone,el.className,s,dense]);
+					});
+					root.dataset.nfGlass = 'off';
+					if (paint(document.querySelector('.nf-dlg')).blur !== 'none') bad.push('disabled');
+				}
+				return bad;
+			});
+			assert.deepEqual(failures, [], 'Floating panels at ' + width + ': ' + JSON.stringify(failures));
+		}
+		console.log('Glass rendered, LuCI forms and popup density/blur OK');
 	} finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
