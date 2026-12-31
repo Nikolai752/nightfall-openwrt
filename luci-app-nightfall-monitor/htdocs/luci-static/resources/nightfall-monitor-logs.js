@@ -196,11 +196,15 @@ return baseclass.extend({
 			if (!value) { rlStatus.textContent = _('Нет записей для копирования'); return; }
 			const done = () => { rlStatus.textContent = _('Скопировано: ') + rows.length + _(' записей'); };
 			const fallback = () => {
+				const active = document.activeElement;
 				const area = document.createElement('textarea');
 				area.value = value; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
 				document.body.appendChild(area); area.select();
 				let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-				area.remove(); if (ok) done(); else rlStatus.textContent = _('Не удалось скопировать — используйте экспорт CSV');
+				const returnFocus = document.activeElement === area;
+				area.remove();
+				if (returnFocus && active && active.isConnected) active.focus({ preventScroll: true });
+				if (ok) done(); else rlStatus.textContent = _('Не удалось скопировать — используйте экспорт CSV');
 			};
 			if (window.navigator && window.navigator.clipboard && window.navigator.clipboard.writeText)
 				window.navigator.clipboard.writeText(value).then(done).catch(fallback);

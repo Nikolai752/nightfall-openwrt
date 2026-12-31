@@ -623,6 +623,17 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				if (!stayedClosed) bad(vn + ': закрытая группа самопроизвольно раскрылась после обновления интерфейса');
 				if (!await fullWidth()) bad(vn + ': после закрытия журнал не вернулся на всю ширину');
 				await currentRepeated.locator('summary').click();
+				// Local LuCI often runs over HTTP: its copy fallback must not strand keyboard focus on body.
+				await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+				try {
+					const copyGroup = currentRepeated.locator('.nfm-log-detail > button');
+					await copyGroup.focus();
+					await p.keyboard.press('Enter');
+					if (!await copyGroup.evaluate(el => document.activeElement === el)) bad(vn + ': HTTP-копирование сбросило фокус с кнопки');
+					await p.keyboard.press('Escape');
+					if (!await fullWidth()) bad(vn + ': после HTTP-копирования Escape не закрыл детали');
+				} finally { await p.evaluate(() => { delete navigator.clipboard; }); }
+				await currentRepeated.locator('summary').click();
 				await currentRepeated.locator('.nfm-log-close').click();
 				if (!await fullWidth()) bad(vn + ': кнопка закрытия не вернула полный список');
 				await p.locator('.nfm-log-diagnostic').filter({ hasText: 'WAN / интернет' }).click();
