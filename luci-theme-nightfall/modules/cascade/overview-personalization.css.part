@@ -38,10 +38,11 @@
  * the caption. Keep the link meter inset; stock remains full-width. */
 .nf-live-grid[data-nf-form][data-nf-face=instruments] .nf-tile[data-tile=net] .nf-tile-instrument{width:78%}
 /* Keep the actual meter and full-scale threshold marks on the safe interior
- * of scalloped or asymmetric contours. Only the affected bars are inset:
+ * of curved contours, including broad ovals and hexagons at tablet widths.
+ * Only the affected bars are inset:
  * caption typography, figures, stock cards and other presentations stay. */
 html:not([data-nf-material="on"][data-nf-style=""]) .nf-live-grid:is([data-nf-form=flower],[data-nf-form=star],[data-nf-form=pebble])[data-nf-face=instruments] .nf-tile:not([data-tile=net]) .nf-ov-meter-track,
-html:not([data-nf-material="on"][data-nf-style=""]) .nf-live-grid:is([data-nf-form=circle],[data-nf-form=oval],[data-nf-form=hex],[data-nf-form=capsule],[data-nf-form=organic])[data-nf-face=instruments] .nf-tile[data-tile=temp] .nf-ov-meter-track{width:72%;align-self:center}
+html:not([data-nf-material="on"][data-nf-style=""]) .nf-live-grid:is([data-nf-form=circle],[data-nf-form=oval],[data-nf-form=hex],[data-nf-form=capsule],[data-nf-form=organic])[data-nf-face=instruments] .nf-tile:not([data-tile=net]) .nf-ov-meter-track{width:72%;align-self:center}
 
 
 @media(min-width:351px) and (max-width:520px){
@@ -77,3 +78,14 @@ dialog.nf-safe-report{box-sizing:border-box;width:min(540px,calc(100vw - 24px));
 /* An instrument WAN tile contains a long duplex caption and a longer heading.
  * Like the network badge, it needs the full star diameter at narrow widths. */
 @media(min-width:351px) and (max-width:520px){.nf-live-grid[data-nf-form=star][data-nf-face=instruments] .nf-tile[data-tile=wan]{grid-column:span 2;justify-self:center}}
+
+/* Forced-colors otherwise maps both meter fill and track backgrounds to Canvas.
+ * Retain the operating system palette and the actual measured lengths. */
+@media (forced-colors: active) {
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track {forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText;outline-offset:-1px;}
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track i {background:CanvasText;}
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track.duplex i+i {background:Highlight;}
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track mark {background:Mark;box-shadow:0 0 0 1px Canvas;}
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track.link[data-online=no] i {background:Canvas;outline:1px solid CanvasText;outline-offset:-1px;}
+  .nf-live-grid[data-nf-face=instruments] .nf-ov-meter-track.link[data-online=unknown] i {background:Canvas;outline:1px dashed CanvasText;outline-offset:-1px;}
+}

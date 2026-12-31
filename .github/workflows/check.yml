@@ -280,6 +280,7 @@ jobs:
           node tools/test-overview-card-adversity.cjs
           node tools/test-wifi-info-signal.cjs
           node tools/test-wan-stock-rate-fit.cjs
+          node tools/test-forced-color-meters.cjs
           # Fresh processes bound renderer memory without dropping any width or preset.
           for presets in glass,win11; do
             for widths in 320,390 725,1450; do
