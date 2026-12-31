@@ -32,9 +32,11 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass 和 macOS 风格，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
+Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass、macOS 风格及两种 Android 方案，并附带**资源监控**页面，支持历史记录、图表、按设备和应用统计流量、Telegram 通知以及一键更新。目标平台为 **OpenWrt 25.12**。安装程序会检查 `base64`；如果系统缺少 BusyBox 对应功能，会安装用于备份的 `coreutils-base64`。Telegram 和带负载延迟诊断需要 `curl`；更新程序也支持 `uclient-fetch` 或 `wget`。
 
 > **界面语言。** 主题、概览和资源监控支持俄语、英语和简体中文。请在“系统 → 系统 → 语言和界面”中选择语言。安装时保留语言设置；选择“自动”时，LuCI 会根据浏览器语言决定界面语言。即使未安装系统俄语翻译包，Nightfall 也可以使用俄语。标准 OpenWrt 页面需要相应的 LuCI 语言包。设备名称、服务的自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
+
+**开发中：Android 17。** 两种独立预设：Android · Material 使用不透明的色调表面，Android 17 Glass 提供透明度和可调模糊。保留现有全部 30 种预设。[真实 LuCI 组件对比](docs/SHOWCASE.zh-CN.md#android-17) · [更新日志](CHANGELOG.md)。
 
 **v1.33.7 新变化。** 选择路由器日志记录即可查看详情；DNS Observer 的正常消息现在显示为信息。图标随所选的 Windows 11、Liquid Glass 或 macOS 样式切换。资源监控可分别显示 Kinopoisk、Yandex 音乐与共用的 Yandex 流媒体，不重新计算历史数据。[流量统计](docs/traffic-accounting.zh-CN.md) · [变更日志](CHANGELOG.md)。
 
@@ -82,7 +84,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 
 ## 功能
 
-- 三种统一视觉风格、预设、自定义颜色、动态背景和四季互动场景。
+- Windows 11、Liquid Glass、macOS 和两种 Android 方案；32 种预设、自定义颜色、动态背景和四季互动场景。
 - 状态 → 概览：互联网、WAN、CPU/RAM、温度、Wi-Fi/WDS、事件及流量排名。
 - 状态 → 设备：列表/拓扑图、详情、流量、速率历史、分组及访问规则。
 - 状态 → 资源监控：13 个选项卡，涵盖诊断、程序、服务、历史、流量及 Telegram。

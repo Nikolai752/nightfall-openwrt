@@ -9,7 +9,7 @@ const theme=path.join(repo,'luci-theme-nightfall'),assets=path.join(theme,'htdoc
 const menuSource=fs.readFileSync(path.join(theme,'htdocs/luci-static/resources/menu-nightfall.js'),'utf8').split(/\r?\n/).filter(l=>!l.startsWith("'require")).join('\n');
 const presetSource=fs.readFileSync(path.join(theme,'modules/theme/preferences-sync.js.part'),'utf8').match(/var PRESETS = (\[[\s\S]*?\n\s*\]);/)[1];
 const presets=vm.runInNewContext(presetSource);
-assert.equal(presets.length,30,'Update the search matrix when the supported preset list changes');
+assert.equal(presets.length,32,'Update the search matrix when the supported preset list changes');
 const labels={
  ru:['Статус','Обзор','Сеть','Интерфейсы','Службы','Монитор ресурсов','Диагностика'],
  en:['Status','Overview','Network','Interfaces','Services','Resource Monitor','Diagnostics'],
@@ -251,7 +251,7 @@ async function run(browser){
  }finally{await f.ctx.close();}}
  // State matrix: one real opening at every width, then production preference
  // reload as used for another browser tab, preserving actual preset semantics.
- // 30 presets x 11 widths (320–1920px) x two modes x material on/off = 1320 states.
+ // 32 presets x 11 widths (320–1920px) x two modes x material on/off = 1408 states.
  // The E2E cases are separate; a real open at every width is mandatory.
  let states=0;
  for(const width of widths){const f=await fixture(browser,{width,mini:true,touch:width<768});const p=f.page;try{
@@ -267,7 +267,9 @@ async function run(browser){
   assert.equal(await p.locator('html').getAttribute('data-nf-glass'),glass,'Production preference reload applies material');
   const cell=await checkGeometry(p,'preset '+id+' / '+mode+' / '+glass+' / '+width,overflow);
   assert.equal(cell.dark,String(mode==='dark'),'Production preference reload applies '+mode);
-  const usesBlur=glass==='on'&&['glass','mac'].includes(cell.styleName);
+  const usesBlur=glass==='on'&&(['glass','mac'].includes(cell.styleName)||config.materialGlass===true);
+  assert.equal(await p.locator('html').getAttribute('data-nf-material'),config.materialMode?'on':'off','Material family marker for '+id);
+  if(config.materialMode)assert.equal(await p.locator('html').getAttribute('data-md-variant'),config.materialGlass?'glass':'solid','Material variant for '+id);
   assert.equal(/blur\([1-9]/.test(cell.blur),usesBlur,'Panel blur for '+[id,mode,glass,width,cell.styleName,cell.blur].join(' / '));
   // A collapsed menu still identifies core categories when a preset changes.
   // Read the painted mask/tile of the rendered menu link, not just the root setting.
@@ -281,7 +283,8 @@ async function run(browser){
    if(cell.styleName==='mac')assert(icon.tile.includes('data:image/svg+xml')&&icon.mask==='none','macOS tile: '+id);
    else {
     assert(icon.mask.includes('data:image/svg+xml'),'Visible glyph mask: '+id);
-    assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
+    if(config.materialMode)assert(decodeURIComponent(icon.mask).includes('M3 12h18M12 3c3.4'),'Expected Material network glyph: '+id);
+    else assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
    }
   }
   states++;

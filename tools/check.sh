@@ -26,6 +26,7 @@ sh tools/test-block-commit.sh || exit 1
 sh tools/test-block-relay.sh || exit 1
 sh tools/test-telegram-regressions.sh || exit 1
 node tools/test-theme-regressions.js || exit 1
+node tools/test-android-material-palette.js || exit 1
 fail=0
 err() { echo "ОШИБКА: $*"; fail=1; }
 T=luci-theme-nightfall/htdocs/luci-static

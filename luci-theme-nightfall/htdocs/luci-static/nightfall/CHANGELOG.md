@@ -1,3 +1,21 @@
+## Unreleased · Android 17 Material and Glass
+
+- **Новые пресеты Android.** «Android · Material» и «Android 17 Glass» в духе Material 3 Expressive; прежние 30 пресетов сохранены (32 всего). Они используют тональные поверхности, кнопки-капсулы, собственное оформление значков, локальную акцентную палитру с четырьмя уровнями насыщенности и светлый/тёмный режим.
+- **Стекло Android.** Реальное размытие (26 px по умолчанию), регулируемая плотность и оттенок; без стекла поверхности непрозрачны. Это независимый от Liquid Glass материал, а не системная интеграция с Android или изменение пользовательских данных.
+- **Интерфейс LuCI.** Адаптивные штатные таблицы и формы, меню сохранения, диалоги и возврат клавиатурного фокуса при закрытии; существующие функции и сценарии применения не изменены.
+
+### English
+
+- **New Android presets.** Android · Material and Android 17 Glass inspired by Material 3 Expressive; the previous 30 presets are retained (32 total). Tonal surfaces, pill controls, dedicated icon treatment, local accent palette with four colour-intensity levels and light/dark modes.
+- **Android Glass.** Real blur (26 px by default), adjustable density and tone; surfaces are opaque when glass is off. This is independent of Liquid Glass, not Android system integration or a change to user data.
+- **LuCI interface.** Responsive stock tables and forms, save menu, dialogs and keyboard focus return on close; existing features and apply workflows are unchanged.
+
+### 中文
+
+- **Android 新预设。** 新增受 Material 3 Expressive 启发的 Android · Material 和 Android 17 Glass，保留原有 30 种预设（共 32 种）。提供色调表面、胶囊形控件、独立图标样式、本地强调色与四档色彩强度，以及浅色/深色模式。
+- **Android Glass。** 真正的背景模糊（默认 26 px），可调密度与色调；关闭玻璃效果时使用不透明表面。独立于 Liquid Glass，不涉及 Android 系统集成，也不修改用户数据。
+- **LuCI 界面。** 改善原生表格、表单、保存菜单和对话框的响应式表现，关闭时恢复键盘焦点；原有功能与应用设置流程保持不变。
+
 ## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
 
 - **Журнал.** В «Мониторе ресурсов → Журнал» нажмите запись: на широком экране подробности открываются справа, на узком — под строкой. Закройте их повторным нажатием, крестиком или клавишей Esc. Автообновление и копирование через HTTP не уводят фокус; копирование и CSV сохраняют отдельные исходные записи, даже когда повторы сгруппированы.

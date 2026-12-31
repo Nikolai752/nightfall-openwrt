@@ -4729,3 +4729,30 @@ msgstr "Select"
 
 msgid "Открыть"
 msgstr "Open"
+
+msgid "Палитра Material"
+msgstr "Material palette"
+
+msgid "Насыщенность палитры"
+msgstr "Color intensity"
+
+msgid "Оттенок палитры"
+msgstr "Palette hue"
+
+msgid "Нейтральная"
+msgstr "Natural"
+
+msgid "Мягкая"
+msgstr "Soft"
+
+msgid "Яркая"
+msgstr "Bright"
+
+msgid "Насыщенная"
+msgstr "Bold"
+
+msgid "Цвета создаются в браузере из выбранного оттенка. Настройки телефона не считываются."
+msgstr "Colors are generated in the browser from the selected hue. Phone settings are not accessed."
+
+msgid "Android 17 Glass"
+msgstr "Android 17 Glass"

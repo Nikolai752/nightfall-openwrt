@@ -127,6 +127,9 @@
 		root.style.setProperty('--nf-overlay-floor', String(Math.max(0, Math.min(1, (20 - blur) / 12))));
 		root.style.setProperty('--nf-gk', String(Math.max(30, Math.min(170, +prefs.glassAlpha || 100)) / 100));
 		root.setAttribute('data-nf-style', pick(prefs.style, [ '', 'glass', 'mac' ], ''));
+		root.setAttribute('data-nf-material', prefs.style === '' && (prefs.materialMode || prefs.bg === 'material') ? 'on' : 'off');
+		root.setAttribute('data-md-intensity', pick(prefs.mdIntensity,['natural','soft','bright','bold'],'soft'));
+		root.setAttribute('data-md-variant', prefs.materialMode && prefs.materialGlass ? 'glass' : 'solid');
 		root.setAttribute('data-nf-chart', pick(prefs.chart, [ 'area', 'line', 'bars', 'step' ], 'area'));
 		root.setAttribute('data-nf-lw', pick(String(prefs.chartW), [ '1', '2', '3' ], '2'));
 		root.setAttribute('data-nf-grid', prefs.chartGrid === false ? 'off' : 'on');
@@ -249,7 +252,7 @@
 		prefs[key] = value;
 		if (key === 'radius') prefs.cusRadius = 0;
 		if (key === 'ovOrder' || key === 'ovHide') prefs.ovLay = '';
-		if (key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0) prefs.preset = '';
+		if (!(prefs.materialMode && (['accent','mdIntensity','glass','glassTone','glassBlur','glassAlpha'].indexOf(key) >= 0)) && key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0) prefs.preset = '';
 		save();
 		applyAll();
 		refreshPanel();

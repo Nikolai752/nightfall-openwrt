@@ -32,6 +32,19 @@
 		refs.color = h('input', { type: 'color', 'class': 'nf-color', 'aria-label': tr('Свой цвет'),
 			oninput: function (ev) { set('accent', ev.target.value); } });
 
+		refs.mdIntensity = {};
+		var mdModes = [['natural','Нейтральная'],['soft','Мягкая'],['bright','Яркая'],['bold','Насыщенная']];
+		var mdChoices=h('div',{'class':'nf-md-intensities',role:'group','aria-label':tr('Насыщенность палитры')},mdModes.map(function(m){return refs.mdIntensity[m[0]]=h('button',{type:'button','data-md-intensity':m[0],onclick:function(){set('mdIntensity',m[0]);}},[h('span',{'class':'nf-md-sample','aria-hidden':'true'}),h('span',{text:tr(m[1])})]);}));
+		refs.mdHue=h('input',{type:'range','class':'nf-md-hue',min:'0',max:'359',step:'1','aria-label':tr('Оттенок палитры'),oninput:function(ev){set('accent',hsl(Number(ev.target.value),49,42));}});
+		refs.mdHueVal=h('output',{'class':'nf-md-degree','aria-hidden':'true'});
+		refs.mdColors=h('section',{'class':'nf-md-colors',hidden:true},[
+			h('h3',{text:tr('Палитра Material')}),
+			h('div',{'class':'nf-md-preview','aria-hidden':'true'},[h('i',{}),h('i',{}),h('i',{}),h('i',{}),h('i',{})]),
+			h('label',{'class':'nf-md-label'},[h('span',{text:tr('Оттенок палитры')}),refs.mdHueVal,refs.mdHue]),
+			mdChoices,
+			h('p',{'class':'nf-md-hint',text:tr('Цвета создаются в браузере из выбранного оттенка. Настройки телефона не считываются.')})
+		]);
+
 		refs.bg = {};
 		refs.bgCatalog = h('div', { 'class': 'nf-bg-catalog' });
 		refs.bgSearch = h('input', { type: 'search', 'class': 'nf-bg-search', placeholder: tr('Поиск фона…'), 'aria-label': tr('Поиск фона'), oninput: function () { renderBgCatalog(); } });
@@ -238,7 +251,7 @@
 		refs.preset = {};
 		var presets = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Стиль') }, PRESETS.map(function (pr) {
 			return refs.preset[pr[0]] = h('button', { type: 'button', text: tr(pr[1]), onclick: function () {
-				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
+				Object.assign(prefs, { materialMode: false, materialGlass: false, cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
 			} });
 		}));
 		refs.schedule = h('input', { type: 'checkbox', onchange: function (ev) { set('schedule', ev.target.checked); } });
@@ -416,6 +429,7 @@
 				h('div', { 'class': 'nf-pop-l', text: tr('Стиль') }), presets,
 				h('button', { type: 'button', 'class': 'nf-ed-open', text: tr('🎨 Редактор своей темы'), onclick: function () { openEditor(); } }),
 				h('div', { 'class': 'nf-pop-l', text: tr('Режим') }), seg, sched,
+				refs.mdColors,
 				h('div', { 'class': 'nf-pop-l', text: tr('Цвет акцента') }), grid,
 				h('label', { 'class': 'nf-pop-c' }, [ h('span', { text: tr('Свой цвет') }), refs.color ])
 			]),

@@ -32,9 +32,11 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
+A LuCI theme with Windows 11, Liquid Glass and macOS styles and two Android variants, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
 
 > **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the language setting; on Auto, LuCI follows the browser language. Russian is available for Nightfall even without the system translation package. Install the corresponding LuCI language package for standard OpenWrt pages. Device names, free-form service messages, external logs and Telegram notification texts may remain in their original language.
+
+**In development: Android 17.** Two independent presets: Android · Material with solid tonal surfaces, and Android 17 Glass with transparency and adjustable blur. All 30 existing presets are retained. [Compare real LuCI components](docs/SHOWCASE.en.md#android-17) · [What changed](CHANGELOG.md).
 
 **New in v1.33.7.** Select a router log entry to inspect its details; routine DNS Observer messages are now informational. Icons inherit the selected Windows 11, Liquid Glass or macOS style. The Monitor separates Kinopoisk, Yandex Music and shared Yandex streaming without rewriting history. [Traffic accounting](docs/traffic-accounting.en.md) · [Changelog](CHANGELOG.md).
 
@@ -82,7 +84,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 ## Features
 
-- Three consistent visual styles, presets, custom colours, living backgrounds and four interactive seasons.
+- Windows 11, Liquid Glass, macOS and two Android variants; 32 presets, custom colours, living backgrounds and four interactive seasons.
 - Status → Overview: Internet, WAN, CPU/RAM, temperature, Wi-Fi/WDS, events and top clients.
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.
