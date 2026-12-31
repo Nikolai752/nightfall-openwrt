@@ -31,16 +31,16 @@ return baseclass.extend({
 		const rlSvc = E('select', { class: 'nfm-sel', 'aria-label': _('Служба'), change: () => { S.rlLimit = 300; renderRouterLog(); } }, E('option', { value: '' }, _('Все службы')));
 		const RLV = [ [ 'all', _('Все') ], [ 'warn', _('Предупреждения и ошибки') ], [ 'err', _('Только ошибки') ], [ 'info', _('Информация') ], [ 'debug', _('Отладка') ] ];
 		const rlChipRefs = {};
-		const rlChips = E('div', { class: 'nfm-tabs nfm-log-tabs', style: 'margin-bottom:8px' }, RLV.map(([ k, l ]) => {
+		const rlChips = E('div', { class: 'nfm-tabs nfm-log-tabs' }, RLV.map(([ k, l ]) => {
 			const count = E('span', { class: 'nfm-log-tab-count' }, '0');
 			const button = E('button', { type: 'button', class: 'nfm-tab' + (k === 'all' ? ' on' : ''), 'data-k': k, click: () => { S.rlK = k; S.rlLimit = 300; renderRouterLog(); } }, [ l, count ]);
 			rlChipRefs[k] = { button, count };
 			return button;
 		}));
 		let rlVisible = [];
-		const rlSummary = E('div', { class: 'nfm-log-summary' });
 		const rlDiag = E('div', { class: 'nfm-log-diagnostics' });
-		const rlStatus = E('span', { class: 'nfm-log-status' }, _('Загрузка журнала…'));
+		const rlStatus = E('span', { class: 'nfm-log-status', role: 'status' }, _('Загрузка журнала…'));
+		const rlReset = E('button', { type: 'button', class: 'nfm-btn', hidden: '', click: () => { S.rlDiag = ''; renderRouterLog(); } }, _('Сбросить диагностику'));
 		const rlAutoBtn = E('button', { type: 'button', class: 'nfm-btn', title: _('Автоматически получать новые записи каждые 20 секунд'), click: () => {
 				S.rlAuto = S.rlAuto === false;
 				setRouterLogAutoLabel();
@@ -48,9 +48,12 @@ return baseclass.extend({
 			} }, _('Автообновление: вкл'));
 		const rlRefreshBtn = E('button', { type: 'button', class: 'nfm-btn', title: _('Получить журнал сейчас'), click: () => refreshRouterLog() }, _('Обновить'));
 		const rlCopyBtn = E('button', { type: 'button', class: 'nfm-btn', title: _('Скопировать отфильтрованные записи'), click: () => copyRouterLog() }, _('Копировать'));
-		const rlExportBtn = E('button', { type: 'button', class: 'nfm-btn', title: _('Скачать отфильтрованные записи в CSV'), click: () => exportRouterLog() }, _('Экспорт CSV'));
+		const rlExportBtn = E('button', { type: 'button', class: 'nfm-btn primary', title: _('Скачать отфильтрованные записи в CSV'), click: () => exportRouterLog() }, _('Экспорт CSV'));
 		const rlGroupBtn = E('button', { type: 'button', class: 'nfm-btn', title: _('Объединять одинаковые сообщения'), click: () => { S.rlGrouped = S.rlGrouped === false; renderRouterLog(); } }, _('Повторы: сгруппированы'));
-		const rlTools = E('div', { class: 'nfm-log-tools' }, [ rlAutoBtn, rlRefreshBtn, rlCopyBtn, rlExportBtn, rlGroupBtn, rlStatus ]);
+		const rlTools = E('span', { class: 'nfm-log-tools' }, [ rlAutoBtn, rlRefreshBtn, rlCopyBtn, rlExportBtn ]);
+		const rlFilters = E('div', { class: 'nfm-log-filters' }, [ rlQ, rlSvc, rlGroupBtn, rlReset ]);
+		const rlColumns = E('div', { class: 'nfm-log-columns', 'aria-hidden': 'true' },
+			[ _('Время'), _('Уровень'), _('Служба'), _('Событие'), _('Повторы') ].map(title => E('span', {}, title)));
 		const rlBox = E('div', { class: 'nfm-evlist nfm-rlog' });
 		const rlMore = E('div', { class: 'nfm-log-more', hidden: '' }, E('button', { type: 'button', class: 'nfm-btn', click: () => { S.rlLimit = (S.rlLimit || 300) + 300; renderRouterLog(); } }, _('Показать ещё')));
 		const MONRU = { Jan: _('янв.'), Feb: _('февр.'), Mar: _('мар.'), Apr: _('апр.'), May: _('мая'), Jun: _('июн.'), Jul: _('июл.'), Aug: _('авг.'), Sep: _('сент.'), Oct: _('окт.'), Nov: _('нояб.'), Dec: _('дек.') };
@@ -58,7 +61,12 @@ return baseclass.extend({
 		const logTab = E('div', { hidden: true }, [
 			E('div', { class: 'nfm-grid' }, [ card([ _('Журнал событий'), E('span', { class: 'nfm-spacer' }), logPer, logCsv, logQ ], E('div', {}, [ logChips, logBox ])) ]),
 			E('div', { class: 'nfm-grid' }, [ card(_('Журнал перезагрузок и обрывов связи'), E('div', {}, [ jrnTiles, jrnBox ])) ]),
-			E('div', { class: 'nfm-grid' }, [ card([ _('Журнал роутера'), E('span', { class: 'nfm-spacer' }), rlSvc, rlQ ], E('div', {}, [ rlChips, rlSummary, rlDiag, rlTools, rlBox, rlMore ])) ])
+			E('div', { class: 'nfm-grid' }, [ card([ _('Журнал роутера'), E('span', { class: 'nfm-spacer' }), rlTools ],
+				E('div', { class: 'nfm-router-log' }, [
+					rlChips, rlFilters, rlDiag,
+					E('div', { class: 'nfm-log-workspace' }, [ rlBox ]),
+					rlMore, E('div', { class: 'nfm-log-summary' }, [ rlStatus ])
+				])) ])
 		]);
 
 		/* ---------- журнал перезагрузок и обрывов ---------- */
@@ -176,6 +184,7 @@ return baseclass.extend({
 			return Array.from(map.values()).sort((a, b) => b.lastIndex - a.lastIndex);
 		}
 		function setRouterLogAutoLabel() {
+			rlAutoBtn.setAttribute('aria-pressed', String(S.rlAuto !== false));
 			rlAutoBtn.textContent = S.rlAuto === false ? _('Автообновление: выкл') : _('Автообновление: вкл');
 			rlAutoBtn.classList.toggle('on', S.rlAuto !== false);
 		}
@@ -218,14 +227,20 @@ return baseclass.extend({
 		}
 		function renderRouterLog() {
 			const R = S.rlog;
-			for (const key of Object.keys(rlChipRefs))
-				rlChipRefs[key].button.classList.toggle('on', key === (S.rlK || 'all'));
+			for (const key of Object.keys(rlChipRefs)) {
+				const active = key === (S.rlK || 'all');
+				rlChipRefs[key].button.classList.toggle('on', active);
+				rlChipRefs[key].button.setAttribute('aria-pressed', String(active));
+			}
+			rlReset.hidden = !S.rlDiag;
+			rlGroupBtn.setAttribute('aria-pressed', String(S.rlGrouped !== false));
 			setRouterLogAutoLabel();
 			rlGroupBtn.textContent = S.rlGrouped === false ? _('Повторы: отдельно') : _('Повторы: сгруппированы');
 			rlGroupBtn.classList.toggle('on', S.rlGrouped !== false);
 			if (R === undefined) { rlBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю журнал роутера…'))); return; }
 			if (!R || !R.ok || !Array.isArray(R.rows)) {
-				rlVisible = []; rlSummary.replaceChildren(); rlDiag.replaceChildren();
+				rlVisible = []; rlDiag.replaceChildren();
+				for (const key of Object.keys(rlChipRefs)) rlChipRefs[key].count.textContent = '–';
 				rlBox.replaceChildren(E('div', { class: 'nfm-empty' }, _('Не удалось получить журнал. Выйдите из LuCI и войдите снова после обновления.')));
 				rlStatus.textContent = _('Нет данных'); rlMore.hidden = true; return;
 			}
@@ -264,7 +279,7 @@ return baseclass.extend({
 				]),
 				E('div', { class: 'nfm-log-diagnostic-list' }, diagKeys.map(cat => {
 					const meta = routerLogDiagMeta[cat], items = diagnostics[cat];
-					const button = E('button', { type: 'button', class: 'nfm-log-diagnostic ' + meta.cls + (S.rlDiag === cat ? ' on' : ''), click: () => { S.rlDiag = S.rlDiag === cat ? '' : cat; S.rlLimit = 300; renderRouterLog(); } }, [
+					const button = E('button', { type: 'button', class: 'nfm-log-diagnostic ' + meta.cls + (S.rlDiag === cat ? ' on' : ''), 'aria-pressed': String(S.rlDiag === cat), click: () => { S.rlDiag = S.rlDiag === cat ? '' : cat; S.rlLimit = 300; renderRouterLog(); } }, [
 						E('span', { class: 'nfm-log-diagnostic-title' }, meta.title),
 						E('b', {}, String(items.length)),
 						E('small', {}, meta.hint)
@@ -284,15 +299,15 @@ return baseclass.extend({
 			rlVisible = filtered.slice().reverse();
 			const groups = groupRouterLogRows(filtered);
 			const limit = Math.max(1, S.rlLimit || 300), visible = groups.slice(0, limit);
-			rlSummary.replaceChildren(
-				E('span', { class: 'nfm-log-count' }, [ _('В памяти: '), E('b', {}, String(rows.length)) ]),
-				E('span', { class: 'nfm-log-count crit' }, [ _('Ошибки: '), E('b', {}, String(counts.err)) ]),
-				E('span', { class: 'nfm-log-count warn' }, [ _('Предупреждения: '), E('b', {}, String(counts.warn)) ]),
-				E('span', { class: 'nfm-log-count info' }, [ _('Информация: '), E('b', {}, String(counts.info)) ]),
-				S.rlDiag ? E('button', { type: 'button', class: 'nfm-btn', click: () => { S.rlDiag = ''; renderRouterLog(); } }, _('Сбросить диагностику')) : ''
-			);
+			rlChipRefs.warn.button.title = _('Предупреждения: ') + counts.warn + ' · ' + _('Ошибки: ') + counts.err;
 			const logScrollTop = rlBox.scrollTop;
-			rlBox.replaceChildren(...(visible.length ? visible.map(group => {
+			const selected = rlBox.querySelector('.nfm-rlog-item[open]');
+			let selectedKey = selected && selected.getAttribute('data-log-key');
+			const detailScroll = selected ? selected.querySelector('.nfm-log-detail').scrollTop : 0;
+			// nightfall-log supplies "Mon D HH:MM:SS". Keep the date across midnight.
+			const day = rows.length && String(rows[0][0]).slice(0, -8);
+			const singleDay = day && rows.every(x => String(x[0]).slice(0, -8) === day);
+			const items = visible.map(group => {
 				const x = group.rows[group.rows.length - 1], l = routerLogLevel(x);
 				const meta = routerLogMeta[l] || routerLogMeta.info, serviceName = String(x[2] || _('неизвестно'));
 				const time = String(x[0] || '').replace(/^([A-Z][a-z]{2}) (\d+) /, (m, a, d) => d + ' ' + (MONRU[a] || a) + ', ');
@@ -301,45 +316,53 @@ return baseclass.extend({
 					E('div', {}, [ E('time', {}, [ String(row[0] || '') ]), E('span', {}, [ String(row[1] || '') ]), E('span', {}, [ String(row[3] || '') ]) ])
 				)) : '';
 				const groupKey = group.key || routerLogFingerprint(x);
-				const item = E('details', { class: 'nfm-rlog-item', 'data-log-key': groupKey }, [
+				const close = () => { item.open = false; item.firstChild.focus(); };
+				const item = E('details', { class: 'nfm-rlog-item', 'data-log-key': groupKey, name: 'nfm-router-entry' }, [
 					E('summary', { class: 'nfm-ev-i ' + meta.cls, title: _('Раскрыть подробности записи') }, [
-						E('i', { 'aria-hidden': 'true' }), E('time', {}, [ time ]),
-						E('span', { class: 'nfm-log-line' }, [
-							E('b', { class: 'nfm-log-service' }, [ serviceName ]),
-							E('span', { class: 'nfm-log-level ' + meta.cls, title: meta.title }, meta.tag),
-							E('span', { class: 'nfm-log-text' }, [ String(x[3] || '') ]),
-							repeats > 1 ? E('span', { class: 'nfm-log-repeat' }, '× ' + repeats) : ''
-						])
+						E('time', { title: time }, [ singleDay ? time.slice(-8) : time ]),
+						E('span', { class: 'nfm-log-level ' + meta.cls, title: meta.title }, meta.tag),
+						E('b', { class: 'nfm-log-service', title: serviceName }, [ serviceName ]),
+						E('span', { class: 'nfm-log-text' }, [ String(x[3] || '') ]),
+						repeats > 1 ? E('span', { class: 'nfm-log-repeat' }, '× ' + repeats) : ''
 					]),
 					E('div', { class: 'nfm-log-detail' }, [
 						E('div', { class: 'nfm-log-detail-head' }, [
-							E('div', { class: 'nfm-log-detail-meta' }, [
-								E('span', {}, [ _('Служба: '), E('b', {}, [ serviceName ]) ]),
-								E('span', {}, [ _('Приоритет syslog: '), E('b', {}, [ String(x[1] || _('не указан')) ]) ]),
-								E('span', {}, [ _('Класс: '), E('b', {}, meta.title) ]),
-								E('span', {}, [ _('Повторов в буфере: '), E('b', {}, String(repeats)) ]),
-								E('span', {}, [ _('Первое событие: '), E('b', {}, [ String(group.rows[0][0] || _('не указано')) ]) ]),
-								E('span', {}, [ _('Последнее событие: '), E('b', {}, [ String(x[0] || _('не указано')) ]) ])
-							]),
-							E('button', { type: 'button', class: 'nfm-btn', click: ev => { ev.preventDefault(); copyRouterLogRows(group.rows); } }, repeats > 1 ? _('Копировать группу') : _('Копировать запись'))
+							E('strong', {}, _('Детали события')),
+							E('button', { type: 'button', class: 'nfm-btn nfm-log-close', 'aria-label': _('Закрыть'), click: close }, '×')
 						]),
-						occurrences,
-						E('pre', { class: 'nfm-log-full' }, [ String(x[3] || '') ])
+						E('div', { class: 'nfm-log-detail-meta' }, [
+							E('span', {}, [ _('Служба: '), E('b', {}, [ serviceName ]) ]),
+							E('span', {}, [ _('Приоритет syslog: '), E('b', {}, [ String(x[1] || _('не указан')) ]) ]),
+							E('span', {}, [ _('Класс: '), E('b', {}, meta.title) ]),
+							E('span', {}, [ _('Повторов в буфере: '), E('b', {}, String(repeats)) ]),
+							E('span', {}, [ _('Первое событие: '), E('b', {}, [ String(group.rows[0][0] || _('не указано')) ]) ]),
+							E('span', {}, [ _('Последнее событие: '), E('b', {}, [ String(x[0] || _('не указано')) ]) ])
+						]),
+						E('div', {}, [
+							E('pre', { class: 'nfm-log-full' }, [ String(x[3] || '') ])
+						]),
+						E('button', { type: 'button', class: 'nfm-btn', click: () => copyRouterLogRows(group.rows) }, repeats > 1 ? _('Копировать группу') : _('Копировать запись')),
+						occurrences
 					])
 				]);
-				item.open = !!(S.rlExpanded && S.rlExpanded[groupKey]);
+				if (selectedKey === groupKey) { item.open = true; selectedKey = null; }
 				item.addEventListener('toggle', () => {
-					if (!item.isConnected) return;
-					if (!S.rlExpanded) S.rlExpanded = {};
-					if (item.open) S.rlExpanded[groupKey] = true;
-					else delete S.rlExpanded[groupKey];
+					if (!item.open || !item.isConnected) return;
+					// Older browsers ignore the exclusive details name.
+					for (const other of rlBox.querySelectorAll('.nfm-rlog-item[open]'))
+						if (other !== item) other.open = false;
 				});
+				item.addEventListener('keydown', ev => { if (ev.key === 'Escape' && item.open) close(); });
 				return item;
-			}) : [ E('div', { class: 'nfm-empty' }, _('Ничего не найдено по выбранным условиям.')) ]));
+			});
+			rlBox.classList.toggle('one-day', !!singleDay);
+			rlBox.replaceChildren(...(items.length ? [ rlColumns, ...items ] : [ E('div', { class: 'nfm-empty' }, _('Ничего не найдено по выбранным условиям.')) ]));
 			rlBox.scrollTop = logScrollTop;
+			const detail = rlBox.querySelector('.nfm-rlog-item[open] .nfm-log-detail');
+			if (detail) detail.scrollTop = detailScroll;
 			rlMore.hidden = groups.length <= visible.length;
 			rlMore.firstChild.textContent = _('Показать ещё (') + Math.min(300, groups.length - visible.length) + _(' из ') + groups.length + ')';
-			const updated = S.rlogUpdated ? new Date(S.rlogUpdated).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : _('ещё не обновлялся');
+			const updated = S.rlogUpdated ? new Date(S.rlogUpdated).toLocaleTimeString(NF_LOC, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : _('ещё не обновлялся');
 			rlStatus.textContent = _('Показано ') + visible.length + _(' групп из ') + groups.length + _(' · записей ') + filtered.length + _(' · обновлено ') + updated;
 		}
 

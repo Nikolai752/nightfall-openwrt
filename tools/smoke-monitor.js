@@ -589,8 +589,20 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				if (!intelligence.repeat) bad(vn + ': одинаковые сообщения не сгруппированы');
 				const repeatedGroup = p.locator('.nfm-rlog-item:has(.nfm-log-repeat)').first();
 				const repeatedKey = await repeatedGroup.getAttribute('data-log-key');
+				const fullWidth = () => p.locator('.nfm-log-workspace').evaluate(box =>
+					!box.querySelector('.nfm-rlog-item[open]') && box.querySelector('.nfm-rlog').offsetWidth >= box.clientWidth - 1);
+				if (!await fullWidth()) bad(vn + ': без выбора под детали осталось пустое место');
 				await repeatedGroup.locator('summary').click();
 				await p.waitForTimeout(100);
+				const layout = await repeatedGroup.evaluate(item => {
+					const box = item.closest('.nfm-log-workspace').getBoundingClientRect();
+					const list = item.closest('.nfm-rlog').getBoundingClientRect();
+					const row = item.querySelector('summary').getBoundingClientRect();
+					const panel = item.querySelector('.nfm-log-detail').getBoundingClientRect();
+					return panel.width > 0 && panel.right <= box.right + 1 &&
+						(box.width >= 960 ? panel.left >= list.right - 1 : panel.top >= row.bottom - 1);
+				});
+				if (!layout) bad(vn + ': детали перекрывают журнал или выходят за границы');
 				await p.evaluate(() => window.__runMonitorTick());
 				const stayedOpen = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && el.open; }, repeatedKey);
 				if (!stayedOpen) bad(vn + ': раскрытая группа повторов свернулась после обновления интерфейса');
@@ -600,6 +612,10 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				await p.evaluate(() => window.__runMonitorTick());
 				const stayedClosed = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && !el.open; }, repeatedKey);
 				if (!stayedClosed) bad(vn + ': закрытая группа самопроизвольно раскрылась после обновления интерфейса');
+				if (!await fullWidth()) bad(vn + ': после закрытия журнал не вернулся на всю ширину');
+				await currentRepeated.locator('summary').click();
+				await currentRepeated.locator('.nfm-log-close').click();
+				if (!await fullWidth()) bad(vn + ': кнопка закрытия не вернула полный список');
 				await p.locator('.nfm-log-diagnostic').filter({ hasText: 'WAN / интернет' }).click();
 				await p.waitForTimeout(200);
 				const focused = await p.evaluate(() => ({
