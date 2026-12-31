@@ -1,3 +1,31 @@
+## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
+
+- **Журнал.** В «Мониторе ресурсов → Журнал» нажмите запись: на широком экране подробности открываются справа, на узком — под строкой. Закройте их повторным нажатием, крестиком или клавишей Esc. Автообновление и копирование через HTTP не уводят фокус; копирование и CSV сохраняют отдельные исходные записи, даже когда повторы сгруппированы.
+- **DNS Observer.** Штатный запуск, путь к карте и итоговые счётчики больше не выглядят как ошибки: в системном журнале это `daemon.info`. Если сборщик не нашёл интерфейс LAN, это `daemon.warn`; настоящие ошибки запуска остаются `daemon.err`. Захват DNS и хранение истории не менялись.
+- **Значки.** Все 30 пресетов наследуют значки своего базового стиля: тонкие линии Windows 11, цветной контур Liquid Glass и цветные плитки macOS. Оформление переключается вместе с темой; сохранены доступные названия кнопок и цвета системного режима высокой контрастности.
+- **Трафик приложений.** Новые соединения с доменами `kinopoisk.ru` и `music.yandex.ru` учитываются отдельно как Кинопоиск и Яндекс Музыка. Общие узлы `strm.yandex.net` и `strm.yandex.ru` относятся к «Яндекс · стриминг»: по ним нельзя надёжно отличить видео от музыки. Остальные совпадения общего правила остаются «Яндексом». Прошлая статистика не перераспределяется, а открытые соединения могут сохранить прежнюю метку.
+- **Совместимость правил.** Пользовательское правило, существовавшее до появления нового встроенного домена, по-прежнему можно отключить и отредактировать. Новые конфликты не разрешаются. В карточке устройства новые категории переведены на английский и упрощённый китайский; пользовательские названия не меняются.
+
+### English
+
+## v1.33.7 · Router log, theme icons and Yandex streaming
+
+- **Router log.** Select an entry in Resource Monitor → Log. Its details open on the right in a wide view or below the row in a narrow one. Select it again, click the close button or press Esc to dismiss. Auto-refresh and copying over HTTP now preserve keyboard focus. Copy and CSV export keep the original individual entries even when repeats are grouped.
+- **DNS Observer.** Normal startup, the map path and final counters now appear as `daemon.info` in the system log. A LAN interface missing from the collector is a `daemon.warn`; actual observer startup errors remain `daemon.err`. DNS capture and history storage are unchanged.
+- **Icons.** All 30 presets inherit icons from their base style: thin strokes for Windows 11, coloured outlines for Liquid Glass and coloured tiles for macOS. Switching styles switches the icons; accessible button names and system high-contrast colours are preserved.
+- **Application traffic.** New connections attributed to `kinopoisk.ru` and `music.yandex.ru` are labelled Kinopoisk and Yandex Music. Shared `strm.yandex.net` and `strm.yandex.ru` hosts are labelled Yandex · streaming: their DNS names do not reliably distinguish video from music. Other matches of the generic Yandex rule keep their label. Existing history is not redistributed, and active connections may retain the prior label.
+- **Existing rules.** A custom rule that predates a new built-in domain can still be disabled or edited. New conflicts are rejected. The new categories in device details are translated into English and Simplified Chinese; custom names are unchanged.
+
+### 中文
+
+## v1.33.7 · 路由器日志、主题图标与 Yandex 流媒体
+
+- **路由器日志。** 在“资源监控 → 日志”中选择一条记录，宽屏在右侧显示详细信息，窄屏则显示在该行下方。再次选择、点击关闭按钮或按 Esc 即可收起。自动刷新和通过 HTTP 复制后保留键盘焦点；即使重复记录已分组，复制和 CSV 导出仍保留每条原始记录。
+- **DNS Observer。** 正常启动、映射文件路径和结束时的计数现在以 `daemon.info` 级别写入系统日志。采集器找不到 LAN 接口时记为 `daemon.warn`；Observer 实际启动失败仍记为 `daemon.err`。DNS 采集与历史数据存储方式未变。
+- **图标。** 全部 30 种预设继承基础样式的图标：Windows 11 使用细线，Liquid Glass 使用彩色轮廓，macOS 使用彩色方块。切换样式时图标随之更新；保留按钮的无障碍名称和系统高对比度配色。
+- **应用流量。** 归属于 `kinopoisk.ru` 和 `music.yandex.ru` 的新连接分别计入 Kinopoisk 和 Yandex 音乐。`strm.yandex.net` 和 `strm.yandex.ru` 是共用主机，统一计入“Yandex · 流媒体”：仅凭这些 DNS 名称无法可靠区分视频和音乐。其他匹配通用规则的流量仍计入 Yandex。历史流量不重新分配，已有连接可能继续使用旧分类。
+- **已有规则。** 如果自定义规则早于新增的内置域名，仍可停用或编辑该规则；新建的冲突规则会被拒绝。设备详情中的新分类提供英文和简体中文翻译，自定义名称保持不变。
+
 ## v1.33.6 · Liquid Glass, персонализация и читаемость интерфейса
 
 - **Персонализация и сезоны.** В Liquid Glass вкладки, переключатели, категории фонов и выбранные элементы получили лёгкую заливку цветом акцента. В окнах «Сезоны» и «Снежная мастерская» вложенные элементы окрашиваются без дополнительного размытия, сохраняя различимость активных настроек.

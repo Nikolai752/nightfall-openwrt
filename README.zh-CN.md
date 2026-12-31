@@ -36,6 +36,8 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 
 > **界面语言。** 主题、概览和资源监控支持俄语、英语和简体中文。请在“系统 → 系统 → 语言和界面”中选择语言。安装时保留语言设置；选择“自动”时，LuCI 会根据浏览器语言决定界面语言。即使未安装系统俄语翻译包，Nightfall 也可以使用俄语。标准 OpenWrt 页面需要相应的 LuCI 语言包。设备名称、服务的自由文本消息、外部日志和 Telegram 通知内容可能保留原始语言。
 
+**v1.33.7 新变化。** 选择路由器日志记录即可查看详情；DNS Observer 的正常消息现在显示为信息。图标随所选的 Windows 11、Liquid Glass 或 macOS 样式切换。资源监控可分别显示 Kinopoisk、Yandex 音乐与共用的 Yandex 流媒体，不重新计算历史数据。[流量统计](docs/traffic-accounting.zh-CN.md) · [变更日志](CHANGELOG.md)。
+
 **v1.33.6 界面改进。** 玻璃快捷操作按钮和折叠侧栏的菜单跟随当前配色。四季、雪人工坊以及嵌套网络/Wi-Fi 卡片使用强调色调，不叠加第二层模糊。改善了搜索、日志对比度、Wi-Fi 卡片的自适应布局及“更新内容”窗口，图表开关会显示已保存的状态。更新日志窗口采用不透明底色，便于阅读。[前后对比](docs/SHOWCASE.zh-CN.md#v1336) · [更新日志](CHANGELOG.md)。稳定版本是否可用请查看[发布页面](https://github.com/Nikolai752/nightfall-openwrt/releases/latest)。
 
 **v1.33.5 界面改进。** 在俄语和简体中文之外新增英语本地化。个性化旁的**项目 Telegram**菜单提供[公告与版本发布](https://t.me/nightfall_openwrt)及[社区与支持](https://t.me/nightfall_openwrt_community)链接。折叠侧栏仅显示纸飞机图标；手机可通过顶部菜单打开。链接与路由器 Telegram 机器人设置无关。**LuCI 页面搜索**保留原有搜索框，也可通过折叠侧栏的放大镜按钮或手机顶部菜单使用；在非输入控件中可按 `Ctrl+K` / `Cmd+K` 或 `/`。菜单与对话框跟随当前风格，包括关闭玻璃效果的模式。[更新日志](CHANGELOG.md)。

@@ -215,6 +215,38 @@ jobs:
               --candidate-version "${CANDIDATE_VERSION#v}"
           done
 
+      - name: Verify upgrade from the published v1.33.6 on stock OpenWrt
+        if: steps.build.outputs.version == 'v1.33.7' || startsWith(steps.build.outputs.version, 'v1.33.7-')
+        env:
+          CANDIDATE_VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -eu
+          previous="$RUNNER_TEMP/nf-release-1336"
+          mkdir -m 700 "$previous"
+          url=https://github.com/Nikolai752/nightfall-openwrt/releases/download/v1.33.6
+          for file in nightfall-root.tar.gz nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+              --max-time 120 --max-filesize 10485760 "$url/$file" -o "$previous/$file"
+          done
+          (cd "$previous" && printf '%s\n' \
+            '88c138407869213d8cb926706807f0f261dd7321003c6eebc8605671c8f426d3  nightfall-root.tar.gz' \
+            'f2e0817074ba1f9103eb2323628911d739fd3e6ce7a3f3fea193ea041c57dbd5  nightfall-root.tar.gz.sig' \
+            '7fa81a3cf238c64a52fc7e4bbcbf4c57d44a70e52f8dbffe7e6f5d7a9f5cf5f8  install-update.sh' \
+            '16ee702a23cd500be90603238ac7ea46e7335071db2d0c475c59a190ed6934c0  install-update.sh.sig' | sha256sum -c -)
+          usign -V -p luci-theme-nightfall/root/etc/nightfall-release.pub \
+            -m "$previous/install-update.sh" -x "$previous/install-update.sh.sig"
+          usign -V -p luci-theme-nightfall/root/etc/nightfall-release.pub \
+            -m "$previous/nightfall-root.tar.gz" -x "$previous/nightfall-root.tar.gz.sig"
+          for version in 25.12.6 25.12.7; do
+            fixture="$RUNNER_TEMP/nf-release-upgrade-$version"
+            sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
+            sudo python3 tools/test-release-upgrade.py --rootfs "$fixture/rootfs" \
+              --old-version 1.33.6 --old-archive "$previous/nightfall-root.tar.gz" \
+              --old-installer "$previous/install-update.sh" \
+              --candidate-archive dist/nightfall-root.tar.gz --candidate-installer dist/install-update.sh \
+              --candidate-version "${CANDIDATE_VERSION#v}"
+          done
+
       - name: Upload installable archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -352,6 +352,10 @@ Phones using a **Private Wi-Fi Address** use a randomized MAC address, so the ma
 
 ## Traffic and charts
 
+### Why is some Kinopoisk or Yandex Music traffic labelled Yandex · streaming?
+
+Video and music can use the same servers. Confirmed `kinopoisk.ru` and `music.yandex.ru` domains are classified separately; `strm.yandex.net` and `strm.yandex.ru` stay in a shared category. Nightfall does not guess the service from the IP address alone or from the type of device. History is unchanged; an existing connection can keep its old label until it reconnects. [Traffic accounting](docs/traffic-accounting.en.md).
+
 ### Why is the new client speed chart empty or broken into segments?
 In Status → Devices, the aggregate chart covers the last three minutes of **accounted LAN/VLAN-client Internet rates**, including IPv4 and IPv6, not WAN port speed. Collector accumulates aggregate RX/TX in RAM even with LuCI closed. Several successful samples are needed after startup; stopped collection, unavailable accounting or failed samples produce dashes or gaps, and a restart starts a new window. Software or hardware flow offloading may make accounting incomplete. Each device's live chart is still collected on the open page; ordinary long-term traffic history and USB storage are separate. [Details and diagnosis](docs/traffic-accounting.en.md#three-minutes-of-client-speed).
 
