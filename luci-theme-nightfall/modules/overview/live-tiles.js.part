@@ -18,7 +18,7 @@ function liveStrip() {
 	R.netBadge = E('span', {}, badge('off', '—'));
 	R.tempBadge = E('span');
 	R.vdT = E('b', {}, tr('Загружаю…')); R.vdS = E('small');
-	R.verdict = E('div', { class: 'nf-verdict', 'data-k': 'ok' }, [
+	R.verdict = E('div', { class: 'nf-verdict', 'data-k': 'warn' }, [
 		E('i', { class: 'nf-vd' }),
 		E('div', { class: 'nf-vd-t' }, [ R.vdT, R.vdS ]),
 		R.vdDismiss = E('button', { type: 'button', class: 'nf-vd-dismiss', title: tr('Скрыть это замечание до изменения состояния'), 'aria-label': tr('Скрыть замечание') }, '×')
@@ -240,15 +240,16 @@ function liveStrip() {
 
 	function pickFan(list) {
 		if (!Array.isArray(list)) return null;
-		return list.find(f => f && Number.isFinite(+f.percent) && +f.percent >= 0 && +f.percent <= 100
-			&& Number.isFinite(+f.pwm) && Number.isFinite(+f.max) && +f.max > 0) || null;
+		return list.find(f => f && validCount(f.percent) && f.percent <= 100
+			&& validCount(f.pwm) && validCount(f.max) && f.max > 0 && f.pwm <= f.max) || null;
 	}
 
 	function pickTemp(list) {
 		let main = null, first = null, wifi = null;
-		for (const [ n, v ] of list || []) {
-			const c = v / 1000;
-			if (!isFinite(c) || c <= 0) continue;
+		for (const row of Array.isArray(list) ? list : []) {
+			if (!Array.isArray(row) || typeof row[0] !== 'string' || !Number.isFinite(row[1])) continue;
+			const [ n, v ] = row, c = v / 1000;
+			if (!Number.isFinite(c) || c <= 0 || c > 200) continue;
 			if (/phy|mt76|mt79|wifi|wlan|ath|iwlwifi/i.test(n)) { if (wifi == null) wifi = c; continue; }
 			if (first == null) first = c;
 			if (main == null && /cpu|soc|core|a53|a73|thermal/i.test(n)) main = c;
@@ -257,64 +258,73 @@ function liveStrip() {
 		return main != null ? main : first != null ? first : wifi;
 	}
 
-	function ingest(d) {
+	function validCount(v) { return Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER; }
+	function ingest(raw) {
 		const now = Date.now() / 1000, prev = S.last;
-		S.last = d; S.stamps.stats = now;
-		if (!prev || d.up <= prev.up) return;
-
-		const sum = x => x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7];
-		const dt = sum(d.cpu[0]) - sum(prev.cpu[0]);
-		const cpu = dt > 0 ? 100 * (1 - ((d.cpu[0][3] + d.cpu[0][4]) - (prev.cpu[0][3] + prev.cpu[0][4])) / dt) : null;
-
-		const up = d.up - prev.up;
-		let rx = null, tx = null;
-		const dev = S.wan;
-		if (dev) {
-			const a = prev.net.find(n => n[0] === dev), b = d.net.find(n => n[0] === dev);
-			if (a && b && up > 0) {
-				rx = Math.max(0, (b[1] - a[1]) / up);
-				tx = Math.max(0, (b[5] - a[5]) / up);
-			}
+		const d = Object.assign({},raw), counters = a => Array.isArray(a) && a.length >= 8 && a.slice(0,8).every(validCount);
+		d.up = validCount(d.up) ? d.up : null;
+		d.load = Array.isArray(d.load) ? d.load.slice(0,3).map(v => validCount(v)?v:null) : [];
+		d.cpu = Array.isArray(d.cpu) && counters(d.cpu[0]) ? d.cpu : [];
+		d.net = Array.isArray(d.net) ? d.net.filter(r => Array.isArray(r) && typeof r[0]==='string' && validCount(r[1]) && validCount(r[5])) : [];
+		d.mem = d.mem && validCount(d.mem.total) && d.mem.total > 0 && validCount(d.mem.avail) && d.mem.avail <= d.mem.total ? d.mem : null;
+		d.ct = Array.isArray(d.ct) && validCount(d.ct[0]) && validCount(d.ct[1]) && d.ct[1]>0 ? d.ct : null;
+		d.flash = Array.isArray(d.flash) && validCount(d.flash[0]) && d.flash[0]>0 && validCount(d.flash[1]) && d.flash[1]<=d.flash[0] ? d.flash : null;
+		const repeated=prev&&d.up!=null&&d.up===prev.up;
+		S.last = d; if(!repeated) S.stamps.stats = now;
+		const t = pickTemp(d.temps), b = d.net.find(n=>n[0]===S.wan);
+		S.stamps.temp = t==null?null:repeated?S.stamps.temp:now;
+		if (!d.cpu.length || d.up==null) S.stamps.cpu = null;
+		if (!b || d.up==null) S.stamps.wan = null;
+		if (!prev || prev.up == null || d.up==null || d.up <= prev.up) {
+			if(prev && prev.up!=null && d.up!=null && d.up<prev.up) { S.stamps.cpu=null; S.stamps.wan=null; }
+			return;
 		}
-
+		const sum = x => x.slice(0,8).reduce((a,b)=>a+b,0);
+		const dt = d.cpu.length&&prev.cpu.length ? sum(d.cpu[0])-sum(prev.cpu[0]) : 0;
+		const idleDelta = dt>0 ? (d.cpu[0][3]+d.cpu[0][4])-(prev.cpu[0][3]+prev.cpu[0][4]) : null;
+		const cpu = dt>0 && idleDelta>=0 && idleDelta<=dt && d.cpu[0].slice(0,8).every((v,i)=>v>=prev.cpu[0][i]) ? 100*(1-idleDelta/dt) : null;
+		const up = d.up-prev.up, a = prev.net.find(n=>n[0]===S.wan);
+		const validWan = a&&b&&b[1]>=a[1]&&b[5]>=a[5];
+		const rx = validWan?(b[1]-a[1])/up:null, tx = validWan?(b[5]-a[5])/up:null;
 		S.t.push(now); S.cpu.push(cpu);
-		if (Number.isFinite(cpu)) S.stamps.cpu = now;
-		if (Number.isFinite(rx)) S.stamps.wan = now;
-		if (Number.isFinite(pickTemp(d.temps))) S.stamps.temp = now;
-		S.mem.push(100 * (d.mem.total - d.mem.avail) / d.mem.total);
-		S.temp.push(pickTemp(d.temps));
-		S.rx.push(rx); S.tx.push(tx);
+		S.stamps.cpu = Number.isFinite(cpu)?now:null; S.stamps.wan=Number.isFinite(rx)&&Number.isFinite(tx)?now:null;
+		S.mem.push(d.mem?100*(d.mem.total-d.mem.avail)/d.mem.total:null);
+		S.temp.push(t); S.rx.push(rx); S.tx.push(tx);
 		S.ping.push(S.net != null && S.net >= 0 ? S.net : null);
-		S.ct.push(d.ct && d.ct[0] >= 0 ? d.ct[0] : null);
-		S.lo.push(S.loss);
+		S.ct.push(d.ct?d.ct[0]:null); S.lo.push(S.loss);
 		trim(now);
 	}
 
 	function render() {
-		const d = S.last;
-		if (!d) return;
+		if (!S.last) return;
 		const lastOf = a => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+		const now=Date.now()/1000,fresh=(k,limit)=>Number.isFinite(S.stamps[k])&&S.stamps[k]<=now+2&&now-S.stamps[k]<=limit;
+		/* A repeated router uptime is not a newer measurement. Keep the
+		 * previous timestamp and expire the numbers even if RPC still replies. */
+		const d=fresh('stats',15)?S.last:{up:null,load:[],cpu:[],net:[],mem:null,ct:null,flash:null,temps:null,fans:null};
+		const online=fresh('net',90)?S.online:null,net=online==null?null:S.net,loss=fresh('net',90)?S.loss:null,gw=fresh('net',90)?S.gw:null;
+		const cli=fresh('wifi',45)?S.cli:null,sig=fresh('wifi',45)?S.sig:null,day=fresh('day',60)?S.day:null;
 
 		/* internet */
-		R.netBadge.replaceChildren(S.online === true ? badge('ok', tr('Онлайн')) : S.online === false ? badge('bad', tr('Нет связи')) : badge('off', tr('Нет данных')));
-		setNum(R.netV, S.net != null && S.net >= 0 ? nf0.format(S.net) + tr(' мс') : (S.online === false ? '—' : '–'));
-		R.netS.textContent = S.gw != null && S.gw >= 0 ? tr('до шлюза ') + nf1.format(S.gw) + tr(' мс') : (S.online == null ? tr('история не собирается') : ' ');
+		R.netBadge.replaceChildren(online === true ? badge('ok', tr('Онлайн')) : online === false ? badge('bad', tr('Нет связи')) : badge('off', tr('Нет данных')));
+		setNum(R.netV, net != null && net >= 0 ? nf0.format(net) + tr(' мс') : (online === false ? '—' : '–'));
+		R.netS.textContent = gw != null && gw >= 0 ? tr('до шлюза ') + nf1.format(gw) + tr(' мс') : (online == null ? tr('история не собирается') : ' ');
 		sp.net.update(S.t, [ S.ping ], niceCeil(Math.max(20, ...S.ping.filter(v => v != null))));
 
 		/* WAN speed */
-		const rx = lastOf(S.rx), tx = lastOf(S.tx);
+		const rx = fresh('wan',15)?lastOf(S.rx):null, tx = fresh('wan',15)?lastOf(S.tx):null;
 		if (rx != null) {
-			const r = fmtRate(rx), u = fmtRate(tx || 0);
+			const r = fmtRate(rx), u = tx==null ? null : fmtRate(tx);
 			setNum(R.wanV, '↓ ' + r[0] + ' ' + r[1]);
-			setNum(R.wanS, '↑ ' + u[0] + ' ' + u[1]);
+			setNum(R.wanS, u ? '↑ ' + u[0] + ' ' + u[1] : '–');
 		}
-		else R.wanV.textContent = S.wan ? '–' : tr('WAN не найден');
+		else { setNum(R.wanV,S.wan?'–':tr('WAN не найден'));setNum(R.wanS,'–'); }
 		sp.wan.update(S.t, [ S.rx, S.tx ], niceCeil(Math.max(12500, ...S.rx.filter(v => v != null), ...S.tx.filter(v => v != null))));
 
 		/* CPU */
-		const cpu = lastOf(S.cpu);
+		const cpu = fresh('cpu',15)?lastOf(S.cpu):null;
 		setNum(R.cpuV, cpu != null ? nf0.format(cpu) + '%' : '–');
-		R.cpuS.textContent = tr('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
+		R.cpuS.textContent = tr('нагрузка ') + (d.load.length ? d.load.map(v=>v==null?'–':nf2.format(v)).join(' · ') : tr('нет данных'));
 		setLvl(R.cpuV, cpu, ...thr('cpu', 60, 85));
 		sp.cpu.update(S.t, [ S.cpu ], 100);
 
@@ -327,11 +337,11 @@ function liveStrip() {
 			R.tempFanIcon.style.animationDuration = speed > 0 ? speed.toFixed(2) + 's' : '0s';
 			R.tempFanIcon.classList.toggle('is-stopped', pct === 0);
 			R.tempFanText.textContent = FAN_LABEL + ' ' + nf0.format(pct) + '% (' + nf0.format(+fan.pwm) + ' / ' + nf0.format(+fan.max) + ')' +
-				(fan.rpm != null && Number.isFinite(+fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : '');
+				(validCount(fan.rpm) ? ' · ' + nf0.format(+fan.rpm) + ' RPM' : '');
 		} else {
 			R.tempFanText.textContent = '';
 		}
-		const t = lastOf(S.temp);
+		const t = pickTemp(d.temps);
 		if (t != null) {
 			setNum(R.tempV, nf1.format(t) + ' °C');
 			const [ tempMid, tempBad ] = thr('temp', 70, 85);
@@ -343,16 +353,17 @@ function liveStrip() {
 		sp.temp.update(S.t, [ S.temp ], 100, 30);
 
 		/* memory */
-		const m = d.mem, used = m.total - m.avail;
-		setNum(R.memV, nf0.format(100 * used / m.total) + '%');
-		R.memS.textContent = nf0.format(used / 1024) + tr(' МБ из ') + nf0.format(m.total / 1024) + tr(' МБ');
-		setLvl(R.memV, 100 * used / m.total, ...thr('mem', 70, 88));
+		const m = d.mem, used = m?m.total-m.avail:null, memP=m?100*used/m.total:null;
+		setNum(R.memV, memP==null?'–':nf0.format(memP)+'%');
+		R.memS.textContent = m?nf0.format(used / 1024) + tr(' МБ из ') + nf0.format(m.total / 1024) + tr(' МБ'):tr('нет данных');
+		setLvl(R.memV, memP, ...thr('mem', 70, 88));
 		sp.mem.update(S.t, [ S.mem ], 100);
 
 		/* строка-вывод: одно слово вместо россыпи бейджей */
 		{
-			const bad = [], warn = [], memP = 100 * used / m.total, loss = S.loss != null ? S.loss : null;
-			if (S.online === false) bad.push(tr('нет связи с интернетом'));
+			const bad = [], warn = [];
+			if (memP==null || cpu==null || online==null) warn.push(tr('Не все данные актуальны'));
+			if (online === false) bad.push(tr('нет связи с интернетом'));
 			const [ tempMid, tempBad ] = thr('temp', 70, 85), [ memMid, memBad ] = thr('mem', 70, 88), [ cpuMid, cpuBad ] = thr('cpu', 60, 85);
 			if (t != null && t >= tempBad) bad.push(tr('перегрев ') + nf0.format(t) + ' °C'); else if (t != null && t >= tempMid) warn.push(tr('температура ') + nf0.format(t) + ' °C');
 			if (memP >= memBad) bad.push(tr('память заполнена на ') + nf0.format(memP) + '%'); else if (memP >= memMid) warn.push(tr('память ') + nf0.format(memP) + '%');
@@ -376,7 +387,7 @@ function liveStrip() {
 				try { localStorage.removeItem(verdictDismissKey); } catch (e) {}
 			}
 			R.vdT.textContent = k === 'ok' ? tr('Всё в порядке') : k === 'bad' ? tr('Требует внимания') : tr('Есть замечания');
-			R.vdS.textContent = k === 'ok' ? [ S.online === true ? tr('интернет работает') : '', t != null ? tr('температура ') + nf0.format(t) + ' °C' : '', tr('память ') + nf0.format(memP) + '%' ].filter(Boolean).join(' · ') : all.join(' · ');
+			R.vdS.textContent = k === 'ok' ? [ online === true ? tr('интернет работает') : '', t != null ? tr('температура ') + nf0.format(t) + ' °C' : '', tr('память ') + nf0.format(memP) + '%' ].filter(Boolean).join(' · ') : all.join(' · ');
 		}
 
 		/* соединения, аптайм, клиенты Wi‑Fi: необязательные плитки (включаются в настройках «Сейчас») */
@@ -385,39 +396,39 @@ function liveStrip() {
 		R.ctS.textContent = ct ? tr('из ') + nf0.format(ct[1]) + ' (' + nf0.format(100 * ct[0] / ct[1]) + '%)' : tr('нет данных');
 		setLvl(R.ctV, ct ? 100 * ct[0] / ct[1] : null, 70, 90);
 		sp.ct.update(S.t, [ S.ct ], niceCeil(Math.max(50, ...S.ct.filter(v => v != null))));
-		const us = d.up || 0, ud = Math.floor(us / 86400), uh = Math.floor(us % 86400 / 3600), um = Math.floor(us % 3600 / 60);
-		R.upV.textContent = ud > 0 ? ud + tr(' д ') + uh + tr(' ч') : uh > 0 ? uh + tr(' ч ') + um + tr(' мин') : um + tr(' мин');
-		R.upS.textContent = tr('нагрузка ') + d.load.map(v => nf2.format(v)).join(' · ');
-		setNum(R.cliV, S.cli != null ? String(S.cli) : '–');
-		R.cliS.textContent = S.wifiError ? tr('Не удалось получить данные Wi‑Fi') : S.wifiPartial ? wifiPartialLabel() : S.cli == null ? tr('считаю…') : tr('подключено по Wi‑Fi');
+		const us = d.up, ud = Math.floor(us / 86400), uh = Math.floor(us % 86400 / 3600), um = Math.floor(us % 3600 / 60);
+		R.upV.textContent = us==null?'–':ud > 0 ? ud + tr(' д ') + uh + tr(' ч') : uh > 0 ? uh + tr(' ч ') + um + tr(' мин') : um + tr(' мин');
+		R.upS.textContent = tr('нагрузка ') + (d.load.length ? d.load.map(v=>v==null?'–':nf2.format(v)).join(' · ') : tr('нет данных'));
+		setNum(R.cliV, cli != null ? String(cli) : '–');
+		R.cliS.textContent = S.wifiError ? tr('Не удалось получить данные Wi‑Fi') : S.wifiPartial ? wifiPartialLabel() : cli == null ? tr('считаю…') : tr('подключено по Wi‑Fi');
 
 		/* потери, сигнал Wi‑Fi, трафик за сутки, хранилище */
-		setNum(R.lossV, S.loss != null ? nf1.format(S.loss) + '%' : '–');
-		R.lossS.textContent = S.net != null && S.net >= 0 ? tr('пинг ') + nf0.format(S.net) + tr(' мс') : tr('нет данных');
-		setLvl(R.lossV, S.loss, 2, 5);
+		setNum(R.lossV, loss != null ? nf1.format(loss) + '%' : '–');
+		R.lossS.textContent = net != null && net >= 0 ? tr('пинг ') + nf0.format(net) + tr(' мс') : tr('нет данных');
+		setLvl(R.lossV, loss, 2, 5);
 		sp.lo.update(S.t, [ S.lo ], niceCeil(Math.max(5, ...S.lo.filter(v => v != null))));
-		if (S.sig) {
-			setNum(R.sigV, nf0.format(S.sig.avg) + tr(' дБм'));
-			R.sigS.textContent = S.wifiPartial ? wifiPartialLabel() : tr('худший ') + nf0.format(S.sig.worst) + tr(' дБм · клиентов ') + S.sig.n;
-			setLvl(R.sigV, S.sig.avg >= -67 ? 0 : 100 - Math.max(0, S.sig.avg + 100) * 1.2, 40, 70);
+		if (sig) {
+			setNum(R.sigV, nf0.format(sig.avg) + tr(' дБм'));
+			R.sigS.textContent = S.wifiPartial ? wifiPartialLabel() : tr('худший ') + nf0.format(sig.worst) + tr(' дБм · клиентов ') + sig.n;
+			setLvl(R.sigV, sig.avg >= -67 ? 0 : 100 - Math.max(0, sig.avg + 100) * 1.2, 40, 70);
 		}
-		else { R.sigV.textContent = '–'; R.sigS.textContent = S.wifiError ? tr('Не удалось получить данные Wi‑Fi') : S.wifiPartial ? wifiPartialLabel() : S.cli === 0 ? tr('нет клиентов Wi‑Fi') : tr('считаю…'); setLvl(R.sigV, null, 40, 70); }
-		if (S.day) { setNum(R.dayV, '↓ ' + fmtBytes(S.day[0])); R.dayS.textContent = '↑ ' + fmtBytes(S.day[1]); }
+		else { R.sigV.textContent = '–'; R.sigS.textContent = S.wifiError ? tr('Не удалось получить данные Wi‑Fi') : S.wifiPartial ? wifiPartialLabel() : cli === 0 ? tr('нет клиентов Wi‑Fi') : tr('считаю…'); setLvl(R.sigV, null, 40, 70); }
+		if (day) { setNum(R.dayV, '↓ ' + fmtBytes(day[0])); R.dayS.textContent = '↑ ' + fmtBytes(day[1]); }
 		else { R.dayV.textContent = '–'; R.dayS.textContent = tr('счётчики не накоплены'); }
 		if (d.flash && d.flash[0] > 0) {
 			const fp = 100 * d.flash[1] / d.flash[0], fr = (d.flash[0] - d.flash[1]) / 1048576;
 			setNum(R.storV, nf0.format(fp) + '%'); R.storS.textContent = tr('свободно ') + (fr >= 1 ? nf1.format(fr) + tr(' ГБ') : nf0.format(fr * 1024) + tr(' МБ'));
 			setLvl(R.storV, fp, 75, 90);
 		}
-		else { R.storV.textContent = '–'; R.storS.textContent = tr('нет данных'); }
+		else { setNum(R.storV,'–'); R.storS.textContent = tr('нет данных');setLvl(R.storV,null,75,90); }
 
-		SHARED.t = Date.now(); SHARED.cpu = cpu; SHARED.mem = 100 * used / m.total; SHARED.temp = t;
-		SHARED.online = S.online; SHARED.ping = S.net; SHARED.loss = S.loss;
+		SHARED.t = Date.now(); SHARED.cpu = cpu; SHARED.mem = memP; SHARED.temp = t;
+		SHARED.online = online; SHARED.ping = net; SHARED.loss = loss;
 		// Finite current or last known readings; timestamp the real source, not a render.
-		const now = Date.now()/1000, stat = S.stamps.stats, timed = (v,ts,limit) => ({ v:Number.isFinite(v)?v:null, ts:Number.isFinite(ts)?ts:null, limit:limit||15 });
+		const stat = S.stamps.stats, timed = (v,ts,limit) => ({ v:Number.isFinite(v)?v:null, ts:Number.isFinite(v)&&Number.isFinite(ts)?ts:null, limit:limit||15 });
 		studio.update({
 			net:Object.assign(timed(S.net, S.stamps.net, 90), {online:S.online}), wan:Object.assign(timed(rx,S.stamps.wan),{u:tx}),
-			cpu:timed(cpu,S.stamps.cpu), temp:timed(t,S.stamps.temp), mem:timed(m.total>0?100*used/m.total:null,stat),
+			cpu:timed(cpu,S.stamps.cpu), temp:timed(t,S.stamps.temp), mem:timed(memP,stat),
 			ct:timed(d.ct&&d.ct[0],stat), up:timed(d.up,stat), cli:timed(S.cli,S.stamps.wifi,45),
 			loss:timed(S.loss,S.stamps.net,90), sig:timed(S.sig?.avg,S.stamps.wifi,45),
 			day:timed(S.day?S.day[0]+S.day[1]:null,S.stamps.day,60),stor:timed(d.flash&&d.flash[0]>0?100*d.flash[1]/d.flash[0]:null,stat)

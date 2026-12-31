@@ -277,6 +277,8 @@ jobs:
           NF_TEST_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-overview-studio.cjs
+          node tools/test-overview-card-adversity.cjs
+          NF_CARD_PRESETS=glass,win11 NF_CARD_WIDTHS=320,390,725,1450 node tools/test-overview-contour-content.cjs
           NF_STUDIO_SEASONS_ONLY=1 NF_STUDIO_SEASON_MATRIX=1 NF_STUDIO_WIDTHS=390,1450 node tools/test-overview-studio.cjs
           node tools/test-winter-overview-contours.js
       - name: Verify optional controls, icons, charts and login
@@ -289,6 +291,7 @@ jobs:
           node tools/test-system-personalization.cjs
           node tools/test-disclosure-icons.cjs
           node tools/test-chart-personalization.js
+          node tools/test-chart-adversity.cjs
           node tools/test-chart-right-fit.cjs
           node tools/smoke-login-studio.js
           node tools/smoke-login-studio-admin.js

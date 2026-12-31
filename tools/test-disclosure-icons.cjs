@@ -8,10 +8,19 @@ const kind=process.env.NF_TEST_ENGINE||'chromium';
 const opts=kind==='chromium'?{args:['--disable-dev-shm-usage','--renderer-process-limit=2']}: {};
 if(process.env.NF_TEST_BROWSER_EXEC)opts.executablePath=process.env.NF_TEST_BROWSER_EXEC;
 const frame=p=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-const shapeInfo=(el,pseudo)=>{const s=getComputedStyle(el,pseudo);return {mask:s.maskImage||s.webkitMaskImage,transform:s.transform,display:s.display,width:parseFloat(s.width),ink:s.backgroundColor};};
+const shapeInfo=(el,pseudo)=>{const s=getComputedStyle(el,pseudo);return {connected:el.isConnected,mask:s.maskImage||s.webkitMaskImage||'',transform:s.transform,display:s.display,width:parseFloat(s.width),ink:s.backgroundColor};};
 async function iconCheck(l,pseudo=null){
- const a=await l.evaluate(shapeInfo,pseudo);assert.match(a.mask, /M6 9l6 6 6-6|M6%209l6%206%206-6/);assert(a.width>=12&&a.width<=18,a.width);
- return a.transform;
+ // Overview's real polling may detach/recreate the WDS row at any frame.
+ // Chromium returns an empty computed style for a detached handle. Re-query
+ // until the current connected node exposes the exact shared SVG and size.
+ const deadline=Date.now()+10000,expected=/M6 9l6 6 6-6|M6%209l6%206%206-6/;
+ let a;
+ do{
+  a=await l.evaluate(shapeInfo,pseudo);
+  if(a.connected&&expected.test(a.mask)&&a.width>=12&&a.width<=18)return a.transform;
+  await frame(l.page());
+ }while(Date.now()<deadline);
+ assert.fail('Live disclosure SVG/geometry did not settle: '+JSON.stringify(a));
 }
 async function flip(control,icon,pseudo=null,details=false){
  const prev=await iconCheck(icon,pseudo),before=await control.evaluate((e,d)=>d?e.parentElement.open:e.getAttribute('aria-expanded'),details);
@@ -35,24 +44,36 @@ async function theme(p,i,tone){
 async function main(){
  let count=0,opens=0;
  const widths=(process.env.NF_ICON_WIDTHS||'390,1450').split(',').map(Number);
- const until=+(process.env.NF_ICON_PRESETS||30);
+ const from=+(process.env.NF_ICON_PRESET_FROM||0),until=+(process.env.NF_ICON_PRESETS||30);
  studioFixture.wds=true;studioFixture.temperature=78000;
  for(const width of widths){
+  // Blurred desktop panels accumulate compositor resources over repeated
+  // real page/theme transitions. A fresh browser per ten desktop presets
+  // bounds memory; no preset, tone, opening or keyboard assertion is omitted.
+  const shard=kind==="chromium"&&width>=1200?10:Math.max(1,until-from);
+  for(let start=from;start<until;start+=shard){
+  const stop=Math.min(until,start+shard);
   const b=await pw[kind].launch(opts);
   try {
    const ov=await lab(b,'overview',{width,height:900}),wifi=ov.locator('.nf-wifi'),wds=wifi.locator('.nf-wifi-name-toggle').last(),fold=wifi.locator(':scope > .cbi-title'),badge=ov.locator('[data-tile="temp"] .nf-badge.warn');
    await wds.waitFor({state:'visible'});await badge.waitFor();
    const n=await presets(ov);assert.equal(n,30);
-   for(let i=0;i<Math.min(n,until);i++)for(const tone of ['light','dark']){
+   for(let i=start;i<Math.min(n,stop);i++)for(const tone of ['light','dark']){
     await theme(ov,i,tone);
     // All settings sections have a native summary; use the open pane's menu/card section.
     await ov.evaluate(()=>document.querySelector('.nf-pop.open [data-t=look]').click());
     const summary=ov.locator('[data-pane=look] .nf-ui-settings > summary:visible').first();
     opens+=await flip(summary,summary,'::before',true);
     await ov.locator('.nf-pop.open .nf-pop-x').click();
-    assert.equal(await badge.textContent(),'Тепло');
-    const ink=await badge.evaluate(el=>({mask:getComputedStyle(el,'::before').maskImage||getComputedStyle(el,'::before').webkitMaskImage,extra:el.dataset.nfUiState,aria:el.getAttribute('aria-label')}));
-    assert.match(ink.mask,/M12 7v5m0 4h.01/);assert.equal(ink.extra,'');assert.match(ink.aria,/Внимание/);
+    // A normal status poll can replace this badge between locator resolution
+    // and getComputedStyle(). A detached node has an empty computed style.
+    // Require the complete, CURRENT observable accessibility state instead.
+    const proof=await ov.waitForFunction(()=>{
+     const el=document.querySelector('[data-tile="temp"] .nf-badge.warn');
+     if(!el?.isConnected)return false;const st=getComputedStyle(el,'::before');
+     const mask=st.maskImage||st.webkitMaskImage||'',aria=el.getAttribute('aria-label')||'';
+     return el.textContent==='Тепло'&&el.dataset.nfUiState===''&&mask.includes('M12 7v5m0 4h.01')&&aria.includes('Внимание');
+    });await proof.dispose();
     opens+=await flip(fold,fold.locator('.nf-fold-arrow'));
     opens+=await flip(wds,wds.locator('.nf-wifi-name-chevron'));
     assert.equal(await ov.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'page overflow');
@@ -65,7 +86,7 @@ async function main(){
    await ov.close();
    const mon=await lab(b,'monitor',{width,height:900});
    await presets(mon);
-   for(let i=0;i<Math.min(n,until);i++)for(const tone of ['light','dark']){
+   for(let i=start;i<Math.min(n,stop);i++)for(const tone of ['light','dark']){
     await theme(mon,i,tone);await mon.locator('.nf-pop.open .nf-pop-x').click();
     await mon.locator('.nfm-ti[data-ic="settings"]').click();
     const cfg=mon.locator('.nfm-cfg-g:visible').first().locator(':scope > summary');
@@ -77,6 +98,8 @@ async function main(){
    }
    await mon.close();
   }finally{await b.close();}
+  console.log(kind,width,"presets",start+1,"–",stop,"complete");
+  }
   console.log(kind,width,count,'preset-page states,',opens,'real click/key transitions');
  }
  assert.deepEqual(errors,[]);console.log('PASS',kind,count,opens);

@@ -6,13 +6,18 @@
 .nf-ui-settings .nf-world-field { display:grid; gap:4px; margin:.5em 0; }
 .nf-ui-settings .nf-sel { min-width:0; max-width:100%; width:100%; box-sizing:border-box; }
 .nf-ui-settings .nf-pop-row { min-height:38px; }
+/* Authorized third-party page names and localized labels can be unbroken.
+ * Let their text wrap without shrinking the actual checkbox or widening LuCI. */
+.nf-ui-settings .nf-pop-row > span:first-child { min-width:0; flex:1 1 auto; overflow-wrap:anywhere; white-space:normal; }
+.nf-ui-settings .nf-pop-row > .cbi-checkbox { flex:none; }
 .nf-ui-settings :is(summary, select, input, button):focus-visible,.nf-ui-favorites a:focus-visible,
 .nf-ui-sheet-favorites a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.nf-ui-fav-picker { max-height:15rem; overflow:auto; overscroll-behavior:contain; }
+.nf-ui-fav-picker { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; box-sizing:border-box; padding-inline-end:16px; min-width:0; max-width:100%; max-height:15rem; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
+.nf-ui-fav-picker > .nf-pop-row { min-width:0; max-width:100%; }
 .nf-ui-favorites { display:grid; margin:4px 0 8px; padding:4px 6px; min-width:0; order:0; }
 .nf-ui-favorites > strong,.nf-ui-sheet-favorites > strong { color:var(--nf-text-dim); font-size:.85em; }
 .nf-ui-favorites > div { display:grid; }
-.nf-ui-favorites a,.nf-ui-sheet-favorites a { display:block; min-width:0; padding:7px; color:var(--nf-text);
+.nf-ui-favorites a,.nf-ui-sheet-favorites a { display:block; min-width:0; max-width:100%; padding:7px; color:var(--nf-text);
 	overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:var(--nf-radius-sm); }
 .nf-ui-favorites a:hover,.nf-ui-sheet-favorites a:hover { background:var(--nf-hover); }
 .nf-ui-favorites a[aria-current=page],.nf-ui-sheet-favorites a[aria-current=page] { font-weight:650; color:var(--nf-accent); }

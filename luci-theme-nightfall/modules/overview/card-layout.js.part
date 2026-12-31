@@ -243,6 +243,7 @@ function thr(k, mid, bad) {
 function setLvl(el, v, mid, bad) {
 	const tile = el && el.closest ? el.closest('.nf-tile') : null;
 	if (tile) {
+		if (!Number.isFinite(v) || v < 0) v = null;
 		tile.setAttribute('data-lvl', v == null ? '' : v >= bad ? 'bad' : v >= mid ? 'mid' : 'ok');
 		tile.style.setProperty('--ring', v == null || !(v > 0) ? 0 : Math.max(4, Math.min(100, v)));
 	}

@@ -4,6 +4,31 @@
 .nf-live-grid[data-nf-form] .nf-tile>.nf-tile-k{justify-content:center;flex-wrap:wrap;gap:3px 6px;width:100%;margin-bottom:3px}.nf-live-grid[data-nf-form] .nf-tile-k>span:first-child,.nf-live-grid[data-nf-form] .nf-tile-v,.nf-live-grid[data-nf-form] .nf-tile-s{overflow:visible;white-space:normal;text-overflow:clip;max-width:100%;overflow-wrap:anywhere}.nf-live-grid[data-nf-form] .nf-tile-v{font-size:clamp(15px,1.35vw,19px);line-height:1.18}.nf-live-grid[data-nf-form] .nf-tile-s{font-size:11px;line-height:1.22}.nf-live-grid[data-nf-form] .nf-spark{min-height:18px;height:24px;width:75%;margin-top:5px}.nf-live-grid[data-nf-form] .nf-tile-contour{position:absolute!important;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:visible;background:transparent!important;box-shadow:none!important;border:0!important}.nf-live-grid[data-nf-form] .nf-tile-contour path{fill:none;stroke:var(--nf-stroke-strong);stroke-width:1.6;vector-effect:non-scaling-stroke}.nf-live-grid[data-nf-form] .nf-tile:focus-visible{outline:none!important}.nf-live-grid[data-nf-form] .nf-tile:focus-visible .nf-tile-contour path{stroke:var(--nf-accent);stroke-width:3}.nf-live-grid[data-nf-form] .nf-tile>:not(.nf-tile-contour){position:relative;z-index:1}.nf-live-grid[data-nf-form] .nf-tile::after{z-index:1}
 .nf-live-grid:is([data-nf-form=circle],[data-nf-form=flower],[data-nf-form=organic],[data-nf-form=pebble],[data-nf-form=star]){align-items:center;justify-items:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .nf-live-grid:is([data-nf-form=circle],[data-nf-form=flower],[data-nf-form=organic],[data-nf-form=pebble],[data-nf-form=star]) .nf-tile{aspect-ratio:1/1;width:100%;max-width:214px;min-height:0!important;height:auto!important;box-sizing:border-box;padding:24px 23px}.nf-live-grid:is([data-nf-form=circle],[data-nf-form=flower],[data-nf-form=organic],[data-nf-form=pebble],[data-nf-form=star]) .nf-tile-k{flex-direction:column;gap:2px}.nf-live-grid:is([data-nf-form=flower],[data-nf-form=star]) .nf-tile{padding:27px 28px}.nf-live-grid[data-nf-form=oval] .nf-tile{min-height:160px;padding:24px 22px}.nf-live-grid[data-nf-form=capsule] .nf-tile{min-height:116px;padding:12px 24px}.nf-live-grid[data-nf-form=hex] .nf-tile{min-height:150px;padding:18px 26px}.nf-live-grid[data-nf-form=asym] .nf-tile{padding:15px 20px}
+/* Fan telemetry is a separate optional row. Its stock nowrap style
+ * is not suitable for a curved surface; wrap the complete readable value. */
+.nf-live-grid[data-nf-form] .nf-tile-fan:not([hidden]){max-width:76%;min-width:0;justify-content:center;gap:3px;text-align:center}
+.nf-live-grid[data-nf-form] .nf-tile-fan-text{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:anywhere;max-width:100%;line-height:1.15}
+.nf-live-grid[data-nf-form] .nf-tile-fan-icon{font-size:13px}
+/* Only a fan-equipped tile needs the extra line height; use both mobile
+ * columns when the shaped tile would otherwise be below the 214px circle
+ * diameter. Capsule already spans the whole row. */
+@media(min-width:351px) and (max-width:520px){.nf-live-grid[data-nf-form]:not([data-nf-form=capsule]) .nf-tile:has(.nf-tile-fan:not([hidden])){grid-column:span 2;justify-self:center}}
+/* Long localized secondary text needs a safe inner width in the scalloped
+ * shapes. Fan-equipped curves get extra room without changing other cards. */
+.nf-live-grid:is([data-nf-form=flower],[data-nf-form=star],[data-nf-form=organic],[data-nf-form=pebble]) .nf-tile-s:not(.nf-tile-fan){max-width:76%}
+/* The upper shoulder of the pebble is asymmetric. Its heading follows
+ * the inner visible shoulder instead of the bounding rectangle. */
+.nf-live-grid[data-nf-form=pebble] .nf-tile>.nf-tile-k{transform:translate(5px,3px)}
+.nf-live-grid[data-nf-form] .nf-tile .nf-ov-age{font-size:10px;line-height:1.2;max-width:72%;overflow-wrap:anywhere}
+.nf-live-grid[data-nf-form=pebble] .nf-ov-age{transform:translate(-3px,-4px);max-width:70%}
+
+
+@media(min-width:900px){
+ .nf-live-grid:is([data-nf-form=oval],[data-nf-form=capsule]) .nf-tile:has(.nf-tile-fan:not([hidden])){min-height:220px}
+ .nf-live-grid:is([data-nf-form=circle],[data-nf-form=flower],[data-nf-form=star],[data-nf-form=organic],[data-nf-form=pebble]) .nf-tile:has(.nf-tile-fan:not([hidden])){grid-column:span 2;max-width:240px}
+}
+
+
 /* Rings remain optional and sit inside the contour instead of in clipped corners. */
 html[data-nf-ring=on] .nf-live-grid[data-nf-form] .nf-tile:is([data-tile=cpu],[data-tile=temp],[data-tile=mem])::after{top:auto;bottom:23%;right:22%;width:18px;height:18px;mask:radial-gradient(circle,transparent 5px,#000 5.6px);-webkit-mask:radial-gradient(circle,transparent 5px,#000 5.6px)}
 html[data-nf-ring=on] .nf-live-grid[data-nf-form] .nf-tile:is([data-tile=cpu],[data-tile=temp],[data-tile=mem]) .nf-spark{width:53%;margin-right:24px}

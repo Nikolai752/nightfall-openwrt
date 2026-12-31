@@ -2,7 +2,11 @@
 		return fs.exec(STATS, []).then(res => {
 			let d = null;
 			try { d = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
-			if (!d) throw new Error('no data');
+			if (res.code || !d || typeof d!=='object' || Array.isArray(d)) {
+				const e = new Error('no data');
+				e.statsUnavailable = res.code === 126 || res.code === 127;
+				throw e;
+			}
 			ingest(d);
 			render();
 		});
@@ -21,9 +25,12 @@
 			const last = (h.last || [])[0];
 			if (!Array.isArray(last) || !Number.isFinite(h.now) || !Number.isFinite(last[0]) ||
 				h.now < last[0] || h.now - last[0] > 90) return unavailable();
-			S.net = Number.isFinite(last[7]) ? last[7] : null; S.stamps.net = Date.now()/1000 - (h.now-last[0]);
-			S.gw = Number.isFinite(last[6]) ? last[6] : null;
-			S.loss = Number.isFinite(last[8]) && last[8] >= 0 ? last[8] : null;
+			S.net = Number.isFinite(last[7]) && last[7]>=-1 && last[7]<=Number.MAX_SAFE_INTEGER ? last[7] : null;
+			const local = Date.now()/1000 - (h.now-last[0]), old = S.historySample;
+			S.historySample={started:h.info.started,source:last[0],local:old&&old.started===h.info.started&&old.source===last[0]?Math.min(old.local,local):local};
+			S.stamps.net=S.historySample.local;
+			S.gw = Number.isFinite(last[6]) && last[6]>=0 && last[6]<=Number.MAX_SAFE_INTEGER ? last[6] : null;
+			S.loss = Number.isFinite(last[8]) && last[8] >= 0 && last[8]<=100 ? last[8] : null;
 			S.online = S.net == null ? null : S.net >= 0;
 			if ((h.active || []).some(a => a[0] === 'wan')) S.online = false;
 			return true;
@@ -34,19 +41,28 @@
 		return fineHistory().then(res => {
 			let h = null;
 			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
-			if (!h || !h.rows) return;
+			if (!h || !Array.isArray(h.rows) || !Number.isFinite(h.now)) return;
 			if (h.info && h.info.mode) SHARED.mode = h.info.mode;
-			for (const r of h.rows) {
-				if (h.now - r[0] > WIN) continue;
-				const ts=Date.now()/1000-Math.max(0,h.now-r[0]);
-				if(Number.isFinite(r[1])&&r[1]>=0) S.stamps.cpu=ts;
-				if(Number.isFinite(r[3])&&r[3]>=0) S.stamps.temp=ts;
-				if(Number.isFinite(r[4])&&r[4]>=0) S.stamps.wan=ts;
-				S.t.push(r[0]); S.cpu.push(r[1] >= 0 ? r[1] : null); S.mem.push(r[2] >= 0 ? r[2] : null);
-				S.temp.push(r[3] >= 0 ? r[3] : null); S.rx.push(r[4] >= 0 ? r[4] : null); S.tx.push(r[5] >= 0 ? r[5] : null);
-				S.ping.push(r[7] >= 0 ? r[7] : null);
-				S.ct.push(r[9] != null && r[9] >= 0 ? r[9] : null);
-				S.lo.push(r[8] != null && r[8] >= 0 ? r[8] : null);
+			const val=(v,max=Infinity)=>Number.isFinite(v)&&v>=0&&v<=Math.min(max,Number.MAX_SAFE_INTEGER)?v:null;
+			/* The collector history is on the router clock. Normalize it to the
+			 * local sampling timeline, discard future/expired rows, and merge
+			 * duplicate timestamps without letting a damaged field hide a
+			 * valid measurement from another row at the same instant. */
+			const byTime=new Map(), caps=[100,100,200,Infinity,Infinity,Infinity,100,Infinity];
+			for(const r of h.rows){
+				if(!Array.isArray(r)||!Number.isFinite(r[0])||r[0]>h.now||h.now-r[0]>WIN)continue;
+				const v=[r[1],r[2],r[3],r[4],r[5],r[7],r[8],r[9]].map((x,i)=>val(x,caps[i]));
+				const before=byTime.get(r[0]);byTime.set(r[0],before?v.map((x,i)=>x==null?before[i]:x):v);
+			}
+			const local=Date.now()/1000;
+			for(const [time,r] of [...byTime].sort((a,b)=>a[0]-b[0])){
+				const ts=local-(h.now-time);
+				const [cpu,mem,temp,rx,tx,ping,loss,ct]=r;
+				if(cpu!=null) S.stamps.cpu=ts;
+				if(temp!=null) S.stamps.temp=ts;
+				if(rx!=null&&tx!=null) S.stamps.wan=ts;
+				S.t.push(ts); S.cpu.push(cpu); S.mem.push(mem);
+				S.temp.push(temp); S.rx.push(rx); S.tx.push(tx); S.ping.push(ping); S.ct.push(ct); S.lo.push(loss);
 			}
 		}).catch(() => {});
 	}
@@ -85,7 +101,7 @@
 			S.cli = wifi.partial && !count ? null : count;
 			const sg = wifi.stations.map(c => +c.signal).filter(v => isFinite(v) && v < 0 && v > -120);
 			S.sig = sg.length ? { avg: sg.reduce((a, b) => a + b, 0) / sg.length, worst: Math.min(...sg), n: sg.length } : null;
-		}).catch(() => { S.wifiError = true; S.wifiPartial = false; S.cli = S.sig = null; });
+		}).catch(() => { S.wifiError = true; S.wifiPartial = false; S.cli = S.sig = null; S.stamps.wifi=null; });
 	}
 
 	/* трафик за сегодня по счётчикам WAN (нужен плитке «Трафик за сутки») */
@@ -93,9 +109,9 @@
 		if ((document.documentElement.getAttribute('data-nf-hide') || '').indexOf(' day ') >= 0) return Promise.resolve();
 		return fs.exec(HIST, [ 'traffic' ]).then(res => {
 			const h = JSON.parse(res.stdout), k = trafficDayKey(h);
-			const r = (h.rows || []).find(x => x[0] === k);
-			S.day = r ? [ r[1], r[2] ] : null; S.stamps.day = r ? Date.now()/1000 : null;
-		}).catch(() => { S.day = null; });
+			const r = !res.code && Array.isArray(h?.rows) ? h.rows.find(x => Array.isArray(x)&&x[0]===k) : null;
+			S.day = r && [r[1],r[2]].every(v=>Number.isFinite(v)&&v>=0&&v<=Number.MAX_SAFE_INTEGER) ? [r[1],r[2]] : null; S.stamps.day = S.day ? Date.now()/1000 : null;
+		}).catch(() => { S.day = null; S.stamps.day=null; });
 	}
 
 	function findWan() {
@@ -110,21 +126,29 @@
 	/* плитку включили в настройках или сменили раскладку: данные для неё подгружаем сразу, а не через цикл опроса */
 	new MutationObserver(() => { Promise.all([ clients(), today() ]).then(render); }).observe(document.documentElement, { attributes: true, attributeFilter: [ 'data-nf-hide' ] });
 
-	let n = 0, timer = null, sampling = false;
+	let n = 0, timer = null, sampling = false, collected = false;
 	function tick(initialHistoryFresh) {
 		if (sampling || idle(strip)) return;
 		sampling = true;
-		return sample().finally(() => { sampling = false; }).then(() => {
+		return sample().then(() => {
+			collected = true;
 			if (n++ % ALERTS_EVERY !== 0) return;
 			/* Reuse the initial alerts only on this tick. Retry failed or stale reads. */
 			const jobs = [ clients(), today(), botline() ];
 			if (!initialHistoryFresh) jobs.push(history());
 			return Promise.all(jobs).then(render);
-		}).catch(() => {
-			/* stats script not available (no ACL or package missing): drop the strip */
-			studio.refreshAge();
-			if (!S.last) { studio.destroy(); strip.remove(); window.clearInterval(timer); }
-		});
+		}, e => {
+			/* A definitively absent executable means the optional monitor package
+			 * is not installed. A transient RPC error or malformed JSON is not
+			 * evidence of absence: keep all cards, display unknown and retry. */
+			if (!collected && e.statsUnavailable) { studio.destroy(); strip.remove(); window.clearInterval(timer); return; }
+			ingest({}); S.stamps.stats = null; render(); studio.refreshAge();
+			/* Independent sources still work during a stats outage. */
+			if (n++ % ALERTS_EVERY !== 0) return;
+			const jobs = [ clients(), today(), botline() ];
+			if (!initialHistoryFresh) jobs.push(history());
+			return Promise.all(jobs).then(render);
+		}).finally(() => { sampling = false; });
 	}
 
 	return {

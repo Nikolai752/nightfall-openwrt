@@ -8,6 +8,7 @@
 - Графики: восемь дополнительных видов и семь палитр; выбранный и предыдущий равный интервал, отметки событий, независимые шкалы WAN/пинг. Специализированные графики только для подходящих показателей, без дополнительного опроса.
 
 - Единые контурные SVG-значки обозначают состояния и раскрытия в «Обзоре», «Устройствах», Мониторе и персонализации. Состояние различается по символу и тексту, а не только по цвету; сохраняются клавиатурное управление и режим высокого контраста.
+- Карточки не подставляют ноль или зелёную норму вместо отсутствующего измерения. Если первый запрос статистики не удался, карточки пробуют снова без перезагрузки страницы. Настоящий ноль сохраняется; старые измерения графика отмечены временем замера. При повреждении локальных настроек часы и штатная форма входа остаются доступны. Длинные значения, давность замера и показания вентилятора помещаются в фигурных карточках; штатное оформление не меняется.
 
 ### English
 
@@ -19,6 +20,7 @@
 - Charts: eight additional views, seven palettes, selected and previous equal interval analysis, event markers and independent WAN/ping axes. Specialized charts apply only to suitable metrics, without additional polling.
 
 - Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.
+- Cards do not turn a missing measurement into zero or a healthy status. A failed first statistics request now retries without reloading the page. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading. Long values, sample ages and fan readings fit inside custom-shaped tiles without changing the stock layout.
 
 ### 中文
 
@@ -29,6 +31,7 @@
 - **降级保护与动态效果。** 在禁用或损坏的策略下，签名安装器在停止服务前拒绝不兼容的降级；如需有意降级，先明确保存仅本地网络，损坏的策略需从 sysupgrade 备份恢复。系统动态切换减少动态效果时，活动背景停止。已在隔离浏览器和原生测试环境验证，未修改实体路由器。
 - 图表：新增八种视图、七种配色、选定区间及上一等长区间的分析、事件标记和独立 WAN/延迟刻度；仅适用于相应指标，无新增轮询。
 - 概览、设备、资源监控和个性化使用统一的线框 SVG 状态及展开图标。状态可通过图形和文字区分，不仅依赖颜色；保留键盘操作和高对比度模式。
+- 指标缺失时，卡片不会将其显示为零或正常。首次统计请求失败后，卡片会自动重试，无需刷新页面。实际测量到的零值会保留；历史图表会标明采样时间。本地设置损坏也不会妨碍时钟和原生登录表单加载。异形卡片可以完整显示长数值、采样时间和风扇读数；默认卡片的布局保持不变。
 
 ## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
 

@@ -14,8 +14,14 @@ async function insert(p){
 }
 async function panel(p,tab){
  await p.evaluate(()=>{if(!document.querySelector('.nf-pop.open'))document.querySelector('.nf-pers-main').click();});
- await p.locator('.nf-pop.open').waitFor();
- await p.locator('.nf-pop button[data-t="'+tab+'"]').click();
+ const pop=p.locator('.nf-pop.open');await pop.waitFor({state:'visible',timeout:15000});
+ const target=pop.locator('button[data-t="'+tab+'"]');
+ // Slower mobile WebKit can be between the popup's resize/scroll layouts;
+ // wait for the real tab to enter the scroll viewport, then use a native
+ // actionable click and require the selected tab and visible pane.
+ await target.scrollIntoViewIfNeeded({timeout:15000});
+ await target.click({timeout:15000});
+ await p.waitForFunction(tab=>{const pop=document.querySelector('.nf-pop.open'),button=pop?.querySelector('button[data-t="'+tab+'"]'),pane=pop?.querySelector('[data-pane="'+tab+'"]');return button?.isConnected&&button.getAttribute('aria-selected')==='true'&&pane?.getClientRects().length&&getComputedStyle(pane).display!=='none';},tab,{timeout:15000});
 }
 async function expand(p,key){
  const control=p.locator('[data-ui-key="'+key+'"]');
@@ -213,6 +219,103 @@ async function sticky(browser){
  }finally{await f.ctx.close();}
 }
 
+// Negative paths are deterministic: browser storage exceptions, invalid values,
+// true cross-tab storage events, 320px long localized labels and a hidden badge.
+async function adversity(browser){
+ let storageFailures=0,crossTab=0,negative=0,forcedColors=0;
+ const snapshot=p=>p.evaluate(()=>{const t=window.__nfStress;return {writes:t.writes.slice(),intervals:t.intervals.length,posts:t.posts.length};});
+ for(const fault of ['denied','quota','throw']){
+  const f=await fixture(browser,{width:320,touch:true,storageStress:fault,longLabels:true}),p=f.page;
+  try{
+   await insert(p);await panel(p,'look');const opacity=await expand(p,'uiMenuAlpha');await opacity.selectOption('85');
+   assert.equal(await p.evaluate(()=>Nightfall.prefs().uiMenuAlpha),85,'in-memory preferences survive storage denial');
+   await panel(p,'look');const favorite=p.locator('[data-nf-favorite="admin/network/interfaces"]');const group=favorite.locator('xpath=ancestor::details[1]');
+   if(!await group.evaluate(e=>e.open))await group.locator(':scope > summary').click();await favorite.check();
+   assert(await favorite.evaluate(e=>e===document.activeElement));
+   assert.equal(await p.locator('.nf-ui-favorites a').count(),1);
+   await favorite.uncheck();assert.equal(await p.locator('.nf-ui-favorites a').count(),0);
+   await panel(p,'more');const pause=await expand(p,'temporaryPause');const writes=await snapshot(p);await pause.check();await pause.uncheck();
+   assert.deepEqual(await snapshot(p),writes,'Temporary decor must not persist, schedule network writes or start a polling loop');
+   await panel(p,'look');const tab=await expand(p,'uiTabStyle');await tab.selectOption('line');
+   assert.equal(await p.evaluate(()=>Nightfall.prefs().uiTabStyle),'line');
+   const geometry=await p.locator('.nf-pop.open').evaluate(el=>({cw:el.clientWidth,sw:el.scrollWidth,rect:el.getBoundingClientRect().toJSON(),vw:innerWidth}));
+   assert(geometry.sw<=geometry.cw+1&&geometry.rect.left>=0&&geometry.rect.right<=geometry.vw+1,'Long localized settings overflow '+JSON.stringify([fault,geometry]));
+   assert.deepEqual(f.errors,[]);
+   assert.equal(await p.evaluate(()=>JSON.parse(window.__nfStress.rawRead('nightfall-prefs-v1')).uiMenuAlpha||0),0,'Faulted storage did not claim successful persistence');
+   storageFailures++;
+  }finally{await f.ctx.close();}
+ }
+ const f=await fixture(browser,{width:320,touch:true,storageStress:'track',longLabels:true}),p=f.page;
+ try{
+  await insert(p);await panel(p,'look');
+  const before=await snapshot(p);
+  const old=await p.evaluate(()=>JSON.stringify(Nightfall.prefs()));
+  const invalid={
+   uiDayPreset:'nonexistent',uiNightPreset:'../../bogus',uiAutoAccent:'network',
+   uiMenuAlpha:71,uiCardAlpha:'85',uiMenuWidth:4000,uiStateMarks:'true',
+   uiTabStyle:'bogus',uiSeasonDensity:-1,uiSeasonWind:101
+  };
+  await p.evaluate(invalid=>Object.entries(invalid).forEach(([k,v])=>Nightfall.set(k,v)),invalid);
+  assert.equal(await p.evaluate(()=>JSON.stringify(Nightfall.prefs())),old);assert.deepEqual(await snapshot(p),before);negative+=Object.keys(invalid).length;
+  // Actual storage events from a second page, not a directly injected callback.
+  const second=await f.ctx.newPage();try{
+   await second.goto('http://search.test/stress.json');
+   await second.evaluate(invalid=>{
+    const base=JSON.parse(localStorage.getItem('nightfall-prefs-v1'));
+    const record=Object.assign({},base,invalid,{schedule:true,style:'mac',accent:'#123456',uiDayPreset:'bad',uiNightPreset:'bad',favoritePages:['admin/secret'],uiFavorites:['admin/logout']});
+    localStorage.setItem('nightfall-prefs-v1',JSON.stringify(record));
+   },invalid);
+   await p.waitForFunction(()=>Nightfall.prefs().accent==='#123456');
+   const saved=await p.evaluate(()=>Nightfall.prefs());
+   assert.equal(saved.style,'mac');assert.equal(saved.schedule,true);assert.equal(saved.uiDayPreset,'');assert.equal(saved.uiNightPreset,'');assert.equal(saved.uiMenuAlpha,0);assert.equal(saved.uiCardAlpha,0);assert.equal(saved.uiTabStyle,'theme');assert.equal(saved.uiStateMarks,false);assert.equal(saved.uiSeasonDensity,100);assert.equal(saved.uiSeasonWind,100);
+   assert(!('favoritePages' in saved)&&!('uiFavorites' in saved));crossTab++;
+   for(const malformed of ['{','[1,2]']){
+    const eventCount=await p.evaluate(()=>window.__nfStress.storageEvents.length);
+    await second.evaluate(value=>localStorage.setItem('nightfall-prefs-v1',value),malformed);
+    await p.waitForFunction(n=>window.__nfStress.storageEvents.length>n&&!Nightfall.prefs().schedule&&Nightfall.prefs().uiMenuAlpha===0,eventCount);crossTab++;
+   }
+   await second.evaluate(()=>localStorage.setItem('nightfall-ui-favorites-v1',JSON.stringify(['admin/secret','admin/logout','https://foreign.test/','admin/services/app0','admin/services/app0','admin/network/interfaces','admin/services/app1','admin/services/app2','admin/services/monitor','admin/services/app3'])));
+   await p.waitForFunction(()=>document.querySelectorAll('.nf-ui-favorites a').length===5);
+   assert(await p.locator('.nf-ui-favorites').evaluate(el=>[...el.querySelectorAll('a')].every(a=>a.origin===location.origin&&!/secret|logout/.test(a.pathname))));crossTab++;
+   await second.evaluate(()=>localStorage.setItem('nightfall-ui-favorites-v1','not json'));
+   await p.waitForFunction(()=>!document.querySelector('.nf-ui-favorites'));crossTab++;
+   // The final synthetic allowed page has a long unbreakable display name;
+   // neither the picker nor the mobile category sheet may overflow horizontally.
+   await second.evaluate(()=>localStorage.setItem('nightfall-ui-favorites-v1',JSON.stringify(['admin/services/app27'])));
+   await p.waitForFunction(()=>document.querySelector('.nf-ui-favorites a[href$="/admin/services/app27"]'));crossTab++;
+  }finally{await second.close();}
+  await panel(p,'look');
+  const long=p.locator('[data-nf-favorite="admin/services/app27"]');const group=long.locator('xpath=ancestor::details[1]');
+  if(!await group.evaluate(e=>e.open))await group.locator(':scope > summary').click();
+  const picker=p.locator('.nf-ui-fav-picker');const size=await picker.evaluate(e=>{const box=e.getBoundingClientRect(),edge=box.left+e.clientWidth;
+   const rows=[...e.querySelectorAll('label,label > span')].map(x=>({left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right,cw:x.clientWidth,sw:x.scrollWidth}));
+   // WPE reports the full reserved gutter as scrollWidth. Assert every actual
+   // row/label/checkbox lies inside the CLIENT edge (never hidden by it).
+   return {cw:e.clientWidth,sw:e.scrollWidth,box:box.width,hidden:getComputedStyle(e).overflowX==='hidden',inside:rows.every(x=>x.left>=box.left-1&&x.right<=edge+1&&x.sw<=x.cw+1)};});
+  assert(size.inside&&size.hidden&&size.sw<=size.box+1,'Long authorized page overflow '+JSON.stringify(size));
+  await p.keyboard.press('Escape');await p.locator('#nf-tabbar button[data-nf-category=network]').click();
+  const sheet=p.locator('#nf-sheet.open'),sheetLinks=sheet.locator('.nf-ui-sheet-favorites');
+  assert(await sheetLinks.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Favorite mobile sheet overflow');
+  await p.keyboard.press('Escape');
+  await p.evaluate(()=>Nightfall.set('uiStateMarks',true));
+  const badge=p.locator('#sample .nf-badge');await badge.waitFor();
+  assert(await badge.evaluate(e=>e.hasAttribute('data-nf-ui-state')));
+  await p.evaluate(()=>Nightfall.set('ovBadges',false));assert(!await badge.evaluate(e=>e.hasAttribute('data-nf-ui-state')));
+  await p.evaluate(()=>Nightfall.set('ovBadges',true));assert(await badge.evaluate(e=>e.hasAttribute('data-nf-ui-state')));
+  await p.emulateMedia({forcedColors:'active',reducedMotion:'reduce'});
+  const color=await badge.evaluate(e=>{const s=getComputedStyle(e,'::before');return {active:matchMedia('(forced-colors:active)').matches,supports:CSS.supports('forced-color-adjust','none'),adjust:s.forcedColorAdjust,mask:s.maskImage||s.webkitMaskImage,ink:s.backgroundColor};});
+  if(color.active){
+   assert(color.mask.includes('data:image/svg+xml')&&color.ink!=='rgba(0, 0, 0, 0)',JSON.stringify(color));
+   if(color.supports)assert.equal(color.adjust,'none');
+   else assert.equal(browser.browserType().name(),'webkit','forced-color-adjust should be implemented on Chromium');
+   forcedColors++;
+  }
+  else assert.equal(browser.browserType().name(),'webkit','forced-colors unavailable in Chromium');
+  assert.deepEqual(f.errors,[]);return {storageFailures,crossTab,negativePreferences:negative,forcedColors};
+ }finally{await f.ctx.close();}
+}
+
+
 async function optical(browser){
  let evidence=[];
  for(const width of [390,1280]){
@@ -271,6 +374,7 @@ async function optical(browser){
  if(which==='all'||which==='flow')Object.assign(res,await use(flows));
  if(which==='all'||which==='header')Object.assign(res,await use(sticky));
  if(which==='all'||which==='pixels')Object.assign(res,await use(optical));
+ if(which==='all'||which==='adversity')Object.assign(res,await use(adversity));
  if(which==='all'||which==='contrast')Object.assign(res,await use(statusContrast));
  console.log('PASS system personalization',engine,browserVersion,JSON.stringify(res));
 })().catch(e=>{console.error(e);process.exitCode=1;});
