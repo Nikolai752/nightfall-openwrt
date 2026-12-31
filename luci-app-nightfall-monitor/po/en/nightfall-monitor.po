@@ -6112,3 +6112,12 @@ msgstr "time;priority;service;message"
 
 msgid "Не удалось обновить историю"
 msgstr "Could not refresh history"
+
+msgid "Уровень"
+msgstr "Level"
+
+msgid "Повторы"
+msgstr "Repeats"
+
+msgid "Детали события"
+msgstr "Event details"

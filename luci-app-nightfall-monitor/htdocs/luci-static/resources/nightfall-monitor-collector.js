@@ -17,7 +17,7 @@ return baseclass.extend({
 		const S = {
 			times: [], cpu: [], mem: [], temp: [], fan: [], cores: [], net: Object.create(null),
 			prev: null, last: null, full: null, wifi: undefined, prevProcs: null, procRate: {},
-			paused: false, rlAuto: true, rlLimit: 300, rlExpanded: {}, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
+			paused: false, rlAuto: true, rlLimit: 300, tick: 0, iface: null, tab: 'overview', sort: 'mem', filter: '',
 			selfMonitor: selfMonitor.state,
 			at: {}, alerts: undefined, devs: undefined, devDay: 'day', hist: undefined, range: 'h', appTraffic: undefined, appPeriod: 'day', appDevice: ''
 		};

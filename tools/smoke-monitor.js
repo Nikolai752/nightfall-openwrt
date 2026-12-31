@@ -589,19 +589,71 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				if (!intelligence.repeat) bad(vn + ': одинаковые сообщения не сгруппированы');
 				const repeatedGroup = p.locator('.nfm-rlog-item:has(.nfm-log-repeat)').first();
 				const repeatedKey = await repeatedGroup.getAttribute('data-log-key');
+				const fullWidth = () => p.locator('.nfm-log-workspace').evaluate(box =>
+					!box.querySelector('.nfm-rlog-item[open]') && box.querySelector('.nfm-rlog').offsetWidth >= box.clientWidth - 1);
+				if (!await fullWidth()) bad(vn + ': без выбора под детали осталось пустое место');
 				await repeatedGroup.locator('summary').click();
 				await p.waitForTimeout(100);
+				const layout = await repeatedGroup.evaluate(item => {
+					const box = item.closest('.nfm-log-workspace').getBoundingClientRect();
+					const list = item.closest('.nfm-rlog').getBoundingClientRect();
+					const row = item.querySelector('summary').getBoundingClientRect();
+					const panel = item.querySelector('.nfm-log-detail').getBoundingClientRect();
+					return panel.width > 0 && panel.right <= box.right + 1 &&
+						(box.width >= 960 ? panel.left >= list.right - 1 : panel.top >= row.bottom - 1);
+				});
+				if (!layout) bad(vn + ': детали перекрывают журнал или выходят за границы');
 				await p.evaluate(() => window.__runMonitorTick());
 				const stayedOpen = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && el.open; }, repeatedKey);
 				if (!stayedOpen) bad(vn + ': раскрытая группа повторов свернулась после обновления интерфейса');
 				const currentRepeated = p.locator('.nfm-rlog-item[data-log-key]').filter({ has: p.locator('.nfm-log-repeat') }).first();
-				await currentRepeated.locator('summary').click();
-				await p.waitForTimeout(100);
+				for (const selector of ['.nfm-log-close', '.nfm-log-detail > button']) {
+					const control = currentRepeated.locator(selector);
+					await control.focus();
+					await p.evaluate(() => window.__runMonitorTick());
+					if (!await control.evaluate(el => el === document.activeElement)) bad(vn + ': опрос журнала сбросил фокус с ' + selector);
+				}
+				await p.keyboard.press('Escape');
+				if (!await currentRepeated.locator('summary').evaluate(el => !el.parentElement.open && el === document.activeElement))
+					bad(vn + ': Escape после опроса не закрыл детали с возвратом фокуса к записи');
 				await p.evaluate(() => window.__runMonitorTick());
+				if (!await currentRepeated.locator('summary').evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос сбросил фокус с закрытой записи');
 				const stayedClosed = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && !el.open; }, repeatedKey);
 				if (!stayedClosed) bad(vn + ': закрытая группа самопроизвольно раскрылась после обновления интерфейса');
+				if (!await fullWidth()) bad(vn + ': после закрытия журнал не вернулся на всю ширину');
+				await currentRepeated.locator('summary').click();
+				// Local LuCI often runs over HTTP: its copy fallback must not strand keyboard focus on body.
+				await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
+				try {
+					const copyGroup = currentRepeated.locator('.nfm-log-detail > button');
+					await copyGroup.focus();
+					await p.keyboard.press('Enter');
+					if (!await copyGroup.evaluate(el => document.activeElement === el)) bad(vn + ': HTTP-копирование сбросило фокус с кнопки');
+					await p.keyboard.press('Escape');
+					if (!await fullWidth()) bad(vn + ': после HTTP-копирования Escape не закрыл детали');
+				} finally { await p.evaluate(() => { delete navigator.clipboard; }); }
+				await currentRepeated.locator('summary').click();
+				await currentRepeated.locator('.nfm-log-close').click();
+				if (!await fullWidth()) bad(vn + ': кнопка закрытия не вернула полный список');
 				await p.locator('.nfm-log-diagnostic').filter({ hasText: 'WAN / интернет' }).click();
 				await p.waitForTimeout(200);
+				const diagFits = await p.locator('.nfm-log-diagnostic-list').evaluate(list => {
+					const buttons = Array.from(list.children, button => button.getBoundingClientRect());
+					return list.scrollWidth <= list.clientWidth + 1 && buttons.every((a, i) => buttons.slice(i + 1).every(b =>
+						a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+				});
+				if (!diagFits) bad(vn + ': подсказка активного фильтра перекрывает соседние кнопки');
+				const activeDiagnostic = p.locator('.nfm-log-diagnostic.on');
+				await activeDiagnostic.focus();
+				await p.evaluate(() => window.__runMonitorTick());
+				if (!await activeDiagnostic.evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос сбросил фокус с диагностики');
+				const logSearch = p.locator('.nfm-log-filters input');
+				await logSearch.focus();
+				await p.evaluate(() => window.__runMonitorTick());
+				if (!await logSearch.evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос журнала перехватил фокус у поиска');
 				const focused = await p.evaluate(() => ({
 					text: Array.from(document.querySelectorAll('.nfm-rlog-item')).map(e => e.textContent).join('|'),
 					active: Array.from(document.querySelectorAll('.nfm-log-diagnostic.on')).map(e => e.textContent).join('|')
