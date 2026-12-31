@@ -6130,3 +6130,42 @@ msgstr "Repeats"
 
 msgid "Детали события"
 msgstr "Event details"
+
+msgid "WAN"
+msgstr "WAN"
+
+msgid "Внимание"
+msgstr "Attention"
+
+msgid "Выбранный"
+msgstr "Selected"
+
+msgid "Действия скрыты в персонализации."
+msgstr "Actions are hidden in Personalization."
+
+msgid "Записей"
+msgstr "Records"
+
+msgid "Максимум"
+msgstr "Maximum"
+
+msgid "Не удалось открыть предпросмотр отчёта"
+msgstr "Could not open the report preview"
+
+msgid "Предыдущий"
+msgstr "Previous"
+
+msgid "Распределение"
+msgstr "Distribution"
+
+msgid "Ресурсы"
+msgstr "Resources"
+
+msgid "Событий"
+msgstr "Events"
+
+msgid "Среднее"
+msgstr "Mean"
+
+msgid "Точки"
+msgstr "Points"

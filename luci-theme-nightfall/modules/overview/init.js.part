@@ -26,7 +26,7 @@ return baseclass.extend({
 				view.insertBefore(strip.el, cardsOf(view)[0]);
 				const nd = newDevBanner(); strip.el.insertBefore(nd.el, strip.el.firstChild); nd.start();
 				strip.start();
-				extras = [ healthCard(), wifiCard(), eventsCard(), quickCard(), topCard(), tempCard(), appsCard(), blockCard(true) ];
+				extras = [ healthCard(), wifiCard(), eventsCard(), quickCard(strip), topCard(), tempCard(), appsCard(), blockCard(true) ];
 				extras.forEach(x => { view.appendChild(x.el); x.start(); });
 				sortCards(view, loadOrder());
 			}

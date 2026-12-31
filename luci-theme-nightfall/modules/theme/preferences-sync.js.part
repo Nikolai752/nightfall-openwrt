@@ -11,10 +11,51 @@
 
 	var KEY = 'nightfall-prefs-v1';
 	var root = document.documentElement;
+	/* New options are opt-in. The registry validates both imported and local
+	 * values; it never reinterprets a legacy key or changes the default layout. */
+	var EXTRA_PREF_SCHEMA = {
+		ovTileFace: ['trends', 'enum', 'trends instruments list'],
+		ovTilePhoneFace: ['same', 'enum', 'same trends instruments list'],
+		ovTileForm: ['stock', 'enum', 'stock squircle circle oval bevel capsule hex asym flower organic pebble star'],
+		ovGroup: [false, 'bool'], ovClientsView: ['bars', 'enum', 'bars share'],
+		ovDetailsPlace: ['center', 'enum', 'center right'], ovCompareNet: [false, 'bool'],
+		chartSelect: [false, 'bool'], chartCompare: [false, 'bool'], chartEvents: [false, 'bool'],
+		ovWatch: [false, 'bool'], ovWatchMobile: [false, 'bool'],
+		ovWatchKeys: ['net,cpu,mem', 'csv', 'net cpu mem temp wan', 3, false],
+		ovAttention: [false, 'bool'], ovAge: [false, 'bool'], ovSafeDiag: [false, 'bool'],
+		ovQuickCustomize: [false, 'bool'],
+		ovQuickOrder: ['wifi,reboot,wake,copy,qr,board', 'csv', 'wifi reboot wake copy qr board', 6, true],
+		ovQuickHidden: ['qr,board', 'csv', 'wifi reboot wake copy qr board', 6, false],
+		ovMonitorCustomize: [false, 'bool'],
+		ovMonitorOrder: ['update,check,wake,copy,save,wifi,net,reboot', 'csv', 'update check wake copy save wifi net reboot', 8, true],
+		ovMonitorHidden: ['', 'csv', 'update check wake copy save wifi net reboot', 8, false]
+	};
+	function validExtraPref(k, v) {
+		var s = EXTRA_PREF_SCHEMA[k];
+		if (!s) return false;
+		if (s[1] === 'bool') return typeof v === 'boolean';
+		if (s[1] === 'range') return Number.isInteger(v) && v >= s[2] && v <= s[3];
+		if (s[1] === 'enum') return typeof v === 'string' && s[2].split(' ').indexOf(v) >= 0;
+		if (s[1] === 'csv') {
+			if (typeof v !== 'string' || v.length > 256) return false;
+			var a = v ? v.split(',') : [], allow = s[2].split(' ');
+			return a.length <= s[3] && (!s[4] || a.length === allow.length) && a.every(function(x,i) { return allow.indexOf(x) >= 0 && a.indexOf(x) === i; });
+		}
+		return false;
+	}
+	function normalizeExtraPrefs(p) {
+		Object.keys(EXTRA_PREF_SCHEMA).forEach(function(k) { if (Object.prototype.hasOwnProperty.call(p,k) && !validExtraPref(k,p[k])) delete p[k]; });
+		if(p.chartSelect!==true&&p.chartCompare===true)p.chartCompare=false;
+		return p;
+	}
+
 	var DEFAULTS = { navOpenMode: 'click', fontFam: '', icStyle: 'line', ovThrCpu: '60,85', ovThrTemp: '70,85', ovThrMem: '70,88', ovOrder: 'net,wan,cpu,temp,mem,ct,up,cli,loss,sig,day,stor', ovHide: 'ct,up,cli,loss,sig,day,stor', ovTv: 2, ovLay: 'std', swipe: true, mode: 'auto', accent: '', motion: true, liteAuto: true, loginCells: [ 'net', 'up', 'fw' ], loginLogo: false, ovWide: false, ovCols: '0', bg: 'mica', bgScale: 100,
 		density: 'normal', font: 'md', radius: 'md', glass: 'on', loginClock: true, loginInfo: true, loginBg: 'mica', loginSeason: 'off', worldTime:'auto', worldWeather:'random', worldQuality:'auto', worldAnimals:true, worldInteract:true, snowDensity: 55, snowWind: 30, snowPile: 150, snowPileScaleV2: true, snowInteraction: true, ovLive: true, ovBadges: true,
 		style: '', preset: 'win11', navMini: false, schedule: false, nightFrom: '20:00', dayFrom: '07:00', netBar: true, constLogin: true, constApp: false, constKind: 'net',
 		updCheck: true, ovSize: 'md', glassTone: 'auto', glassBlur: 28, glassAlpha: 100, hints: true, chart: 'area', chartSmooth: true, chartPal: 'accent', chartW: '2', chartGrid: true, chartThr: false, chartShine: true, ovRing: true, wxLat: '', wxLon: '', cusOn: false, cusBg: '', cusCard: '', cusText: '', cusRadius: 0, cusFont: '', cusShadow: '', loginPhoto: false, ovTop: true, ovApps: true, ovBlock: true, ovWifi: true, ovEvents: true, ovHealth: true, ovQuick: true };
+	Object.keys(EXTRA_PREF_SCHEMA).forEach(function(k) { DEFAULTS[k] = EXTRA_PREF_SCHEMA[k][0]; });
+
+	Object.assign(DEFAULTS, systemDefaults());
 
 	var PRESETS = [
 		[ 'win11', 'Windows 11', { style: '', accent: '', bg: 'mica', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
@@ -104,6 +145,9 @@
 	function restorePrefs(p) {
 		if (!p || typeof p !== 'object' || Array.isArray(p)) return Object.assign({}, DEFAULTS);
 		normalizeLegacyAnimation(tilesV2(p));
+		normalizeExtraPrefs(p);
+		delete p.favoritePages; delete p.uiFavorites; // never synchronize local authorized navigation
+		Object.keys(systemDefaults()).forEach(function(k){ if (k in p && !systemValid(k,p[k])) delete p[k]; });
 		/* Only old 10–100 snow depths need conversion. New profiles already use 10–200. */
 		if (!p.snowPileScaleV2 && p.snowPile != null && +p.snowPile <= 100)
 			p.snowPile = Math.max(10, Math.round((+p.snowPile || 65) * 1.5));

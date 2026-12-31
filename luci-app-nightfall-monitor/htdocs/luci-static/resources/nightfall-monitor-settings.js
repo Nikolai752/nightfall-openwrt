@@ -414,6 +414,14 @@ return baseclass.extend({
 		}
 
 		function copyDiag(save) {
+			const nf=window.Nightfall;
+			if(nf?.prefs?.().ovSafeDiag===true&&typeof nf.openSafeReport==='function'){
+				const last=S.alerts?.last?.[0],fresh=Array.isArray(last)&&Number.isFinite(S.alerts.now)&&S.alerts.now>=last[0]&&S.alerts.now-last[0]<=90;
+				const current=Number.isFinite(S.lastReceived)&&Date.now()/1000-S.lastReceived<=90, d=current?S.last:null, m=d?.mem;
+				const data={firmware:board?.release?.version,cpu:current?S.cpuNow?.pct:null,mem:m&&m.total>0?100*(m.total-m.avail)/m.total:null,temp:current?S.temps?.main:null,ping:fresh&&last[7]>=0?last[7]:null,online:fresh?last[7]>=0&&!(S.alerts.active||[]).some(a=>a[0]==='wan'):null};
+				if(!nf.openSafeReport(data,{download:!!save}))ui.addNotification(null,E('p',{},_('Не удалось открыть предпросмотр отчёта')),'danger');
+				return;
+			}
 			Promise.all([ callHistory([ 'series', 'fine' ]), callCfg([ 'get' ]) ]).then(([ hd, cfg ]) => {
 				const text = buildDiag(hd || {}, cfg);
 				if (save) {

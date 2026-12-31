@@ -323,3 +323,4 @@ async function run(browser){
 }
 if(require.main===module)(async()=>{const engine=process.env.NF_TEST_ENGINE||'chromium';assert(['chromium','webkit'].includes(engine),'Unknown navigation test engine');const browser=await ({chromium,webkit})[engine].launch(process.env.NF_TEST_BROWSER_EXEC?{executablePath:process.env.NF_TEST_BROWSER_EXEC}:{});try{await run(browser);}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports=run;
+module.exports.fixture=fixture; // Share the genuine ACL-filtered LuCI shell with additive preference regressions.

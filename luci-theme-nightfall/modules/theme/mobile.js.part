@@ -31,6 +31,7 @@
 		function links(li) { return Array.prototype.slice.call(li.querySelectorAll('ul a[href]')).filter(function (a) { return a.getAttribute('href') !== '#'; }); }
 		function fill(items, headers) {
 			panel.textContent = '';
+			systemMobileFavs(panel);
 			items.forEach(function (li) {
 				var here = location.pathname + location.search;
 				var own = li.firstElementChild, ls = links(li);

@@ -2,7 +2,7 @@
 
 function liveStrip() {
 	const S = {
-		t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, wifiError: false, wifiPartial: false, day: null,
+		stamps: {}, t: [], cpu: [], mem: [], temp: [], rx: [], tx: [], ping: [], ct: [], lo: [], cli: null, sig: null, wifiError: false, wifiPartial: false, day: null,
 		last: null, wan: null, online: null, gw: null, net: null, loss: null
 	};
 	const R = {};   /* DOM refs */
@@ -44,6 +44,7 @@ function liveStrip() {
 		E('div', { class: 'nf-live-h' }, [
 			E('span', {}, tr('Сейчас')),
 			E('span', { class: 'nf-live-acts' }, [
+				R.compareNet = E('button', { type:'button', class:'nf-linkbtn nf-chart-compare-toggle', 'aria-expanded':'false' }, tr('Сравнить WAN и пинг')),
 				E('details', { class: 'nf-viewmenu' }, [ E('summary', { class: 'nf-linkbtn', title: tr('Столбцы, раскладка, порядок карточек, QR Wi-Fi') }, tr('⚙ Вид ▾')),
 					E('div', { class: 'nf-viewlist' }, [
 				R.cols = E('span', { class: 'nf-colsel', title: tr('Сколько столбцов карточек на «Обзоре»; карточки плотно, без пустых мест') }, [ E('span', {}, tr('Столбцы:')) ].concat([ [ '0', tr('Авто') ], [ '1', '1' ], [ '2', '2' ], [ '3', '3' ] ].map(c => E('button', { type: 'button', class: 'nf-linkbtn', 'data-c': c[0] }, c[1])))),
@@ -87,17 +88,19 @@ function liveStrip() {
 		])
 	]);
 
+	const studio = personalizeLive(strip,R,S);
 	/* режим «Табло»: крупные часы и показатели на весь экран (планшет на полке, второй монитор) */
-	let boardEl = null, boardTimer = 0;
+	let boardEl = null, boardTimer = 0, boardOpener = null;
 	const txt = el => (el && el.textContent || '').trim() || '–';
 	function closeBoard() {
 		if (!boardEl) return;
 		clearInterval(boardTimer); boardEl.remove(); boardEl = null;
 		if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-		if (R.boardBtn.isConnected) R.boardBtn.focus({ preventScroll: true });
+		const opener=boardOpener&&boardOpener.isConnected?boardOpener:R.boardBtn;boardOpener=null;if(opener.isConnected)opener.focus({preventScroll:true});
 	}
-	function openBoard() {
+	function openBoard(source) {
 		if (boardEl) return;
+		boardOpener=source instanceof HTMLElement?source:R.boardBtn;
 		const val = E('div', { class: 'nf-bd-v' }), clock = E('div', { class: 'nf-bd-clock' }), date = E('div', { class: 'nf-bd-date' });
 		const cell = (k, title) => { const v = E('div', { class: 'nf-bd-n' }), s = E('div', { class: 'nf-bd-s' }); return { k, v, s, el: E('div', { class: 'nf-bd-c', 'data-k': k }, [ E('div', { class: 'nf-bd-t' }, title), v, s ]) }; };
 		const cells = [ cell('net', tr('Интернет')), cell('wan', tr('Трафик')), cell('cpu', tr('Процессор')), cell('temp', tr('Температура')), cell('mem', tr('Память')) ];
@@ -125,12 +128,13 @@ function liveStrip() {
 	document.addEventListener('keydown', ev => { if (boardEl) { if (ev.key === 'Escape') closeBoard(); else keepOverviewTab(ev, boardEl); } });
 	document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) closeBoard(); });
 	R.boardBtn.addEventListener('click', openBoard);
-	function openQr() {
+	nfChartCompareNet(strip,R.compareNet);
+	function openQr(source) {
 		if (document.querySelector('.nf-qr-ov')) return;
 		const esc = v => String(v).replace(/([\\;,:"])/g, '\\$1');
 		const body = E('div', { class: 'nf-qr-body' }, tr('Загрузка…'));
 		const viewMenu = R.qrBtn.closest('details');
-		const opener = viewMenu ? viewMenu.querySelector('summary') : R.qrBtn;
+		const opener = source instanceof HTMLElement?source:viewMenu ? viewMenu.querySelector('summary') : R.qrBtn;
 		if (viewMenu) viewMenu.open = false;
 		const ov = E('div', { class: 'nf-qr-ov' }, E('div', { class: 'nf-qr-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('QR-код Wi-Fi') }, [
 			E('div', { class: 'nf-qr-h' }, [ E('b', {}, tr('QR-код Wi-Fi')), E('button', { type: 'button', class: 'nf-linkbtn', 'data-close': '1' }, tr('Закрыть')) ]),
@@ -255,7 +259,7 @@ function liveStrip() {
 
 	function ingest(d) {
 		const now = Date.now() / 1000, prev = S.last;
-		S.last = d;
+		S.last = d; S.stamps.stats = now;
 		if (!prev || d.up <= prev.up) return;
 
 		const sum = x => x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7];
@@ -274,6 +278,9 @@ function liveStrip() {
 		}
 
 		S.t.push(now); S.cpu.push(cpu);
+		if (Number.isFinite(cpu)) S.stamps.cpu = now;
+		if (Number.isFinite(rx)) S.stamps.wan = now;
+		if (Number.isFinite(pickTemp(d.temps))) S.stamps.temp = now;
 		S.mem.push(100 * (d.mem.total - d.mem.avail) / d.mem.total);
 		S.temp.push(pickTemp(d.temps));
 		S.rx.push(rx); S.tx.push(tx);
@@ -406,5 +413,14 @@ function liveStrip() {
 
 		SHARED.t = Date.now(); SHARED.cpu = cpu; SHARED.mem = 100 * used / m.total; SHARED.temp = t;
 		SHARED.online = S.online; SHARED.ping = S.net; SHARED.loss = S.loss;
+		// Finite current or last known readings; timestamp the real source, not a render.
+		const now = Date.now()/1000, stat = S.stamps.stats, timed = (v,ts,limit) => ({ v:Number.isFinite(v)?v:null, ts:Number.isFinite(ts)?ts:null, limit:limit||15 });
+		studio.update({
+			net:Object.assign(timed(S.net, S.stamps.net, 90), {online:S.online}), wan:Object.assign(timed(rx,S.stamps.wan),{u:tx}),
+			cpu:timed(cpu,S.stamps.cpu), temp:timed(t,S.stamps.temp), mem:timed(m.total>0?100*used/m.total:null,stat),
+			ct:timed(d.ct&&d.ct[0],stat), up:timed(d.up,stat), cli:timed(S.cli,S.stamps.wifi,45),
+			loss:timed(S.loss,S.stamps.net,90), sig:timed(S.sig?.avg,S.stamps.wifi,45),
+			day:timed(S.day?S.day[0]+S.day[1]:null,S.stamps.day,60),stor:timed(d.flash&&d.flash[0]>0?100*d.flash[1]/d.flash[0]:null,stat)
+		});
 	}
 

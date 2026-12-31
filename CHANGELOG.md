@@ -1,3 +1,30 @@
+## Unreleased · Расширенная персонализация / Advanced personalization
+
+- 12 форм плиток «Сейчас», три представления (тренды, приборы, список) и независимый вид телефона. Новые формы включают круг, овал, капсулу и органические контуры; зимняя шапка следует форме. Группы показателей (сеть, ресурсы, система), карта долей только показанных клиентов за сутки, фильтр проблем и возраст образца, компактные индикаторы в заголовке (телефон отдельно), состав быстрых действий Обзора (4 штатных + QR/табло) и вертикального меню Монитора (8 штатных), безопасный отчёт с предпросмотром без имён, адресов и исходного JSON. Всё опционально; исходное отображение и подтверждения опасных команд сохранены.
+- Опциональные стили дня и ночи, акцент из палитры фона, отдельная непрозрачность меню и карточек, вид вкладок и контрастные метки состояния. Добавлены локальные избранные страницы, временная пауза декора и управление весенними лепестками/осенними листьями. Старые профили сохраняют привычный вид.
+- **Персонализация экрана входа.** Шестерёнка, независимые стили и компоновки, десять видов часов и карточек, часовые пояса, календарь, размер и акцент, настройки фона, фото и интенсивности анимации. Штатные поля входа, сохранение имени пользователя и размеры часов по умолчанию не изменены; локальные настройки не перезаписывают общую персонализацию.
+- **Приватность до авторизации.** Настраиваемая серверная политика LAN-only/отключено, отдельные общие значения оформления с проверкой ACL и явным сохранением. При отключении или повреждённой политике сервер не отдаёт системное имя, модель и показатели. При первом явном сохранении LAN имя и модель также ограничиваются LAN; старое поведение до сохранения совместимо. Общий заголовок и приветствие остаются публичным текстом. Политика включена в проверенные резервные копии и sysupgrade; обычное удаление её сохраняет.
+- **Защита отката и движения.** Подписанный установщик останавливает несовместимый откат при отключённой либо повреждённой политике до остановки служб; для намеренного отката сначала явно сохраните LAN-only, повреждённую политику восстановите из sysupgrade-копии. Динамическое системное сокращение движений останавливает активный фон. Проверки выполнены в изолированных браузерах и нативном тестовом окружении; физический роутер не изменялся.
+- Графики: восемь дополнительных видов и семь палитр; выбранный и предыдущий равный интервал, отметки событий, независимые шкалы WAN/пинг. Специализированные графики только для подходящих показателей, без дополнительного опроса.
+
+### English
+
+- 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
+- Optional day/night styles, accents from built-in background palettes, separate menu/card opacity, tab styles and high-contrast status labels. Added browser-local favorite pages, temporary decoration pause and spring/autumn particle controls; existing profiles keep their original appearance.
+- **Sign-in customization.** Page gear, independent styles and layouts, ten clock and card appearances, time zones, calendar, size and accent, background/photo controls and animation intensity. Existing sign-in fields, username remembering and default clock sizes remain unchanged; local choices do not overwrite shared theme preferences.
+- **Pre-sign-in privacy.** Configurable server-side LAN-only/disabled policy, separate shared visual defaults with ACL validation and explicit saving. Disabled or damaged policy omits the system hostname, model and metrics. The first explicit LAN-only save also limits hostname and model to LAN, while preserving legacy behavior before saving. Shared title and greeting remain public text. Policy is included in verified backups and sysupgrade; normal uninstall keeps it.
+- **Downgrade and motion safeguards.** The signed installer stops an incompatible downgrade under a disabled or damaged policy before stopping services; for an intentional downgrade, explicitly save LAN-only first and restore damaged policy from sysupgrade backup. Dynamic system reduced-motion changes stop the active background. Tested with isolated browsers and native fixtures; no physical router was changed.
+- Charts: eight additional views, seven palettes, selected and previous equal interval analysis, event markers and independent WAN/ping axes. Specialized charts apply only to suitable metrics, without additional polling.
+
+### 中文
+
+- 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
+- 新增可选的日夜样式、内置背景配色强调色、菜单与卡片独立不透明度、标签页样式和高对比度状态标签。新增浏览器本地收藏、临时暂停背景以及春季花瓣和秋季落叶控制。旧配置的默认外观保持不变。
+- **登录页面个性化。** 登录页齿轮按钮、独立样式和布局、十种时钟与卡片外观、时区、日历、尺寸与强调色、背景/照片控制和动画强度。原有登录字段、记住用户名及默认时钟尺寸不变；本地选择不会覆盖共享主题偏好。
+- **登录前隐私。** 可配置服务器端仅本地网络/禁用概览策略，并通过 ACL 验证和明确保存独立共享外观。禁用或损坏的策略不发送系统主机名、型号和指标。首次明确保存仅本地网络后，主机名和型号也仅在本地网络可见；保存前沿用旧行为。共享标题及问候语仍是公开文字。已验证备份和 sysupgrade 保留策略，普通卸载也保留。
+- **降级保护与动态效果。** 在禁用或损坏的策略下，签名安装器在停止服务前拒绝不兼容的降级；如需有意降级，先明确保存仅本地网络，损坏的策略需从 sysupgrade 备份恢复。系统动态切换减少动态效果时，活动背景停止。已在隔离浏览器和原生测试环境验证，未修改实体路由器。
+- 图表：新增八种视图、七种配色、选定区间及上一等长区间的分析、事件标记和独立 WAN/延迟刻度；仅适用于相应指标，无新增轮询。
+
 ## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
 
 - **Журнал.** В «Мониторе ресурсов → Журнал» нажмите запись: на широком экране подробности открываются справа, на узком — под строкой. Закройте их повторным нажатием, крестиком или клавишей Esc. Автообновление и копирование через HTTP не уводят фокус; копирование и CSV сохраняют отдельные исходные записи, даже когда повторы сгруппированы.

@@ -1,0 +1,100 @@
+	/* Advanced Overview settings. All inherited views are the previous UI. */
+	var OV_FORMS = [ ['stock','Как у темы'], ['squircle','Мягкий квадрат'], ['circle','Круг'], ['oval','Овал'], ['bevel','Скошенные углы'], ['capsule','Длинная капсула'], ['hex','Шестиугольник'], ['asym','Асимметрия'], ['flower','Цветок'], ['organic','Органическая'], ['pebble','Камешек'], ['star','Мягкая звезда'] ];
+	var OV_FACES = [ ['trends','Тренды'], ['instruments','Приборы'], ['list','Список'] ];
+	var OV_WATCH = [ ['net','Пинг'], ['cpu','Процессор'], ['mem','Память'], ['temp','Температура'], ['wan','Трафик WAN'] ];
+	var OV_ACTIONS = [ ['wifi','Перезапустить Wi-Fi'], ['reboot','Перезагрузить роутер'], ['wake','Разбудить устройство'], ['copy','Скопировать диагностику'], ['qr','QR Wi-Fi'], ['board','Табло'] ];
+	var NFM_ACTIONS = [ ['update','Обновить данные'], ['check','Проверить интернет'], ['wake','Разбудить устройство'], ['copy','Скопировать диагностику'], ['save','Скачать отчёт'], ['wifi','Перезапустить Wi-Fi'], ['net','Перезапустить сеть'], ['reboot','Перезагрузить роутер'] ];
+	function applyExtraOverviewPrefs() {
+		var map = { ovTileFace:'data-nf-ov-face', ovTilePhoneFace:'data-nf-ov-phone-face', ovTileForm:'data-nf-ov-form', ovClientsView:'data-nf-ov-clients', ovDetailsPlace:'data-nf-details-place' };
+		Object.keys(map).forEach(function(k) { root.setAttribute(map[k], prefs[k]); });
+		var flags = { ovGroup:'data-nf-ov-groups', ovCompareNet:'data-nf-compare-net', ovAttention:'data-nf-ov-attention', ovAge:'data-nf-ov-age', chartSelect:'data-nf-chart-select', chartCompare:'data-nf-chart-compare', chartEvents:'data-nf-chart-events' };
+		Object.keys(flags).forEach(function(k) { root.setAttribute(flags[k], prefs[k] && (k !== 'chartCompare' || prefs.chartSelect) ? 'on' : 'off'); });
+	}
+	function overviewPersonalizationControls() {
+		var syncs = [], box = h('div', { 'class':'nf-pop-sec nf-ov-studio' });
+		function heading(text) { box.append(h('div', { 'class':'nf-pop-l', text:tr(text) })); }
+		function note(text) { box.append(h('p', { 'class':'nf-pop-note', text:tr(text) })); }
+		function choice(k, title, opts) {
+			box.append(h('div', { 'class':'nf-pop-l', text:tr(title) }));
+			var row = h('div', { 'class':'nf-seg nf-presets nf-ov-options', 'data-ov-choice':k, role:'group', 'aria-label':tr(title) });
+			opts.forEach(function(o) { row.append(h('button', { type:'button', 'data-value':o[0], text:tr(o[1]), 'aria-pressed':String(prefs[k]===o[0]), onclick:function() { set(k,o[0]); } })); });
+			box.append(row); syncs.push(function() { row.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed',String(b.getAttribute('data-value')===prefs[k])); }); });
+		}
+		function swx(k, label, dep) {
+			var a = h('input', { type:'checkbox', 'aria-label':tr(label), onchange:function() { set(k,a.checked); } });
+			box.append(h('label', { 'class':'nf-pop-row' }, [ h('span',{text:tr(label)}), h('span',{'class':'cbi-checkbox'},[a]) ]));
+			syncs.push(function() { a.checked = !!prefs[k]; a.disabled = !!dep && !prefs[dep]; }); return a;
+		}
+		function actionConfig(prefix, opts, groups) {
+			var enabled = prefix+'Customize', orderKey=prefix+'Order', hideKey=prefix+'Hidden', host=h('div',{'class':'nf-ov-action-config'}), signature=''; box.append(host);
+			var all=opts.map(function(x){return x[0];});
+			function render(force) {
+				var order=String(prefs[orderKey]).split(','), hidden=String(prefs[hideKey]).split(',');
+				var sig=String(prefs[enabled])+'|'+order.join(',')+'|'+hidden.join(','); if(!force&&sig===signature)return;signature=sig; host.hidden=!prefs[enabled];
+				if(host.hidden){host.replaceChildren();return;} var active=document.activeElement, focus=active&&host.contains(active)?active.getAttribute('data-focus'):null;
+				var out=[];
+				order.forEach(function(k,idx){var opt=opts.find(function(x){return x[0]===k;});if(!opt)return;var label=tr(opt[1]);
+					var group=function(a){return groups.findIndex(function(g){return g.indexOf(a)>=0;});};
+					var a=h('input',{type:'checkbox','aria-label':label,'data-focus':k+'-show',onchange:function(){var l=hidden.filter(function(x){return x!==k&&all.indexOf(x)>=0;});if(!a.checked)l.push(k);set(hideKey,l.join(','));}});a.checked=hidden.indexOf(k)<0;
+					function move(n,dir){var j=idx+dir, permitted=j>=0&&j<order.length&&(!groups.length||group(k)===group(order[j]));var b=h('button',{type:'button',text:n,'aria-label':(dir<0?tr('Переместить вверх: '):tr('Переместить вниз: '))+label,'data-focus':k+(dir<0?'-up':'-down'),onclick:function(){if(!permitted)return;var a=order.slice();a[idx]=a[j];a[j]=k;set(orderKey,a.join(','));}});b.disabled=!permitted;return b;}
+					out.push(h('div',{'class':'nf-ov-action-row'},[h('label',{},[a,h('span',{text:label})]),move('↑',-1),move('↓',1)]));
+				});
+				out.push(h('button',{type:'button','class':'nf-pop-reset',text:tr('По умолчанию'),onclick:function(){set(orderKey,DEFAULTS[orderKey]);set(hideKey,DEFAULTS[hideKey]);}}));host.replaceChildren.apply(host,out);if(focus){var f=Array.from(host.querySelectorAll('[data-focus]')).find(function(x){return x.getAttribute('data-focus')===focus;});if(f&&!f.disabled)f.focus({preventScroll:true});}
+			}
+			syncs.push(function(){render(false);});render(true);
+		}
+		heading('Настройка плиток «Сейчас»');
+		choice('ovTileFace','Оформление плиток на компьютере',OV_FACES);
+		choice('ovTilePhoneFace','Оформление плиток на телефоне',[['same','Как на компьютере']].concat(OV_FACES));
+		choice('ovTileForm','Форма плиток «Сейчас»',OV_FORMS);
+		note('В виде «Список» применяется форма строки. Значения и окна подробностей не меняются.');
+		swx('ovGroup','Группы плиток: сеть, ресурсы, система');
+		choice('ovClientsView','Вид топа клиентов',[['bars','Полосы'],['share','Карта долей']]);
+		note('Доли рассчитываются по трафику за сутки только среди показанных устройств.');
+		var right=h('input',{type:'checkbox','aria-label':tr('Подробности справа'),onchange:function(){set('ovDetailsPlace',right.checked?'right':'center');}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr('Подробности справа')}),h('span',{'class':'cbi-checkbox'},[right])]));syncs.push(function(){right.checked=prefs.ovDetailsPlace==='right';});note('По умолчанию — окно по центру. Работает на широком экране; на телефоне окно всегда по центру.');
+		swx('ovCompareNet','Сравнение WAN и пинга');
+		heading('Работа с показателями');swx('ovAttention','Фильтр проблемных метрик');swx('ovAge','Показывать возраст образца');
+		heading('Быстрые действия Обзора');swx('ovQuickCustomize','Настроить состав быстрых действий');actionConfig('ovQuick',OV_ACTIONS,[]);
+		heading('Меню действий Монитора');swx('ovMonitorCustomize','Настроить меню действий Монитора');actionConfig('ovMonitor',NFM_ACTIONS,[['update','check','wake'],['copy','save'],['wifi','net','reboot']]);
+		swx('ovSafeDiag','Безопасная диагностика с предпросмотром');note('Безопасный отчёт использует только выбранные показатели. Имена, адреса и исходный JSON не включаются.');
+		heading('Дополнительные функции графиков');swx('chartSelect','Выделение интервала');swx('chartCompare','Сравнение с предыдущим равным интервалом','chartSelect');swx('chartEvents','Отметки событий');
+		refs.refreshOverviewStudio=function(){syncs.forEach(function(f){f();});};refs.refreshOverviewStudio();return box;
+	}
+
+	function overviewWatchControls() {
+		var box=h('section',{'class':'nf-pop-sec nf-watch-settings','data-nf-watch-settings':''});var sync=[];
+		box.append(h('div',{'class':'nf-pop-l',text:tr('Мини-показатели в заголовке')}));
+		[['ovWatch','Показывать мини-показатели'],['ovWatchMobile','Показывать на телефоне']].forEach(function(o){var a=h('input',{type:'checkbox','aria-label':tr(o[1]),onchange:function(){set(o[0],a.checked);}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr(o[1])}),h('span',{'class':'cbi-checkbox'},[a])]));sync.push(function(){a.checked=!!prefs[o[0]];a.disabled=o[0]==='ovWatchMobile'&&!prefs.ovWatch;});});
+		box.append(h('p',{'class':'nf-pop-note',text:tr('До трёх показателей рядом с навигацией, на телефоне 1–2. Используется существующий опрос Collector.')}));
+		var row=h('div',{'class':'nf-seg nf-presets nf-ov-options',role:'group','aria-label':tr('Показатели наблюдения')});
+		OV_WATCH.forEach(function(o){row.append(h('button',{type:'button','data-value':o[0],text:tr(o[1]),onclick:function(){var a=String(prefs.ovWatchKeys||'').split(',').filter(Boolean),i=a.indexOf(o[0]);if(i>=0)a.splice(i,1);else if(a.length<3)a.push(o[0]);set('ovWatchKeys',a.join(','));}}));});box.append(row);
+		sync.push(function(){var a=String(prefs.ovWatchKeys||'').split(',').filter(Boolean);row.querySelectorAll('button').forEach(function(b){var on=a.indexOf(b.getAttribute('data-value'))>=0;b.setAttribute('aria-pressed',String(on));b.disabled=!prefs.ovWatch||(!on&&a.length>=3);});});
+		refs.refreshWatchStudio=function(){sync.forEach(function(f){f();});};refs.refreshWatchStudio();return box;
+	}
+	/* Opt-in shareable preview. Use an allowlist of primitive fields, never
+	 * sanitize a raw interface/device/config dump after the fact. No RPC. */
+	function openSafeReport(data, options) {
+		if(!document.body||document.body.classList.contains('nf-blank'))return false;
+		if(document.querySelector('dialog.nf-safe-report[open]'))return false;
+		data=data&&typeof data==='object'?data:{};options=options||{};
+		var opener=options.opener instanceof HTMLElement?options.opener:document.activeElement;
+		var ver=function(v){return typeof v==='string'&&/^\d{1,5}(?:\.\d{1,5}){1,3}(?:-rc\d{1,3})?$/.test(v)?v:'';};
+		var num=function(v,min,max){return Number.isFinite(v)&&v>=min&&v<=max?v:null;};
+		var localVer=ver(typeof verInfo!=='undefined'&&verInfo?verInfo.version:null),fw=ver(data.firmware);
+		var fields=[];
+		function add(k,t,v){if(v!==null&&v!=='')fields.push({k:k,label:tr(t),value:v});}
+		function percent(v){v=num(v,0,100);return v===null?null:Math.round(v)+'%';}
+		if(localVer||fw)add('version','Версия',[localVer?'Nightfall '+localVer:'',fw?'OpenWrt '+fw:''].filter(Boolean).join(' · '));
+		var ping=num(data.ping,0,600000);if(data.online===false)add('net','Состояние Интернета',tr('Нет связи'));else if(ping!==null)add('net','Состояние Интернета',Math.round(ping)+' '+tr('мс'));else if(data.online===true)add('net','Состояние Интернета',tr('Онлайн'));
+		add('cpu','Процессор',percent(data.cpu));add('mem','Память',percent(data.mem));var temp=num(data.temp,-60,200);add('temp','Температура',temp===null?null:temp.toFixed(1)+' °C');
+		var dialog=h('dialog',{'class':'nf-safe-report','aria-labelledby':'nf-safe-title'}), title=h('div',{'class':'nf-safe-head'},[h('h3',{id:'nf-safe-title',text:tr('Безопасная диагностика')}),h('button',{type:'button','class':'nf-pop-x','aria-label':tr('Закрыть'),text:'×',onclick:function(){dialog.close();}})]);
+		var desc=h('p',{'class':'nf-safe-note',text:tr('В отчёт попадут только отмеченные поля. IP, MAC, SSID, имена устройств и исходный JSON не включаются.')}), list=h('div',{'class':'nf-safe-choices'}), report=h('textarea',{'class':'nf-safe-text',readonly:'','aria-label':tr('Предпросмотр отчёта')}), status=h('p',{'class':'nf-safe-note',role:'status',text:tr('Предпросмотр — проверьте перед копированием.')}), boxes=[];
+		fields.forEach(function(f){var a=h('input',{type:'checkbox',checked:'checked',onchange:render});boxes.push([f,a]);list.append(h('label',{},[a,h('span',{text:f.label})]));});
+		var copy=h('button',{type:'button','class':'btn cbi-button-positive',text:options.download?tr('Скачать отчёт'):tr('Скопировать отчёт'),onclick:function(){if(copy.disabled)return;var text=report.value;if(options.download){var url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=h('a',{href:url,download:'nightfall-safe-diagnostics.txt'});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);status.textContent=tr('Отчёт подготовлен для скачивания.');return;}
+			if(!navigator.clipboard||!navigator.clipboard.writeText){fallback();return;}navigator.clipboard.writeText(text).then(function(){status.textContent=tr('Диагностика скопирована в буфер обмена.');}).catch(fallback);}});
+		function render(){var selected=boxes.filter(function(x){return x[1].checked;});report.value=tr('Nightfall — безопасная диагностика')+'\n'+selected.map(function(x){return x[0].label+': '+x[0].value;}).join('\n');copy.disabled=!selected.length;}
+		function fallback(){status.textContent=tr('Буфер недоступен. Выделите текст отчёта вручную.');report.focus();report.select();}
+		var footer=h('div',{'class':'nf-safe-foot'},[h('button',{type:'button','class':'btn',text:tr('Закрыть'),onclick:function(){dialog.close();}}),copy]);dialog.append(title,desc,list,report,status,footer);render();if(!fields.length)status.textContent=tr('Нет достоверных данных');
+		dialog.addEventListener('keydown',function(ev){if(ev.key!=='Tab')return;var a=Array.from(dialog.querySelectorAll('button,input,textarea')).filter(function(e){return !e.disabled&&e.getClientRects().length;});if(!a.length)return;if(ev.shiftKey&&document.activeElement===a[0]){ev.preventDefault();a[a.length-1].focus();}else if(!ev.shiftKey&&document.activeElement===a[a.length-1]){ev.preventDefault();a[0].focus();}});
+		dialog.addEventListener('close',function(){dialog.remove();if(opener&&opener.isConnected)opener.focus({preventScroll:true});},{once:true});document.body.append(dialog);if(typeof dialog.showModal!=='function'){dialog.remove();return false;}dialog.showModal();title.querySelector('button').focus({preventScroll:true});return true;
+	}

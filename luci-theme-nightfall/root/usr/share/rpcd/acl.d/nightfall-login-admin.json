@@ -1,0 +1,6 @@
+{
+	"nightfall-login-admin": {
+		"description": "Manage the Nightfall login page defaults and pre-login disclosure policy",
+		"write": { "ubus": { "nightfall.login": [ "get", "set" ] } }
+	}
+}

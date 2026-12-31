@@ -1,0 +1,274 @@
+	/* Opt-in interface preferences. Scheduled material is a read-only projection of
+	 * the saved profile; a clock tick must never change localStorage or flash. */
+	function systemDefaults() {
+		return { uiDayPreset: '', uiNightPreset: '', uiAutoAccent: 'off', uiMenuAlpha: 0,
+			uiCardAlpha: 0, uiMenuWidth: 0, uiStateMarks: false, uiTabStyle: 'theme',
+			uiSeasonDensity: 100, uiSeasonWind: 100 };
+	}
+	function systemValid(k, v) {
+		switch (k) {
+		case 'uiDayPreset': case 'uiNightPreset':
+			return v === '' || PRESETS.some(function (p) { return p[0] === v; });
+		case 'uiAutoAccent': return v === 'off' || v === 'background';
+		case 'uiMenuAlpha': case 'uiCardAlpha': return [0,70,85,100].indexOf(v) >= 0;
+		case 'uiMenuWidth': return [0,240,344].indexOf(v) >= 0;
+		case 'uiStateMarks': return typeof v === 'boolean';
+		case 'uiTabStyle': return ['theme','line','segments'].indexOf(v) >= 0;
+		case 'uiSeasonDensity': case 'uiSeasonWind': return Number.isInteger(v) && v >= 0 && v <= 100;
+		default: return false;
+		}
+	}
+	function systemScheduled() {
+		if (!prefs.schedule || root.hasAttribute('data-nf-fixed')) return null;
+		var id = prefs[scheduleDark() ? 'uiNightPreset' : 'uiDayPreset'];
+		return id && PRESETS.find(function (p) { return p[0] === id; });
+	}
+	function systemView() {
+		var choice = systemScheduled();
+		if (!choice) return prefs;
+		var out = Object.assign({}, prefs, { cusOn:false, cusBg:'', cusCard:'', cusText:'', cusFont:'', cusRadius:0, cusShadow:'' });
+		Object.keys(choice[2]).forEach(function (k) {
+			// A scheduled look must not turn animations on, or modify login/privacy settings.
+			if (k !== 'mode' && k !== 'motion' && k.indexOf('login') !== 0) out[k] = choice[2][k];
+		});
+		return out;
+	}
+	var systemPalette = {
+		snow:'#4b91c3', spring:'#b24d7b', summer:'#287c55', leaves:'#ac5815',
+		mica:'#296ea9', flat:'#456388', dots:'#506a98', grid:'#4d6e83', stars:'#6872c6',
+		aurora:'#218279', waves:'#5871bf', mesh:'#835ca5', drift:'#417e9f', neon:'#8a4cba',
+		sunset:'#ae573c', ocean:'#28798e', rain:'#426b92', tod:'#97724e', weather:'#477c93',
+		garland:'#ae4551', mountains:'#536daa', city:'#8561af', space:'#7659b1', lava:'#b95530',
+		cyber:'#a74585', rainglass:'#527da4', forest:'#497840', fogmount:'#896695', underwater:'#297b87', live:'#5376a3'
+	};
+	function systemAccent() {
+		var p = systemView();
+		return prefs.uiAutoAccent === 'background' ? (systemPalette[calendarScene(p.bg)] || p.accent) : p.accent;
+	}
+	var systemPaused = false, systemClockStamp = '';
+	function systemClockKey() { var p = systemScheduled(); return p ? (scheduleDark() ? 'n:' : 'd:') + p[0] : ''; }
+	function systemClockTick() {
+		if (systemClockKey() !== systemClockStamp) { applyAll(); refreshPanel(); }
+		else if (prefs.schedule) applyMode();
+	}
+	function systemApply(key) {
+		if (!key) systemClockStamp = systemClockKey();
+		[['tabs','uiTabStyle','theme'],['marks','uiStateMarks',false],['menu-alpha','uiMenuAlpha',0],['card-alpha','uiCardAlpha',0],['menu-width','uiMenuWidth',0],
+			['season-density','uiSeasonDensity',100],['season-wind','uiSeasonWind',100]].forEach(function (a) {
+			if (key && key !== a[1]) return;
+			var v = prefs[a[1]], attr = 'data-nf-ui-' + a[0];
+			if (!systemValid(a[1],v) || v === a[2]) root.removeAttribute(attr);
+			else root.setAttribute(attr, String(v));
+		});
+	}
+	function systemPause(value) {
+		systemPaused = !!value;
+		if (systemPaused) root.setAttribute('data-nf-decor', 'off'); else root.removeAttribute('data-nf-decor');
+		applyAll(); refreshPanel(); // no save()/push(); live monitoring is not changed
+	}
+	function systemKey(k) { return typeof k === 'string' && k.indexOf('ui') === 0 && Object.prototype.hasOwnProperty.call(systemDefaults(), k); }
+
+	/* Store only canonical LuCI route IDs (never raw URLs/session tokens). Unlike
+	 * the router's public visual preferences, favourites stay in this browser.
+	 * At EVERY render/restore a current ACL-filtered menu record is required. */
+	var systemPages = [], systemFavoriteIds = [], systemSeenMenu = false;
+	var systemFavoriteKey = 'nightfall-ui-favorites-v1', systemFavBox, systemFavPicker, systemFavNote;
+	function systemRoute(value) {
+		if (typeof value !== 'string' || value.length > 150) return false;
+		return /^admin\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/.test(value) && !/(?:^|\/)logout(?:\/|$)/.test(value);
+	}
+	function systemPermitted(records) {
+		var out = [], ids = Object.create(null);
+		(records || []).forEach(function (r) {
+			var a = r.a;
+			if (!a || !a.isConnected || !a.closest('#topmenu') || !r.title || a.getAttribute('aria-disabled') === 'true') return;
+			var u; try { u = new URL(a.href, location.href); } catch (_) { return; }
+			if (u.origin !== location.origin || u.search || u.hash || u.username || u.password) return;
+			var m = u.pathname.match(/\/(admin\/.+)$/);
+			if (!m || !systemRoute(m[1]) || ids[m[1]]) return;
+			ids[m[1]] = true; out.push({id:m[1],title:r.title,category:r.category || '',anchor:a});
+		});
+		return out;
+	}
+	function systemFilterIds(ids) {
+		if (!Array.isArray(ids)) return [];
+		return ids.slice(0,100).filter(function (id, i, a) {
+			return a.indexOf(id) === i && systemRoute(id) && systemPages.some(function (r) { return r.id === id && r.anchor.isConnected; });
+		}).slice(0,5);
+	}
+	function systemReadFavs() {
+		try { return systemFilterIds(JSON.parse(localStorage.getItem(systemFavoriteKey) || '[]')); } catch (_) { return []; }
+	}
+	function systemChangeFavs(ids, persist) {
+		systemFavoriteIds = systemFilterIds(ids);
+		if (persist && systemSeenMenu) {
+			try {
+				if (systemFavoriteIds.length) localStorage.setItem(systemFavoriteKey,JSON.stringify(systemFavoriteIds));
+				else localStorage.removeItem(systemFavoriteKey);
+			} catch (_) { /* browser storage may be unavailable */ }
+		}
+		systemRenderFavs();
+	}
+	function systemFavoriteLinks() {
+		return systemFilterIds(systemFavoriteIds).map(function (id, index) {
+			var r = systemPages.find(function (r) { return r.id === id; });
+			return h('a',{href:r.anchor.getAttribute('href'),text:r.title,title:r.title,'aria-label':r.title,'data-ui-index':String(index+1),'aria-current':r.anchor.pathname === location.pathname ? 'page' : null});
+		});
+	}
+	function systemRenderFavs() {
+		var menu = document.getElementById('topmenu');
+		if(!menu || !systemSeenMenu) return;
+		var links = systemFavoriteLinks();
+		if (systemFavBox) { systemFavBox.remove(); systemFavBox=null; }
+		if (links.length) {
+			systemFavBox = h('nav',{'class':'nf-ui-favorites','aria-label':tr('Моя панель')},[
+				h('strong',{text:tr('Моя панель')}),h('div',{},links)
+			]);
+			menu.parentNode.insertBefore(systemFavBox,menu);
+		}
+		var mobile = document.querySelector('#nf-sheet .nf-ui-sheet-favorites');
+		if (mobile) { var p = mobile.parentNode; mobile.remove(); systemMobileFavs(p); }
+		if (!systemFavPicker) return;
+		var focused = document.activeElement && document.activeElement.getAttribute('data-nf-favorite');
+		systemFavPicker.replaceChildren();
+		systemPages.forEach(function (r) {
+			var selected = systemFavoriteIds.indexOf(r.id) !== -1;
+			var cb = h('input',{type:'checkbox',checked:selected,disabled:!selected && links.length>=5,'data-nf-favorite':r.id,
+				onchange:function () {
+					systemChangeFavs(this.checked ? systemFavoriteIds.concat(r.id) : systemFavoriteIds.filter(function (id) { return id !== r.id; }),true);
+				}});
+			systemFavPicker.appendChild(h('label',{'class':'nf-pop-row'},[h('span',{text:r.title}),h('span',{'class':'cbi-checkbox'},[cb])]));
+			if (focused === r.id) cb.focus({preventScroll:true});
+		});
+		if (systemFavNote) systemFavNote.textContent = tr('Выбрано страниц') + ': ' + links.length + ' / 5';
+	}
+	function systemMobileFavs(panel) {
+		var links = systemFavoriteLinks();
+		if (links.length) panel.prepend(h('div',{'class':'nf-ui-sheet-favorites'},[h('strong',{text:tr('Моя панель')}),h('div',{},links)]));
+	}
+	document.addEventListener('nf-authorized-menu',function (e) {
+		if (!document.body || !document.body.classList.contains('nf-app')) return;
+		systemPages = systemPermitted(e.detail); systemSeenMenu = true;
+		systemChangeFavs(systemReadFavs(),false);
+	});
+	window.addEventListener('storage',function (e) {
+		if (e.key === systemFavoriteKey && systemSeenMenu) systemChangeFavs(systemReadFavs(),false);
+	});
+	function systemExport(out) {
+		var f = systemFilterIds(systemFavoriteIds);
+		if (systemSeenMenu && f.length) out.favoritePages = f;
+		return out;
+	}
+	function systemImport(obj) {
+		if (systemSeenMenu && obj && Array.isArray(obj.favoritePages)) systemChangeFavs(obj.favoritePages,true);
+	}
+
+	function systemPanel() {
+		// Native fields live in the existing authenticated panel/scenes dialog.
+		// Collapsed sections keep all incumbent controls at their original place.
+		if (!pop || !document.body || !document.body.classList.contains('nf-app')) return;
+		var local = [], daySelect, nightSelect;
+		// When the mobile header sticks, only its own small surface masks the
+		// controls that pass underneath. The surrounding popup stays glass.
+		pop.addEventListener('scroll', function () {
+			pop.classList.toggle('nf-ui-scrolled', pop.scrollTop > 1);
+		}, {passive:true});
+		function section(host, title, note, kids) {
+			var d = h('details',{'class':'nf-ui-settings'},[h('summary',{text:tr(title)})].concat(kids));
+			if (note) d.appendChild(h('p',{'class':'nf-pop-note',text:tr(note)}));
+			host.appendChild(d); return d;
+		}
+		function row(label,control) { return h('label',{'class':'nf-world-field'},[h('span',{text:tr(label)}),control]); }
+		function select(key,label,opts) {
+			var s = h('select',{'class':'nf-sel','data-ui-key':key,'aria-label':tr(label),onchange:function () {
+				set(key,typeof DEFAULTS[key] === 'number' ? +this.value : this.value);
+			}},opts.map(function(x){return h('option',{value:x[0],text:tr(x[1])});}));
+			local.push(function(){s.value=String(prefs[key]);});
+			return row(label,s);
+		}
+		function check(key,label,get,change) {
+			var c = h('input',{type:'checkbox','data-ui-key':key,onchange:function () {change(this.checked);}});
+			local.push(function(){c.checked=!!get();});
+			return h('label',{'class':'nf-pop-row'},[h('span',{text:tr(label)}),h('span',{'class':'cbi-checkbox'},[c])]);
+		}
+		function slider(key,label) {
+			var val=h('output',{'aria-hidden':'true'}), c=h('input',{type:'range',min:0,max:100,step:5,'data-ui-key':key,'aria-label':tr(label),
+				oninput:function(){val.textContent=this.value+'%';},
+				onchange:function(){set(key,+this.value);}});
+			local.push(function(){c.value=String(prefs[key]);val.textContent=c.value+'%';});
+			return h('label',{'class':'nf-rng'},[h('span',{'class':'nf-rng-t'},[h('span',{text:tr(label)}),val]),c]);
+		}
+		var pane=function(id){return pop.querySelector('.nf-pane[data-pane="'+id+'"]');};
+		var choices=[['','Текущая тема']].concat(PRESETS.map(function(p){return [p[0],p[1]];}));
+		section(pane('theme'),'Стили по расписанию','Действует при включённом расписании. Если стиль не выбран, меняется только светлый или тёмный режим.',[
+			daySelect=select('uiDayPreset','Дневной стиль',choices),nightSelect=select('uiNightPreset','Ночной стиль',choices)
+		]);
+		local.push(function(){ [daySelect,nightSelect].forEach(function(l){l.querySelector('select').disabled=!prefs.schedule || root.hasAttribute('data-nf-fixed');}); });
+		section(pane('theme'),'Акцент из фона','Цвет берётся из встроенной палитры фона; выбранный вручную цвет не стирается.',[
+			select('uiAutoAccent','Источник акцента',[['off','Свой цвет'],['background','Палитра фона']])
+		]);
+		var opacityChoices=[[0,'Как у темы'],[70,'70%'],[85,'85%'],[100,'100%']];
+		section(pane('look'),'Меню и карточки','Если стекло выключено, поверхности остаются непрозрачными.',[
+			select('uiMenuAlpha','Непрозрачность меню',opacityChoices),select('uiCardAlpha','Непрозрачность карточек',opacityChoices),
+			select('uiMenuWidth','Ширина развёрнутого меню',[[0,'Как у темы'],[240,'240 px'],[344,'344 px']]),
+			select('uiTabStyle','Вид вкладок',[['theme','Как у темы'],['line','Линия'],['segments','Сегменты']]),
+			check('uiStateMarks','Форма и подпись состояния',function(){return prefs.uiStateMarks;},function(v){set('uiStateMarks',v);})
+		]);
+		systemFavPicker=h('div',{'class':'nf-ui-fav-picker'}); systemFavNote=h('div',{'class':'nf-pop-note',role:'status'});
+		section(pane('look'),'Моя панель','До пяти доступных страниц. Избранное хранится в этом браузере.',[systemFavNote,systemFavPicker]);
+		systemRenderFavs();
+		section(pane('more'),'Режим без декора','Только до перезагрузки страницы. Графики и мониторинг продолжают работать.',[
+			check('temporaryPause','Приостановить фон',function(){return systemPaused;},systemPause)
+		]);
+		var seasonal=section(refs.worldBody,'Лепестки и листья','Только весна и осень. 100% сохраняет штатный эффект; погодные данные не меняются.',[
+			slider('uiSeasonDensity','Количество лепестков и листьев'),slider('uiSeasonWind','Ветер для лепестков и листьев')
+		]);
+		local.push(function(){seasonal.hidden=['spring','leaves'].indexOf(calendarScene(systemView().bg))<0;});
+		refs.systemRefresh=function(){local.forEach(function(f){f();});};
+	}
+
+	/* Add a readable state alongside the shape without replacing the app's badge
+	 * text or observers. Watch only while enabled; restore original accessible
+	 * names and roles on toggle-off, even for badges updated by a LuCI poll. */
+	var systemBadgeObserver, systemBadgeOriginal = new WeakMap();
+	function systemMark(b, on) {
+		var original = systemBadgeOriginal.get(b), status = !on ? '' : b.classList.contains('warn') ? tr('Внимание') :
+			b.classList.contains('bad') ? tr('Проблема') : b.classList.contains('ok') ? tr('Норма') : b.classList.contains('off') ? tr('Неактивно') : '';
+		if (!status) {
+			if (!original) return;
+			['role','aria-label'].forEach(function(k,i){if(original[i]===null)b.removeAttribute(k);else b.setAttribute(k,original[i]);});
+			b.removeAttribute('data-nf-ui-state'); systemBadgeOriginal.delete(b); return;
+		}
+		if (!original) {
+			original = [b.getAttribute('role'),b.getAttribute('aria-label')]; systemBadgeOriginal.set(b,original);
+		}
+		var label = (original[1] || b.textContent).trim();
+		var extra = label.toLowerCase().indexOf(status.toLowerCase())<0 ? status : '';
+		if(!original[0]) b.setAttribute('role','img');
+		b.setAttribute('aria-label',extra && label ? label+', '+extra : (label || status));
+		b.setAttribute('data-nf-ui-state',extra);
+	}
+	function systemMarkTree(el,on) {
+		if (!el || el.nodeType !== 1) return;
+		if (el.matches('.nf-badge,[data-nf-ui-state]')) systemMark(el,on);
+		el.querySelectorAll('.nf-badge,[data-nf-ui-state]').forEach(function(b){systemMark(b,on);});
+	}
+	function systemBadges() {
+		if(!window.MutationObserver || !document.body) return;
+		var box=document.getElementById('maincontent');
+		if(!box) return;
+		if(!prefs.uiStateMarks || prefs.ovBadges === false) {
+			if(systemBadgeObserver){systemBadgeObserver.disconnect();systemBadgeObserver=null;systemMarkTree(box,false);}
+		} else if(!systemBadgeObserver) {
+			systemMarkTree(box,true);
+			systemBadgeObserver=new MutationObserver(function(list){
+				list.forEach(function (m) {
+					var el=m.target.nodeType===1 ? m.target : m.target.parentElement;
+					if(el && (el.matches('.nf-badge') || el.hasAttribute('data-nf-ui-state'))) systemMark(el,el.matches('.nf-badge'));
+					if(m.type==='childList') m.addedNodes.forEach(function(n){systemMarkTree(n,true);});
+				});
+			});
+			systemBadgeObserver.observe(box,{subtree:true,childList:true,attributes:true,attributeFilter:['class'],characterData:true});
+		}
+	}
+	document.addEventListener('DOMContentLoaded',systemBadges);

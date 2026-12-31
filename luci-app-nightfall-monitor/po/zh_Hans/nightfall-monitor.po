@@ -4065,7 +4065,6 @@ msgstr "计划任务"
 msgid "Закрыть адрес %s для роутера на 24 часа?"
 msgstr "确定封禁地址 %s，让路由器在 24 小时内拒收它的数据包？"
 
-
 msgid "%d найдено"
 msgstr "找到 %d 个"
 
@@ -4647,7 +4646,6 @@ msgstr "无法将 Telegram 临时文件移交给用户 %s"
 
 msgid "("
 msgstr "（"
-
 
 msgid "дн"
 msgstr " 天 "
@@ -6137,3 +6135,41 @@ msgstr "重复次数"
 msgid "Детали события"
 msgstr "事件详情"
 
+msgid "WAN"
+msgstr "WAN"
+
+msgid "Внимание"
+msgstr "注意"
+
+msgid "Выбранный"
+msgstr "选定区间"
+
+msgid "Действия скрыты в персонализации."
+msgstr "操作已在个性化设置中隐藏。"
+
+msgid "Записей"
+msgstr "记录数"
+
+msgid "Максимум"
+msgstr "最大值"
+
+msgid "Не удалось открыть предпросмотр отчёта"
+msgstr "无法打开报告预览"
+
+msgid "Предыдущий"
+msgstr "前一区间"
+
+msgid "Распределение"
+msgstr "分布"
+
+msgid "Ресурсы"
+msgstr "资源"
+
+msgid "Событий"
+msgstr "事件数"
+
+msgid "Среднее"
+msgstr "平均值"
+
+msgid "Точки"
+msgstr "数据点"

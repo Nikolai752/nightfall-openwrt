@@ -24,7 +24,9 @@ bundle() {
 
 bundle htdocs/luci-static/resources/nightfall-overview.js 644 \
     overview/charts-details.js.part \
+    overview/chart-personalization.js.part \
     overview/polling.js.part \
+    overview/live-personalization.js.part \
     overview/live-tiles.js.part \
     overview/sampling.js.part \
     overview/order-drag.js.part \
@@ -47,10 +49,13 @@ bundle htdocs/luci-static/nightfall/nightfall.js 644 \
     theme/preferences-sync.js.part \
     theme/colors.js.part \
     theme/login.js.part \
+    theme/login-studio.js.part \
     theme/mobile.js.part \
     theme/dropdowns.js.part \
     theme/hints-navigation.js.part \
     theme/backgrounds-animation.js.part \
+    theme/overview-personalization.js.part \
+    theme/system-personalization.js.part \
     theme/appearance-weather.js.part \
     theme/settings-panel.js.part \
     theme/theme-editor.js.part \
@@ -78,4 +83,8 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/community.css.part \
     cascade/menu-search.css.part \
     cascade/glass-icons.css.part \
-    cascade/fluent-mac-icons.css.part
+    cascade/fluent-mac-icons.css.part \
+    cascade/overview-personalization.css.part \
+    cascade/system-personalization.css.part \
+    cascade/login-studio.css.part \
+    cascade/chart-personalization.css.part

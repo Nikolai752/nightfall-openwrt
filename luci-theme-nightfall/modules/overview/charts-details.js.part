@@ -106,12 +106,25 @@ function SVG(tag, attrs, children) {
 
 
 /* стиль графиков из настроек темы (Персонализация → Графики): заливка, линия, столбики, ступени; сглаживание */
+function nfPointMode() {
+	const k=document.documentElement.getAttribute('data-nf-chart');return k==='points'||k==='line-points';
+}
+function nfPointGap(times) {
+	if(!nfPointMode())return Infinity;
+	const d=[];for(let i=1;i<times.length;i++){const x=times[i]-times[i-1];if(Number.isFinite(x)&&x>0)d.push(x)}
+	d.sort((a,b)=>a-b);return d.length?d[Math.floor(d.length/2)]*1.5:Infinity;
+}
+
 function nfPlot(segs, H) {
-	const root = document.documentElement, kind = root.getAttribute('data-nf-chart') || 'area', smooth = root.getAttribute('data-nf-chart-smooth') !== 'off';
+	const root = document.documentElement, kind0 = root.getAttribute('data-nf-chart') || 'area', kind = ['area','line','bars','step','points','line-points'].includes(kind0) ? kind0 : 'area', smooth = kind !== 'line-points' && root.getAttribute('data-nf-chart-smooth') !== 'off';
 	const f = n => n.toFixed(1);
-	let line = '', area = '';
+	let line = '', area = '', points = '';
 	segs.forEach(p => {
 		if (!p.length) return;
+		if (kind === 'points' || kind === 'line-points') {
+			points += p.map(q => 'M'+f(q[0])+' '+f(q[1])+'h0.01').join('');
+			if(kind === 'points') return;
+		}
 		let d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
 		if (kind === 'bars') {   /* столбики: вертикальные штрихи цвета ряда (без заливки) */
 			p.forEach(q => { line += 'M' + f(q[0]) + ' ' + f(q[1]) + 'V' + H; });
@@ -138,9 +151,9 @@ function nfPlot(segs, H) {
 		}
 		else for (let i = 1; i < p.length; i++) d += 'L' + f(p[i][0]) + ' ' + f(p[i][1]);
 		line += d;
-		if (kind !== 'line') area += d + 'L' + f(p[p.length - 1][0]) + ' ' + H + 'L' + f(p[0][0]) + ' ' + H + 'Z';
+		if (kind !== 'line' && kind !== 'line-points') area += d + 'L' + f(p[p.length - 1][0]) + ' ' + H + 'L' + f(p[0][0]) + ' ' + H + 'Z';
 	});
-	return { line, area };
+	return { line, area, points };
 }
 
 /* time based mini graph; classes[i] is the colour class of series i */
@@ -157,10 +170,11 @@ function spark(classes, winSec) {
 	const parts = classes.map((c, i) => ({
 		area: SVG('path', { class: 'a ' + c, style: `fill:url(#${uid + i});opacity:1` }),
 		line: SVG('path', { class: 'l ' + c, pathLength: 1 }),
-		glint: SVG('path', { class: 's ' + c })
+		glint: SVG('path', { class: 's ' + c }),
+		points: SVG('path', { class: 'l nf-chart-dots ' + c, 'stroke-linecap':'round' })
 	}));
 	const el = SVG('svg', { class: 'nf-spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' },
-		[ SVG('defs', {}, grads) ].concat(parts.reduce((a, p) => a.concat([ p.area, p.line, p.glint ]), [])));
+		[ SVG('defs', {}, grads) ].concat(parts.reduce((a, p) => a.concat([ p.area, p.line, p.glint, p.points ]), [])));
 
 	return {
 		el,
@@ -168,12 +182,15 @@ function spark(classes, winSec) {
 			const now = times.length ? times[times.length - 1] : 0, lo = min || 0, span = (max - lo) || 1;
 			parts.forEach((p, i) => {
 				const vals = arrays[i] || [];
-				const pts = [];
+				const pts = [], segs=[pts]; let current=pts,last=null;const gap=nfPointGap(times);
 				for (let k = 0; k < times.length; k++) {
-					if (vals[k] == null || now - times[k] > win) continue;
-					pts.push([ W - (now - times[k]) / win * W, H - 2 - Math.max(0, Math.min(1, (vals[k] - lo) / span)) * (H - 4) ]);
+					if (vals[k] == null || now - times[k] > win) {if(nfPointMode())current=null;continue}
+					if(nfPointMode()&&last!=null&&times[k]-last>gap)current=null;
+					if(!current){current=[];segs.push(current)}
+					last=times[k];current.push([ W - (now - times[k]) / win * W, H - 2 - Math.max(0, Math.min(1, (vals[k] - lo) / span)) * (H - 4) ]);
 				}
-				const pl = nfPlot([ pts ], H);
+				const pl = nfPlot(segs, H);
+				p.points.setAttribute('d',pl.points);
 				p.line.setAttribute('d', pl.line);
 				p.glint.setAttribute('d', pl.line);
 				p.area.setAttribute('d', classes.length === 1 ? pl.area : '');
@@ -225,13 +242,17 @@ function keepOverviewTab(ev, dialog) {
 	}
 }
 
+let nfActiveDetail = null;
 function openDetail(key, from) {
+	/* A non-modal right inspector can switch to another read-only tile.
+	 * A centered dialog keeps the existing modal workflow. */
+	if (nfActiveDetail && nfActiveDetail.isSide()) nfActiveDetail.close(true, false);
 	if (INFO[key] && !document.querySelector('.nf-dlg-bg')) return openInfo(key, from);
 	const cfg = DETAIL[key];
 	if (!cfg || document.querySelector('.nf-dlg-bg')) return;
 	const two = v => String(v).padStart(2, '0');
 	const clock = (ts, long) => { const d = new Date(ts * 1000); return (long ? two(d.getDate()) + '.' + two(d.getMonth() + 1) + ' ' : '') + two(d.getHours()) + ':' + two(d.getMinutes()); };
-	let range = 'h', data = null;
+	let range = 'h', data = null, loadSeq = 0, closed = false;
 
 	const W = 600, H = 220;
 	const svg = SVG('svg', { class: 'nf-dchart', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
@@ -245,30 +266,75 @@ function openDetail(key, from) {
 		tabs[k] = E('button', { type: 'button', click: () => { range = k; load(); } }, tr(DRANGE[k][2]))));
 	const legend = E('div', { class: 'nf-dleg' }, cfg.cols.map(x => E('span', {}, [ E('i', { class: x[2] }), tr(x[1]) ])));
 
-	const bg = E('div', { class: 'nf-dlg-bg' });
-	const close = () => { document.removeEventListener('keydown', onKey); bg.classList.remove('on'); window.setTimeout(() => { bg.remove(); if (from && from.focus) from.focus(); }, 200); };
-	const onKey = ev => { if (ev.key === 'Escape') close(); else keepOverviewTab(ev, bg.firstElementChild); };
-	const dlg = E('div', { class: 'nf-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(cfg.title) }, [
+	const bg = E('div', { class: 'nf-dlg-bg nf-chart-dialog-bg' });
+	const mq = window.matchMedia('(min-width: 1250px)');
+	const isSide = () => bg.classList.contains('nf-chart-side');
+	const syncPlace = () => {
+		const side = mq.matches && nfChartAttr('details-place') === 'right';
+		bg.classList.toggle('nf-chart-side', side);
+		document.documentElement.toggleAttribute('data-nf-detail-open-right',side);
+		dlg.setAttribute('role', side ? 'complementary' : 'dialog');
+		if (side) dlg.removeAttribute('aria-modal'); else dlg.setAttribute('aria-modal','true');
+		if (from && from.isConnected) from.toggleAttribute('data-nf-detail-selected',side);
+	};
+	const close = (immediate=false, restore=true) => {
+		if (closed) return; closed=true; loadSeq++;
+		document.removeEventListener('keydown', onKey);
+		document.removeEventListener('nf-prefs', onPrefs);
+		if (mq.removeEventListener) mq.removeEventListener('change', syncPlace); else mq.removeListener(syncPlace);
+		analysis.dispose(); document.documentElement.removeAttribute('data-nf-detail-open-right'); if (from) from.removeAttribute('data-nf-detail-selected');
+		if (nfActiveDetail?.close === close) nfActiveDetail=null;
+		bg.classList.remove('on');
+		const finish = () => { bg.remove(); if (restore && from?.isConnected && from.focus) from.focus({preventScroll:true}); };
+		if (immediate) finish(); else window.setTimeout(finish,200);
+	};
+	const onKey = ev => {
+		if (isSide()) {
+			if (ev.key === 'Escape' && (dlg.contains(document.activeElement)||document.activeElement===from)) { ev.preventDefault(); close(); }
+		} else if (ev.key === 'Escape') close(); else keepOverviewTab(ev,dlg);
+	};
+	const dlg = E('div', { class: 'nf-dlg nf-chart-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(cfg.title) }, [
 		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': cfg.icon || (key === 'wan' || key === 'net' ? 'net' : key === 'cpu' ? 'system' : key) }), tr(cfg.title) ]), seg,
-			E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: close }, '×') ]),
-		stats, legend, wrap, xl, note ]);
+			E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: () => close() }, '×') ]),
+		E('div',{class:'nf-chart-dialog-scroll'},[stats, legend, wrap, xl, note]) ]);
 	bg.appendChild(dlg);
-	bg.addEventListener('mousedown', ev => { if (ev.target === bg) close(); });
+	bg.addEventListener('mousedown', ev => { if (ev.target === bg && !isSide()) close(); });
+	let analysis=nfChartAnalysis(dlg,wrap,svg,note,key,cfg);
+	const analysisPrefs=()=>[nfChartOn('chart-select'),nfChartOn('chart-select')&&nfChartOn('chart-compare'),nfChartOn('chart-events')].join(':');
+	const renderPrefs=()=>[nfChartAttr('chart'),nfChartAttr('thr-'+key)].join(':');
+	let analysisKey=analysisPrefs(),renderKey=renderPrefs();
+	const onPrefs=()=>{
+		if(closed)return;
+		syncPlace();
+		const nextAnalysis=analysisPrefs(),nextRender=renderPrefs();
+		if(nextAnalysis===analysisKey&&nextRender===renderKey)return;
+		const hadFocus=dlg.contains(document.activeElement);
+		if(nextAnalysis!==analysisKey){
+			analysis.dispose();analysis=nfChartAnalysis(dlg,wrap,svg,note,key,cfg);analysisKey=nextAnalysis;
+		}
+		renderKey=nextRender;
+		// Use the last response and current range; no new RPC or interval.
+		draw();
+		if(hadFocus&&!dlg.contains(document.activeElement))tabs[range]?.focus({preventScroll:true});
+	};
+	nfActiveDetail={close,isSide};
 	document.addEventListener('keydown', onKey);
-	document.body.appendChild(bg);
-	window.requestAnimationFrame(() => bg.classList.add('on'));
+	document.addEventListener('nf-prefs', onPrefs);
+	if (mq.addEventListener) mq.addEventListener('change',syncPlace); else mq.addListener(syncPlace);
+	document.body.appendChild(bg);syncPlace();
+	window.requestAnimationFrame(() => {if(!closed)bg.classList.add('on')});
 	const closeBtn = dlg.querySelector('.nf-dlg-x'); closeBtn.focus();
 
 	function draw() {
 		const R = DRANGE[range];
 		Object.keys(tabs).forEach(k => tabs[k].setAttribute('aria-pressed', String(k === range)));
-		svg.replaceChildren(); xl.replaceChildren(); tip.hidden = true;
-		if (!data || !data.rows) { note.textContent = data === false ? tr('Сборщик истории не запущен: графика нет.') : tr('Загружаю…'); stats.replaceChildren(); return; }
+		svg.replaceChildren(); xl.replaceChildren(); tip.hidden = true;wrap.onpointermove=null;wrap.onpointerleave=null;
+		if (!data || !data.rows) { note.textContent = data === false ? tr('Сборщик истории не запущен: графика нет.') : tr('Загружаю…'); stats.replaceChildren(); analysis.update(null); return; }
 		const end = data.now, win = R[1];
-		const rows = data.rows.filter(r => end - r[0] <= win);
-		if (rows.length < 2) { note.textContent = tr('Пока мало данных за этот период.'); stats.replaceChildren(); return; }
+		const rows = nfChartRows(data,end-win,end+1).filter(r=>r[0]<=end);
+		if (rows.length < 2) { note.textContent = tr('Пока мало данных за этот период.'); stats.replaceChildren(); analysis.update(null); return; }
 		note.textContent = '';
-		const series = cfg.cols.map(x => rows.map(r => r[x[0]] != null && (cfg.neg ? isFinite(r[x[0]]) : r[x[0]] >= 0) ? r[x[0]] : null));
+		const series = cfg.cols.map(x => rows.map(r => nfChartValue(r[x[0]],cfg.neg)));
 		const all = [].concat(...series).filter(v => v != null);
 		const hi = cfg.ceil(all.length ? Math.max(...all) : 1), lo = cfg.floor || 0, span = (hi - lo) || 1;
 		const t0 = end - win;
@@ -288,9 +354,14 @@ function openDetail(key, from) {
 			if (ad) svg.appendChild(SVG('path', { class: 'a ' + cfg.cols[si][2], d: ad }));
 			svg.appendChild(SVG('path', { class: 'l ' + cfg.cols[si][2], d, pathLength: 1 }));
 		});
+		const chartCtx={key,cfg,svg,xl,rows,series,W,H,X,Y,hi,lo,t0,win,end,range,data};
+		const advanced=nfChartRenderMode(chartCtx);
+		note.textContent=advanced.description||'';
+		if(advanced.legend)note.append(E('div',{class:'nf-chart-mode-legend'},advanced.legend.map(([cl,label])=>E('span',{},[E('i',{class:'nf-chart-heat-'+cl}),label]))));
 		const cur = SVG('line', { class: 'cur', y1: 0, y2: H, x1: 0, x2: 0, visibility: 'hidden' });
-		svg.appendChild(cur);
-		for (const f of [ 0, .25, .5, .75, 1 ]) xl.appendChild(E('span', {}, clock(t0 + win * f, range !== 'h' && win > 86400 * 1.5)));
+		if(advanced.time){svg.appendChild(cur);for (const f of [ 0, .25, .5, .75, 1 ]) xl.appendChild(E('span', {}, clock(t0 + win * f, range !== 'h' && win > 86400 * 1.5)));}
+		else if(advanced.labels)nfChartLabel(xl,advanced.labels);
+		analysis.update(Object.assign(chartCtx,{time:advanced.time}));
 
 		const st = cfg.cols.map((x, si) => {
 			const v = series[si].filter(q => q != null);
@@ -313,14 +384,21 @@ function openDetail(key, from) {
 			const px = x / W * r.width;
 			tip.style.left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, px + 12)) + 'px';
 		};
-		wrap.onpointermove = move;
+		wrap.onpointermove = advanced.time ? move : advanced.inspect ? ev=>{
+			const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;
+			const f=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),fy=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)),item=advanced.inspect(f,fy);
+			if(!item){tip.hidden=true;return;}
+			tip.replaceChildren(E('span',{},item.title),...item.rows.map(([label,value])=>E('div',{},[label+' ',E('b',{},String(value))])));
+			tip.hidden=false;tip.style.left=Math.max(4,Math.min(r.width-tip.offsetWidth-4,f*r.width+12))+'px';
+		}:null;
 		wrap.onpointerleave = () => { cur.setAttribute('visibility', 'hidden'); tip.hidden = true; };
 	}
 
 	function load() {
-		draw();
-		const src = cfg.load ? cfg.load(range) : fs.exec(HIST, [ 'series', DRANGE[range][0] ]).then(res => JSON.parse(res.stdout));
-		src.then(d => { data = d; if (data && data.info && !data.info.started) data = false; draw(); }).catch(() => { data = false; draw(); });
+		const seq=++loadSeq;data=null;draw();
+		const read=cfg.load?cfg.load(range):(range==='h'?fineHistory():fs.exec(HIST,['series',DRANGE[range][0]])).then(res=>JSON.parse(res.stdout));
+		read.then(d=>{if(closed||seq!==loadSeq)return;data=d;if(data&&data.info&&!data.info.started)data=false;draw()})
+			.catch(()=>{if(!closed&&seq===loadSeq){data=false;draw()}});
 	}
 	load();
 }

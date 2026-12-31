@@ -1,0 +1,257 @@
+/* Login studio: client-only overrides, separate from synced theme preferences.
+ * The server's summary policy is authoritative. Never obtain a metric not present
+ * in the existing authenticated/anonymous view markup. */
+var LOGIN_STUDIO_KEY = 'nightfall-login-local-v1';
+var LS_ENUM = {
+ style:['stock','fluent','mac','material','gnome'],layout:['stock','wide','compact'],position:['auto','left','right','top'],
+ clockFace:['stock','analog','flip','expressive','minimal','stack','segment','seconds','dual','outline'],
+ clockSize:['stock','small','large','xl'],clockAccent:['theme','cool','warm'],hourFormat:['locale','24','12'],
+ clockZone1:['local','UTC','Europe/Moscow','Europe/London','Europe/Paris','Asia/Yekaterinburg','Asia/Tokyo','America/New_York'],
+ clockZone2:['local','UTC','Europe/Moscow','Europe/London','Europe/Paris','Asia/Yekaterinburg','Asia/Tokyo','America/New_York'],
+ cardFace:['stock','capsule','circle','gauge','list','organic','strip','vertical','colors','asymmetric'],
+ loginBg:['mica','flat','aurora','waves','tod','rain','sunset','mountains','city','space','lava','cyber','rainglass','forest','fogmount','underwater','photo'],
+ loginSeason:['off','seasonal','winter','spring','summer','autumn'],
+ constKind:['off','net','bubbles','meteors','rain','sparks','matrix','petals','ripples','orbits','confetti']
+};
+var LS_CELLS = ['net','speed','test','up','fw','temp','cpu','mem','clients','none'];
+var LS_DEFAULT = {style:'stock',layout:'stock',position:'auto',clockFace:'stock',clockSize:'stock',clockAccent:'theme',hourFormat:'locale',clockZone1:'local',clockZone2:'UTC',calendar:false,cardFace:'stock',intensity:100,photoDim:0,photoBlur:0,noEffects:false,soft:false,title:'',welcome:''};
+var LS_BOOL = ['calendar','loginClock','loginInfo','constLogin','noEffects','soft'];
+var LS_RANGE = {intensity:[0,150],photoDim:[0,80],photoBlur:[0,20]};
+function loginStudioClean(value) {
+ var out = Object.create(null);
+ if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+ Object.keys(value).forEach(function(k) {
+   var v=value[k];
+   if (Object.prototype.hasOwnProperty.call(LS_ENUM,k) && LS_ENUM[k].indexOf(v)>=0) out[k]=v;
+   else if (LS_BOOL.indexOf(k)>=0 && typeof v==='boolean') out[k]=v;
+   else if (Object.prototype.hasOwnProperty.call(LS_RANGE,k) && Number.isInteger(v) && v>=LS_RANGE[k][0] && v<=LS_RANGE[k][1]) out[k]=v;
+   else if (k==='loginCells' && Array.isArray(v) && v.length===3 && v.every(function(x){return LS_CELLS.indexOf(x)>=0;})) out[k]=v.slice();
+   else if ((k==='title'||k==='welcome') && typeof v==='string' && Array.from(v).length<=(k==='title'?40:70) && !/[\u0000-\u001f\u007f]/.test(v)) out[k]=v;
+ });
+ return out;
+}
+var loginStudioLocal, loginStudioAdmin, loginStudioInfo, loginStudioGear, loginStudioDialog, loginStudioModal, loginStudioLock, loginStudioAside, loginStudioFace, loginStudioDate, loginStudioCalendar, loginStudioWelcome, loginStudioOrigTitle, loginStudioOrigParent, loginStudioTimer=0, loginStudioSignature='', loginStudioPanelOpen=false;
+function loginStudioRead() {
+ try { return loginStudioClean(JSON.parse(window.localStorage.getItem(LOGIN_STUDIO_KEY)||'{}')); } catch(e) { return Object.create(null); }
+}
+function loginStudioContext() { return document.body && document.body.classList.contains('nf-blank') && document.getElementById('view'); }
+function loginStudioValue(key,fallback) {
+ var info=loginStudioContext();
+ if(!info) return fallback;
+ if(loginStudioInfo!==info || !loginStudioLocal) {
+  loginStudioInfo=info;loginStudioLocal=loginStudioRead();
+  try { loginStudioAdmin=loginStudioClean(JSON.parse(info.dataset.loginDefaults||'{}')); }catch(e){loginStudioAdmin=Object.create(null);}
+ }
+ if(key==='loginInfo' && (info.dataset.local!=='1'||info.dataset.loginPolicy==='off'))return false;
+ if(Object.prototype.hasOwnProperty.call(loginStudioLocal,key))return loginStudioLocal[key];
+ if(Object.prototype.hasOwnProperty.call(loginStudioAdmin,key))return loginStudioAdmin[key];
+ return fallback;
+}
+function loginStudioGet(k){return loginStudioValue(k,Object.prototype.hasOwnProperty.call(LS_DEFAULT,k)?LS_DEFAULT[k]:prefs[k]);}
+function loginStudioSummaryAllowed(){var i=loginStudioContext();return !!(i&&i.dataset.local==='1'&&i.dataset.loginPolicy!=='off');}
+function loginStudioSave(k,v) {
+ if(!loginStudioContext())return;
+ var patch={};patch[k]=v;patch=loginStudioClean(patch);
+ if(!Object.prototype.hasOwnProperty.call(patch,k))return;
+ loginStudioGet(k);loginStudioLocal[k]=patch[k];
+ try{window.localStorage.setItem(LOGIN_STUDIO_KEY,JSON.stringify(loginStudioLocal));}catch(e){/* session-only */}
+ applyAll();loginStudioRender();
+}
+function loginStudioReset() {
+ try { window.localStorage.removeItem(LOGIN_STUDIO_KEY); }catch(e){}
+ loginStudioLocal=Object.create(null);applyAll();loginStudioRender();loginStudioBuildPanel();
+}
+var LS_TEXT = {
+ settings:['Настройки входа','Sign-in appearance','登录外观'],local:['Только этот браузер','This browser only','仅此浏览器'],admin:['Для всех устройств — после входа администратора','All devices — after administrator sign-in','所有设备 — 管理员登录后设置'],
+ reset:['Как установлено администратором','Restore administrator defaults','恢复管理员默认值'],close:['Закрыть','Close','关闭'],done:['Готово','Done','完成'],display:['Оформление','Appearance','外观'],summary:['Сводка и карточки','Summary and cards','概览与卡片'],effects:['Фон и эффекты','Background and effects','背景与效果'],
+ style:['Стиль экрана входа','Sign-in style','登录样式'],layout:['Компоновка','Layout','布局'],position:['Расположение сводки','Summary position','概览位置'],clockFace:['Тип часов','Clock face','时钟样式'],clockSize:['Размер часов','Clock size','时钟大小'],clockAccent:['Цвет часов','Clock accent','时钟颜色'],hourFormat:['Формат времени','Time format','时间格式'],clockZone1:['Часовой пояс 1','Time zone 1','时区 1'],clockZone2:['Часовой пояс 2','Time zone 2','时区 2'],
+ loginClock:['Часы и дата','Clock and date','时钟与日期'],calendar:['Календарная плитка','Calendar tile','日历卡片'],loginInfo:['Сводка о роутере','Router summary','路由器概览'],cardFace:['Вид карточек','Card appearance','卡片样式'],loginCells:['Карточки на входе','Sign-in cards','登录卡片'],loginBg:['Фон входа','Sign-in background','登录背景'],loginSeason:['Сезонный эффект','Seasonal effect','季节效果'],constLogin:['Анимированный фон','Animated background','动态背景'],constKind:['Вид анимации','Animation type','动画类型'],intensity:['Интенсивность частиц','Particle intensity','粒子强度'],photoDim:['Затемнение фото','Photo dimming','照片变暗'],photoBlur:['Размытие фото','Photo blur','照片模糊'],noEffects:['Без эффектов','No effects','无效果'],soft:['Мягкое появление','Soft appearance','柔和出现'],title:['Заголовок','Title','标题'],welcome:['Приветствие','Greeting','问候语'],after:['Фото и логотип загружаются после входа.','Photo and logo are managed after sign-in.','登录后管理照片和标志。'],
+ denied:['Сводка недоступна по политике администратора или вне локальной сети.','Summary is unavailable under the administrator policy or outside the local network.','管理员策略或非本地网络下无法查看概览。'],stock:['Как у темы','Default','默认'],fluent:['Windows 11 / Fluent','Windows 11 / Fluent','Windows 11 / Fluent'],mac:['macOS','macOS','macOS'],material:['Android / Material','Android / Material','Android / Material'],gnome:['GNOME','GNOME','GNOME'],wide:['Широкая','Wide','宽屏'],compact:['Компактная','Compact','紧凑'],auto:['Авто','Auto','自动'],left:['Слева','Left','左侧'],right:['Справа','Right','右侧'],top:['Сверху','Top','上方'],
+ analog:['Аналоговые','Analog','指针'],flip:['Перекидные','Flip','翻页'],expressive:['Expressive','Expressive','Expressive'],minimal:['Минимальные','Minimal','极简'],stack:['Вертикальные','Stacked','垂直'],segment:['Сегментные','Segmented','数码管'],seconds:['Секундная дуга','Seconds arc','秒环'],dual:['Два часовых пояса','Two time zones','双时区'],outline:['Контурные','Outline','轮廓'],small:['Компактный','Small','小'],large:['Крупный','Large','大'],xl:['XL','XL','特大'],theme:['Цвет темы','Theme color','主题颜色'],cool:['Холодный','Cool','冷色'],warm:['Тёплый','Warm','暖色'],locale:['Как в браузере','Browser format','浏览器格式'],localZone:['Местное время','Local time','本地时间'],
+ capsule:['Капсулы','Capsules','胶囊'],circle:['Круги','Circles','圆形'],gauge:['Шкалы','Gauges','仪表'],list:['Сводная','Summary list','列表'],organic:['Модульные','Modular','模块化'],strip:['Строка состояния','Status strip','状态条'],vertical:['Вертикальные','Vertical','垂直'],colors:['Цветные','Colored','彩色'],asymmetric:['Асимметричные','Asymmetric','不对称'],none:['— пусто —','— empty —','— 空 —'],
+ mica:['Как у темы','Mica','Mica'],flat:['Однотонный','Solid','纯色'],aurora:['Аврора','Aurora','极光'],waves:['Волны','Waves','波浪'],tod:['По времени','Time of day','时段'],rain:['Дождь','Rain','雨'],sunset:['Закат','Sunset','日落'],mountains:['Горы','Mountains','山脉'],city:['Город','City','城市'],space:['Космос','Space','宇宙'],lava:['Лава','Lava','熔岩'],cyber:['Синтвейв','Synthwave','赛博'],rainglass:['Ливень','Rain glass','雨玻璃'],forest:['Лес','Forest','森林'],fogmount:['Туман','Fog','雾'],underwater:['Глубина','Underwater','水下'],photo:['Своё фото','Custom photo','自定义照片'],
+ off:['Выключено','Off','关闭'],seasonal:['Авто','Auto','自动'],winter:['Зима','Winter','冬季'],spring:['Весна','Spring','春季'],summer:['Лето','Summer','夏季'],autumn:['Осень','Autumn','秋季'],net:['Созвездия','Constellations','星座'],bubbles:['Пузыри','Bubbles','气泡'],meteors:['Звёзды','Stars','星星'],sparks:['Искры','Sparks','火花'],matrix:['Код','Matrix','代码'],petals:['Лепестки','Petals','花瓣'],ripples:['Круги','Ripples','涟漪'],orbits:['Орбиты','Orbits','轨道'],confetti:['Конфетти','Confetti','彩纸']
+};
+function lsLang(){var lg=root.lang||'';return /^zh/i.test(lg)?2:/^ru|^uk|^be/i.test(lg)?0:1;}
+function lsText(k){return LS_TEXT[k]?LS_TEXT[k][lsLang()]:k==='12'?'12 h (AM/PM)':k==='24'?'24 h':k==='local' ? LS_TEXT.localZone[lsLang()]:k;}
+function lsEl(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+function lsBtn(text,fn,cls){var b=lsEl('button',cls||'cbi-button',text);b.type='button';b.addEventListener('click',fn);return b;}
+function lsCellText(k){var T=[LTXT.ru,LTXT.en,LTXT.zh][lsLang()];return k==='none'?lsText('none'):T[k==='clients'?'cl':k]||k;}
+function lsSvg(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.keys(attrs||{}).forEach(function(k){e.setAttribute(k,attrs[k]);});return e;}
+function lsCellIcon(k){
+ var paths={net:'M3 9a13 13 0 0 1 18 0M6 13a8 8 0 0 1 12 0M10 17a3 3 0 0 1 4 0M12 21h.01',speed:'M4 19a9 9 0 1 1 16 0M12 13l4-4M12 13h.01',test:'M4 19V5h16v14zM7 15l4-4 3 2 3-5',up:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l3 2',fw:'M5 4h14v16H5zM8 8h8M8 12h8',temp:'M10 4a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 8v8',cpu:'M7 7h10v10H7zM10 1v6M14 1v6M10 17v6M14 17v6M1 10h6M1 14h6M17 10h6M17 14h6',mem:'M3 5h18v13H3zM6 8v6M10 8v6M14 8v6M18 8v6',clients:'M3 4h13v11H3zM8 18h4M18 9h4v11h-4z',none:'M5 12h14'};
+ var svg=lsSvg('svg',{viewBox:'0 0 24 24',width:16,height:16,'aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'});svg.appendChild(lsSvg('path',{d:paths[k]||paths.none}));return svg;
+}
+function lsCellButton(button,k){button.replaceChildren(lsCellIcon(k),lsEl('span','',lsCellText(k)));}
+function lsAnalog(now) {
+ var s=lsSvg('svg',{viewBox:'0 0 120 120','aria-hidden':'true',class:'nf-ls-analog'});s.appendChild(lsSvg('circle',{cx:60,cy:60,r:55,fill:'none',stroke:'currentColor','stroke-width':2}));
+ for(var k=0;k<12;k++){var a=k*Math.PI/6;s.appendChild(lsSvg('line',{x1:60+49*Math.sin(a),y1:60-49*Math.cos(a),x2:60+43*Math.sin(a),y2:60-43*Math.cos(a),stroke:'currentColor','stroke-width':2,'stroke-linecap':'round'}));}
+ [[(now.getHours()%12+now.getMinutes()/60)*30,29,4],[now.getMinutes()*6,40,3],[now.getSeconds()*6,47,1.5]].forEach(function(z,i){s.appendChild(lsSvg('line',{x1:60,y1:60,x2:60+z[1]*Math.sin(z[0]*Math.PI/180),y2:60-z[1]*Math.cos(z[0]*Math.PI/180),stroke:i===2?'var(--nf-ls-clock-accent)':'currentColor','stroke-width':z[2],'stroke-linecap':'round'}));});return s;
+}
+function lsTime(now,zone,format){var opt={hour:'2-digit',minute:'2-digit'};if(zone&&zone!=='local')opt.timeZone=zone;if(format!=='locale')opt.hour12=format==='12';try{return new Intl.DateTimeFormat(root.lang||undefined,opt).formatToParts(now);}catch(e){return new Intl.DateTimeFormat(undefined,{hour:'2-digit',minute:'2-digit'}).formatToParts(now);}}
+function lsParts(parts){var val={hour:'',minute:'',dayPeriod:''};parts.forEach(function(p){if(Object.prototype.hasOwnProperty.call(val,p.type))val[p.type]=p.value;});return val;}
+function lsVisibleClock(){
+ if(!loginStudioFace||!loginStudioLock)return;
+ var now=new Date(),format=loginStudioGet('hourFormat'),face=loginStudioGet('clockFace'),parts=lsParts(lsTime(now,'local',format)),label=parts.hour+':'+parts.minute+(parts.dayPeriod?' '+parts.dayPeriod:'');
+ var native=face==='stock'&&loginStudioGet('clockSize')==='stock'&&loginStudioGet('clockAccent')==='theme'&&format==='locale'&&loginStudioGet('layout')!=='wide';
+ loginStudioLock.classList.toggle('nf-ls-custom-clock',!native);loginStudioFace.hidden=native;
+ var tickSignature=[face,label,face==='analog'||face==='seconds'?now.getSeconds():'',loginStudioGet('clockZone1'),loginStudioGet('clockZone2'),now.toDateString(),native].join('|');
+ if(tickSignature===loginStudioSignature)return;loginStudioSignature=tickSignature;
+ var d=lsEl('div','nf-ls-clock-value');d.setAttribute('aria-label',label);
+ function addText(parent,cl,txt){parent.appendChild(lsEl('span',cl,txt));}
+ if(face==='analog'){d.appendChild(lsAnalog(now));addText(d,'nf-ls-clock-secondary',label);}
+ else if(face==='dual'){['clockZone1','clockZone2'].forEach(function(k){var zone=loginStudioGet(k),p=lsParts(lsTime(now,zone,format)),z=lsEl('div','nf-ls-zone');addText(z,'nf-ls-zone-label',zone==='local'?lsText('localZone'):zone.replace(/_/g,' '));addText(z,'nf-ls-zone-time',p.hour+':'+p.minute);if(p.dayPeriod)addText(z,'nf-ls-period',p.dayPeriod);d.appendChild(z);});}
+ else if(face==='segment'){
+  var nums=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgecd','abc','abcdefg','abfgcd'],pts=['6,2 28,2 32,6 28,10 6,10 2,6','29,11 33,7 37,11 37,30 33,34 29,30','29,39 33,35 37,39 37,58 33,62 29,58','6,59 28,59 32,63 28,67 6,67 2,63','1,39 5,35 9,39 9,58 5,62 1,58','1,11 5,7 9,11 9,30 5,34 1,30','6,30 28,30 32,34 28,38 6,38 2,34'];
+  var seg=lsEl('div','nf-ls-segments');(parts.hour+':'+parts.minute).split('').forEach(function(n){if(n===':'){addText(seg,'nf-ls-colon',':');return;}var on=nums[Number(n)];if(!on){addText(seg,'nf-ls-colon',n);return;}var svg=lsSvg('svg',{viewBox:'0 0 38 68','aria-hidden':'true'});pts.forEach(function(p,i){svg.appendChild(lsSvg('polygon',{points:p,fill:on.indexOf('abcdefg'[i])>=0?'var(--nf-ls-seg-on)':'var(--nf-ls-seg-off)'}));});seg.appendChild(svg);});d.appendChild(seg);
+ }else{
+  var digits=lsEl('div','nf-ls-digits');addText(digits,'nf-ls-hours',parts.hour);if(face!=='stack')addText(digits,'nf-ls-colon',':');addText(digits,'nf-ls-minutes',parts.minute);d.appendChild(digits);
+  if(face==='seconds'){var r=lsEl('div','nf-ls-second-ring',String(now.getSeconds()));r.style.setProperty('--seconds',now.getSeconds()/60*100+'%');r.setAttribute('aria-label',String(now.getSeconds()));d.appendChild(r);}
+ }
+ if(parts.dayPeriod&&face!=='dual'&&face!=='analog')addText(d,'nf-ls-period',parts.dayPeriod);
+ var date=lsEl('div','nf-ls-date',now.toLocaleDateString(root.lang||undefined,{weekday:'long',day:'numeric',month:'long'}));loginStudioFace.replaceChildren(d,date);
+ if(loginStudioCalendar){loginStudioCalendar.replaceChildren(lsEl('strong','',String(now.getDate())),lsEl('span','',now.toLocaleDateString(root.lang||undefined,{weekday:'long',month:'long',year:'numeric'})));}
+}
+function loginStudioRender(){
+ var info=loginStudioContext();if(!info)return;
+ var modal=document.querySelector('.modal.login'),lock=document.querySelector('.nf-lock');if(!modal||!lock)return;
+ if(loginStudioModal!==modal){loginStudioModal=modal;loginStudioLock=lock;loginStudioOrigParent=lock.parentNode;loginStudioOrigTitle=modal.querySelector('h4')?.textContent||'';
+  loginStudioAside=lsEl('aside','nf-ls-summary');loginStudioFace=lsEl('div','nf-ls-face');lock.insertBefore(loginStudioFace,lock.lastChild);loginStudioCalendar=lsEl('div','nf-ls-calendar');loginStudioWelcome=lsEl('p','nf-ls-welcome');modal.querySelector('h4')?.after(loginStudioWelcome);loginStudioSignature='';
+ }
+ var layout=loginStudioGet('layout'),position=loginStudioGet('position');
+ ['style','layout','position','clockFace','clockSize','clockAccent','cardFace'].forEach(function(k){root.setAttribute('data-nf-ls-'+k.toLowerCase(),loginStudioGet(k));});
+ document.body.toggleAttribute('data-nf-ls-photo',loginStudioGet('photoDim')>0||loginStudioGet('photoBlur')>0);root.style.setProperty('--nf-ls-photo-dim',loginStudioGet('photoDim')/100);root.style.setProperty('--nf-ls-photo-blur',loginStudioGet('photoBlur')+'px');root.toggleAttribute('data-nf-ls-soft',loginStudioGet('soft')&&!loginStudioGet('noEffects'));
+ var title=modal.querySelector('h4');if(title)title.textContent=loginStudioGet('title')||loginStudioOrigTitle;
+ loginStudioWelcome.textContent=loginStudioGet('welcome');loginStudioWelcome.hidden=!loginStudioGet('welcome');
+ var stats=modal.querySelector('.nf-stats'),plate=modal.querySelector('.nf-plate');var wide=layout==='wide';
+ if(wide){if(!loginStudioAside.isConnected)modal.appendChild(loginStudioAside);if(lock.parentNode!==loginStudioAside)loginStudioAside.prepend(lock);if(loginStudioCalendar.parentNode!==loginStudioAside)loginStudioAside.appendChild(loginStudioCalendar);if(stats&&stats.parentNode!==loginStudioAside)loginStudioAside.appendChild(stats);}
+ else{if(lock.parentNode!==loginStudioOrigParent)loginStudioOrigParent.appendChild(lock);if(plate&&stats&&stats.parentNode!==modal)plate.after(stats);if(plate&&loginStudioCalendar.parentNode!==modal)plate.after(loginStudioCalendar);if(loginStudioAside.isConnected)loginStudioAside.remove();}
+ loginStudioCalendar.hidden=!loginStudioGet('calendar');
+ if(stats){stats.hidden=!loginStudioSummaryAllowed()||!loginStudioGet('loginInfo');Array.from(stats.children).forEach(function(c){var key=c.dataset.metric;if((key==='cpu'||key==='mem')&&loginStudioGet('cardFace')==='gauge'){var value=Number(info.dataset[key]);if(info.dataset[key]!==''&&Number.isFinite(value)&&value>=0&&value<=100)c.style.setProperty('--nf-ls-gauge',value+'%');else c.style.removeProperty('--nf-ls-gauge');}else c.style.removeProperty('--nf-ls-gauge');});}
+ lsVisibleClock();
+ if(!loginStudioTimer)loginStudioTimer=window.setInterval(function(){if(document.hidden)return;var face=loginStudioGet('clockFace');if(face==='stock'&&loginStudioGet('clockSize')==='stock'&&loginStudioGet('clockAccent')==='theme'&&loginStudioGet('hourFormat')==='locale'&&loginStudioGet('layout')!=='wide'&&!loginStudioGet('calendar'))return;lsVisibleClock();},1000);
+ if(!loginStudioGear){loginStudioGear=lsBtn('',loginStudioOpen,'nf-ls-gear');loginStudioGear.setAttribute('aria-label',lsText('settings'));loginStudioGear.setAttribute('aria-haspopup','dialog');var gearIcon=lsSvg('svg',{viewBox:'0 0 24 24',width:20,height:20,'aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round'});gearIcon.append(lsSvg('path',{d:'M10 3h4l.6 2.4 2 .9 2.2-1.2 2 3.4-1.7 1.8.2 2.3 2 1.5-2 3.4-2.4-.7-1.9 1.1-.6 2.6h-4l-.6-2.6-1.9-1.1-2.4.7-2-3.4 2-1.5.2-2.3L3 8.5l2-3.4 2.2 1.2 2-.9z'}),lsSvg('circle',{cx:12,cy:12,r:3}));loginStudioGear.append(gearIcon,lsEl('span','nf-ls-gear-text',lsText('settings')));document.body.appendChild(loginStudioGear);}
+}
+function loginStudioOpen(){
+ if(!loginStudioDialog){loginStudioDialog=lsEl('dialog','nf-ls-dialog');loginStudioDialog.setAttribute('aria-label',lsText('settings'));document.body.appendChild(loginStudioDialog);loginStudioDialog.addEventListener('close',function(){loginStudioPanelOpen=false;loginStudioGear.focus({preventScroll:true});});}
+ loginStudioBuildPanel();if(!loginStudioDialog.open){loginStudioDialog.showModal();loginStudioPanelOpen=true;}
+}
+function loginStudioBuildPanel(){
+ if(!loginStudioDialog)return;
+ var d=loginStudioDialog;d.replaceChildren();var head=lsEl('div','nf-ls-head');head.append(lsEl('strong','',lsText('settings')),lsBtn('×',function(){d.close();},'cbi-button nf-ls-close'));head.lastChild.setAttribute('aria-label',lsText('close'));d.appendChild(head);
+ var scope=lsEl('div','nf-ls-scope');scope.append(lsEl('b','',lsText('local')),lsBtn(['Посмотреть результат','Preview result','预览效果'][lsLang()],function(){d.close();}),lsBtn(lsText('admin'),function(){d.close();document.querySelector('#luci_password')?.focus();}),lsBtn(lsText('reset'),loginStudioReset));d.appendChild(scope);
+ function heading(k){d.appendChild(lsEl('h3','nf-ls-heading',lsText(k)));}
+ function control(k,el){var label=lsEl('label','nf-ls-label');label.append(lsEl('span','',lsText(k)),el);d.appendChild(label);}
+ function enumRow(k){var row=lsEl('div','nf-ls-options');row.setAttribute('role','group');row.setAttribute('aria-label',lsText(k));LS_ENUM[k].forEach(function(v){var txt=k.indexOf('clockZone')===0&&v==='local'?lsText('localZone'):lsText(v),b=lsBtn(txt,function(){loginStudioSave(k,v);row.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b));});},'cbi-button');b.setAttribute('aria-pressed',String(loginStudioGet(k)===v));if(k==='loginBg'&&v==='photo'&&loginStudioGet(k)!=='photo'){try{b.disabled=!window.localStorage.getItem(PHOTOKEY);}catch(e){b.disabled=true;}}row.appendChild(b);});d.append(lsEl('div','nf-ls-label',lsText(k)),row);}
+ function toggle(k){var input=lsEl('input');input.type='checkbox';input.checked=!!loginStudioGet(k);input.addEventListener('change',function(){loginStudioSave(k,input.checked);});control(k,input);}
+ function range(k){var input=lsEl('input');input.type='range';input.setAttribute('aria-label',lsText(k));input.min=LS_RANGE[k][0];input.max=LS_RANGE[k][1];input.step=1;input.value=loginStudioGet(k);var output=lsEl('output','',input.value);input.addEventListener('input',function(){output.textContent=input.value;loginStudioSave(k,+input.value);});var wrap=lsEl('span','nf-ls-range');wrap.append(input,output);control(k,wrap);}
+ function text(k,max){var input=lsEl('input');input.type='text';input.maxLength=max;input.value=loginStudioGet(k)||'';input.addEventListener('change',function(){loginStudioSave(k,input.value);});control(k,input);}
+ heading('display');['style','layout','position','clockFace','clockSize','clockAccent','hourFormat','clockZone1','clockZone2'].forEach(enumRow);toggle('loginClock');toggle('calendar');d.appendChild(lsEl('p','nf-ls-note',['Расположение сводки действует в широкой компоновке. На телефоне — сверху.','Summary position is used in wide layout. On phones it is above the form.','概览位置适用于宽屏布局，手机上始终在表单上方。'][lsLang()]));
+ heading('summary');if(loginStudioSummaryAllowed()){toggle('loginInfo');enumRow('cardFace');var current=(loginStudioGet('loginCells')||['net','up','fw']).slice();for(var i=0;i<3;i++)(function(index){var wrap=lsEl('div','nf-ls-cell'),button=lsBtn(lsCellText(current[index]),function(){openList();});lsCellButton(button,current[index]);button.setAttribute('aria-haspopup','listbox');button.setAttribute('aria-expanded','false');wrap.append(lsEl('span','',lsText('loginCells')+' '+(index+1)),button);
+ function openList(){var old=wrap.querySelector('.nf-ls-list');if(old){old.remove();button.setAttribute('aria-expanded','false');return;}var list=lsEl('div','nf-ls-list');list.setAttribute('role','listbox');var choices=LS_CELLS.map(function(k){var opt=lsBtn(lsCellText(k),function(){current[index]=k;loginStudioSave('loginCells',current.slice());lsCellButton(button,k);list.remove();button.setAttribute('aria-expanded','false');button.focus();});lsCellButton(opt,k);opt.setAttribute('role','option');opt.setAttribute('aria-selected',String(k===current[index]));list.appendChild(opt);return opt;});wrap.appendChild(list);button.setAttribute('aria-expanded','true');var j=Math.max(0,LS_CELLS.indexOf(current[index]));choices[j].focus();list.addEventListener('keydown',function(ev){if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();list.remove();button.setAttribute('aria-expanded','false');button.focus();}else if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();j=(j+(ev.key==='ArrowDown'?1:-1)+choices.length)%choices.length;choices[j].focus();}});}d.appendChild(wrap);})(i);}
+ else d.appendChild(lsEl('p','nf-ls-note',lsText('denied')));
+ heading('effects');enumRow('loginBg');enumRow('loginSeason');toggle('constLogin');enumRow('constKind');range('intensity');range('photoDim');range('photoBlur');toggle('noEffects');toggle('soft');d.appendChild(lsEl('p','nf-ls-note',lsText('after')));text('title',40);text('welcome',70);d.appendChild(lsBtn(lsText('done'),function(){d.close();},'cbi-button cbi-button-positive nf-ls-done'));
+}
+function loginStudioInit(){
+ if(!loginStudioContext())return;
+ loginStudioGet('layout');applyAll();loginStudioRender();
+ var observer=new MutationObserver(function(){if(!document.querySelector('.modal.login'))return;if(!loginStudioGear||document.querySelector('.modal.login')!==loginStudioModal)loginStudioRender();});
+ observer.observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('nf-prefs',loginStudioRender);
+ window.addEventListener('storage',function(ev){if(ev.key===LOGIN_STUDIO_KEY){loginStudioLocal=loginStudioRead();applyAll();loginStudioRender();if(loginStudioPanelOpen)loginStudioBuildPanel();}});
+}
+document.addEventListener('DOMContentLoaded',loginStudioInit);
+/* Explicit authenticated editor. Never copies local overrides implicitly.
+ * Only the dedicated nightfall.login ACL is accepted by the server. */
+function loginStudioAdminPanel(){
+ var wrap=lsEl('div','nf-pop-sec nf-ls-admin'), note=lsEl('p','nf-pop-note'), editor=lsEl('div','nf-ls-admin-editor');
+ function phrase(ru,en,zh){return [ru,en,zh][lsLang()];}
+ var open=lsBtn(phrase('Настроить вход для всех устройств','Configure sign-in for all devices','为所有设备设置登录'),function(){load();});
+ wrap.append(lsEl('div','nf-pop-l',phrase('Общие настройки входа','Shared sign-in settings','共享登录设置')),open,note,editor);
+ function request(method,params){
+  var env=sid();if(!env||!env.sessionid||document.body.classList.contains('nf-blank'))return Promise.reject(new Error('auth'));
+  return window.fetch(env.ubuspath||'/ubus/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'call',params:[env.sessionid,'nightfall.login',method,params||{}]})}).then(function(r){if(!r.ok)throw Error('http');return r.json();}).then(function(j){var res=j&&j.result;if(!res||res[0]!==0||!res[1]||!res[1].ok)throw Error(res&&res[1]&&res[1].error||'auth');return res[1];});
+ }
+ function load(){open.disabled=true;note.textContent=phrase('Загрузка…','Loading…','加载中…');editor.replaceChildren();request('get',{}).then(function(data){render(data);wrap.scrollIntoView({block:'start'});}).catch(function(){note.textContent=phrase('Нет доступа к настройкам администратора.','Administrator settings unavailable.','无法访问管理员设置。');}).finally(function(){open.disabled=false;});}
+ function render(data,initialGroup){
+  var visual=loginStudioClean(data.visual),draft=Object.create(null),invalid=new Set(),policy=lsEl('select'),rev=data.rev,activeGroup=initialGroup||'display',busy=false;
+  var initialPolicy=data.summary==='off'?'off':'lan';
+  open.hidden=true;
+  note.textContent=phrase('Наследование сохраняет прежний вид. Локальные настройки браузеров не меняются.','Inheritance preserves the previous appearance. Local browser choices are unchanged.','继承保留原外观。本地浏览器选择不变。');
+  if(rev===0)note.textContent=phrase('Штатный режим: метрики только в LAN. Сохраните явное правило для имени и модели.','Legacy mode: metrics are LAN-only. Save an explicit rule for hostname and model.','旧模式：指标仅本地网络可见。保存明确规则以保护主机名和型号。');
+  editor.replaceChildren();
+  var security=lsEl('section','nf-ls-admin-security');
+  var securityTitle=lsEl('strong','',phrase('Приватность до входа','Pre-sign-in privacy','登录前隐私'));
+  var securityNote=lsEl('p','nf-pop-note',phrase('Оформление браузера не может отменить это правило.','Browser appearance cannot override this rule.','浏览器外观无法绕过此规则。'));
+  [['lan',phrase('Только локальная сеть','Local network only','仅本地网络')],['off',phrase('Сводка отключена','Summary disabled','禁用概览')]].forEach(function(x){var o=lsEl('option','',x[1]);o.value=x[0];policy.appendChild(o);});
+  policy.value=initialPolicy;policy.setAttribute('aria-label',phrase('Доступ к сводке до входа','Pre-sign-in summary access','登录前概览访问'));
+  security.append(securityTitle,securityNote,policy);editor.appendChild(security);
+  var groups=[
+    ['display',lsText('display'),['style','layout','position','title','welcome']],
+    ['clocks',phrase('Часы','Clocks','时钟'),['loginClock','clockFace','clockSize','clockAccent','hourFormat','clockZone1','clockZone2','calendar']],
+    ['cards',phrase('Карточки','Cards','卡片'),['loginInfo','cardFace','loginCells']],
+    ['effects',lsText('effects'),['loginBg','loginSeason','constLogin','constKind','intensity','photoDim','photoBlur','noEffects','soft']]
+  ];
+  var tabs=lsEl('div','nf-ls-admin-tabs'),panels=lsEl('div','nf-ls-admin-groups'),tabNodes=new Map(),panelNodes=new Map();
+  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',phrase('Разделы общих настроек входа','Shared sign-in setting groups','共享登录设置分组'));
+  function choose(id,focus){activeGroup=id;tabNodes.forEach(function(t,k){var selected=k===id;t.setAttribute('aria-selected',String(selected));t.tabIndex=selected?0:-1;panelNodes.get(k).hidden=!selected;if(selected&&focus)t.focus();});}
+  function dirty(){return rev===0||policy.value!==initialPolicy||Object.keys(draft).length>0;}
+  function same(a,b){return Array.isArray(a)&&Array.isArray(b)?a.length===b.length&&a.every(function(x,n){return x===b[n];}):a===b;}
+  function setDraft(k,v){var inherited=!Object.prototype.hasOwnProperty.call(visual,k);if((inherited&&v===null)||(!inherited&&same(visual[k],v)))delete draft[k];else draft[k]=v;updateActions();}
+  function makeRow(k){
+   var row=lsEl('div','nf-ls-admin-row');row.setAttribute('data-admin-key',k);
+   var inherited=!Object.prototype.hasOwnProperty.call(visual,k),source=inherited?(Object.prototype.hasOwnProperty.call(LS_DEFAULT,k)?LS_DEFAULT[k]:prefs[k]):visual[k];
+   var label=lsEl('div','nf-ls-admin-row-head'),name=lsEl('span','nf-ls-admin-name',lsText(k)),inputs=[];
+   var pill=lsBtn('',function(){inherited=!inherited;sync();read();},'cbi-button nf-ls-inherit-pill');pill.setAttribute('data-inherit',k);
+   label.append(name,pill);row.appendChild(label);
+   var fields=lsEl('div','nf-ls-admin-fields');row.appendChild(fields);
+   function sync(){
+    var labelText=inherited?phrase('Наследовать','Inherit','继承'):phrase('Задано','Explicit','已设置');
+    pill.textContent=labelText;pill.setAttribute('aria-pressed',String(inherited));pill.setAttribute('aria-label',lsText(k)+': '+labelText);
+    row.toggleAttribute('data-inherited',inherited);inputs.forEach(function(x){x.disabled=inherited||busy;});
+   }
+   function read(){
+    if(inherited){invalid.delete(k);row.removeAttribute('data-invalid');setDraft(k,null);return;}
+    if(inputs.some(function(el){return el.type==='number'&&!el.validity.valid;})){invalid.add(k);row.setAttribute('data-invalid','');updateActions();return;}
+    invalid.delete(k);row.removeAttribute('data-invalid');
+    if(k==='loginCells')setDraft(k,inputs.map(function(el){return el.value;}));
+    else if(LS_BOOL.indexOf(k)>=0)setDraft(k,inputs[0].getAttribute('aria-checked')==='true');
+    else if(Object.prototype.hasOwnProperty.call(LS_RANGE,k))setDraft(k,+inputs[0].value);
+    else setDraft(k,inputs[0].value);
+   }
+   function select(vals,v,translate,index){
+    var el=lsEl('select','nf-ls-admin-select');el.setAttribute('aria-label',lsText(k)+(index===undefined?'':' '+(index+1)));vals.forEach(function(x){var o=lsEl('option','',translate(x));o.value=x;el.appendChild(o);});el.value=vals.indexOf(v)>=0?v:vals[0];inputs.push(el);fields.appendChild(el);
+   }
+   if(k==='loginCells'){var cells=Array.isArray(source)?source:['net','up','fw'];for(var n=0;n<3;n++)select(LS_CELLS,cells[n],lsCellText,n);}
+   else if(Object.prototype.hasOwnProperty.call(LS_ENUM,k))select(LS_ENUM[k],source,function(v){return k.indexOf('clockZone')===0&&v==='local'?lsText('localZone'):lsText(v);});
+   else if(LS_BOOL.indexOf(k)>=0){
+    var toggle=lsBtn('',function(){toggle.setAttribute('aria-checked',String(toggle.getAttribute('aria-checked')!=='true'));updateToggle();read();},'cbi-button nf-ls-admin-switch');
+    toggle.setAttribute('role','switch');toggle.setAttribute('aria-label',lsText(k));toggle.setAttribute('aria-checked',String(!!source));
+    function updateToggle(){toggle.textContent=toggle.getAttribute('aria-checked')==='true'?phrase('Включено','On','开启'):phrase('Выключено','Off','关闭');}
+    updateToggle();inputs.push(toggle);fields.appendChild(toggle);
+   }else{
+    var input=lsEl('input');input.type=Object.prototype.hasOwnProperty.call(LS_RANGE,k)?'number':'text';input.setAttribute('aria-label',lsText(k));
+    if(input.type==='number'){input.min=LS_RANGE[k][0];input.max=LS_RANGE[k][1];input.step=1;input.required=true;input.value=source;}
+    else{input.maxLength=k==='title'?40:70;input.value=source||'';}
+    inputs.push(input);fields.appendChild(input);
+   }
+   inputs.forEach(function(el){if(el.tagName!=='BUTTON')el.addEventListener(el.tagName==='INPUT'?'input':'change',read);});sync();return row;
+  }
+  groups.forEach(function(g,index){
+    var tab=lsBtn(g[1],function(){choose(g[0],false);},'cbi-button nf-ls-admin-tab'),panel=lsEl('section','nf-ls-admin-group');
+    tab.id='nf-ls-admin-tab-'+g[0];tab.setAttribute('role','tab');tab.setAttribute('aria-controls','nf-ls-admin-panel-'+g[0]);tab.dataset.group=g[0];panel.id='nf-ls-admin-panel-'+g[0];panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);panel.dataset.group=g[0];
+    tab.addEventListener('keydown',function(ev){var next=ev.key==='Home'?0:ev.key==='End'?groups.length-1:ev.key==='ArrowRight'?(index+1)%groups.length:ev.key==='ArrowLeft'?(index+groups.length-1)%groups.length:-1;if(next>=0){ev.preventDefault();choose(groups[next][0],true);}});
+    g[2].forEach(function(k){panel.appendChild(makeRow(k));});if(g[0]==='display')panel.appendChild(lsEl('p','nf-pop-note',phrase('Заголовок и приветствие — публичный текст экрана входа. Не указывайте личные данные.','Title and greeting are public sign-in text. Do not enter personal data.','标题和问候语是公开登录页面文字。请勿填写个人信息。')));
+    tabNodes.set(g[0],tab);panelNodes.set(g[0],panel);tabs.appendChild(tab);panels.appendChild(panel);
+  });
+  editor.append(tabs,panels);
+  var foot=lsEl('div','nf-ls-admin-actions'),state=lsEl('small','nf-ls-admin-state');state.setAttribute('role','status');
+  var cancel=lsBtn(phrase('Отмена','Cancel','取消'),function(){if(busy)return;editor.replaceChildren();open.hidden=false;note.textContent=phrase('Изменения не сохранены.','Changes not saved.','更改未保存。');open.focus();});
+  var save=lsBtn(phrase('Сохранить для всех устройств','Save for all devices','保存到所有设备'),function(){if(busy||!dirty()||invalid.size)return;busy=true;updateActions();editor.inert=true;
+   request('set',{rev:rev,summary:policy.value,visual:draft}).then(function(next){editor.inert=false;render(next,activeGroup);note.textContent=phrase('Сохранено.','Saved.','已保存。');editor.querySelector('[aria-selected="true"]')?.focus();}).catch(function(e){editor.inert=false;busy=false;note.textContent=e.message==='stale'?phrase('Настройки изменились. Откройте редактор заново.','Settings changed. Reopen the editor.','设置已更改，请重新打开编辑器。'):phrase('Не удалось сохранить.','Could not save.','保存失败。');updateActions();save.focus();});},'cbi-button cbi-button-positive');
+  function updateActions(){if(!save)return;save.disabled=busy||!dirty()||invalid.size>0;cancel.disabled=busy;state.textContent=invalid.size?phrase('Проверьте значения.','Check the values.','请检查数值。'):dirty()?phrase('Есть несохранённые изменения','Unsaved changes','有未保存的更改'):phrase('Изменений нет','No changes','无更改');}
+  policy.addEventListener('change',updateActions);foot.append(state,cancel,save);editor.appendChild(foot);choose(activeGroup,false);updateActions();
+ }
+
+ return wrap;
+}

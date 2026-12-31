@@ -183,6 +183,7 @@ return baseclass.extend({
 			return { li, head, children, records };
 		}).filter(g => g.head);
 		const records = groups.flatMap(g => g.records);
+		document.dispatchEvent(new CustomEvent('nf-authorized-menu',{detail:records}));
 		const normalized = value => String(value).normalize('NFC').toLocaleLowerCase().trim();
 		const match = query => {
 			const terms = normalized(query).split(/\s+/).filter(Boolean);

@@ -1,0 +1,113 @@
+/* No selectors match an unchanged profile. Native LuCI click/focus handlers,
+ * bottom navigation, graph updates and the existing motion policy are untouched. */
+.nf-ui-settings { min-width:0; margin:.6em 0; border-top:1px solid var(--nf-stroke); }
+.nf-ui-settings > summary { cursor:pointer; padding:.7em 0; font-weight:600; color:var(--nf-text); }
+.nf-ui-settings[hidden],.nf-ui-favorites[hidden] { display:none !important; }
+.nf-ui-settings .nf-world-field { display:grid; gap:4px; margin:.5em 0; }
+.nf-ui-settings .nf-sel { min-width:0; max-width:100%; width:100%; box-sizing:border-box; }
+.nf-ui-settings .nf-pop-row { min-height:38px; }
+.nf-ui-settings :is(summary, select, input, button):focus-visible,.nf-ui-favorites a:focus-visible,
+.nf-ui-sheet-favorites a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.nf-ui-fav-picker { max-height:15rem; overflow:auto; overscroll-behavior:contain; }
+.nf-ui-favorites { display:grid; margin:4px 0 8px; padding:4px 6px; min-width:0; order:0; }
+.nf-ui-favorites > strong,.nf-ui-sheet-favorites > strong { color:var(--nf-text-dim); font-size:.85em; }
+.nf-ui-favorites > div { display:grid; }
+.nf-ui-favorites a,.nf-ui-sheet-favorites a { display:block; min-width:0; padding:7px; color:var(--nf-text);
+	overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:var(--nf-radius-sm); }
+.nf-ui-favorites a:hover,.nf-ui-sheet-favorites a:hover { background:var(--nf-hover); }
+.nf-ui-favorites a[aria-current=page],.nf-ui-sheet-favorites a[aria-current=page] { font-weight:650; color:var(--nf-accent); }
+.nf-ui-sheet-favorites { border-bottom:1px solid var(--nf-stroke); padding-bottom:6px; margin-bottom:6px; }
+.nf-ui-sheet-favorites > div { display:flex; flex-wrap:wrap; gap:4px; }
+html[data-nf-ui-menu-width="344"] { --nf-ui-menu-width:344px; }
+html[data-nf-ui-menu-width="240"] { --nf-ui-menu-width:240px; }
+html[data-nf-ui-menu-alpha="70"] { --nf-ui-menu-alpha:70%; }
+html[data-nf-ui-menu-alpha="85"] { --nf-ui-menu-alpha:85%; }
+html[data-nf-ui-menu-alpha="100"] { --nf-ui-menu-alpha:100%; }
+html[data-nf-ui-card-alpha="70"] { --nf-ui-card-alpha:70%; }
+html[data-nf-ui-card-alpha="85"] { --nf-ui-card-alpha:85%; }
+html[data-nf-ui-card-alpha="100"] { --nf-ui-card-alpha:100%; }
+@media (min-width:900px) {
+	html[data-nf-ui-menu-width][data-nf-nav=full] body.nf-app { padding-left:var(--nf-ui-menu-width); }
+	html[data-nf-ui-menu-width][data-nf-nav=full] body.nf-app > header { width:var(--nf-ui-menu-width); }
+	html[data-nf-nav=mini] .nf-ui-favorites { padding:0; text-align:center; }
+	html[data-nf-nav=mini] .nf-ui-favorites > strong { font-size:0; }
+	html[data-nf-nav=mini] .nf-ui-favorites > strong::before { content:'★'; font-size:14px; }
+	html[data-nf-nav=mini] .nf-ui-favorites a { font-size:0; }
+	html[data-nf-nav=mini] .nf-ui-favorites a::before { content:attr(data-ui-index); font-size:14px; }
+}
+@media (max-width:899px) {
+	/* An inner backdrop cannot reliably sample the original page through an
+	 * already blurred popup. Mask scrolling controls with the theme's own
+	 * solid card color; keep the outer blur and the unscrolled title intact. */
+	html[data-nf-style] body .nf-pop.nf-ui-scrolled > .nf-pop-h {
+		background:var(--nf-card);
+		background:rgb(from var(--nf-card) r g b / 1);
+		-webkit-backdrop-filter:none; backdrop-filter:none;
+	}
+	body.nf-app:not(.nf-nav-open) > header > .nf-ui-favorites { display:none; }
+	body.nf-nav-open > header > .nf-ui-favorites { flex:0 0 100%; }
+}
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] body.nf-app > header,
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {
+	background-color:var(--nf-card) !important;
+	background-color:color-mix(in srgb,var(--nf-card) var(--nf-ui-menu-alpha),transparent) !important;
+}
+html[data-nf-ui-card-alpha][data-nf-style][data-nf-glass=on] #maincontent
+:is(.cbi-section:not(.cbi-section .cbi-section),.nf-tile,.nfm-card,.nf-dv-card) {
+	background-color:var(--nf-card) !important;
+	background-color:color-mix(in srgb,var(--nf-card) var(--nf-ui-card-alpha),transparent) !important;
+}
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {
+	background-color:color-mix(in srgb,var(--nf-card) max(var(--nf-ui-menu-alpha),calc(var(--nf-overlay-floor, 0) * 100%)),transparent) !important;
+}
+html[data-nf-ui-menu-alpha][data-nf-glass=off] body.nf-app > header {background-color:var(--nf-card) !important;}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+	html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {background-color:var(--nf-card) !important;}
+}
+html[data-nf-ui-marks=true] .nf-badge.warn::before { border-radius:0; clip-path:polygon(50% 0,100% 100%,0 100%); width:10px; height:9px; }
+html[data-nf-ui-marks=true] .nf-badge.bad::before { border-radius:1px; width:8px; height:8px; }
+html[data-nf-ui-marks=true] .nf-badge.off::before { background:transparent; border:1px solid currentColor; }
+html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state]:not([data-nf-ui-state=""])::after { content:attr(data-nf-ui-state); }
+/* An opt-in accessibility label may overlay even saturated photographs. Give the
+ * small label an opaque, lightly accent-tinted surface so both ink and shape stay
+ * legible regardless of selected card transparency. The rest of the card is untouched. */
+html[data-nf-ui-marks=true] {
+	--nf-ui-label-ink:#18283a; --nf-ui-label-bg:#f5f8fc; --nf-ui-label-edge:#708093;
+	--nf-ui-ok:#286a4a; --nf-ui-warn:#825500; --nf-ui-bad:#a42e31;
+}
+html[data-nf-ui-marks=true][data-darkmode=true] {
+	--nf-ui-label-ink:#f3f6fa; --nf-ui-label-bg:#263445; --nf-ui-label-edge:#97a9be;
+	--nf-ui-ok:#81d6a7; --nf-ui-warn:#f2c56f; --nf-ui-bad:#ff9e99;
+}
+html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state] {
+	color:var(--nf-ui-label-ink) !important; background:var(--nf-ui-label-bg) !important;
+	background:color-mix(in srgb,var(--nf-ui-label-bg) 96%,var(--nf-accent)) !important;
+	border-color:var(--nf-ui-label-edge); white-space:normal; flex-wrap:wrap; max-width:100%; overflow-wrap:anywhere;
+}
+html[data-nf-ui-marks=true] .nf-badge.ok[data-nf-ui-state]::before {background:var(--nf-ui-ok);}
+html[data-nf-ui-marks=true] .nf-badge.warn[data-nf-ui-state]::before {background:var(--nf-ui-warn);}
+html[data-nf-ui-marks=true] .nf-badge.bad[data-nf-ui-state]::before {background:var(--nf-ui-bad);}
+@media(forced-colors:active){
+	html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state] {color:CanvasText !important;background:Canvas !important;border-color:CanvasText;}
+	html[data-nf-ui-marks=true] .nf-badge:is(.ok,.warn,.bad)[data-nf-ui-state]::before {background:CanvasText;}
+}
+html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { min-width:0; }
+html[data-nf-ui-tabs] #maincontent .nfm-tabs:not(.nfm-diag-chips) > .nf-pill { display:none !important; }
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { background:transparent !important; box-shadow:none !important; border-radius:0; border-bottom:1px solid var(--nf-stroke); }
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:0; background:transparent !important; box-shadow:none !important; color:var(--nf-text);}
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
+	box-shadow:inset 0 -3px var(--nf-accent) !important; color:var(--nf-text) !important; font-weight:650;
+}
+html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu) > :is(.active,.cbi-tab)::after {content:none;}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	background:var(--nf-card-alt) !important; border:1px solid var(--nf-stroke) !important; border-radius:var(--nf-radius); padding:3px; gap:3px;
+}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:var(--nf-radius-sm); box-shadow:none !important; background:transparent !important; color:var(--nf-text);}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
+	color:var(--nf-text) !important; background:var(--nf-card) !important; box-shadow:inset 0 0 0 1px var(--nf-accent) !important; font-weight:650;
+}
+@media(forced-colors:active) {
+	html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {outline:1px solid Highlight;outline-offset:-2px;}
+}
+html[data-nf-decor=off] body.nf-app { background:var(--nf-bg) !important; }
+html[data-nf-decor=off] body.nf-app::before,html[data-nf-decor=off] body.nf-app::after,html[data-nf-decor=off] #nf-snow-canvas { display:none !important; }
