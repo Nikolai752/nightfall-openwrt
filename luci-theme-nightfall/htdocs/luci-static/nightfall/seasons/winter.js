@@ -265,9 +265,10 @@
 			cards.forEach(function (el, index) {
 				if (!el.isConnected) return;
 				var r = el.getBoundingClientRect();
-				var contour=el.nfContour&&Math.abs(el.nfContour.width-r.width)<1&&Math.abs(el.nfContour.height-r.height)<1?el.nfContour:null;
+				var shapedGrid=el.matches('.nf-tile')&&el.closest('.nf-live-grid[data-nf-form]');
+				var contour=shapedGrid&&el.nfContour&&el.nfContour.shape===shapedGrid.dataset.nfForm&&Math.abs(el.nfContour.width-r.width)<1&&Math.abs(el.nfContour.height-r.height)<1?el.nfContour:null;
 				cover(r,contour);
-				if(el.matches('.nf-tile')&&el.closest('.nf-live-grid[data-nf-form]')&&!contour)return;
+				if(shapedGrid&&!contour)return;
 				if (r.width < 105 || r.height < 36 || r.top < minTop || r.top >= vh - 8 || r.right <= 0 || r.left >= w) return;
 				var s = cache.get(el);
 				if (!s) {

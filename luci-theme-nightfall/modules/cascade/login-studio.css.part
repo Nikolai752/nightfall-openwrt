@@ -45,12 +45,6 @@ html[data-nf-ls-layout=wide][data-nf-ls-position=top] .nf-ls-summary{order:-1}
 html[data-nf-ls-layout=compact] body.nf-blank #modal_overlay > .modal.login{--nf-mw:330px;max-width:330px;padding:68px 18px 16px}
 html[data-nf-ls-layout=compact] body.nf-blank .modal.login::before{top:12px;width:44px;height:44px;margin-left:-22px}
 html[data-nf-ls-layout=compact] body.nf-blank .modal.login .cbi-value{padding-bottom:8px}
-html[data-nf-ls-style=fluent] body.nf-blank .modal.login{border-radius:12px;background:var(--nf-card)}
-html[data-nf-ls-style=mac] body.nf-blank .modal.login{border-radius:22px;backdrop-filter:blur(32px);background:color-mix(in srgb,var(--nf-card) 76%,transparent)}
-html[data-nf-ls-style=material] body.nf-blank .modal.login{border-radius:30px;background:color-mix(in srgb,#7dbb86 9%,var(--nf-card))}
-html[data-nf-ls-style=material] body.nf-blank .modal.login :is(input[type=text],input[type=password],button.important){border-radius:24px}
-html[data-nf-ls-style=gnome] body.nf-blank .modal.login{border-radius:25px;background:color-mix(in srgb,#586076 15%,var(--nf-card))}
-html[data-nf-ls-style=gnome] body.nf-blank .modal.login button.important{border-radius:20px}
 body.nf-blank .nf-lock.nf-ls-custom-clock{--nf-ls-clock-accent:var(--nf-accent);text-align:center;max-width:calc(100vw - 24px);min-width:0}
 html[data-nf-ls-clockaccent=cool] .nf-lock{--nf-ls-clock-accent:#176b99!important}
 html[data-nf-ls-clockaccent=warm] .nf-lock{--nf-ls-clock-accent:#a44925!important}
@@ -128,10 +122,6 @@ html[data-nf-ls-cardface=gauge] body.nf-blank .nf-stats .nf-st[data-metric=cpu],
 html[data-nf-ls-cardface=gauge] body.nf-blank .nf-stats .nf-st[style*="--nf-ls-gauge"]::after{content:'';position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--nf-accent) var(--nf-ls-gauge),var(--nf-stroke) 0);mask:radial-gradient(circle closest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
 html:not([data-nf-ls-layout=wide]) body.nf-blank .nf-lock.nf-ls-custom-clock{margin-inline:auto}
 @media(max-height:760px){html[data-nf-ls-clocksize=stock] .nf-lock .nf-ls-clock-value{font-size:min(calc(56px * var(--nf-fsz,1)),35cqw)}}
-html:is([data-nf-ls-style=fluent],[data-nf-ls-style=material],[data-nf-ls-style=gnome]) body.nf-blank .modal.login{backdrop-filter:none;-webkit-backdrop-filter:none}
-html[data-nf-ls-style=fluent] body.nf-blank .modal.login :is(input[type=text],input[type=password]){border-radius:8px}
-html[data-nf-ls-style=mac] body.nf-blank .modal.login :is(input[type=text],input[type=password],button.important){border-radius:14px}
-html[data-nf-ls-style=gnome] body.nf-blank .modal.login :is(input[type=text],input[type=password]){border-radius:14px}
 @media(max-width:720px){body.nf-blank .nf-ls-gear{width:44px;height:44px;min-height:44px;justify-content:center;padding:0}body.nf-blank .nf-ls-gear .nf-ls-gear-text{display:none}}
 /* Explicit size/accent choices also apply to the non-text clock faces. */
 html[data-nf-ls-clockface=dual][data-nf-ls-clocksize=small] .nf-lock .nf-ls-clock-value{font-size:min(28px,9cqw)}
@@ -200,3 +190,29 @@ html[data-nf-style="glass"] .nf-ls-admin-actions{background:var(--nf-card);backd
 
 .nf-ls-admin{scroll-margin-top:12px}
 @media(max-width:899px){.nf-ls-admin{scroll-margin-top:52px}}
+
+/* Explicit local sign-in appearance wins over global popup materials only on
+ * the sign-in page. Keep the chosen palette, form and data policy untouched;
+ * stock intentionally does not match these selectors. The Material/Glass and
+ * legacy Glass modal families have strong !important declarations. */
+html[data-nf-ls-style=fluent] body.nf-blank{--nf-ls-os-radius:12px;--nf-ls-os-field:8px;--nf-ls-os-submit:8px;--nf-ls-os-fill:var(--nf-card);--nf-ls-os-blur:none}
+html[data-nf-ls-style=mac] body.nf-blank{--nf-ls-os-radius:22px;--nf-ls-os-field:14px;--nf-ls-os-submit:14px;--nf-ls-os-fill:color-mix(in srgb,var(--nf-card) 76%,transparent);--nf-ls-os-blur:blur(32px)}
+html[data-nf-ls-style=material] body.nf-blank{--nf-ls-os-radius:30px;--nf-ls-os-field:24px;--nf-ls-os-submit:24px;--nf-ls-os-fill:color-mix(in srgb,#7dbb86 9%,var(--nf-card));--nf-ls-os-blur:none}
+html[data-nf-ls-style=gnome] body.nf-blank{--nf-ls-os-radius:25px;--nf-ls-os-field:14px;--nf-ls-os-submit:20px;--nf-ls-os-fill:color-mix(in srgb,#586076 15%,var(--nf-card));--nf-ls-os-blur:none}
+html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear){
+ background:var(--nf-ls-os-fill)!important;border-radius:var(--nf-ls-os-radius)!important;
+ -webkit-backdrop-filter:var(--nf-ls-os-blur)!important;backdrop-filter:var(--nf-ls-os-blur)!important;
+ border:1px solid var(--nf-stroke-strong)!important;box-shadow:var(--nf-shadow-dialog)!important;color:var(--nf-text)!important;
+}
+html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank #modal_overlay > .modal.login :is(form,.cbi-map,.cbi-section,.cbi-section-node,.cbi-value,.cbi-value-field){
+ background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog) :is(input[type=text],input[type=password],select,.cbi-button:not(.important),.nf-ls-scope>button,.nf-ls-cell>button,.nf-ls-list>button){
+ border-radius:var(--nf-ls-os-field)!important;
+}
+html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank #modal_overlay > .modal.login button.important{
+ border-radius:var(--nf-ls-os-submit)!important;
+}
+@media(forced-colors:active){
+ html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear){background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

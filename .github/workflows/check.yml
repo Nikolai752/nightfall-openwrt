@@ -248,14 +248,16 @@ jobs:
           NF_TEST_ENGINE=webkit node tools/test-navigation-search.js
 
   personalization:
-    name: Personalization studio · ${{ matrix.engine }}
+    name: Personalization studio · ${{ matrix.engine }} · ${{ matrix.suite }}
     runs-on: ubuntu-24.04
-    # WPE runs the full 30-preset matrix more slowly than Chromium; do not skip states.
-    timeout-minutes: ${{ matrix.engine == 'webkit' && 90 || 30 }}
+    # Independent suites keep the complete slower WPE matrix within a runner's
+    # time budget. Every assertion still runs once per engine.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 90 || 45 }}
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        suite: [overview, controls]
     permissions:
       contents: read
     steps:
@@ -269,15 +271,21 @@ jobs:
           sh luci-app-nightfall-monitor/modules/build.sh
           npm install --no-save playwright@1.66.1
           npx playwright install --with-deps ${{ matrix.engine }}
-      - name: Verify real optional UI and login
+      - name: Verify all Overview forms, seasons and snow transitions
+        if: matrix.suite == 'overview'
+        env:
+          NF_TEST_ENGINE: ${{ matrix.engine }}
+        run: |
+          node tools/test-overview-studio.cjs
+          NF_STUDIO_SEASONS_ONLY=1 NF_STUDIO_SEASON_MATRIX=1 NF_STUDIO_WIDTHS=390,1450 node tools/test-overview-studio.cjs
+          node tools/test-winter-overview-contours.js
+      - name: Verify optional controls, icons, charts and login
+        if: matrix.suite == 'controls'
         env:
           NF_TEST_ENGINE: ${{ matrix.engine }}
           NF_CHART_BROWSER: ${{ matrix.engine }}
           NF_ENGINE: ${{ matrix.engine }}
         run: |
-          node tools/test-overview-studio.cjs
-          NF_STUDIO_SEASONS_ONLY=1 NF_STUDIO_SEASON_MATRIX=1 NF_STUDIO_WIDTHS=390,1450 node tools/test-overview-studio.cjs
-          node tools/test-winter-overview-contours.js
           node tools/test-system-personalization.cjs
           node tools/test-disclosure-icons.cjs
           node tools/test-chart-personalization.js

@@ -26,6 +26,21 @@ const probe=winter.replace('startGallery();','startGallery(); window.ledgeProbe=
     const initial=s.cur.reduce((a,b)=>a+b,0);fail(initial>0,kind+' empty cap');const x=s.x+s.w*.5;const dig=t.dig(s,x,t.baseY(s,x)-1,28);fail(dig>0&&s.cur.reduce((a,b)=>a+b,0)<initial,kind+' dig failed');
     for(let i=0;i<60;i++)scene.update(1,i*1000/60,true,pointer,cfg);fail(s.cur.every((v,i)=>Number.isFinite(v)&&v>=0&&v<=s.cap[i]+200),kind+' invalid depth');scene.destroy();n++;
    }
+   // Same-size shape transition: geometry can be awaiting RAF even though
+   // grid data-nf-form already changed. Never reuse stale old contour.
+   {const rr=el.getBoundingClientRect();grid.dataset.nfForm='circle';el.nfContour=ovContour('circle',rr.width,rr.height);
+    const transition=NFSeasonModules.winter(api);transition.update(0,0,false,pointer,cfg);
+    fail(ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor&&s.profile),'initial curved ledge');
+    grid.dataset.nfForm='flower';ledgeProbe().layout(999);
+    const stale=ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor);
+    fail(!stale,'stale same-size circle ledge under flower');
+    el.nfContour=ovContour('flower',rr.width,rr.height);ledgeProbe().layout(999);
+    const next=ledgeProbe().surfaces.find(s=>s!==ledgeProbe().floor);fail(next?.profile?.key.startsWith('flower:'),'new curved ledge missing');
+    const before=el.getBoundingClientRect();el.style.width=(before.width+16)+'px';ledgeProbe().layout(999);
+    fail(!ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor),'old geometry after resize');
+    const after=el.getBoundingClientRect();el.nfContour=ovContour('flower',after.width,after.height);ledgeProbe().layout(999);
+    fail(ledgeProbe().surfaces.find(s=>s!==ledgeProbe().floor)?.profile,'resized contour missing');transition.destroy();n+=4;
+   }
    // A changing shape whose geometry has not been measured yet must not
    // temporarily acquire a floating rectangular cap; stock returns normally.
    delete el.nfContour;const scene=NFSeasonModules.winter(api);scene.update(0,0,false,pointer,cfg);fail(!ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor),'unmeasured tile floating cap');grid.removeAttribute('data-nf-form');el.style.removeProperty('clip-path');ledgeProbe().layout(999);fail(ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor&&!s.profile),'stock ledge not restored');scene.destroy();return n+2;
