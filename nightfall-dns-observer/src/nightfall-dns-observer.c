@@ -632,8 +632,9 @@ int main(int argc, char **argv) {
     if (attach_l2_filter(fd) != 0) { perror("SO_ATTACH_FILTER"); close(fd); return 1; }
     memset(&sa, 0, sizeof(sa)); sa.sll_family = AF_PACKET; sa.sll_protocol = htons(ETH_P_ALL); sa.sll_ifindex = (int)ifindex;
     if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0) { perror("bind"); close(fd); return 1; }
-    fprintf(stderr, "Nightfall DNS Observer: passive capture on %s; all bridge clients; map=%s\n", iface, map_path);
-    fprintf(stderr, "Map format: IP|hostname|expires_epoch|client_ip|client_mac; UDP DNS only (53/5300).\n");
+    printf("Nightfall DNS Observer: passive capture on %s; all bridge clients; map=%s\n", iface, map_path);
+    puts("Map format: IP|hostname|expires_epoch|client_ip|client_mac; UDP DNS only (53/5300).");
+    fflush(stdout); /* procd reads stdout through a pipe. */
     v6_dirty = 1; /* do not inherit bindings from a previous interface */
     if (v6_flush(map_path,now)) perror("IPv6 map");
     last_flush = last_prune = now;
@@ -661,7 +662,7 @@ int main(int argc, char **argv) {
     }
     now = (uint64_t)time(NULL); cache_prune(&cache, now);
     if (cache_flush(&cache, map_path, now) != 0) perror("final cache flush");
-    fprintf(stderr, "Observer stopped: packets=%llu dns_responses=%llu active_records=%lu added=%llu refreshed=%llu evicted=%llu\n",
+    printf("Observer stopped: packets=%llu dns_responses=%llu active_records=%lu added=%llu refreshed=%llu evicted=%llu\n",
         (unsigned long long)packets_seen, (unsigned long long)dns_responses, (unsigned long)cache.count,
         (unsigned long long)records_added, (unsigned long long)records_refreshed,
         (unsigned long long)cache_evictions);

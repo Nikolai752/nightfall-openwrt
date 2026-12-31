@@ -135,10 +135,11 @@ start_service() {
 					procd_set_param command /usr/sbin/nightfall-dns-observer "$lan_device" /tmp/nightfall/dns-observer.map
 					procd_set_param respawn 3600 5 5
 					procd_set_param nice 15
+					procd_set_param stdout 1
 					procd_set_param stderr 1
 					procd_close_instance
 				else
-					logger -t nightfall-collector "DNS Observer не запущен: $LAN_RESOLVE_ERROR"
+					logger -p daemon.warn -t nightfall-collector "DNS Observer не запущен: $LAN_RESOLVE_ERROR"
 				fi
 			fi
 			;;
