@@ -76,4 +76,6 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/dropdowns.css.part \
     cascade/unified.css.part \
     cascade/community.css.part \
-    cascade/menu-search.css.part
+    cascade/menu-search.css.part \
+    cascade/glass-icons.css.part \
+    cascade/fluent-mac-icons.css.part

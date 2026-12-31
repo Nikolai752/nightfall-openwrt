@@ -35,8 +35,8 @@ function execFixture(cmd, args) {
 	});
 	return JSON.stringify({now, rows:[], devices:[], ok:true});
 }
-async function createOverview(browser) {
-	const page = await browser.newPage({viewport:{width:1280, height:840}});
+async function createOverview(browser, zoom = 1) {
+	const page = await browser.newPage({viewport:{width:Math.floor(1280/zoom), height:Math.floor(840/zoom)}, deviceScaleFactor:zoom, reducedMotion:'reduce'});
 	page.setDefaultTimeout(5000);
 	const sections = ['Система','Память','Сеть','Wi-Fi'].map(t => '<div class="cbi-section">' +
 		'<div class="cbi-title"><h3>' + t + '</h3></div><div style="height:140px"></div></div>').join('');
@@ -52,9 +52,9 @@ async function createOverview(browser) {
 	await page.exposeFunction('__exec', execFixture);
 	await page.addScriptTag({content:'const SRC=' + JSON.stringify(source) + ';\n' + boot});
 	await page.addScriptTag({content:theme + `
-		window._applyAppPreset = (name, mode, glass, glassTone, glassAlpha) => {
+		window._applyAppPreset = (name, mode, glass, glassTone, glassAlpha, icStyle) => {
 			const preset = PRESETS.find(p => p[0] === name);
-			prefs = Object.assign({}, DEFAULTS, preset[2], {mode, glass, glassTone, glassAlpha, motion:false, bg:'flat'});
+			prefs = Object.assign({}, DEFAULTS, preset[2], {mode, glass, glassTone, glassAlpha, icStyle, motion:false, bg:'flat'});
 			applyMode(); applyLook(); applyBg(); applyCustom(); applyFont();
 		};
 	})();`});
@@ -62,8 +62,8 @@ async function createOverview(browser) {
 	await page.locator('.nf-apps-open').first().waitFor();
 	return page;
 }
-const apply = (page, name, mode, glass, tone = 'auto', density = 100) =>
-	page.evaluate(args => window._applyAppPreset(...args), [name,mode,glass,tone,density]);
+const apply = (page, name, mode, glass, tone = 'auto', density = 100, icStyle = 'line') =>
+	page.evaluate(args => window._applyAppPreset(...args), [name,mode,glass,tone,density,icStyle]);
 function alpha(color) {
 	const rgba = color.match(/^rgba\([^)]*,\s*([\d.]+)\)$/);
 	return rgba ? Number(rgba[1]) : 1;
@@ -145,6 +145,77 @@ async function checkSurface(page, dialog, title) {
 	}
 	return count;
 }
+// Compare the drawn X, not its mask box. An anonymous grid row once moved the
+// ink upwards even though the accessible target and its own box stayed square.
+async function checkCloseInk(page, close, style) {
+	const shot = async () => (await close.screenshot({scale:'device',animations:'disabled'})).toString('base64');
+	const a = await shot();
+	const mask = await page.addStyleTag({content:'.nf-apps-dialog .nf-dlg-x::before{visibility:hidden!important}'});
+	let b;
+	try { b = await shot(); } finally { await mask.evaluate(s => s.remove()); }
+	const outcome = await page.evaluate(async ([a,b]) => {
+		async function rgba(source) {
+			const image=new Image(); image.src='data:image/png;base64,'+source; await image.decode();
+			const canvas=document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
+			const ctx=canvas.getContext('2d'); ctx.drawImage(image,0,0);
+			return ctx.getImageData(0,0,image.width,image.height);
+		}
+		const [one,two] = await Promise.all([rgba(a),rgba(b)]);
+		let left=one.width, top=one.height, right=-1, bottom=-1;
+		for(let y=0;y<one.height;y++) for(let x=0;x<one.width;x++) {
+			const i=4*(y*one.width+x);
+			if(![0,1,2].some(c=>Math.abs(one.data[i+c]-two.data[i+c]) >= 22)) continue;
+			left=Math.min(left,x); top=Math.min(top,y); right=Math.max(right,x); bottom=Math.max(bottom,y);
+		}
+		return {found:right>=left && bottom>=top, x:(left+right+1-one.width)/(2*devicePixelRatio),
+			y:(top+bottom+1-one.height)/(2*devicePixelRatio)};
+	},[a,b]);
+	assert(outcome.found && Math.abs(outcome.x)<=1 && Math.abs(outcome.y)<=1,
+		style+' close must be visibly centred within 1 CSS pixel: '+JSON.stringify(outcome));
+}
+async function checkCloseAtScales(browser) {
+	for(const z of [1,1.25,1.5]) {
+		const page=await createOverview(browser,z);
+		try {
+			for(const style of ['win11','glass','macos']) for(const mode of ['light','dark']) {
+				await apply(page,style,mode,'on');
+				const open=page.locator('.nf-apps-open').filter({hasText:'Все приложения'});
+				await open.click(); const close=page.getByRole('button',{name:'Закрыть',exact:true});
+				await checkCloseInk(page,close,style); await close.focus(); await page.keyboard.press('Enter');
+				await page.locator('.nf-apps-overlay').waitFor({state:'detached'});
+				assert(await open.evaluate(e=>document.activeElement===e),'Focus returns to the opener');
+				const acknowledge=await page.locator('.nf-vd-dismiss').evaluate(e=>({label:e.textContent,
+					size:parseFloat(getComputedStyle(e).fontSize),mask:getComputedStyle(e,'::before').maskImage}));
+				assert.equal(acknowledge.label,'Понятно'); assert(acknowledge.size>=10 && acknowledge.mask==='none',
+					'The warning acknowledgement must stay a text action, not an X');
+			}
+		} finally { await page.close(); }
+	}
+}
+// A real dialog header carries the same card icon used in Overview. Forced
+// colors must beat the dark palette and the user's two-colour/large options.
+async function checkAccessibleIcons(page) {
+ const opener=page.locator('.nf-apps-open').filter({hasText:'Все приложения'});
+ await opener.click();
+ try {
+  for(const style of ['win11','glass','macos']) for(const mode of ['light','dark']){
+   for(const icons of ['line','duo','big']){
+    await apply(page,style,mode,'on','auto',100,icons);
+    await page.emulateMedia({forcedColors:'active',colorScheme:mode});
+    const result=await page.locator('.nf-apps-dialog h4 .nf-ci').evaluate(e=>{
+     const reference=document.createElement('span'); reference.style.cssText='color:ButtonText;forced-color-adjust:none';
+     document.body.append(reference);
+     try {const s=getComputedStyle(e); return {system:getComputedStyle(reference).color,fill:s.backgroundColor,
+      mask:s.maskImage!=='none',image:s.backgroundImage};} finally {reference.remove();}
+    });
+    const label=[style,mode,icons].join('/');
+    assert(result.mask&&result.image==='none'&&result.fill===result.system,'High-contrast glyph: '+label+' '+JSON.stringify(result));
+    await page.emulateMedia({forcedColors:'none',colorScheme:mode});
+    if(icons==='duo')assert(await page.locator('.nf-apps-dialog h4 .nf-ci').evaluate(e=>getComputedStyle(e).backgroundImage.startsWith('linear-gradient')),'Two-colour setting retained: '+label);
+   }
+  }
+ } finally {await page.emulateMedia({forcedColors:null,colorScheme:null}); await page.keyboard.press('Escape');}
+}
 (async () => {
 	const browser = await chromium.launch(process.env.NF_TEST_BROWSER_EXEC ? {executablePath:process.env.NF_TEST_BROWSER_EXEC} : {});
 	try {
@@ -162,6 +233,8 @@ async function checkSurface(page, dialog, title) {
 			await page.locator('.nf-apps-overlay').waitFor({state:'detached'});
 			console.log(title + ': ' + JSON.stringify(pixels));
 		}
+		await checkAccessibleIcons(page);
+		await checkCloseAtScales(browser);
 		assert.deepEqual(errors,[]);
 		console.log('All 4 actual Overview application dialogs: strict pixel blur and ' + count + ' material/geometry checks passed');
 	} finally { await browser.close(); }

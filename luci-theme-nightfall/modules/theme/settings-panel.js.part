@@ -213,7 +213,7 @@
 			}
 		},[
 			h('div',{'class':'nf-world-head'},[h('strong',{text:tr('Сезоны')}),star,
-				h('button',{type:'button','class':'nf-world-icon','aria-label':tr('Закрыть'),text:'×',onclick:function(){refs.worldPanel.close();}})]),
+				h('button',{type:'button','class':'nf-world-icon nf-world-close','aria-label':tr('Закрыть'),text:'×',onclick:function(){refs.worldPanel.close();}})]),
 			refs.worldBody=h('div',{'class':'nf-world-body'},[
 				h('div',{'class':'nf-world-scenes',role:'group','aria-label':tr('Сезон')},cards),
 				h('div',{'class':'nf-world-fields'},[

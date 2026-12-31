@@ -204,6 +204,26 @@ async function run(browser){
  assert.equal(f.destinations.at(-1),'/cgi-bin/luci/admin/network/interfaces');
  assert.deepEqual(f.errors,[]);
  }finally{await f.ctx.close();}}
+ // Selected and hovered menu entries must also delegate ink to the user's
+ // contrast palette, not just the unselected network entry in the regular matrix.
+ {const f=await fixture(browser,{mini:true}),p=f.page;try{
+  await p.emulateMedia({forcedColors:'active'});
+  if(await p.evaluate(()=>matchMedia('(forced-colors:active)').matches)){
+   for(const style of ['','glass','mac']){
+    await p.evaluate(s=>Nightfall.set('style',s),style);
+    await p.locator('#topmenu>li[data-name="network"]>a').hover();
+    const wrong=await p.evaluate(()=>{
+     const reference=document.createElement('span');reference.style.cssText='color:ButtonText;forced-color-adjust:none';
+     document.body.append(reference);try{const expected=getComputedStyle(reference).color;
+      const links=Array.from(document.querySelectorAll('#topmenu>li[data-name]>a'));
+      if(!links.some(a=>a.parentElement.classList.contains('active')))return ['missing active category'];
+      return links.filter(a=>getComputedStyle(a,'::before').backgroundColor!==expected).map(a=>a.parentElement.dataset.name);
+     }finally{reference.remove();}
+    });
+    assert.deepEqual(wrong,[],'Forced colours in navigation: '+style);
+   }
+  }
+ }finally{await f.ctx.close();}}
  // Do not steal Ctrl+K inside an existing real Nightfall personalization dialog.
  {const f=await fixture(browser,{mini:true});const p=f.page;try{
   await p.locator('header .nf-pers-main').click();await p.locator('.nf-pop.open').waitFor();
@@ -249,6 +269,21 @@ async function run(browser){
   assert.equal(cell.dark,String(mode==='dark'),'Production preference reload applies '+mode);
   const usesBlur=glass==='on'&&['glass','mac'].includes(cell.styleName);
   assert.equal(/blur\([1-9]/.test(cell.blur),usesBlur,'Panel blur for '+[id,mode,glass,width,cell.styleName,cell.blur].join(' / '));
+  // A collapsed menu still identifies core categories when a preset changes.
+  // Read the painted mask/tile of the rendered menu link, not just the root setting.
+  if((width===320||width===1280)&&glass==='on'){
+   const icon=await p.locator('#topmenu>li[data-name="network"]>a').evaluate(e=>{
+    const s=getComputedStyle(e,'::before');
+    return {mask:s.maskImage||s.webkitMaskImage,tile:s.backgroundImage,
+     outline:s.getPropertyValue('--nf-glyph-ink').trim(),fluent:s.getPropertyValue('--nf-fluent-ink').trim()};
+   });
+   assert.equal(cell.styleName,config.style||'','Expected base for '+id);
+   if(cell.styleName==='mac')assert(icon.tile.includes('data:image/svg+xml')&&icon.mask==='none','macOS tile: '+id);
+   else {
+    assert(icon.mask.includes('data:image/svg+xml'),'Visible glyph mask: '+id);
+    assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
+   }
+  }
   states++;
  }
  await p.locator(inputSel).fill('Demo');
