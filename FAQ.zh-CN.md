@@ -352,6 +352,10 @@ Nightfall Relay 的名称查询默认关闭。配对后，请确认客户端当�
 
 ## 流量与图表
 
+### 为什么部分 Kinopoisk 或 Yandex 音乐流量显示为“Yandex · 流媒体”？
+
+视频与音乐可能使用同一批服务器。已确认的 `kinopoisk.ru` 和 `music.yandex.ru` 域名单独统计，而 `strm.yandex.net` 和 `strm.yandex.ru` 归入共用分类。Nightfall 不会仅凭 IP 地址或设备类型猜测服务。历史数据保持不变；已有连接可能在重新连接前保留旧分类。[流量统计说明](docs/traffic-accounting.zh-CN.md)。
+
 ### 为什么新的客户端速率图表没有数据或存在断点？
 “状态 → 设备”的总速率图显示最近三分钟 **LAN/VLAN 客户端的已计量互联网速率**（含 IPv4 和 IPv6），而非 WAN 端口速率。即使关闭 LuCI，Collector 仍在 RAM 中保存收发总速率。启动后需数次成功采样；采集停止、计量不可用或采样失败时显示横线或断点，重启后重新积累。软件或硬件流量卸载可能导致计量不完整。每台设备的实时图表仍在页面打开时积累；原有长周期流量历史及 USB 存储是独立的。[详细说明及排查](docs/traffic-accounting.zh-CN.md#三分钟客户端速率)。
 
