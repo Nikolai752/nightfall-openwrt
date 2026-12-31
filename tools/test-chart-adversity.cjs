@@ -9,7 +9,7 @@ const SOURCE=read('luci-theme-nightfall/htdocs/luci-static/resources/nightfall-o
 const CSS=read('luci-theme-nightfall/htdocs/luci-static/nightfall/cascade.css');
 const MON=read('luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-charts.js');
 const rawBoot=read('tools/smoke-overview.js').split('const BOOT = ')[1].split('\n(async () =>')[0].trim().replace(/;$/,'');
-const BOOT=eval(rawBoot);
+const BOOT=eval(rawBoot).replace("s => ({ code: 0, stdout: s, stderr: '' })", 's => typeof s === "string" ? { code: 0, stdout: s, stderr: "" } : s');
 const kinds=['area','line','bars','step','points','line-points','range','heat','distribution','duplex','zones','correlation'];
 const newPal=['contrast','forest','jewel','solar','ink','terminal','cmyk'];
 // Pure transformations: preserve invalid/missing values, coverage and exact time boundaries.
@@ -34,6 +34,7 @@ const now=1798473600;
 const rows=Array.from({length:240},(_,i)=>[now-(239-i)*15,15+(i*7)%73,32+(i%11),54+(i%5),Math.round(6e6+4e6*Math.sin(i*.5)*Math.cos(i*.23)),800000+(i%5)*40000,4,12+(i%7),0,96]);
 for(const r of rows) if(r[0]>=now-1485&&r[0]<now-1395){r[7]=-1;r[8]=100}
 const events=[[now-3700,'crit','Старая тестовая запись'],[now-1485,'crit','Нет доступа в интернет'],[now-1395,'ok','Снова в норме: Нет доступа в интернет'],[now+60,'crit','Будущая тестовая запись']];
+let sampleNo=0;
 function exec(cmd,args=[]){
  const name=path.basename(cmd);
  if(name==='nightfall-history'){
@@ -44,7 +45,7 @@ function exec(cmd,args=[]){
   if(args[0]==='devices')return JSON.stringify({neigh:[],leases:[],day:[],rate:[],now});
   if(args[0]==='wifi-wds')return '{"ok":true,"ports":[],"members":[]}';
  }
- if(name==='nightfall-stats')return JSON.stringify({up:521000,load:[.32,.42,.29],cpu:[[2000,0,500,9000,0,0,0,0]],mem:{total:524288,free:172000,avail:351000,buffers:15000,cached:140000,shmem:2000,sreclaim:6000,swap:0,swapfree:0},flash:[190000,35200],tmp:[250000,6500],temps:[['cpu-thermal',57000]],fans:[],net:[['wan',900e6,900000,0,0,120e6,300000,0,0],['br-lan',.5e9,800000,0,0,430e6,700000,0,0]],ct:[324,32768],procs:[],self:[],selfMeta:{lite:0,observer:1,bot:0,step:15}});
+ if(name==='nightfall-stats'){const i=++sampleNo;return JSON.stringify({up:521000+5*i,load:[.32,.42,.29],cpu:[[2000+100*i,0,500+40*i,9000+360*i,0,0,0,0]],mem:{total:524288,free:172000,avail:351000,buffers:15000,cached:140000,shmem:2000,sreclaim:6000,swap:0,swapfree:0},flash:[190000,35200],tmp:[250000,6500],temps:[['cpu-thermal',57000]],fans:[],net:[['wan',900e6+25e6*i,900000,0,0,120e6+2e6*i,300000,0,0],['br-lan',.5e9,800000,0,0,430e6,700000,0,0]],ct:[324,32768],procs:[],self:[],selfMeta:{lite:0,observer:1,bot:0,step:15}});}
  if(name==='nightfall-apps')return '{"ok":true,"revision":"sample","rules":[],"catalog":[]}';
  if(name==='nightfall-block')return '{"ok":true,"devices":[],"log":[]}';
  return '{}';
@@ -66,6 +67,14 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
  case 'wrong-rows':return JSON.stringify({now,rows:{bad:1},info});
  case 'invalid-only-values':return data([mk(now-300,null,'bad'),mk(now-600,-1,null)]);
  case 'empty':return data([]);
+ case 'nonzero-code':return {code:1,stdout:data(rows),stderr:'synthetic timeout'};
+ case 'duplicate-partial':return data([mk(now-300,125000,0),mk(now-600,0,125000),mk(now-300,null,250000),mk(now-900,250000,375000)]);
+ case 'unphysical':return data([mk(now-600,1e308,0),mk(now-300,1e308,0)]);
+ case 'overlimit':return data(Array.from({length:4321},(_,i)=>mk(now-i*15)));
+ case 'coarse-full':return data(Array.from({length:2016},(_,i)=>mk(now-i*300,125000*(i%3),0)));
+ case 'slow-old':return new Promise(resolve=>setTimeout(()=>resolve(data([mk(now-600,1e6),mk(now-300,1e6)])),1200));
+ case 'timeout':return new Promise((_,reject)=>setTimeout(()=>reject(Error('synthetic timeout')),500));
+ case 'zero':return data([mk(now-300,0,0),mk(now-600,0,0)]);
  case 'outside-window':return data([mk(now-172800),mk(now+60)]);
  case 'invalid-now':return JSON.stringify({now:'bad',rows:rows,info});
  case 'mixed':return data([mk(now-600,2e6),null,['invalid',30],mk(now-300,3e6),mk(now-600,4e6),mk(now+60,1e12),mk(now-900,'not a number',-1)]);
@@ -78,10 +87,40 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
 (async()=>{
  const engines=process.env.NF_TEST_ENGINE?[process.env.NF_TEST_ENGINE]:['chromium','webkit'];
  for(const engine of engines){
+  sampleNo=0;
   const opts=engine==='chromium'?{args:['--disable-dev-shm-usage','--renderer-process-limit=2']}:{};
   if(engine==='chromium'&&process.env.NF_TEST_BROWSER_EXEC)opts.executablePath=process.env.NF_TEST_BROWSER_EXEC;
   const b=await (engine==='chromium'?chromium:webkit).launch(opts);
   try{
+   // Enter the real Overview with the backend maximum and corrupted oversized
+   // RAM replies; valid live samples continue independently after seed rejection.
+   const seedFailures=[];
+   for(const count of [240,241,20000]){
+    const q=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errs=[];
+    q.on('pageerror',e=>errs.push(String(e)));sampleNo=0;
+    let startup=true;
+    const hrows=Array.from({length:count},(_,i)=>[now-(i%241),99,42,57,125000,0,4,15,0,96]).reverse();
+    const raw=JSON.stringify({now,rows:hrows,events:[],info:{started:now-600,step:15,mode:'full'}});
+    await q.exposeFunction('__exec',(cmd,args)=>path.basename(cmd)==='nightfall-history'&&args?.[0]==='series'&&args[1]==='fine'&&startup?raw:exec(cmd,args));
+    await q.route('**/*',r=>new URL(r.request().url()).pathname==='/page'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
+    await q.goto('http://nf-chart.test/page');await set(q,{chart:'line-points'});
+    const t=Date.now();await q.addScriptTag({content:'const SRC='+JSON.stringify(SOURCE)+';\n'+BOOT});
+    const cpu=q.locator('.nf-tile[data-tile="cpu"]'),mem=q.locator('.nf-tile[data-tile="mem"] .nf-tile-v');
+    await q.waitForFunction(()=>document.querySelector('.nf-tile[data-tile="mem"] .nf-tile-v')?.textContent.includes('%'));
+    startup=false;
+    const d=await cpu.locator('.nf-spark path.nf-chart-dots.nf-c-cpu').getAttribute('d');
+    const before=await cpu.locator('.nf-tile-v').innerText();
+    console.log(engine,'initial seed',count,'bytes',raw.length,'wall-ms',Date.now()-t,'cpu',before,'path bytes',d.length);
+    if(before!==(count===240?'99%':'–')||(d.length>0)!==(count===240))seedFailures.push({count,before,pathBytes:d.length});
+    await q.waitForFunction(()=>document.querySelector('.nf-tile[data-tile="cpu"] .nf-tile-v')?.textContent.includes('28%'),null,{timeout:10000});
+    await cpu.click();await q.locator('.nf-chart-dialog .nf-dstats > .nf-ds').first().waitFor();
+    assert.equal((await q.locator('.nf-chart-dialog .nf-dchart .nf-chart-dots.nf-c-cpu').getAttribute('d')).match(/M/g).length,240);
+    assert.deepEqual(errs,[]);await q.close();
+    console.log(engine,'PASS initial seed cap and live/next valid detail recovery',count);
+   }
+   assert.deepEqual(seedFailures,[],'oversized startup reply must not publish bogus CPU values');
+   if(process.env.NF_TEST_SEED_ONLY)continue;
+   sampleNo=0;
    const p=await b.newPage({viewport:{width:320,height:844},isMobile:true,hasTouch:true}),errors=[];p.on('pageerror',e=>errors.push(String(e)));
    await p.exposeFunction('__exec',(cmd,args)=>path.basename(cmd)==='nightfall-history'&&args?.[0]==='series'&&args[1]!=='fine'?scenarioData():exec(cmd,args));
    await p.route('**/*',r=>new URL(r.request().url()).pathname==='/page'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
@@ -92,6 +131,12 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
    const dlg=p.locator('.nf-chart-dialog'),note=dlg.locator('.nf-dnote'),stats=dlg.locator('.nf-chart-dialog-scroll > .nf-dstats > .nf-ds');
    await p.locator('.nf-tile[data-tile="wan"]').click();await stats.first().waitFor();
    const base=await p.evaluate(()=>window.__intervals);
+   assert.equal((await dlg.locator('.nf-dchart .nf-chart-dots.nf-c-down').getAttribute('d')).match(/M/g).length,240);
+   console.log(engine,'PASS exact fine maximum 240');
+   const cdp=engine==='chromium'?await p.context().newCDPSession(p):null;
+   const heap=async()=>{if(!cdp)return null;await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Runtime.getHeapUsage')).usedSize};
+   const heapBefore=await heap();
+
    assert((await stats.allTextContents()).some(t=>t.includes('сейчас')),'fresh hourly label preserved');
    async function coarse(s,tab='Сутки'){scenario=s;await dlg.locator('.nf-dseg button').filter({hasText:tab}).click();await p.waitForFunction(()=>!document.querySelector('.nf-chart-dialog .nf-dnote')?.textContent.includes('Загружаю'),null,{timeout:5000});};
    scenario='pending';await dlg.locator('.nf-dseg button').filter({hasText:'Сутки'}).click();assert.match(await note.innerText(),/Загружаю/,'pending still displays loader');await p.waitForFunction(()=>document.querySelector('.nf-chart-dialog .nf-dnote')?.textContent.includes('Пока мало данных'));console.log(engine,'PASS pending resolves to empty');
@@ -105,6 +150,21 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
    assert.equal(mark.match(/M/g).length,2,'valid unique two rates (future/corrupt excluded)');
    assert(!/NaN|Infinity/.test(mark));assert(!(await stats.allTextContents()).some(t=>t.includes('1000000')));console.log(engine,'PASS mixed timestamps/duplicate/future/invalid values');
    await coarse('stale');const staleStats=await stats.allTextContents();assert(staleStats.some(x=>x.includes('Последний замер'))&&!staleStats.some(x=>x.includes('сейчас')),'old data is not labeled now');console.log(engine,'PASS stale date labeling',JSON.stringify(staleStats));
+   // Actual tab click + native-RPC status, non-finite math and field-level duplicates.
+   const failures=[];
+   async function trial(name,fn){try{await fn();console.log(engine,'PASS additional',name)}catch(e){failures.push(name+': '+e.message);console.log(engine,'FAIL additional',name,e.message)}}
+   const values=()=>stats.locator('b').allTextContents();
+   await trial('nonzero-status',async()=>{await coarse('nonzero-code');assert.equal(await stats.count(),0);assert.match(await note.innerText(),/История недоступна/);});
+   await trial('preserve valid duplicate fields',async()=>{await coarse('duplicate-partial');const v=await values();assert.deepEqual(v.slice(0,4),['1,0 Мбит/с','0 бит/с','1,0 Мбит/с','2,0 Мбит/с']);});
+   await trial('unphysical finite and zero',async()=>{await coarse('unphysical');const v=await values();assert.deepEqual(v.slice(0,4),['0 бит/с','0 бит/с','0 бит/с','0 бит/с']);assert(!/NaN|Infinity|∞/.test(await dlg.innerText()));assert(await dlg.locator('svg [d]').evaluateAll(es=>es.every(e=>!/(NaN|Infinity)/.test(e.getAttribute('d')))));});
+   await trial('overlimit',async()=>{await coarse('overlimit','3 мес.');assert.equal(await stats.count(),0);assert.match(await note.innerText(),/История недоступна/);});
+   await trial('coarse exact maximum',async()=>{const t=Date.now();await coarse('coarse-full','Неделя');assert.equal((await dlg.locator('.nf-dchart .nf-chart-dots.nf-c-down').getAttribute('d')).match(/M/g).length,2016); console.log(engine,'max 2016 wall-ms',Date.now()-t,'heap',await p.evaluate(()=>performance.memory?.usedJSHeapSize??null));});
+   await trial('out of order range + timeout recovery',async()=>{
+      scenario='slow-old';await dlg.locator('.nf-dseg button').filter({hasText:'Сутки'}).click();
+      await coarse('zero','Неделя');await p.waitForTimeout(1400);assert.deepEqual(await values(),Array(8).fill('0 бит/с'));assert.equal(await dlg.locator('[aria-pressed=true]').innerText(),'Неделя');
+      await coarse('timeout','Сутки');assert.match(await note.innerText(),/История недоступна/);await coarse('zero','Неделя');assert.deepEqual(await values(),Array(8).fill('0 бит/с'));
+   });
+   assert.deepEqual(failures,[]);
    await coarse('large');const paths=await dlg.locator('.nf-dchart path').evaluateAll(es=>es.map(e=>e.getAttribute('d')||''));
    assert(paths.every(d=>!/(NaN|Infinity)/.test(d)));assert((await stats.allTextContents()).some(t=>t.includes('Гбит/с')));
    assert(await dlg.evaluate(e=>e.scrollWidth-e.clientWidth<=1),'large counter dialog overflow');
@@ -121,7 +181,8 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
    console.log(engine,'PASS 320 opaque/no blur',g);
    // With a nonsemantic graph palette, the healthy temperature line
    // remains green when threshold coloring is explicitly enabled.
-   await close(p,'wan');await set(p,{thr:'on',gpal:'cmyk'});
+   await close(p,'wan');
+   await set(p,{thr:'on',gpal:'cmyk'});
    const temp=p.locator('.nf-tile[data-tile="temp"]');assert.equal(await temp.getAttribute('data-lvl'),'ok');
    const stroke=await temp.locator('.nf-spark path.l.nf-c-temp').evaluateAll(es=>es.map(e=>getComputedStyle(e).stroke));
    assert(stroke.length&&stroke.every(c=>c==='rgb(19, 161, 14)'),'threshold green remains semantic for line and points '+stroke);console.log(engine,'PASS threshold semantic green');
@@ -130,6 +191,18 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
     await p.emulateMedia({forcedColors:'active'});assert(await p.evaluate(()=>matchMedia('(forced-colors:active)').matches));
     assert(await dlg.evaluate(e=>e.scrollWidth-e.clientWidth<=1));console.log(engine,'PASS forced-colors 320 bounds');
    }
+   await close(p,'wan');
+   const timings=[];
+   for(let i=0;i<8;i++){
+     await p.locator('.nf-tile[data-tile="wan"]').click();await stats.first().waitFor();
+     const t=Date.now();await coarse('long','3 мес.');assert.equal((await dlg.locator('.nf-dchart .nf-chart-dots.nf-c-down').getAttribute('d')).match(/M/g).length,4320);
+     timings.push(Date.now()-t);
+     scenario='slow-old';await dlg.locator('.nf-dseg button').filter({hasText:'Сутки'}).click();await close(p,'wan');
+     await p.locator('.nf-tile[data-tile="cpu"]').click();await stats.first().waitFor(); assert.equal(await dlg.getAttribute('aria-label'),'Процессор');await close(p,'cpu');
+   }
+   await p.waitForTimeout(1400);assert.equal(await dlg.count(),0);
+   assert(sampleNo>=3,'regular live stats continued during dialog stress');assert.match(await temp.locator('.nf-tile-v').innerText(),/57/);
+   console.log(engine,'8 full-history + delayed-close/reopen cycles wall-ms',JSON.stringify(timings),'live samples',sampleNo,'GC heap bytes before/after',heapBefore,await heap());
    assert.equal(await p.evaluate(()=>window.__intervals),base);assert.deepEqual(errors,[]);
    await p.close();console.log('PASS adversity',engine);
   }finally{await b.close()}

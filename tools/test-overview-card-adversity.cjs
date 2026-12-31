@@ -35,6 +35,12 @@ const widths=(process.env.NF_CARD_WIDTHS||'320,390,1450').split(',').map(Number)
      if(scenario==='invalid'){d.up='bad';d.mem={total:0,avail:100};d.ct=[-8,20];d.flash=[1000,2000];d.tmp=[0,5];d.load=[null,'bad',-1];d.temps=[['cpu-thermal',null]];d.cpu[0]=[0,0,0,0,0,0,0,0];d.net=[];}
      else if(scenario==='missing'){delete d.cpu;delete d.mem;delete d.load;delete d.net;}
      else if(scenario==='zeros'){d.mem.avail=d.mem.total;d.ct=[0,20];d.flash=[1000,0];d.load=[0,0,0];d.temps=[['cpu-thermal',57000]];}
+     else if(['meterDown','meterUp','meterIdle'].includes(scenario)){
+      const cnt=window.__meterCounts||={user:1e9,rx:1e11,tx:1e11};cnt.user+=800;
+      if(scenario==='meterDown')cnt.rx+=40000000;if(scenario==='meterUp')cnt.tx+=9000000;
+      d.cpu[0]=[cnt.user,0,0,1e9,0,0,0,0];d.mem.avail=0;d.temps=[['cpu-thermal',120000]];
+      d.net[0][1]=cnt.rx;d.net[0][5]=cnt.tx;
+     }
      else if(scenario==='excess'){d.ct=[24,20];}
      else if(scenario==='huge'){d.up=Number.MAX_VALUE;d.mem={total:Number.MAX_VALUE,avail:1};d.flash=[Number.MAX_VALUE,Number.MAX_VALUE];d.ct=[Number.MAX_VALUE,1];d.temps=[['cpu-thermal',Number.MAX_VALUE]];d.fans=[{percent:null,pwm:0,max:255}];d.load=[Number.MAX_VALUE,-1,null];}
      else if(scenario==='duplicate'){if(!window.__sameSample)window.__sameSample=JSON.stringify(d);return window.__sameSample;}
@@ -77,6 +83,20 @@ const widths=(process.env.NF_CARD_WIDTHS||'320,390,1450').split(',').map(Number)
    await select('expired');await p.waitForFunction(()=>['net','loss','cli','sig','day'].every(k=>document.querySelector('[data-tile='+k+'] .nf-tile-v').textContent==='–'),null,{timeout:21000});
    r=await read();for(const k of ['net','loss','cli','sig','day']){assert.equal(r[k].v,'–',k);assert.notEqual(r[k].lvl,'ok',k);}
    await select('zeros');r=await read();assert.equal(r.mem.v,'0%');assert.equal(r.ct.v,'0');assert.equal(r.stor.v,'0%');assert.equal(r.mem.lvl,'ok');assert.equal(r.ct.lvl,'ok');assert.equal(r.stor.lvl,'ok');
+   // Physical extents, not a string comparison: threshold endpoints must
+   // remain inside the visible track at 100%, 120C and a genuine zero.
+   await p.evaluate(()=>{Nightfall.set('ovThrMem','5,100');Nightfall.set('ovThrCpu','5,100');Nightfall.set('ovThrTemp','20,120');});
+   const meter=async k=>tile(k).locator('.nf-ov-meter-track').evaluate(t=>{const r=t.getBoundingClientRect(),bars=[...t.querySelectorAll('i')].map(e=>e.getBoundingClientRect().width);
+    return {w:r.width,bars,marks:[...t.querySelectorAll('mark')].map(e=>{const a=e.getBoundingClientRect();return [a.left-r.left,a.right-r.left];})};});
+   function within(m,k){assert(m.w>4&&m.marks.length===2,k+' missing track or marks');m.marks.forEach(([left,right])=>assert(left>=-.15&&right<=m.w+.15&&right>left,k+' threshold overhang '+JSON.stringify(m)));}
+   await select('zeros');let m=await meter('mem');within(m,'0% memory');assert(m.bars[0]<=.15);
+   await select('meterDown');await p.waitForFunction(()=>document.querySelector('[data-tile=cpu] .nf-tile-v').textContent==='100%'&&document.querySelector('[data-tile=wan] .duplex i+i')?.getBoundingClientRect().width===0,null,{timeout:15000});
+   for(const k of ['cpu','mem','temp']){m=await meter(k);within(m,k);assert(Math.abs(m.bars[0]-m.w)<.5,k+' full-scale fill');}
+   assert((await tile('temp').locator('.nf-ov-meter-caption').textContent()).includes('120'));m=await meter('wan');assert(m.bars[0]>=m.w-3&&m.bars[1]<=.15,'download only');
+   await select('meterUp');await p.waitForFunction(()=>document.querySelector('[data-tile=wan] .duplex i')?.getBoundingClientRect().width===0,null,{timeout:12000});
+   m=await meter('wan');assert(m.bars[0]<=.15&&m.bars[1]>=m.w-3,'upload only');
+   await select('meterIdle');await p.waitForFunction(()=>document.querySelector('[data-tile=wan] .nf-tile-instrument')?.textContent==='Нет трафика',null,{timeout:12000});
+   assert.equal(await tile('wan').locator('.duplex').count(),0,'0/0 must not show a fictitious split');console.log('PASS',engine,width,'real scales 0/100%, 120C, download/upload only and 0/0; thresholds fully inside');
    await select('excess');r=await read();assert.equal(r.ct.v,'24');assert.equal(r.ct.lvl,'bad');assert.match(r.ct.sub,/120%/);
    await select('huge');r=await read();for(const k of ['mem','temp','stor','up','ct','cpu','wan'])invalid(r,k);assert(!notBogus.test(JSON.stringify(r)));assert(await p.locator('.nf-tile-fan').isHidden());
    // A cached reply of identical uptime cannot reset the original sample age.

@@ -29,6 +29,24 @@
 }
 
 
+/* A link-status pill consumes a second heading row; keep it in the safe
+ * interior and reserve the full diameter on narrow phones with age/meter
+ * information. The ordinary stock grid and typography remain unchanged. */
+.nf-live-grid[data-nf-form] .nf-tile-k>span:nth-child(2){min-width:0;max-width:84%}
+.nf-live-grid[data-nf-form] .nf-tile-k .nf-badge{box-sizing:border-box;max-width:100%;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere}
+/* Both gateway and Internet dots must be inside the curved card, not merely
+ * the caption. Keep the link meter inset; stock remains full-width. */
+.nf-live-grid[data-nf-form][data-nf-face=instruments] .nf-tile[data-tile=net] .nf-tile-instrument{width:78%}
+/* Keep the actual meter and full-scale threshold marks on the safe interior
+ * of scalloped or asymmetric contours. Only the affected bars are inset:
+ * caption typography, figures, stock cards and other presentations stay. */
+html:not([data-nf-material="on"][data-nf-style=""]) .nf-live-grid:is([data-nf-form=flower],[data-nf-form=star],[data-nf-form=pebble])[data-nf-face=instruments] .nf-tile:not([data-tile=net]) .nf-ov-meter-track,
+html:not([data-nf-material="on"][data-nf-style=""]) .nf-live-grid:is([data-nf-form=circle],[data-nf-form=oval],[data-nf-form=hex],[data-nf-form=capsule],[data-nf-form=organic])[data-nf-face=instruments] .nf-tile[data-tile=temp] .nf-ov-meter-track{width:72%;align-self:center}
+
+
+@media(min-width:351px) and (max-width:520px){
+ .nf-live-grid:is([data-nf-form=circle],[data-nf-form=flower],[data-nf-form=star],[data-nf-form=organic],[data-nf-form=pebble]) .nf-tile[data-tile=net]:has(.nf-ov-age,.nf-tile-instrument){grid-column:span 2;justify-self:center}
+}
 /* Rings remain optional and sit inside the contour instead of in clipped corners. */
 html[data-nf-ring=on] .nf-live-grid[data-nf-form] .nf-tile:is([data-tile=cpu],[data-tile=temp],[data-tile=mem])::after{top:auto;bottom:23%;right:22%;width:18px;height:18px;mask:radial-gradient(circle,transparent 5px,#000 5.6px);-webkit-mask:radial-gradient(circle,transparent 5px,#000 5.6px)}
 html[data-nf-ring=on] .nf-live-grid[data-nf-form] .nf-tile:is([data-tile=cpu],[data-tile=temp],[data-tile=mem]) .nf-spark{width:53%;margin-right:24px}

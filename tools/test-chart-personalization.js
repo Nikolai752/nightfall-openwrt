@@ -65,7 +65,11 @@ async function testContext(b,width,mode){
   await p.locator('.nf-live').waitFor();
   const tile=k=>p.locator('.nf-tile[data-tile="'+k+'"]');
   async function open(k){await tile(k).click();await p.locator('.nf-dlg .nf-dstats .nf-ds').first().waitFor()}
-  const baseCount=await p.evaluate(()=>window.__intervals),oldBadge=await tile('net').locator('.nf-badge').evaluate(e=>getComputedStyle(e).color);
+  // The initial skeleton is replaced by the first real stats render. Capture
+  // its populated status atomically; WebKit returns '' for a detached node.
+  const baseline=await p.waitForFunction(()=>{const e=document.querySelector('.nf-tile[data-tile="net"] .nf-badge');if(!e||!e.isConnected||e.textContent.trim()!=='Нет данных')return false;return getComputedStyle(e).color||false;});
+  const oldBadge=await baseline.jsonValue(),baseCount=await p.evaluate(()=>window.__intervals);
+  assert(oldBadge,'status must have a computed color before changing the chart palette');
   assert.equal(await p.locator('.nf-chart-compare-toggle').isVisible(),false);
   let oldPath=null;
   for(const kind of kinds){

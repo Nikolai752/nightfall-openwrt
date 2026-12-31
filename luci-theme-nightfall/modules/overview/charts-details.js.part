@@ -216,6 +216,7 @@ const DETAIL = {
 	/* сигнал Wi‑Fi: средний и худший по всем клиентам; за час, сутки и неделю из «wifi», за месяц и больше из почасовых «wifi-hr» */
 	sig: { title: 'Сигнал Wi‑Fi', icon: 'wifi', neg: true, cols: [ [ 1, 'Средний', 'nf-c-down' ], [ 2, 'Худший', 'nf-c-up' ] ], fmt: v => nf0.format(v) + ' ' + tr('дБм'), ceil: () => -30, floor: -95,
 		load: range => fs.exec(HIST, [ range === 'm' || range === 'q' ? 'wifi-hr' : 'wifi' ]).then(res => {
+			if(res.code) throw Error();
 			const h = JSON.parse(res.stdout), step = range === 'm' || range === 'q' ? 3600 : 60, g = new Map();
 			for (const r of h.rows || []) {
 				const v = +r[2]; if (!isFinite(v) || v >= 0 || v < -120) continue;
@@ -403,8 +404,8 @@ function openDetail(key, from) {
 	}
 
 	function load() {
-		const seq=++loadSeq;data=null;draw();
-		const read=cfg.load?cfg.load(range):(range==='h'?fineHistory():fs.exec(HIST,['series',DRANGE[range][0]])).then(res=>JSON.parse(res.stdout));
+		const seq=++loadSeq,requested=range;data=null;draw();
+		const read=cfg.load?cfg.load(range):(range==='h'?fineHistory():fs.exec(HIST,['series',DRANGE[range][0]])).then(res=>{if(res.code)throw Error();return nfChartSeriesData(JSON.parse(res.stdout),requested)});
 		read.then(d=>{
 			if(closed||seq!==loadSeq)return;
 			// null is reserved for an in-flight request. A completed bad reply

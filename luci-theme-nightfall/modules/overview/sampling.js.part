@@ -41,7 +41,9 @@
 		return fineHistory().then(res => {
 			let h = null;
 			try { h = JSON.parse(res.stdout); } catch (e) { /* ignore */ }
-			if (!h || !Array.isArray(h.rows) || !Number.isFinite(h.now)) return;
+			// The backend emits at most 240 fine records; never seed the live
+			// cards from a malformed oversized response. Normal polling continues.
+			if (!h || !Array.isArray(h.rows) || h.rows.length > 240 || !Number.isFinite(h.now)) return;
 			if (h.info && h.info.mode) SHARED.mode = h.info.mode;
 			const val=(v,max=Infinity)=>Number.isFinite(v)&&v>=0&&v<=Math.min(max,Number.MAX_SAFE_INTEGER)?v:null;
 			/* The collector history is on the router clock. Normalize it to the

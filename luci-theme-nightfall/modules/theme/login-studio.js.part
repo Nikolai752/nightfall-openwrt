@@ -192,11 +192,20 @@ document.addEventListener('DOMContentLoaded',loginStudioInit);
 function loginStudioAdminPanel(){
  var wrap=lsEl('div','nf-pop-sec nf-ls-admin'), note=lsEl('p','nf-pop-note'), editor=lsEl('div','nf-ls-admin-editor');
  function phrase(ru,en,zh){return [ru,en,zh][lsLang()];}
+ note.setAttribute('role','status');
  var open=lsBtn(phrase('Настроить вход для всех устройств','Configure sign-in for all devices','为所有设备设置登录'),function(){load();});
  wrap.append(lsEl('div','nf-pop-l',phrase('Общие настройки входа','Shared sign-in settings','共享登录设置')),open,note,editor);
  function request(method,params){
   var env=sid();if(!env||!env.sessionid||document.body.classList.contains('nf-blank'))return Promise.reject(new Error('auth'));
-  return window.fetch(env.ubuspath||'/ubus/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'call',params:[env.sessionid,'nightfall.login',method,params||{}]})}).then(function(r){if(!r.ok)throw Error('http');return r.json();}).then(function(j){var res=j&&j.result;if(!res||res[0]!==0||!res[1]||!res[1].ok)throw Error(res&&res[1]&&res[1].error||'auth');return res[1];});
+  var controller=typeof AbortController==='function'?new AbortController():null,timer;
+  var options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'call',params:[env.sessionid,'nightfall.login',method,params||{}]})};
+  if(controller)options.signal=controller.signal;
+  return new Promise(function(resolve,reject){
+   // A hung transport must not leave the editor inert indefinitely. Abort is
+   // not proof a write did not reach the server; revisions protect retries.
+   timer=setTimeout(function(){reject(new Error('timeout'));if(controller)controller.abort();},12000);
+   window.fetch(env.ubuspath||'/ubus/',options).then(function(r){if(!r.ok)throw Error('http');return r.json();}).then(function(j){var res=j&&j.result;if(!res||res[0]!==0||!res[1]||!res[1].ok)throw Error(res&&res[1]&&res[1].error||'auth');return res[1];}).then(resolve,reject);
+  }).finally(function(){clearTimeout(timer);});
  }
  function load(){open.disabled=true;note.textContent=phrase('Загрузка…','Loading…','加载中…');editor.replaceChildren();request('get',{}).then(function(data){render(data);wrap.scrollIntoView({block:'start'});}).catch(function(){note.textContent=phrase('Нет доступа к настройкам администратора.','Administrator settings unavailable.','无法访问管理员设置。');}).finally(function(){open.disabled=false;});}
  function render(data,initialGroup){
@@ -273,8 +282,8 @@ function loginStudioAdminPanel(){
   editor.append(tabs,panels);
   var foot=lsEl('div','nf-ls-admin-actions'),state=lsEl('small','nf-ls-admin-state');state.setAttribute('role','status');
   var cancel=lsBtn(phrase('Отмена','Cancel','取消'),function(){if(busy)return;editor.replaceChildren();open.hidden=false;note.textContent=phrase('Изменения не сохранены.','Changes not saved.','更改未保存。');open.focus();});
-  var save=lsBtn(phrase('Сохранить для всех устройств','Save for all devices','保存到所有设备'),function(){if(busy||!dirty()||invalid.size)return;busy=true;updateActions();editor.inert=true;
-   request('set',{rev:rev,summary:policy.value,visual:draft}).then(function(next){editor.inert=false;render(next,activeGroup);note.textContent=phrase('Сохранено.','Saved.','已保存。');editor.querySelector('[aria-selected="true"]')?.focus();}).catch(function(e){editor.inert=false;busy=false;note.textContent=e.message==='stale'?phrase('Настройки изменились. Откройте редактор заново.','Settings changed. Reopen the editor.','设置已更改，请重新打开编辑器。'):phrase('Не удалось сохранить.','Could not save.','保存失败。');updateActions();save.focus();});},'cbi-button cbi-button-positive');
+  var save=lsBtn(phrase('Сохранить для всех устройств','Save for all devices','保存到所有设备'),function(){if(busy||!dirty()||invalid.size)return;busy=true;updateActions();editor.inert=true;editor.setAttribute('aria-busy','true');note.textContent=phrase('Сохранение…','Saving…','正在保存…');
+   request('set',{rev:rev,summary:policy.value,visual:draft}).then(function(next){editor.inert=false;editor.removeAttribute('aria-busy');render(next,activeGroup);note.textContent=phrase('Сохранено.','Saved.','已保存。');editor.querySelector('[aria-selected="true"]')?.focus();}).catch(function(e){editor.inert=false;editor.removeAttribute('aria-busy');busy=false;note.textContent=e.message==='timeout'?phrase('Сервер не ответил. Сохранение не подтверждено; откройте настройки заново, чтобы проверить.','No server response. Saving was not confirmed; reopen the settings to check.','服务器未响应。保存状态不明，请重新打开设置确认。'):e.message==='stale'?phrase('Настройки изменились. Откройте редактор заново.','Settings changed. Reopen the editor.','设置已更改，请重新打开编辑器。'):phrase('Не удалось сохранить.','Could not save.','保存失败。');updateActions();save.focus();});},'cbi-button cbi-button-positive');
   function updateActions(){if(!save)return;save.disabled=busy||!dirty()||invalid.size>0;cancel.disabled=busy;state.textContent=invalid.size?phrase('Проверьте значения.','Check the values.','请检查数值。'):dirty()?phrase('Есть несохранённые изменения','Unsaved changes','有未保存的更改'):phrase('Изменений нет','No changes','无更改');}
   policy.addEventListener('change',updateActions);foot.append(state,cancel,save);editor.appendChild(foot);choose(activeGroup,false);updateActions();
  }
