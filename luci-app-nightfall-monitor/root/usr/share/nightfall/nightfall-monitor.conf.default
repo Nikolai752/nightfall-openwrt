@@ -63,6 +63,8 @@ NEWDEV=1
 # укажите прокси, например socks5h://127.0.0.1:1080 (нужен curl: apk add curl).
 TG=0
 TG_ALERTS=1
+# Сообщать о восстановлении получения команд Telegram после сбоя дольше 60 с. Независимо от TG_ALERTS, диагностики и обработки команд.
+TG_RECOVERY_NOTICE=1
 # Fan telemetry source: auto (hwmon discovery), manual (configured sysfs path), or off.
 FAN_MODE=auto
 # Manual PWM path; used only when FAN_MODE=manual. Must be inside /sys.

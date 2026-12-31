@@ -20,7 +20,7 @@ const widths=[320,360,390,540,768,899,900,1024,1280,1440,1920];
 function markup(lang){
  return `<!doctype html><html lang="${lang}"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/nightfall/backgrounds/flat.css"><link rel="stylesheet" href="/nightfall/backgrounds/dots.css"><link rel="stylesheet" href="/nightfall/backgrounds/grid.css"><link rel="stylesheet" href="/nightfall/backgrounds/stars.css"><link rel="stylesheet" href="/nightfall/backgrounds/scenes.css"><link rel="stylesheet" href="/nightfall/backgrounds/aurora-waves.css"><link rel="stylesheet" href="/nightfall/backgrounds/mesh-drift-neon.css"><link rel="stylesheet" href="/nightfall/backgrounds/sunset-ocean.css"><link rel="stylesheet" href="/nightfall/backgrounds/rain-tod-weather.css"><link rel="stylesheet" href="/nightfall/backgrounds/garland-rainglass-forest.css"><link rel="stylesheet" href="/nightfall/backgrounds/fogmount-underwater-live.css"><link rel="stylesheet" href="/nightfall/cascade.css"><link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="/nightfall/mobile.css"><script src="/nightfall/nightfall.js"></script></head><body class="nf-app" data-page="admin-status-overview"><header><a class="brand" href="/">Demo OpenWrt</a><label class="nf-find"><input type="search" id="nf-find" placeholder="Найти страницу" autocomplete="off" aria-label="Найти страницу"></label><ul id="topmenu" class="nav" style="display:none"></ul><div id="indicators" class="pull-right"></div><button type="button" class="nf-pers" aria-expanded="false"><span>Персонализация</span></button><button type="button" class="nf-burger" aria-label="Menu" aria-expanded="false" onclick="var o=document.body.classList.toggle('nf-nav-open');this.setAttribute('aria-expanded',o)"></button></header><main id="maincontent" class="container"><div id="nf-crumb" class="nf-crumb"></div><div id="tabmenu"></div><div id="view"><h2>Demo</h2><button id="outside">Outside</button><input id="typing" aria-label="Typing"><div class="cbi-section" style="min-height:1100px">Synthetic data</div></div></main><footer><ul id="modemenu" style="display:none"></ul></footer></body></html>`;
 }
-async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false}={}){
+async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false,preservePrefsOnNavigation=false,storageStress=null,longLabels=false}={}){
  const ctx=await browser.newContext({viewport:{width,height:800},isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],destinations=[];
  page.setDefaultTimeout(5000);
@@ -35,26 +35,51 @@ async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false}={})
   const file=path.join(assets,u.pathname.slice('/nightfall/'.length));
   return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
  });
- await page.addInitScript(({mini,dict})=>{
-  window._=x=>dict[x]||x;
+ await page.addInitScript(({mini,dict,preservePrefsOnNavigation,storageStress,longLabels})=>{
+  const stressLabels={
+   'Непрозрачность меню':'Independent opacity of the expanded navigation menu',
+   'Непрозрачность карточек':'Independent opacity of all information cards',
+   'Ширина развёрнутого меню':'Expanded navigation panel maximum horizontal dimensions',
+   'Вид вкладок':'Independent appearance of navigation and monitor tabs',
+   'Форма и подпись состояния':'Accessible non-colour shape and status description for all current resource indicators',
+   'Моя панель':'My carefully selected favourite administration pages',
+   'Дневной стиль':'Appearance for the selected daytime schedule',
+   'Ночной стиль':'Appearance for the selected nighttime schedule'
+  };
+  window._=x=>(longLabels&&stressLabels[x])||dict[x]||x;
   String.prototype.format=function(...a){let i=0;return this.replace(/%[sd]/g,()=>a[i++]??'');};
-  localStorage.setItem('nightfall-prefs-v1',JSON.stringify({style:'glass',mode:'light',bg:'flat',navMini:mini,glass:'on',motion:false,updCheck:false}));
-  localStorage.setItem('nightfall-prefs-t',String(Date.now()));
- },{mini,dict:translation[lang]||{}});
+  if(!preservePrefsOnNavigation||!localStorage.getItem('nightfall-prefs-v1')){
+   localStorage.setItem('nightfall-prefs-v1',JSON.stringify({style:'glass',mode:'light',bg:'flat',navMini:mini,glass:'on',motion:false,updCheck:false}));
+   localStorage.setItem('nightfall-prefs-t',String(Date.now()));
+  }
+  if(storageStress){
+   const proto=Storage.prototype,get=proto.getItem,put=proto.setItem,remove=proto.removeItem;
+   const telemetry=window.__nfStress={writes:[],reads:[],intervals:[],posts:[],storageEvents:[],rawRead:k=>get.call(localStorage,k)};
+   window.addEventListener('storage',e=>telemetry.storageEvents.push(e.key));
+   const fail=operation=>{if(storageStress==='denied')throw new DOMException('Storage unavailable','SecurityError');
+    if(operation!=='read'&&storageStress==='quota')throw new DOMException('Quota exhausted','QuotaExceededError');
+    if(storageStress==='throw')throw Error('Storage disabled');};
+   proto.getItem=function(k){telemetry.reads.push(k);fail('read');return get.call(this,k);};
+   proto.setItem=function(k,v){telemetry.writes.push(k);fail('write');return put.call(this,k,v);};
+   proto.removeItem=function(k){telemetry.writes.push(k);fail('write');return remove.call(this,k);};
+   const interval=window.setInterval.bind(window);window.setInterval=(cb,ms,...a)=>{telemetry.intervals.push(ms);return interval(cb,ms,...a);};
+   const fetch=window.fetch.bind(window);window.fetch=(url,options)=>{if(options?.method==='POST')telemetry.posts.push(String(url));return fetch(url,options);};
+  }
+ },{mini,dict:translation[lang]||{},preservePrefsOnNavigation,storageStress,longLabels});
  async function start(){
   await page.goto('http://search.test/');
   await page.waitForFunction(()=>window.Nightfall&&document.querySelector('.nf-navbtn'));
-  await page.evaluate(({source,titles})=>{
+  await page.evaluate(({source,titles,longLabels})=>{
    const E=(tag,attrs,children)=>{if(Array.isArray(tag))return document.createDocumentFragment();let e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,v);if(Array.isArray(children))e.append(...children);return e;};
    const node=(name,title,children=[])=>({name,title,children});
    // The LuCI ui.menu.getChildren API exposes only authorized pages. A denied
    // page deliberately does not exist in this tree, nor in generated links.
-   const tree=node('admin','LuCI',[node('status',titles[0],[node('overview',titles[1])]),node('network',titles[2],[node('interfaces',titles[3]),node('diagnostics',titles[6])]),node('services',titles[4],[node('monitor',titles[5]),...Array.from({length:28},(_,i)=>node('app'+i,'Demo '+String(i+1).padStart(2,'0'))),node('long','Demo '+('VeryLongPageName'.repeat(12)))])]);
+   const tree=node('admin','LuCI',[node('status',titles[0],[node('overview',titles[1])]),node('network',titles[2],[node('interfaces',titles[3]),node('diagnostics',titles[6])]),node('services',titles[4],[node('monitor',titles[5]),...Array.from({length:28},(_,i)=>node('app'+i,longLabels&&i===27?'AuthorizedLongPageName'.repeat(10):'Demo '+String(i+1).padStart(2,'0'))),node('long','Demo '+('VeryLongPageName'.repeat(12)))])]);
    const L={env:{dispatchpath:['admin','status','overview']},url:(...a)=>'/cgi-bin/luci/'+a.join('/')};
    const menu=new Function('baseclass','ui','L','E','_',source)({extend:x=>x},{menu:{getChildren:t=>t.children||[]}},L,E,window._);
    const top=document.querySelector('#topmenu'),pill=top.querySelector('.nf-pill');top.replaceChildren(...(pill?[pill]:[]));
    menu.renderMainMenu(tree,'admin',0);menu.bindSearch();
-  },{source:menuSource,titles:labels[lang]});
+  },{source:menuSource,titles:labels[lang],longLabels});
  }
  await start();
  return {ctx,page,errors,destinations,start};
@@ -323,3 +348,4 @@ async function run(browser){
 }
 if(require.main===module)(async()=>{const engine=process.env.NF_TEST_ENGINE||'chromium';assert(['chromium','webkit'].includes(engine),'Unknown navigation test engine');const browser=await ({chromium,webkit})[engine].launch(process.env.NF_TEST_BROWSER_EXEC?{executablePath:process.env.NF_TEST_BROWSER_EXEC}:{});try{await run(browser);}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports=run;
+module.exports.fixture=fixture; // Share the genuine ACL-filtered LuCI shell with additive preference regressions.

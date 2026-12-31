@@ -2360,6 +2360,9 @@ msgstr "Access point \"5 GHz\" (phy1-ap0)"
 msgid "Точки"
 msgstr "Dots"
 
+msgid "Точки измерений"
+msgstr "Data points"
+
 msgid "Точно перезагрузить?"
 msgstr "Reboot now?"
 
@@ -4729,3 +4732,597 @@ msgstr "Select"
 
 msgid "Открыть"
 msgstr "Open"
+
+msgid "12 интервалов"
+msgstr "12 intervals"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "Nightfall — безопасная диагностика"
+msgstr "Nightfall — safe diagnostics"
+
+msgid "Solarized"
+msgstr "Solarized"
+
+msgid "WAN"
+msgstr "WAN"
+
+msgid "WAN RX по горизонтали; пинг по вертикали:"
+msgstr "WAN RX on the horizontal axis; ping on the vertical axis:"
+
+msgid "WAN · Отдача"
+msgstr "WAN · Upload"
+
+msgid "WAN · Приём"
+msgstr "WAN · Download"
+
+msgid "Акцент из фона"
+msgstr "Accent from background"
+
+msgid "Анализ интервалов и отметки событий доступны на временном графике."
+msgstr "Interval analysis and event markers are available on time-series charts."
+
+msgid "Асимметрия"
+msgstr "Asymmetric"
+
+msgid "Безопасная диагностика"
+msgstr "Safe diagnostics"
+
+msgid "Безопасная диагностика с предпросмотром"
+msgstr "Safe diagnostics with preview"
+
+msgid "Безопасный отчёт использует только выбранные показатели. Имена, адреса и исходный JSON не включаются."
+msgstr "The safe report includes only selected metrics. Names, addresses and raw JSON are excluded."
+
+msgid "Буфер недоступен. Выделите текст отчёта вручную."
+msgstr "Clipboard unavailable. Select the report text manually."
+
+msgid "Быстрые действия Обзора"
+msgstr "Overview quick actions"
+
+msgid "В виде «Список» применяется форма строки. Значения и окна подробностей не меняются."
+msgstr "List view uses row shapes. Values and detail dialogs remain unchanged."
+
+msgid "В отчёт попадут только отмеченные поля. IP, MAC, SSID, имена устройств и исходный JSON не включаются."
+msgstr "The report includes only checked fields. IP addresses, MAC addresses, SSIDs, device names and raw JSON are excluded."
+
+msgid "Версия"
+msgstr "Version"
+
+msgid "Ветер для лепестков и листьев"
+msgstr "Wind for petals and leaves"
+
+msgid "Вид вкладок"
+msgstr "Tab style"
+
+msgid "Вид топа клиентов"
+msgstr "Top clients view"
+
+msgid "Внимание"
+msgstr "Attention"
+
+msgid "Время"
+msgstr "Time"
+
+msgid "Все метрики"
+msgstr "All metrics"
+
+msgid "Выбранный"
+msgstr "Selected"
+
+msgid "Выбранный момент сравнения"
+msgstr "Selected comparison time"
+
+msgid "Выбрано"
+msgstr "Selected time"
+
+msgid "Выбрано страниц"
+msgstr "Selected pages"
+
+msgid "Выделение интервала"
+msgstr "Interval selection"
+
+msgid "Выделить промежуток"
+msgstr "Select interval"
+
+msgid "Выключено по умолчанию. Штатный вид графиков не меняется."
+msgstr "Disabled by default. Standard chart appearance is unchanged."
+
+msgid "Выше порога"
+msgstr "Above threshold"
+
+msgid "Группы плиток: сеть, ресурсы, система"
+msgstr "Tile groups: network, resources, system"
+
+msgid "Данные панели наблюдения"
+msgstr "Watch panel data"
+
+msgid "Два направления WAN"
+msgstr "WAN in both directions"
+
+msgid "Два равных интервала"
+msgstr "Two equal intervals"
+
+msgid "Действия скрыты в персонализации."
+msgstr "Actions are hidden in Personalization."
+
+msgid "Действует при включённом расписании. Если стиль не выбран, меняется только светлый или тёмный режим."
+msgstr "Enable the schedule to use these styles. Leave a style unset to switch only between light and dark."
+
+msgid "Диапазон min–max"
+msgstr "Min–max range"
+
+msgid "Диапазоны и среднее по сохранённым записям. Числа под диапазонами — количество записей; это не пики исходных секунд."
+msgstr "Ranges and means of stored records. Numbers below each range are record counts, not raw second-level peaks."
+
+msgid "Длинная капсула"
+msgstr "Long capsule"
+
+msgid "Для сравнения включите выделение интервала."
+msgstr "Enable interval selection to compare intervals."
+
+msgid "Для сравнения двух интервалов недостаточно доступных записей."
+msgstr "Not enough available records to compare two intervals."
+
+msgid "Дневной стиль"
+msgstr "Daytime style"
+
+msgid "До пяти доступных страниц. Избранное хранится в этом браузере."
+msgstr "Choose up to five pages you can access. Favorites stay in this browser."
+
+msgid "До трёх показателей рядом с навигацией, на телефоне 1–2. Используется существующий опрос Collector."
+msgstr "Up to three metrics beside navigation, or 1–2 on phones. Reuses the existing Collector poll."
+
+msgid "Доли за сутки среди показанных устройств, без трафика роутера."
+msgstr "Daily shares among displayed devices, excluding router traffic."
+
+msgid "Доли рассчитываются по трафику за сутки только среди показанных устройств."
+msgstr "Shares are calculated from daily traffic among the displayed devices only."
+
+msgid "Доля записей"
+msgstr "Share of records"
+
+msgid "Дополнительные возможности графиков"
+msgstr "Additional chart tools"
+
+msgid "Дополнительные функции графиков"
+msgstr "Additional chart features"
+
+msgid "Драгоценные"
+msgstr "Gemstones"
+
+msgid "Если стекло выключено, поверхности остаются непрозрачными."
+msgstr "When glass is off, surfaces remain opaque."
+
+msgid "Записей"
+msgstr "Records"
+
+msgid "Записей журнала в этом периоде"
+msgstr "Log records in this period"
+
+msgid "Зоны загрузки"
+msgstr "Load zones"
+
+msgid "История недоступна."
+msgstr "History unavailable."
+
+msgid "Источник акцента"
+msgstr "Accent source"
+
+msgid "Как на компьютере"
+msgstr "Same as desktop"
+
+msgid "Камешек"
+msgstr "Pebble"
+
+msgid "Карта долей"
+msgstr "Share map"
+
+msgid "Количество лепестков и листьев"
+msgstr "Petal and leaf density"
+
+msgid "Конец периода"
+msgstr "End of period"
+
+msgid "Конец участка"
+msgstr "Interval end"
+
+msgid "Контраст"
+msgstr "Contrast"
+
+msgid "Критическое событие"
+msgstr "Critical event"
+
+msgid "Круг"
+msgstr "Circle"
+
+msgid "Лепестки и листья"
+msgstr "Petals and leaves"
+
+msgid "Лес и камень"
+msgstr "Forest and stone"
+
+msgid "Линия и исходные точки; пропуски не соединяются."
+msgstr "Line with measured points; gaps are not connected."
+
+msgid "Линия с точками"
+msgstr "Line with dots"
+
+msgid "Максимум"
+msgstr "Maximum"
+
+msgid "Меню действий Монитора"
+msgstr "Monitor actions menu"
+
+msgid "Меню и карточки"
+msgstr "Menus and cards"
+
+msgid "Мин / среднее / макс"
+msgstr "Min / mean / max"
+
+msgid "Мини-показатели в заголовке"
+msgstr "Header mini metrics"
+
+msgid "Минимум"
+msgstr "Minimum"
+
+msgid "Моя панель"
+msgstr "My shortcuts"
+
+msgid "Мягкая звезда"
+msgstr "Soft star"
+
+msgid "Мягкий квадрат"
+msgstr "Rounded square"
+
+msgid "Настроить"
+msgstr "Configure"
+
+msgid "Настроить меню действий Монитора"
+msgstr "Customize the Monitor actions menu"
+
+msgid "Настроить состав быстрых действий"
+msgstr "Customize quick actions"
+
+msgid "Настройка плиток «Сейчас»"
+msgstr "Customize Now tiles"
+
+msgid "Начало периода"
+msgstr "Start of period"
+
+msgid "Начало участка"
+msgstr "Interval start"
+
+msgid "Не все данные актуальны"
+msgstr "Some data is out of date"
+
+msgid "Не удалось открыть предпросмотр отчёта"
+msgstr "Could not open the report preview"
+
+msgid "Неактивно"
+msgstr "Inactive"
+
+msgid "Недостаточно данных за выбранный период."
+msgstr "Not enough data for the selected period."
+
+msgid "Непрозрачность карточек"
+msgstr "Card opacity"
+
+msgid "Непрозрачность меню"
+msgstr "Menu opacity"
+
+msgid "Нет достоверного образца"
+msgstr "No reliable sample"
+
+msgid "Нет достоверных данных"
+msgstr "No reliable data"
+
+msgid "Нет свежих данных"
+msgstr "No recent data"
+
+msgid "Нет трафика"
+msgstr "No traffic"
+
+msgid "Номинальный шаг, с"
+msgstr "Nominal sample interval, s"
+
+msgid "Ночной стиль"
+msgstr "Nighttime style"
+
+msgid "Обновить данные"
+msgstr "Refresh data"
+
+msgid "Образец Collector: %s с назад"
+msgstr "Collector sample: %s s ago"
+
+msgid "Образец · %s с назад"
+msgstr "Sample · %s s ago"
+
+msgid "Общая шкала"
+msgstr "Common scale"
+
+msgid "Овал"
+msgstr "Oval"
+
+msgid "Органическая"
+msgstr "Organic"
+
+msgid "Остальные показатели скрыты временно"
+msgstr "Other metrics temporarily hidden"
+
+msgid "Отметки событий"
+msgstr "Event markers"
+
+msgid "Отрицательного трафика нет."
+msgstr "Traffic is not negative."
+
+msgid "Отчёт подготовлен для скачивания."
+msgstr "Report ready to download."
+
+msgid "Оформление плиток на компьютере"
+msgstr "Desktop tile appearance"
+
+msgid "Оформление плиток на телефоне"
+msgstr "Phone tile appearance"
+
+msgid "Палитра фона"
+msgstr "Background palette"
+
+msgid "Пар измерений"
+msgstr "Paired observations"
+
+msgid "Перегрузка"
+msgstr "Overload"
+
+msgid "Перезапустить Wi-Fi"
+msgstr "Restart Wi-Fi"
+
+msgid "Перезапустить сеть"
+msgstr "Restart network"
+
+msgid "Переместить вверх:"
+msgstr "Move up:"
+
+msgid "Переместить вниз:"
+msgstr "Move down:"
+
+msgid "Перетащите мышь по графику или используйте ползунки."
+msgstr "Drag across the chart or use the sliders."
+
+msgid "По умолчанию — окно по центру. Работает на широком экране; на телефоне окно всегда по центру."
+msgstr "The default is a centered dialog. On wide screens it can open on the right; on phones it always remains centered."
+
+msgid "Подробности справа"
+msgstr "Details on the right"
+
+msgid "Показатели наблюдения"
+msgstr "Watch metrics"
+
+msgid "Показатель"
+msgstr "Metric"
+
+msgid "Показывать возраст образца"
+msgstr "Show sample age"
+
+msgid "Показывать мини-показатели"
+msgstr "Show mini metrics"
+
+msgid "Показывать на телефоне"
+msgstr "Show on phones"
+
+msgid "Полосы"
+msgstr "Bars"
+
+msgid "Пороги недоступны; показана линия."
+msgstr "Thresholds unavailable; showing a line."
+
+msgid "Пороги те же, что в настройках Обзора"
+msgstr "Uses the same thresholds as Overview settings"
+
+msgid "Пороги: внимание"
+msgstr "Thresholds: warning"
+
+msgid "Последнее: %s с назад · не текущее"
+msgstr "Last: %s s ago · not current"
+
+msgid "Последние 10 минут"
+msgstr "Last 10 minutes"
+
+msgid "Предпросмотр отчёта"
+msgstr "Report preview"
+
+msgid "Предпросмотр — проверьте перед копированием."
+msgstr "Preview — review before copying."
+
+msgid "Предыдущий"
+msgstr "Previous"
+
+msgid "Приборы"
+msgstr "Gauges"
+
+msgid "Приостановить фон"
+msgstr "Pause background"
+
+msgid "Приём / отдача · доли потока"
+msgstr "Receive / transmit · traffic shares"
+
+msgid "Приём / отдача и пинг используют отдельные шкалы; пропуски не заменяются нулями. Совпадение не доказывает причинность."
+msgstr "Download/upload and ping use separate scales; missing values are not replaced with zeros. Coincidence does not prove causation."
+
+msgid "Приём вверх, передача вниз. Шкала скорости по модулю:"
+msgstr "Download above zero, upload below. Absolute speed scale:"
+
+msgid "Проблем не найдено"
+msgstr "No issues found"
+
+msgid "Проблема"
+msgstr "Problem"
+
+msgid "Проверить интернет"
+msgstr "Test internet"
+
+msgid "Работа с показателями"
+msgstr "Working with metrics"
+
+msgid "Распределение"
+msgstr "Distribution"
+
+msgid "Распределение среди показанных устройств"
+msgstr "Distribution among displayed devices"
+
+msgid "Распределение: число сохранённых записей по диапазонам нагрузки, не временная ось."
+msgstr "Distribution: counts of stored records by load range, not a time axis."
+
+msgid "Режим без декора"
+msgstr "Pause decorative effects"
+
+msgid "Ресурсы"
+msgstr "Resources"
+
+msgid "Сегменты"
+msgstr "Segments"
+
+msgid "Система"
+msgstr "System"
+
+msgid "Скачать отчёт"
+msgstr "Download report"
+
+msgid "Скопировать отчёт"
+msgstr "Copy report"
+
+msgid "Скорость и задержка"
+msgstr "Speed and latency"
+
+msgid "Скорость ↔ задержка"
+msgstr "Speed ↔ latency"
+
+msgid "Скошенные углы"
+msgstr "Beveled corners"
+
+msgid "Скрыть сравнение"
+msgstr "Hide comparison"
+
+msgid "Событие"
+msgstr "Event"
+
+msgid "Событий"
+msgstr "Events"
+
+msgid "События берутся из журнала, не угадываются по графику."
+msgstr "Events come from the log, not guesses based on the chart."
+
+msgid "События на шкале"
+msgstr "Events on chart"
+
+msgid "Совпадение не доказывает причинность."
+msgstr "Coincidence does not prove causation."
+
+msgid "Состояние Интернета"
+msgstr "Internet status"
+
+msgid "Список"
+msgstr "List"
+
+msgid "Сравнение WAN и пинга"
+msgstr "Compare WAN and ping"
+
+msgid "Сравнение интервалов"
+msgstr "Interval comparison"
+
+msgid "Сравнение с предыдущим равным интервалом"
+msgstr "Compare with the previous equal-length interval"
+
+msgid "Сравниваются только сохранённые значения одного источника и разрешения. Пропуски не заменяются нулями."
+msgstr "Only stored values from the same source and resolution are compared. Missing values are not replaced by zero."
+
+msgid "Сравнить WAN и пинг"
+msgstr "Compare WAN and ping"
+
+msgid "Сравнить с предыдущим"
+msgstr "Compare with previous"
+
+msgid "Среднее"
+msgstr "Mean"
+
+msgid "Средние по временным интервалам. Пустой участок — нет данных."
+msgstr "Mean values per time interval. Empty areas mean no data."
+
+msgid "Старые данные"
+msgstr "Stale data"
+
+msgid "Стили по расписанию"
+msgstr "Scheduled styles"
+
+msgid "Текущая тема"
+msgstr "Current theme"
+
+msgid "Темп."
+msgstr "Temp."
+
+msgid "Тепловая лента"
+msgstr "Heat strip"
+
+msgid "Терминал"
+msgstr "Terminal"
+
+msgid "Только весна и осень. 100% сохраняет штатный эффект; погодные данные не меняются."
+msgstr "Spring and autumn only. 100% keeps the original effect. Weather data is unchanged."
+
+msgid "Только до перезагрузки страницы. Графики и мониторинг продолжают работать."
+msgstr "Until this page reloads. Charts and monitoring keep working."
+
+msgid "Только измеренные точки, без интерполяции."
+msgstr "Only measured points, without interpolation."
+
+msgid "Точки и линия с точками работают в штатных графиках. Специальные виды доступны в подробностях Обзора для подходящих показателей; иначе сохраняется штатный график."
+msgstr "Dots and lines with dots work in standard charts. Special views are available in Overview details for suitable metrics; otherwise the standard chart is retained."
+
+msgid "Тренды"
+msgstr "Trends"
+
+msgid "Учтены только валидные записи выбранного участка. Верхняя сводка относится ко всему периоду."
+msgstr "Only valid records within the selected interval are used. The summary above refers to the entire period."
+
+msgid "Фильтр показателей"
+msgstr "Metric filter"
+
+msgid "Фильтр проблемных метрик"
+msgstr "Filter problematic metrics"
+
+msgid "Форма и подпись состояния"
+msgstr "Status shapes and labels"
+
+msgid "Форма плиток «Сейчас»"
+msgstr "Now tile shape"
+
+msgid "Цвет берётся из встроенной палитры фона; выбранный вручную цвет не стирается."
+msgstr "Uses the background’s built-in palette. Your manually chosen color is kept."
+
+msgid "Цветок"
+msgstr "Flower"
+
+msgid "Чернила и медь"
+msgstr "Ink and copper"
+
+msgid "Шаг измерений неизвестен."
+msgstr "Sample interval unknown."
+
+msgid "Шестиугольник"
+msgstr "Hexagon"
+
+msgid "Ширина развёрнутого меню"
+msgstr "Expanded menu width"
+
+msgid "Шлюз / интернет"
+msgstr "Gateway / internet"
+
+msgid "Этот вид графика не подходит для показателя; сохранён штатный график."
+msgstr "This chart type is not applicable to the metric; the standard chart is retained."
+
+msgid "перегрузка"
+msgstr "overload"
+
+msgid "состояние не подтверждено"
+msgstr "status not confirmed"

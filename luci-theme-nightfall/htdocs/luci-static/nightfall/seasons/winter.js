@@ -165,7 +165,29 @@
 			return (s.cur[i] || 0) * (1 - (f - i)) + (s.cur[j] || 0) * (f - i);
 		}
 		function inside(s, x) { return s.on && x >= s.x && x <= s.x + s.w; }
-		function top(s, x) { return s.y - height(s, x); }
+		/* Non-rectangular Overview tiles supply the same polygon used by the CSS
+		 * clip. Sample its upper envelope once per ledge scan, not per flake.
+		 * Ordinary cards and the floor retain the exact former straight ledge. */
+		function baseY(s,x) {
+			if(!s.profile)return s.y;
+			var f=clamp((x-s.x)/s.profile.step,0,s.profile.y.length-1),i=Math.floor(f),j=Math.min(i+1,s.profile.y.length-1);
+			return s.y+s.profile.y[i]*(1-f+i)+s.profile.y[j]*(f-i);
+		}
+		function top(s, x) { return baseY(s,x) - height(s, x); }
+		function contourLedge(el,r) {
+			var c=el.nfContour;
+			if(!c||typeof c.top!=='function'||Math.abs(c.width-r.width)>1||Math.abs(c.height-r.height)>1)return null;
+			if(c.snowLedge)return Object.assign({x:r.left+c.snowLedge.offset},c.snowLedge);
+			var left=4,right=r.width-4,first=null,last=null,i,u,y;
+			// The near-vertical side of a shape cannot support a cap. Keep the
+			// upper crown, with the old tapered edge-depth formula at its ends.
+			for(i=left;i<=right;i+=1){y=c.top(i/r.width);if(y!==null&&y<=.38){if(first===null)first=i;last=i;}}
+			if(first===null||last-first<24)return null;
+			var span=last-first,n=Math.ceil(span/2)+1,step=span/(n-1),ys=[];
+			for(i=0;i<n;i++){u=(first+i*step)/r.width;y=c.top(u);ys.push(clamp(y===null?.38:y,0,1)*r.height);}
+			c.snowLedge={offset:first,w:span,step:step,y:ys,key:c.shape+':'+r.width.toFixed(2)+':'+r.height.toFixed(2)+':'+first+':'+last};
+			return Object.assign({x:r.left+first},c.snowLedge);
+		}
 
 		/* У каждой карточки своя поверхность. При прокрутке сохраняем следы по элементу. */
 		function findCards(login) {
@@ -181,6 +203,7 @@
 			list = document.querySelectorAll('#maincontent .cbi-section, #maincontent [data-nf-card], #maincontent .nf-tile, #maincontent .nfm-card');
 			if (!list.length) list = document.querySelectorAll('#maincontent .cbi-map');
 			return Array.prototype.filter.call(list, function (el) {
+				if(el.matches('.nf-tile')&&el.closest('.nf-live-grid[data-nf-list]'))return false;
 				return !el.parentElement.closest('.cbi-section, [data-nf-card], .nfm-card') ||
 					el.matches('.nf-tile, [data-nf-card]');
 			});
@@ -231,7 +254,8 @@
 			var minTop = hr && hr.height < 160 ? Math.max(12, hr.bottom) : 12;
 			// Reuse the ledge layout pass, including cards whose top has scrolled off screen.
 			flakeCovers.length = 0;
-			function cover(r) {
+			function cover(r, contour) {
+				if(contour)r.nfContour=contour;
 				if (r.width && r.height && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < w)
 					flakeCovers.push(r);
 			}
@@ -241,16 +265,23 @@
 			cards.forEach(function (el, index) {
 				if (!el.isConnected) return;
 				var r = el.getBoundingClientRect();
-				cover(r);
+				var shapedGrid=el.matches('.nf-tile')&&el.closest('.nf-live-grid[data-nf-form]');
+				var contour=shapedGrid&&el.nfContour&&el.nfContour.shape===shapedGrid.dataset.nfForm&&Math.abs(el.nfContour.width-r.width)<1&&Math.abs(el.nfContour.height-r.height)<1?el.nfContour:null;
+				cover(r,contour);
+				if(shapedGrid&&!contour)return;
 				if (r.width < 105 || r.height < 36 || r.top < minTop || r.top >= vh - 8 || r.right <= 0 || r.left >= w) return;
 				var s = cache.get(el);
 				if (!s) {
 					s = { cur: [], cap: [], tile: el.matches('.nf-tile'), peak: index % 2 ? .18 + (index * 3 % 16) / 100 : .68 + (index * 7 % 17) / 100, phase: index * 2.37 };
 					cache.set(el, s);
 				}
-				s.on = true; s.x = r.left + 4; s.y = r.top + (login ? 2 : 0);
-				if (s.w !== r.width - 8 || s.pile !== pile) {
-					s.w = r.width - 8; s.pile = pile; rebuild(s, pile);
+				var profile=contour?contourLedge(el,r):null;
+				// A clipped card with no valid upper ledge must never get a floating rectangular cap.
+				if(contour&&!profile)return;
+				var width=profile?profile.w:r.width-8, key=profile?profile.key:'';
+				s.on = true; s.x = profile?profile.x:r.left+4; s.y = r.top + (login ? 2 : 0); s.profile=profile;
+				if (s.w !== width || s.pile !== pile || s.profileKey !== key) {
+					s.w = width; s.pile = pile; s.profileKey=key; rebuild(s, pile);
 				}
 				surfaces.push(s);
 			});
@@ -261,7 +292,7 @@
 			for (var i = 0; i < surfaces.length; i++) {
 				var s = surfaces[i];
 				if(s===floor&&allowFloor===false)continue;
-				if (x + radius >= s.x && x - radius <= s.x + s.w && y - radius <= s.y)
+				if (x + radius >= s.x && x - radius <= s.x + s.w && y - radius <= baseY(s,x))
 					area += dig(s, x, y, radius);
 			}
 			return area;
@@ -279,8 +310,9 @@
 				dx = s.x + i * CELL - x;
 				if (Math.abs(dx) > r) continue;
 				floorY = y + Math.sqrt(r * r - dx * dx);
-				if (floorY <= s.y - s.cur[i] || y - r > s.y) continue;
-				h = Math.max(0, s.y - floorY);
+				var base=baseY(s,s.x+i*CELL);
+				if (floorY <= base - s.cur[i] || y - r > base) continue;
+				h = Math.max(0, base - floorY);
 				if (h < s.cur[i]) { taken += (s.cur[i] - h) * CELL; s.cur[i] = h; }
 			}
 			return taken;
@@ -309,7 +341,7 @@
 			return null;
 		}
 		function snowAt(x, y, pad, allowFloor) {
-			return surfaces.some(function (s) { return (s!==floor||allowFloor!==false) && inside(s, x) && y >= top(s, x) - pad && y <= s.y + (s === floor ? 3 : 8); });
+			return surfaces.some(function (s) { return (s!==floor||allowFloor!==false) && inside(s, x) && y >= top(s, x) - pad && y <= baseY(s,x) + (s === floor ? 3 : 8); });
 		}
 		function hit(ev, x, y) {
 			if (document.querySelector('dialog[open],.nf-world[open]') || ev.altKey || ev.shiftKey || !playable() || api.root.hasAttribute('data-nf-edit') || x < floor.x) return false;
@@ -406,7 +438,7 @@ function spillFrom(s){
 	if(sum<2)return;
 	var edge=s.x+(side<0?0:s.w);
 	for(j=0;j<7;j++){
-		spills.push({x:edge-side*j*1.6,y:s.y-3,dx:side*(.52+j*.12),dy:-.65-j*.065,
+		spills.push({x:edge-side*j*1.6,y:baseY(s,edge)-3,dx:side*(.52+j*.12),dy:-.65-j*.065,
 			volume:sum/7,origin:s,life:165});
 	}
 }
@@ -443,7 +475,7 @@ function fallout(c){
 function deflect(f,dt){
 	if(f.plane===2||!prefs.physics7)return;
 	for(var j=0;j<obstacles.length;j++){
-		var s=obstacles[j],dy=s.y-f.y;
+		var s=obstacles[j],dy=baseY(s,f.x)-f.y;
 		if(dy<0||dy>44||f.x<s.x-9||f.x>s.x+s.w+9)continue;
 		var depth=dy-height(s,f.x);
 		if(depth<0||depth>32)continue;
@@ -467,7 +499,7 @@ function sweep(x0, y0, x1, y1) {
                 var R=20+18*deep,cutRate=.35*(1+1.3*deep),spill=.43-.21*deep;
 				for (k = 1; k <= steps; k++) {
 					x = x0 + (x1 - x0) * k / steps; y = y0 + (y1 - y0) * k / steps;
-					if (!inside(s, x) || y > s.y + 6 || y < top(s, x) - 8) continue;
+					if (!inside(s, x) || y > baseY(s,x) + 6 || y < top(s, x) - 8) continue;
 var displaced=0;
 					for (i = Math.max(0, Math.floor((x - R - s.x) / CELL)); i < s.cur.length && s.x + i * CELL <= x + R; i++) {
 						t = 1 - Math.abs(s.x + i * CELL - x) / R;
@@ -529,6 +561,7 @@ var displaced=0;
 		}
 		var listeners = [
 			[document, 'scrollend', refreshBounds, false],
+			[document, 'nf-prefs', refreshBounds, false],
 			[document, 'pointerleave', leave, false], [document, 'visibilitychange', hide, false],
 			[document, 'lostpointercapture', up, true],
 			[window, 'selectstart', preventSelection, true], [window, 'dragstart', preventSelection, true],
@@ -1526,7 +1559,7 @@ function ornaments(ctx){
 				var u=Math.sin(age*.043+i*23+s.x*.047);
 				if(u<.74||s.cur[i]<3)continue;
 				ctx.globalAlpha=(u-.74)*3.65;
-				star(ctx,s.x+i*CELL,s.y-s.cur[i]-1,1+ctx.globalAlpha*3.1);
+				star(ctx,s.x+i*CELL,baseY(s,s.x+i*CELL)-s.cur[i]-1,1+ctx.globalAlpha*3.1);
 			}
 			ctx.globalAlpha=1;
 		}
@@ -1544,7 +1577,7 @@ function ornaments(ctx){
 			var r=clamp(height(s,x)*.58,9,lite?13:18);
 			var base={peek:true,seed:p.seed,look:{kind:p.kind,color:colors[1]}};
 			var head={x:x+2*Math.sin(t*.06),y:top(s,x)+r*(2.2-2.55*amount),r:r,seed:p.seed,on:base,tidy:true};
-			ctx.save();ctx.beginPath();ctx.rect(s.x,0,s.w,s.y);ctx.clip();blob(ctx,head,whiteIce,null);portrait(ctx,head);ctx.restore();
+			ctx.save();ctx.beginPath();ctx.rect(s.x,0,s.w,baseY(s,x));ctx.clip();blob(ctx,head,whiteIce,null);portrait(ctx,head);ctx.restore();
 		}
 		var whiteIce='#edf7ff';
 		function rock(topBall){
@@ -1568,7 +1601,25 @@ function ornaments(ctx){
 				o.x=o.on.x+gap*Math.sin(a);o.y=o.on.y-gap*Math.cos(a);
 			}
 		}
+		function curvedDrift(ctx,s,dark) {
+			var i,x,y,n=s.cur.length,depth=1,span=s.w;
+			for(i=0;i<n;i++)depth=Math.max(depth,s.cur[i]);
+			var low=Math.max.apply(Math,s.profile.y),g=ctx.createLinearGradient(0,s.y-depth,0,s.y+low+2);
+			g.addColorStop(0,'#ffffff');g.addColorStop(.55,'#edf6ff');g.addColorStop(1,dark?'#c1d5ed':'#ccdeef');
+			ctx.save();ctx.beginPath();ctx.moveTo(s.x,top(s,s.x));
+			for(i=1;i<n;i++){x=s.x+Math.min(span,i*CELL);ctx.lineTo(x,top(s,x));}
+			ctx.strokeStyle=dark?'rgba(255,255,255,.95)':'rgba(125,162,200,.65)';ctx.lineWidth=1.5;ctx.stroke();
+			for(i=s.profile.y.length-1;i>=0;i--){x=s.x+i*s.profile.step;ctx.lineTo(x,baseY(s,x)+1);}
+			ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.clip();
+			ctx.beginPath();ctx.moveTo(s.x,baseY(s,s.x)+1);
+			for(i=0;i<n;i++){x=s.x+Math.min(span,i*CELL);ctx.lineTo(x,baseY(s,x)-s.cur[i]*(.45+.15*Math.sin(i*CELL*.029+1)));}
+			for(i=s.profile.y.length-1;i>=0;i--){x=s.x+i*s.profile.step;ctx.lineTo(x,baseY(s,x)+1);}
+			ctx.closePath();ctx.fillStyle='rgba(255,255,255,.33)';ctx.fill();
+			ctx.fillStyle='#fff';for(i=2;i<n-2;i+=5){if(s.cur[i]<6)continue;x=s.x+i*CELL;ctx.globalAlpha=.45+.35*Math.sin(i*7);ctx.beginPath();ctx.arc(x,baseY(s,x)-s.cur[i]*(.55+.3*Math.cos(i*1.7)),.85,0,TAU);ctx.fill();}
+			ctx.restore();
+		}
 		function drift(ctx, s, fill, dark) {
+			if(s.profile){curvedDrift(ctx,s,dark);return;}
 			var i, x, y, n = s.cur.length, depth = 1;
 			for (i = 0; i < n; i++) depth = Math.max(depth, s.cur[i]);
 			var g = ctx.createLinearGradient(0, s.y - depth, 0, s.y + 2);
@@ -1791,7 +1842,9 @@ var begin9=performance.now();var dark = api.climate ? api.climate.dark : api.roo
 				// Only snowfall has been painted here. Ledges, uninterrupted ground
 				// snow, snowmen and cursor effects are all drawn afterwards.
 				flakeCovers.forEach(function (r) {
-					ctx.clearRect(r.left, r.top, r.width, r.height);
+					if(r.nfContour){
+						ctx.save();ctx.beginPath();r.nfContour.points.forEach(function(p,i){var x=r.left+p[0]*r.width,y=r.top+p[1]*r.height;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();ctx.clip();ctx.clearRect(r.left,r.top,r.width,r.height);ctx.restore();
+					}else ctx.clearRect(r.left, r.top, r.width, r.height);
 				});
 
 				if(prefs.stars&&dark&&age>0){

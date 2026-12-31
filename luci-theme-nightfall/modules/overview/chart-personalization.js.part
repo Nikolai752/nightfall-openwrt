@@ -1,0 +1,367 @@
+/* Extra Overview graph presentation and explicitly opt-in analysis. Pure
+ * transformations of the history rows already read by the native dialog.
+ * No daemon, persistent telemetry, or additional polling.
+ */
+const NF_CHART_CONTEXT = {
+	points: () => true, 'line-points': () => true,
+	range: key => ['cpu', 'mem', 'temp', 'ct', 'loss'].includes(key),
+	heat: key => ['cpu', 'mem'].includes(key),
+	distribution: key => ['cpu', 'mem'].includes(key),
+	duplex: key => key === 'wan',
+	zones: key => ['cpu', 'mem', 'temp'].includes(key),
+	correlation: key => ['wan', 'net'].includes(key)
+};
+function nfChartAttr(name) { return document.documentElement.getAttribute('data-nf-' + name); }
+function nfChartOn(name) { return nfChartAttr(name) === 'on'; }
+function nfChartKind(key) {
+	const k = nfChartAttr('chart') || 'area', valid = Object.prototype.hasOwnProperty.call(NF_CHART_CONTEXT,k) && NF_CHART_CONTEXT[k];
+	return valid && valid(key) ? k : '';
+}
+function nfChartValue(v, neg = false) { return typeof v === 'number' && Number.isFinite(v) && (neg || v >= 0) ? v : null; }
+/* The collector bounds series to the tail of 240/2016/4320 records.
+ * Keep historical counter-sized rates valid; reject impossible units and
+ * merge only valid duplicate fields so a damaged row cannot erase a sample.
+ * The normalized rows are shared by drawing, tooltips and A/B analysis. */
+function nfChartSeriesData(data, range) {
+	const limit=range==='h'?240:range==='d'||range==='w'?2016:4320;
+	if(!data||!Array.isArray(data.rows)||data.rows.length>limit||
+		!Number.isFinite(data.now)||data.now<=0||data.now>8640000000000) return undefined;
+	const caps=[100,100,200,2**64,2**64,Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,100,Number.MAX_SAFE_INTEGER];
+	const merged=new Map();
+	for(const r of data.rows){
+		if(!Array.isArray(r)||!Number.isFinite(r[0])||r[0]<=0||r[0]>data.now)continue;
+		const prior=merged.get(r[0])||[r[0]];
+		caps.forEach((max,i)=>{const v=nfChartValue(r[i+1]);if(v!=null&&v<=max)prior[i+1]=v;else if(prior[i+1]==null)prior[i+1]=null});
+		merged.set(r[0],prior);
+	}
+	return Object.assign({},data,{rows:Array.from(merged.values())});
+}
+function nfChartRows(data, start, end) {
+	if (!data || !Array.isArray(data.rows) || !Number.isFinite(start) || !Number.isFinite(end) || start >= end) return [];
+	// De-duplicate timestamps; a duplicate can otherwise inflate coverage.
+	const seen = new Map();
+	data.rows.forEach(r => { if (Array.isArray(r) && Number.isFinite(r[0]) && r[0] >= start && r[0] < end) seen.set(r[0], r); });
+	return Array.from(seen.values()).sort((a, b) => a[0] - b[0]);
+}
+function nfChartStep(data, range, key) {
+	// Signal rows have already been aggregated by DETAIL.sig.load.
+	if (key === 'sig') return range === 'm' || range === 'q' ? 3600 : 60;
+	if (range !== 'h') return range === 'd' || range === 'w' ? 300 : 1800;
+	const s = Number(data?.info?.step);
+	// Old or mixed releases may not provide the sampling cadence.
+	return Number.isFinite(s) && s >= 3 && s <= 300 ? s : null;
+}
+function nfChartSelectionWindow(win, nominal) {
+	let snap=Math.min(win,Math.max(1,Math.floor(nominal||Math.ceil(win/120))));
+	// HTML range inputs are anchored to min=0. If the nominal cadence does
+	// not evenly divide the visible window, keep whole-second free selection
+	// rather than silently rounding one endpoint differently from analysis.
+	if(win%snap!==0)snap=1;
+	const span=Math.min(win,Math.max(snap,Math.ceil(900/snap)*snap));
+	return {snap,low:win-span,high:win};
+}
+function nfChartSummary(rows, col, neg) {
+	const vals = rows.map(r => nfChartValue(r[col], neg)).filter(v => v != null);
+	return vals.length ? { n: vals.length, min: Math.min(...vals), max: Math.max(...vals), mean: vals.reduce((s,v) => s+v,0)/vals.length } : { n: 0 };
+}
+function nfChartSeriesPath(rows, get, X, Y, step) {
+	let d='', last=null;
+	for (const r of rows) {
+		const v=get(r); if (v == null) { last=null; continue; }
+		d += (last != null && step && r[0]-last <= step*1.5 ? 'L' : 'M') + X(r[0]).toFixed(2) + ' ' + Y(v).toFixed(2) + (!step ? 'h0.01' : '');
+		last=r[0];
+	}
+	return d;
+}
+function nfChartPath(svg, d, cls, props={}) {
+	const p = SVG('path', Object.assign({ d, class: cls, fill:'none', 'vector-effect':'non-scaling-stroke' }, props));
+	svg.appendChild(p); return p;
+}
+function nfChartText(svg, x, y, text, anchor) {
+	const t = SVG('text', { x, y, 'text-anchor': anchor || 'start', class:'nf-chart-svg-text' });
+	t.textContent=text; svg.appendChild(t); return t;
+}
+function nfChartMarker(svg, x,y,cls,title) {
+	const c=SVG('circle',{cx:x,cy:y,r:3,class:cls,'vector-effect':'non-scaling-stroke'});
+	if(title) { const t=SVG('title');t.textContent=title;c.appendChild(t); }
+	svg.appendChild(c);
+}
+function nfChartLocalTime(ts,long=false) { const d=new Date(ts*1000),loc=(document.documentElement.lang||NFLOC).replace(/_/g,'-'),opts=long?{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}:{hour:'2-digit',minute:'2-digit',second:'2-digit'}; try{return d.toLocaleString(loc,opts)}catch(_){return d.toLocaleString(NFLOC,opts)} }
+function nfChartLabel(node, labels) {
+	node.replaceChildren(...labels.map(x => E('span',{},x)));
+}
+function nfChartGrid(svg,W,Y, values) {
+	for(const v of values) svg.appendChild(SVG('line',{class:'g',x1:0,x2:W,y1:Y(v),y2:Y(v)}));
+}
+function nfChartColorLane(svg, x1,x2,y1,y2,cls) {
+	svg.appendChild(SVG('rect',{x:x1,y:Math.min(y1,y2),width:Math.max(0,x2-x1),height:Math.abs(y1-y2),class:cls}));
+}
+/* Render only explicitly new modes. Unsupported combinations retain the
+ * established graph and tooltip; non-time plots disable time-based selection. */
+function nfChartRenderMode(ctx) {
+	const { key,cfg,svg,xl,rows,series,W,H,X,Y,hi,lo,t0,win,end,range,data }=ctx;
+	const kind=nfChartKind(key);
+	if (!kind) return { time:true, description: Object.prototype.hasOwnProperty.call(NF_CHART_CONTEXT,nfChartAttr('chart')) ? tr('Этот вид графика не подходит для показателя; сохранён штатный график.') : '' };
+	const step=nfChartStep(data,range,key); svg.replaceChildren();
+	const grid=()=>nfChartGrid(svg,W,Y,[lo,lo+(hi-lo)*.25,lo+(hi-lo)*.5,lo+(hi-lo)*.75,hi]);
+	if(kind==='points'||kind==='line-points') {
+		grid(); series.forEach((vals,si)=>{
+			const cls=cfg.cols[si][2];
+			if(kind==='line-points') nfChartPath(svg,nfChartSeriesPath(rows,r=>nfChartValue(r[cfg.cols[si][0]],cfg.neg),X,Y,step),'l '+cls);
+			// Path strokes, not hundreds of circles, keep 90-day history bounded.
+			const marks=rows.map((r,i)=>vals[i]!=null?'M'+X(r[0]).toFixed(2)+' '+Y(vals[i]).toFixed(2)+'h0.01':'').join('');
+			nfChartPath(svg,marks,'l nf-chart-dots '+cls,{'stroke-linecap':'round'});
+		});
+		return {time:true,description:kind==='points'?tr('Только измеренные точки, без интерполяции.'):tr('Линия и исходные точки; пропуски не соединяются.')};
+	}
+	if(kind==='range') {
+		grid(); const n=12, width=W/n, groups=Array.from({length:n},()=>[]);
+		for(const r of rows){const v=nfChartValue(r[cfg.cols[0][0]],cfg.neg);if(v!=null){const i=Math.min(n-1,Math.floor((r[0]-t0)*n/win));if(i>=0)groups[i].push(v)}}
+		groups.forEach((vals,i)=>{if(!vals.length)return;const x=width*(i+.5), low=Math.min(...vals),high=Math.max(...vals),mean=vals.reduce((s,v)=>s+v,0)/vals.length;
+			nfChartPath(svg,'M'+x+' '+Y(low)+'V'+Y(high),'l '+cfg.cols[0][2],{'stroke-linecap':'round','stroke-width':3});
+			nfChartMarker(svg,x,Y(mean),'nf-chart-range-dot '+cfg.cols[0][2],tr('Мин / среднее / макс')+': '+cfg.fmt(low)+' / '+cfg.fmt(mean)+' / '+cfg.fmt(high)+' · '+tr('Записей')+': '+vals.length);
+			nfChartText(svg,x,H-4,String(vals.length),'middle');
+		});
+		nfChartLabel(xl, [tr('Начало периода'),tr('12 интервалов'),tr('Конец периода')]);
+		return {time:false,description:tr('Диапазоны и среднее по сохранённым записям. Числа под диапазонами — количество записей; это не пики исходных секунд.'),
+			inspect:(fx)=>{const i=Math.min(n-1,Math.floor(fx*n)),v=groups[i],title=nfChartLocalTime(t0+i*win/n,true)+' – '+nfChartLocalTime(t0+(i+1)*win/n,true);return {title, rows:v.length?[[tr('Минимум'),cfg.fmt(Math.min(...v))],[tr('Среднее'),cfg.fmt(v.reduce((a,b)=>a+b,0)/v.length)],[tr('Максимум'),cfg.fmt(Math.max(...v))],[tr('Записей'),v.length]]:[[tr('Записей'),0]]}}
+		};
+	}
+	if(kind==='heat') {
+		const vstep=step || Math.max(1,win/Math.max(1,rows.length));
+		// 90 days can contain 4320 observations, so combine into bounded time
+		// buckets, but explicitly display the mean of valid records per bucket.
+		const buckets=Math.min(120,Math.max(1,Math.ceil(win/vstep))),groups=Array.from({length:buckets},()=>[]);
+		rows.forEach(r=>{const v=nfChartValue(r[cfg.cols[0][0]]),i=Math.min(buckets-1,Math.floor((r[0]-t0)*buckets/win));if(v!=null&&v<=100&&i>=0)groups[i].push(v)});
+		groups.forEach((v,i)=>{if(!v.length)return;const mean=v.reduce((s,q)=>s+q,0)/v.length,cls=mean<25?'a':mean<50?'b':mean<75?'c':'d',x=W*i/buckets;
+			const rect=SVG('rect',{x:x+.3,y:H*.17,width:Math.max(.5,W/buckets-.6),height:H*.66,class:'nf-chart-heat-'+cls});const title=SVG('title');title.textContent=cfg.fmt(mean)+' · '+tr('Записей')+': '+v.length;rect.append(title);svg.append(rect);
+		});
+		return {time:false, labels:[tr('Начало периода'),tr('Время'),tr('Конец периода')], description:tr('Средние по временным интервалам. Пустой участок — нет данных.'),
+			legend:[['a','0–<25%'],['b','25–<50%'],['c','50–<75%'],['d','75–100%']],
+			inspect:fx=>{const i=Math.min(buckets-1,Math.floor(fx*buckets)),v=groups[i];return {title:nfChartLocalTime(t0+i*win/buckets,true)+' – '+nfChartLocalTime(t0+(i+1)*win/buckets,true),rows:v.length?[[tr('Среднее'),cfg.fmt(v.reduce((a,b)=>a+b,0)/v.length)],[tr('Записей'),v.length]]:[[tr('Записей'),0]]}}
+		};
+	}
+	if(kind==='distribution'){
+		const bins=[0,0,0,0];for(const v of series[0])if(v!=null&&v<=100)bins[Math.min(3,Math.max(0,Math.floor(v/25)))]++;
+		const max=niceCeil(Math.max(1,...bins)), BY=v=>H-5-v*(H-18)/max;
+		nfChartGrid(svg,W,BY,[0,max*.25,max*.5,max*.75,max]);
+		bins.forEach((n,i)=>{const x=W*(i+.5)/4,w=W/6;svg.append(SVG('rect',{x:x-w/2,y:BY(n),width:w,height:BY(0)-BY(n),rx:3,class:'nf-chart-distribution'}));nfChartText(svg,x,Math.max(10,BY(n)-4),String(n),'middle')});
+		const names=['0–<25%','25–<50%','50–<75%','75–100%'];nfChartLabel(xl,names);
+		return {time:false,description:tr('Распределение: число сохранённых записей по диапазонам нагрузки, не временная ось.'),
+			inspect:fx=>{const i=Math.min(3,Math.floor(fx*4)),total=bins.reduce((a,b)=>a+b,0);return {title:names[i],rows:[[tr('Записей'),bins[i]],[tr('Доля записей'),total?nf1.format(100*bins[i]/total)+'%':'—']]}}
+		};
+	}
+	if(kind==='duplex') {
+		const max=niceCeil(Math.max(12500,...series.flat().filter(v=>v!=null))), DY=v=>H/2-v*(H/2-5)/max;
+		nfChartGrid(svg,W,DY,[-max,-max/2,0,max/2,max]);
+		series.forEach((vals,i)=>nfChartPath(svg,nfChartSeriesPath(rows,r=>nfChartValue(r[cfg.cols[i][0]]),X,v=>DY(i?-v:v),step),'l '+cfg.cols[i][2]));
+		svg.append(SVG('line',{x1:0,x2:W,y1:H/2,y2:H/2,class:'nf-chart-zero'}));
+		return {time:true,description:tr('Приём вверх, передача вниз. Шкала скорости по модулю:')+' '+cfg.fmt(max)+'. '+tr('Отрицательного трафика нет.')};
+	}
+	if(kind==='zones'){
+		const thresholds=String(nfChartAttr('thr-'+key)||'').split(',').map(Number);
+		if(thresholds.length===2&&thresholds.every(Number.isFinite)&&thresholds[1]>thresholds[0]){
+			nfChartColorLane(svg,0,W,Y(lo),Y(thresholds[0]),'nf-chart-zone-good');nfChartColorLane(svg,0,W,Y(thresholds[0]),Y(thresholds[1]),'nf-chart-zone-warn');nfChartColorLane(svg,0,W,Y(thresholds[1]),Y(hi),'nf-chart-zone-bad');
+		}
+		grid();nfChartPath(svg,nfChartSeriesPath(rows,r=>nfChartValue(r[cfg.cols[0][0]]),X,Y,step),'l '+cfg.cols[0][2]);
+		return {time:true,description:thresholds.length===2&&thresholds.every(Number.isFinite)?tr('Пороги: внимание')+' '+cfg.fmt(thresholds[0])+' · '+tr('перегрузка')+' '+cfg.fmt(thresholds[1]):tr('Пороги недоступны; показана линия.')};
+	}
+	if(kind==='correlation'){
+		const pairs=rows.map(r=>[nfChartValue(r[4]),nfChartValue(r[7]),r[0]]).filter(x=>x[0]!=null&&x[1]!=null);
+		const maxX=niceCeil(Math.max(12500,...pairs.map(p=>p[0]))),maxY=niceCeil(Math.max(20,...pairs.map(p=>p[1])));
+		const cx=x=>10+x*(W-20)/maxX,cy=y=>H-5-y*(H-12)/maxY;
+		nfChartGrid(svg,W,cy,[0,maxY*.25,maxY*.5,maxY*.75,maxY]);
+		// Marker path uses two independent units, never gives a time tooltip.
+		nfChartPath(svg,pairs.map(p=>'M'+cx(p[0]).toFixed(2)+' '+cy(p[1]).toFixed(2)+'h0.01').join(''),'l nf-chart-dots nf-c-down',{'stroke-linecap':'round'});
+		nfChartLabel(xl,[fmtRate(0).join(' '),fmtRate(maxX/2).join(' '),fmtRate(maxX).join(' ')]);
+		return {time:false,description:tr('WAN RX по горизонтали; пинг по вертикали:')+' 0–'+maxY+' '+tr('мс')+' · '+tr('Пар измерений')+': '+pairs.length+'. '+tr('Совпадение не доказывает причинность.'),
+			inspect:(fx,fy)=>{let nearest=null,dist=Infinity;for(const p of pairs){const d=Math.hypot(cx(p[0])/W-fx,cy(p[1])/H-fy);if(d<dist){dist=d;nearest=p}}return nearest&&dist<.12?{title:nfChartLocalTime(nearest[2],true),rows:[[tr('WAN · Приём'),fmtRate(nearest[0]).join(' ')],[tr('Пинг'),nf1.format(nearest[1])+' '+tr('мс')]]}:null}
+		};
+	}
+	return {time:true,description:''};
+}
+
+/* Opt-in details. The current native modal remains the authority for range,
+ * chart data and focus. These controls are attached once and never poll. */
+function nfChartAnalysis(dlg, wrap, svg, note, key, cfg) {
+	const canSelect=nfChartOn('chart-select'),canCompare=canSelect&&nfChartOn('chart-compare'),canEvents=nfChartOn('chart-events');
+	if(!canSelect&&!canEvents)return {update(){},dispose(){}};
+	const box=E('section',{class:'nf-chart-analysis'}), track=E('div',{class:'nf-chart-event-track',hidden:''});
+	wrap.append(track); note.after(box);
+	let ctx=null,rangeKey='',low=0,high=0,compare=false,metric=0,selectedEvent=null,ob=null,lastWidth=-1,drag=null;
+	let unbindDrag=null;
+	const selectBox=E('div',{class:'nf-chart-selection',hidden:''}),eventBox=E('div',{class:'nf-chart-events',hidden:''}),why=E('div',{class:'nf-chart-analysis-note',hidden:''});
+	box.append(selectBox,eventBox,why);
+	let from,to,fromText,toText,summary,detail,compareBox,cBtn,cmpSvg,cmpHead,cmpNote,cmpLabels,evtCount,evtDetail,mselect;
+	const fTime=ts=>nfChartLocalTime(ts,true),fShort=ts=>nfChartLocalTime(ts);
+	if(canSelect){
+		const mkInput=(label)=>E('input',{type:'range','aria-label':tr(label),min:0,max:1,value:0,step:1});
+		from=mkInput('Начало участка');to=mkInput('Конец участка');fromText=E('output');toText=E('output');
+		const ctl=(label,input,out)=>E('label',{class:'nf-chart-range-control'},[E('span',{},tr(label)),input,out]);
+		summary=E('div',{class:'nf-chart-range-stats nf-dstats'});detail=E('p',{class:'nf-chart-analysis-note','aria-live':'polite'});
+		const heading=E('div',{class:'nf-chart-analysis-head'},[E('h4',{},tr('Выделить промежуток'))]);
+		if(cfg.cols.length>1){
+			mselect=E('select',{'aria-label':tr('Показатель')},cfg.cols.map((c,i)=>E('option',{value:String(i)},tr(c[1]))));
+			mselect.addEventListener('change',()=>{metric=+mselect.value;paintSelection()});heading.append(mselect);
+		}
+		if(canCompare){
+			cBtn=E('button',{type:'button',class:'nf-linkbtn','aria-pressed':'false'},tr('Сравнить с предыдущим'));
+			cBtn.addEventListener('click',()=>{compare=!compare;paintSelection()});heading.append(cBtn);
+		}
+		selectBox.append(heading,ctl('Начало участка',from,fromText),ctl('Конец участка',to,toText),summary,detail);
+		if(canCompare){
+			cmpHead=E('div',{class:'nf-chart-compare-head'});cmpSvg=SVG('svg',{viewBox:'0 0 600 130',preserveAspectRatio:'none','aria-hidden':'true'});cmpLabels=E('div',{class:'nf-dx'});cmpNote=E('p',{class:'nf-chart-analysis-note'});
+			compareBox=E('div',{class:'nf-chart-ab',hidden:''},[E('h4',{},tr('Два равных интервала')),cmpHead,cmpSvg,cmpLabels,cmpNote]);selectBox.append(compareBox);
+		}
+		function dragValue(ev){const r=wrap.getBoundingClientRect();return Math.max(0,Math.min(ctx.win,Math.round((ev.clientX-r.left)/Math.max(1,r.width)*ctx.win/ctx.snap)*ctx.snap))}
+		function down(ev){
+			if(!ctx?.time||ev.button!==0||ev.pointerType!=='mouse'||ev.target.closest?.('button'))return;
+			drag={id:ev.pointerId,start:ev.clientX,value:dragValue(ev),active:false};
+		}
+		function move(ev){
+			if(!drag||drag.id!==ev.pointerId||!ctx?.time)return;
+			if(!drag.active&&Math.abs(ev.clientX-drag.start)<4)return;
+			if(!drag.active){drag.active=true;try{wrap.setPointerCapture(ev.pointerId)}catch(_){}}
+			const v=dragValue(ev);low=Math.min(drag.value,v);high=Math.max(drag.value,v);
+			if(high-low<ctx.snap){if(low+ctx.snap<=ctx.win)high=low+ctx.snap;else low=Math.max(0,high-ctx.snap)}
+			paintSelection();const tip=wrap.querySelector('.nf-dtip');if(tip)tip.hidden=true;
+			ev.preventDefault();ev.stopPropagation();
+		}
+		function up(ev){if(!drag||drag.id!==ev.pointerId)return;try{if(wrap.hasPointerCapture(ev.pointerId))wrap.releasePointerCapture(ev.pointerId)}catch(_){}drag=null}
+		wrap.addEventListener('pointerdown',down);wrap.addEventListener('pointermove',move);wrap.addEventListener('pointerup',up);wrap.addEventListener('pointercancel',up);
+		unbindDrag=()=>{
+			if(drag)up({pointerId:drag.id});
+			wrap.removeEventListener('pointerdown',down);wrap.removeEventListener('pointermove',move);wrap.removeEventListener('pointerup',up);wrap.removeEventListener('pointercancel',up);
+		};
+		from.addEventListener('input',()=>{
+			const s=ctx?.snap||1;low=Math.min(Number(from.value),high-s);paintSelection()
+		});
+		to.addEventListener('input',()=>{
+			const s=ctx?.snap||1;high=Math.max(Number(to.value),low+s);paintSelection()
+		});
+	}
+	if(canEvents){
+		evtCount=E('p',{class:'nf-chart-analysis-note','aria-live':'polite'});evtDetail=E('div',{class:'nf-chart-event-detail',hidden:'','aria-live':'polite'});
+		eventBox.append(E('h4',{},tr('События на шкале')),evtCount,evtDetail);
+	}
+	function setHidden(el,v){el.hidden=v}
+	function clearHighlight(){svg.querySelector('.nf-chart-selected')?.remove()}
+	function paintSelection(){
+		if(!ctx?.time||!canSelect||!ctx.data||ctx.win<=0)return;
+		const { data,end,win,t0,W,H,range }=ctx, lo=t0+low, hi=t0+high, span=hi-lo, col=cfg.cols[metric][0],neg=cfg.neg, step=nfChartStep(data,range,key);
+		from.value=String(low);to.value=String(high);fromText.textContent=fShort(lo);toText.textContent=fShort(hi);
+		clearHighlight();const g=SVG('g',{class:'nf-chart-selected','pointer-events':'none'});g.append(SVG('rect',{x:low/win*W,y:0,width:(high-low)/win*W,height:H,class:'nf-chart-selection-fill'}),SVG('line',{x1:low/win*W,x2:low/win*W,y1:0,y2:H,class:'nf-chart-selection-edge'}),SVG('line',{x1:high/win*W,x2:high/win*W,y1:0,y2:H,class:'nf-chart-selection-edge'}));svg.prepend(g);
+		const A=nfChartRows(data,lo,hi),B=nfChartRows(data,lo-span,lo), a=nfChartSummary(A,col,neg),b=nfChartSummary(B,col,neg),expected=step?Math.ceil(span/step):null;
+		const coverage=x=>expected!=null?x.n+' / ≈'+expected:String(x.n);
+		summary.replaceChildren(...[[tr('Минимум'),a.n?cfg.fmt(a.min):'—'],[tr('Среднее'),a.n?cfg.fmt(a.mean):'—'],[tr('Максимум'),a.n?cfg.fmt(a.max):'—'],[tr('Записей'),coverage(a)]].map(([n,v])=>E('div',{class:'nf-ds'},[E('span',{},n),E('b',{},v)])));
+		detail.textContent=fTime(lo)+' – '+fTime(hi)+' · '+nf1.format(span/60)+' '+tr('мин')+'. '+(step?tr('Номинальный шаг, с')+': '+step+'. ':tr('Шаг измерений неизвестен.')+' ')+tr('Учтены только валидные записи выбранного участка. Верхняя сводка относится ко всему периоду.')+' '+tr('Перетащите мышь по графику или используйте ползунки.');
+		if(!canCompare)return;
+		cBtn.setAttribute('aria-pressed',String(compare));cBtn.textContent=compare?tr('Скрыть сравнение'):tr('Сравнить с предыдущим');setHidden(compareBox,!compare);
+		if(!compare)return;
+		cmpSvg.replaceChildren();cmpHead.replaceChildren(
+			E('span',{class:'nf-chart-compare-a'},[E('i'),tr('Выбранный')+' '+fTime(lo)+' – '+fTime(hi)+' ('+coverage(a)+')']),
+			E('span',{class:'nf-chart-compare-b'},[E('i'),tr('Предыдущий')+' '+fTime(lo-span)+' – '+fTime(lo)+' ('+coverage(b)+')']));
+		const all=A.concat(B).map(r=>nfChartValue(r[col],neg)).filter(v=>v!=null);
+		if(!all.length||!a.n||!b.n){cmpLabels.replaceChildren();cmpNote.textContent=tr('Для сравнения двух интервалов недостаточно доступных записей.');return;}
+		const max=cfg.ceil(Math.max(...all)),min=cfg.floor||0, Y=v=>126-Math.max(0,Math.min(1,(v-min)/(max-min||1)))*120;
+		nfChartGrid(cmpSvg,600,Y,[min,min+(max-min)*.5,max]);
+		const get=r=>nfChartValue(r[col],neg);
+		nfChartPath(cmpSvg,nfChartSeriesPath(A,get,t=>(t-lo)*600/span,Y,step),'nf-chart-ab-a',{'stroke-width':2});
+		nfChartPath(cmpSvg,nfChartSeriesPath(B,get,t=>(t-(lo-span))*600/span,Y,step),'nf-chart-ab-b',{'stroke-width':2});
+		nfChartLabel(cmpLabels,[ '0 '+tr('мин'),nf1.format(span/120)+' '+tr('мин'),nf1.format(span/60)+' '+tr('мин') ]);
+		cmpNote.textContent=tr('Общая шкала')+': '+cfg.fmt(min)+' – '+cfg.fmt(max)+'. '+tr('Сравниваются только сохранённые значения одного источника и разрешения. Пропуски не заменяются нулями.');
+	}
+	function paintEvents(){
+		const restoreFocus=track.contains(document.activeElement);track.replaceChildren();if(!canEvents||!ctx?.time||!ctx.data)return;
+		if(!Array.isArray(ctx.data.events)){evtCount.textContent=tr('История недоступна.');setHidden(evtDetail,true);return;}
+		const evs=ctx.data.events.filter(e=>Array.isArray(e)&&Number.isFinite(e[0])&&e[0]>=ctx.t0&&e[0]<=ctx.end&&typeof e[2]==='string').sort((a,b)=>a[0]-b[0]);
+		evtCount.textContent=tr('Записей журнала в этом периоде')+': '+evs.length+'. '+tr('События берутся из журнала, не угадываются по графику.');
+		if(!evs.length){setHidden(evtDetail,true);return;}
+		// Adjacent markers are grouped when their actual hit targets would overlap.
+		const gap=26/Math.max(26,wrap.getBoundingClientRect().width),groups=[];
+		for(const e of evs){const x=(e[0]-ctx.t0)/ctx.win, prev=groups[groups.length-1];if(prev&&x-prev.x<gap)prev.rows.push(e);else groups.push({x,rows:[e]})}
+		const show=(group,button)=>{
+			selectedEvent=group.rows.map(e=>e[0]+' '+e[1]+' '+e[2]).join('\n');
+			track.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+			const names={crit:tr('Критическое событие'),warn:tr('Предупреждение'),ok:tr('Норма'),info:tr('Информация')};
+			const rows=group.rows.map(e=>E('div',{class:'nf-chart-event-row '+(['crit','warn','ok','info'].includes(e[1])?e[1]:'info')},[E('time',{},fTime(e[0])),E('span',{class:'nf-chart-event-level'},Object.prototype.hasOwnProperty.call(names,e[1])?names[e[1]]:tr('Событие')),E('b',{},e[2])]));
+			evtDetail.replaceChildren(...rows);setHidden(evtDetail,false);
+		};
+		let matched=false;
+		for(const group of groups){
+			const cl=group.rows.some(e=>e[1]==='crit')?'critical':group.rows.some(e=>e[1]==='warn')?'warning':group.rows.every(e=>e[1]==='ok')?'normal':'info',count=group.rows.length;
+			const marker=E('div',{class:'nf-chart-event-marker '+cl,style:'left:'+Math.max(0,Math.min(100,group.x*100))+'%'}),btn=E('button',{type:'button',class:'nf-chart-event-button','aria-pressed':'false','aria-label':count===1?fTime(group.rows[0][0])+': '+group.rows[0][2]:tr('Событий')+': '+count},count>1?String(count):cl==='critical'||cl==='warning'?'!':cl==='normal'?'✓':'•');
+			btn.addEventListener('pointermove',ev=>{ev.stopPropagation();const tip=wrap.querySelector('.nf-dtip');if(tip)tip.hidden=true});
+			btn.addEventListener('click',()=>show(group,btn));marker.append(btn);track.append(marker);
+			if(selectedEvent!=null&&selectedEvent===group.rows.map(e=>e[0]+' '+e[1]+' '+e[2]).join('\n')){show(group,btn);matched=true}
+		}
+		if(!matched)setHidden(evtDetail,true);
+		if(restoreFocus){const focused=track.querySelector('button[aria-pressed=true]')||track.querySelector('button');focused?.focus({preventScroll:true})}
+	}
+	if(canEvents&&window.ResizeObserver){
+		ob=new ResizeObserver(()=>{const w=wrap.getBoundingClientRect().width;if(ctx?.time&&Math.abs(w-lastWidth)>1){lastWidth=w;paintEvents()}});ob.observe(wrap);
+	}
+	return{
+		update(c){
+			ctx=c;clearHighlight();track.replaceChildren();const active=!!(c?.time&&c.data&&c.win>0);
+			setHidden(track,!active||!canEvents);setHidden(selectBox,!active||!canSelect);setHidden(eventBox,!active||!canEvents);setHidden(why,active||!c?.data);
+			if(!active){why.textContent=tr('Анализ интервалов и отметки событий доступны на временном графике.');return;}
+			if(canSelect){
+				const key0=c.range+':'+c.end+':'+c.win;
+				const initial=nfChartSelectionWindow(c.win,nfChartStep(c.data,c.range,key));
+				ctx.snap=initial.snap;
+				if(key0!==rangeKey){rangeKey=key0;low=initial.low;high=initial.high;compare=false;selectedEvent=null}
+				for(const input of [from,to]){input.min=0;input.max=c.win;input.step=ctx.snap}
+				paintSelection();
+			}
+			if(canEvents)paintEvents();
+		},
+		dispose(){ctx=null;if(ob)ob.disconnect();if(unbindDrag)unbindDrag();clearHighlight();track.remove();box.remove()}
+	};
+}
+
+/* Compare WAN speed and latency on one common, relative time axis. Each band
+ * has its own units, no false conversion to a common percentage. Lazy read;
+ * the existing fineHistory reader coalesces concurrent Overview requests. */
+function nfChartCompareNet(strip, button) {
+	let readTicket=0;
+	const pane=E('section',{class:'nf-chart-net-compare',hidden:'','aria-label':tr('Сравнение WAN и пинга')});
+	strip.append(pane);
+	function close(){readTicket++;pane.hidden=true;button.setAttribute('aria-expanded','false');button.focus()}
+	function render(raw){
+		const data=nfChartSeriesData(raw,'h');
+		if(!data){pane.append(E('p',{},tr('История недоступна.')));return}
+		const end=Number(data?.now), win=600,t0=end-win, rows=nfChartRows(data,t0,end+1).filter(r=>r[0]<=end);
+		if(!Number.isFinite(end)||rows.length<2){pane.append(E('p',{},tr('Недостаточно данных за выбранный период.')));return}
+		const W=600,H=205,L=58,R=12,plotW=W-L-R,step=nfChartStep(data,'h'),X=t=>L+(t-t0)*plotW/win,
+			wanMax=niceCeil(Math.max(12500,...rows.flatMap(r=>[nfChartValue(r[4])??0,nfChartValue(r[5])??0]))),pingMax=niceCeil(Math.max(20,...rows.map(r=>nfChartValue(r[7])??0))),
+			downY=v=>87-v*65/wanMax,pingY=v=>194-v*65/pingMax;
+		const vals=E('div',{class:'nf-dstats nf-chart-compare-values'}), graph=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',class:'nf-chart-net-svg','aria-hidden':'true'}),
+			labels=E('div',{class:'nf-dx'}),slider=E('input',{type:'range',min:0,max:rows.length-1,step:1,'aria-label':tr('Выбранный момент сравнения')});
+		pane.append(vals,graph,labels,slider,E('p',{class:'nf-chart-analysis-note'},tr('Приём / отдача и пинг используют отдельные шкалы; пропуски не заменяются нулями. Совпадение не доказывает причинность.')));
+		const bits=wanMax*8,unit=bits>=1e9?tr('Гбит/с'):bits>=1e6?tr('Мбит/с'):bits>=1e3?tr('Кбит/с'):tr('бит/с'),div=bits>=1e9?1e9:bits>=1e6?1e6:bits>=1e3?1e3:1;
+		for(let f=0;f<=4;f++){const x=L+plotW*f/4;graph.append(SVG('line',{class:'g',x1:x,x2:x,y1:22,y2:194}));}
+		const lane=(Y,arr,fmt)=>arr.forEach(v=>{graph.append(SVG('line',{class:'g',x1:L,x2:W-R,y1:Y(v),y2:Y(v)}));nfChartText(graph,L-6,Y(v)+4,fmt(v),'end')});
+		nfChartText(graph,L,12,tr('WAN')+' · '+unit);nfChartText(graph,L,116,tr('Пинг')+' · '+tr('мс'));
+		lane(downY,[0,wanMax*.5,wanMax],v=>nf1.format(v*8/div));lane(pingY,[0,pingMax*.5,pingMax],v=>nf0.format(v));
+		[[4,'nf-c-down',downY],[5,'nf-c-up',downY],[7,'nf-c-temp',pingY]].forEach(([col,cls,Y])=>nfChartPath(graph,nfChartSeriesPath(rows,r=>nfChartValue(r[col]),X,Y,step),'l '+cls));
+		const cur=SVG('line',{class:'nf-chart-zero',x1:0,x2:0,y1:0,y2:H});graph.append(cur);
+		const fshort=t=>nfChartLocalTime(t);
+		nfChartLabel(labels,[fshort(t0),fshort(t0+300),fshort(end)]);
+		function move(i){
+			const r=rows[i];if(!r)return;slider.value=i;cur.setAttribute('x1',X(r[0]));cur.setAttribute('x2',X(r[0]));
+			const fmt=(v,f)=>v==null?'—':f(v);
+			vals.replaceChildren(...[[tr('Выбрано'),fshort(r[0])],[tr('WAN · Приём'),fmt(nfChartValue(r[4]),v=>fmtRate(v).join(' '))],[tr('WAN · Отдача'),fmt(nfChartValue(r[5]),v=>fmtRate(v).join(' '))],[tr('Пинг'),fmt(nfChartValue(r[7]),v=>nf0.format(v)+' '+tr('мс'))]].map(([k,v])=>E('div',{class:'nf-ds'},[E('span',{},k),E('b',{},v)])));
+		}
+		slider.addEventListener('input',()=>move(+slider.value));
+		graph.addEventListener('pointermove',ev=>{const r=graph.getBoundingClientRect();if(!r.width)return;const t=t0+Math.max(0,Math.min(1,((ev.clientX-r.left)/r.width*W-L)/plotW))*win;let i=0;for(let j=1;j<rows.length;j++)if(Math.abs(rows[j][0]-t)<Math.abs(rows[i][0]-t))i=j;move(i)});
+		move(rows.length-1);
+	}
+	button.addEventListener('click',()=>{
+		if(!pane.hidden){close();return}
+		const ticket=++readTicket;pane.hidden=false;button.setAttribute('aria-expanded','true');
+		pane.replaceChildren(E('div',{class:'nf-chart-analysis-head'},[E('h4',{},tr('Скорость и задержка')),E('button',{type:'button',class:'nf-linkbtn',click:close},tr('Закрыть'))]),E('p',{class:'nf-chart-analysis-note'},tr('Последние 10 минут')));
+		fineHistory().then(res=>{if(ticket===readTicket&&!pane.hidden)render(JSON.parse(res.stdout))}).catch(()=>{if(ticket===readTicket&&!pane.hidden)pane.append(E('p',{},tr('История недоступна.')))});
+	});
+	document.addEventListener('nf-prefs',()=>{if(!nfChartOn('compare-net')&&!pane.hidden){readTicket++;pane.hidden=true;button.setAttribute('aria-expanded','false')}});
+}

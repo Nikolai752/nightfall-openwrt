@@ -69,13 +69,17 @@
 		if (root.hasAttribute('data-nf-fixed'))
 			return root.getAttribute('data-darkmode') === 'true';
 
-		if (prefs.schedule) return scheduleDark();
+		if (prefs.schedule) {
+			var scheduled=systemScheduled();
+			if(scheduled && /^(light|dark)$/.test(scheduled[2].mode)) return scheduled[2].mode==='dark';
+			return scheduleDark();
+		}
 
 		return prefs.mode === 'dark' || (prefs.mode !== 'light' && !!mq.matches);
 	}
 
 	function applyAccent() {
-		var st = root.style, rgb = hexToRgb(prefs.accent);
+		var st = root.style, rgb = hexToRgb(systemAccent());
 
 		if (!rgb) {
 			VARS.forEach(function (n) { st.removeProperty(n); });

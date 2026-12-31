@@ -6130,3 +6130,48 @@ msgstr "Repeats"
 
 msgid "Детали события"
 msgstr "Event details"
+
+msgid "WAN"
+msgstr "WAN"
+
+msgid "Внимание"
+msgstr "Attention"
+
+msgid "Выбранный"
+msgstr "Selected"
+
+msgid "Действия скрыты в персонализации."
+msgstr "Actions are hidden in Personalization."
+
+msgid "Записей"
+msgstr "Records"
+
+msgid "Максимум"
+msgstr "Maximum"
+
+msgid "Не удалось открыть предпросмотр отчёта"
+msgstr "Could not open the report preview"
+
+msgid "Предыдущий"
+msgstr "Previous"
+
+msgid "Распределение"
+msgstr "Distribution"
+
+msgid "Ресурсы"
+msgstr "Resources"
+
+msgid "Событий"
+msgstr "Events"
+
+msgid "Среднее"
+msgstr "Mean"
+
+msgid "Точки измерений"
+msgstr "Data points"
+
+msgid "Восстановление связи с Telegram"
+msgstr "Telegram connection recovery"
+
+msgid "Сообщать о восстановлении получения команд после сбоя связи. Не влияет на уведомления о перезагрузке, команды и диагностику."
+msgstr "Notify when command reception recovers after a connection outage. Does not affect reboot alerts, commands or diagnostics."

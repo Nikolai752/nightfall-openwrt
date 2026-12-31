@@ -42,7 +42,8 @@ try {
 		'Снежная мастерская', 'Монитор ресурсов',
 		"Nightfall в Telegram", "Telegram проекта", "Официальные каналы проекта", "Новости и релизы", "Анонсы обновлений и инструкции", "Сообщество и поддержка", "Обсуждения и помощь",
 		'Найти страницу', 'Ничего не найдено', 'Закрыть', 'Очистить', 'Навигация', 'Быстрый переход',
-		'Найдено: %d', 'Например, монитор', 'Попробуйте другой запрос', 'Выбор', 'Открыть'
+		'Найдено: %d', 'Например, монитор', 'Попробуйте другой запрос', 'Выбор', 'Открыть',
+		'Восстановление связи с Telegram', 'Сообщать о восстановлении получения команд после сбоя связи. Не влияет на уведомления о перезагрузке, команды и диагностику.'
 	];
 	const expected = {
 		en: [
@@ -53,7 +54,8 @@ try {
 			'Snow Workshop', 'Resource Monitor',
 			"Nightfall on Telegram", "Project Telegram", "Official project channels", "News and releases", "Update announcements and guides", "Community and support", "Discussions and help",
 			'Find a page', 'No matches', 'Close', 'Clear', 'Navigation', 'Quick navigation',
-			'Matches: %d', 'E.g. monitor', 'Try a different query', 'Select', 'Open'
+			'Matches: %d', 'E.g. monitor', 'Try a different query', 'Select', 'Open',
+			'Telegram connection recovery', 'Notify when command reception recovers after a connection outage. Does not affect reboot alerts, commands or diagnostics.'
 		],
 		'zh-cn': [
 			'启用按应用流量统计？','将启用 dnsmasq 的 DNS 日志（存于路由器内存），dnsmasq 会重启几秒钟。',
@@ -62,7 +64,8 @@ try {
 			'时间;类型;事件','时间;优先级;服务;消息','雪人工坊','资源监控',
 			"Nightfall 官方 Telegram", "项目 Telegram", "项目官方频道", "公告与版本发布", "更新公告与使用指南", "社区与支持", "讨论与帮助",
 			'搜索页面', '未找到结果', '关闭', '清除', '导航', '快速导航',
-			'找到 %d 项结果', '例如：监控', '请尝试其他搜索词', '选择', '打开'
+			'找到 %d 项结果', '例如：监控', '请尝试其他搜索词', '选择', '打开',
+			'Telegram 连接恢复', '命令接收在连接中断后恢复时发送通知。不影响重启提醒、命令或诊断。'
 		],
 		ru: keys
 	};

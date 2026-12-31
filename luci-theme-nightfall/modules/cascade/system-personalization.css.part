@@ -1,0 +1,203 @@
+/* No selectors match an unchanged profile. Native LuCI click/focus handlers,
+ * bottom navigation, graph updates and the existing motion policy are untouched. */
+.nf-ui-settings { min-width:0; margin:.6em 0; border-top:1px solid var(--nf-stroke); }
+.nf-ui-settings > summary { cursor:pointer; padding:.7em 0; font-weight:600; color:var(--nf-text); }
+.nf-ui-settings[hidden],.nf-ui-favorites[hidden] { display:none !important; }
+.nf-ui-settings .nf-world-field { display:grid; gap:4px; margin:.5em 0; }
+.nf-ui-settings .nf-sel { min-width:0; max-width:100%; width:100%; box-sizing:border-box; }
+.nf-ui-settings .nf-pop-row { min-height:38px; }
+/* Authorized third-party page names and localized labels can be unbroken.
+ * Let their text wrap without shrinking the actual checkbox or widening LuCI. */
+.nf-ui-settings .nf-pop-row > span:first-child { min-width:0; flex:1 1 auto; overflow-wrap:anywhere; white-space:normal; }
+.nf-ui-settings .nf-pop-row > .cbi-checkbox { flex:none; }
+.nf-ui-settings :is(summary, select, input, button):focus-visible,.nf-ui-favorites a:focus-visible,
+.nf-ui-sheet-favorites a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.nf-ui-fav-picker { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; box-sizing:border-box; padding-inline-end:16px; min-width:0; max-width:100%; max-height:15rem; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; }
+.nf-ui-fav-picker > .nf-pop-row { min-width:0; max-width:100%; }
+.nf-ui-favorites { display:grid; margin:4px 0 8px; padding:4px 6px; min-width:0; order:0; }
+.nf-ui-favorites > strong,.nf-ui-sheet-favorites > strong { color:var(--nf-text-dim); font-size:.85em; }
+.nf-ui-favorites > div { display:grid; }
+.nf-ui-favorites a,.nf-ui-sheet-favorites a { display:block; min-width:0; max-width:100%; padding:7px; color:var(--nf-text);
+	overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:var(--nf-radius-sm); }
+.nf-ui-favorites a:hover,.nf-ui-sheet-favorites a:hover { background:var(--nf-hover); }
+.nf-ui-favorites a[aria-current=page],.nf-ui-sheet-favorites a[aria-current=page] { font-weight:650; color:var(--nf-accent); }
+.nf-ui-sheet-favorites { border-bottom:1px solid var(--nf-stroke); padding-bottom:6px; margin-bottom:6px; }
+.nf-ui-sheet-favorites > div { display:flex; flex-wrap:wrap; gap:4px; }
+html[data-nf-ui-menu-width="344"] { --nf-ui-menu-width:344px; }
+html[data-nf-ui-menu-width="240"] { --nf-ui-menu-width:240px; }
+html[data-nf-ui-menu-alpha="70"] { --nf-ui-menu-alpha:70%; }
+html[data-nf-ui-menu-alpha="85"] { --nf-ui-menu-alpha:85%; }
+html[data-nf-ui-menu-alpha="100"] { --nf-ui-menu-alpha:100%; }
+html[data-nf-ui-card-alpha="70"] { --nf-ui-card-alpha:70%; }
+html[data-nf-ui-card-alpha="85"] { --nf-ui-card-alpha:85%; }
+html[data-nf-ui-card-alpha="100"] { --nf-ui-card-alpha:100%; }
+@media (min-width:900px) {
+	html[data-nf-ui-menu-width][data-nf-nav=full] body.nf-app { padding-left:var(--nf-ui-menu-width); }
+	html[data-nf-ui-menu-width][data-nf-nav=full] body.nf-app > header { width:var(--nf-ui-menu-width); }
+	html[data-nf-nav=mini] .nf-ui-favorites { padding:0; text-align:center; }
+	html[data-nf-nav=mini] .nf-ui-favorites > strong { font-size:0; }
+	html[data-nf-nav=mini] .nf-ui-favorites > strong::before { content:'★'; font-size:14px; }
+	html[data-nf-nav=mini] .nf-ui-favorites a { font-size:0; }
+	html[data-nf-nav=mini] .nf-ui-favorites a::before { content:attr(data-ui-index); font-size:14px; }
+}
+@media (max-width:899px) {
+	/* An inner backdrop cannot reliably sample the original page through an
+	 * already blurred popup. Mask scrolling controls with the theme's own
+	 * solid card color; keep the outer blur and the unscrolled title intact. */
+	html[data-nf-style] body .nf-pop.nf-ui-scrolled > .nf-pop-h {
+		background:var(--nf-card);
+		background:rgb(from var(--nf-card) r g b / 1);
+		-webkit-backdrop-filter:none; backdrop-filter:none;
+	}
+	body.nf-app:not(.nf-nav-open) > header > .nf-ui-favorites { display:none; }
+	body.nf-nav-open > header > .nf-ui-favorites { flex:0 0 100%; }
+}
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] body.nf-app > header,
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {
+	background-color:var(--nf-card) !important;
+	background-color:color-mix(in srgb,var(--nf-card) var(--nf-ui-menu-alpha),transparent) !important;
+}
+html[data-nf-ui-card-alpha][data-nf-style][data-nf-glass=on] #maincontent
+:is(.cbi-section:not(.cbi-section .cbi-section),.nf-tile,.nfm-card,.nf-dv-card) {
+	background-color:var(--nf-card) !important;
+	background-color:color-mix(in srgb,var(--nf-card) var(--nf-ui-card-alpha),transparent) !important;
+}
+html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {
+	background-color:color-mix(in srgb,var(--nf-card) max(var(--nf-ui-menu-alpha),calc(var(--nf-overlay-floor, 0) * 100%)),transparent) !important;
+}
+html[data-nf-ui-menu-alpha][data-nf-glass=off] body.nf-app > header {background-color:var(--nf-card) !important;}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+	html[data-nf-ui-menu-alpha][data-nf-style][data-nf-glass=on] .nf-app :is(.nf-pop,.nf-sheet-p,.nf-search-panel,.nf-quick-menu,.nf-viewlist,.cbi-dropdown[open] > ul.dropdown) {background-color:var(--nf-card) !important;}
+}
+html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state]::before {
+ width:14px; height:14px; border:0; border-radius:0; clip-path:none;
+ background:var(--nf-ui-mark-ink,var(--nf-ui-label-ink));
+ -webkit-mask:var(--nf-ui-mark) center / contain no-repeat;
+ mask:var(--nf-ui-mark) center / contain no-repeat;
+}
+html[data-nf-ui-marks=true] .nf-badge.ok {--nf-ui-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12l3 3 6-6'/%3E%3C/svg%3E"); --nf-ui-mark-ink:var(--nf-ui-ok);}
+html[data-nf-ui-marks=true] .nf-badge.warn {--nf-ui-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5m0 4h.01'/%3E%3C/svg%3E"); --nf-ui-mark-ink:var(--nf-ui-warn);}
+html[data-nf-ui-marks=true] .nf-badge.bad {--nf-ui-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9 9l6 6m0-6-6 6'/%3E%3C/svg%3E"); --nf-ui-mark-ink:var(--nf-ui-bad);}
+html[data-nf-ui-marks=true] .nf-badge.off {--nf-ui-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9 12h6'/%3E%3C/svg%3E");}
+html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state]:not([data-nf-ui-state=""])::after { content:attr(data-nf-ui-state); }
+/* An opt-in accessibility label may overlay even saturated photographs. Give the
+ * small label an opaque, lightly accent-tinted surface so both ink and shape stay
+ * legible regardless of selected card transparency. The rest of the card is untouched. */
+html[data-nf-ui-marks=true] {
+	--nf-ui-label-ink:#18283a; --nf-ui-label-bg:#f5f8fc; --nf-ui-label-edge:#708093;
+	--nf-ui-ok:#286a4a; --nf-ui-warn:#825500; --nf-ui-bad:#a42e31;
+}
+html[data-nf-ui-marks=true][data-darkmode=true] {
+	--nf-ui-label-ink:#f3f6fa; --nf-ui-label-bg:#263445; --nf-ui-label-edge:#97a9be;
+	--nf-ui-ok:#81d6a7; --nf-ui-warn:#f2c56f; --nf-ui-bad:#ff9e99;
+}
+html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state] {
+	color:var(--nf-ui-label-ink) !important; background:var(--nf-ui-label-bg) !important;
+	background:color-mix(in srgb,var(--nf-ui-label-bg) 96%,var(--nf-accent)) !important;
+	border-color:var(--nf-ui-label-edge); white-space:normal; flex-wrap:wrap; max-width:100%; overflow-wrap:anywhere;
+}
+@media(forced-colors:active){
+	html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state] {color:CanvasText !important;background:Canvas !important;border-color:CanvasText;}
+	html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state]::before {forced-color-adjust:none;background:CanvasText;}
+}
+html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { min-width:0; }
+html[data-nf-ui-tabs] #maincontent .nfm-tabs:not(.nfm-diag-chips) > .nf-pill { display:none !important; }
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { background:transparent !important; box-shadow:none !important; border-radius:0; border-bottom:1px solid var(--nf-stroke); }
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:0; background:transparent !important; box-shadow:none !important; color:var(--nf-text);}
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
+	box-shadow:inset 0 -3px var(--nf-accent) !important; color:var(--nf-text) !important; font-weight:650;
+}
+html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu) > :is(.active,.cbi-tab)::after {content:none;}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	background:var(--nf-card-alt) !important; border:1px solid var(--nf-stroke) !important; border-radius:var(--nf-radius); padding:3px; gap:3px;
+}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:var(--nf-radius-sm); box-shadow:none !important; background:transparent !important; color:var(--nf-text);}
+html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
+	color:var(--nf-text) !important; background:var(--nf-card) !important; box-shadow:inset 0 0 0 1px var(--nf-accent) !important; font-weight:650;
+}
+@media(forced-colors:active) {
+	html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {outline:1px solid Highlight;outline-offset:-2px;}
+}
+html[data-nf-decor=off] body.nf-app { background:var(--nf-bg) !important; }
+html[data-nf-decor=off] body.nf-app::before,html[data-nf-decor=off] body.nf-app::after,html[data-nf-decor=off] #nf-snow-canvas { display:none !important; }
+
+
+/* Nightfall disclosure grammar: actual rounded stroke SVG, the same material
+ * and ink as the active theme. A leading disclosure points right then down;
+ * a trailing stack toggle points down then up. Navigation links, sort arrows,
+ * native select pickers and destructive/action icons retain their own roles.
+ * No global summary override: only Nightfall-owned disclosure controls. */
+:root { --nf-disclosure-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); --nf-disclosure-size:14px; }
+.nf-fold-arrow,
+html .nf-wifi-b .nf-wifi-name-chevron,
+.nf-bg-group-chevron,
+html #view .nf-access-overview .nf-access-chevron,
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle > i,
+.nf-world .nf-world-snow-heading::after,
+header .nav a.menu::after,
+.nf-ui-settings > summary::before,
+.nf-access-help > summary::before,
+.nfw-atmosphere > summary::before,
+.nf-viewmenu > summary::after,
+.nf-blk-log-toggle::after,
+.nf-chart-compare-toggle::after {
+ content:''; display:inline-block; flex:none; width:var(--nf-disclosure-size);
+ height:var(--nf-disclosure-size); box-sizing:border-box; border:0;
+ background:currentColor; opacity:1; border-radius:0; text-indent:0;
+ -webkit-mask:var(--nf-disclosure-icon) center / contain no-repeat;
+ mask:var(--nf-disclosure-icon) center / contain no-repeat;
+ transform:rotate(0deg); transition:transform .16s ease;
+ vertical-align:middle; pointer-events:none;
+}
+html #view .nf-access-overview .nf-access-chevron, #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle > i, .nf-ui-settings > summary::before, .nf-access-help > summary::before, .nfw-atmosphere > summary::before { transform:rotate(-90deg); }
+html #view .nf-access-overview .nf-access-summary[aria-expanded="true"] .nf-access-chevron, #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle[aria-expanded="true"] > i, .nf-ui-settings[open] > summary::before, .nf-access-help[open] > summary::before, .nfw-atmosphere[open] > summary::before { transform:rotate(0deg); }
+.nf-fold > .cbi-title[aria-expanded="true"] .nf-fold-arrow, html .nf-wifi-b .nf-wifi-name-toggle[aria-expanded="true"] .nf-wifi-name-chevron, .nf-bg-group-head[aria-expanded="true"] .nf-bg-group-chevron, .nf-world .nf-world-snow[open] .nf-world-snow-heading::after, header .nav li.open > a.menu::after, .nf-viewmenu[open] > summary::after, .nf-blk-log-toggle[aria-expanded="true"]::after, .nf-chart-compare-toggle[aria-expanded="true"]::after { transform:rotate(180deg); }
+.nf-ui-settings > summary,.nf-access-help > summary,.nfw-atmosphere > summary { list-style:none; }
+.nf-ui-settings > summary::-webkit-details-marker,.nf-access-help > summary::-webkit-details-marker,.nfw-atmosphere > summary::-webkit-details-marker { display:none; }
+.nf-ui-settings > summary::before,.nf-access-help > summary::before,.nfw-atmosphere > summary::before { margin-inline-end:4px; color:var(--nf-text-dim); }
+.nf-viewmenu > summary::after,.nf-blk-log-toggle::after,.nf-chart-compare-toggle::after { margin-inline-start:4px; }
+html #view .nf-access-overview .nf-access-chevron { --nf-disclosure-size:12px; }
+@media (min-width:900px) { html[data-nf-nav=mini] header .nav a.menu::after { display:none; } }
+@media (prefers-reduced-motion:reduce) {
+.nf-fold-arrow,
+html .nf-wifi-b .nf-wifi-name-chevron,
+.nf-bg-group-chevron,
+html #view .nf-access-overview .nf-access-chevron,
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle > i,
+.nf-world .nf-world-snow-heading::after,
+header .nav a.menu::after,
+.nf-ui-settings > summary::before,
+.nf-access-help > summary::before,
+.nfw-atmosphere > summary::before,
+.nf-viewmenu > summary::after,
+.nf-blk-log-toggle::after,
+.nf-chart-compare-toggle::after {transition:none!important;}
+}
+html[data-nf-motion=off] .nf-fold-arrow,
+html[data-nf-motion=off] .nf-wifi-b .nf-wifi-name-chevron,
+html[data-nf-motion=off] .nf-bg-group-chevron,
+html[data-nf-motion=off] #view .nf-access-overview .nf-access-chevron,
+html[data-nf-motion=off] #wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle > i,
+html[data-nf-motion=off] .nf-world .nf-world-snow-heading::after,
+html[data-nf-motion=off] header .nav a.menu::after,
+html[data-nf-motion=off] .nf-ui-settings > summary::before,
+html[data-nf-motion=off] .nf-access-help > summary::before,
+html[data-nf-motion=off] .nfw-atmosphere > summary::before,
+html[data-nf-motion=off] .nf-viewmenu > summary::after,
+html[data-nf-motion=off] .nf-blk-log-toggle::after,
+html[data-nf-motion=off] .nf-chart-compare-toggle::after {transition:none!important;}
+@media (forced-colors:active) {
+.nf-fold-arrow,
+html .nf-wifi-b .nf-wifi-name-chevron,
+.nf-bg-group-chevron,
+html #view .nf-access-overview .nf-access-chevron,
+#wifi_assoclist_table.nf-assoc-compact .nf-ac-toggle > i,
+.nf-world .nf-world-snow-heading::after,
+header .nav a.menu::after,
+.nf-ui-settings > summary::before,
+.nf-access-help > summary::before,
+.nfw-atmosphere > summary::before,
+.nf-viewmenu > summary::after,
+.nf-blk-log-toggle::after,
+.nf-chart-compare-toggle::after {forced-color-adjust:none;color:CanvasText;background:CanvasText;}
+}

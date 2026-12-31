@@ -268,7 +268,7 @@ const DVCSS = `
 .nf-dv-state::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:var(--dv-dim); }
 .nf-dv-state.online::before { background:var(--dv-live); }
 .nf-dv-state.limited::before { background:var(--dv-stop); }
-.nf-dv-chevron { grid-area:chevron; width:7px; height:7px; border-block-start:1.5px solid currentColor; border-inline-end:1.5px solid currentColor; transform:rotate(45deg); color:var(--dv-dim); }
+.nf-dv-chevron { grid-area:chevron; width:12px; height:12px; color:var(--dv-dim); transform:rotate(-90deg); }
 .nf-dv-traffic { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; min-width:0; }
 .nf-dv-item .nf-dv-traffic { grid-area:traffic; }
 .nf-dv-pair { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:12px; line-height:1.3; font-variant-numeric:tabular-nums; }
@@ -337,10 +337,11 @@ html:has(.nf-dv-dialog[open]) { overscroll-behavior:none; }
 .nf-dv-disclosure[open] > summary, .nf-dv-catalog[open] > summary { border-bottom:1px solid var(--dv-line); }
 .nf-dv-disclosure > summary, .nf-dv-catalog > summary { display:flex; align-items:center; gap:10px; list-style:none; }
 .nf-dv-disclosure > summary::-webkit-details-marker, .nf-dv-catalog > summary::-webkit-details-marker { display:none; }
-.nf-dv-disclosure > summary::after, .nf-dv-catalog > summary::after { content:""; flex:none; margin-inline-start:auto; width:22px; height:22px; border-radius:50%;
-  background:var(--dv-accent); transition:transform .25s;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 0a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM6.7 8.3 11 12.6l4.3-4.3 1.4 1.4L11 15.4 5.3 9.7z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 0a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM6.7 8.3 11 12.6l4.3-4.3 1.4 1.4L11 15.4 5.3 9.7z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.nf-dv-disclosure > summary::after, .nf-dv-catalog > summary::after { content:""; flex:none; margin-inline-start:auto; width:var(--nf-disclosure-size,14px);height:var(--nf-disclosure-size,14px);color:var(--dv-accent); transition:transform .16s ease; }
+.nf-dv .nf-dv-chevron,.nf-dv-disclosure > summary::after,.nf-dv-catalog > summary::after {background:currentColor; -webkit-mask:var(--nf-disclosure-icon,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center/contain no-repeat; mask:var(--nf-disclosure-icon,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center/contain no-repeat; }
+@media (prefers-reduced-motion:reduce) {.nf-dv-disclosure > summary::after,.nf-dv-catalog > summary::after {transition:none!important;}}
+html[data-nf-motion=off] :is(.nf-dv-disclosure,.nf-dv-catalog) > summary::after{transition:none!important;}
+@media (forced-colors:active){.nf-dv .nf-dv-chevron,.nf-dv-disclosure > summary::after,.nf-dv-catalog > summary::after{forced-color-adjust:none;background:CanvasText;color:CanvasText;}}
 .nf-dv-disclosure[open] > summary::after, .nf-dv-catalog[open] > summary::after { transform:rotate(180deg); }
 .nf-dv-disclosure > summary .nf-ic, .nf-dv-catalog > summary .nf-ic { color:var(--dv-accent); }
 .nf-dv-disclosure-body { padding:0 8px 8px; }
@@ -363,7 +364,7 @@ html:has(.nf-dv-dialog[open]) { overscroll-behavior:none; }
 .nf-dv-days label { display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border-radius:6px; cursor:pointer; }
 .nf-dv-row.nf-dv-days input[type="checkbox"] { margin:0; flex:none; width:14px; min-width:14px; height:14px; }
 @container device-roster (max-width:530px) {
-  .nf-dv-item { grid-template-columns:32px minmax(0,1fr) 10px; grid-template-areas:"icon identity chevron" "icon traffic chevron"; gap:4px 8px; }
+  .nf-dv-item { grid-template-columns:32px minmax(0,1fr) 12px; grid-template-areas:"icon identity chevron" "icon traffic chevron"; gap:4px 8px; }
   .nf-dv-item > .nf-dv-icon { width:32px; height:32px; align-self:start; }
   .nf-dv-item .nf-dv-traffic { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
 }

@@ -48,6 +48,13 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 **Interface updates in v1.33.4.** Wide tables scroll inside their cards. Startup actions and journal filters wrap when space is limited. Telegram buttons have better contrast and Liquid Glass panels use consistent styling. [Examples](docs/SHOWCASE.en.md#v1334-preview) · [Changelog](CHANGELOG.md)
 
+
+**Advanced personalization (unreleased).** 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved. Cards do not turn a missing measurement into zero or a healthy status. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading.
+
+Personalization can use separate day and night styles, derive the accent from the background’s built-in palette, and style tabs and surfaces independently. My shortcuts keeps up to five authorized LuCI pages within reach. All existing themes keep their usual appearance by default.
+
+**Nightfall sign-in screen.** The sign-in page gear lets you change its style, layout, clocks, cards and effects in the current browser. In Personalization → Login → Shared sign-in settings, an administrator can separately choose appearance and privacy defaults for all browsers. The original screen and clock sizes remain the defaults. [Learn more](docs/FEATURES.en.md).
+
 ## Nightfall at a glance
 
 | Feature | What Nightfall offers |
@@ -87,7 +94,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.
 - Application accounting, DNS Observer, VPN/Direct, persistent history and Lite mode; classification limits documented separately.
-- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions.
+- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions. Under Telegram → Notifications, command-reception recovery notices can be muted independently of reboot alerts.
 - Signed updates, backup and recovery, adaptive mobile interface.
 
 **[Complete feature reference](docs/FEATURES.en.md)** · **[Nightfall showcase](docs/SHOWCASE.en.md)**

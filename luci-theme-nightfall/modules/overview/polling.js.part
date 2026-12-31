@@ -15,7 +15,7 @@ function cardStarter(refresh, interval, first = refresh) {
 let finePending = null;
 function fineHistory() {
 	if (!finePending) {
-		finePending = fs.exec(HIST, [ 'series', 'fine' ]).finally(() => { finePending = null; });
+		finePending = fs.exec(HIST, [ 'series', 'fine' ]).then(res => {if(res.code)throw Error();return res;}).finally(() => { finePending = null; });
 	}
 	return finePending;
 }

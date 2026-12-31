@@ -124,7 +124,7 @@
 	}
 	function falling(s, dt, pointer, settle) {
 		s.particles.forEach(function (p) {
-			var sway = s.wind*39+sin(s.t*.56)*15 + sin(p.phase+s.t*p.speed)*22;
+			var sway = (s.wind*39+sin(s.t*.56)*15 + sin(p.phase+s.t*p.speed)*22) * s.particleWind;
 			var dx = p.x-pointer.x, dy = p.y-pointer.y;
 			if (pointer.active && dx*dx+dy*dy < 22500) {
 				var force = 1-Math.sqrt(dx*dx+dy*dy)/150;
@@ -1239,8 +1239,11 @@
 			s.count=Math.round(api.clamp(w/23,18,s.lite?30:70));
 			s.particles=[]; s.drops=[];s.burst=[];s.ripples=[];s.insects=[];s.scan=0;
 			if(s.season===2){s.feed.t=-100;s.touch.t=-100;s.land=null;}
-			var rand=randomSource(91);
-			for(var i=0;i<s.count;i++)s.particles.push({x:rand()*w,y:rand()*h,vx:0,vy:0,phase:rand()*tau,
+			var rand=randomSource(91), adjustable=s.season===1 || s.season===3;
+			var raw=adjustable ? root.getAttribute('data-nf-ui-season-density') : null;
+			var particleCount=Math.round(s.count * (raw===null || !Number.isFinite(+raw) ? 1 : api.clamp(+raw/100,0,1)));
+			s.particleWind=1;
+			for(var i=0;i<particleCount;i++)s.particles.push({x:rand()*w,y:rand()*h,vx:0,vy:0,phase:rand()*tau,
 				speed:.6+rand(),size:.46+rand()*.74,spin:rand()*1.6-.8,rot:rand()*tau});
 			var ratio=Math.min(dpi||1,Math.sqrt((s.lite?720000:1700000)/(w*h)));
 			base.width=Math.max(1,Math.round(w*ratio));base.height=Math.max(1,Math.round(h*ratio));
@@ -1257,6 +1260,7 @@
 			shouldDraw:function(force) {
 				if(force||s.t>=readAt){
 					var lite=s.lite;calendar(s,root);
+					if(s.season===1 || s.season===3){var wind=root.getAttribute('data-nf-ui-season-wind');s.particleWind=wind===null || !Number.isFinite(+wind) ? 1 : api.clamp(+wind/100,0,1);}
 					if(lite!==s.lite)resize(s.w,s.h,s.dpi);
 					readAt=s.t+1;
 				}

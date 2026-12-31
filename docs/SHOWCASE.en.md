@@ -189,3 +189,13 @@ Standard pages use Nightfall styling and retain LuCI’s original logic. Example
 Signed TAR installation and updates, compatibility checks and rollback, backup, Lite mode and external history storage. APK-to-TAR is a separate migration path, not an upgrade of all OpenWrt packages.
 
 [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md) · [APK → TAR](PACKAGED-INSTALLS.en.md) · [Backup](backup-restore.en.md) · [Traffic / IPv6 / RAM](traffic-accounting.en.md) · [WDS](native-wds.md) · [FAQ](../FAQ.en.md)
+
+## Advanced personalization (unreleased)
+
+12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
+
+On the same page, switch tabs from an underline to segments, then restore the theme setting. To compare a seasonal background with a quiet view, pause it under More: charts keep updating, and resuming immediately restores the background.
+
+**New sign-in customization.** The gear on the sign-in screen opens local appearance controls: five style choices, three layouts, ten clock and card appearances, calendar, backgrounds and effects. On phones, the wide summary appears above the form. The original layout remains the default. Shared settings require administrator sign-in; appearance options cannot bypass the server-side LAN-only/disabled summary policy. See [the feature reference](FEATURES.en.md).
+
+Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.

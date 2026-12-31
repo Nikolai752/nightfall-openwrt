@@ -210,9 +210,7 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 		}
 		// Exercise the real preset definitions, including custom card/text colours
 		// and radii. Keep the fixture local and skip persistence and RPC calls.
-		const core = ['preferences-sync', 'colors', 'login', 'backgrounds-animation', 'appearance-weather', 'backup']
-			.map(name => fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/modules/theme', name + '.js.part'), 'utf8'))
-			.join('\n');
+		const core = require('./test-theme-core')();
 		await p.addScriptTag({content: core + `
 			window.setPanelBlur = function (mode, glassTone, glassBlur) {
 				prefs = Object.assign({}, DEFAULTS, { style:'glass', glass:'on', glassAlpha:40, mode, glassTone, glassBlur, motion:false });

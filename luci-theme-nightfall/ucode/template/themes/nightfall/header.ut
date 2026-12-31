@@ -8,7 +8,8 @@
 {%
 	import { getuid, getspnam } from 'luci.core';
 
-	const boardinfo = ubus.call('system', 'board');
+	// sysauth already resolved the permitted title; do not make a second board call.
+	const boardinfo = blank_page && type(nf_login_title) == 'string' ? { hostname: nf_login_title } : ubus.call('system', 'board');
 	const darkpref = (theme == 'nightfall-dark' ? 'true' : (theme == 'nightfall-light' ? 'false' : null));
 
 	http.prepare_content('text/html; charset=UTF-8');

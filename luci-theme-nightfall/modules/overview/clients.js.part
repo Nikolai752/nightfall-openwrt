@@ -87,10 +87,11 @@ function syncChildren(parent, nodes) {
 
 function topCard() {
 	const body = E('div', { class: 'nf-top-b' }, E('div', { class: 'nf-empty' }, tr('Собираю данные…')));
-	let mode = 'now';
+	let mode = 'now', mapActive=false, forcedMode=null;
+	const shareOn=()=>window.Nightfall&&window.Nightfall.prefs&&window.Nightfall.prefs().ovClientsView==='share';
 	try { mode = localStorage.getItem('nightfall-top-mode') === 'day' ? 'day' : 'now'; } catch (e) { /* ignore */ }
 	const modeBtns = [ [ 'now', tr('Сейчас') ], [ 'day', tr('За сутки') ] ].map(([ k, t ]) => E('button', { type: 'button', class: 'nf-linkbtn' + (k === mode ? ' on' : ''), 'data-m': k,
-		click: ev => { ev.stopPropagation(); mode = k; try { localStorage.setItem('nightfall-top-mode', k); } catch (e) { /* ignore */ } modeBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === k)); render(last); } }, t));
+		click: ev => { ev.stopPropagation(); forcedMode=null; mode = k; try { localStorage.setItem('nightfall-top-mode', k); } catch (e) { /* ignore */ } modeBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-m') === k)); render(last); } }, t));
 	const el = E('div', { class: 'cbi-section nf-top fade-in' }, [
 		E('div', { class: 'cbi-title nf-top-t' }, [ E('h3', {}, tr('Топ клиентов')), E('span', { class: 'nf-top-m', role: 'group', 'aria-label': tr('Период') }, modeBtns) ]), body ]);
 	let names = null, DEVID = null, hrRows = null, hrAt = 0;
@@ -98,9 +99,10 @@ function topCard() {
 	const rowsEl = new Map();   /* ключ → { el, parts }: строки живут между обновлениями */
 	L.require('nightfall-devid').then(m => { DEVID = m; if (last) render(last); }).catch(() => { /* пакет монитора без модуля: без значков */ });
 
-	let last = null;
-
-	function render(dv) {
+	let last = null, shareMap=null, shareSignature='';
+	function setMapMode(){const on=!!shareOn();if(on===mapActive)return false;if(on&&!mapActive){if(mode!=='day'){forcedMode=mode;mode='day';}}else if(!on&&mapActive&&forcedMode){mode=forcedMode;forcedMode=null;}mapActive=!!on;modeBtns.forEach(b=>b.classList.toggle('on',b.getAttribute('data-m')===mode));return true;}
+	document.addEventListener('nf-prefs',()=>{if(setMapMode()&&last)render(last,false);});setMapMode();
+	function render(dv,appendSample=true) {
 		if (EDITING) return;
 		last = dv;
 		if (!dv || !Array.isArray(dv.rate)) {
@@ -134,9 +136,9 @@ function topCard() {
 		if (fresh) for (const [ ip, d, u ] of dv.rate) { const r = row(ip); r.rd += d; r.ru += u; }
 		for (const [ ip, d, u ] of dv.day || []) { const r = row(ip); r.dd += d; r.du += u; }
 		/* замеры для мини-графика «Сейчас»: каждое обновление — одна точка, у кого трафика нет — ноль */
-		for (const k in live) if (!rows[k]) live[k].push(0);
+		if(appendSample){for (const k in live) if (!rows[k]) live[k].push(0);
 		for (const k in rows) (live[k] || (live[k] = [])).push(rows[k].rd + rows[k].ru);
-		for (const k in live) { if (live[k].length > 40) live[k].shift(); if (!rows[k] && live[k].every(v => v === 0)) delete live[k]; }
+		for (const k in live) { if (live[k].length > 40) live[k].shift(); if (!rows[k] && live[k].every(v => v === 0)) delete live[k]; }}
 		/* по часам за сутки: из почасовых итогов сборщика (devhr), номер часа считаем от текущего момента */
 		const hourly = {};
 		for (const [ ts, ip, d, u ] of hrRows || []) {
@@ -200,6 +202,13 @@ function topCard() {
 			return rw.el;
 		});
 		for (const k of Array.from(rowsEl.keys())) if (!seen.has(k)) rowsEl.delete(k);
+		if(mapActive&&mode==='day'){
+			const visible=list.filter(r=>r.k!=='router'&&Number.isFinite(r.dd+r.du)&&r.dd+r.du>0),total=visible.reduce((a,r)=>a+r.dd+r.du,0);
+			if(total>0){const items=visible.map(r=>({name:rowsEl.get(r.k)?.nbox.querySelector('.nf-dv-t')?.textContent||r.name,bytes:r.dd+r.du}));const sig=JSON.stringify(items);if(!shareMap){shareMap=E('section',{class:'nf-top-share'});shareSignature='';}
+				if(sig!==shareSignature){shareSignature=sig;const track=E('div',{class:'nf-top-share-map',role:'img','aria-label':tr('Распределение среди показанных устройств')});const key=E('div',{class:'nf-top-share-key'});track.setAttribute('aria-label',items.map(r=>r.name+' '+nf1.format(100*r.bytes/total)+'%').join(', '));items.forEach((r,i)=>{const pct=nf1.format(100*r.bytes/total)+'%',part=E('div',{'data-color':String(i%8),title:r.name+' · '+fmtBytes(r.bytes)+' · '+pct},E('span',{},pct));part.style.flexBasis=(100*r.bytes/total)+'%';track.append(part);key.append(E('span',{},[E('i',{'data-color':String(i%8)}),E('b',{},r.name),E('small',{},pct)]));});shareMap.replaceChildren(E('strong',{},tr('Распределение среди показанных устройств')),track,key,E('small',{},tr('Доли за сутки среди показанных устройств, без трафика роутера.')));}
+				nodes.unshift(shareMap);
+			}
+		}
 		syncChildren(body, nodes);
 	}
 

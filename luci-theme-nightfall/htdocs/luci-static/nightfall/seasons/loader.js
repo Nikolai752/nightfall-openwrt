@@ -26,6 +26,7 @@
 		var login=document.body.classList.contains('nf-blank'), root=document.documentElement;
 		var name=root.getAttribute(login?'data-nf-login-season':'data-nf-bg') || '';
 		if (name==='snow') name='winter'; if (name==='leaves') name='autumn';
+		if (root.getAttribute('data-nf-decor') === 'off') name='';
 		var key=name; if (key===last) return; last=key;
 		var ticket=++selection;
 		if (!Object.prototype.hasOwnProperty.call(assets,name)) return;

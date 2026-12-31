@@ -106,8 +106,7 @@ html .nfm-tg-page .nfm-tg-dialog :is(input.nfm-in,select.nfm-in,textarea.nfm-in)
 .nfm-tg-disclosure{min-width:0;border:1px solid var(--nfm-border);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--nfm-card) 95%,#10294a),var(--nfm-card));padding:0 15px;overflow:hidden}
 .nfm-tg-disclosure>summary{display:flex;align-items:center;gap:10px;min-height:54px;cursor:pointer;list-style:none;font-weight:750;font-size:13px}
 .nfm-tg-disclosure>summary::-webkit-details-marker{display:none}
-.nfm-tg-disclosure>summary:after{content:"+";margin-left:auto;color:var(--tg-cyan);font-size:20px}
-.nfm-tg-disclosure[open]>summary:after{content:"−"}
+
 .nfm-tg-disclosure-icon{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:color-mix(in srgb,var(--tg-blue) 16%,var(--nfm-card2));color:var(--tg-cyan)}
 .nfm-tg-disclosure-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nfm-tg-disclosure-hint{margin-left:auto;color:var(--nfm-dim);font-size:10px;font-weight:400}

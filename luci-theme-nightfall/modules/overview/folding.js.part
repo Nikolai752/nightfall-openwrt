@@ -29,7 +29,7 @@ function xcard(cls, title, body) {
 	el.classList.add('nf-fold');
 	const initial = foldLoad()[key];
 	let open = initial == null ? key === 'nf-wifi' : !!initial;
-	const paint = () => { el.classList.toggle('nf-open', open); head.setAttribute('aria-expanded', String(open)); sum.textContent = open ? '' : foldSummary(el, key); arrow.textContent = open ? '▴' : '▾'; };
+	const paint = () => { el.classList.toggle('nf-open', open); head.setAttribute('aria-expanded', String(open)); sum.textContent = open ? '' : foldSummary(el, key); };
 	head.setAttribute('role', 'button'); head.setAttribute('tabindex', '0');
 	const toggle = ev => {
 		if (ev.target.closest && ev.target.closest('.nf-grip, .nf-pin, .nf-size, .nf-rs')) return;

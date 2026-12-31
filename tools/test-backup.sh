@@ -8,12 +8,16 @@ printf '{ "version": "1.28.6-rc1", "build": "test" }\n' > "$ROOT/www/luci-static
 echo test-router > "$ROOT/proc/sys/kernel/hostname"
 cat > "$ROOT/etc/nightfall-monitor.conf" <<'EOF'
 TG=1
+TG_RECOVERY_NOTICE=0
 TG_TOKEN=old-secret-token
 TG_PROXY=socks5://user:password@127.0.0.1:1080
 TEMP_WARN=80
 EOF
 echo '{"theme":"night"}' > "$ROOT/etc/nightfall-prefs.json"
 dd if=/dev/urandom of="$ROOT/etc/nightfall-journal.log" bs=4096 count=10 2>/dev/null
+printf '%s\n' '{"schema":1,"rev":7,"summary":"off","visual":{"style":"stock"}}' > "$ROOT/etc/nightfall-login-page.json"
+chmod 600 "$ROOT/etc/nightfall-login-page.json"
+cp -p "$ROOT/etc/nightfall-login-page.json" "$TMP/login-policy-before"
 echo '{"logo":"custom"}' > "$ROOT/etc/nightfall-logo.json"
 # Pairing metadata, account configuration and live TLS assets are deliberately
 # outside the ordinary Nightfall backup even if present on this installation.
@@ -33,9 +37,9 @@ gzip -t "$ARCHIVE"
 "$TOOL" list "$ARCHIVE" > "$TMP/list"
 grep -q 'files=4' "$TMP/list"
 tar -tzf "$ARCHIVE" > "$TMP/relay-archive.names"
-for f in $relay_private; do
+for f in $relay_private etc/nightfall-login-page.json; do
   if grep -Fxq "$f" "$TMP/relay-archive.names" || grep -Fxq "./$f" "$TMP/relay-archive.names"; then
-    echo "Relay private file present in app archive" >&2; exit 1
+    echo "Separate policy or private file present in app archive" >&2; exit 1
   fi
 done
 if tar -xOzf "$ARCHIVE" | grep -aq 'synthetic-relay-private-fixture'; then
@@ -88,6 +92,17 @@ relay_keep=luci-app-nightfall-monitor/root/lib/upgrade/keep.d/nightfall-relay-na
 for f in $relay_private; do grep -Fxq "/$f" "$relay_keep"; done
 if grep -q '^/tmp/' "$relay_keep"; then echo 'Transient Relay state in keep list' >&2; exit 1; fi
 
+grep -Fxq /etc/nightfall-login-page.json luci-theme-nightfall/root/lib/upgrade/keep.d/nightfall-login-page
+# Reject an ordinary backup containing a separate administrator-only policy,
+# even if its own contents and checksum agree; do not touch the live file.
+mkdir -p "$TMP/policy-archive/etc"
+cp "$TMP/legacy/MANIFEST.txt" "$TMP/policy-archive/"
+cp "$TMP/login-policy-before" "$TMP/policy-archive/etc/nightfall-login-page.json"
+(cd "$TMP/policy-archive" && sha256sum etc/nightfall-login-page.json > MANIFEST.sha256 && tar -czf "$TMP/separate-policy.tar.gz" etc/nightfall-login-page.json MANIFEST.txt MANIFEST.sha256)
+if "$TOOL" restore "$TMP/separate-policy.tar.gz" apply > "$TMP/policy-refusal.log" 2>&1; then
+  echo "Monitor backup must not restore a login-admin policy" >&2; exit 1
+fi
+cmp "$TMP/login-policy-before" "$ROOT/etc/nightfall-login-page.json"
 echo "== small non-aligned reads never copy the archive tail =="
 big=nightfall-backup-fixture-large.tar.gz
 dd if=/dev/zero of="$TMP/backups/$big" bs=1024 count=1024 2>/dev/null
@@ -135,6 +150,7 @@ done
 grep -q 'Архив загружен:' "$TMP/upload-preview"
 UPLOADED="$TMP/backups/nightfall-backup-upload-0123abcd.tar.gz"
 cmp "$ARCHIVE" "$UPLOADED"
+tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -qx 'TG_RECOVERY_NOTICE=0'
 tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_TOKEN=$'
 tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_PROXY=$'
 ! tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q 'old-secret-token'
@@ -142,13 +158,14 @@ tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_PROXY=$'
 
 echo "== preview and restore =="
 echo '{"theme":"changed"}' > "$ROOT/etc/nightfall-prefs.json"
-sed -i 's/^TG_TOKEN=.*/TG_TOKEN=current-secret-token/' "$ROOT/etc/nightfall-monitor.conf"
+sed -i 's/^TG_TOKEN=.*/TG_TOKEN=current-secret-token/; s/^TG_RECOVERY_NOTICE=.*/TG_RECOVERY_NOTICE=1/' "$ROOT/etc/nightfall-monitor.conf"
 "$TOOL" restore "$ARCHIVE" > "$TMP/preview"
 grep -q 'Предварительный просмотр' "$TMP/preview"
 grep -q 'changed' "$ROOT/etc/nightfall-prefs.json"
 "$TOOL" restore "$ARCHIVE" apply > "$TMP/restore"
 grep -q 'night' "$ROOT/etc/nightfall-prefs.json"
 grep -q '^TG_TOKEN=current-secret-token$' "$ROOT/etc/nightfall-monitor.conf"
+grep -qx 'TG_RECOVERY_NOTICE=0' "$ROOT/etc/nightfall-monitor.conf"
 (cd "$ROOT" && sha256sum -c "$TMP/relay-before.sha256" >/dev/null)
 echo "Relay pairing/TLS settings: sysupgrade keep list only; Nightfall backup/restore leaves them untouched"
 
@@ -156,6 +173,7 @@ echo "Relay pairing/TLS settings: sysupgrade keep list only; Nightfall backup/re
 echo "== rollback after an injected mid-restore failure =="
 ROOT2="$TMP/rollback-root"
 mkdir -p "$ROOT2/etc"
+cp -p "$TMP/login-policy-before" "$ROOT2/etc/nightfall-login-page.json"
 printf 'TG=1\nTG_TOKEN=rollback-token\n' > "$ROOT2/etc/nightfall-monitor.conf"
 echo '{"theme":"keep"}' > "$ROOT2/etc/nightfall-prefs.json"
 echo '{"logo":"keep"}' > "$ROOT2/etc/nightfall-logo.json"
@@ -179,6 +197,7 @@ grep -q '"theme":"keep"' "$ROOT2/etc/nightfall-prefs.json"
 grep -q '"logo":"keep"' "$ROOT2/etc/nightfall-logo.json"
 
 
+cmp "$TMP/login-policy-before" "$ROOT2/etc/nightfall-login-page.json"
 echo "== automatic USB destination and retention =="
 mkdir -p "$TMP/usb/nightfall"
 printf '\nPERSIST_DIR=%s\nBACKUP_KEEP=2\n' "$TMP/usb/nightfall" >> "$ROOT/etc/nightfall-monitor.conf"

@@ -14,6 +14,8 @@ if [ "${1:-}" = --plan ]; then
 	printf '%s\n' "SDK: $base/$name" "SHA256: $sha" "Packages: $pkgs" "Build only: no installation, signing for release, upload or publication."
 	exit 0
 fi
+. "$src/tools/download-pinned-https.sh"
+
 source_only=0
 if [ "${1:-}" = --check-source ]; then source_only=1; shift; fi
 parent=${1:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
@@ -43,11 +45,10 @@ for p in $pkgs; do
 	done
 done
 echo 'TAR markers rejected by all package pre-install scripts.'
+sh "$src/tools/test-pinned-download.sh" "$work"
 [ "$source_only" = 0 ] || exit 0
 # Use the same HTTPS transport as the pinned Observer toolchain download.
-curl --http1.1 --proto '=https' --proto-redir '=https' -fsSL \
-  --retry 3 --retry-all-errors --connect-timeout 20 --max-time 1200 \
-  "$base/$name" -o "$work/$name"
+pinned_https_download "$base/$name" "$work/$name" "$sha" 2100 1200
 (cd "$work"; printf '%s  %s\n' "$sha" "$name" | sha256sum -c -; tar -I unzstd -xf "$name")
 sdk="$work/${name%.tar.zst}"; cd "$sdk"
 # SDK archive may include an outer directory named with a different case on some hosts.

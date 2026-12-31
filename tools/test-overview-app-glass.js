@@ -9,8 +9,7 @@ const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.resolve(root, f), 'utf8');
 const assets = 'luci-theme-nightfall/htdocs/luci-static/';
 const source = read(assets + 'resources/nightfall-overview.js');
-const theme = ['preferences-sync', 'colors', 'login', 'backgrounds-animation', 'appearance-weather', 'backup']
-	.map(n => read('luci-theme-nightfall/modules/theme/' + n + '.js.part')).join('\n');
+const theme = require('./test-theme-core')();
 const bootText = read('tools/smoke-overview.js').match(/const BOOT = `[\s\S]*?\n`;/)[0];
 const boot = new Function(bootText + ';return BOOT')();
 const titles = ['Не распознано', 'Все приложения', 'Диагностика распознавания', 'Мои правила'];

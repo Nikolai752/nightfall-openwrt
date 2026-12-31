@@ -7,7 +7,20 @@
  не отдавать её через интернет, если веб-интерфейс открыт снаружи.
 -#}
 
-{% include('header', { blank_page: true }) %}
+{%
+	import { readfile } from 'fs';
+	import { publicPolicy } from 'luci.nightfall-login-policy';
+
+	const policy = publicPolicy();
+	const raddr = replace(http.getenv('REMOTE_ADDR') ?? '', /^::ffff:/i, '');
+	const nflocal = match(raddr, /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd][0-9a-f][0-9a-f]:|fe80:|::1$)/i) != null;
+	const summary = policy.summary == 'lan' && nflocal;
+	// An unconfigured install keeps its historical title and plate, including
+	// on WAN. Any explicit policy also places that identifying data behind it.
+	const identify = summary || policy.rev === 0;
+	const nfb = identify ? ubus.call('system', 'board') : null;
+	include('header', { blank_page: true, nf_login_title: nfb?.hostname ?? (identify ? '?' : 'Nightfall') });
+%}
 
 <section hidden>
 	<form method="post" class="cbi-map">
@@ -41,15 +54,9 @@
 </section>
 
 {%
-	import { readfile } from 'fs';
-
-	const nfb = ubus.call('system', 'board');
-	const raddr = replace(http.getenv('REMOTE_ADDR') ?? '', /^::ffff:/i, '');
-	const nflocal = match(raddr, /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd][0-9a-f][0-9a-f]:|fe80:|::1$)/i) != null;
-
 	let nfnet = '', nfms = '', nfup = '', nfrel = '', nfcpu = '', nfmem = '', nftemp = '', nfrx = '', nftx = '', nfspd = '', nfcl = '';
 
-	if (nflocal) {
+	if (summary) {
 		nfup = ubus.call('system', 'info')?.uptime ?? '';
 		nfrel = nfb?.release?.version ?? '';
 		nfnet = 'none';
@@ -102,9 +109,14 @@
 	}
 %}
 <div id="view"
+	data-login-policy="{{ policy.summary }}"
+	data-login-defaults="{{ entityencode(sprintf('%J', policy.visual), true) }}"
+	data-local="{{ summary ? '1' : '0' }}"
+	{% if (identify): %}
 	data-host="{{ entityencode(nfb?.hostname ?? '', true) }}"
 	data-model="{{ entityencode(nfb?.model ?? '', true) }}"
-	data-local="{{ nflocal ? '1' : '0' }}"
+	{% endif %}
+	{% if (summary): %}
 	data-net="{{ nfnet }}"
 	data-ms="{{ nfms }}"
 	data-up="{{ nfup }}"
@@ -113,9 +125,10 @@
 	data-temp="{{ nftemp }}"
 	data-rx="{{ nfrx }}"
 	data-tx="{{ nftx }}"
-	data-spd="{{ nfspd }}"
+	data-spd="{{ entityencode(nfspd, true) }}"
 	data-cl="{{ nfcl }}"
-	data-rel="{{ entityencode(nfrel, true) }}">
+	data-rel="{{ entityencode(nfrel, true) }}"
+	{% endif %}>
 	<div class="spinning">{{ _('Loading view…') }}</div>
 	<script>
 		L.require('ui').then(function(ui) {

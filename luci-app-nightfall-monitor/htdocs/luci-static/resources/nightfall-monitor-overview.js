@@ -45,26 +45,29 @@ return baseclass.extend({
 			save: () => act('', '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>', _('Скачать отчёт'), () => copyDiag(true))
 		};
 		const title = _('Быстрые действия');
+		const groups=[['update','check','wake'],['copy','save'],['wifi','net','reboot']], actionNodes={};groups.flat().forEach(k=>{actionNodes[k]=commands[k]();});
+		const separators=[E('hr'),E('hr')];
 		const panel = E('dialog', { class: 'nfm-quick', 'aria-label': title }, [
 			E('div', { class: 'nfm-quick-head' }, [ E('strong', {}, title),
 				E('button', { type: 'button', class: 'nfm-btn nfm-quick-close', 'aria-label': _('Закрыть'), click: () => panel.close() }, '×') ]),
-			commands.update(), commands.check(), commands.wake(),
-			E('hr'), commands.copy(), commands.save(),
-			E('hr'), commands.wifi(), commands.net(), commands.reboot()
+			actionNodes.update, actionNodes.check, actionNodes.wake,
+			separators[0], actionNodes.copy, actionNodes.save,
+			separators[1], actionNodes.wifi, actionNodes.net, actionNodes.reboot
 		]);
+		let quickSig='false|'+groups.flat().join(',')+'|';function syncActions(){const p=window.Nightfall?.prefs?.()||{},on=p.ovMonitorCustomize===true,order=on?String(p.ovMonitorOrder||'').split(','):groups.flat(),hidden=on?String(p.ovMonitorHidden||'').split(','):[],out=[];groups.forEach(g=>{const keys=order.filter(k=>g.includes(k)&&!hidden.includes(k));if(keys.length){if(out.length)out.push(separators[out.includes(separators[0])?1:0]);out.push(...keys.map(k=>actionNodes[k]));}});const sig=String(on)+'|'+order.join(',')+'|'+hidden.join(',');if(sig===quickSig)return;quickSig=sig;if(!out.length)out.push(E('p',{class:'nf-monitor-quick-empty'},_('Действия скрыты в персонализации.')));while(panel.children.length>1)panel.lastElementChild.remove();out.forEach(x=>panel.append(x));}
 		const bolt = SVG('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': 'true' });
 		bolt.innerHTML = '<path fill="currentColor" d="M14 1 3 14h7l-1 9L21 9h-8z"/>';
 		const trigger = E('button', { type: 'button', class: 'nfm-btn nfm-quick-trigger', 'aria-haspopup': 'dialog',
-			click: () => panel.showModal() }, [ bolt, _('Действия') ]);
+			click: () => {syncActions();panel.showModal();} }, [ bolt, _('Действия') ]);
 		function shortcuts(tab, ...keys) {
 			tab.prepend(E('div', { class: 'nfm-shortcuts' }, keys.map(k => commands[k]())));
 		}
 
 		/* ---- строка-вывод «Обзора»: одно слово вместо россыпи предупреждений ---- */
-		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish', hidden: '' }, _('Подробности ▾'));
+		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish nfm-verdict-toggle', hidden: '', 'aria-expanded':'false' }, _('Подробности ▾').replace(/\s*▾\s*$/,''));
 		const verdictBox = E('div', { class: 'nfm-verdict' }, [ E('i', { class: 'nfm-vd' }), E('div', { class: 'nfm-vd-t' }, [ vdTitle, vdSub ]), vdMore ]);
 		const detailsWrap = E('div', { hidden: '' }, [ alertsBox, hotBox ]);
-		vdMore.addEventListener('click', () => { const on = detailsWrap.hasAttribute('hidden'); detailsWrap.toggleAttribute('hidden', !on); vdMore.textContent = on ? _('Скрыть ▴') : _('Подробности ▾'); });
+		vdMore.addEventListener('click', () => { const on = detailsWrap.hasAttribute('hidden'); detailsWrap.toggleAttribute('hidden', !on); vdMore.setAttribute('aria-expanded',String(on)); vdMore.textContent = on ? _('Скрыть ▴').replace(/\s*▴\s*$/,'') : _('Подробности ▾').replace(/\s*▾\s*$/,''); });
 		function updVerdict() {
 			const hot = !hotBox.hasAttribute('hidden');
 			const al = ((S.alerts && S.alerts.active) || []).filter(x => x && (!hot || (x[0] !== 'temp' && x[0] !== 'tempc')));
@@ -76,7 +79,7 @@ return baseclass.extend({
 			vdSub.textContent = n ? (hot ? _('Процессор перегрет') : String(al[0][3] || _('Предупреждение без описания'))) + (n > 1 ? _(' · и ещё ') + (n - 1) : '') : [ tm, net && net !== '–' ? _('интернет: ') + net : '' ].filter(Boolean).join(' · ');
 			const hasDetails = hot || !alertsBox.hasAttribute('hidden');
 			vdMore.toggleAttribute('hidden', !hasDetails);
-			if (!hasDetails) { detailsWrap.setAttribute('hidden', ''); vdMore.textContent = _('Подробности ▾'); }
+			if (!hasDetails) { detailsWrap.setAttribute('hidden', ''); vdMore.setAttribute('aria-expanded','false'); vdMore.textContent = _('Подробности ▾').replace(/\s*▾\s*$/,''); }
 		}
 
 		const cardsRow = E('div', { class: 'nfm-grid nfm-g4' }, [

@@ -8,7 +8,7 @@ on:
 
 jobs:
   relay-names-native:
-    name: Native Relay-name lookup · OpenWrt authentication and pairing
+    name: Native OpenWrt · Relay pairing and login privacy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -17,6 +17,8 @@ jobs:
           for version in 25.12.6 25.12.7; do
             fixture="$RUNNER_TEMP/nf-relay-names-$version"
             sh tools/fetch-relay-name-test-root.sh "$fixture" "$version"
+            sudo python3 tools/test-login-policy-native.py --rootfs "$fixture/rootfs" --direct
+            sudo python3 tools/test-login-policy-native.py --rootfs "$fixture/rootfs"
             python3 tools/test-updater-state.py --rootfs "$fixture/rootfs"
             sh tools/test-migrate-native.sh "$fixture/rootfs"
             python3 tools/test-relay-name-lookup.py --rootfs "$fixture/rootfs"
@@ -244,6 +246,66 @@ jobs:
           NF_ACCESS_ONLY=1 NF_ACCESS_BROWSER=webkit node tools/smoke-overview.js
           NF_TEST_ENGINE=webkit node tools/test-mini-sidebar-material.js
           NF_TEST_ENGINE=webkit node tools/test-navigation-search.js
+
+  personalization:
+    name: Personalization studio · ${{ matrix.engine }} · ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    # Independent suites keep the complete slower WPE matrix within a runner's
+    # time budget. Every assertion still runs once per engine.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 90 || 45 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        suite: [overview, controls]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - name: Build production modules and browser
+        run: |
+          sh luci-theme-nightfall/modules/build.sh
+          sh luci-app-nightfall-monitor/modules/build.sh
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify all Overview forms, seasons and snow transitions
+        if: matrix.suite == 'overview'
+        env:
+          NF_TEST_ENGINE: ${{ matrix.engine }}
+        run: |
+          node tools/test-overview-studio.cjs
+          node tools/test-overview-card-adversity.cjs
+          node tools/test-wifi-info-signal.cjs
+          node tools/test-wan-stock-rate-fit.cjs
+          node tools/test-forced-color-meters.cjs
+          # Fresh processes bound renderer memory without dropping any width or preset.
+          for presets in glass,win11; do
+            for widths in 320,390 725,1450; do
+              NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-contour-content.cjs
+              # Same 11 forms with synthetic alternate system font metrics.
+              NF_CARD_EXTRA_SYSTEM_FONT=1 NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-contour-content.cjs
+              NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-meter-contours.cjs
+            done
+          done
+          NF_STUDIO_SEASONS_ONLY=1 NF_STUDIO_SEASON_MATRIX=1 NF_STUDIO_WIDTHS=390,1450 node tools/test-overview-studio.cjs
+          node tools/test-winter-overview-contours.js
+      - name: Verify optional controls, icons, charts and login
+        if: matrix.suite == 'controls'
+        env:
+          NF_TEST_ENGINE: ${{ matrix.engine }}
+          NF_CHART_BROWSER: ${{ matrix.engine }}
+          NF_ENGINE: ${{ matrix.engine }}
+        run: |
+          node tools/test-system-personalization.cjs
+          node tools/test-disclosure-icons.cjs
+          node tools/test-chart-personalization.js
+          node tools/test-chart-adversity.cjs
+          node tools/test-chart-right-fit.cjs
+          node tools/smoke-login-studio.js
+          node tools/smoke-login-studio-admin.js
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)

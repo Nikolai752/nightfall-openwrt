@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: Apache-2.0
+'use strict';
+import { readPolicy, setPolicy } from 'luci.nightfall-login-policy';
+return { 'nightfall.login': {
+	get: { call: function() { return readPolicy(); } },
+	set: { args: { rev:0, summary:'', visual:{} }, call: function(r) { return setPolicy(r.args); } }
+} };

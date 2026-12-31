@@ -19,7 +19,7 @@ function browser(request, initial = {}) {
     };
     const window = {
         localStorage: { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) },
-        addEventListener: (k, fn) => { listeners[k] = fn; },
+        addEventListener: (k, fn) => { const before = listeners[k]; listeners[k] = before ? ((...a) => { before(...a); fn(...a); }) : fn; },
         setTimeout: fn => fn(), setInterval() {}, L: { env: { sessionid: 'test' } },
         async fetch(url, opts) {
             if (opts.method === 'POST') {
@@ -33,8 +33,7 @@ function browser(request, initial = {}) {
         document: { documentElement: root, addEventListener() {}, querySelector: () => null },
         window, setTimeout() {}, clearTimeout() {}, loadVer() {}, refreshPanel() {}
     });
-    const source = ['preferences-sync', 'colors', 'login', 'backgrounds-animation', 'appearance-weather', 'backup']
-        .map(n => part('theme/' + n)).join('\n');
+    const source = require('./test-theme-core')();
     const api = vm.runInContext(source + '\nreturn { pull, load, save, prefs }; })();', ctx);
     return { ...api, listeners, data, styles, writes };
 }
@@ -95,7 +94,7 @@ async function login() {
 async function weather() {
     const prefs = { bg: 'weather', wxLat: '50', wxLon: '10' }, pending = [];
     let cache = JSON.stringify({ k: 'fog', t: Date.now(), la: 50, lo: 10 }), shown;
-    const ctx = vm.createContext({ prefs, setInterval: () => 1,
+    const ctx = vm.createContext({ prefs, systemView: () => prefs, systemPaused: false, setInterval: () => 1,
         root: { setAttribute(k,v) { if (k === 'data-nf-wx') shown = v; } },
         window: {
             sessionStorage: { getItem: () => cache, setItem: (k,v) => { cache = v; } },
@@ -120,7 +119,7 @@ async function weather() {
 }
 
 async function overview() {
-    const S = {}, ctx = vm.createContext({ S, HIST: 'history', fs: {} });
+    const S = {stamps:{}}, ctx = vm.createContext({ S, HIST: 'history', fs: {} });
     const source = part('overview/sampling');
     const read = vm.runInContext(source.slice(source.indexOf('function history()'), source.indexOf('function seed()')) + '\nhistory', ctx);
     const row = { now: 100, last: [[99,0,0,0,0,0,4,30,7]], info: { started: 1 } };

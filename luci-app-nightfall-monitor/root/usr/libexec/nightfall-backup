@@ -155,6 +155,8 @@ base64_decode() {
  if [ -n "${NF_BASE64:-}" ]; then "$NF_BASE64" -d; elif command -v base64 >/dev/null 2>&1; then base64 -d; else busybox base64 -d; fi
 }
 say() { printf '%s\n' "$*"; }
+# The independent login policy/visual defaults must stay outside both lists: a
+# monitor backup writer does not necessarily have the login-admin permission.
 allowed() {
  case "$1" in
   nightfall-monitor.conf|nightfall-prefs.json|nightfall-logo.json|nightfall-bg.json|nightfall-block.list|nightfall-block.log|nightfall-devices.list|nightfall-groups.list|nightfall-known.list|nightfall-guest.list|nightfall-apps.list|nightfall-journal.log|nightfall-release.pub) return 0 ;;

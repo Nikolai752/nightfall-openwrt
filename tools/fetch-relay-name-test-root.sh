@@ -11,8 +11,16 @@ esac
 mkdir -p "$out"; cd "$out"
 name=openwrt-$version-x86-64-rootfs.tar.gz
 if [ ! -f "$name" ];then
- curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 120 --max-filesize 10485760 \
-  "https://downloads.openwrt.org/releases/$version/targets/x86/64/$name" -o "$name"
+ # CDN timeouts must not leave a truncated file masquerading as a cache hit.
+ # Retry only transient curl failures; SHA-256 verification remains mandatory.
+ partial=$(mktemp "$name.part.XXXXXX")
+ trap 'rm -f -- "$partial"' EXIT
+ curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --tlsv1.2 \
+  --connect-timeout 20 --max-time 120 --max-filesize 10485760 --retry 3 --retry-delay 2 --retry-max-time 480 \
+  "https://downloads.openwrt.org/releases/$version/targets/x86/64/$name" -o "$partial"
+ printf '%s  %s\n' "$sha" "$partial" | sha256sum -c -
+ mv -- "$partial" "$name"
+ trap - EXIT
 fi
 printf '%s  %s\n' "$sha" "$name" | sha256sum -c -
 [ ! -e rootfs ] || { [ -f rootfs/lib/libc.so ] && grep -Fxq "DISTRIB_RELEASE='$version'" rootfs/etc/openwrt_release && exit 0; exit 1; }
