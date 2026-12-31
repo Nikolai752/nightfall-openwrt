@@ -62,6 +62,9 @@ html[data-nf-style="mac"] :is(.nf-dlg-x,.nf-pop-x,.nf-bd-x,.nf-dv-x,.nf-world-cl
 html:is([data-nf-style=""],[data-nf-style="mac"]) .nfm-quick-head .nfm-quick-close { min-width:44px;min-height:44px;padding:0; }
 /* Forced colors use system-colored glyph masks, not white/color tiles. */
 @media (forced-colors:active) {
+html[data-nf-style=""] header .nav > li.active > a::before,
+html[data-nf-style=""] header .nav > li > a:hover::before,
+html[data-nf-style=""] .nfm-tab.nfm-ti.active::before { forced-color-adjust:none; background:ButtonText; }
 html[data-nf-style="mac"] header .nav > li[data-name] > a::before,
 html[data-nf-style="mac"] header .nav > li[data-name].active > a::before,
 html[data-nf-style="mac"] header .nav > li[data-name] > a:hover::before {

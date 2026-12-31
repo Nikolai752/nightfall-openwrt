@@ -52,9 +52,9 @@ async function createOverview(browser, zoom = 1) {
 	await page.exposeFunction('__exec', execFixture);
 	await page.addScriptTag({content:'const SRC=' + JSON.stringify(source) + ';\n' + boot});
 	await page.addScriptTag({content:theme + `
-		window._applyAppPreset = (name, mode, glass, glassTone, glassAlpha) => {
+		window._applyAppPreset = (name, mode, glass, glassTone, glassAlpha, icStyle) => {
 			const preset = PRESETS.find(p => p[0] === name);
-			prefs = Object.assign({}, DEFAULTS, preset[2], {mode, glass, glassTone, glassAlpha, motion:false, bg:'flat'});
+			prefs = Object.assign({}, DEFAULTS, preset[2], {mode, glass, glassTone, glassAlpha, icStyle, motion:false, bg:'flat'});
 			applyMode(); applyLook(); applyBg(); applyCustom(); applyFont();
 		};
 	})();`});
@@ -62,8 +62,8 @@ async function createOverview(browser, zoom = 1) {
 	await page.locator('.nf-apps-open').first().waitFor();
 	return page;
 }
-const apply = (page, name, mode, glass, tone = 'auto', density = 100) =>
-	page.evaluate(args => window._applyAppPreset(...args), [name,mode,glass,tone,density]);
+const apply = (page, name, mode, glass, tone = 'auto', density = 100, icStyle = 'line') =>
+	page.evaluate(args => window._applyAppPreset(...args), [name,mode,glass,tone,density,icStyle]);
 function alpha(color) {
 	const rgba = color.match(/^rgba\([^)]*,\s*([\d.]+)\)$/);
 	return rgba ? Number(rgba[1]) : 1;
@@ -192,6 +192,30 @@ async function checkCloseAtScales(browser) {
 		} finally { await page.close(); }
 	}
 }
+// A real dialog header carries the same card icon used in Overview. Forced
+// colors must beat the dark palette and the user's two-colour/large options.
+async function checkAccessibleIcons(page) {
+ const opener=page.locator('.nf-apps-open').filter({hasText:'Все приложения'});
+ await opener.click();
+ try {
+  for(const style of ['win11','glass','macos']) for(const mode of ['light','dark']){
+   for(const icons of ['line','duo','big']){
+    await apply(page,style,mode,'on','auto',100,icons);
+    await page.emulateMedia({forcedColors:'active',colorScheme:mode});
+    const result=await page.locator('.nf-apps-dialog h4 .nf-ci').evaluate(e=>{
+     const reference=document.createElement('span'); reference.style.cssText='color:ButtonText;forced-color-adjust:none';
+     document.body.append(reference);
+     try {const s=getComputedStyle(e); return {system:getComputedStyle(reference).color,fill:s.backgroundColor,
+      mask:s.maskImage!=='none',image:s.backgroundImage};} finally {reference.remove();}
+    });
+    const label=[style,mode,icons].join('/');
+    assert(result.mask&&result.image==='none'&&result.fill===result.system,'High-contrast glyph: '+label+' '+JSON.stringify(result));
+    await page.emulateMedia({forcedColors:'none',colorScheme:mode});
+    if(icons==='duo')assert(await page.locator('.nf-apps-dialog h4 .nf-ci').evaluate(e=>getComputedStyle(e).backgroundImage.startsWith('linear-gradient')),'Two-colour setting retained: '+label);
+   }
+  }
+ } finally {await page.emulateMedia({forcedColors:null,colorScheme:null}); await page.keyboard.press('Escape');}
+}
 (async () => {
 	const browser = await chromium.launch(process.env.NF_TEST_BROWSER_EXEC ? {executablePath:process.env.NF_TEST_BROWSER_EXEC} : {});
 	try {
@@ -209,6 +233,7 @@ async function checkCloseAtScales(browser) {
 			await page.locator('.nf-apps-overlay').waitFor({state:'detached'});
 			console.log(title + ': ' + JSON.stringify(pixels));
 		}
+		await checkAccessibleIcons(page);
 		await checkCloseAtScales(browser);
 		assert.deepEqual(errors,[]);
 		console.log('All 4 actual Overview application dialogs: strict pixel blur and ' + count + ' material/geometry checks passed');

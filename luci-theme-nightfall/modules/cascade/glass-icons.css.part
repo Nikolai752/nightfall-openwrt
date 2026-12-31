@@ -38,11 +38,14 @@ html[data-nf-style="glass"] header .nav > li.active > a::before,
 html[data-nf-style="glass"] header .nav > li > a:hover::before {
   background:var(--nf-glyph-ink); filter:none;
 }
+/* System contrast mode owns the fill, including in the dark palette. */
+@media (forced-colors:none) {
 html[data-nf-style="glass"]:not([data-nf-ic="duo"]) .nf-ci {
   background:color-mix(in srgb,var(--c1,var(--nf-accent)) 45%,#102631); filter:none;
 }
 html[data-nf-style="glass"][data-darkmode="true"]:not([data-nf-ic="duo"]) .nf-ci {
   background:color-mix(in srgb,var(--c1,var(--nf-accent)) 68%,#f2f7ff);
+}
 }
 @media (forced-colors:active) {
   html[data-nf-style="glass"] header .nav > li > a::before,

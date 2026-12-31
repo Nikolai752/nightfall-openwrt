@@ -204,6 +204,26 @@ async function run(browser){
  assert.equal(f.destinations.at(-1),'/cgi-bin/luci/admin/network/interfaces');
  assert.deepEqual(f.errors,[]);
  }finally{await f.ctx.close();}}
+ // Selected and hovered menu entries must also delegate ink to the user's
+ // contrast palette, not just the unselected network entry in the regular matrix.
+ {const f=await fixture(browser,{mini:true}),p=f.page;try{
+  await p.emulateMedia({forcedColors:'active'});
+  if(await p.evaluate(()=>matchMedia('(forced-colors:active)').matches)){
+   for(const style of ['','glass','mac']){
+    await p.evaluate(s=>Nightfall.set('style',s),style);
+    await p.locator('#topmenu>li[data-name="network"]>a').hover();
+    const wrong=await p.evaluate(()=>{
+     const reference=document.createElement('span');reference.style.cssText='color:ButtonText;forced-color-adjust:none';
+     document.body.append(reference);try{const expected=getComputedStyle(reference).color;
+      const links=Array.from(document.querySelectorAll('#topmenu>li[data-name]>a'));
+      if(!links.some(a=>a.parentElement.classList.contains('active')))return ['missing active category'];
+      return links.filter(a=>getComputedStyle(a,'::before').backgroundColor!==expected).map(a=>a.parentElement.dataset.name);
+     }finally{reference.remove();}
+    });
+    assert.deepEqual(wrong,[],'Forced colours in navigation: '+style);
+   }
+  }
+ }finally{await f.ctx.close();}}
  // Do not steal Ctrl+K inside an existing real Nightfall personalization dialog.
  {const f=await fixture(browser,{mini:true});const p=f.page;try{
   await p.locator('header .nf-pers-main').click();await p.locator('.nf-pop.open').waitFor();
