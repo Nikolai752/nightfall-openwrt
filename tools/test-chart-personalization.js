@@ -52,14 +52,46 @@ function exec(cmd,args=[]){
 const html='<!doctype html><html lang="ru" data-nf-style="glass" data-nf-glass="on" data-nf-bg="mica" data-nf-hide=" ct up cli loss sig day stor " data-nf-ring="on" data-nf-thr-cpu="60,85" data-nf-thr-mem="70,88" data-nf-thr-temp="70,85"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+CSS+'</style></head><body class="nf-app" data-page="admin-status-overview"><header><a class="brand">Nightfall · Demo</a><ul id="topmenu" class="nav"></ul></header><main id="maincontent" class="container"><div id="view"><h2>Обзор</h2><div class="cbi-section"><div class="cbi-title"><h3>Система</h3></div><div class="table"><div class="tr"><div class="td">Router</div><div class="td">Test</div></div></div></div></div></main></body></html>';
 const close=async(p,key)=>{await p.keyboard.press('Escape');await p.locator('.nf-dlg').waitFor({state:'detached'});assert.equal(await p.evaluate(()=>document.activeElement?.dataset.tile),key)};
 const set=async(p,obj)=>p.evaluate(o=>Object.entries(o).forEach(([k,v])=>document.documentElement.setAttribute('data-nf-'+k,v)),obj);
+// DOM nodes can be replaced by a live RPC render between Playwright's
+// selector resolution and ElementHandle evaluation. Read the actual current
+// status and chart ink together, after a rendered frame, in one page task.
+const readPaletteFrame=p=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+ const badge=document.querySelector('.nf-tile[data-tile="net"] .nf-badge');
+ const path=document.querySelector('.nf-tile[data-tile="wan"] .nf-spark path.l.nf-c-down');
+ const bs=badge?.isConnected?getComputedStyle(badge):null,cs=path?.isConnected?getComputedStyle(path):null;
+ resolve({palette:document.documentElement.getAttribute('data-nf-gpal'),
+  status:badge?.isConnected?{label:badge.textContent.trim(),kind:badge.className,color:bs.color,visible:badge.getClientRects().length>0}:null,
+  stroke:cs?.stroke||'',token:cs?.getPropertyValue('--nf-chart-d').trim()||''});
+}))));
+function assertPaletteFrame(sample,pal,baseline){
+ assert(sample.status?.color&&sample.status.visible,'status badge missing/disconnected or empty computed color');
+ assert.equal(sample.status.label,baseline.label,'fixture status changed; color comparison would be invalid');
+ assert.equal(sample.status.kind,baseline.kind,'fixture status changed; color comparison would be invalid');
+ assert.equal(sample.status.color,baseline.color,'palette must not recolor status');
+ assert.equal(sample.palette,pal,'selected palette must be active in the rendered frame');
+ const hex=/^#([0-9a-f]{6})$/i.exec(sample.token);
+ assert(hex&&sample.stroke&&sample.stroke!=='none','selected palette must produce a computed chart ink');
+ const rgb='rgb('+hex[1].match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+ assert.equal(sample.stroke,rgb,'rendered chart ink must match the selected palette token');
+}
 async function testContext(b,width,mode){
  const p=await b.newPage({viewport:{width,height:900},isMobile:width<750,hasTouch:width<750});
  const errors=[];p.on('pageerror',e=>errors.push(String(e)));
  try{
-  let longReads=0;await p.exposeFunction('__exec',(cmd,args)=>{if(path.basename(cmd)==='nightfall-history'&&args?.[0]==='series'&&args[1]==='long')longReads++;return exec(cmd,args)});
+  let longReads=0,statsReads=0,online=false,holdNextStats=null;
+  await p.exposeFunction('__exec',async(cmd,args)=>{
+   const name=path.basename(cmd);
+   if(name==='nightfall-stats'){
+    statsReads++;
+    const gate=holdNextStats;if(gate){holdNextStats=null;gate.reached(statsReads);await gate.release;}
+   }
+   if(name==='nightfall-history'&&args?.[0]==='series'&&args[1]==='long')longReads++;
+   if(name==='nightfall-history'&&args?.[0]==='alerts'&&online)return JSON.stringify({now,active:[],last:[rows.at(-1)],info:{started:now-3600,mode:'full'}});
+   return exec(cmd,args);
+  });
   await p.route('**/*',r=>new URL(r.request().url()).pathname==='/page'?r.fulfill({contentType:'text/html; charset=utf-8',body:html}):r.abort());
   await p.goto('http://nf-chart.test/page');
-  await p.evaluate(()=>{window.__intervals=0;const old=window.setInterval.bind(window);window.setInterval=(...a)=>{window.__intervals++;return old(...a)};});
+  await p.evaluate(()=>{window.__intervals=0;const old=window.setInterval.bind(window);window.setInterval=(...a)=>{window.__intervals++;if(a[1]===3000&&a[0]?.name==='tick')window.__liveTestTick=a[0];return old(...a)};});
   await set(p,{theme:mode});await p.evaluate(m=>document.documentElement.setAttribute('data-darkmode',String(m==='dark')),mode);
   await p.addScriptTag({content:'const SRC='+JSON.stringify(SOURCE)+';\n'+BOOT});
   await p.locator('.nf-live').waitFor();
@@ -67,9 +99,9 @@ async function testContext(b,width,mode){
   async function open(k){await tile(k).click();await p.locator('.nf-dlg .nf-dstats .nf-ds').first().waitFor()}
   // The initial skeleton is replaced by the first real stats render. Capture
   // its populated status atomically; WebKit returns '' for a detached node.
-  const baseline=await p.waitForFunction(()=>{const e=document.querySelector('.nf-tile[data-tile="net"] .nf-badge');if(!e||!e.isConnected||e.textContent.trim()!=='Нет данных')return false;return getComputedStyle(e).color||false;});
-  const oldBadge=await baseline.jsonValue(),baseCount=await p.evaluate(()=>window.__intervals);
-  assert(oldBadge,'status must have a computed color before changing the chart palette');
+  const baseline=await p.waitForFunction(()=>{const e=document.querySelector('.nf-tile[data-tile="net"] .nf-badge');if(!e||!e.isConnected||e.textContent.trim()!=='Нет данных')return false;const color=getComputedStyle(e).color;return color&&e.getClientRects().length?{label:e.textContent.trim(),kind:e.className,color}:false;});
+  const oldStatus=await baseline.jsonValue(),baseCount=await p.evaluate(()=>window.__intervals);
+  assert(oldStatus.color,'status must have a computed color before changing the chart palette');
   assert.equal(await p.locator('.nf-chart-compare-toggle').isVisible(),false);
   let oldPath=null;
   for(const kind of kinds){
@@ -137,9 +169,68 @@ async function testContext(b,width,mode){
   assert.equal(await p.locator('.nf-chart-net-svg path').count(),3);await p.locator('.nf-chart-net-compare input').focus();await p.keyboard.press('ArrowLeft');assert(await p.locator('.nf-chart-compare-values').isVisible());
   await p.locator('.nf-chart-net-compare .nf-chart-analysis-head button').click();
   assert.equal(await p.locator('.nf-chart-net-compare').isVisible(),false);
+  const inks=new Set();
   for(const pal of newPal){
-   await set(p,{gpal:pal});const stroke=await tile('wan').locator('.nf-spark path.l.nf-c-down').first().evaluate(e=>getComputedStyle(e).stroke);
-   assert(stroke&&stroke!=='none');assert.equal(await tile('net').locator('.nf-badge').evaluate(e=>getComputedStyle(e).color),oldBadge,'palette must not recolor status');
+   await set(p,{gpal:pal});
+   const sample=await readPaletteFrame(p);assertPaletteFrame(sample,pal,oldStatus);
+   inks.add(sample.stroke);
+  }
+  assert.equal(inks.size,newPal.length,'each selected palette must render a distinct chart ink');
+  if(width===320&&mode==='dark'){
+   // A real stats RPC replaces the badge with an identical semantic status.
+   // Hold the old element handle across that repaint: the old assertion
+   // would read an empty computed color, although the current badge is valid.
+   const tick=()=>p.evaluate(()=>window.__liveTestTick());
+   // Gate the next fixture RPC before resolving the stale handle, so even
+   // the normal scheduled poll cannot race this deterministic reproduction.
+   let reached,release,timer,stale;
+   const entered=new Promise(r=>{reached=r}),gate=new Promise(r=>{release=r}),before=statsReads;
+   holdNextStats={reached,release:gate};
+   try{
+    await p.evaluate(()=>{window.__liveTestTick()});
+    const heldRead=await Promise.race([entered,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('live stats RPC did not reach test gate')),10000)})]);
+    assert(heldRead>before,'real live stats RPC must reach the gate');
+    stale=await tile('net').locator('.nf-badge').elementHandle();
+    assert(stale&&await stale.evaluate(e=>e.isConnected),'capture the attached badge before the real RPC completes');
+   }finally{clearTimeout(timer);holdNextStats=null;release();}
+   await p.waitForFunction(e=>!e.isConnected,stale,{timeout:10000});
+   assert.equal(await stale.evaluate(e=>getComputedStyle(e).color),'','detached old status reproduces the former empty-color result');
+   await stale.dispose();
+   const pal=newPal.at(-1),current=await readPaletteFrame(p);
+   assertPaletteFrame(current,pal,oldStatus);
+   console.log('PASS real RPC replaced badge, stale handle empty, rendered status unchanged',mode);
+   // Deliberate negative controls use exactly the same atomic checker.
+   const badStyle=await p.addStyleTag({content:'[data-tile="net"] .nf-badge {color: rgb(1, 2, 3) !important}'});
+   const recolored=await readPaletteFrame(p);
+   assert.equal(recolored.status?.color,'rgb(1, 2, 3)');
+   assert.throws(()=>assertPaletteFrame(recolored,pal,oldStatus),/palette must not recolor status/);
+   await badStyle.evaluate(e=>e.remove());
+   assertPaletteFrame(await readPaletteFrame(p),pal,oldStatus);
+   await p.evaluate(()=>{
+    const holder=document.querySelector('[data-tile="net"] .nf-badge').parentElement;
+    const remove=()=>holder.querySelectorAll('.nf-badge').forEach(e=>e.remove());
+    window.__missingBadgeTest=new MutationObserver(remove);
+    window.__missingBadgeTest.observe(holder,{childList:true});remove();
+   });
+   const missing=await readPaletteFrame(p);
+   assert.throws(()=>assertPaletteFrame(missing,pal,oldStatus),/status badge missing\/disconnected/);
+   await p.evaluate(()=>{window.__missingBadgeTest.disconnect();delete window.__missingBadgeTest});
+   await tick();
+   await p.waitForFunction(()=>document.querySelector('[data-tile="net"] .nf-badge')?.textContent==='Нет данных');
+   assertPaletteFrame(await readPaletteFrame(p),pal,oldStatus);
+   // A genuine changed alert from the collector is a semantic state change,
+   // not palette recoloring. Drive the existing polling entry, not fake DOM.
+   online=true;
+   for(let i=0;i<6;i++)await tick();
+   await p.waitForFunction(()=>document.querySelector('[data-tile="net"] .nf-badge')?.textContent==='Онлайн');
+   const connected=await readPaletteFrame(p);
+   assert(connected.status?.color&&connected.status.color!==oldStatus.color);
+   assert.throws(()=>assertPaletteFrame(connected,pal,oldStatus),/fixture status changed/);
+   online=false;
+   for(let i=0;i<6;i++)await tick();
+   await p.waitForFunction(()=>document.querySelector('[data-tile="net"] .nf-badge')?.textContent==='Нет данных');
+   assertPaletteFrame(await readPaletteFrame(p),pal,oldStatus);
+   console.log('PASS negative attached recolor and missing badge; actual online transition distinguished from recolor',mode);
   }
   await set(p,{chart:'area','chart-select':'off','chart-compare':'on','chart-events':'off','details-place':'right'});
   await open('cpu');

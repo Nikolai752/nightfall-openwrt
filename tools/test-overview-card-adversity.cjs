@@ -86,13 +86,18 @@ const widths=(process.env.NF_CARD_WIDTHS||'320,390,1450').split(',').map(Number)
    // Physical extents, not a string comparison: threshold endpoints must
    // remain inside the visible track at 100%, 120C and a genuine zero.
    await p.evaluate(()=>{Nightfall.set('ovThrMem','5,100');Nightfall.set('ovThrCpu','5,100');Nightfall.set('ovThrTemp','20,120');});
-   const meter=async k=>tile(k).locator('.nf-ov-meter-track').evaluate(t=>{const r=t.getBoundingClientRect(),bars=[...t.querySelectorAll('i')].map(e=>e.getBoundingClientRect().width);
-    return {w:r.width,bars,marks:[...t.querySelectorAll('mark')].map(e=>{const a=e.getBoundingClientRect();return [a.left-r.left,a.right-r.left];})};});
+   // The live poll can replace the track on any new measurement. Resolve it
+   // and all its geometry in one synchronous read of the stable tile.
+   const meter=async k=>tile(k).evaluate((tile,key)=>{const t=tile.querySelector('.nf-ov-meter-track'),caption=tile.querySelector('.nf-ov-meter-caption');
+    if(!t?.isConnected||!caption?.isConnected)throw Error(key+' missing current track or caption');
+    const r=t.getBoundingClientRect(),bars=[...t.querySelectorAll('i')].map(e=>e.getBoundingClientRect().width),marks=[...t.querySelectorAll('mark')].map(e=>{const a=e.getBoundingClientRect();return [a.left-r.left,a.right-r.left];});
+    if(r.width<=4||bars.length!==(key==='wan'?2:1)||marks.length!==(key==='wan'?0:2))throw Error(key+' invalid current meter geometry '+JSON.stringify({w:r.width,bars,marks}));
+    return {w:r.width,bars,marks,caption:caption.textContent};},k);
    function within(m,k){assert(m.w>4&&m.marks.length===2,k+' missing track or marks');m.marks.forEach(([left,right])=>assert(left>=-.15&&right<=m.w+.15&&right>left,k+' threshold overhang '+JSON.stringify(m)));}
    await select('zeros');let m=await meter('mem');within(m,'0% memory');assert(m.bars[0]<=.15);
    await select('meterDown');await p.waitForFunction(()=>document.querySelector('[data-tile=cpu] .nf-tile-v').textContent==='100%'&&document.querySelector('[data-tile=wan] .duplex i+i')?.getBoundingClientRect().width===0,null,{timeout:15000});
    for(const k of ['cpu','mem','temp']){m=await meter(k);within(m,k);assert(Math.abs(m.bars[0]-m.w)<.5,k+' full-scale fill');}
-   assert((await tile('temp').locator('.nf-ov-meter-caption').textContent()).includes('120'));m=await meter('wan');assert(m.bars[0]>=m.w-3&&m.bars[1]<=.15,'download only');
+   assert((await meter('temp')).caption.includes('120'));m=await meter('wan');assert(m.bars[0]>=m.w-3&&m.bars[1]<=.15,'download only');
    await select('meterUp');await p.waitForFunction(()=>document.querySelector('[data-tile=wan] .duplex i')?.getBoundingClientRect().width===0,null,{timeout:12000});
    m=await meter('wan');assert(m.bars[0]<=.15&&m.bars[1]>=m.w-3,'upload only');
    await select('meterIdle');await p.waitForFunction(()=>document.querySelector('[data-tile=wan] .nf-tile-instrument')?.textContent==='Нет трафика',null,{timeout:12000});

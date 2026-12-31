@@ -82,7 +82,12 @@ async function main(){
    }
    await ov.locator('.nf-pop.open .nf-pop-x').click();
    await set(ov,{uiStateMarks:false});
-   assert.equal(await badge.evaluate(e=>e.hasAttribute('data-nf-ui-state')),false);
+   // The temperature badge is replaced by each live poll. A detached badge
+   // is not evidence that the option was disabled on the current render.
+   assert.equal(await ov.evaluate(()=>{
+    const el=document.querySelector('[data-tile="temp"] .nf-badge.warn');
+    return !!(el?.isConnected&&el.textContent==='Тепло'&&!el.hasAttribute('data-nf-ui-state'));
+   }),true,'current warning badge exists and marks are disabled');
    await ov.close();
    const mon=await lab(b,'monitor',{width,height:900});
    await presets(mon);
