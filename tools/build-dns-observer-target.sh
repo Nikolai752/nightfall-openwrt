@@ -14,7 +14,11 @@ command -v curl >/dev/null 2>&1 || { echo "curl is required to download the pinn
 command -v zstd >/dev/null 2>&1 || command -v unzstd >/dev/null 2>&1 || { echo "zstd/unzstd is required" >&2; exit 1; }
 command -v readelf >/dev/null 2>&1 || { echo "readelf is required" >&2; exit 1; }
 
-curl --fail --location --retry 3 --output "$TMP/$TOOLCHAIN_FILE" "$TOOLCHAIN_URL"
+# Some OpenWrt CDN edges interrupt HTTP/2 streams after the first MiB.
+# Retry the HTTPS fetch using HTTP/1.1; the pinned digest below remains mandatory.
+curl --http1.1 --proto '=https' --proto-redir '=https' --fail --location \
+  --retry 3 --retry-all-errors --connect-timeout 20 --max-time 600 \
+  --output "$TMP/$TOOLCHAIN_FILE" "$TOOLCHAIN_URL"
 echo "$TOOLCHAIN_SHA256  $TMP/$TOOLCHAIN_FILE" | sha256sum --check
 mkdir -p "$TMP/toolchain"
 tar --use-compress-program=unzstd -xf "$TMP/$TOOLCHAIN_FILE" -C "$TMP/toolchain"

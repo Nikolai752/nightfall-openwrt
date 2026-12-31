@@ -44,7 +44,10 @@ for p in $pkgs; do
 done
 echo 'TAR markers rejected by all package pre-install scripts.'
 [ "$source_only" = 0 ] || exit 0
-curl -fsSL --retry 3 "$base/$name" -o "$work/$name"
+# Use the same HTTPS transport as the pinned Observer toolchain download.
+curl --http1.1 --proto '=https' --proto-redir '=https' -fsSL \
+  --retry 3 --retry-all-errors --connect-timeout 20 --max-time 1200 \
+  "$base/$name" -o "$work/$name"
 (cd "$work"; printf '%s  %s\n' "$sha" "$name" | sha256sum -c -; tar -I unzstd -xf "$name")
 sdk="$work/${name%.tar.zst}"; cd "$sdk"
 # SDK archive may include an outer directory named with a different case on some hosts.
