@@ -155,7 +155,7 @@ async function flows(browser){
 async function statusContrast(browser){
  const f=await fixture(browser);const p=f.page;
  try{
-  await insert(p);await panel(p,'look');let minimum=Infinity,states=0;
+  await insert(p);await panel(p,'look');let minimum=Infinity,minimumIcon=Infinity,states=0;
   for(let i=0;i<pr.length;i++){
    const ratios=await p.evaluate(index=>{
     const card=document.querySelector('#sample'),badge=card.querySelector('.nf-badge'),buttons=document.querySelector('[data-pane=theme] .nf-presets').children;
@@ -173,14 +173,16 @@ async function statusContrast(browser){
       for(const ground of [0,255]){
        const style=getComputedStyle(badge),panel=over(rgba(getComputedStyle(card).backgroundColor),[ground,ground,ground]);
        const bg=over(rgba(style.backgroundColor),panel),ink=over(rgba(style.color),bg),a=lum(bg),b=lum(ink);
-       result.push([(Math.max(a,b)+.05)/(Math.min(a,b)+.05),Nightfall.prefs().preset,tone,state,ground]);
+       const mark=getComputedStyle(badge,'::before'),c=lum(over(rgba(mark.backgroundColor),bg));
+       if(!(mark.maskImage||mark.webkitMaskImage).includes('data:image/svg+xml'))throw Error('Missing outline SVG '+state);
+       result.push([(Math.max(a,b)+.05)/(Math.min(a,b)+.05),Nightfall.prefs().preset,tone,state,ground,(Math.max(a,c)+.05)/(Math.min(a,c)+.05)]);
       }
      }
     }return result;
    },i);
-   for(const row of ratios){assert(row[0]>=4.5,'Unreadable state label: '+JSON.stringify(row));minimum=Math.min(minimum,row[0]);states++;}
+   for(const row of ratios){assert(row[0]>=4.5,'Unreadable state label: '+JSON.stringify(row));assert(row[5]>=3,'Unreadable state outline: '+JSON.stringify(row));minimum=Math.min(minimum,row[0]);minimumIcon=Math.min(minimumIcon,row[5]);states++;}
   }
-  assert.deepEqual(f.errors,[]);return {statusContrastStates:states,minimumStateLabelContrast:+minimum.toFixed(2)};
+  assert.deepEqual(f.errors,[]);return {statusContrastStates:states,minimumStateLabelContrast:+minimum.toFixed(2),minimumStateIconContrast:+minimumIcon.toFixed(2)};
  }finally{await f.ctx.close();}
 }
 

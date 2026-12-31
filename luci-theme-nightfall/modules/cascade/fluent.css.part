@@ -142,20 +142,7 @@ header .nav > li.active > a::before { background: var(--nf-accent); }
 header .nav > li > a:hover { background: var(--nf-hover); color: var(--nf-text); text-decoration: none; }
 header .nav > li.active > a { font-weight: 600; }
 
-header .nav a.menu::after {
-	content: '';
-	width: 7px;
-	height: 7px;
-	margin: -3px 4px 0 auto;
-	border: 0;
-	border-right: 1.6px solid currentColor;
-	border-bottom: 1.6px solid currentColor;
-	transform: rotate(45deg);
-	opacity: .6;
-	transition: transform .15s;
-	text-indent: 0;
-}
-header .nav li.open > a.menu::after { transform: rotate(225deg); margin-top: 3px; }
+header .nav a.menu::after { margin:0 1px 0 auto; text-indent:0; opacity:1; }
 
 header .nav .dropdown-menu {
 	position: static;

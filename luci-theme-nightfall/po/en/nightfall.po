@@ -2360,6 +2360,9 @@ msgstr "Access point \"5 GHz\" (phy1-ap0)"
 msgid "Точки"
 msgstr "Dots"
 
+msgid "Точки измерений"
+msgstr "Data points"
+
 msgid "Точно перезагрузить?"
 msgstr "Reboot now?"
 

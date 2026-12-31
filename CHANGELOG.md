@@ -7,6 +7,8 @@
 - **Защита отката и движения.** Подписанный установщик останавливает несовместимый откат при отключённой либо повреждённой политике до остановки служб; для намеренного отката сначала явно сохраните LAN-only, повреждённую политику восстановите из sysupgrade-копии. Динамическое системное сокращение движений останавливает активный фон. Проверки выполнены в изолированных браузерах и нативном тестовом окружении; физический роутер не изменялся.
 - Графики: восемь дополнительных видов и семь палитр; выбранный и предыдущий равный интервал, отметки событий, независимые шкалы WAN/пинг. Специализированные графики только для подходящих показателей, без дополнительного опроса.
 
+- Единые контурные SVG-значки обозначают состояния и раскрытия в «Обзоре», «Устройствах», Мониторе и персонализации. Состояние различается по символу и тексту, а не только по цвету; сохраняются клавиатурное управление и режим высокого контраста.
+
 ### English
 
 - 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
@@ -16,6 +18,8 @@
 - **Downgrade and motion safeguards.** The signed installer stops an incompatible downgrade under a disabled or damaged policy before stopping services; for an intentional downgrade, explicitly save LAN-only first and restore damaged policy from sysupgrade backup. Dynamic system reduced-motion changes stop the active background. Tested with isolated browsers and native fixtures; no physical router was changed.
 - Charts: eight additional views, seven palettes, selected and previous equal interval analysis, event markers and independent WAN/ping axes. Specialized charts apply only to suitable metrics, without additional polling.
 
+- Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.
+
 ### 中文
 
 - 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
@@ -24,6 +28,7 @@
 - **登录前隐私。** 可配置服务器端仅本地网络/禁用概览策略，并通过 ACL 验证和明确保存独立共享外观。禁用或损坏的策略不发送系统主机名、型号和指标。首次明确保存仅本地网络后，主机名和型号也仅在本地网络可见；保存前沿用旧行为。共享标题及问候语仍是公开文字。已验证备份和 sysupgrade 保留策略，普通卸载也保留。
 - **降级保护与动态效果。** 在禁用或损坏的策略下，签名安装器在停止服务前拒绝不兼容的降级；如需有意降级，先明确保存仅本地网络，损坏的策略需从 sysupgrade 备份恢复。系统动态切换减少动态效果时，活动背景停止。已在隔离浏览器和原生测试环境验证，未修改实体路由器。
 - 图表：新增八种视图、七种配色、选定区间及上一等长区间的分析、事件标记和独立 WAN/延迟刻度；仅适用于相应指标，无新增轮询。
+- 概览、设备、资源监控和个性化使用统一的线框 SVG 状态及展开图标。状态可通过图形和文字区分，不仅依赖颜色；保留键盘操作和高对比度模式。
 
 ## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
 

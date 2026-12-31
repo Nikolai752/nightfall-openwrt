@@ -188,3 +188,5 @@ Details open in the centered dialog by default. On wide screens (1250 px and abo
 Behind a reverse proxy, Local network only evaluates the source address visible to LuCI, not the client’s physical location. Select Summary disabled to prevent any pre-sign-in telemetry regardless of address.
 
 Shared sign-in settings have four groups: Appearance, Clocks, Cards, Background and effects; privacy is separate. Each field’s Inherit / Set toggle distinguishes inheritance from an explicit value. Cancel makes no write; Save sends only changed values with the current revision.
+
+Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.

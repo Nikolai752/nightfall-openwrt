@@ -429,7 +429,7 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 			const plot = document.querySelector('.nfm-chart .nfm-plot');
 			return [ 'cpu', 'mem', 'temp' ].map(key => {
 				const legend = Array.from(document.querySelectorAll('.nfm-legend .nfm-leg')).find(el => el.querySelector('.c-' + key));
-				const line = plot && plot.querySelector('.nfm-line.c-' + key);
+				const line = plot && plot.querySelector('.nfm-line.c-' + key + ':not(.nf-chart-dots)');
 				return { key, legendVisible: !!legend && !legend.hidden, linePresent: !!line, lineData: !!line && !!line.getAttribute('d') };
 			});
 		});
@@ -708,7 +708,10 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 					// The full sample fixture reports 3 MiB RSS, so the right axis
 					// is 0..5 MiB. On the chart's 100-unit SVG the line must be
 					// at y=40.1, not clipped to the CPU axis maximum (y=0.5).
-					const memPath = await self.locator('.nfm-self-chart-card .nfm-plot .nfm-line.c-mem').getAttribute('d');
+					const memLine = self.locator('.nfm-self-chart-card .nfm-plot .nfm-line.c-mem:not(.nf-chart-dots)');
+					const memPath = await memLine.getAttribute('d');
+					const memDots = self.locator('.nfm-self-chart-card .nfm-plot .nf-chart-dots.c-mem');
+					if (await memDots.count() && (await memDots.getAttribute('d') || '').trim()) bad(vn + ': штатный вид RSS не должен рисовать точки измерений');
 					const memY = memPath && memPath.match(/^M[\d.]+\s+([\d.]+)/);
 					if (!memY || Math.abs(Number(memY[1]) - 40.1) > 0.2)
 						bad(vn + ': линия RSS не соответствует правой шкале: ' + memPath);

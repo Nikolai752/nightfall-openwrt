@@ -2,6 +2,57 @@
 'require baseclass';
 
 const XCSS = `
+
+/* Standalone monitor shares the Nightfall rounded outline token; the fallback
+ * is the identical SVG for routers using another LuCI theme. */
+.nfm .nfm-disclosure-chevron::before,
+.nfm-cfg-chevron,
+.nfm-self-chevron,
+.nfm-app-legend-more > summary::after,
+.nfm-app-category > summary::before,
+.nfm-tg-disclosure > summary::after,
+.nfm-tg-help > summary::before,
+.nfm-verdict-toggle::after {
+ content:''; display:inline-block; flex:none;
+ width:var(--nf-disclosure-size,14px); height:var(--nf-disclosure-size,14px);
+ border:0; background:currentColor; border-radius:0;
+ -webkit-mask:var(--nf-disclosure-icon,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center / contain no-repeat;
+ mask:var(--nf-disclosure-icon,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center / contain no-repeat;
+ transform:rotate(0deg); transition:transform .16s ease;
+ vertical-align:middle; pointer-events:none;
+}
+.nfm .nfm-disclosure-chevron::before,.nfm-cfg-chevron,.nfm-app-category > summary::before,.nfm-tg-help > summary::before {transform:rotate(-90deg);}
+.nfm details[open] > .nfm-disclosure-summary .nfm-disclosure-chevron::before,.nfm-cfg-g[open] .nfm-cfg-chevron,.nfm-app-category[open] > summary::before,.nfm-tg-help[open] > summary::before {transform:rotate(0deg);}
+.nfm-self-details[open] > summary .nfm-self-chevron,.nfm-app-legend-more[open] > summary::after,.nfm-tg-disclosure[open] > summary::after,.nfm-verdict-toggle[aria-expanded=true]::after {transform:rotate(180deg);}
+.nfm-app-category > summary::before,.nfm-cfg-chevron,.nfm-app-legend-more > summary::after {color:var(--nfm-dim);}
+.nfm-app-category > summary::before {width:12px;height:12px;}
+.nfm-tg-disclosure > summary::after {margin-inline-start:auto;color:var(--tg-cyan);}
+.nfm-tg-help > summary {list-style:none;}
+.nfm-tg-help > summary::-webkit-details-marker {display:none;}
+.nfm-tg-help > summary::before {margin-inline-end:4px;}
+.nfm-verdict-toggle::after {margin-inline-start:3px;}
+@media (prefers-reduced-motion:reduce) {
+.nfm .nfm-disclosure-chevron::before,
+.nfm-cfg-chevron,
+.nfm-self-chevron,
+.nfm-app-legend-more > summary::after,
+.nfm-app-category > summary::before,
+.nfm-tg-disclosure > summary::after,
+.nfm-tg-help > summary::before,
+.nfm-verdict-toggle::after{transition:none!important;}
+}
+html[data-nf-motion=off] .nfm .nfm-disclosure-chevron::before,html[data-nf-motion=off] .nfm-cfg-chevron,html[data-nf-motion=off] .nfm-self-chevron,html[data-nf-motion=off] .nfm-app-legend-more > summary::after,html[data-nf-motion=off] .nfm-app-category > summary::before,html[data-nf-motion=off] .nfm-tg-disclosure > summary::after,html[data-nf-motion=off] .nfm-tg-help > summary::before,html[data-nf-motion=off] .nfm-verdict-toggle::after{transition:none!important;}
+@media (forced-colors:active) {
+.nfm .nfm-disclosure-chevron::before,
+.nfm-cfg-chevron,
+.nfm-self-chevron,
+.nfm-app-legend-more > summary::after,
+.nfm-app-category > summary::before,
+.nfm-tg-disclosure > summary::after,
+.nfm-tg-help > summary::before,
+.nfm-verdict-toggle::after{forced-color-adjust:none;color:CanvasText;background:CanvasText;}
+}
+
 .nfm .nfm-click { cursor: pointer; }
 .nfm .nfm-click:hover td { background: var(--nfm-card2); }
 .nfm-lst { display: grid; gap: 7px; }
@@ -24,10 +75,7 @@ const XCSS = `
 .nfm .nfm-disclosure-summary::-webkit-details-marker { display: none; }
 .nfm .nfm-disclosure-summary::marker { content: ''; }
 .nfm .nfm-disclosure-title { min-width: 0; overflow-wrap: anywhere; }
-.nfm .nfm-disclosure-chevron { display: grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 6px; color: var(--nfm-accent, var(--nf-accent)); background: color-mix(in srgb, currentColor 8%, transparent); }
-.nfm .nfm-disclosure-chevron::before { content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateX(-1px) rotate(-45deg); transition: transform .16s ease; }
-.nfm details[open] > .nfm-disclosure-summary .nfm-disclosure-chevron::before { transform: translateY(-1px) rotate(45deg); }
-.nfm .nfm-disclosure-summary:hover .nfm-disclosure-chevron { background: color-mix(in srgb, currentColor 16%, transparent); }
+.nfm .nfm-disclosure-chevron { display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;color:var(--nfm-accent,var(--nf-accent)); }
 .nfm .nfm-disclosure-summary:focus-visible { outline: 2px solid var(--nfm-accent, var(--nf-accent)); outline-offset: 3px; border-radius: 5px; }
 @media (prefers-reduced-motion: reduce) { .nfm .nfm-disclosure-chevron::before { transition: none; } }
 html[data-nf-motion="off"] .nfm .nfm-disclosure-chevron::before { transition: none; }

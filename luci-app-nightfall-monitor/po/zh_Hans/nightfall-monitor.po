@@ -6171,5 +6171,5 @@ msgstr "事件数"
 msgid "Среднее"
 msgstr "平均值"
 
-msgid "Точки"
+msgid "Точки измерений"
 msgstr "数据点"

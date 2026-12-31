@@ -246,7 +246,9 @@
 		var extra = label.toLowerCase().indexOf(status.toLowerCase())<0 ? status : '';
 		if(!original[0]) b.setAttribute('role','img');
 		b.setAttribute('aria-label',extra && label ? label+', '+extra : (label || status));
-		b.setAttribute('data-nf-ui-state',extra);
+		/* Keep specific visible state text (e.g. Warm) exactly once. Generic severity
+		 * supplements its accessible name; only an otherwise empty badge needs visible fallback. */
+		b.setAttribute('data-nf-ui-state',b.textContent.trim() ? '' : status);
 	}
 	function systemMarkTree(el,on) {
 		if (!el || el.nodeType !== 1) return;

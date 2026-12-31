@@ -6167,5 +6167,5 @@ msgstr "Events"
 msgid "Среднее"
 msgstr "Mean"
 
-msgid "Точки"
-msgstr "Points"
+msgid "Точки измерений"
+msgstr "Data points"

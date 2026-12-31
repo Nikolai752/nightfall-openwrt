@@ -56,7 +56,7 @@ const detail=src(M+'view/nightfall/devices.js'), freshness=detail.match(/const s
 const fresh=(h)=>Function('S','h',freshness+';return S.history;')({},h);
 assert(fresh({now:900,ts:800,info:{step:60}}));assert(!fresh({now:900,ts:600}));assert(!fresh({now:900,ts:0}));assert(!fresh({now:899,ts:900}));
 const verdictSrc=section(M+'nightfall-monitor-overview.js','function updVerdict()','const cardsRow');
-const badge={},title={};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore:{toggleAttribute(){}},detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));
+const badge={},title={},vdMoreAttrs={},vdMore={toggleAttribute(){},setAttribute(k,v){vdMoreAttrs[k]=v;}};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore,detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));assert.equal(vdMoreAttrs['aria-expanded'],'false');assert.equal(vdMore.textContent,'Подробности');
 // Exported configurations must survive a round trip, including long CSVs, signed coordinates and cell arrays.
 const sysDef=section(T+'theme/system-personalization.js.part','function systemDefaults()', 'function systemScheduled()');
 const sysKey=section(T+'theme/system-personalization.js.part','function systemKey(', '/* Store only canonical');

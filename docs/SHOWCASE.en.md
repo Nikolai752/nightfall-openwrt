@@ -197,3 +197,5 @@ Signed TAR installation and updates, compatibility checks and rollback, backup, 
 On the same page, switch tabs from an underline to segments, then restore the theme setting. To compare a seasonal background with a quiet view, pause it under More: charts keep updating, and resuming immediately restores the background.
 
 **New sign-in customization.** The gear on the sign-in screen opens local appearance controls: five style choices, three layouts, ten clock and card appearances, calendar, backgrounds and effects. On phones, the wide summary appears above the form. The original layout remains the default. Shared settings require administrator sign-in; appearance options cannot bypass the server-side LAN-only/disabled summary policy. See [the feature reference](FEATURES.en.md).
+
+Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.

@@ -1,6 +1,8 @@
 'use strict';
 const fs=require('fs'),path=require('path'),vm=require('module');
-const root=path.join(__dirname,'..');
+const root=process.env.NF_TEST_REPO||path.join(__dirname,'..');
+// Tests use fictional telemetry and BCP-38/documentation addresses only.
+const studioFixture={temperature:57000,wds:false};
 const src=fs.readFileSync(root+'/tools/smoke-monitor.js','utf8');
 const core=src.slice(0,src.indexOf('// Regression: the real router log severity'));
 const wrapper=new vm(root+'/tools/_nf368_local.js');wrapper.filename=root+'/tools/_nf368_local.js';wrapper.paths=vm._nodeModulePaths(path.dirname(wrapper.filename));wrapper._compile(core+'\nmodule.exports={EXEC,SRC,MODULES,BOOT};',wrapper.filename);const {EXEC,SRC,MODULES,BOOT}=wrapper.exports;
@@ -16,14 +18,14 @@ const histRows=Array.from({length:240},(_,i)=>[now-(239-i)*15,Math.round(22+10*M
 const fakeClients=[['192.0.2.10','02:00:00:00:00:10','Ноутбук'],['192.0.2.20','02:00:00:00:00:20','Телефон'],['192.0.2.30','02:00:00:00:00:30','Телевизор'],['192.0.2.40','02:00:00:00:00:40','Планшет']];
 async function safeFixture(c,a=[]){
  const n=path.basename(c);
- if(n==='nightfall-stats'){j++;return JSON.stringify({up:521000+j*8,load:[.32,.42,.29],cpu:[[2000+j*90,0,500+j*40,9000+j*670,0,0,0,0],[1000+j*43,0,200+j*20,4500+j*337,0,0,0,0]],mem:{total:524288,free:172000,avail:351000,buffers:15000,cached:140000,shmem:2000,sreclaim:6000,swap:0,swapfree:0},flash:[190000,35200],tmp:[250000,6500],temps:[['cpu-thermal',57000]],fans:[],net:[['wan',900e6+j*48e6,900000,0,0,120e6+j*7.4e6,300000,0,0],['br-lan',.5e9+j*44e6,800000,0,0,430e6+j*5e6,700000,0,0]],ct:[324,32768],procs:[[100,'collector',2048,100],[101,'observer',1024,30]],self:[[100,'collector',2048,100,1],[101,'observer',1024,30,1]],selfMeta:{lite:0,observer:1,bot:0,step:15,dnsRecords:42,timing:[now,2,0],persistState:0}})}
+ if(n==='nightfall-stats'){j++;return JSON.stringify({up:521000+j*8,load:[.32,.42,.29],cpu:[[2000+j*90,0,500+j*40,9000+j*670,0,0,0,0],[1000+j*43,0,200+j*20,4500+j*337,0,0,0,0]],mem:{total:524288,free:172000,avail:351000,buffers:15000,cached:140000,shmem:2000,sreclaim:6000,swap:0,swapfree:0},flash:[190000,35200],tmp:[250000,6500],temps:[['cpu-thermal',studioFixture.temperature]],fans:[],net:[['wan',900e6+j*48e6,900000,0,0,120e6+j*7.4e6,300000,0,0],['br-lan',.5e9+j*44e6,800000,0,0,430e6+j*5e6,700000,0,0]],ct:[324,32768],procs:[[100,'collector',2048,100],[101,'observer',1024,30]],self:[[100,'collector',2048,100,1],[101,'observer',1024,30,1]],selfMeta:{lite:0,observer:1,bot:0,step:15,dnsRecords:42,timing:[now,2,0],persistState:0}})}
  if(n==='nightfall-history'){
  if(a[0]==='alerts')return JSON.stringify({now,active:[],info:{started:now-600,mode:'full'},last:[histRows.at(-1)],rows:[[now-120,'boot','Сборщик запущен']]});
  if(['series','fine','samples','history','net','hour','minute'].includes(a[0])||!a.length)return JSON.stringify({now,rows:histRows,info:{started:now-600,mode:'full'}});
  if(a[0]==='devices')return JSON.stringify({neigh:fakeClients.map(x=>[x[0],x[1],'REACHABLE']),leases:fakeClients,day:fakeClients.map((x,i)=>[x[0],(7-i)*1073741824,2e7]),rate:fakeClients.map((x,i)=>[x[0],(5-i)*220000,(4-i)*33000]),now,ts:now,info:{started:now-600,mode:'full'}});
  if(a[0]==='traffic')return JSON.stringify({rows:[[new Date().toISOString().slice(0,10).replace(/-/g,''),18*1073741824,800*1048576]]});
  if(a[0]==='apps')return JSON.stringify({enabled:true,lite:false,observer_supported:true,dnsmap:1,today:new Date().toISOString().slice(0,10).replace(/-/g,''),day:[[fakeClients[2][0],'YouTube','Direct',5*1073741824,40e6],[fakeClients[0][0],'Telegram','Direct',8*1073741824,90e6],[fakeClients[3][0],'Прочее · media.test','Direct',700e6,7e6]],hist:[],icons:[],localDns:[[5054,true]]});
- if(a[0]==='wifi-wds')return '{"ok":true,"ports":[],"members":[]}';
+ if(a[0]==='wifi-wds')return JSON.stringify(studioFixture.wds?{ok:true,ports:[['phy1-ap0.sta7','phy1-ap0','',5220]],members:[['phy1-ap0.sta7','02:00:00:00:00:66','192.0.2.66','REACHABLE']]}:{ok:true,ports:[],members:[]});
  }
  if(n==='nightfall-apps')return '{"ok":true,"revision":"sample","rules":[],"catalog":[]}';
  if(n==='nightfall-block')return '{"ok":true,"devices":[],"log":[]}';
@@ -54,8 +56,8 @@ async function lab(b,kind="monitor",vp={width:1440,height:1000}){
  await p.waitForFunction(()=>window.__mod._state.last);
  }else{
  await p.evaluate(()=>{document.querySelector('#nf-crumb').textContent='Статус / Обзор';document.querySelector('#view').innerHTML='<h2>Обзор</h2><div class="cbi-section"><div class="cbi-title"><h3>Система</h3></div><div class="table"><div class="tr"><div class="td left">Имя хоста</div><div class="td left">Demo OpenWrt</div></div><div class="tr"><div class="td left">Модель</div><div class="td left">Тестовое устройство</div></div><div class="tr"><div class="td left">Версия прошивки</div><div class="td left">OpenWrt 25.12</div></div></div></div>';});
- await p.evaluate(({clients})=>{window.__overviewFixture={
- module:n=>n==='nightfall-monitor-traffic'?{}:{identify:()=>null},
+ await p.evaluate(({clients,traffic})=>{const api=traffic?new Function('baseclass','_',traffic)({extend:v=>v},v=>v):{};window.__overviewFixture={
+ module:n=>n==='nightfall-monitor-traffic'?api:{identify:()=>null},
  rpc(spec,dev){
   if(spec.method==='status')return Promise.resolve({radio0:{up:true,config:{band:'5g'},interfaces:[{ifname:'phy0-ap0',config:{mode:'ap',ssid:'Demo Wi-Fi'}}]}});
   if(spec.method==='devices')return Promise.resolve({devices:['phy0-ap0']});
@@ -63,7 +65,7 @@ async function lab(b,kind="monitor",vp={width:1440,height:1000}){
   if(spec.method==='info')return Promise.resolve({mode:'Master',ssid:'Demo Wi-Fi',frequency:5180});
   return Promise.resolve({});
  }
-};},{clients:fakeClients});
+};},{clients:fakeClients,traffic:studioFixture.wds?fs.readFileSync(root+'/luci-app-nightfall-monitor/htdocs/luci-static/resources/nightfall-monitor-traffic.js','utf8'):null});
  await p.addScriptTag({content:'const SRC='+JSON.stringify(OVSRC)+';\n'+ovBoot});
  await p.locator('.nf-live').waitFor();
  }
@@ -171,4 +173,5 @@ async function main(){
  }
  assert.deepEqual(errors,[],'page errors');console.log('PASS',engine,count,'real mounted overview form/face states;',flows,'complete native action/watch/report flows;',seasonStates,'season/theme/tone states');
 }
-main().catch(e=>{console.error(e);process.exit(1);});
+module.exports={lab,errors,studioFixture};
+if(require.main===module)main().catch(e=>{console.error(e);process.exit(1);});

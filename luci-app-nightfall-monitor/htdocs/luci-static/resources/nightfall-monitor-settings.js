@@ -149,7 +149,7 @@ return baseclass.extend({
 				E('summary', { class: 'nfm-cfg-head' }, [
 					E('span', { class: 'nfm-cfg-icon', 'aria-hidden': 'true' }, cfgIcon()),
 					E('span', { class: 'nfm-cfg-heading' }, title),
-					E('span', { class: 'nfm-cfg-chevron', 'aria-hidden': 'true' }, '⌄')
+					E('span', { class: 'nfm-cfg-chevron', 'aria-hidden': 'true' })
 				]),
 				E('div', { class: 'nfm-cfg-body' }, [
 					E('div', { class: 'nfm-cfg' }, keys.map(cfgField).filter(Boolean)),

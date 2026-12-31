@@ -64,10 +64,10 @@ return baseclass.extend({
 		}
 
 		/* ---- строка-вывод «Обзора»: одно слово вместо россыпи предупреждений ---- */
-		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish', hidden: '' }, _('Подробности ▾'));
+		const vdTitle = E('b', {}, _('Загружаю…')), vdSub = E('small', {}), vdMore = E('button', { type: 'button', class: 'nfm-linkish nfm-verdict-toggle', hidden: '', 'aria-expanded':'false' }, _('Подробности ▾').replace(/\s*▾\s*$/,''));
 		const verdictBox = E('div', { class: 'nfm-verdict' }, [ E('i', { class: 'nfm-vd' }), E('div', { class: 'nfm-vd-t' }, [ vdTitle, vdSub ]), vdMore ]);
 		const detailsWrap = E('div', { hidden: '' }, [ alertsBox, hotBox ]);
-		vdMore.addEventListener('click', () => { const on = detailsWrap.hasAttribute('hidden'); detailsWrap.toggleAttribute('hidden', !on); vdMore.textContent = on ? _('Скрыть ▴') : _('Подробности ▾'); });
+		vdMore.addEventListener('click', () => { const on = detailsWrap.hasAttribute('hidden'); detailsWrap.toggleAttribute('hidden', !on); vdMore.setAttribute('aria-expanded',String(on)); vdMore.textContent = on ? _('Скрыть ▴').replace(/\s*▴\s*$/,'') : _('Подробности ▾').replace(/\s*▾\s*$/,''); });
 		function updVerdict() {
 			const hot = !hotBox.hasAttribute('hidden');
 			const al = ((S.alerts && S.alerts.active) || []).filter(x => x && (!hot || (x[0] !== 'temp' && x[0] !== 'tempc')));
@@ -79,7 +79,7 @@ return baseclass.extend({
 			vdSub.textContent = n ? (hot ? _('Процессор перегрет') : String(al[0][3] || _('Предупреждение без описания'))) + (n > 1 ? _(' · и ещё ') + (n - 1) : '') : [ tm, net && net !== '–' ? _('интернет: ') + net : '' ].filter(Boolean).join(' · ');
 			const hasDetails = hot || !alertsBox.hasAttribute('hidden');
 			vdMore.toggleAttribute('hidden', !hasDetails);
-			if (!hasDetails) { detailsWrap.setAttribute('hidden', ''); vdMore.textContent = _('Подробности ▾'); }
+			if (!hasDetails) { detailsWrap.setAttribute('hidden', ''); vdMore.setAttribute('aria-expanded','false'); vdMore.textContent = _('Подробности ▾').replace(/\s*▾\s*$/,''); }
 		}
 
 		const cardsRow = E('div', { class: 'nfm-grid nfm-g4' }, [

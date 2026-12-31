@@ -2364,6 +2364,9 @@ msgstr "接入点 \"5 GHz\" (phy1-ap0)"
 msgid "Точки"
 msgstr "圆点"
 
+msgid "Точки измерений"
+msgstr "数据点"
+
 msgid "Точно перезагрузить?"
 msgstr "确定要重启吗？"
 
