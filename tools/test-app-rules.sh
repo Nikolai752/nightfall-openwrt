@@ -41,4 +41,26 @@ expect '"ok":true' "$(rev)" 3 'Моё ТВ|stream.test||play|1|0'
 grep -q '^#nf-off:' "$NF_RULES_USER"
 expect '"ok":true' "$(rev)" 3 delete
 printf '# manual\n%s\n' "$old" | cmp - "$NF_RULES_USER"
+# An owner could add music.yandex.ru before the built-in catalog gained it.
+# Upgrade must allow editing/pausing that same row, never adding new collisions.
+catalog=$NF_RULES
+printf 'Яндекс|yandex.ru yandex.net|\n' > "$tmp/old-catalog"
+NF_RULES="$tmp/old-catalog"
+expect '"ok":true' "$(rev)" 0 'My music|music.yandex.ru||music|1|1'
+id=$(api rules | node -pe 'JSON.parse(require("fs").readFileSync(0)).rules[0][0]')
+NF_RULES=$catalog
+check_music() {
+	printf 'reply music.yandex.ru is 198.51.100.40\n' |
+		sh "$lib/nightfall-dns-map" "$NF_RULES" "$NF_RULES_USER" "$tmp/music.map" 1999999999
+	grep -Fqx "198.51.100.40|$1|1999999999|music.yandex.ru" "$tmp/music.map"
+}
+check_music 'My music'
+expect '"ok":true' "$(rev)" "$id" 'My music|music.yandex.ru||music|1|0'
+check_music 'Яндекс Музыка'
+expect '"ok":true' "$(rev)" "$id" 'My music|music.yandex.ru radio.example.org||music|1|1'
+check_music 'My music'
+expect conflict "$(rev)" 0 'Different rule|music.yandex.ru||apps|1|1'
+expect conflict "$(rev)" "$id" 'My music|music.yandex.ru strm.yandex.net||music|1|1'
+expect '"ok":true' "$(rev)" "$id" 'My music|radio.example.org||music|1|1'
+expect conflict "$(rev)" "$id" 'My music|music.yandex.ru radio.example.org||music|1|1'
 echo "ok: app rules"

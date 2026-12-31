@@ -6,7 +6,7 @@ return baseclass.extend({
 		names, routerNameIps, routerIps, hints, refresh, wifiDisplayRows,
 		fmtTs, MISSING, fs, ui, callHistory }) {
 		const { monitorBuildDhcpIdentity, monitorBuildIpMacMap, monitorCustomDeviceName, normalizeMonitorIp, monitorDeviceRowKey, trafficBytes,
-			monitorDeviceDisplayName, monitorDeviceOwnsHistoricalRow, sumMonitorDeviceApps } = Traffic;
+			monitorDeviceDisplayName, monitorDeviceOwnsHistoricalRow, sumMonitorDeviceApps, appTrafficDisplayName } = Traffic;
 
 		const { fmtBytes, rateText } = Format;
 
@@ -209,7 +209,7 @@ return baseclass.extend({
 						E('div', {}, [ E('span', {}, _('За 30 дней')), E('b', {}, fmtBytes(total30)) ]) ]),
 					E('div', { class: 'nfm-k', style: 'margin:12px 0 6px' }, _('Трафик за 14 дней')),
 					E('div', { class: 'nfm-dc-bars' }, vals.map((v, i) => E('i', { style: 'height:' + Math.max(2, Math.round(60 * v / mx)) + 'px', title: keys[i].slice(6) + '.' + keys[i].slice(4, 6) + ': ' + fmtBytes(v) }))) ];
-				if (topApps.length) kids.push(E('div', { class: 'nfm-k', style: 'margin:12px 0 6px' }, _('Что качает (приложения)')), ...topApps.map(a => E('div', { class: 'nfm-host' }, [ E('span', {}, a[0]), E('b', {}, fmtBytes(a[1])) ])));
+				if (topApps.length) kids.push(E('div', { class: 'nfm-k', style: 'margin:12px 0 6px' }, _('Что качает (приложения)')), ...topApps.map(a => E('div', { class: 'nfm-host' }, [ E('span', {}, appTrafficDisplayName(a[0])), E('b', {}, fmtBytes(a[1])) ])));
 				if (sig.length) {
 					const last = sig[sig.length - 1], avg = Math.round(sig.reduce((s, v) => s + v, 0) / sig.length);
 					kids.push(E('div', { class: 'nfm-k', style: 'margin:12px 0 6px' }, 'Wi‑Fi'), E('div', { class: 'nfm-host' }, [ E('span', {}, _('Сигнал сейчас')), E('b', {}, last + _(' дБм')) ]), E('div', { class: 'nfm-host' }, [ E('span', {}, _('Средний за период')), E('b', {}, avg + _(' дБм')) ]));

@@ -150,7 +150,8 @@ save_rule() {
 		if (ui) sub(/^#nf-off:/,"",line)
 		if (line ~ /^#/ || split(line,a,"|")<2) return
 		if (ui && a[5]=="nf-ui" && a[1]==r[1]) exit 3
-		n=split(a[2],d," "); for(i=1;i<=n;i++) if(tolower(d[i]) in used) exit 3
+		n=split(a[2],d," "); for(i=1;i<=n;i++)
+			if ((tolower(d[i]) in used) && (ui || !(tolower(d[i]) in owned_domains))) exit 3
 		n=split(a[4],d," "); for(i=1;i<=n;i++) if(endpoint(tolower(d[i])) in used) exit 3
 	}
 	BEGIN {
@@ -172,21 +173,27 @@ save_rule() {
 			}
 			if(!count || count>64) exit 2
 			row=(r[6]=="1" ? "" : "#nf-off:") r[1] "|" r[2] "||" r[3] "|nf-ui|" r[4] "|" r[5]
-			while((res=(getline line < catalog))>0) check(line,0)
-			if(res<0) exit 2
-			close(catalog)
 		}
 		while((res=(getline line < file))>0) {
 			num++
 			if(num==id) {
 				if(split(line,a,"|")!=7 || a[5]!="nf-ui" || (line~/^#/ && line!~/^#nf-off:/)) exit 2
-				if(!del) print row
+				if(!del) {
+					# Keep exact domains this row already owned before a catalog upgrade.
+					n=split(a[2],old," "); for(i=1;i<=n;i++) owned_domains[tolower(old[i])]=1
+					print row
+				}
 			} else {
 				if(!del) check(line,1)
 				print line
 			}
 		}
 		if(res<0 || id>num) exit 2
+		if(!del) {
+			while((res=(getline line < catalog))>0) check(line,0)
+			if(res<0) exit 2
+			close(catalog)
+		}
 		if(id==0) print row
 	}' > "$tmp" || { code=$?; [ "$code" = 3 ] && fail conflict; fail invalid; }
 	[ "$(revision)" = "$1" ] || fail stale

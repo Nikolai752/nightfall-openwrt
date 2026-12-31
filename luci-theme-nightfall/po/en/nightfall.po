@@ -2600,6 +2600,15 @@ msgstr "Invalid Nightfall settings file."
 msgid "Яндекс"
 msgstr "Yandex"
 
+msgid "Кинопоиск"
+msgstr "Kinopoisk"
+
+msgid "Яндекс Музыка"
+msgstr "Yandex Music"
+
+msgid "Яндекс · стриминг"
+msgstr "Yandex · streaming"
+
 msgid "Яркие"
 msgstr "Vivid"
 

@@ -42,6 +42,8 @@ Nightfall 备份包含 `/etc/nightfall-apps.list`。编辑器只修改带有 `nf
 
 如果 DNS Observer 后续收到同一设备的明确结果，可识别之前存在歧义的连接的后续流量。历史记录保持不变。应用目录增加了包括 geobasket.ru 在内的 Wildberries 媒体域名和 Apple 专用主机 apple-relay.fastly-edge.com。其他 Fastly 主机仍单独判断。
 
+具有明确 `kinopoisk.ru` 或 `music.yandex.ru` 域名的新连接分别归类为 Kinopoisk 和 Yandex 音乐。共享的 `strm.yandex.net` 和 `strm.yandex.ru` 归类为 Yandex · 流媒体：DNS 无法可靠区分共享 CDN 上的音乐和视频。匹配 Yandex 通用规则的其他域名仍归类为 Yandex。如果同一设备的同一目标地址匹配多个服务，流量仍归入“其他 · 共享 IP（CDN）”。历史流量不重新分配，已有连接可能保留原分类。
+
 ## 1. 启用统计
 
 在完整模式下打开**概览 → 应用流量**并开启统计。打开新网站或视频，等待两个采集周期。若卡片仍为空，请通过 SSH 检查以下信息。

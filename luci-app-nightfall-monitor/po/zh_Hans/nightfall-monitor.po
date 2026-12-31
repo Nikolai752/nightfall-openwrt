@@ -2871,6 +2871,15 @@ msgstr "内核、缓冲与 /tmp"
 msgid "Яндекс"
 msgstr "Yandex"
 
+msgid "Кинопоиск"
+msgstr "Kinopoisk"
+
+msgid "Яндекс Музыка"
+msgstr "Yandex 音乐"
+
+msgid "Яндекс · стриминг"
+msgstr "Yandex · 流媒体"
+
 msgid "Яндекс.Зеркало (Россия)"
 msgstr "Yandex 镜像（俄罗斯）"
 
