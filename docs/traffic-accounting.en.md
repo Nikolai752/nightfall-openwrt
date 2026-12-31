@@ -42,7 +42,7 @@ The bar shows the share of downloaded and uploaded bytes outside Other for the s
 
 A unique DNS Observer answer for the same device can identify subsequent bytes on a previously ambiguous connection. Existing history is unchanged. The catalog adds Wildberries media domains including geobasket.ru and the specific Apple host apple-relay.fastly-edge.com. Other Fastly hosts are evaluated separately.
 
-New flows with verified `kinopoisk.ru` and `music.yandex.ru` domains are labelled Kinopoisk and Yandex Music. Shared `strm.yandex.net` and `strm.yandex.ru` hosts are labelled Yandex · streaming: DNS cannot reliably distinguish music from video on a shared CDN. Other domains retain the Yandex label. Existing history is not redistributed, and active connections may retain the prior label.
+New flows with verified `kinopoisk.ru` and `music.yandex.ru` domains are labelled Kinopoisk and Yandex Music. Shared `strm.yandex.net` and `strm.yandex.ru` hosts are labelled Yandex · streaming: DNS cannot reliably distinguish music from video on a shared CDN. Other domains matched by the generic Yandex rule keep the Yandex label. When the same device and destination match several services, the traffic stays under Other · Shared IP (CDN). Existing history is not redistributed, and active connections may retain the prior label.
 
 ## 1. Enable accounting
 
