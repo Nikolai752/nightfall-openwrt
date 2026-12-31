@@ -101,5 +101,30 @@
 		if (media.addEventListener) media.addEventListener('change', schedule);
 		else media.addListener(schedule);
 		schedule();
+		/* Desktop Save & Apply is a native command dropdown, not a regular
+		 * field. Its scroll parent can be taller than the viewport. Fit only
+		 * the opened Material variant list; selection and Escape stay native. */
+		var saveList = null, saveFrame = 0;
+		function fitSave() {
+			saveFrame = 0;
+			var list = !media.matches && prefs.materialMode && prefs.style === '' ? document.querySelector('.cbi-page-actions .cbi-dropdown[open] > ul.dropdown') : null;
+			if (saveList !== list) {
+				if (saveList) { saveList.removeAttribute('data-md-dd-place'); saveList.style.removeProperty('--md-dd-height'); }
+				saveList = list;
+			}
+			if (!list) return;
+			var rect = list.parentElement.getBoundingClientRect(), vv = window.visualViewport;
+			var top=(vv?vv.offsetTop:0)+8, bottom=(vv?vv.offsetTop+vv.height:window.innerHeight)-8;
+			var above=Math.max(0,rect.top-top-4),below=Math.max(0,bottom-rect.bottom-4),wanted=list.scrollHeight+2;
+			var up=wanted>below && above>below;
+			list.setAttribute('data-md-dd-place',up?'above':'below');
+			list.style.setProperty('--md-dd-height',Math.floor(up?above:below)+'px');
+		}
+		function scheduleSave(){if(!saveFrame)saveFrame=requestAnimationFrame(fitSave);}
+		document.addEventListener('cbi-dropdown-open',scheduleSave,true);
+		document.addEventListener('cbi-dropdown-close',scheduleSave,true);
+		new MutationObserver(function(records){if((saveList&&!saveList.isConnected)||records.some(function(r){return r.type==='attributes'&&r.target.matches('.cbi-dropdown');}))scheduleSave();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+		window.addEventListener('resize',scheduleSave,{passive:true});
+		window.addEventListener('scroll',function(ev){if(saveList&&(!(ev.target instanceof Node)||!saveList.contains(ev.target)))scheduleSave();},{capture:true,passive:true});
 	}
 
