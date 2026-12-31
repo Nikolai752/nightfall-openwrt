@@ -8,8 +8,20 @@ const engine=process.env.NF_TEST_ENGINE||'chromium',opts=engine==='chromium'?{ar
 const base=process.env.NF_TEST_REPO||path.join(__dirname,'..');
 const presets=vm.runInNewContext(fs.readFileSync(path.join(base,'luci-theme-nightfall/modules/theme/preferences-sync.js.part'),'utf8').match(/var PRESETS = (\[[\s\S]*?\n\s*\]);/)[1]);
 const shapes=['circle','oval','squircle','bevel','capsule','hex','asym','flower','organic','pebble','star'];
-async function verifyCardContent(p,widths,resize=true){
- let checks=0;
+async function verifyCardContent(p,widths,resize=true,fallback=false){
+ let checks=0;const failures=[];
+ const forms=shapes;
+ if(fallback){
+  // Synthetic alternate *real* system font, not a rescaled screenshot: CI/Linux
+  // may not have Inter/Segoe. Preserve the normal full 11-form baseline separately.
+  await p.addStyleTag({content:'.nf-live-grid[data-nf-form] .nf-tile :is(.nf-tile-k,.nf-tile-k span,.nf-badge,.nf-tile-fan-text,.nf-tile-s,.nf-ov-age,.nf-tile-instrument small){font-family:"DejaVu Sans","Liberation Sans",sans-serif!important;letter-spacing:.5px;line-height:1.3}'});
+  await p.evaluate(()=>Nightfall.set('ovTileForm','star'));
+  const signature=await p.locator('.nf-tile[data-tile="temp"] .nf-tile-k>span:first-child').evaluate(e=>{
+   const style=getComputedStyle(e),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=style.fontSize+' '+style.fontFamily;
+   return {stack:style.fontFamily,tracking:style.letterSpacing,label:e.textContent,pixels:ctx.measureText(e.textContent).width};
+  });
+  assert(signature.stack.includes('DejaVu Sans')&&signature.pixels>0&&parseFloat(signature.tracking)===.5,'fallback label needs a usable font');console.log(engine,'alternate Linux system font',signature);
+ }
  await p.evaluate(()=>{const old=window.__exec;window.__nfContourNet='online';window.__exec=async(c,a)=>{const s=await old(c,a);
   // A fixed module-load history timestamp goes stale during a slower matrix
   // and silently hides the status badge. Supply fresh, independent samples.
@@ -65,18 +77,19 @@ async function verifyCardContent(p,widths,resize=true){
      set('ovTileFace','trends');set('ovTileForm','stock');await frame();if(JSON.stringify(visible().map(t=>[t.dataset.tile,getComputedStyle(t.querySelector('.nf-tile-v')).fontSize,getComputedStyle(t).borderRadius]))!==JSON.stringify(stock))bad.push([tone,'stock style not restored']);
     }
     return {checks,bad};
-   },{i,shapes,width,id});
+   },{i,shapes:forms,width,id});
    checks+=report.checks;console.log(engine,id,width,report.checks,'contour/card checks; issues',report.bad.length,JSON.stringify(report.bad.slice(0,15)));
-   assert.deepEqual(report.bad,[],id+' '+width);
+   if(report.bad.length)failures.push({id,width,issues:report.bad});
   }
  }
+ assert.deepEqual(failures,[],'visible contour/card content');
  return checks;
 }
 // Keep negative network statuses visible and readable on the same live
 // polling path. These focused checks run only in the normal CLI matrix;
 // the native browser zoom helper still calls verifyCardContent unchanged.
 async function verifyNegativeNet(p,widths){
- let checks=0;
+ let checks=0;const failures=[];
  const ids=(process.env.NF_CARD_PRESETS||(presets.some(v=>v[0]==='material')?'material,materialglass':'glass,win11')).split(',');
  for(const [state,label] of [['offline','Нет связи'],['unknown','Нет данных']]){
   await p.evaluate(state=>window.__nfContourNet=state,state);
@@ -116,10 +129,11 @@ async function verifyNegativeNet(p,widths){
      set('ovTileFace','trends');set('ovTileForm','stock');return {checks,bad};
     },{i,shapes,width,label});
     checks+=report.checks;console.log(engine,id,width,label,report.checks,'negative network contour checks; issues',report.bad.length,JSON.stringify(report.bad.slice(0,12)));
-    assert.deepEqual(report.bad,[],id+' '+width+' '+label);
+    if(report.bad.length)failures.push({id,width,label,issues:report.bad});
    }
   }
  }
+ assert.deepEqual(failures,[],'negative network label/indicator content');
  return checks;
 }
 module.exports={verifyCardContent};
@@ -127,6 +141,7 @@ if(require.main===module)(async()=>{
  const b=await (engine==='webkit'?webkit:chromium).launch(opts);try{
  const p=await lab(b,'overview',{width:320,height:900});
  const widths=(process.env.NF_CARD_WIDTHS||'320,390,725,1450').split(',').map(Number);
- const checks=await verifyCardContent(p,widths),negative=await verifyNegativeNet(p,widths);await p.close();assert.deepEqual(errors,[]);console.log('PASS',engine,checks,'long-data contour/card checks with stock style restoration;',negative,'negative network badge checks');
+ const fallback=process.env.NF_CARD_EXTRA_SYSTEM_FONT==='1';
+ const checks=await verifyCardContent(p,widths,true,fallback),negative=fallback?0:await verifyNegativeNet(p,widths);await p.close();assert.deepEqual(errors,[]);console.log('PASS',engine,checks,'long-data contour/card checks with stock style restoration;',negative,'negative network badge checks');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

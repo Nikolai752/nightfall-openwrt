@@ -278,10 +278,14 @@ jobs:
         run: |
           node tools/test-overview-studio.cjs
           node tools/test-overview-card-adversity.cjs
+          node tools/test-wifi-info-signal.cjs
+          node tools/test-wan-stock-rate-fit.cjs
           # Fresh processes bound renderer memory without dropping any width or preset.
           for presets in glass,win11; do
             for widths in 320,390 725,1450; do
               NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-contour-content.cjs
+              # Same 11 forms with synthetic alternate system font metrics.
+              NF_CARD_EXTRA_SYSTEM_FONT=1 NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-contour-content.cjs
               NF_CARD_PRESETS="$presets" NF_CARD_WIDTHS="$widths" node tools/test-overview-meter-contours.cjs
             done
           done

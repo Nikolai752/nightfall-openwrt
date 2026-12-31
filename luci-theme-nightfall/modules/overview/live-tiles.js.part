@@ -295,6 +295,19 @@ function liveStrip() {
 		trim(now);
 	}
 
+	// Separate only the presentation of a rate's unit; board/other readers
+	// still receive the same complete textContent. Do not animate across units.
+	function renderWanRate(el, arrow, rate, missing = '–') {
+		let num = el.querySelector('.nf-wan-number'), unit = el.querySelector('.nf-wan-unit');
+		if(!rate || !num || !unit || unit.textContent!==rate[1]){
+			if(num?._nfR) cancelAnimationFrame(num._nfR);
+			if(!rate){setNum(el,missing);return;}
+			num=E('span',{class:'nf-wan-number'});
+			el.replaceChildren(num,' ',E('span',{class:'nf-wan-unit'},rate[1]));
+		}
+		setNum(num,arrow+' '+rate[0]);
+	}
+
 	function render() {
 		if (!S.last) return;
 		const lastOf = a => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
@@ -315,10 +328,10 @@ function liveStrip() {
 		const rx = fresh('wan',15)?lastOf(S.rx):null, tx = fresh('wan',15)?lastOf(S.tx):null;
 		if (rx != null) {
 			const r = fmtRate(rx), u = tx==null ? null : fmtRate(tx);
-			setNum(R.wanV, '↓ ' + r[0] + ' ' + r[1]);
-			setNum(R.wanS, u ? '↑ ' + u[0] + ' ' + u[1] : '–');
+			renderWanRate(R.wanV,'↓',r);
+			renderWanRate(R.wanS,'↑',u);
 		}
-		else { setNum(R.wanV,S.wan?'–':tr('WAN не найден'));setNum(R.wanS,'–'); }
+		else { renderWanRate(R.wanV,'↓',null,S.wan?'–':tr('WAN не найден'));renderWanRate(R.wanS,'↑',null); }
 		sp.wan.update(S.t, [ S.rx, S.tx ], niceCeil(Math.max(12500, ...S.rx.filter(v => v != null), ...S.tx.filter(v => v != null))));
 
 		/* CPU */

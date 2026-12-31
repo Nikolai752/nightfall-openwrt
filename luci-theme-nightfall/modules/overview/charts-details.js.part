@@ -437,7 +437,9 @@ function openInfo(key, from) {
 	const two = v => String(v).padStart(2, '0');
 	const value = x => Number.isFinite(x) && x >= 0 && x <= Number.MAX_SAFE_INTEGER;
 	const when = ts => { if (!value(ts) || ts > 8640000000000) return '–'; const d = new Date(ts * 1000); return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); };
-	const row = (a, b, bar) => E('div', { class: 'nf-info-row' }, [ E('span', {}, a), bar != null ? E('span', { class: 'nf-info-bar' }, E('i', { class: bar > 90 ? 'low' : bar > 75 ? 'mid' : '', style: 'width:' + Math.max(2, Math.min(100, bar)) + '%' })) : '', E('b', {}, b) ]);
+	// Utilization bars retain their original high-is-bad classes. Radio
+	// strength is the opposite and supplies a class matching its own label.
+	const row = (a, b, bar, kind) => E('div', { class: 'nf-info-row' }, [ E('span', {}, a), bar != null ? E('span', { class: 'nf-info-bar' }, E('i', { class: kind ?? (bar > 90 ? 'low' : bar > 75 ? 'mid' : ''), style: 'width:' + Math.max(2, Math.min(100, bar)) + '%' })) : '', E('b', {}, b) ]);
 	const head = t => E('div', { class: 'nf-info-h' }, t);
 	const fill = (...n) => body.replaceChildren(...n.flat().filter(Boolean));
 	const dur = sec => { const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60); return (d ? d + tr(' д ') : '') + (d || h ? h + tr(' ч ') : '') + m + tr(' мин'); };
@@ -457,16 +459,25 @@ function openInfo(key, from) {
 	}
 	else if (key === 'cli') {
 		Promise.all([ overviewWifiStations(), overviewWifiContext(), L.require('nightfall-devid').catch(() => null) ]).then(([ wifi, ctx, DEVID ]) => {
-			const cl = ctx.rows(wifi.stations).sort((a, b) => (a.signal || -200) - (b.signal || -200));
+			// Normalize the integer iwinfo RPC type and its decimal-string equivalent.
+			// Match the native Wi-Fi card's display range; 0 is not a measurement.
+			const dbm = v => {
+				if (typeof v === 'string' && /^-\d+(?:\.\d+)?$/.test(v.trim())) v = Number(v);
+				return Number.isFinite(v) && v >= -127 && v < 0 ? v : null;
+			};
+			const cl = ctx.rows(wifi.stations).sort((a, b) => (dbm(a.signal) ?? -200) - (dbm(b.signal) ?? -200));
 			const note = wifi.partial && E('div', { class: 'nf-dnote' }, wifiPartialLabel());
 			if (!cl.length) { fill(note || E('div', { class: 'nf-empty' }, tr('Сейчас по Wi‑Fi никто не подключён.'))); return; }
-			const q = v => v >= -60 ? tr('отлично') : v >= -67 ? tr('хорошо') : v >= -75 ? tr('слабовато') : tr('плохо');
+			// Keep this dialog's existing -60/-67/-75 thresholds and wording;
+			// derive the text and semantic color together, never from bar length.
+			const q = v => v == null ? null : v >= -60 ? [ 'signal-ok', tr('отлично') ] : v >= -67 ? [ 'signal-ok', tr('хорошо') ] : v >= -75 ? [ 'signal-warn', tr('слабовато') ] : [ 'signal-bad', tr('плохо') ];
 			fill(cl.map(c => {
 				const mac = nameKey(c.mac), h = ctx.names[mac] || {}, id = typeof DEVID?.identify === 'function' && mac ? DEVID.identify(mac, h.name || '') : null;
 				if (c.proxy) return row(c.displayName === c.ip ? c.ip : c.displayName + ' · ' + c.ip, (c.wds ? 'WDS' : tr('За ретранслятором')) + ' · ' + c.proxyState, null);
 				const name = c.displayName || (!c.proxyStation && h.name) || (id && id.known ? [ id.label || tr('Устройство'), id.vendor && id.vendor !== id.label ? id.vendor : '' ].filter(Boolean).join(' ') : '') || (h.ipaddrs || [])[0] || mac;
 				const rate = c.tx && c.tx.rate ? ' · ↓ ' + nf0.format(c.tx.rate / 1000) + tr(' Мбит/с') : '';
-				return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (c.signal != null ? c.signal + tr(' дБм · ') + q(c.signal) : '–') + rate, c.signal != null ? Math.max(0, Math.min(100, (c.signal + 95) * 100 / 50)) : null);
+				const signal = dbm(c.signal), quality = q(signal);
+				return row(name + ' · ' + c.dev + (id && id.priv ? tr(' · частный MAC') : ''), (quality ? signal + tr(' дБм · ') + quality[1] : '–') + rate, quality ? Math.max(0, Math.min(100, (signal + 95) * 100 / 50)) : null, quality?.[0]);
 			}), note, E('div', { class: 'nf-dnote' }, tr('Сверху самые слабые. Цвет полосы: чем длиннее, тем лучше сигнал. График по часам: Монитор → История → «Сигнал Wi‑Fi по часам».')));
 		}).catch(() => fill(E('div', { class: 'nf-empty' }, tr('Не удалось получить данные Wi‑Fi'))));
 	}
