@@ -1237,11 +1237,29 @@ const tgIcon = await p.$eval('.nfm-tab[data-ic="tg"]', el => {
 				const tgSwitches = await switchSizes('.nfm-tg-strip');
 				for (const section of ['notify','bot']) {
 					await openTg(section);
+					if (section === 'notify') {
+						const recovery = p.locator('.nfm-tg-dialog[open] input[aria-label="Восстановление связи с Telegram"]');
+						if (!await recovery.isChecked()) bad(vn + ': отсутствующее значение восстановления связи должно быть включено');
+						const saved = [];
+						for (const value of ['0', '1']) {
+							await recovery.click();
+							if (await recovery.isChecked() !== (value === '1')) bad(vn + ': переключатель восстановления связи не изменился');
+							const beforeSave = CFG_SET_CALLS.length;
+							await p.locator('.nfm-tg-dialog[open] button:has-text("Сохранить настройки")').click();
+							await p.waitForFunction(() => document.querySelector('.nfm-tg-dialog[open] [role="status"]')?.textContent === 'Настройки Telegram сохранены.');
+							const args = CFG_SET_CALLS[beforeSave] || [];
+							if (CFG_SET_CALLS.length !== beforeSave + 1 || !args.includes('TG_RECOVERY_NOTICE=' + value) || !args.includes('TG_ALERTS=1') || !args.includes('TG_BOT=1'))
+								bad(vn + ': нет отдельного числового сохранения восстановления связи или изменены предупреждения/кнопки бота');
+							saved.push(args.filter(arg => !arg.startsWith('TG_RECOVERY_NOTICE=')).sort().join('\n'));
+						}
+						if (saved[0] !== saved[1]) bad(vn + ': переключение восстановления связи меняет другие настройки Telegram');
+					}
 					tgSwitches.push(...await switchSizes('.nfm-tg-dialog[open]'));
 					await closeTg();
 				}
 				await openTg('connection');
-				if (tgSwitches.length !== 8) bad(vn + ': TG Bot должен содержать восемь переключателей в раскрытых разделах, найдено=' + tgSwitches.length);
+				if (tgSwitches.length !== 9) bad(vn + ': TG Bot должен содержать девять переключателей в раскрытых разделах, найдено=' + tgSwitches.length);
+				if (!await p.locator('.nfm-tg-page input.nfm-toggle[aria-label="Восстановление связи с Telegram"]').count()) bad(vn + ': отсутствует отдельный переключатель восстановления связи');
 				if (!await p.locator('.nfm-tg-page input.nfm-toggle[aria-label*="Предупреждать о перегреве при максимальном PWM"]').count()) bad(vn + ': отсутствует отдельный переключатель FAN_ALERTS в настройках Telegram');
 				if (tgSwitches.some(x => Math.abs(x.width - 40) > 1 || Math.abs(x.height - 23) > 1))
 					bad(vn + ': переключатели TG Bot имеют неправильный размер: ' + JSON.stringify(tgSwitches));

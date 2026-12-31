@@ -94,7 +94,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass �
 - 状态 → 设备：列表/拓扑图、详情、流量、速率历史、分组及访问规则。
 - 状态 → 资源监控：13 个选项卡，涵盖诊断、程序、服务、历史、流量及 Telegram。
 - 应用流量统计、DNS Observer、VPN/直连、历史持久化及 Lite；分类限制另有说明。
-- Telegram：告警、报告、机器人、实时组件、管理及敏感操作确认。
+- Telegram：告警、报告、机器人、实时组件、管理及敏感操作确认。 在“Telegram → 通知”中可单独关闭命令接收恢复通知，而不影响重启提醒。
 - 签名更新、备份和恢复，自适应移动端界面。
 
 **[完整功能参考](docs/FEATURES.zh-CN.md)** · **[Nightfall 功能展示](docs/SHOWCASE.zh-CN.md)**

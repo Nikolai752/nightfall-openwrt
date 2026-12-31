@@ -8,6 +8,7 @@ printf '{ "version": "1.28.6-rc1", "build": "test" }\n' > "$ROOT/www/luci-static
 echo test-router > "$ROOT/proc/sys/kernel/hostname"
 cat > "$ROOT/etc/nightfall-monitor.conf" <<'EOF'
 TG=1
+TG_RECOVERY_NOTICE=0
 TG_TOKEN=old-secret-token
 TG_PROXY=socks5://user:password@127.0.0.1:1080
 TEMP_WARN=80
@@ -149,6 +150,7 @@ done
 grep -q 'Архив загружен:' "$TMP/upload-preview"
 UPLOADED="$TMP/backups/nightfall-backup-upload-0123abcd.tar.gz"
 cmp "$ARCHIVE" "$UPLOADED"
+tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -qx 'TG_RECOVERY_NOTICE=0'
 tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_TOKEN=$'
 tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_PROXY=$'
 ! tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q 'old-secret-token'
@@ -156,13 +158,14 @@ tar -xOzf "$ARCHIVE" etc/nightfall-monitor.conf | grep -q '^TG_PROXY=$'
 
 echo "== preview and restore =="
 echo '{"theme":"changed"}' > "$ROOT/etc/nightfall-prefs.json"
-sed -i 's/^TG_TOKEN=.*/TG_TOKEN=current-secret-token/' "$ROOT/etc/nightfall-monitor.conf"
+sed -i 's/^TG_TOKEN=.*/TG_TOKEN=current-secret-token/; s/^TG_RECOVERY_NOTICE=.*/TG_RECOVERY_NOTICE=1/' "$ROOT/etc/nightfall-monitor.conf"
 "$TOOL" restore "$ARCHIVE" > "$TMP/preview"
 grep -q 'Предварительный просмотр' "$TMP/preview"
 grep -q 'changed' "$ROOT/etc/nightfall-prefs.json"
 "$TOOL" restore "$ARCHIVE" apply > "$TMP/restore"
 grep -q 'night' "$ROOT/etc/nightfall-prefs.json"
 grep -q '^TG_TOKEN=current-secret-token$' "$ROOT/etc/nightfall-monitor.conf"
+grep -qx 'TG_RECOVERY_NOTICE=0' "$ROOT/etc/nightfall-monitor.conf"
 (cd "$ROOT" && sha256sum -c "$TMP/relay-before.sha256" >/dev/null)
 echo "Relay pairing/TLS settings: sysupgrade keep list only; Nightfall backup/restore leaves them untouched"
 

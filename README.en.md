@@ -94,7 +94,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.
 - Application accounting, DNS Observer, VPN/Direct, persistent history and Lite mode; classification limits documented separately.
-- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions.
+- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions. Under Telegram → Notifications, command-reception recovery notices can be muted independently of reboot alerts.
 - Signed updates, backup and recovery, adaptive mobile interface.
 
 **[Complete feature reference](docs/FEATURES.en.md)** · **[Nightfall showcase](docs/SHOWCASE.en.md)**

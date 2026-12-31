@@ -6169,3 +6169,9 @@ msgstr "Mean"
 
 msgid "Точки измерений"
 msgstr "Data points"
+
+msgid "Восстановление связи с Telegram"
+msgstr "Telegram connection recovery"
+
+msgid "Сообщать о восстановлении получения команд после сбоя связи. Не влияет на уведомления о перезагрузке, команды и диагностику."
+msgstr "Notify when command reception recovers after a connection outage. Does not affect reboot alerts, commands or diagnostics."

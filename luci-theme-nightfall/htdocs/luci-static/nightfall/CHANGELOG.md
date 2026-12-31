@@ -12,6 +12,8 @@
 - Индикатор связи и отметки порогов остаются внутри фигурной карточки даже на предельных значениях. В системном режиме высокой контрастности заполнение шкалы приборов больше не сливается с фоном. В истории пропуски не затирают достоверные поля дубликата; ошибочный ответ сборщика не выдаётся за измерение.
 - На штатной плитке WAN единицы скорости больше не обрезаются. В окне «Wi-Fi клиенты» цвет полосы соответствует качеству сигнала: сильный сигнал больше не помечается красным.
 
+- **Telegram.** В «Telegram → Уведомления» появился независимый переключатель сообщений о восстановлении получения команд после сбоя связи. По умолчанию включён, в том числе при обновлении. Отключение не затрагивает перезагрузки, другие предупреждения, обработку команд и диагностику.
+
 ### English
 
 - 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
@@ -26,6 +28,8 @@
 - Connection and threshold markers stay inside custom-shaped cards even at the ends of the scale. Instrument bars remain distinct from their tracks in system forced-colors mode. In chart history, missing fields in duplicate samples no longer erase valid values; failed collector replies are not displayed as measurements.
 - The stock WAN tile shows the full speed unit. In Wi-Fi client details, bar colors now follow signal quality: a strong signal is no longer marked red.
 
+- **Telegram.** Telegram → Notifications now has an independent switch for command-reception recovery notices after a connection outage. Enabled by default, including upgrades. Muting leaves reboot alerts, other warnings, command processing and diagnostics unchanged.
+
 ### 中文
 
 - 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
@@ -38,6 +42,7 @@
 - 指标缺失时，卡片不会将其显示为零或正常。首次统计请求失败后，卡片会自动重试，无需刷新页面。实际测量到的零值会保留；历史图表会标明采样时间。本地设置损坏也不会妨碍时钟和原生登录表单加载。异形卡片可以完整显示长数值、采样时间和风扇读数；默认卡片的布局保持不变。全局登录编辑器会显示保存中的状态；服务器未响应时会解除锁定并保留草稿，不会自动重发写入。
 - 即使数值达到量程边界，连接指示点和阈值标记也保持在异形卡片内。在系统强制颜色模式下，仪表条的填充部分不再与背景融为一色。历史记录中，重复样本的缺失字段不会覆盖有效值；采集失败的响应不会被当作测量结果。
 - 默认 WAN 卡片完整显示速率单位。Wi-Fi 客户端详情中的信号条颜色现在与信号质量一致，强信号不再显示为红色。
+- **Telegram。** 在“Telegram → 通知”中新增独立开关，用于控制命令接收在连接中断后恢复时的通知。默认启用，升级后亦然。关闭不会影响重启提醒、其他告警、命令处理或诊断。
 
 ## v1.33.7 · Журнал роутера, значки тем и стриминг Яндекса
 
