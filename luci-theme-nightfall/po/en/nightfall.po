@@ -4729,3 +4729,6 @@ msgstr "Select"
 
 msgid "Открыть"
 msgstr "Open"
+
+msgid "Южный берег"
+msgstr "Vice Coast"

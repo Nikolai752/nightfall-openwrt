@@ -4736,3 +4736,6 @@ msgstr "选择"
 
 msgid "Открыть"
 msgstr "打开"
+
+msgid "Южный берег"
+msgstr "南部海岸"

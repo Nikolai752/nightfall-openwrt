@@ -226,7 +226,7 @@
 		var enums = {
 			navOpenMode:'click hover', fontFam:' system rounded humanist serif mono', icStyle:'line duo big', mode:'auto light dark',
 			ovCols:'0 1 2 3', density:'normal compact', font:'sm md lg', radius:'sharp md round', glass:'on off',
-			loginBg:'mica flat aurora waves tod rain sunset mountains city space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn seasonal',
+			loginBg:'mica flat aurora waves tod rain sunset mountains city vicecoast space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn seasonal',
 			worldTime:'auto day night theme', worldQuality:'auto eco normal max', worldWeather:'random real clear',
 			style:' glass mac', constKind:'off net bubbles meteors rain sparks matrix petals ripples orbits confetti', ovSize:'sm md lg', glassTone:'auto light dark',
 			chart:'area line bars step', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula', chartW:'1 2 3',

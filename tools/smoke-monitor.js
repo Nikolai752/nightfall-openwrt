@@ -369,6 +369,7 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 			const u = new URL(r.request().url());
 			if (u.pathname === '/page') return r.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="ru"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="http://t.local/c.css"></head><body><div id=m></div></body></html>' });
 			if (u.pathname === '/c.css') return r.fulfill({ contentType: 'text/css', body: fs.readFileSync(CSS) });
+			if (u.pathname === '/backgrounds/vicecoast.webp') return r.fulfill({ path: path.join(path.dirname(CSS), 'backgrounds/vicecoast.webp') });
 			return r.fulfill({ status: 404, body: '' });
 		});
 		await p.goto('http://t.local/page');
@@ -378,7 +379,12 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 		await p.waitForFunction(() => window.__mod._state.last);
 		if (process.env.NF_MONITOR_MATERIAL_ONLY || vn === 'desktop') {
 			await require('./test-monitor-action-material')(p, !!process.env.NF_MONITOR_MATERIAL_ONLY && vn === 'desktop');
-			if (process.env.NF_MONITOR_MATERIAL_ONLY) { await p.close(); continue; }
+			if (process.env.NF_MONITOR_MATERIAL_ONLY) {
+				await require('./test-monitor-vice-coast')(p);
+				const materialErrors = errs.filter(e => !/Failed to load resource|404/.test(e));
+				if (materialErrors.length) bad(vn + ': ' + materialErrors.join('; '));
+				await p.close(); continue;
+			}
 		}
 		await checkNativeWdsEntry(p, vn);
 		if (process.env.NF_WIFI_ONLY) {

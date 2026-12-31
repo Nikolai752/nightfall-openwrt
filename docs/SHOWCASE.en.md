@@ -133,7 +133,7 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 
 ## Seasons and personalization
 
-Windows 11 (Mica), Liquid Glass and macOS, 30 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
+Windows 11 (Mica), Liquid Glass and macOS, 31 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
 
 In v1.33.6 Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons. At low blur settings (0–8 px), floating panels use a solid surface for readability.
 
@@ -189,3 +189,9 @@ Standard pages use Nightfall styling and retain LuCI’s original logic. Example
 Signed TAR installation and updates, compatibility checks and rollback, backup, Lite mode and external history storage. APK-to-TAR is a separate migration path, not an upgrade of all OpenWrt packages.
 
 [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md) · [APK → TAR](PACKAGED-INSTALLS.en.md) · [Backup](backup-restore.en.md) · [Traffic / IPv6 / RAM](traffic-accounting.en.md) · [WDS](native-wds.md) · [FAQ](../FAQ.en.md)
+
+### Vice Coast · new preset
+
+Actual Nightfall frontend on an isolated fixture with synthetic telemetry and original scenery.
+
+[Dark](media/vice-coast/overview-dark.jpg) · [Light](media/vice-coast/overview-light.jpg) · [Mobile](media/vice-coast/mobile-dark.jpg)

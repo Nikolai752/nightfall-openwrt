@@ -133,7 +133,7 @@
 
 ## 四季与个性化
 
-Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+Windows 11（Mica）、Liquid Glass 与 macOS、31 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
 
 从 v1.33.6 起，在 Liquid Glass 模式下，资源监控中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。低模糊设置 (0–8 px) 下，浮动面板使用不透明底色，便于阅读。
 
@@ -189,3 +189,9 @@ Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色�
 签名 TAR 安装与更新、兼容性检查和回滚、备份、Lite 模式及外置历史存储。APK→TAR 为单独迁移路径，并非更新全部 OpenWrt 软件包。
 
 [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md) · [APK → TAR](PACKAGED-INSTALLS.zh-CN.md) · [Backup](backup-restore.zh-CN.md) · [Traffic / IPv6 / RAM](traffic-accounting.zh-CN.md) · [WDS](native-wds.md) · [FAQ](../FAQ.zh-CN.md)
+
+### 南部海岸 · 新预设
+
+隔离测试环境中的实际 Nightfall 前端，图景为原创，遥测数据均为模拟数据。
+
+[深色](media/vice-coast/overview-dark.jpg) · [浅色](media/vice-coast/overview-light.jpg) · [手机](media/vice-coast/mobile-dark.jpg)
