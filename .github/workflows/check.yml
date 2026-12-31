@@ -250,7 +250,8 @@ jobs:
   personalization:
     name: Personalization studio · ${{ matrix.engine }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # WPE runs the full 30-preset matrix more slowly than Chromium; do not skip states.
+    timeout-minutes: ${{ matrix.engine == 'webkit' && 90 || 30 }}
     strategy:
       fail-fast: false
       matrix:
