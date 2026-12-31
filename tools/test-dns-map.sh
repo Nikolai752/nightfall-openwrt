@@ -16,6 +16,16 @@ NOW=1795032000
 printf '192.0.2.1|YouTube|%s|r1---sn.googlevideo.com\n192.0.2.1|Netflix|%s|static.netflix.com\n192.0.2.2|WrongApp|%s|www.youtube.com\n192.0.2.3|Одноклассники|%s|cdn.okcdn.ru\n192.0.2.4|RuTube|%s|cdn.rtbcdn.ru\n192.0.2.5|LegacyApp|%s\n' "$((NOW-30000))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" "$((NOW-60))" > "$TMP/map"
 cat > "$TMP/dns.log" <<'LOG'
 dnsmasq[1]: query[A] api.telegram.org from 127.0.0.1
+dnsmasq[1]: reply graphql.kinopoisk.ru is 198.51.100.1
+dnsmasq[1]: reply hd.kinopoisk.ru is 198.51.100.2
+dnsmasq[1]: reply music.yandex.ru is 198.51.100.3
+dnsmasq[1]: reply api.music.yandex.ru is 198.51.100.4
+dnsmasq[1]: reply edge-01.strm.yandex.net is 198.51.100.5
+dnsmasq[1]: reply strm.yandex.ru is 198.51.100.6
+dnsmasq[1]: reply cdn.strm.yandex.net is 198.51.100.7
+dnsmasq[1]: reply tracking.ott.yandex.net is 198.51.100.8
+dnsmasq[1]: reply uniproxy.alice.yandex.net is 198.51.100.9
+dnsmasq[1]: reply yastatic.net is 198.51.100.10
 Nov 18 19:10:58 dnsmasq[1]: query[A] www.youtube.com from 127.0.0.1
 Nov 18 19:10:58 dnsmasq[1]: reply www.youtube.com is <CNAME>
 dnsmasq[1]: reply api.telegram.org is 203.0.113.80
@@ -87,6 +97,16 @@ sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.lis
 has() { grep -Fqx "$1" "$TMP/map" || { echo "FAIL: missing $1" >&2; cat "$TMP/map" >&2; exit 1; }; }
 lacks() { grep -Fq "$1" "$TMP/map" && { echo "FAIL: unexpected $1" >&2; exit 1; } || :; }
 has "203.0.113.70|VK Видео|$NOW|vkvideo.ru"
+has "198.51.100.1|Кинопоиск|$NOW|graphql.kinopoisk.ru"
+has "198.51.100.2|Кинопоиск|$NOW|hd.kinopoisk.ru"
+has "198.51.100.3|Яндекс Музыка|$NOW|music.yandex.ru"
+has "198.51.100.4|Яндекс Музыка|$NOW|api.music.yandex.ru"
+has "198.51.100.5|Яндекс · стриминг|$NOW|edge-01.strm.yandex.net"
+has "198.51.100.6|Яндекс · стриминг|$NOW|strm.yandex.ru"
+has "198.51.100.7|Яндекс · стриминг|$NOW|cdn.strm.yandex.net"
+has "198.51.100.8|Яндекс|$NOW|tracking.ott.yandex.net"
+has "198.51.100.9|Яндекс|$NOW|uniproxy.alice.yandex.net"
+has "198.51.100.10|Яндекс|$NOW|yastatic.net"
 lacks "203.0.113.70|Apple|"
 has "203.0.113.71|Apple|$NOW|api.push.apple.com"
 has "203.0.113.72|Plati.Market|$NOW|plati.market"
@@ -111,6 +131,9 @@ has "203.0.113.15|MAX|$NOW|videostun17.okcdn.ru"
 has "203.0.113.16|MAX|$NOW|call123-abc.vkuser.net"
 # Passive Observer import: same catalog classifier, strict TTL expiry, and no DNS-log dependency.
 cat > "$TMP/observer.map" <<EOF
+198.51.100.50|graphql.kinopoisk.ru|$((NOW+300))|192.0.2.10|02:00:00:00:00:01
+198.51.100.50|strm.yandex.net|$((NOW+300))|192.0.2.11|02:00:00:00:00:02
+198.51.100.50|music.yandex.ru|$((NOW+300))|192.0.2.12|02:00:00:00:00:03
 203.0.113.20|rr1---sn.googlevideo.com|$((NOW+300))|192.168.7.214|02:31:70:22:00:13
 203.0.113.21|api.max.ru|$((NOW+120))|192.168.7.110|02:31:70:22:00:1d
 203.0.113.22|www.youtube.com|$((NOW+180))|192.168.7.214|02:31:70:22:00:13
@@ -124,6 +147,9 @@ cat > "$TMP/observer.map" <<EOF
 EOF
 printf '192.0.2.99|YouTube|%s|expired.youtube.com\n' "$((NOW-1))" > "$TMP/observer-apps.map"
 sh "$HELPER" "$ROOT/luci-app-nightfall-monitor/root/usr/share/nightfall/apps.list" "$TMP/no-user-rules" "$TMP/observer-apps.map" "$NOW" observer < "$TMP/observer.map"
+grep -Fqx "198.51.100.50|Кинопоиск|$((NOW+300))|graphql.kinopoisk.ru|192.0.2.10" "$TMP/observer-apps.map"
+grep -Fqx "198.51.100.50|Яндекс · стриминг|$((NOW+300))|strm.yandex.net|192.0.2.11" "$TMP/observer-apps.map"
+grep -Fqx "198.51.100.50|Яндекс Музыка|$((NOW+300))|music.yandex.ru|192.0.2.12" "$TMP/observer-apps.map"
 grep -Fqx "203.0.113.20|YouTube|$((NOW+300))|rr1---sn.googlevideo.com|192.168.7.214" "$TMP/observer-apps.map" || { echo "FAIL: Observer YouTube import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.21|MAX|$((NOW+120))|api.max.ru|192.168.7.110" "$TMP/observer-apps.map" || { echo "FAIL: Observer MAX import" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }
 grep -Fqx "203.0.113.22|YouTube|$((NOW+180))|www.youtube.com|192.168.7.214" "$TMP/observer-apps.map" || { echo "FAIL: shared IP YouTube association lost" >&2; cat "$TMP/observer-apps.map" >&2; exit 1; }

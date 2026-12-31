@@ -208,6 +208,25 @@ BEGIN {
   mapadd("46.243.182.113","Example","192.168.7.214")
   mapfinish()
   if (appof("46.243.182.113","192.168.7.214","tcp","80") != "Example" || !disagree) failed++
+  # One CDN address shared by unrelated clients: separate only explicit evidence.
+  mapadd("198.51.100.245","Кинопоиск","192.0.2.10","observer","graphql.kinopoisk.ru")
+  mapadd("198.51.100.245","Яндекс Музыка","192.0.2.11","observer","music.yandex.ru")
+  mapadd("198.51.100.245","Яндекс · стриминг","192.0.2.12","observer","edge.strm.yandex.net")
+  mapadd("198.51.100.245","Кинопоиск","")
+  mapadd("198.51.100.245","Яндекс · стриминг","")
+  mapfinish()
+  check("198.51.100.245","192.0.2.10","Кинопоиск")
+  check("198.51.100.245","192.0.2.11","Яндекс Музыка")
+  check("198.51.100.245","192.0.2.12","Яндекс · стриминг")
+  check("198.51.100.245","192.0.2.13","Прочее · Общий IP (CDN)")
+  mapadd("198.51.100.245","Яндекс Музыка","192.0.2.10","observer","music.yandex.ru")
+  mapfinish()
+  check("198.51.100.245","192.0.2.10","Прочее · Общий IP (CDN)")
+  # Existing connections retain the original app label, not a retroactive split.
+  sp3["old-yandex"]="tcp"; sdp["old-yandex"]="443"
+  flowapp["old-yandex"]="Яндекс"; origin["old-yandex"]="dnsmasq"
+  check_flow("old-yandex","198.51.100.245","192.0.2.12","Яндекс",0)
+  check_flow("old-yandex","198.51.100.245","192.0.2.12","Яндекс · стриминг",1)
   if (failed) exit 1
 }
 AWK

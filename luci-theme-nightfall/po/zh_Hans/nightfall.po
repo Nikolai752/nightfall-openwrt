@@ -2604,6 +2604,15 @@ msgstr "这不是 Nightfall 设置文件。"
 msgid "Яндекс"
 msgstr "Yandex"
 
+msgid "Кинопоиск"
+msgstr "Kinopoisk"
+
+msgid "Яндекс Музыка"
+msgstr "Yandex 音乐"
+
+msgid "Яндекс · стриминг"
+msgstr "Yandex · 流媒体"
+
 msgid "Яркие"
 msgstr "鲜艳"
 

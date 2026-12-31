@@ -24,6 +24,8 @@ const data = {
     ['20261101', '192.0.2.10', 'YouTube', 'VPN', 999, 1]
   ]
 };
+for (const name of ['Кинопоиск', 'Яндекс Музыка', 'Яндекс · стриминг']) check(api.appTrafficCategory(name) === 'Видео и развлечения', name + ' category');
+check(api.appTrafficCategory('Яндекс') === 'Поиск и сервисы', 'generic Yandex stays in search and services');
 const all = api.sumMonitorAppTraffic(data, 7, '');
 check(all.routes.VPN === 1445, 'VPN total across today and history');
 check(all.routes.Direct === 1370, 'Direct total across today and history');
