@@ -56,10 +56,10 @@
 .nfm-log-diagnostics-head { display:grid; gap:3px; font-size:12px; flex:1 1 180px; }
 .nfm-log-diagnostics-head span, .nfm-log-diagnostic small, .nfm-log-diagnostics-empty { color:var(--nfm-dim); font-size:12px; font-weight:400; }
 .nfm-log-diagnostic-list { flex:4 1 360px; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:7px; }
-.nfm-log-diagnostic { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; align-items:center; padding:8px 10px; border:1px solid var(--nfm-border); border-radius:var(--log-r); text-align:left; color:var(--nfm-text); background:var(--nfm-card); cursor:pointer; }
+.nfm-log-diagnostic-list > .nfm-log-diagnostic { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 8px; align-items:center; min-width:0; width:100%; white-space:normal; overflow-wrap:anywhere; padding:8px 10px; border:1px solid var(--nfm-border); border-radius:var(--log-r); text-align:left; color:var(--nfm-text); background:var(--nfm-card); cursor:pointer; }
 .nfm-log-diagnostic:hover, .nfm-log-diagnostic.on { border-color:var(--nfm-accent); background:var(--log-tint); }
 .nfm-log-diagnostic b { font-size:13px; font-variant-numeric:tabular-nums; }
-.nfm-log-diagnostic small { grid-column:1/-1; }
+.nfm-log-diagnostic small { grid-column:1/-1; min-width:0; white-space:normal; }
 .nfm-log-diagnostic.crit b { color:var(--nfm-log-crit); } .nfm-log-diagnostic.warn b { color:var(--nfm-log-warn); }
 .nfm-log-workspace { position:relative; border-block:1px solid var(--nfm-border); }
 .nfm-rlog { max-height:min(620px,68vh); overflow:auto; scrollbar-width:thin; }

@@ -618,6 +618,12 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				if (!await fullWidth()) bad(vn + ': кнопка закрытия не вернула полный список');
 				await p.locator('.nfm-log-diagnostic').filter({ hasText: 'WAN / интернет' }).click();
 				await p.waitForTimeout(200);
+				const diagFits = await p.locator('.nfm-log-diagnostic-list').evaluate(list => {
+					const buttons = Array.from(list.children, button => button.getBoundingClientRect());
+					return list.scrollWidth <= list.clientWidth + 1 && buttons.every((a, i) => buttons.slice(i + 1).every(b =>
+						a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+				});
+				if (!diagFits) bad(vn + ': подсказка активного фильтра перекрывает соседние кнопки');
 				const focused = await p.evaluate(() => ({
 					text: Array.from(document.querySelectorAll('.nfm-rlog-item')).map(e => e.textContent).join('|'),
 					active: Array.from(document.querySelectorAll('.nfm-log-diagnostic.on')).map(e => e.textContent).join('|')
