@@ -607,9 +607,18 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 				const stayedOpen = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && el.open; }, repeatedKey);
 				if (!stayedOpen) bad(vn + ': раскрытая группа повторов свернулась после обновления интерфейса');
 				const currentRepeated = p.locator('.nfm-rlog-item[data-log-key]').filter({ has: p.locator('.nfm-log-repeat') }).first();
-				await currentRepeated.locator('summary').click();
-				await p.waitForTimeout(100);
+				for (const selector of ['.nfm-log-close', '.nfm-log-detail > button']) {
+					const control = currentRepeated.locator(selector);
+					await control.focus();
+					await p.evaluate(() => window.__runMonitorTick());
+					if (!await control.evaluate(el => el === document.activeElement)) bad(vn + ': опрос журнала сбросил фокус с ' + selector);
+				}
+				await p.keyboard.press('Escape');
+				if (!await currentRepeated.locator('summary').evaluate(el => !el.parentElement.open && el === document.activeElement))
+					bad(vn + ': Escape после опроса не закрыл детали с возвратом фокуса к записи');
 				await p.evaluate(() => window.__runMonitorTick());
+				if (!await currentRepeated.locator('summary').evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос сбросил фокус с закрытой записи');
 				const stayedClosed = await p.evaluate(key => { const el = Array.from(document.querySelectorAll('.nfm-rlog-item')).find(x => x.getAttribute('data-log-key') === key); return !!el && !el.open; }, repeatedKey);
 				if (!stayedClosed) bad(vn + ': закрытая группа самопроизвольно раскрылась после обновления интерфейса');
 				if (!await fullWidth()) bad(vn + ': после закрытия журнал не вернулся на всю ширину');
@@ -624,6 +633,16 @@ async function checkReportModalContainment(p, vn, vp, kind) {
 						a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
 				});
 				if (!diagFits) bad(vn + ': подсказка активного фильтра перекрывает соседние кнопки');
+				const activeDiagnostic = p.locator('.nfm-log-diagnostic.on');
+				await activeDiagnostic.focus();
+				await p.evaluate(() => window.__runMonitorTick());
+				if (!await activeDiagnostic.evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос сбросил фокус с диагностики');
+				const logSearch = p.locator('.nfm-log-filters input');
+				await logSearch.focus();
+				await p.evaluate(() => window.__runMonitorTick());
+				if (!await logSearch.evaluate(el => el === document.activeElement))
+					bad(vn + ': опрос журнала перехватил фокус у поиска');
 				const focused = await p.evaluate(() => ({
 					text: Array.from(document.querySelectorAll('.nfm-rlog-item')).map(e => e.textContent).join('|'),
 					active: Array.from(document.querySelectorAll('.nfm-log-diagnostic.on')).map(e => e.textContent).join('|')

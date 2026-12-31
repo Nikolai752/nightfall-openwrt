@@ -45,7 +45,9 @@
 - **Wi‑Fi extras:** 2.4/5 GHz comparison, recommendations for weak signal and frequent disconnects, a client join/leave journal.
 - **Settings checks** in Security (root password, Wi‑Fi encryption, SSH password login, HTTPS for LuCI), a period picker and CSV export in Log, and a per-service log button in Services.
 - **Blocking offenders:** in Security a "Close for 24 h" button next to noisy addresses (nft table `nightfall_ban`, cleared on router reboot), a list of closed addresses with an "Open" button; the bot reports bursts of failed logins in Telegram (`TG_SEC`).
-- **Router log** (logread) with search and filters in the Log tab, **DNS statistics** in Network (needs `dhcp.@dnsmasq[0].logqueries=1`) and a **device card** opened by clicking a row in Devices.
+- **Router log:** search and filter `logread` entries in the Log tab. Select an entry to show details on the right in a wide view or below the row in a narrow one. Use the close button, or press Esc while focus is inside the entry. Grouping repeats does not merge the individual filtered entries in copied text or CSV.
+- **DNS Observer in the system log:** startup, the map path and final counters are logged at `info`; a missing LAN interface is a `warn`, and observer startup errors remain `err`.
+- **DNS statistics** in Network (needs `dhcp.@dnsmasq[0].logqueries=1`) and a **device card** opened by clicking a row in Devices.
 - **Diagnostics:** ping, background traceroute and per-hop loss checks, DNS, router speed tests and a "Check everything" button (gateway, internet, DNS). Long-running route checks no longer depend on a single long RPC request. If the gateway does not respond to ICMP, its neighbor state is checked; when the internet works this is a warning, not an error.
 - **Security:** failed and successful SSH and LuCI logins, most frequent offenders, open router ports, port forwards, new devices, versions. Read-only: it only shows what the router already logs.
 - **Log:** events, outages, reboots and blocks in one feed with search and filter.

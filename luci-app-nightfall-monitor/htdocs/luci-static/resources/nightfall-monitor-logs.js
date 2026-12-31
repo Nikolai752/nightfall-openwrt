@@ -272,6 +272,9 @@ return baseclass.extend({
 			if (diagnostics.wifi && diagnostics.wifi.length < 5) delete diagnostics.wifi;
 			if (diagnostics.security && diagnostics.security.length < 3) delete diagnostics.security;
 			const diagKeys = Object.keys(diagnostics);
+			const active = document.activeElement;
+			const diagKey = rlDiag.contains(active) && active.getAttribute('data-log-diag');
+			let restoreFocus = null;
 			rlDiag.replaceChildren(...(diagKeys.length ? [
 				E('div', { class: 'nfm-log-diagnostics-head' }, [
 					E('b', {}, _('Возможные проблемы')),
@@ -279,11 +282,12 @@ return baseclass.extend({
 				]),
 				E('div', { class: 'nfm-log-diagnostic-list' }, diagKeys.map(cat => {
 					const meta = routerLogDiagMeta[cat], items = diagnostics[cat];
-					const button = E('button', { type: 'button', class: 'nfm-log-diagnostic ' + meta.cls + (S.rlDiag === cat ? ' on' : ''), 'aria-pressed': String(S.rlDiag === cat), click: () => { S.rlDiag = S.rlDiag === cat ? '' : cat; S.rlLimit = 300; renderRouterLog(); } }, [
+					const button = E('button', { type: 'button', 'data-log-diag': cat, class: 'nfm-log-diagnostic ' + meta.cls + (S.rlDiag === cat ? ' on' : ''), 'aria-pressed': String(S.rlDiag === cat), click: () => { S.rlDiag = S.rlDiag === cat ? '' : cat; S.rlLimit = 300; renderRouterLog(); } }, [
 						E('span', { class: 'nfm-log-diagnostic-title' }, meta.title),
 						E('b', {}, String(items.length)),
 						E('small', {}, meta.hint)
 					]);
+					if (diagKey === cat) restoreFocus = button;
 					return button;
 				}))
 			] : [ E('div', { class: 'nfm-log-diagnostics-empty' }, _('По текущим записям явных повторяющихся проблем не обнаружено.')) ]));
@@ -301,6 +305,10 @@ return baseclass.extend({
 			const limit = Math.max(1, S.rlLimit || 300), visible = groups.slice(0, limit);
 			rlChipRefs.warn.button.title = _('Предупреждения: ') + counts.warn + ' · ' + _('Ошибки: ') + counts.err;
 			const logScrollTop = rlBox.scrollTop;
+			// A poll rebuilds the list; keep keyboard focus on the same entry/control, never steal it from a filter.
+			const focusedItem = active && rlBox.contains(active) && active.closest('.nfm-rlog-item');
+			const focusKey = focusedItem && focusedItem.getAttribute('data-log-key');
+			const focusControl = focusedItem ? Array.from(focusedItem.querySelectorAll('summary, button')).indexOf(active) : -1;
 			const selected = rlBox.querySelector('.nfm-rlog-item[open]');
 			let selectedKey = selected && selected.getAttribute('data-log-key');
 			const detailScroll = selected ? selected.querySelector('.nfm-log-detail').scrollTop : 0;
@@ -346,6 +354,8 @@ return baseclass.extend({
 					])
 				]);
 				if (selectedKey === groupKey) { item.open = true; selectedKey = null; }
+				if (!restoreFocus && focusKey === groupKey && focusControl >= 0 && (focusControl === 0 || item.open))
+					restoreFocus = item.querySelectorAll('summary, button')[focusControl];
 				item.addEventListener('toggle', () => {
 					if (!item.open || !item.isConnected) return;
 					// Older browsers ignore the exclusive details name.
@@ -357,6 +367,7 @@ return baseclass.extend({
 			});
 			rlBox.classList.toggle('one-day', !!singleDay);
 			rlBox.replaceChildren(...(items.length ? [ rlColumns, ...items ] : [ E('div', { class: 'nfm-empty' }, _('Ничего не найдено по выбранным условиям.')) ]));
+			if (restoreFocus) restoreFocus.focus({ preventScroll: true });
 			rlBox.scrollTop = logScrollTop;
 			const detail = rlBox.querySelector('.nfm-rlog-item[open] .nfm-log-detail');
 			if (detail) detail.scrollTop = detailScroll;
