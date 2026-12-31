@@ -47,7 +47,7 @@ return baseclass.extend({
 		const title = _('Быстрые действия');
 		const panel = E('dialog', { class: 'nfm-quick', 'aria-label': title }, [
 			E('div', { class: 'nfm-quick-head' }, [ E('strong', {}, title),
-				E('button', { type: 'button', class: 'nfm-btn', 'aria-label': _('Закрыть'), click: () => panel.close() }, '×') ]),
+				E('button', { type: 'button', class: 'nfm-btn nfm-quick-close', 'aria-label': _('Закрыть'), click: () => panel.close() }, '×') ]),
 			commands.update(), commands.check(), commands.wake(),
 			E('hr'), commands.copy(), commands.save(),
 			E('hr'), commands.wifi(), commands.net(), commands.reboot()

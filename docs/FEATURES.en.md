@@ -10,6 +10,7 @@
 
 **Theme**
 - Three styles: Windows 11 (Mica, cards), Liquid Glass (translucent blurred materials) and macOS (frosted surfaces). Shared palettes, fonts and radii apply to cards, forms, tables and dialogs in LuCI, Resource Monitor and Devices.
+- **Icons:** all 30 presets inherit their base style: thin strokes for Windows 11, coloured outlines for Liquid Glass and coloured tiles for macOS. Switching themes also switches the icons in navigation and Resource Monitor.
 - **Liquid Glass (v1.33.6):** independent Monitor buttons and floating menus use one blur layer; controls nested in Overview, Seasons and Snow Workshop use accent tint without a second filter. Menus and search follow the glass tone and density; from 0 to 8 px of blur floating panels are opaque, and the contrast floor fades continuously up to 20 px. What’s new keeps a solid surface at every blur setting; Glass-off buttons and panels are opaque.
 - **Chart controls:** 1 / 1.6 / 2.6 px are the three line thicknesses. Saved grid, moving highlight, Overview tile rings and load-colour switches now display the correct state. 100% glass opacity means the default material density, not complete opacity. Automatic animation suppression can activate on a device reporting 2 GB of memory or less or two logical cores or fewer; system reduced-motion takes precedence.
 - Light and dark modes, switching automatically by system setting or by schedule.

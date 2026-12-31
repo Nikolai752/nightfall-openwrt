@@ -35,8 +35,8 @@ function execFixture(cmd, args) {
 	});
 	return JSON.stringify({now, rows:[], devices:[], ok:true});
 }
-async function createOverview(browser) {
-	const page = await browser.newPage({viewport:{width:1280, height:840}});
+async function createOverview(browser, zoom = 1) {
+	const page = await browser.newPage({viewport:{width:Math.floor(1280/zoom), height:Math.floor(840/zoom)}, deviceScaleFactor:zoom, reducedMotion:'reduce'});
 	page.setDefaultTimeout(5000);
 	const sections = ['Система','Память','Сеть','Wi-Fi'].map(t => '<div class="cbi-section">' +
 		'<div class="cbi-title"><h3>' + t + '</h3></div><div style="height:140px"></div></div>').join('');
@@ -145,6 +145,53 @@ async function checkSurface(page, dialog, title) {
 	}
 	return count;
 }
+// Compare the drawn X, not its mask box. An anonymous grid row once moved the
+// ink upwards even though the accessible target and its own box stayed square.
+async function checkCloseInk(page, close, style) {
+	const shot = async () => (await close.screenshot({scale:'device',animations:'disabled'})).toString('base64');
+	const a = await shot();
+	const mask = await page.addStyleTag({content:'.nf-apps-dialog .nf-dlg-x::before{visibility:hidden!important}'});
+	let b;
+	try { b = await shot(); } finally { await mask.evaluate(s => s.remove()); }
+	const outcome = await page.evaluate(async ([a,b]) => {
+		async function rgba(source) {
+			const image=new Image(); image.src='data:image/png;base64,'+source; await image.decode();
+			const canvas=document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
+			const ctx=canvas.getContext('2d'); ctx.drawImage(image,0,0);
+			return ctx.getImageData(0,0,image.width,image.height);
+		}
+		const [one,two] = await Promise.all([rgba(a),rgba(b)]);
+		let left=one.width, top=one.height, right=-1, bottom=-1;
+		for(let y=0;y<one.height;y++) for(let x=0;x<one.width;x++) {
+			const i=4*(y*one.width+x);
+			if(![0,1,2].some(c=>Math.abs(one.data[i+c]-two.data[i+c]) >= 22)) continue;
+			left=Math.min(left,x); top=Math.min(top,y); right=Math.max(right,x); bottom=Math.max(bottom,y);
+		}
+		return {found:right>=left && bottom>=top, x:(left+right+1-one.width)/(2*devicePixelRatio),
+			y:(top+bottom+1-one.height)/(2*devicePixelRatio)};
+	},[a,b]);
+	assert(outcome.found && Math.abs(outcome.x)<=1 && Math.abs(outcome.y)<=1,
+		style+' close must be visibly centred within 1 CSS pixel: '+JSON.stringify(outcome));
+}
+async function checkCloseAtScales(browser) {
+	for(const z of [1,1.25,1.5]) {
+		const page=await createOverview(browser,z);
+		try {
+			for(const style of ['win11','glass','macos']) for(const mode of ['light','dark']) {
+				await apply(page,style,mode,'on');
+				const open=page.locator('.nf-apps-open').filter({hasText:'Все приложения'});
+				await open.click(); const close=page.getByRole('button',{name:'Закрыть',exact:true});
+				await checkCloseInk(page,close,style); await close.focus(); await page.keyboard.press('Enter');
+				await page.locator('.nf-apps-overlay').waitFor({state:'detached'});
+				assert(await open.evaluate(e=>document.activeElement===e),'Focus returns to the opener');
+				const acknowledge=await page.locator('.nf-vd-dismiss').evaluate(e=>({label:e.textContent,
+					size:parseFloat(getComputedStyle(e).fontSize),mask:getComputedStyle(e,'::before').maskImage}));
+				assert.equal(acknowledge.label,'Понятно'); assert(acknowledge.size>=10 && acknowledge.mask==='none',
+					'The warning acknowledgement must stay a text action, not an X');
+			}
+		} finally { await page.close(); }
+	}
+}
 (async () => {
 	const browser = await chromium.launch(process.env.NF_TEST_BROWSER_EXEC ? {executablePath:process.env.NF_TEST_BROWSER_EXEC} : {});
 	try {
@@ -162,6 +209,7 @@ async function checkSurface(page, dialog, title) {
 			await page.locator('.nf-apps-overlay').waitFor({state:'detached'});
 			console.log(title + ': ' + JSON.stringify(pixels));
 		}
+		await checkCloseAtScales(browser);
 		assert.deepEqual(errors,[]);
 		console.log('All 4 actual Overview application dialogs: strict pixel blur and ' + count + ' material/geometry checks passed');
 	} finally { await browser.close(); }

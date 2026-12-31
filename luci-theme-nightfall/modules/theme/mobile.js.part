@@ -12,6 +12,7 @@
 	};
 	function tabIcon(k) {
 		var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
 		s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
 		s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
 		s.innerHTML = TAB_ICONS[k] || '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6"/>';
@@ -78,7 +79,7 @@
 			bar.textContent = '';
 			var shown = lis.length > 5 ? lis.slice(0, 4) : lis, rest = lis.length > 5 ? lis.slice(4) : [];
 			shown.forEach(function (li) {
-				var b = h('button', { type: 'button' }, [ tabIcon(li.getAttribute('data-name')), h('span', { text: li.firstElementChild.textContent }) ]);
+				var b = h('button', { type: 'button', 'data-nf-category': li.getAttribute('data-name') }, [ tabIcon(li.getAttribute('data-name')), h('span', { text: li.firstElementChild.textContent }) ]);
 				if (li.classList.contains('active')) b.setAttribute('aria-current', 'page');
 				b.addEventListener('click', function () {
 					var ls = links(li);

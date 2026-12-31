@@ -249,6 +249,21 @@ async function run(browser){
   assert.equal(cell.dark,String(mode==='dark'),'Production preference reload applies '+mode);
   const usesBlur=glass==='on'&&['glass','mac'].includes(cell.styleName);
   assert.equal(/blur\([1-9]/.test(cell.blur),usesBlur,'Panel blur for '+[id,mode,glass,width,cell.styleName,cell.blur].join(' / '));
+  // A collapsed menu still identifies core categories when a preset changes.
+  // Read the painted mask/tile of the rendered menu link, not just the root setting.
+  if((width===320||width===1280)&&glass==='on'){
+   const icon=await p.locator('#topmenu>li[data-name="network"]>a').evaluate(e=>{
+    const s=getComputedStyle(e,'::before');
+    return {mask:s.maskImage||s.webkitMaskImage,tile:s.backgroundImage,
+     outline:s.getPropertyValue('--nf-glyph-ink').trim(),fluent:s.getPropertyValue('--nf-fluent-ink').trim()};
+   });
+   assert.equal(cell.styleName,config.style||'','Expected base for '+id);
+   if(cell.styleName==='mac')assert(icon.tile.includes('data:image/svg+xml')&&icon.mask==='none','macOS tile: '+id);
+   else {
+    assert(icon.mask.includes('data:image/svg+xml'),'Visible glyph mask: '+id);
+    assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
+   }
+  }
   states++;
  }
  await p.locator(inputSel).fill('Demo');
