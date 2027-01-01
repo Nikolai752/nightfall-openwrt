@@ -13,6 +13,7 @@ This document reflects the implementation in `.github/workflows/release.yml`, `.
 4. Inspect the test archive and test it on a router. Do not merge with failing CI or unverified network changes.
 
 **Qualifying the v1.34.0 candidate.** “Test build archive” upgrades the official v1.33.7 release to the signed test build in isolated stock OpenWrt 25.12.6 and 25.12.7 roots. It checks the source artifacts against pinned SHA‑256 hashes and the public release key, verifies that settings, history and pairing survive, and checks that a damaged archive or an attempted downgrade leaves the target unchanged. This is neither a physical-router test nor a publication: only the stable release workflow updates `latest.json` and its signature.
+[Manual router checks](check-v1.34.0.md#english)
 
 ## 2. Version and documentation
 Before preparing a release:

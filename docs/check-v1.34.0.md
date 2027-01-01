@@ -1,0 +1,46 @@
+# Nightfall v1.34.0 · #373 / #374 / #375
+
+[Русский](#русский) · [English](#english) · [简体中文](#简体中文) · [CHANGELOG](../CHANGELOG.md)
+
+## Русский
+
+Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR используйте четыре файла из одного тестового ZIP. Не заменяйте ими файлы стабильного релиза.
+
+1. В отдельной папке на тестовом роутере проверьте архив и запустите установщик из того же ZIP по инструкции ниже. После повторного входа проверьте версию, историю, настройки и сопряжение ретранслятора.
+2. На телефоне и ПК переключите «Южный берег» → Android · Material → Android 17 Glass. Проверьте оба тона, отключение стекла, возврат к прежней теме и переключение по расписанию. У панорамы не должно быть внешних запросов.
+3. Для плиток «Сейчас» задайте список на телефоне и приборы на ПК. Сравните WAN и пинг на разных шкалах. Проверьте предпросмотр безопасного отчёта на отсутствие имён и адресов. Откройте подтверждение перезагрузки и отмените действие.
+4. Измените фон входа шестерёнкой. В другом браузере он должен остаться прежним. Отключите сводку в общих настройках администратора и проверьте в приватном окне из LAN, что в HTML до входа нет имени устройства и показателей. Проверьте вход и восстановите исходную политику.
+5. Проверьте отдельный переключатель восстановления связи с ботом. После перезагрузки страницы остальные уведомления должны сохранить свои значения.
+
+Для отката к версии без защиты сводки понадобится режим «Только LAN». Он открывает сводку локальным посетителям. Если это неприемлемо, остановитесь. Не обходите отказ установщика. При сбое укажите шаг, версию, браузер и обезличенный результат.
+
+## English
+
+Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR use all four files from the same test ZIP in a separate directory on a test router.
+
+1. Run the commands below, sign back in and verify the version, history, settings and relay pairing.
+2. On phone and desktop switch from Vice Coast to Android · Material and Android 17 Glass. Check both tones, glass off, restoring the original theme and scheduled transitions. The panorama should load locally.
+3. Use a phone list and desktop instruments. Compare WAN and ping on separate scales. Check the safe report preview for names and addresses. Cancel the reboot confirmation.
+4. Use the sign-in gear to change the background in one browser only. Disable the summary in shared admin settings. In a private LAN window check the pre-login HTML for absence of the device name and metrics. Sign in and restore the original policy.
+5. Toggle the bot connection recovery notice and reload. Other notifications should retain their settings.
+
+Downgrading to a build without summary protection requires LAN-only mode. This exposes the summary to LAN visitors. Stop if that is unacceptable. Respect installer safeguards. Report the step, build, browser and redacted result.
+
+## 简体中文
+
+测试版手动检查。先[备份](backup-restore.zh-CN.md)，记录机型、OpenWrt 和 Nightfall 版本。APK 用户请先阅读[迁移指南](PACKAGED-INSTALLS.zh-CN.md)。TAR 用户请将同一个测试 ZIP 中的四个文件放在测试路由器的独立目录。
+
+1. 运行下方命令，重新登录后核对版本、历史记录、设置和中继配对。
+2. 在手机和电脑上依次切换南部海岸、Android · Material 和 Android 17 Glass。检查浅色与深色、关闭玻璃效果、恢复原主题及定时切换。全景图应从本地加载。
+3. 手机上使用列表，电脑上使用仪表。用独立刻度对比 WAN 与延迟。确认安全报告预览不含名称和地址。打开重启确认框并取消。
+4. 通过登录页齿轮更改背景，确认仅当前浏览器受影响。在管理员共享设置中禁用概览。使用局域网隐私窗口检查登录前 HTML 不含设备名称和指标。登录并恢复原策略。
+5. 切换机器人连接恢复通知并刷新页面，其他通知设置应保持不变。
+
+降级到不支持隐私策略的版本前需设置“仅限局域网”，这会向局域网访客显示概览。若无法接受，请停止降级。不要绕过安装保护。报告问题时请提供步骤、版本、浏览器及脱敏结果。
+
+## SSH · TAR
+
+```sh
+sha256sum -c nightfall-root.tar.gz.sha256 &&
+  sh ./install-update.sh --file ./nightfall-root.tar.gz
+```
