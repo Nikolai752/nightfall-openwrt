@@ -186,6 +186,26 @@ async function run(browser){
     await p.keyboard.press('Escape');
     await p.locator('.nf-pop.open').waitFor({state:'hidden'});
     if(touch&&await p.locator('.nf-burger').getAttribute('aria-expanded')==='true')await p.locator('.nf-burger').click();
+    // A scheduled style must update the palette without replacing the saved theme or login.
+    const states=await p.evaluate(()=>{
+     const nf=window.Nightfall,root=document.documentElement;
+     nf.set('loginBg','vicecoast');
+     nf.set('schedule',true);
+     return ['materialglass','material','win11','vicecoast'].map(id=>{
+      nf.set('uiDayPreset',id);
+      nf.set('uiNightPreset',id);
+      return [root.dataset.nfBg,root.dataset.nfMaterial,root.dataset.mdVariant,
+       !!root.style.getPropertyValue('--md-primary'),root.dataset.nfLoginBg,nf.prefs().preset];
+     });
+    });
+    assert.deepEqual(states,[
+     ['material','on','glass',true,'vicecoast','vicecoast'],
+     ['material','on','solid',true,'vicecoast','vicecoast'],
+     ['mica','off','solid',false,'vicecoast','vicecoast'],
+     ['vicecoast','off','solid',false,'vicecoast','vicecoast']
+    ]);
+    await p.evaluate(()=>Nightfall.set('schedule',false));
+    assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'vicecoast');
     for(const mode of ['dark','light'])for(const [glass,tone] of [['on','auto'],['on','light'],['on','dark'],['off','auto']]){
      await p.evaluate(({mode,glass,tone})=>{Nightfall.set('mode',mode);Nightfall.set('glass',glass);Nightfall.set('glassTone',tone);},{mode,glass,tone});
      const card=p.locator('#view .cbi-section').first();
@@ -222,24 +242,6 @@ async function run(browser){
      await p.reload();await p.waitForFunction(()=>window.Nightfall);
      assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'vicecoast');
     }
-    // A scheduled style must update the palette without replacing the saved theme or login.
-    const states=await p.evaluate(()=>{
-     const nf=window.Nightfall,root=document.documentElement;
-     nf.set('loginBg','vicecoast');
-     nf.set('schedule',true);
-     return ['materialglass','material','win11','vicecoast'].map(id=>{
-      nf.set('uiDayPreset',id);
-      nf.set('uiNightPreset',id);
-      return [root.dataset.nfBg,root.dataset.nfMaterial,root.dataset.mdVariant,
-       !!root.style.getPropertyValue('--md-primary'),root.dataset.nfLoginBg,nf.prefs().preset];
-     });
-    });
-    assert.deepEqual(states,[
-     ['material','on','glass',true,'vicecoast','vicecoast'],
-     ['material','on','solid',true,'vicecoast','vicecoast'],
-     ['mica','off','solid',false,'vicecoast','vicecoast'],
-     ['vicecoast','off','solid',false,'vicecoast','vicecoast']
-    ]);
     assert.deepEqual(f.errors,[]);
    }finally{await f.ctx.close();}
   }
