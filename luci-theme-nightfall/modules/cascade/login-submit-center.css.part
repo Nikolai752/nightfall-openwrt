@@ -20,8 +20,12 @@ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {
  margin:0!important;padding:0 8px 18px!important;gap:0!important;text-align:center!important;overflow-wrap:anywhere;
 }
 html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {
- position:absolute!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
- transform:translate(-50%,-50%)!important;margin:0!important;width:44px!important;height:44px!important;
+ --nf-login-progress-size:44px;
+ position:absolute!important;top:calc(50% - var(--nf-login-progress-size) / 2)!important;left:calc(50% - var(--nf-login-progress-size) / 2)!important;right:auto!important;bottom:auto!important;
+ /* Position with layout coordinates. An individual rotate must never
+  * rotate a translate(-50%,-50%) vector and make the circle orbit. */
+ transform:none!important;transform-origin:center!important;margin:0!important;
+ width:var(--nf-login-progress-size)!important;height:var(--nf-login-progress-size)!important;
  flex:none!important;box-sizing:border-box!important;
  /* A pending native navigation may defer rasterizing even a data-URI
   * SVG mask. The ring must be visible from ordinary CSS paint alone. */
@@ -34,7 +38,7 @@ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::b
 @keyframes nf-login-progress-rotate {to{rotate:1turn}}
 @media (max-height:220px) {
  html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {padding-bottom:6px!important}
- html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {width:28px!important;height:28px!important}
+ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {--nf-login-progress-size:28px}
 }
 /* With reduced motion or the theme's effects disabled, retain the
  * visible ring but stop rotating it. No SVG/resource is required. */
