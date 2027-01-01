@@ -117,6 +117,10 @@ if [ "$THEME_ONLY" = 0 ]; then
 	if [ -z "$ROOT" ]; then
 		has nft && nft delete table inet nightfall 2>/dev/null
 		# 3. остановить сборщик и бота (в том числе процессы вне procd)
+		if [ -x /etc/init.d/nightfall-watch ]; then
+			/etc/init.d/nightfall-watch disable 2>/dev/null
+			/etc/init.d/nightfall-watch stop 2>/dev/null
+		fi
 		if [ -x /etc/init.d/nightfall-collector ]; then
 			/etc/init.d/nightfall-collector stop 2>/dev/null
 			/etc/init.d/nightfall-collector disable 2>/dev/null
@@ -171,7 +175,8 @@ if [ "$THEME_ONLY" = 0 ]; then
 	remove_owned usr/share/nightfall apps.list nightfall-monitor.conf.default observer-bundled.sha256 tar-managed write-lock.sh relay-name-lookup-core.uc relay-name-lookup.uc
 	remove_owned www/luci-static/nightfall CHANGELOG.md bg.json cascade.css logo.json logo.svg logo_180.png logo_192.png logo_48.png logo_512.png manifest.json mobile.css nightfall-empty.js nightfall.js prefs.json season-core.js version.json
 	remove_owned www/luci-static/resources menu-nightfall.js nightfall-devid.js nightfall-monitor-apps.js nightfall-monitor-charts.js nightfall-monitor-collector.js nightfall-monitor-devices.js nightfall-monitor-diagnostics.js nightfall-monitor-format.js nightfall-monitor-history.js nightfall-monitor-logs.js nightfall-monitor-network.js nightfall-monitor-overview.js nightfall-monitor-processes.js nightfall-monitor-security.js nightfall-monitor-self.js nightfall-monitor-services.js nightfall-monitor-settings.js nightfall-monitor-styles.js nightfall-monitor-telegram-panel.js nightfall-monitor-telegram.js nightfall-monitor-traffic.js nightfall-monitor-wifi.js nightfall-netbar.js nightfall-overview.js nightfall-qr.js
-	remove_owned etc/init.d nightfall-collector
+	remove_owned etc/init.d nightfall-collector nightfall-watch
+	remove_owned usr/libexec nightfall-watch
 	remove_owned etc/sysctl.d 99-nightfall-acct.conf
 	remove_owned etc/uci-defaults 30_luci-theme-nightfall 40_nightfall-collector 41_luci-i18n-nightfall-zh-cn
 	remove_owned usr/libexec nightfall-apps nightfall-backup nightfall-block nightfall-bot nightfall-collector nightfall-collector-lifecycle nightfall-config nightfall-device-map nightfall-diag nightfall-dns nightfall-dns-map nightfall-fan-alert nightfall-guest nightfall-history nightfall-log nightfall-notify nightfall-sec nightfall-speed nightfall-stats nightfall-steer-dns-map nightfall-telegram-route nightfall-tg-data-dir nightfall-tg-provision nightfall-tg-store-lib nightfall-update nightfall-wds nightfall-wol nightfall-relay-names-setup

@@ -4,6 +4,8 @@
 
 ## Русский
 
+**Не устанавливайте отозванные локальные ZIP test.1 и test.2.** Для уже установленной копии сначала [восстановите права](test-1.34.0-test.2.ru.md). [Порядок проверки test.3](test-1.34.0-test.3.ru.md).
+
 Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR используйте четыре файла из одного тестового ZIP. Не заменяйте ими файлы стабильного релиза.
 
 1. В отдельной папке на тестовом роутере проверьте архив и запустите установщик из того же ZIP по инструкции ниже. После повторного входа проверьте версию, историю, настройки и сопряжение ретранслятора.
@@ -16,6 +18,8 @@
 
 ## English
 
+**Do not install the withdrawn local test.1 and test.2 archives.** If already installed, repair the affected permissions before upgrading. See [the incident report](incident-tar-modes.ru.md) for affected SHA-256 values.
+
 Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR use all four files from the same test ZIP in a separate directory on a test router.
 
 1. Run the commands below, sign back in and verify the version, history, settings and relay pairing.
@@ -27,6 +31,8 @@ Manual checks for the test build. [Back up](backup-restore.en.md) and record the
 Downgrading to a build without summary protection requires LAN-only mode. This exposes the summary to LAN visitors. Stop if that is unacceptable. Respect installer safeguards. Report the step, build, browser and redacted result.
 
 ## 简体中文
+
+**请勿安装已撤回的本地测试包 test.1 和 test.2。** 如已安装，请先修复权限，再升级。受影响的 SHA-256 值见[事件报告](incident-tar-modes.ru.md)。
 
 测试版手动检查。先[备份](backup-restore.zh-CN.md)，记录机型、OpenWrt 和 Nightfall 版本。APK 用户请先阅读[迁移指南](PACKAGED-INSTALLS.zh-CN.md)。TAR 用户请将同一个测试 ZIP 中的四个文件放在测试路由器的独立目录。
 

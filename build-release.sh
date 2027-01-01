@@ -16,6 +16,15 @@ for pkg in luci-theme-nightfall luci-app-nightfall-monitor; do
 	[ -d "$pkg/ucode" ]  && { mkdir -p "$STAGE/usr/share/ucode/luci"; cp -a "$pkg/ucode/." "$STAGE/usr/share/ucode/luci/"; }
 done
 
+# Only the explicit hardware trial ships the optional, disabled diagnostic service.
+case "${VERSION#v}" in
+	1.34.0-test.3)
+		for f in tools/test-watch/init tools/test-watch/watch; do sh -n "$f"; done
+		install -m 755 tools/test-watch/init "$STAGE/etc/init.d/nightfall-watch"
+		install -m 755 tools/test-watch/watch "$STAGE/usr/libexec/nightfall-watch"
+		;;
+esac
+
 # Ship the license with the distributed code, including the static runtime notice.
 licenses="$STAGE/usr/share/nightfall/licenses"
 mkdir -p "$licenses"
@@ -121,9 +130,12 @@ H="$STAGE/usr/share/ucode/luci/template/themes/nightfall/header.ut"
 # Синхронизируем копию в htdocs: OpenWrt/APK упаковывает её напрямую через luci.mk.
 [ -f CHANGELOG.md ] && cp CHANGELOG.md luci-theme-nightfall/htdocs/luci-static/nightfall/CHANGELOG.md
 [ -f CHANGELOG.md ] && cp CHANGELOG.md "$STAGE/www/luci-static/nightfall/CHANGELOG.md"
-# Права на исполнение (в git на Windows они теряются).
-chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-collector "$STAGE"/etc/uci-defaults/* 2>/dev/null || true
+# Only staged package files. Never follow the symlinks into /etc.
+# A private checkout (umask 077) must produce the same public payload as CI.
+find "$STAGE" -type f -exec chmod 644 {} +
+chmod 755 "$STAGE"/usr/libexec/nightfall-* "$STAGE"/etc/init.d/nightfall-* "$STAGE"/etc/uci-defaults/*
 chmod 755 "$STAGE/usr/libexec/rpcd/nightfall.relay.names"
+if [ -n "${DNS_OBSERVER_BIN:-}" ]; then chmod 755 "$STAGE/usr/sbin/nightfall-dns-observer"; fi
 sh -n "$STAGE/usr/libexec/rpcd/nightfall.relay.names"
 
 # Reject incomplete staging trees before creating a release archive.
@@ -135,8 +147,14 @@ done
 [ -s "$STAGE/usr/libexec/nightfall-collector" ] || { echo "ОШИБКА: отсутствует nightfall-collector." >&2; exit 1; }
 
 mkdir -p "$OUT"
-# Владелец root:root, чтобы файлы на роутере не получили чужой uid.
-tar --owner=0 --group=0 --numeric-owner -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" . 2>/dev/null \
-	|| tar -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" .
+# BusyBox tar as root applies directory modes even to existing /, /etc and
+# /usr. Ship leaf entries only. Never fall back to archiving the entire tree.
+list=$(mktemp)
+trap 'rm -rf "$STAGE"; rm -f "$list"' EXIT
+(cd "$STAGE" && find . ! -type d -print) > "$list"
+tar --owner=0 --group=0 --numeric-owner -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" -T "$list" 2>/dev/null \
+	|| tar -czf "$OUT/nightfall-root.tar.gz" -C "$STAGE" -T "$list"
+tar -tvzf "$OUT/nightfall-root.tar.gz" > "$list"
+LC_ALL=C awk '$1 !~ /^l/ && $1 != "-rw-r--r--" && $1 != "-rwxr-xr-x" {print "Unsafe TAR entry:",$0; bad=1} END{exit (bad || !NR)}' "$list"
 ( cd "$OUT" && sha256sum nightfall-root.tar.gz > nightfall-root.tar.gz.sha256 )
 echo "Готово: $OUT/nightfall-root.tar.gz (+ .sha256); LMO каталогов: $I18N_COUNT"

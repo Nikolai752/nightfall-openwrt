@@ -58,6 +58,7 @@
   "disable_lookup": "请先禁用名称查询：/usr/libexec/nightfall-relay-names-setup disable",
   "unsafe_paths": "归档包含不安全路径",
   "archive_types": "无法检查归档条目类型",
+  "unsafe_modes": "归档中的目录权限不安全，已取消安装",
   "unsafe_entries": "归档包含不支持的链接或特殊文件",
   "packaged": "软件包 {1} 由包管理器管理，已拒绝 TAR 更新。请重新构建固件或更换安装方式，参见 docs/PACKAGED-INSTALLS.zh-CN.md",
   "write_state": "无法保存状态 {1}",

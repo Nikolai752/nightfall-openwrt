@@ -58,6 +58,7 @@
   "disable_lookup": "Disable name lookup first: /usr/libexec/nightfall-relay-names-setup disable",
   "unsafe_paths": "The archive contains unsafe paths",
   "archive_types": "Could not inspect archive entry types",
+  "unsafe_modes": "Unsafe directory permissions in archive, installation cancelled",
   "unsafe_entries": "The archive contains unsupported links or special files",
   "packaged": "Package {1} is managed by the package manager. TAR update refused. Rebuild the firmware or switch installation methods. See docs/PACKAGED-INSTALLS.en.md",
   "write_state": "Could not save state {1}",

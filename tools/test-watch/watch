@@ -1,0 +1,160 @@
+#!/bin/sh
+# Passive WR3000U test recorder. No logread, addresses, payloads or credentials.
+umask 077
+export LC_ALL=C
+ram=/tmp/nightfall-watch
+usb=/mnt/flash
+limit=4194304
+
+# Never depend on rpcd/procd for the process snapshot. Limit output on busy hosts.
+processes() {
+	local name ids pid count info soft n fd
+	for name in ubusd rpcd uhttpd procd collector; do
+		if [ "$name" = collector ]; then
+			ids=$(pgrep -f '^(/bin/)?(ash|sh) /usr/libexec/nightfall-collector( |$)' 2>/dev/null)
+		else
+			ids=$(pidof "$name" 2>/dev/null)
+		fi
+		printf ' %s=' "$name"
+		[ -n "$ids" ] || { printf '-'; continue; }
+		n=0
+		for pid in $ids; do
+			n=$((n+1))
+			[ "$n" -le 4 ] || { printf ',more'; break; }
+			[ "$n" = 1 ] || printf ','
+			info=$(awk '/^State:/{s=$2} /^VmRSS:/{r=$2} END{printf "%s:%d",s,r}' "/proc/$pid/status" 2>/dev/null)
+			soft=$(awk '/^Max open files /{print $4}' "/proc/$pid/limits" 2>/dev/null)
+			count=0
+			for fd in /proc/"$pid"/fd/*; do
+				[ -L "$fd" ] && count=$((count+1))
+			done
+			printf '%s:%s:%s/%s' "$pid" "${info:-gone:0}" "$count" "${soft:--}"
+		done
+	done
+}
+
+# The CLI timeout alone need not cover the initial socket handshake.
+# Only the three ubus CLI children of this shell can be timed out here.
+probe() {
+	local a b c pid t
+	ubus -t 2 list >/dev/null 2>&1 & a=$!
+	ubus -t 2 call system board >/dev/null 2>&1 & b=$!
+	ubus -t 2 call session access '{"scope":"ubus","object":"session","function":"login","ubus_rpc_session":"00000000000000000000000000000000"}' >/dev/null 2>&1 & c=$!
+	for t in 1 2 3 4; do
+		sleep 1
+		kill -0 "$a" 2>/dev/null || kill -0 "$b" 2>/dev/null || kill -0 "$c" 2>/dev/null || break
+	done
+	for pid in "$a" "$b" "$c"; do
+		if [ -r "/proc/$pid/status" ] && awk -v p="$$" '
+			/^Name:/ {n=$2} /^PPid:/ {pp=$2}
+			END {exit !(n=="ubus" && pp==p)}' "/proc/$pid/status" 2>/dev/null; then
+			kill -KILL "$pid" 2>/dev/null
+		fi
+	done
+	wait "$a" 2>/dev/null; bus=$?
+	wait "$b" 2>/dev/null; board=$?
+	wait "$c" 2>/dev/null; session=$?
+	http=na
+	web_rpc=na
+	if command -v curl >/dev/null 2>&1; then
+		http=$(curl -q -s --noproxy '*' --max-time 4 --connect-timeout 2 -o /dev/null -w '%{http_code}' http://127.0.0.1/cgi-bin/luci/admin/status/overview 2>/dev/null) || http=000
+		# A working CGI form alone does not establish that uhttpd has rejoined ubus.
+		# Use only the stock anonymous access check. Never log the body.
+		case "$http" in
+			200|403)
+				web_rpc=error
+				if curl -q -s --noproxy '*' --max-time 3 --connect-timeout 2 --max-filesize 4096 \
+					-H 'Content-Type: application/json' \
+					-d '{"jsonrpc":"2.0","id":1,"method":"call","params":["00000000000000000000000000000000","session","access",{"scope":"ubus","object":"session","function":"login"}]}' \
+					http://127.0.0.1/ubus 2>/dev/null | jsonfilter -e '@.result[1].access' 2>/dev/null | grep -qx true; then
+					web_rpc=ok
+				fi ;;
+		esac
+	fi
+}
+
+# Enter the already mounted filesystem before any write. Never create /mnt/flash.
+save_usb() (
+	cd -P "$usb" || exit 1
+	[ "$(pwd -P)" = "$usb" ] || exit 1
+	awk -v m="$usb" '$1 ~ /^\/dev\/sd[a-z][0-9]+$/ && $2==m && $4 ~ /(^|,)rw(,|$)/ {ok=1} END{exit !ok}' /proc/mounts || exit 1
+	df -kP . | awk -v m="$usb" 'NR==2 && $1 ~ /^\/dev\/sd[a-z][0-9]+$/ && $6==m && $4>=16384 {ok=1} END{exit !ok}' || exit 1
+	d=nightfall-watch-v2
+	[ ! -L "$d" ] || exit 1
+	if [ ! -e "$d" ]; then
+		mkdir "$d" && : > "$d/.nf-watch" || exit 1
+	fi
+	cd -P "$d" && [ "$(pwd -P)" = "$usb/$d" ] && [ -f .nf-watch ] || exit 1
+	for f in current.log previous.log; do
+		[ ! -L "$f" ] && { [ ! -e "$f" ] || [ -f "$f" ]; } || exit 1
+	done
+	n=0
+	if [ -f current.log ]; then n=$(wc -c < current.log) || exit 1; fi
+	add=$(wc -c < "$ram/pending") || exit 1
+	if [ $((n+add)) -gt "$limit" ]; then mv -f current.log previous.log || exit 1; fi
+	cat "$ram/pending" >> current.log
+)
+
+sample() {
+	stamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	up=$(awk '{print int($1)}' /proc/uptime)
+	mem=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+	files=$(awk '{print $1 "/" $3}' /proc/sys/fs/file-nr)
+	procs=$(processes)
+	probe
+	state=ok
+	case "$http" in
+		200|403) [ "$web_rpc" = ok ] || state=web_rpc_error ;;
+		na|3??) state=web_unchecked ;;
+		*) state=http_error ;;
+	esac
+	[ "$session" = 0 ] || state=session_error
+	[ "$board" = 0 ] || state=board_error
+	[ "$bus" = 0 ] || state=bus_error
+	event=sample
+	if [ -z "$last" ]; then event=start
+	elif [ "$last" != "$state" ]; then
+		if [ "$state" = ok ]; then event=recovered; else event=changed; fi
+	fi
+	line="$stamp up=$up event=$event state=$state bus=$bus board=$board session=$session http=$http web_rpc=$web_rpc available_kb=$mem files=$files$procs"
+	last=$state
+}
+
+case "$1" in
+	once) sample; echo "$line"; exit 0 ;;
+	status) cat "$ram/latest"; exit $? ;;
+	run) ;;
+	*) echo "usage: nightfall-watch once|run|status" >&2; exit 2 ;;
+esac
+[ ! -L "$ram" ] && { mkdir -m 700 "$ram" 2>/dev/null || [ -d "$ram" ]; } || exit 1
+exec 9<"$ram" || exit 1
+flock -n 9 || exit 1
+last=
+pending=0
+saved=never
+stop=0
+trap 'stop=1' TERM INT
+while :; do
+	sample
+	printf '%s\n' "$line" >> "$ram/pending" || exit 1
+	pending=$((pending+1))
+	if [ "$event" != sample ] || [ "$pending" -ge 10 ] || [ "$stop" = 1 ]; then
+		if save_usb 2>/dev/null; then
+			saved=$stamp
+			: > "$ram/pending" || exit 1
+		else
+			saved=ram_only
+			tail -n 60 "$ram/pending" > "$ram/trim" && mv "$ram/trim" "$ram/pending" || exit 1
+		fi
+		pending=0
+	fi
+	printf '%s usb_last=%s\n' "$line" "$saved" > "$ram/new" && mv "$ram/new" "$ram/latest" || exit 1
+	[ "$stop" = 0 ] || break
+	sleep 30 & sleeper=$!
+	wait "$sleeper"
+	if [ "$stop" = 1 ]; then
+		kill "$sleeper" 2>/dev/null
+		[ ! -s "$ram/pending" ] || { save_usb 2>/dev/null && : > "$ram/pending"; }
+		break
+	fi
+done

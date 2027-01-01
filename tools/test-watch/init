@@ -1,0 +1,13 @@
+#!/bin/sh /etc/rc.common
+# Test-only observer. No UCI defaults, no automatic activation.
+START=98
+STOP=08
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /usr/libexec/nightfall-watch run
+	procd_set_param respawn 3600 15 3
+	procd_set_param term_timeout 16
+	procd_close_instance
+}

@@ -113,6 +113,8 @@ def install_fixtures(root):
             rel=Path('lib/upgrade/keep.d/nightfall-login-page')
             (tree/rel).parent.mkdir(parents=True);shutil.copy2(root/rel,tree/rel)
         dest=lab/(version+'.tar.gz')
+        for directory in (tree, *tree.rglob('*')):
+            if directory.is_dir(): directory.chmod(0o755)
         sp.run(['tar','-czf',str(dest),'-C',str(tree),'.'],check=True)
         sp.run([*usign,'-S','-s',str(key),'-m',str(dest),'-x',str(dest)+'.sig'],check=True)
     key.unlink()

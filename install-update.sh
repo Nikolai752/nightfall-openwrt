@@ -224,6 +224,9 @@ msg() {
 		ru:archive_types) printf '%s' 'не удалось проверить типы записей архива' ;;
 		zh-cn:archive_types) printf '%s' '无法检查归档条目类型' ;;
 		*:archive_types) printf '%s' 'Could not inspect archive entry types' ;;
+		ru:unsafe_modes) printf '%s' 'небезопасные права каталогов в архиве, установка отменена' ;;
+		zh-cn:unsafe_modes) printf '%s' '归档中的目录权限不安全，已取消安装' ;;
+		*:unsafe_modes) printf '%s' 'Unsafe directory permissions in archive, installation cancelled' ;;
 		ru:unsafe_entries) printf '%s' 'в архиве обнаружены недопустимые ссылки или специальные файлы' ;;
 		zh-cn:unsafe_entries) printf '%s' '归档包含不支持的链接或特殊文件' ;;
 		*:unsafe_entries) printf '%s' 'The archive contains unsupported links or special files' ;;
@@ -1148,6 +1151,9 @@ validate_archive_types() {
   ' "$1"
 }
 validate_archive_types "$WORK/verbose.list" || die "$(msg unsafe_entries)"
+# Older signed archives can carry shared directory entries. BusyBox tar can
+# apply their permissions to the root filesystem before restarting services.
+awk '/^d/ && $1 != "drwxr-xr-x" {exit 1}' "$WORK/verbose.list" || die "$(msg unsafe_modes)"
 # Older sysauth templates cannot enforce a saved OFF policy. Abort before
 # stopping services, migration or writes. A current signed archive carries
 # the policy module. An absent policy keeps the historical install flow.
@@ -1597,7 +1603,7 @@ rollback() {
 
 { # Parse the rest before extraction replaces the running nightfall-update.
 state installing 75 "Устанавливаю версию $NEW"
-if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
+if ! (umask 022; tar -xzf "$ARCH" -C "${ROOT:-/}") || [ "$(installed)" != "$NEW" ]; then
 	[ -z "$MG_DIR" ] || die "$(msg extract_failed)"
 	if rollback && [ "$(installed)" = "$OLD" ]; then
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null

@@ -7,6 +7,7 @@ REPO=$(pwd)
 T=$(mktemp -d); PIDF=$T/srv.pid
 trap 'kill $(cat "$PIDF" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
 . ./tools/test-signing.sh
+umask 022  # legacy signed fixtures include 0755 directories
 fixture_installer install-update.sh "$T/install-update.sh"
 fixture_installer install.sh "$T/install.sh"
 sign "$T/install-update.sh"
@@ -238,7 +239,7 @@ echo "== install.sh (обёртка) =="
 R=$T/r9; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh "$T/install.sh" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "install.sh вызывает install-update.sh" || fail "install.sh: $out"
 
 echo "== удаление: настоящий архив релиза =="
-rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
+rm -rf dist; (umask 077; VERSION=v9.9.9 sh build-release.sh) >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
 tar -xOf "$ARCH" ./usr/share/nightfall/tar-managed | grep -qx nightfall-tar-v1 && pass "TAR ownership marker" || fail "no TAR ownership marker"
@@ -319,6 +320,18 @@ if [ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "недопустимые 
 else
   fail "архив с symlink не был отклонён: $out (версия $(ver "$R"))"
 fi
+
+# Regression: an authenticated but badly packaged TAR must not chmod /.
+chmod 700 "$T/stage.2.0.0/usr"
+tar -czf "$T/locked.tar.gz" -C "$T/stage.2.0.0" .
+sign "$T/locked.tar.gz"
+if run "$R" --file "$T/locked.tar.gz" >/dev/null 2>&1 || [ "$(ver "$R")" != 1.0.0 ]; then
+  fail "restricted parent directory accepted"
+else
+  pass "signed TAR with 0700 /usr rejected before extraction"
+fi
+tar -tvzf "$ARCH" | awk '/^d/ {bad=1} /^-/ && $1 != "-rw-r--r--" && $1 != "-rwxr-xr-x" {bad=1} END {exit (bad || !NR)}' &&
+  pass "umask 077: only public files, executables and links, no directory metadata" || fail "unsafe archive modes"
 
 rm -rf dist
 

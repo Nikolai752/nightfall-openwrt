@@ -6,6 +6,7 @@ REPO=$(pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 . ./tools/test-signing.sh
+umask 022  # legacy signed fixtures include 0755 directories
 mkdir -p "$T/bin" "$T/fixtures" "$T/stage/www/luci-static/nightfall" "$T/root/www/luci-static/nightfall" "$T/tmp"
 
 # Архив содержит один существующий и один новый файл.
