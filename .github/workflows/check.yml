@@ -279,6 +279,7 @@ jobs:
           node tools/test-overview-studio.cjs
           node tools/test-overview-material.cjs
           node tools/test-overview-popup-material.cjs
+          node tools/test-overview-report-states.cjs
           node tools/test-android-graph-header.cjs
           node tools/test-overview-card-adversity.cjs
           node tools/test-wifi-info-signal.cjs

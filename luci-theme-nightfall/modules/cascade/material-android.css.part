@@ -563,3 +563,22 @@ html[data-nf-material="on"][data-nf-style=""] .nf-apps-route-unknown {color:var(
 html[data-nf-material="on"][data-nf-style=""] button.nf-rule-btn:not(.primary):not(.danger) {color:var(--md-primary)!important;background:var(--md-high)!important;}
 html[data-nf-material="on"][data-nf-style=""] button.nf-rule-btn.primary {color:var(--md-on-primary)!important;background:var(--md-primary)!important;}
 html[data-nf-material="on"][data-nf-style=""] button.nf-rule-btn.danger {color:var(--md-on-error-cont)!important;background:var(--md-error-cont)!important;}
+
+/* The native report action uses the surface's resolved Material palette.
+ * Keep paired ink/fill together through the state layer; generic button
+ * hover replaces primary fill, and on-primary ink is not valid on it. */
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] .nf-safe-report .nf-safe-foot .cbi-button-positive:not(:disabled) {
+ background:var(--md-primary)!important;color:var(--md-on-primary)!important;
+}
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] .nf-safe-report .nf-safe-foot .cbi-button-positive:not(:disabled):hover {
+ background:var(--md-highest)!important;color:var(--md-text)!important;
+}
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] .nf-safe-report .nf-safe-foot .cbi-button-positive:not(:disabled):active {
+ background:var(--md-cont)!important;color:var(--md-on-cont)!important;
+}
+/* Custom accent inks may be nearly indistinguishable from a translucent
+ * background. The resolved panel text is the visible keyboard focus ring. */
+html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-safe-report,.nf-watch-fly) :focus-visible,
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] :is(.nf-safe-report,.nf-watch-fly) :focus-visible {
+ outline:2px solid var(--nf-text)!important;outline-offset:2px!important;
+}
