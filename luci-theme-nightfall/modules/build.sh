@@ -88,4 +88,5 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/system-personalization.css.part \
     cascade/login-studio.css.part \
     cascade/chart-personalization.css.part \
-    cascade/material-android.css.part
+    cascade/material-android.css.part \
+    cascade/vicecoast.css.part

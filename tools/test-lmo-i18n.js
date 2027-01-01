@@ -89,6 +89,7 @@ try {
 		if (lang === 'en') assert.equal(conflicts.size, 0);
 		for (const key of keys) assert(!conflicts.has(ctx.sfh(ctx.trimws(key))), `${lang}: conflicting translation for ${key}`);
 		assert.deepEqual(keys.map(trKey => tr(trKey)), expected[lang]);
+		assert.equal(tr("Южный берег"), {en:"Vice Coast","zh-cn":"南部海岸",ru:"Южный берег"}[lang]);
 		for (const [a,b] of [[0,1],[2,3],[4,5]]) {
 			const newline = a === 4 ? '\n' : '\n\n';
 			const msg = tr(keys[a]) + newline + tr(keys[b]);

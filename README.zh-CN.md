@@ -61,7 +61,7 @@ Nightfall 是一款适用于 LuCI 的主题，提供 Windows 11、Liquid Glass�
 
 | 功能 | Nightfall 提供的能力 |
 | --- | --- |
-| **🎨 界面设计** | 浅色与深色模式、动态背景、LuCI 个性化。 |
+| **🎨 界面设计** | 浅色与深色模式、动态背景、LuCI 个性化。 [南部海岸](docs/SHOWCASE.zh-CN.md#南部海岸--新预设)。 |
 | **📊 资源监控** | CPU、内存、温度、历史记录及网络状态。 |
 | **🌐 应用流量** | 按设备统计、VPN / Direct、DNS Observer。流量识别存在一定限制。 |
 | **🤖 Telegram** | 通知、报告、路由器状态与设备管理。 |

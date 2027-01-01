@@ -61,7 +61,7 @@ Personalization can use separate day and night styles, derive the accent from th
 
 | Feature | What Nightfall offers |
 | --- | --- |
-| **🎨 Design** | Light and dark modes, live backgrounds, LuCI personalization. |
+| **🎨 Design** | Light and dark modes, live backgrounds, LuCI personalization, [Vice Coast](docs/SHOWCASE.en.md#vice-coast--new-preset). |
 | **📊 Resource Monitor** | CPU, RAM, temperature, history and network health. |
 | **🌐 Application traffic** | Per-device statistics, VPN / Direct, DNS Observer. Classification has limitations. |
 | **🤖 Telegram** | Alerts, reports, router status and device management. |

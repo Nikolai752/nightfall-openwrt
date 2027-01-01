@@ -18,6 +18,7 @@
 - 12 accent colors plus a custom color.
 - **32 one-tap presets**, for example: Android · Material, Android 17 Glass, Nord, Dracula, Tokyo Night, Gruvbox, Catppuccin, Rosé Pine, OLED, Terminal, Paper, plus Night, Aurora, Graphite and Sakura.
 - **32 background options** (including Auto and four seasons), for example Material, Mica, dots, grid, stars, aurora, waves, Mesh, Particles, Neon, Sunset, Ocean, Snow, Rain, Time of day and Weather (the background follows the weather where you are; data comes from Open-Meteo or wttr.in straight from your browser, no key needed; a VPN on the device may be required in some countries). Animated "constellations".
+- **Vice Coast:** a separate Liquid Glass preset with original static tropical-coast artwork, coral-pink download and turquoise upload colours in the default chart palette. Light/dark mode, forced tone, Glass off and seasonal backgrounds remain available. The scene can also be chosen independently under Appearance → Backgrounds → Worlds and fantasy or under Login; no external network requests are needed.
 - **Four seasons:** a shared lake, time of day, weather, wildlife and interactivity; Snow Workshop with gallery and constructor. [Guide, screenshots and controls](SEASONS.en.md).
 - **Charts:** area, line, bars, steps; 10 palettes, line width, grid, load-based line colour (green, yellow, red), a running glint, smooth number counters. Memory and storage bars are coloured by level.
 - Animations: smooth page changes, a pulsing "Online" dot, a ripple on buttons (all can be turned off in Personalisation).

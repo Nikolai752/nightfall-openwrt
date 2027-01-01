@@ -5357,3 +5357,6 @@ msgstr "颜色在浏览器中根据选定的色调生成，不读取手机设置
 
 msgid "Android 17 Glass"
 msgstr "Android 17 玻璃"
+
+msgid "Южный берег"
+msgstr "南部海岸"

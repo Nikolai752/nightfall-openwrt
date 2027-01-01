@@ -111,7 +111,7 @@
 		root.setAttribute('data-nf-world-interact', on(v.worldInteract));
 		root.setAttribute('data-nf-login-clock', on(loginStudioValue('loginClock',prefs.loginClock)));
 		root.setAttribute('data-nf-login-info', on(loginStudioValue('loginInfo',prefs.loginInfo)));
-		root.setAttribute('data-nf-login-bg', pick(loginStudioValue('loginBg',prefs.loginBg), [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
+		root.setAttribute('data-nf-login-bg', pick(loginStudioValue('loginBg',prefs.loginBg), [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'vicecoast', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
 		root.setAttribute('data-nf-login-season', pick(calendarScene(loginStudioValue('noEffects',false)||mqMotion.matches?'off':loginStudioValue('loginSeason',prefs.loginSeason), true), [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
 		root.setAttribute('data-nf-tod', todPart());
 		root.setAttribute('data-nf-ov-wide', v.ovWide ? 'on' : 'off');

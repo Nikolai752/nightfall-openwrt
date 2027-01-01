@@ -87,18 +87,19 @@
 		[ 'rainy', 'Дождливый вечер', { style: '', mode: 'dark', accent: '#7fb2ff', bg: 'rainglass', loginBg: 'rainglass', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 		[ 'nightforest', 'Ночной лес', { style: '', mode: 'dark', accent: '#9be15d', bg: 'forest', loginBg: 'forest', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 		[ 'fogpeaks', 'Туманные горы', { style: '', mode: 'dark', accent: '#c58bd6', bg: 'fogmount', loginBg: 'fogmount', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
+		[ 'vicecoast', 'Южный берег', { style: 'glass', mode: 'dark', accent: '#a43e76', bg: 'vicecoast', density: 'normal', font: 'md', radius: 'round', glass: 'on', motion: true } ],
 		[ 'material', 'Android · Material', {"materialMode":true,"materialGlass":false,"mdIntensity":"soft","style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "off", "motion": false, "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
 		[ 'materialglass', 'Android 17 Glass', {"materialMode": true, "materialGlass": true, "mdIntensity": "soft", "style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "on", "glassTone": "auto", "glassBlur": 26, "glassAlpha": 100, "motion": false, "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
 		[ 'deepsea', 'Подводный мир', { style: '', mode: 'dark', accent: '#4fd1e8', bg: 'underwater', loginBg: 'underwater', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 	];
-	var BGS = [ [ 'seasonal', 'Авто' ], [ 'snow', '❄️ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀️ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'material', 'Material' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
+	var BGS = [ [ 'seasonal', 'Авто' ], [ 'snow', '❄️ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀️ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'material', 'Material' ], [ 'vicecoast', 'Южный берег' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
 	var BG_CATEGORIES = [
 		[ 'seasons', 'Сезоны', [ 'seasonal', 'spring', 'summer', 'leaves', 'snow' ] ],
 		[ 'nature', 'Природа', [ 'ocean', 'mountains', 'forest', 'underwater', 'lava' ] ],
 		[ 'weather', 'Погода и атмосфера', [ 'weather', 'rain', 'rainglass', 'fogmount', 'tod' ] ],
 		[ 'light', 'Свет и эффекты', [ 'aurora', 'waves', 'mesh', 'drift', 'neon', 'sunset', 'garland' ] ],
 		[ 'patterns', 'Узоры и материалы', [ 'mica', 'flat', 'dots', 'grid', 'stars', 'material' ] ],
-		[ 'worlds', 'Миры и фантастика', [ 'city', 'space', 'cyber', 'live' ] ]
+		[ 'worlds', 'Миры и фантастика', [ 'city', 'vicecoast', 'space', 'cyber', 'live' ] ]
 	];
 	var BG_LIBRARY_KEY = 'nightfall-bg-library-v1';
 	var bgLibrary = (function () {

@@ -203,6 +203,12 @@ Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、32 种预
 
 [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md) · [APK → TAR](PACKAGED-INSTALLS.zh-CN.md) · [Backup](backup-restore.zh-CN.md) · [Traffic / IPv6 / RAM](traffic-accounting.zh-CN.md) · [WDS](native-wds.md) · [FAQ](../FAQ.zh-CN.md)
 
+### 南部海岸 · 新预设
+
+隔离测试环境中的实际 Nightfall 前端，图景为原创，遥测数据均为模拟数据。
+
+[深色](media/vice-coast/overview-dark.jpg) · [浅色](media/vice-coast/overview-light.jpg) · [手机](media/vice-coast/mobile-dark.jpg)
+
 ## 高级个性化（未发布）
 
 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。

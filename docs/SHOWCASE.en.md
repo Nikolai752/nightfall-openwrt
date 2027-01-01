@@ -203,6 +203,12 @@ Signed TAR installation and updates, compatibility checks and rollback, backup, 
 
 [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md) · [APK → TAR](PACKAGED-INSTALLS.en.md) · [Backup](backup-restore.en.md) · [Traffic / IPv6 / RAM](traffic-accounting.en.md) · [WDS](native-wds.md) · [FAQ](../FAQ.en.md)
 
+### Vice Coast · new preset
+
+Actual Nightfall frontend on an isolated fixture with synthetic telemetry and original scenery.
+
+[Dark](media/vice-coast/overview-dark.jpg) · [Light](media/vice-coast/overview-light.jpg) · [Mobile](media/vice-coast/mobile-dark.jpg)
+
 ## Advanced personalization (unreleased)
 
 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.

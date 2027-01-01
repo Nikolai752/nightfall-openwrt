@@ -5353,3 +5353,6 @@ msgstr "Colors are generated in the browser from the selected hue. Phone setting
 
 msgid "Android 17 Glass"
 msgstr "Android 17 Glass"
+
+msgid "Южный берег"
+msgstr "Vice Coast"
