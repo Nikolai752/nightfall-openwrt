@@ -44,7 +44,7 @@ async function theme(p,i,tone){
 async function main(){
  let count=0,opens=0;
  const widths=(process.env.NF_ICON_WIDTHS||'390,1450').split(',').map(Number);
- const from=+(process.env.NF_ICON_PRESET_FROM||0),until=+(process.env.NF_ICON_PRESETS||30);
+ const from=+(process.env.NF_ICON_PRESET_FROM||0),until=+(process.env.NF_ICON_PRESETS||33);
  studioFixture.wds=true;studioFixture.temperature=78000;
  for(const width of widths){
   // Blurred desktop panels accumulate compositor resources over repeated
@@ -57,7 +57,7 @@ async function main(){
   try {
    const ov=await lab(b,'overview',{width,height:900}),wifi=ov.locator('.nf-wifi'),wds=wifi.locator('.nf-wifi-name-toggle').last(),fold=wifi.locator(':scope > .cbi-title'),badge=ov.locator('[data-tile="temp"] .nf-badge.warn');
    await wds.waitFor({state:'visible'});await badge.waitFor();
-   const n=await presets(ov);assert.equal(n,30);
+   const n=await presets(ov);assert.equal(n,33);
    for(let i=start;i<Math.min(n,stop);i++)for(const tone of ['light','dark']){
     await theme(ov,i,tone);
     // All settings sections have a native summary; use the open pane's menu/card section.

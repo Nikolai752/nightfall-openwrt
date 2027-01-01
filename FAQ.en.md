@@ -10,6 +10,12 @@ The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment a
 
 Connected an extender through transparent WDS? The [native WDS guide](docs/native-wds.md) explains why Nightfall shows downstream devices while the stock wireless association list labels only the connected radio peer. Client signal measurements remain on the extender.
 
+## How do I test the new themes and hide the pre-login summary in v1.34.0?
+
+Select Vice Coast and check the panorama offline. Switch to Android 17 Glass and turn glass off. Cards should become opaque. If the preset changes on its own, check the day and night schedule.
+
+The sign-in gear only changes this browser. To hide data for everyone, sign in as an administrator, open the editor for all devices under Personalization → Login, disable the summary and save. Open a private window on the LAN and check that the router name and metrics are absent before sign-in. Back up and check the summary policy before downgrading. Keep the installer safeguards in place.
+
 ## Where are the official Telegram channels?
 
 Starting with v1.33.5, open Project Telegram next to Personalization. In the collapsed sidebar it is the paper-plane icon; on phones, open the top menu first. Select [News and releases](https://t.me/nightfall_openwrt) or [Community and support](https://t.me/nightfall_openwrt_community). The public links require no bot setup or token.

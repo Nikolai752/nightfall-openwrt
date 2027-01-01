@@ -33,7 +33,7 @@ VISUAL = {
     'style':'material','layout':'wide','position':'left','clockFace':'dual','clockSize':'xl',
     'clockAccent':'cool','hourFormat':'24','clockZone1':'Asia/Tokyo','clockZone2':'local',
     'calendar':True,'cardFace':'circle','loginClock':True,'loginInfo':True,'constLogin':False,
-    'noEffects':True,'soft':False,'loginCells':['net','clients','none'],'loginBg':'mica',
+    'noEffects':True,'soft':False,'loginCells':['net','clients','none'],'loginBg':'vicecoast',
     'loginSeason':'winter','constKind':'net','intensity':95,'photoDim':30,'photoBlur':8,
     'title':'Привет ✨','welcome':'A < B & C "test"'
 }

@@ -26,7 +26,7 @@
 	function systemView() {
 		var choice = systemScheduled();
 		if (!choice) return prefs;
-		var out = Object.assign({}, prefs, { cusOn:false, cusBg:'', cusCard:'', cusText:'', cusFont:'', cusRadius:0, cusShadow:'' });
+		var out = Object.assign({}, prefs, { materialMode:false, materialGlass:false, cusOn:false, cusBg:'', cusCard:'', cusText:'', cusFont:'', cusRadius:0, cusShadow:'' });
 		Object.keys(choice[2]).forEach(function (k) {
 			// A scheduled look must not turn animations on, or modify login/privacy settings.
 			if (k !== 'mode' && k !== 'motion' && k.indexOf('login') !== 0) out[k] = choice[2][k];
@@ -38,7 +38,7 @@
 		mica:'#296ea9', flat:'#456388', dots:'#506a98', grid:'#4d6e83', stars:'#6872c6',
 		aurora:'#218279', waves:'#5871bf', mesh:'#835ca5', drift:'#417e9f', neon:'#8a4cba',
 		sunset:'#ae573c', ocean:'#28798e', rain:'#426b92', tod:'#97724e', weather:'#477c93',
-		garland:'#ae4551', mountains:'#536daa', city:'#8561af', space:'#7659b1', lava:'#b95530',
+		garland:'#ae4551', mountains:'#536daa', city:'#8561af', vicecoast:'#a43e76', material:'#6157a4', space:'#7659b1', lava:'#b95530',
 		cyber:'#a74585', rainglass:'#527da4', forest:'#497840', fogmount:'#896695', underwater:'#297b87', live:'#5376a3'
 	};
 	function systemAccent() {

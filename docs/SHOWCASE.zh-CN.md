@@ -1,4 +1,4 @@
-# Nightfall 功能展示 · Android 17 预览
+# Nightfall 功能展示 · v1.34.0
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md)
 
@@ -146,7 +146,7 @@
 
 ## 四季与个性化
 
-Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、32 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、33 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
 
 从 v1.33.6 起，在 Liquid Glass 模式下，资源监控中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。低模糊设置 (0–8 px) 下，浮动面板使用不透明底色，便于阅读。
 
@@ -209,7 +209,7 @@ Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、32 种预
 
 [深色](media/vice-coast/overview-dark.jpg) · [浅色](media/vice-coast/overview-light.jpg) · [手机](media/vice-coast/mobile-dark.jpg)
 
-## 高级个性化（未发布）
+## 高级个性化（v1.34.0）
 
 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
 

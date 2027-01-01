@@ -1,4 +1,4 @@
-## Unreleased
+## v1.34.0 · Новые темы, графики и приватность экрана входа
 
 - 12 форм плиток «Сейчас», три представления (тренды, приборы, список) и независимый вид телефона. Новые формы включают круг, овал, капсулу и органические контуры; зимняя шапка следует форме. Группы показателей (сеть, ресурсы, система), карта долей только показанных клиентов за сутки, фильтр проблем и возраст образца, компактные индикаторы в заголовке (телефон отдельно), состав быстрых действий Обзора (4 штатных + QR/табло) и вертикального меню Монитора (8 штатных), безопасный отчёт с предпросмотром без имён, адресов и исходного JSON. Всё опционально; исходное отображение и подтверждения опасных команд сохранены.
 - Опциональные стили дня и ночи, акцент из палитры фона, отдельная непрозрачность меню и карточек, вид вкладок и контрастные метки состояния. Добавлены локальные избранные страницы, временная пауза декора и управление весенними лепестками/осенними листьями. Старые профили сохраняют привычный вид.
@@ -13,11 +13,14 @@
 - На штатной плитке WAN единицы скорости больше не обрезаются. В окне «Wi-Fi клиенты» цвет полосы соответствует качеству сигнала: сильный сигнал больше не помечается красным.
 
 - **Telegram.** В «Telegram → Уведомления» появился независимый переключатель сообщений о восстановлении получения команд после сбоя связи. По умолчанию включён, в том числе при обновлении. Отключение не затрагивает перезагрузки, другие предупреждения, обработку команд и диагностику.
-- **Новые пресеты Android.** «Android · Material» и «Android 17 Glass» в духе Material 3 Expressive; прежние 30 пресетов сохранены (32 всего). Они используют тональные поверхности, кнопки-капсулы, собственное оформление значков, локальную акцентную палитру с четырьмя уровнями насыщенности и светлый/тёмный режим.
+- **Южный берег.** Новый пресет Liquid Glass с локальной панорамой побережья. Фон можно выбрать отдельно для интерфейса и экрана входа. Для загрузки рисунка интернет не нужен.
+- **Новые пресеты Android.** «Android · Material» и «Android 17 Glass» в духе Material 3 Expressive; прежние 30 пресетов сохранены (33 всего). Они используют тональные поверхности, кнопки-капсулы, собственное оформление значков, локальную акцентную палитру с четырьмя уровнями насыщенности и светлый/тёмный режим.
 - **Стекло Android.** Реальное размытие (26 px по умолчанию), регулируемая плотность и оттенок; без стекла поверхности непрозрачны. Это независимый от Liquid Glass материал, а не системная интеграция с Android или изменение пользовательских данных.
 - **Интерфейс LuCI.** Адаптивные штатные таблицы и формы, меню сохранения, диалоги и возврат клавиатурного фокуса при закрытии; существующие функции и сценарии применения не изменены.
 
 ### English
+
+## v1.34.0 · New themes, charts and sign-in privacy
 
 - 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
 - Optional day/night styles, accents from built-in background palettes, separate menu/card opacity, tab styles and high-contrast status labels. Added browser-local favorite pages, temporary decoration pause and spring/autumn particle controls; existing profiles keep their original appearance.
@@ -32,11 +35,14 @@
 - The stock WAN tile shows the full speed unit. In Wi-Fi client details, bar colors now follow signal quality: a strong signal is no longer marked red.
 
 - **Telegram.** Telegram → Notifications now has an independent switch for command-reception recovery notices after a connection outage. Enabled by default, including upgrades. Muting leaves reboot alerts, other warnings, command processing and diagnostics unchanged.
-- **New Android presets.** Android · Material and Android 17 Glass inspired by Material 3 Expressive; the previous 30 presets are retained (32 total). Tonal surfaces, pill controls, dedicated icon treatment, local accent palette with four colour-intensity levels and light/dark modes.
+- **Vice Coast.** A new Liquid Glass preset with a bundled coastal panorama. The wallpaper also works independently on the dashboard and sign-in page, even offline.
+- **New Android presets.** Android · Material and Android 17 Glass inspired by Material 3 Expressive; the previous 30 presets are retained (33 total). Tonal surfaces, pill controls, dedicated icon treatment, local accent palette with four colour-intensity levels and light/dark modes.
 - **Android Glass.** Real blur (26 px by default), adjustable density and tone; surfaces are opaque when glass is off. This is independent of Liquid Glass, not Android system integration or a change to user data.
 - **LuCI interface.** Responsive stock tables and forms, save menu, dialogs and keyboard focus return on close; existing features and apply workflows are unchanged.
 
 ### 中文
+
+## v1.34.0 · 新主题、图表与登录隐私
 
 - 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
 - 新增可选的日夜样式、内置背景配色强调色、菜单与卡片独立不透明度、标签页样式和高对比度状态标签。新增浏览器本地收藏、临时暂停背景以及春季花瓣和秋季落叶控制。旧配置的默认外观保持不变。
@@ -49,7 +55,8 @@
 - 即使数值达到量程边界，连接指示点和阈值标记也保持在异形卡片内。在系统强制颜色模式下，仪表条的填充部分不再与背景融为一色。历史记录中，重复样本的缺失字段不会覆盖有效值；采集失败的响应不会被当作测量结果。
 - 默认 WAN 卡片完整显示速率单位。Wi-Fi 客户端详情中的信号条颜色现在与信号质量一致，强信号不再显示为红色。
 - **Telegram。** 在“Telegram → 通知”中新增独立开关，用于控制命令接收在连接中断后恢复时的通知。默认启用，升级后亦然。关闭不会影响重启提醒、其他告警、命令处理或诊断。
-- **Android 新预设。** 新增受 Material 3 Expressive 启发的 Android · Material 和 Android 17 Glass，保留原有 30 种预设（共 32 种）。提供色调表面、胶囊形控件、独立图标样式、本地强调色与四档色彩强度，以及浅色/深色模式。
+- **南部海岸 (Vice Coast)。** 新增 Liquid Glass 预设，内置海岸全景图。可在界面和登录页单独选择该背景，无需联网。
+- **Android 新预设。** 新增受 Material 3 Expressive 启发的 Android · Material 和 Android 17 Glass，保留原有 30 种预设（共 33 种）。提供色调表面、胶囊形控件、独立图标样式、本地强调色与四档色彩强度，以及浅色/深色模式。
 - **Android Glass。** 真正的背景模糊（默认 26 px），可调密度与色调；关闭玻璃效果时使用不透明表面。独立于 Liquid Glass，不涉及 Android 系统集成，也不修改用户数据。
 - **LuCI 界面。** 改善原生表格、表单、保存菜单和对话框的响应式表现，关闭时恢复键盘焦点；原有功能与应用设置流程保持不变。
 

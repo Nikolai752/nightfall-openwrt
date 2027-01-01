@@ -36,7 +36,9 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles and two Android vari
 
 > **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the language setting; on Auto, LuCI follows the browser language. Russian is available for Nightfall even without the system translation package. Install the corresponding LuCI language package for standard OpenWrt pages. Device names, free-form service messages, external logs and Telegram notification texts may remain in their original language.
 
-**In development: Android 17.** Two independent presets: Android · Material with solid tonal surfaces, and Android 17 Glass with transparency and adjustable blur. All 30 existing presets are retained. [Compare real LuCI components](docs/SHOWCASE.en.md#android-17) · [What changed](CHANGELOG.md).
+**New in v1.34.0.** Choose Vice Coast, Android · Material or Android 17 Glass under Personalization → Theme. Customize phone tiles independently and compare WAN and ping in charts. Telegram → Notifications lets you mute just the bot connection recovery notice.
+
+**Android 17.** Two independent presets: Android · Material with solid tonal surfaces, and Android 17 Glass with transparency and adjustable blur. All 30 existing presets are retained. [Compare real LuCI components](docs/SHOWCASE.en.md#android-17) · [What changed](CHANGELOG.md).
 
 **New in v1.33.7.** Select a router log entry to inspect its details; routine DNS Observer messages are now informational. Icons inherit the selected Windows 11, Liquid Glass or macOS style. The Monitor separates Kinopoisk, Yandex Music and shared Yandex streaming without rewriting history. [Traffic accounting](docs/traffic-accounting.en.md) · [Changelog](CHANGELOG.md).
 
@@ -51,7 +53,7 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles and two Android vari
 **Interface updates in v1.33.4.** Wide tables scroll inside their cards. Startup actions and journal filters wrap when space is limited. Telegram buttons have better contrast and Liquid Glass panels use consistent styling. [Examples](docs/SHOWCASE.en.md#v1334-preview) · [Changelog](CHANGELOG.md)
 
 
-**Advanced personalization (unreleased).** 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved. Cards do not turn a missing measurement into zero or a healthy status. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading.
+**Advanced personalization (v1.34.0).** 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved. Cards do not turn a missing measurement into zero or a healthy status. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading.
 
 Personalization can use separate day and night styles, derive the accent from the background’s built-in palette, and style tabs and surfaces independently. My shortcuts keeps up to five authorized LuCI pages within reach. All existing themes keep their usual appearance by default.
 
@@ -91,7 +93,7 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 ## Features
 
-- Windows 11, Liquid Glass, macOS and two Android variants; 32 presets, custom colours, living backgrounds and four interactive seasons.
+- Windows 11, Liquid Glass, macOS and two Android variants; 33 presets, custom colours, living backgrounds and four interactive seasons.
 - Status → Overview: Internet, WAN, CPU/RAM, temperature, Wi-Fi/WDS, events and top clients.
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.

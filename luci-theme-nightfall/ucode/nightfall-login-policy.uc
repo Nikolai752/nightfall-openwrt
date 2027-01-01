@@ -15,7 +15,7 @@ const enums = {
 	clockFace: ['stock','analog','flip','expressive','minimal','stack','segment','seconds','dual','outline'],
 	clockSize: ['stock','small','large','xl'], clockAccent: ['theme','cool','warm'], hourFormat: ['locale','24','12'],
 	clockZone1: zones, clockZone2: zones, cardFace: ['stock','capsule','circle','gauge','list','organic','strip','vertical','colors','asymmetric'],
-	loginBg: ['mica','flat','aurora','waves','tod','rain','sunset','mountains','city','space','lava','cyber','rainglass','forest','fogmount','underwater','photo'],
+	loginBg: ['mica','flat','aurora','waves','tod','rain','sunset','mountains','city','vicecoast','space','lava','cyber','rainglass','forest','fogmount','underwater','photo'],
 	loginSeason: ['off','seasonal','winter','spring','summer','autumn'],
 	constKind: ['off','net','bubbles','meteors','rain','sparks','matrix','petals','ripples','orbits','confetti']
 };

@@ -111,7 +111,7 @@
 		 * without intercepting native clicks, Escape or submission. */
 		(function () {
 			var opener = null, lastOutside = null, opened = false, modalSeq = 0;
-			function material() { return prefs.materialMode && prefs.style === ''; }
+			function material() { return root.getAttribute('data-nf-material') === 'on'; }
 			function outside(el) { return el && el !== document.body && el !== root && !(el.closest && el.closest('#modal_overlay')); }
 			function remember(ev) {
 				if (!material() || opened || document.body.classList.contains('modal-overlay-active')) return;

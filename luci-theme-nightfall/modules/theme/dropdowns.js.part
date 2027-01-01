@@ -107,7 +107,7 @@
 		var saveList = null, saveFrame = 0;
 		function fitSave() {
 			saveFrame = 0;
-			var list = !media.matches && prefs.materialMode && prefs.style === '' ? document.querySelector('.cbi-page-actions .cbi-dropdown[open] > ul.dropdown') : null;
+			var list = !media.matches && root.getAttribute('data-nf-material') === 'on' ? document.querySelector('.cbi-page-actions .cbi-dropdown[open] > ul.dropdown') : null;
 			if (saveList !== list) {
 				if (saveList) { saveList.removeAttribute('data-md-dd-place'); saveList.style.removeProperty('--md-dd-height'); }
 				saveList = list;

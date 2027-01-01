@@ -1,4 +1,4 @@
-# Nightfall showcase · Android 17 preview
+# Nightfall showcase · v1.34.0
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md)
 
@@ -146,7 +146,7 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 
 ## Seasons and personalization
 
-Windows 11 (Mica), Liquid Glass, macOS and two Android variants, 32 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
+Windows 11 (Mica), Liquid Glass, macOS and two Android variants, 33 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
 
 In v1.33.6 Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons. At low blur settings (0–8 px), floating panels use a solid surface for readability.
 
@@ -209,7 +209,7 @@ Actual Nightfall frontend on an isolated fixture with synthetic telemetry and or
 
 [Dark](media/vice-coast/overview-dark.jpg) · [Light](media/vice-coast/overview-light.jpg) · [Mobile](media/vice-coast/mobile-dark.jpg)
 
-## Advanced personalization (unreleased)
+## Advanced personalization (v1.34.0)
 
 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
 

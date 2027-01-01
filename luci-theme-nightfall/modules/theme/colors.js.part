@@ -148,8 +148,8 @@
 		return g;
 	}
 	function applyMaterialPalette(){
-		var enabled=prefs.style===''&&(prefs.materialMode||prefs.bg==='material'), st=root.style, shade=isDark(), level=({natural:.24,soft:.58,bright:.89,bold:1.16})[prefs.mdIntensity]||.58, forced=prefs.glassTone==='dark'||(prefs.glassTone!=='light'&&shade);
-		var seed=hexToRgb(prefs.accent)||[97,87,164], key=enabled?[seed.join(','),level,shade,forced].join(':'):'';
+		var view=systemView(), enabled=view.style===''&&(view.materialMode||view.bg==='material'), st=root.style, shade=isDark(), level=({natural:.24,soft:.58,bright:.89,bold:1.16})[view.mdIntensity]||.58, forced=view.glassTone==='dark'||(view.glassTone!=='light'&&shade);
+		var seed=hexToRgb(systemAccent())||[97,87,164], key=enabled?[seed.join(','),level,shade,forced].join(':'):'';
 		if(key===mdPaletteKey)return;mdPaletteKey=key;
 		if(!enabled){MD_KEYS.forEach(function(k){st.removeProperty('--md-'+k);st.removeProperty('--md-g-'+k);});return;}
 		var h=mdHue(seed),v=mdTokens(h,level,shade),g=mdGlassTokens(h,level,forced);
