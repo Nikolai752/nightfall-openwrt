@@ -113,8 +113,18 @@ async function graph(p){
   states+=await material(p,report,'report',width);
   if(width===1450){for(const preset of ['glass','materialglass'])await optical(p,report,'report',preset,supported);await actualContrast(p,report,'report',engine);}
   await p.keyboard.press('Escape');await report.waitFor({state:'detached'});
+  await p.waitForFunction(()=>document.activeElement===document.querySelector('.nf-quick-b .nf-qa'));
   await p.evaluate(source=>{const f={exec:(c,a)=>window.__exec(c,a||[]).then(stdout=>({stdout}))};const m=new Function('baseclass','fs','E','_',source.replace(/^'require[^\n]*\n/gm,''))({extend:o=>o},f,window.E,window._);m.__init__();},netbar);
-  await set(p,{ovWatch:true,ovWatchMobile:true});await p.locator('.nf-watch-chip').first().click();const watch=p.locator('.nf-watch-fly:not([hidden])');await watch.waitFor();
+  await set(p,{ovWatch:true,ovWatchMobile:true});
+  const chip=p.locator('.nf-watch-chip').first(),watch=p.locator('.nf-watch-fly:not([hidden])');
+  // The report opener is far down the page. Return to the visible header
+  // before performing the same native tap/click as a phone/desktop user.
+  await chip.scrollIntoViewIfNeeded();
+  await p.waitForFunction(()=>{const b=document.querySelector('.nf-watch-chip');if(!b||b.getAttribute('aria-expanded')!=='false')return false;
+   const r=b.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return b.contains(at)});
+  if(width<750)await chip.tap();else await chip.click();
+  try{await watch.waitFor();assert.equal(await chip.getAttribute('aria-expanded'),'true');}
+  catch(e){throw Error(engine+' '+width+' native watch opening: '+await chip.evaluate(b=>JSON.stringify({button:b.outerHTML,focus:document.activeElement?.outerHTML.slice(0,200),fly:b.parentElement.querySelector('.nf-watch-fly')?.outerHTML.slice(0,220),scrollY})),{cause:e});}
   states+=await material(p,watch,'watch',width);
   if(width===1450){for(const preset of ['glass','materialglass'])await optical(p,watch,'watch',preset,supported);await actualContrast(p,watch,'watch',engine);}
   await p.keyboard.press('Escape');await watch.waitFor({state:'hidden'});await set(p,{ovWatch:false});

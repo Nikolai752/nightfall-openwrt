@@ -3,7 +3,7 @@
 // Real built theme/Overview and live synthetic telemetry; no router or writes.
 const assert = require('node:assert/strict');
 const { chromium, webkit } = require('playwright');
-const {stockGeometry,assertStockRestored}=require('./stock-tile-geometry.cjs');
+const {stockGeometry,assertStockRestored,refreshSyntheticHistory}=require('./stock-tile-geometry.cjs');
 const { lab, errors } = require('./test-overview-studio.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,18 +16,38 @@ const widths = [320,390,725,1450];
 const fonts = ['normal','large','fallback'];
 const set = (p,prefs) => p.evaluate(prefs => Object.entries(prefs).forEach(([k,v])=>Nightfall.set(k,v)),prefs);
 const frame = p => p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+// Turning the age option off/on with an existing meter must retain the
+// original age-before-meter DOM and stock geometry for every instrument.
+async function verifyAgeOrder(p,context){
+ const keys=['net','wan','cpu','mem','temp'];
+ const get=async()=>Promise.all(keys.map(k=>stockGeometry(p,k,'.nf-tile-instrument small')));
+ await set(p,{ovAge:true,ovTileForm:'stock'});await frame(p);
+ const before=await get();for(const v of before)assert.equal(v.optionalOrder,'nf-ov-age|nf-tile-instrument',context);
+ await set(p,{ovAge:false});await frame(p);
+ const hidden=await get();for(const v of hidden)assert.equal(v.optionalOrder,'nf-tile-instrument',context);
+ await set(p,{ovAge:true});await frame(p);
+ const after=await get();for(let i=0;i<keys.length;i++)assertStockRestored(before[i],after[i],context+' '+keys[i]);
+ await set(p,{ovAge:true});await frame(p);
+ const repeated=await get();for(let i=0;i<keys.length;i++)assertStockRestored(after[i],repeated[i],context+' repeated '+keys[i]);
+ return keys.length;
+}
 (async()=>{
- let count=0;
+ let count=0,orderChecks=0;
  for(const width of widths){
   const b=await (engine==='chromium'?chromium:webkit).launch(launch);
   try{
    const p=await lab(b,'overview',{width,height:900});await p.emulateMedia({reducedMotion:'reduce'});
-   await p.evaluate(()=>{const old=window.__exec;window.__exec=async(c,a)=>{const s=await old(c,a);if(String(c).endsWith('nightfall-stats')){try{const d=JSON.parse(s);d.net[0][1]*=100;d.net[0][5]*=100;return JSON.stringify(d)}catch{}}return s;}});
-   await p.waitForFunction(()=>document.querySelector('[data-tile=wan] .nf-tile-v')?.textContent.includes('↓'),null,{timeout:20000});
+   await p.evaluate(()=>{const old=window.__exec;window.__nfWanScaledSamples=0;window.__exec=async(c,a)=>{const s=await old(c,a);if(String(c).endsWith('nightfall-stats')){try{const d=JSON.parse(s);d.net[0][1]*=100;d.net[0][5]*=100;window.__nfWanScaledSamples++;return JSON.stringify(d)}catch{}}return s;}});
+   // The first scaled reply can look like a spike relative to the preceding
+   // unscaled counter. Wait for steady genuine large rates and fresh history
+   // before comparing stock geometry, not across unrelated live data changes.
+   await set(p,{ovAge:true});await refreshSyntheticHistory(p);
+   await p.waitForFunction(()=>window.__nfWanScaledSamples>=2&&document.querySelector('[data-tile=wan] .nf-tile-v')?.textContent.includes('Гбит/с'),null,{timeout:20000});
    for(const id of selected){
     const index=presets.findIndex(v=>v[0]===id);assert(index>=0,id);
     await p.evaluate(index=>{document.querySelector('.nf-pers-main').click();document.querySelector('[data-pane=theme] .nf-presets').children[index].click();document.querySelector('.nf-pop.open .nf-pop-x').click()},index);
     await set(p,{ovTilePhoneFace:'same',ovTileFace:'instruments',ovGroup:false,ovHide:'',ovAge:true});
+    orderChecks+=await verifyAgeOrder(p,JSON.stringify({engine,width,id}));
     for(const mode of ['light','dark'])for(const font of fonts){
      await set(p,{mode,font:font==='normal'?'md':'lg',ovTileForm:'stock'});
      const fallback=font==='fallback'?await p.addStyleTag({content:'.nf-live-grid .nf-tile[data-tile="wan"] .nf-ov-meter-caption {font-family:"DejaVu Sans","Liberation Sans",sans-serif!important;letter-spacing:.5px;line-height:1.3}'}):null;
@@ -49,5 +69,5 @@ const frame = p => p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>reque
    await p.close();
   }finally{await b.close()}
  }
- assert.deepEqual(errors,[]);console.log('PASS',engine,count,'WAN contour caption and stock restoration checks');
+ assert.deepEqual(errors,[]);console.log('PASS',engine,count,'WAN contour caption and stock restoration checks;',orderChecks,'meter/age ordering and exact stock restoration checks');
 })().catch(err=>{console.error(err);process.exit(1)});

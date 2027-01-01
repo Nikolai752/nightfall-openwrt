@@ -16,7 +16,7 @@ async function stockGeometry(p,key,text){
    const r=t.getBoundingClientRect(),s=getComputedStyle(t);
    const v={w:r.width,h:r.height,dpr:devicePixelRatio||1,font:getComputedStyle(body).fontSize,
     radius:s.borderRadius,padding:s.padding,boxSizing:s.boxSizing,minHeight:s.minHeight,
-    clip:s.clipPath,contour:!!t.nfContour};
+    clip:s.clipPath,contour:!!t.nfContour,optionalOrder:[...t.children].filter(e=>e.classList.contains('nf-ov-age')||e.classList.contains('nf-tile-instrument')).map(e=>e.className).join('|')};
    if(v.contour||r.width<=0||r.height<=0){last=null;repeat=0;continue;}
    if(last&&JSON.stringify(v)===JSON.stringify(last)){if(++repeat>=2)return v;}else repeat=0;
    last=v;
@@ -30,4 +30,27 @@ function assertStockRestored(stock,restored,context){
  const limit=.5/Math.max(1,stock.dpr);
  assert(Math.abs(w-rw)<=limit&&Math.abs(h-rh)<=limit,context+' '+JSON.stringify({stock,restored,limit}));
 }
-module.exports={stockGeometry,assertStockRestored};
+// Only use in synthetic layout suites. The shared lab publishes one fixed
+// Collector history timestamp. Over a long browser matrix the production
+// sampler correctly marks that old reading stale and renders a taller
+// wrapped age label, stretching every card in the horizontal stock row.
+// Provide successive still-valid synthetic samples without changing any
+// metrics, sampler code, UI labels, or the strict geometry comparator.
+async function refreshSyntheticHistory(p){
+ await p.evaluate(()=>{
+  const old=window.__exec;window.__nfFreshHistoryReplies=0;
+  window.__exec=async(c,a)=>{
+   const s=await old(c,a);
+   if(String(c).endsWith('nightfall-history')&&a[0]==='alerts'){
+    const h=JSON.parse(s);if(Array.isArray(h.last?.[0])){
+     h.now=Math.floor(Date.now()/1000);h.last[0][0]=h.now;
+     window.__nfFreshHistoryReplies++;return JSON.stringify(h);
+    }
+   }
+   return s;
+  };
+ });
+ await p.waitForFunction(()=>window.__nfFreshHistoryReplies>0&&
+  ['net','loss'].every(k=>{const t=document.querySelector('[data-tile='+k+']'),age=t?.querySelector('.nf-ov-age');return age?.textContent.includes('Образец')&&!t.hasAttribute('data-nf-stale')}),null,{timeout:35000});
+}
+module.exports={stockGeometry,assertStockRestored,refreshSyntheticHistory};
