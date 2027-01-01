@@ -1,8 +1,21 @@
-# Nightfall showcase · v1.33.6
+# Nightfall showcase · Android 17 preview
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md)
 
 > The main v1.33.3 screenshots and later comparisons were captured in an isolated browser using real Nightfall theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, metrics and events are demo data; no real-router screenshots are used. The images illustrate the interface, not hardware-test results.
+
+## Android 17
+
+Development screenshots of the two new Android presets. They preserve Nightfall’s features and structure; images were captured in isolated browsers using demonstration data, not on a physical router. Both variants share a local accent palette and light/dark modes but use different materials. Glass genuinely transmits and blurs the wallpaper; switching it off restores opaque surfaces.
+
+| Screenshot | JPG |
+| --- | --- |
+| Android · Material — light Overview | [JPG](media/android17-preview/material-overview-light.jpg) |
+| Android 17 Glass — light Overview | [JPG](media/android17-preview/glass-overview-light.jpg) |
+| Android 17 Glass — dark application dialog | [JPG](media/android17-preview/glass-apps-dark.jpg) |
+| Stock LuCI interface editor — mobile, both materials and tones | [JPG](media/android17-preview/native-dialog-mobile.jpg) |
+
+[Sources · Источники · 来源](media/android17-preview/README.md)
 
 ## v1.33.6
 
@@ -133,7 +146,7 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 
 ## Seasons and personalization
 
-Windows 11 (Mica), Liquid Glass and macOS, 30 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
+Windows 11 (Mica), Liquid Glass, macOS and two Android variants, 32 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
 
 In v1.33.6 Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons. At low blur settings (0–8 px), floating panels use a solid surface for readability.
 

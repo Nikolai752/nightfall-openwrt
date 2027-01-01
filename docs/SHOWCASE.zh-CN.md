@@ -1,8 +1,21 @@
-# Nightfall 功能展示 · v1.33.6
+# Nightfall 功能展示 · Android 17 预览
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md)
 
 > 主要的 v1.33.3 截图和更新版本的对比图均在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
+
+## Android 17
+
+两个 Android 新预设的开发版截图。完整保留 Nightfall 的功能和结构，图片均在隔离浏览器中使用模拟数据生成，而非真实路由器。两种预设采用相同的本地强调色及浅色/深色模式，但材质不同。玻璃材质真正透出并模糊背景；关闭后恢复不透明表面。
+
+| 截图 | JPG |
+| --- | --- |
+| Android · Material — 浅色概览 | [JPG](media/android17-preview/material-overview-light.jpg) |
+| Android 17 Glass — 浅色概览 | [JPG](media/android17-preview/glass-overview-light.jpg) |
+| Android 17 Glass — 深色应用对话框 | [JPG](media/android17-preview/glass-apps-dark.jpg) |
+| 原生 LuCI 接口编辑 — 移动端、两种材质和两种色调 | [JPG](media/android17-preview/native-dialog-mobile.jpg) |
+
+[Sources · Источники · 来源](media/android17-preview/README.md)
 
 ## v1.33.6
 
@@ -133,7 +146,7 @@
 
 ## 四季与个性化
 
-Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、32 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
 
 从 v1.33.6 起，在 Liquid Glass 模式下，资源监控中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。低模糊设置 (0–8 px) 下，浮动面板使用不透明底色，便于阅读。
 

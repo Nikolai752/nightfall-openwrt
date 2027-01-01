@@ -45,7 +45,7 @@ function liveStrip() {
 			E('span', {}, tr('Сейчас')),
 			E('span', { class: 'nf-live-acts' }, [
 				R.compareNet = E('button', { type:'button', class:'nf-linkbtn nf-chart-compare-toggle', 'aria-expanded':'false' }, tr('Сравнить WAN и пинг')),
-				E('details', { class: 'nf-viewmenu' }, [ E('summary', { class: 'nf-linkbtn', title: tr('Столбцы, раскладка, порядок карточек, QR Wi-Fi') }, tr('⚙ Вид ▾').replace(/\s*▾\s*$/,'')),
+				E('details', { class: 'nf-viewmenu' }, [ E('summary', { class: 'nf-linkbtn nf-view-trigger', title: tr('Столбцы, раскладка, порядок карточек, QR Wi-Fi'), 'aria-label':tr('Вид') }, [E('span',{class:'nf-view-native-text'},tr('⚙ Вид ▾').replace(/\s*▾\s*$/,'')),E('span',{class:'nf-view-md-text'},tr('Вид'))]),
 					E('div', { class: 'nf-viewlist' }, [
 				R.cols = E('span', { class: 'nf-colsel', title: tr('Сколько столбцов карточек на «Обзоре»; карточки плотно, без пустых мест') }, [ E('span', {}, tr('Столбцы:')) ].concat([ [ '0', tr('Авто') ], [ '1', '1' ], [ '2', '2' ], [ '3', '3' ] ].map(c => E('button', { type: 'button', class: 'nf-linkbtn', 'data-c': c[0] }, c[1])))),
 				R.lay = E('span', { class: 'nf-colsel nf-laysel', title: tr('Какие плитки показывать и как расположить карточки: одной кнопкой') }, [ E('span', {}, tr('Раскладка:')) ].concat([ [ 'std', tr('Стандарт') ], [ 'home', tr('Дом') ], [ 'min', tr('Минимал') ], [ 'admin', tr('Админ') ] ].map(c => E('button', { type: 'button', class: 'nf-linkbtn', 'data-l': c[0] }, c[1])))),

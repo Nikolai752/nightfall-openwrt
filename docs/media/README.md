@@ -4,6 +4,8 @@
 
 **Showcase · Галерея · 功能展示 (v1.33.3–v1.33.6):** [RU](../SHOWCASE.md) · [EN](../SHOWCASE.en.md) · [简体中文](../SHOWCASE.zh-CN.md)
 
+**Android 17 development previews · Android 17, предварительные снимки · Android 17 开发预览:** [RU](../SHOWCASE.md#android-17) · [EN](../SHOWCASE.en.md#android-17) · [简体中文](../SHOWCASE.zh-CN.md#android-17) · [Provenance](android17-preview/README.md).
+
 **v1.33.6 development comparisons · Сравнения при подготовке v1.33.6 · v1.33.6 开发版本对比** [RU](../SHOWCASE.md#v1336) · [EN](../SHOWCASE.en.md#v1336) · [简体中文](../SHOWCASE.zh-CN.md#v1336) · [Provenance](showcase-v1.33.6-preview/README.md).
 
 **v1.33.4 development screenshots · Снимки при подготовке v1.33.4 · v1.33.4 开发版本截图** [RU](../SHOWCASE.md#предварительно-v1334) · [EN](../SHOWCASE.en.md#v1334-preview) · [简体中文](../SHOWCASE.zh-CN.md#v1334-预览) · [Provenance](showcase-v1.33.4-preview/README.md).

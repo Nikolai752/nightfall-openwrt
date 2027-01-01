@@ -25,24 +25,24 @@ return baseclass.extend({
 		const hotBox = E('div', { class: 'alert-message warning', hidden: '', style: 'margin-bottom:12px' }, [ E('h4', {}, _('Процессор перегрет')), E('p') ]);
 		const alertsBox = E('div', { class: 'nfm-alerts', hidden: '' });
 
-		const act = (cls, path, label, fn) => {
+		const act = (key, cls, path, label, fn) => {
 			const icon = SVG('svg', { viewBox: '0 0 24 24' });
 			icon.innerHTML = path;
-			return E('button', { type: 'button', class: 'nfm-act ' + cls, click: () => { if (panel.open) panel.close(); fn(); } }, [ icon, label ]);
+			return E('button', { type: 'button', class: 'nfm-act ' + cls, 'data-nfm-action':key, click: () => { if (panel.open) panel.close(); fn(); } }, [ icon, label ]);
 		};
 
 		const commands = {
-			wifi: () => act('', '<path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/>', _('Перезапустить Wi-Fi'), () => confirmRun(
+			wifi: () => act('wifi', '', '<path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/>', _('Перезапустить Wi-Fi'), () => confirmRun(
 				_('Перезапустить Wi-Fi?'), _('Беспроводные клиенты ненадолго отключатся.'), () => fs.exec('/sbin/wifi', [ 'reload' ]), _('Wi-Fi перезапускается…'))),
-			net: () => act('', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>', _('Перезапустить сеть'), () => confirmRun(
+			net: () => act('net', '', '<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>', _('Перезапустить сеть'), () => confirmRun(
 				_('Перезапустить сеть?'), _('Все соединения, включая эту страницу, на время прервутся.'), () => fs.exec('/etc/init.d/network', [ 'restart' ]), _('Сеть перезапускается…'))),
-			wake: () => act('', '<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', _('Разбудить устройство'), () => wakeDialog()),
-			copy: () => act('', '<path d="M9 4h6v3H9z"/><path d="M7 5.5H5.5v14h13v-14H17"/><path d="M9 12h6M9 15.5h4"/>', _('Скопировать диагностику'), () => copyDiag()),
-			reboot: () => act('danger', '<path d="M12 3v9"/><path d="M7 7a7.5 7.5 0 1 0 10 0"/>', _('Перезагрузить роутер'), () => confirmRun(
+			wake: () => act('wake', '', '<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>', _('Разбудить устройство'), () => wakeDialog()),
+			copy: () => act('copy', '', '<path d="M9 4h6v3H9z"/><path d="M7 5.5H5.5v14h13v-14H17"/><path d="M9 12h6M9 15.5h4"/>', _('Скопировать диагностику'), () => copyDiag()),
+			reboot: () => act('reboot', 'danger', '<path d="M12 3v9"/><path d="M7 7a7.5 7.5 0 1 0 10 0"/>', _('Перезагрузить роутер'), () => confirmRun(
 				_('Перезагрузить роутер?'), _('Роутер будет недоступен около минуты.'), () => callReboot(), _('Роутер перезагружается… страница обновится сама.'), true)),
-			update: () => act('', '<path d="M4 12a8 8 0 1 1 2 5M4 5v7h7"/>', _('Обновить данные'), updateNow),
-			check: () => act('', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18M12 3q8 9 0 18"/>', _('Проверить интернет'), checkInternet),
-			save: () => act('', '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>', _('Скачать отчёт'), () => copyDiag(true))
+			update: () => act('update', '', '<path d="M4 12a8 8 0 1 1 2 5M4 5v7h7"/>', _('Обновить данные'), updateNow),
+			check: () => act('check', '', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18M12 3q8 9 0 18"/>', _('Проверить интернет'), checkInternet),
+			save: () => act('save', '', '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>', _('Скачать отчёт'), () => copyDiag(true))
 		};
 		const title = _('Быстрые действия');
 		const groups=[['update','check','wake'],['copy','save'],['wifi','net','reboot']], actionNodes={};groups.flat().forEach(k=>{actionNodes[k]=commands[k]();});
@@ -161,13 +161,13 @@ return baseclass.extend({
 				hosts.push({ mac: mac.toUpperCase(), name: hints[mac].name || (hints[mac].ipaddrs || [])[0] || mac });
 			hosts.sort((a, b) => a.name.localeCompare(b.name));
 
-			const sel = E('select', { class: 'nfm-sel', style: 'width:100%' }, [ E('option', { value: '' }, _('— выберите устройство —')) ]
+			const sel = E('select', { class: 'nfm-sel', id:'nfm-wake-device', 'aria-label':_('Устройство'), style: 'width:100%' }, [ E('option', { value: '' }, _('— выберите устройство —')) ]
 				.concat(hosts.map(h => E('option', { value: h.mac }, `${h.name} (${h.mac})`))));
-			const man = E('input', { type: 'text', placeholder: _('или введите MAC-адрес: AA:BB:CC:DD:EE:FF'), style: 'width:100%;margin-top:8px' });
+			const man = E('input', { type: 'text', id:'nfm-wake-mac', 'aria-label':_('MAC-адрес'), placeholder: document.documentElement.dataset.nfMaterial === 'on' ? 'AA:BB:CC:DD:EE:FF' : _('или введите MAC-адрес: AA:BB:CC:DD:EE:FF'), style: 'width:100%;margin-top:8px' });
 
 			ui.showModal(_('Разбудить устройство'), [
 				E('p', {}, _('Магический пакет будет отправлен в сеть %s. Устройство должно поддерживать Wake-on-LAN.').format(lanDev)),
-				sel, man,
+				E('label',{class:'nf-md-wake-label',for:'nfm-wake-device'},_('Устройство')), sel, E('label',{class:'nf-md-wake-label',for:'nfm-wake-mac'},_('MAC-адрес')), man,
 				E('div', { class: 'button-row' }, [
 					E('button', { class: 'btn', click: ui.hideModal }, _('Отмена')),
 					E('button', { class: 'btn cbi-button-positive important', click: () => {

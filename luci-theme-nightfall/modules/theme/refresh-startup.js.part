@@ -35,6 +35,13 @@
 		refs.snowPile.value = String(prefs.snowPile == null ? 150 : prefs.snowPile);
 		if (refs.wxLat) { refs.wxLat.value = prefs.wxLat || ''; refs.wxLon.value = prefs.wxLon || ''; }
 		refs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
+		if (refs.mdColors) {
+			refs.mdColors.hidden = !(prefs.style === '' && (prefs.materialMode || prefs.bg === 'material'));
+			var mh=Math.round(rgbToHsl(hexToRgb(prefs.accent)||[97,87,164])[0])%360;
+			if(document.activeElement!==refs.mdHue)refs.mdHue.value=String(mh);
+			refs.mdHueVal.textContent=String(mh)+'°';
+			Object.keys(refs.mdIntensity).forEach(function(k){refs.mdIntensity[k].setAttribute('aria-pressed',String((prefs.mdIntensity||'soft')===k));});
+		}
 		[ [ 'density', 'normal' ], [ 'font', 'md' ], [ 'fontFam', '' ], [ 'icStyle', 'line' ], [ 'radius', 'md' ], [ 'glass', 'on' ], [ 'chart', 'area' ], [ 'chartPal', 'accent' ], [ 'chartW', '2' ], [ 'loginBg', 'mica' ], [ 'loginSeason', 'off' ], [ 'constKind', 'net' ], [ 'glassTone', 'auto' ], [ 'ovSize', 'md' ] ].forEach(function (k) {
 			Object.keys(refs[k[0]]).forEach(function (v) { refs[k[0]][v].setAttribute('aria-pressed', String((prefs[k[0]] || k[1]) === v)); });
 		});
@@ -54,7 +61,7 @@
 		refs.cells.forEach(function (sel, i) { sel.value = cc[i] || 'none'; });
 		refs.gblur.value = String(prefs.glassBlur == null ? 28 : prefs.glassBlur);
 		refs.galpha.value = String(prefs.glassAlpha || 100);
-		refs.gblur.disabled = refs.galpha.disabled = prefs.style !== 'glass';
+		refs.gblur.disabled = refs.galpha.disabled = prefs.style !== 'glass' && !(prefs.materialMode && prefs.materialGlass);
 		refs.motion.disabled = !!mqMotion.matches;
 		Array.prototype.forEach.call(pop.querySelectorAll('input[type="range"]'), paintRange);
 		pop.querySelector('.nf-seg[aria-label="' + tr('Режим') + '"]').toggleAttribute('data-fixed', root.hasAttribute('data-nf-fixed') || !!prefs.schedule);
@@ -99,6 +106,37 @@
 
 		initTabbar();
 		initMobile();
+		/* Native LuCI focuses the modal overlay, then blurs it on close without
+		 * retaining the opener. For the new Material family, restore keyboard focus
+		 * without intercepting native clicks, Escape or submission. */
+		(function () {
+			var opener = null, lastOutside = null, opened = false, modalSeq = 0;
+			function material() { return prefs.materialMode && prefs.style === ''; }
+			function outside(el) { return el && el !== document.body && el !== root && !(el.closest && el.closest('#modal_overlay')); }
+			function remember(ev) {
+				if (!material() || opened || document.body.classList.contains('modal-overlay-active')) return;
+				var el = ev.target.closest && ev.target.closest('button:not([disabled]),a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+				if (outside(el)) lastOutside = el;
+			}
+			document.addEventListener('focusin', remember, true);
+			document.addEventListener('pointerdown', remember, true);
+			new MutationObserver(function () {
+				var visible = document.body.classList.contains('modal-overlay-active');
+				if (visible && !opened) { modalSeq++; opener = material() && outside(lastOutside) ? lastOutside : null; }
+				if (!visible && opened) {
+					var target = opener, seq = modalSeq, tries = 0; opener = null;
+					function restore() {
+						if (!material() || seq !== modalSeq || document.body.classList.contains('modal-overlay-active') || !target || !target.isConnected || !target.getClientRects().length || outside(document.activeElement)) return;
+						/* Native upload actions may remain disabled while the closing
+						 * promise completes. Never steal focus if another action started. */
+						if (target.disabled) { if (++tries <= 10) setTimeout(restore,50); return; }
+						try { target.focus({preventScroll:true}); } catch (e) { /* detached native view */ }
+					}
+					requestAnimationFrame(restore);
+				}
+				opened = visible;
+			}).observe(document.body,{attributes:true,attributeFilter:['class']});
+		})();
 		initHashAction();
 		initPill();
 		scheduleIcons();

@@ -130,6 +130,9 @@
 		root.style.setProperty('--nf-overlay-floor', String(Math.max(0, Math.min(1, (20 - blur) / 12))));
 		root.style.setProperty('--nf-gk', String(Math.max(30, Math.min(170, +v.glassAlpha || 100)) / 100));
 		root.setAttribute('data-nf-style', pick(v.style, [ '', 'glass', 'mac' ], ''));
+		root.setAttribute('data-nf-material', v.style === '' && (v.materialMode || v.bg === 'material') ? 'on' : 'off');
+		root.setAttribute('data-md-intensity', pick(v.mdIntensity,['natural','soft','bright','bold'],'soft'));
+		root.setAttribute('data-md-variant', v.materialMode && v.materialGlass ? 'glass' : 'solid');
 		root.setAttribute('data-nf-chart', pick(v.chart, [ 'area', 'line', 'bars', 'step', 'points', 'line-points', 'range', 'heat', 'distribution', 'duplex', 'zones', 'correlation' ], 'area'));
 		root.setAttribute('data-nf-lw', pick(String(v.chartW), [ '1', '2', '3' ], '2'));
 		root.setAttribute('data-nf-grid', v.chartGrid === false ? 'off' : 'on');
@@ -271,7 +274,7 @@
 		if (key === 'chartSelect' && !value) prefs.chartCompare = false;
 		if (key === 'radius') prefs.cusRadius = 0;
 		if (key === 'ovOrder' || key === 'ovHide') prefs.ovLay = '';
-		if (key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0 && !Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,key)) prefs.preset = '';
+		if (!(prefs.materialMode && (['accent','mdIntensity','glass','glassTone','glassBlur','glassAlpha'].indexOf(key) >= 0)) && key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0 && !Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,key)) prefs.preset = '';
 		save();
 		applyAll();
 		refreshPanel();

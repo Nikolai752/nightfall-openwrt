@@ -296,7 +296,7 @@ return baseclass.extend({
 			else selection.forEach((r, i) => {
 				const content = [ E('strong', {}, [ r.title ]) ];
 				if (r.category) content.push(E('small', {}, [ r.category ]));
-				const a = E('a', { href: r.href, id: 'nf-search-result-' + i, 'class': 'nf-search-option', role: 'option', 'aria-selected': 'false', tabindex: '-1' }, [
+				const a = E('a', { href: r.href, id: 'nf-search-result-' + i, 'class': 'nf-search-option', 'data-search-section': r.li.dataset.name || '', 'data-search-page':new URL(r.href, location.href).pathname.split('/').filter(Boolean).pop() || '', role: 'option', 'aria-selected': 'false', tabindex: '-1' }, [
 					E('span', { 'class': 'nf-search-item-icon' }, [ icon('M7 17 17 7M7 7h10v10') ]),
 					E('span', { 'class': 'nf-search-item-text' }, content),
 					E('span', { 'class': 'nf-search-chevron' }, [ icon('m9 6 6 6-6 6') ])

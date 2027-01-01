@@ -5330,3 +5330,30 @@ msgstr "过载"
 
 msgid "состояние не подтверждено"
 msgstr "状态未确认"
+
+msgid "Палитра Material"
+msgstr "Material 调色板"
+
+msgid "Насыщенность палитры"
+msgstr "配色浓度"
+
+msgid "Оттенок палитры"
+msgstr "配色色调"
+
+msgid "Нейтральная"
+msgstr "自然"
+
+msgid "Мягкая"
+msgstr "柔和"
+
+msgid "Яркая"
+msgstr "明亮"
+
+msgid "Насыщенная"
+msgstr "浓郁"
+
+msgid "Цвета создаются в браузере из выбранного оттенка. Настройки телефона не считываются."
+msgstr "颜色在浏览器中根据选定的色调生成，不读取手机设置。"
+
+msgid "Android 17 Glass"
+msgstr "Android 17 玻璃"
