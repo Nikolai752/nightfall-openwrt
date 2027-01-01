@@ -10,6 +10,12 @@ The [v1.31.0 notes](docs/audit-v1.31.0.md#english) explain how IP reassignment a
 
 Connected an extender through transparent WDS? The [native WDS guide](docs/native-wds.md) explains why Nightfall shows downstream devices while the stock wireless association list labels only the connected radio peer. Client signal measurements remain on the extender.
 
+## How do I restore LuCI access if ubus is unavailable?
+
+When LuCI cannot connect to the system bus, Nightfall v1.34.0 returns HTTP 503 on opening the sign-in page. Earlier builds may show `left-hand side expression is null` in `runtime.uc`. That error can have other causes. Keep the current SSH session open and run `ubus -t 3 list system` and `ubus -t 3 list session`. Expect `system` and `session`.
+
+If both commands return `Failed to connect to ubus`, postpone installation or rollback. Switching themes cannot restore the connection. Leave the socket intact. If you have physical access and no update is running, save any files you need from `/tmp` and reboot normally. Then repeat the checks and open LuCI again.
+
 ## How do I test the new themes and hide the pre-login summary in v1.34.0?
 
 Select Vice Coast and check the panorama offline. Switch to Android 17 Glass and turn glass off. Cards should become opaque. If the preset changes on its own, check the day and night schedule.

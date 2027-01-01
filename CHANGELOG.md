@@ -12,6 +12,7 @@
 - Индикатор связи и отметки порогов остаются внутри фигурной карточки даже на предельных значениях. В системном режиме высокой контрастности заполнение шкалы приборов больше не сливается с фоном. В истории пропуски не затирают достоверные поля дубликата; ошибочный ответ сборщика не выдаётся за измерение.
 - На штатной плитке WAN единицы скорости больше не обрезаются. В окне «Wi-Fi клиенты» цвет полосы соответствует качеству сигнала: сильный сигнал больше не помечается красным.
 
+- **Доступность входа.** Если при открытии экрана входа нет связи с ubus, Nightfall возвращает HTTP 503 с кратким объяснением без формы пароля, данных устройства и трассировки.
 - **Telegram.** В «Telegram → Уведомления» появился независимый переключатель сообщений о восстановлении получения команд после сбоя связи. По умолчанию включён, в том числе при обновлении. Отключение не затрагивает перезагрузки, другие предупреждения, обработку команд и диагностику.
 - **Южный берег.** Новый пресет Liquid Glass с локальной панорамой побережья. Фон можно выбрать отдельно для интерфейса и экрана входа. Для загрузки рисунка интернет не нужен.
 - **Новые пресеты Android.** «Android · Material» и «Android 17 Glass» в духе Material 3 Expressive; прежние 30 пресетов сохранены (33 всего). Они используют тональные поверхности, кнопки-капсулы, собственное оформление значков, локальную акцентную палитру с четырьмя уровнями насыщенности и светлый/тёмный режим.
@@ -34,6 +35,7 @@
 - Connection and threshold markers stay inside custom-shaped cards even at the ends of the scale. Instrument bars remain distinct from their tracks in system forced-colors mode. In chart history, missing fields in duplicate samples no longer erase valid values; failed collector replies are not displayed as measurements.
 - The stock WAN tile shows the full speed unit. In Wi-Fi client details, bar colors now follow signal quality: a strong signal is no longer marked red.
 
+- **Sign-in availability.** If LuCI cannot connect to ubus when opening the sign-in page, Nightfall returns HTTP 503 with a short explanation and no password form, device information or stack trace.
 - **Telegram.** Telegram → Notifications now has an independent switch for command-reception recovery notices after a connection outage. Enabled by default, including upgrades. Muting leaves reboot alerts, other warnings, command processing and diagnostics unchanged.
 - **Vice Coast.** A new Liquid Glass preset with a bundled coastal panorama. The wallpaper also works independently on the dashboard and sign-in page, even offline.
 - **New Android presets.** Android · Material and Android 17 Glass inspired by Material 3 Expressive; the previous 30 presets are retained (33 total). Tonal surfaces, pill controls, dedicated icon treatment, local accent palette with four colour-intensity levels and light/dark modes.
@@ -54,6 +56,7 @@
 - 指标缺失时，卡片不会将其显示为零或正常。首次统计请求失败后，卡片会自动重试，无需刷新页面。实际测量到的零值会保留；历史图表会标明采样时间。本地设置损坏也不会妨碍时钟和原生登录表单加载。异形卡片可以完整显示长数值、采样时间和风扇读数；默认卡片的布局保持不变。全局登录编辑器会显示保存中的状态；服务器未响应时会解除锁定并保留草稿，不会自动重发写入。
 - 即使数值达到量程边界，连接指示点和阈值标记也保持在异形卡片内。在系统强制颜色模式下，仪表条的填充部分不再与背景融为一色。历史记录中，重复样本的缺失字段不会覆盖有效值；采集失败的响应不会被当作测量结果。
 - 默认 WAN 卡片完整显示速率单位。Wi-Fi 客户端详情中的信号条颜色现在与信号质量一致，强信号不再显示为红色。
+- **登录可用性。** 打开登录页时若 LuCI 无法连接到 ubus，Nightfall 将返回 HTTP 503 和简短说明，不显示密码表单、设备信息或调用堆栈。
 - **Telegram。** 在“Telegram → 通知”中新增独立开关，用于控制命令接收在连接中断后恢复时的通知。默认启用，升级后亦然。关闭不会影响重启提醒、其他告警、命令处理或诊断。
 - **南部海岸 (Vice Coast)。** 新增 Liquid Glass 预设，内置海岸全景图。可在界面和登录页单独选择该背景，无需联网。
 - **Android 新预设。** 新增受 Material 3 Expressive 启发的 Android · Material 和 Android 17 Glass，保留原有 30 种预设（共 33 种）。提供色调表面、胶囊形控件、独立图标样式、本地强调色与四档色彩强度，以及浅色/深色模式。

@@ -10,6 +10,12 @@
 
 通过透明 WDS 连接中继器？[原生 WDS 指南](docs/native-wds.md) 解释为何 Nightfall 显示网桥后的设备，而原生无线列表仅标注直接连接的 WDS 对端。终端信号需在中继器上查看。
 
+## 无法连接到 ubus 时，如何恢复 LuCI 登录？
+
+如果 LuCI 无法连接系统总线，Nightfall v1.34.0 打开登录页时会返回 HTTP 503。早期版本可能在 `runtime.uc` 中显示 `left-hand side expression is null`。此错误也可能有其他原因。请保持当前 SSH 连接并运行 `ubus -t 3 list system` 和 `ubus -t 3 list session`。正常情况下应分别输出 `system` 和 `session`。
+
+如果两条命令都返回 `Failed to connect to ubus`，请暂缓安装或降级。切换主题无法恢复连接。请勿删除套接字。如果可以现场操作且没有正在进行的更新，请先保存 `/tmp` 中所需的文件，再正常重启路由器。启动后重新检查并打开 LuCI。
+
 ## 如何在 v1.34.0 中测试新主题并隐藏登录前的概览？
 
 选择南部海岸，检查离线时能否显示全景图。切换到 Android 17 Glass 并关闭玻璃效果，卡片应变为不透明。如果主题自动切换，请检查日夜计划。

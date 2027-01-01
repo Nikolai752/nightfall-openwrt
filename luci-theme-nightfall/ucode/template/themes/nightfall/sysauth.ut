@@ -11,6 +11,16 @@
 	import { readfile } from 'fs';
 	import { publicPolicy } from 'luci.nightfall-login-policy';
 
+	// LuCI also uses ubus in the standard header and footer. Stop before
+	// rendering either or asking for credentials we cannot authenticate.
+	if (ubus == null) {
+		http.status(503, 'Service Unavailable');
+		http.header('Cache-Control', 'no-store');
+		http.prepare_content('text/plain; charset=UTF-8');
+		print(_('Вход в LuCI временно недоступен. Нет связи с ubus. Повторите попытку позже.'));
+		return;
+	}
+
 	const policy = publicPolicy();
 	const raddr = replace(http.getenv('REMOTE_ADDR') ?? '', /^::ffff:/i, '');
 	const nflocal = match(raddr, /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|127\.|169\.254\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd][0-9a-f][0-9a-f]:|fe80:|::1$)/i) != null;

@@ -5356,3 +5356,6 @@ msgstr "Android 17 Glass"
 
 msgid "Южный берег"
 msgstr "Vice Coast"
+
+msgid "Вход в LuCI временно недоступен. Нет связи с ubus. Повторите попытку позже."
+msgstr "LuCI sign-in is temporarily unavailable. Unable to connect to ubus. Please try again later."

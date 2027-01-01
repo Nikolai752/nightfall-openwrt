@@ -147,8 +147,29 @@ def installed_lifecycle(root):
     run('uninstall.sh','--wipe');assert not state.exists() and not Path(str(state)+'.new').exists()
     print('PASS stock BusyBox ash + usign, isolated signed TAR install/update/downgrade, OFF/corrupt target guard, default uninstall preserves settings and explicit wipe removes them.',flush=True)
 
+def check_no_ubus(root):
+    # Run the actual CGI in the private root before starting any daemon.
+    # This exercises the dispatcher and its stock sysauth fallback too.
+    env = dict(PATH='/usr/bin:/bin:/usr/sbin:/sbin', REQUEST_METHOD='GET',
+               PATH_INFO='/admin/status/overview', SCRIPT_NAME='/cgi-bin/luci',
+               DOCUMENT_ROOT='/www', SERVER_PROTOCOL='HTTP/1.1', SERVER_NAME='localhost',
+               SERVER_PORT='80', HTTP_HOST='localhost')
+    for peer in ('127.0.0.1', '203.0.113.7'):
+        p = sp.run(['chroot', str(root), '/usr/bin/ucode', '/www/cgi-bin/luci'],
+                   env={**env, 'REMOTE_ADDR':peer}, text=True, capture_output=True,
+                   timeout=10, check=True)
+        headers, _, body = p.stdout.partition('\n\n')
+        assert headers.startswith('Status: 503 '), headers
+        assert 'cache-control: no-store' in headers.lower()
+        assert 'content-type: text/plain' in headers.lower()
+        assert 'ubus' in body and len(body) < 300 and '<' not in body
+        assert not any(key in body for key in ('runtime.uc', 'luci_password', HOST, MODEL, 'data-login'))
+    print('PASS stock LuCI CGI without ubus: temporary failure, no sign-in form or device data',flush=True)
+
 def child(root,direct):
     assert os.geteuid()==0
+    if direct:
+        check_no_ubus(root)
     run=lambda v,**kw: sp.run(v,check=True,**kw)
     if not direct:
         run(['mount','--make-rprivate','/'])
