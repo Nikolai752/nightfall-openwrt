@@ -24,7 +24,18 @@ async function safeFixture(c,a=[]){
   const clock=now+3600, row=(t,cpu)=>[t,cpu,32,57,6e6,8e5,4,12,0,96];
   return JSON.stringify({now:clock,info:{started:clock-600,mode:'full'},rows:[row(clock-1,75),row(clock+20,99),null,row(clock-700,44),row(clock-8,20),row(clock-1,null),row(clock-15,15)]});
  }
- if(a[0]==='alerts')return JSON.stringify({now,active:[],info:{started:now-600,mode:'full'},last:[histRows.at(-1)],rows:[[now-120,'boot','Сборщик запущен']]});
+ if(a[0]==='alerts'){
+  // The standalone geometry matrix compares the same live content before
+  // and after each optional contour. A long WebKit run must not turn a
+  // single fixed fixture history sample into a genuinely expired reading.
+  // Imported labs keep their original history unless explicitly opted in;
+  // the adverse/stock fixture tests can deliberately exercise the 90s edge.
+  const fixedSource=studioFixture.stockHistorySource;
+  const sampleNow=studioFixture.freshLayoutHistory?Math.floor(Date.now()/1000):Number.isFinite(fixedSource)?fixedSource+(studioFixture.stockHistoryAge||0):now;
+  const source=studioFixture.freshLayoutHistory?sampleNow:Number.isFinite(fixedSource)?fixedSource:now-(studioFixture.stockHistoryAge||0);
+  if(studioFixture.freshLayoutHistory)studioFixture.lastLayoutHistorySource=source;
+  return JSON.stringify({now:sampleNow,active:[],info:{started:now-600,mode:'full'},last:[[source,...histRows.at(-1).slice(1)]],rows:[[now-120,'boot','Сборщик запущен']]});
+ }
  if(['series','fine','samples','history','net','hour','minute'].includes(a[0])||!a.length)return JSON.stringify({now,rows:histRows,info:{started:now-600,mode:'full'}});
  if(a[0]==='devices')return JSON.stringify({neigh:fakeClients.map(x=>[x[0],x[1],'REACHABLE']),leases:fakeClients,day:fakeClients.map((x,i)=>[x[0],(7-i)*1073741824,2e7]),rate:fakeClients.map((x,i)=>[x[0],(5-i)*220000,(4-i)*33000]),now,ts:now,info:{started:now-600,mode:'full'}});
  if(a[0]==='traffic')return JSON.stringify({rows:[[new Date().toISOString().slice(0,10).replace(/-/g,''),18*1073741824,800*1048576]]});
@@ -89,6 +100,10 @@ async function tab(p,k){await p.locator('.nfm-ti[data-ic="'+k+'"]').click();awai
 
 const assert=require('node:assert/strict');
 async function main(){
+ // Only the standalone non-adverse layout/season matrix uses continuously
+ // fresh synthetic alerts. Real rendering, geometry equality and all
+ // imported negative fixtures remain unchanged.
+ studioFixture.freshLayoutHistory=true;
  const engine=process.env.NF_TEST_ENGINE||'chromium',launch=engine==='chromium'?{args:['--disable-gpu','--renderer-process-limit=2']}:{};
  if(engine==='chromium'&&process.env.NF_TEST_BROWSER_EXEC)launch.executablePath=process.env.NF_TEST_BROWSER_EXEC;
  const widths=(process.env.NF_STUDIO_WIDTHS||'320,390,1450').split(',').map(Number);

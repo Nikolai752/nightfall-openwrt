@@ -277,6 +277,7 @@ jobs:
           NF_TEST_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-overview-studio.cjs
+          node tools/test-overview-stock-fixture.cjs
           node tools/test-overview-card-adversity.cjs
           node tools/test-wifi-info-signal.cjs
           node tools/test-wan-stock-rate-fit.cjs
