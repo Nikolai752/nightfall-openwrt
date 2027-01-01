@@ -319,5 +319,12 @@ jobs:
         run: |
           sudo apt-get -qq update
           sudo apt-get install -y --no-install-recommends build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync unzip zstd file
+      - name: Cache only the official SDK archive (pin rechecked on every use)
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/nightfall-sdk-cache
+          key: openwrt-sdk-1c04ac47bdfc361d6aab299eb520d570e368013dedcb8d29cf39dc7168ae642e
       - name: Build and inspect all three Nightfall APKs
+        env:
+          NF_SDK_CACHE_DIR: ${{ runner.temp }}/nightfall-sdk-cache
         run: sh tools/test-sdk-apk.sh

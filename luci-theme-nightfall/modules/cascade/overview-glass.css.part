@@ -28,7 +28,15 @@
    stock tiles. An unbreakable unit may move to the next line. */
 .nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] .nf-wan-unit { display: inline-block; white-space: nowrap; }
 @container nf-wan-rate (max-width: 180px) {
-	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v .nf-wan-unit { font-size: .56em; font-weight: 500; }
+	/* Keep the theme-sized number. A glyph-width space at 29px could push
+	   the unit to line two with Ubuntu fallback fonts. A small explicit gap
+	   and a width-aware unit also work when either font is wider. The literal
+	   space between spans still belongs to textContent / the accessible name. */
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v:has(.nf-wan-unit) {
+		display:flex; flex-flow:row wrap; align-items:baseline; gap:0 .10em;
+	}
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v .nf-wan-number { min-width:0; max-width:100%; }
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v .nf-wan-unit { font-size:clamp(.75rem,8.5cqi,.56em); font-weight:500; }
 }
 .nf-tile-fan:not([hidden]) { display: flex; align-items: center; gap: 6px; }
 .nf-tile-fan[hidden] { display: none !important; }

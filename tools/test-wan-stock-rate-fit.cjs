@@ -77,6 +77,16 @@ async function missingWan(b){
    assert(Math.min(...initial.data[0].ranges.map(r=>r.bottom))>Math.max(...initial.data[0].ranges.map(r=>r.top)),'ordinary RX stays on one line');
    assert.equal(initial.data[0].unitRanges.length,1,'ordinary Мбит/с is intact');
    assert.equal(await p.getByRole('button',{name:/Трафик WAN.*48,0 Мбит\/с/}).count(),1,'accessible button still announces full rate and unit');
+   // Font fallback differs between Debian and Ubuntu (especially the arrow).
+   // Recheck the same real, ordinary rate with a wider system number face:
+   // no clipping, no line break, and no shrinkage of the theme's numeric size.
+   const fontBefore=await p.locator('[data-tile=wan] > .nf-tile-v .nf-wan-number').evaluate(n=>getComputedStyle(n).fontSize);
+   const wide=await p.addStyleTag({content:'[data-tile=wan] > .nf-tile-v .nf-wan-number {font-family:monospace!important;letter-spacing:0}'});
+   await frames(p);const fallback=await read(p);
+   assert.deepEqual(faults(fallback),[]);
+   assert(Math.min(...fallback.data[0].ranges.map(r=>r.bottom))>Math.max(...fallback.data[0].ranges.map(r=>r.top)),'ordinary RX fits wider system glyphs');
+   assert.equal(await p.locator('[data-tile=wan] > .nf-tile-v .nf-wan-number').evaluate(n=>getComputedStyle(n).fontSize),fontBefore);
+   await wide.evaluate(n=>n.remove());await frames(p);
    if(process.env.NF_WAN_SHOT)await p.locator('[data-tile=wan]').screenshot({path:'wan-after-'+engine+'.png'});
    // Simulate real consecutive WAN counters with the requested bytes/s.
    await p.evaluate(()=>{const old=window.__exec;window.__rate={rx:6e6,tx:1e6,rxCounter:1e12,txCounter:1e12,calls:0};

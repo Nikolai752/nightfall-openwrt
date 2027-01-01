@@ -4,6 +4,8 @@
 
 ## Русский
 
+Автотесты сравнивают штатные размеры плиток до и после переключения формы для каждого пресета с его собственным фоном. На обычной скорости WAN проверяется одна строка при широком запасном шрифте. Глубина январского сугроба проверяется отдельно от декабрьской и не зависит от даты запуска CI.
+
 **Не устанавливайте отозванные локальные ZIP test.1 и test.2.** Для уже установленной копии сначала [восстановите права](test-1.34.0-test.2.ru.md). [Порядок проверки test.3](test-1.34.0-test.3.ru.md).
 
 Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR используйте четыре файла из одного тестового ZIP. Не заменяйте ими файлы стабильного релиза.
@@ -18,6 +20,8 @@
 
 ## English
 
+The matrix compares stock tile dimensions before and after shape switching with each preset’s own background. A normal WAN rate must fit on one line even with a wide fallback number face. The December and January snow depths are tested separately, independently of the CI runner’s calendar.
+
 **Do not install the withdrawn local test.1 and test.2 archives.** If already installed, repair the affected permissions before upgrading. See [the incident report](incident-tar-modes.ru.md) for affected SHA-256 values.
 
 Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR use all four files from the same test ZIP in a separate directory on a test router.
@@ -31,6 +35,8 @@ Manual checks for the test build. [Back up](backup-restore.en.md) and record the
 Downgrading to a build without summary protection requires LAN-only mode. This exposes the summary to LAN visitors. Stop if that is unacceptable. Respect installer safeguards. Report the step, build, browser and redacted result.
 
 ## 简体中文
+
+测试使用各预设自己的背景，比对切换卡片形状前后的默认尺寸。即使数字使用较宽的备用字体，正常 WAN 速率也应在一行内显示。十二月与一月的积雪深度分别验证，不依赖 CI 的运行日期。
 
 **请勿安装已撤回的本地测试包 test.1 和 test.2。** 如已安装，请先修复权限，再升级。受影响的 SHA-256 值见[事件报告](incident-tar-modes.ru.md)。
 

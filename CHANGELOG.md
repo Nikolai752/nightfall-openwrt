@@ -10,7 +10,7 @@
 - Единые контурные SVG-значки обозначают состояния и раскрытия в «Обзоре», «Устройствах», Мониторе и персонализации. Состояние различается по символу и тексту, а не только по цвету; сохраняются клавиатурное управление и режим высокого контраста.
 - Карточки не подставляют ноль или зелёную норму вместо отсутствующего измерения. Если первый запрос статистики не удался, карточки пробуют снова без перезагрузки страницы. Настоящий ноль сохраняется; старые измерения графика отмечены временем замера. При повреждении локальных настроек часы и штатная форма входа остаются доступны. Длинные значения, давность замера и показания вентилятора помещаются в фигурных карточках; штатное оформление не меняется. Во время сохранения общих настроек входа редактор показывает ход запроса; при отсутствии ответа снимает блокировку и оставляет черновик, не повторяя запись сам.
 - Индикатор связи и отметки порогов остаются внутри фигурной карточки даже на предельных значениях. В системном режиме высокой контрастности заполнение шкалы приборов больше не сливается с фоном. В истории пропуски не затирают достоверные поля дубликата; ошибочный ответ сборщика не выдаётся за измерение.
-- На штатной плитке WAN единицы скорости больше не обрезаются. В окне «Wi-Fi клиенты» цвет полосы соответствует качеству сигнала: сильный сигнал больше не помечается красным.
+- На штатной плитке WAN единицы скорости больше не обрезаются. Обычная скорость в Android Material помещается в одну строку даже с широким системным шрифтом, без уменьшения самих цифр. В окне «Wi-Fi клиенты» цвет полосы соответствует качеству сигнала: сильный сигнал больше не помечается красным.
 
 - **Защита системных каталогов.** Новый TAR содержит только файлы и ссылки. Установщик проверяет права каталогов в старых архивах до распаковки. Локальные сборки test.1 и test.2 отозваны.
 - **Доступность входа.** Если при открытии экрана входа нет связи с ubus, Nightfall возвращает HTTP 503 с кратким объяснением без формы пароля, данных устройства и трассировки.
@@ -34,7 +34,7 @@
 - Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.
 - Cards do not turn a missing measurement into zero or a healthy status. A failed first statistics request now retries without reloading the page. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading. Long values, sample ages and fan readings fit inside custom-shaped tiles without changing the stock layout. The global sign-in editor shows when a save is pending; if the server never responds, it unlocks and keeps the draft without resending the write.
 - Connection and threshold markers stay inside custom-shaped cards even at the ends of the scale. Instrument bars remain distinct from their tracks in system forced-colors mode. In chart history, missing fields in duplicate samples no longer erase valid values; failed collector replies are not displayed as measurements.
-- The stock WAN tile shows the full speed unit. In Wi-Fi client details, bar colors now follow signal quality: a strong signal is no longer marked red.
+- The stock WAN tile shows the full speed unit. Ordinary rates in Android Material fit on one line even with wider system fonts, without shrinking the number. In Wi-Fi client details, bar colors now follow signal quality: a strong signal is no longer marked red.
 
 - **System directory permissions.** New TARs contain only files and links. The installer checks directory permissions in legacy archives before extraction. Local builds test.1 and test.2 have been withdrawn.
 - **Sign-in availability.** If LuCI cannot connect to ubus when opening the sign-in page, Nightfall returns HTTP 503 with a short explanation and no password form, device information or stack trace.
@@ -57,7 +57,7 @@
 - 概览、设备、资源监控和个性化使用统一的线框 SVG 状态及展开图标。状态可通过图形和文字区分，不仅依赖颜色；保留键盘操作和高对比度模式。
 - 指标缺失时，卡片不会将其显示为零或正常。首次统计请求失败后，卡片会自动重试，无需刷新页面。实际测量到的零值会保留；历史图表会标明采样时间。本地设置损坏也不会妨碍时钟和原生登录表单加载。异形卡片可以完整显示长数值、采样时间和风扇读数；默认卡片的布局保持不变。全局登录编辑器会显示保存中的状态；服务器未响应时会解除锁定并保留草稿，不会自动重发写入。
 - 即使数值达到量程边界，连接指示点和阈值标记也保持在异形卡片内。在系统强制颜色模式下，仪表条的填充部分不再与背景融为一色。历史记录中，重复样本的缺失字段不会覆盖有效值；采集失败的响应不会被当作测量结果。
-- 默认 WAN 卡片完整显示速率单位。Wi-Fi 客户端详情中的信号条颜色现在与信号质量一致，强信号不再显示为红色。
+- 默认 WAN 卡片完整显示速率单位。即使系统字体较宽，Android Material 的常用速率也能在一行内显示，不会缩小数字。Wi-Fi 客户端详情中的信号条颜色现在与信号质量一致，强信号不再显示为红色。
 - **保护系统目录权限。** 新 TAR 包只包含文件和链接。安装程序在解包前检查旧归档的目录权限。本地测试包 test.1 和 test.2 已撤回。
 - **登录可用性。** 打开登录页时若 LuCI 无法连接到 ubus，Nightfall 将返回 HTTP 503 和简短说明，不显示密码表单、设备信息或调用堆栈。
 - **Telegram。** 在“Telegram → 通知”中新增独立开关，用于控制命令接收在连接中断后恢复时的通知。默认启用，升级后亦然。关闭不会影响重启提醒、其他告警、命令处理或诊断。

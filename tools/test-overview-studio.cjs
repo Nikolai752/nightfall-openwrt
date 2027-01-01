@@ -98,6 +98,10 @@ async function main(){
   const b=await (engine==='webkit'?webkit:chromium).launch(launch);
   try {
    const p=await lab(b,'overview',{width,height:900});
+   // Geometry comparisons must use each real preset, not a reset to Mica.
+   // Request reduced motion at the browser boundary without clearing the preset.
+   await p.emulateMedia({reducedMotion:'reduce'});
+   await p.waitForFunction(()=>!!document.querySelector('[data-tile=wan] .nf-wan-number'));
    await p.evaluate(()=>document.querySelector('.nf-pers-main').click());
    await p.locator('.nf-pop.open').waitFor();
    const n=await p.locator('[data-pane=theme] .nf-presets button').count();assert(n>=30,'real preset list not rendered');
@@ -109,14 +113,26 @@ async function main(){
      const name=Nightfall.prefs().preset;
      const set=(k,v)=>Nightfall.set(k,v);
      const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-     set('motion',false);set('bg','mica');set('ovTilePhoneFace','same');set('ovTileFace','trends');set('ovTileForm','stock');set('ovAge',false);set('ovAttention',false);set('ovGroup',false);
+     const presetBg=Nightfall.prefs().bg;
+     set('ovTilePhoneFace','same');set('ovTileFace','trends');set('ovTileForm','stock');set('ovAge',false);set('ovAttention',false);set('ovGroup',false);
      const pass=(cond,msg)=>{if(!cond)throw Error(name+' '+width+': '+msg);};
      let states=0;
      for(const tone of ['light','dark']){
       set('mode',tone);const tiles=()=>Array.from(grid.querySelectorAll('.nf-tile')).filter(t=>t.getClientRects().length&&getComputedStyle(t).display!=='none');
       const vals=()=>tiles().map(t=>[t.dataset.tile,!!t.querySelector('.nf-tile-v'),t.querySelector('.nf-tile-v')?.textContent]);
       const baseline=vals().map(a=>a.slice(0,2));pass(baseline.length>=5,'missing baseline tiles');
-      const baseShape=tiles().map(t=>[t.dataset.tile,t.getBoundingClientRect().width,t.getBoundingClientRect().height]);
+      const geometry=()=>tiles().map(t=>{const r=t.getBoundingClientRect();return [t.dataset.tile,r.width,r.height];});
+      const stockGeometry=async()=>{
+       await frame();if(document.fonts)await document.fonts.ready;
+       let previous='';
+       for(let f=0;f<12;f++){await frame();const current=geometry(),key=JSON.stringify(current);
+        if(key===previous){pass(!grid.hasAttribute('data-nf-form')&&tiles().every(t=>!t.nfContour&&!t.style.clipPath&&!t.querySelector(':scope > .nf-tile-contour')),'stock contour residue');return current;}
+        previous=key;
+       }
+       throw Error(name+' '+width+': stock layout did not settle');
+      };
+      pass(Nightfall.prefs().preset===name&&Nightfall.prefs().bg===presetBg,'original preset/background lost');
+      const baseShape=await stockGeometry();
       // All forms for every preset/tone/width; no I/O beyond the original fixture polling.
       for(const sh of shapes){
        set('ovTileForm',sh);await frame();pass((grid.dataset.nfForm||'stock')===sh,'form preference '+sh);
@@ -130,7 +146,8 @@ async function main(){
         pass(c.top(x)!=null&&y>=c.top(x)-.02,'value outside '+sh);
        }states++;
       }
-      set('ovTileForm','stock');await frame();pass(JSON.stringify(tiles().map(t=>[t.dataset.tile,t.getBoundingClientRect().width,t.getBoundingClientRect().height]))===JSON.stringify(baseShape),'stock geometry not restored');
+      set('ovTileForm','stock');const restored=await stockGeometry();
+      pass(JSON.stringify(restored)===JSON.stringify(baseShape),'stock geometry not restored; before '+JSON.stringify(baseShape)+'; after '+JSON.stringify(restored));
       for(const face of ['instruments','list']){set('ovTileFace',face);await frame();pass(grid.dataset.nfFace===face&&tiles().length===baseline.length,'face '+face+' lost data');for(const t of tiles()){const r=t.getBoundingClientRect();pass(face==='instruments'||r.left>=-1&&r.right<=width+1,'face overflow '+face);}states++;}
       set('ovTileFace','trends');set('ovGroup',true);await frame();pass(grid.querySelectorAll('.nf-ov-group-label').length===3,'group headings');set('ovGroup',false);await frame();pass(!grid.querySelector('.nf-ov-group-label'),'group restoration');
      }return states;
