@@ -62,6 +62,7 @@ bundle htdocs/luci-static/nightfall/nightfall.js 644 \
     theme/backup.js.part \
     theme/updates.js.part \
     theme/community.js.part \
+    theme/choice-popovers.js.part \
     theme/refresh-startup.js.part
 
 bundle htdocs/luci-static/nightfall/cascade.css 644 \
@@ -87,6 +88,9 @@ bundle htdocs/luci-static/nightfall/cascade.css 644 \
     cascade/overview-personalization.css.part \
     cascade/system-personalization.css.part \
     cascade/login-studio.css.part \
+    cascade/login-legibility.css.part \
+    cascade/login-submit-center.css.part \
     cascade/chart-personalization.css.part \
     cascade/material-android.css.part \
-    cascade/vicecoast.css.part
+    cascade/vicecoast.css.part \
+    cascade/choice-popovers.css.part

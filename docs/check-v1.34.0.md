@@ -10,6 +10,10 @@
 
 В обоих пресетах Android откройте «Персонализация → Тема → Свой цвет» и замените штатный фиолетовый, например, на бирюзовый. Проверьте «Интернет» и «Трафик WAN» рядом с CPU: у всех 12 плиток один основной фон, акцент меняется в элементах интерфейса, предупреждения всё ещё отличаются по надписи и символу. В списке должен просвечивать общий контейнер, а не каждая строка по отдельности. В мобильном меню и персонализации подсвечена выбранная вкладка, не первые две по порядку.
 
+На экране входа откройте шестерёнку и выберите другую компоновку: после ухода фокуса выбранная кнопка должна оставаться видимой без подсказки цветом. На узком экране проверьте вертикальные и перекидные часы, в том числе XL и 12-часовой формат: дата не перекрывает форму, шестерёнка доступна, кнопку входа можно достичь прокруткой. В светлом стекле проверьте подписи полей на очень тёмных обоях. Сбросьте параметры и сравните размер штатных часов. В широкой компоновке проверьте вход со сводкой слева и справа: пока запрос выполняется, само кольцо должно быть в центре экрана, а не в половине с формой.
+
+В «Персонализация → Вид» откройте «Вид вкладок» на телефоне и ПК. Нажмите стрелку, затем Escape: выбор не меняется. Откройте список снова, выберите «Линия», обновите страницу и проверьте, что выбор сохранился. Затем верните «Как у темы». Проверьте длинный список дневных тем и сравните открытое меню в «Стекле» и Android · Material. В Мониторе откройте «Приложения» и раскройте список устройств или периодов: дождитесь обновления статистики и проверьте, что список остаётся открыт, а фокус и выбор не сдвинулись.
+
 **Не устанавливайте отозванные локальные ZIP test.1 и test.2.** Для уже установленной копии сначала [восстановите права](test-1.34.0-test.2.ru.md). [Порядок проверки test.3](test-1.34.0-test.3.ru.md).
 
 Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR распакуйте в отдельный каталог весь ZIP одного запуска CI. Возьмите SHA-256 файла `SHA256SUMS` из сводки именно этого запуска GitHub Actions (не из распакованного архива) и задайте его в `MANIFEST_SHA` для команд ниже. Сначала проверяются пять записей манифеста и обе подписи: TAR и установщика. Ключ одноразовый, не релизный; встроенный обновлятор сохраняет штатный ключ.
@@ -30,6 +34,10 @@ To check the material, open Overview → Now on a detailed wallpaper and switch 
 
 For each Android preset, open Personalization → Theme → Custom color and change the default purple, e.g. to teal. Compare Internet and WAN traffic with CPU: the same base fill applies to all 12 tiles, the accent changes in interface elements, and warnings remain distinguishable by label and symbol. In list view the list itself owns the material, not the individual rows. In mobile navigation and Personalization, selection follows the active tab, not a fixed position.
 
+On the sign-in page, open the gear, select a layout and move focus away: the choice must remain identifiable without relying on color. On a narrow viewport try stacked and flip clocks, including XL and 12-hour time. Check that the date clears the form and that the gear and submit button remain reachable, scrolling if needed. Put light Glass over a very dark wallpaper and read the field labels. Reset preferences and compare the stock clock size. Submit in a wide layout with the summary on either side: while the request is pending, the ring itself should be centered on the viewport, not on the form column.
+
+Open Personalization → Appearance → Tab style on desktop and phone. Press an arrow, then Escape: the value should not change. Reopen, choose Line, reload and verify persistence, then restore the theme default. Try a long daytime-preset list and compare the open menu in Glass and Android Material. In Monitor → Apps, open the device or period list and wait for a statistics refresh. The list should stay open, with focus and selection unchanged.
+
 **Do not install the withdrawn local test.1 and test.2 archives.** If already installed, repair the affected permissions before upgrading. See [the incident report](incident-tar-modes.ru.md) for affected SHA-256 values.
 
 Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR, extract the complete ZIP from one CI run to a separate directory. Set `MANIFEST_SHA` below to the SHA-256 of `SHA256SUMS` shown in that exact GitHub Actions run summary, independently of the ZIP. Verify all five listed files and both signatures (TAR and installer). The key is disposable; the installed updater keeps its production key.
@@ -49,6 +57,10 @@ Downgrading to a build without summary protection requires LAN-only mode. This e
 检查材质时，在细节明显的壁纸上打开「概览 → 当前状态」，将默认卡片依次切换为圆形、椭圆形和列表。浅色与深色玻璃模式应能透出背景，Android Material 或关闭玻璃时则应不透明。在同一壁纸上打开脱敏报告和迷你面板，强制指定相反的玻璃色调，检查文字和按钮是否仍然清晰。将鼠标悬停在「复制报告」上，再按 Tab 键依次聚焦按钮；按钮文字和焦点轮廓应清晰可辨。
 
 在两种 Android 预设中分别打开「个性化 → 主题 → 自定义颜色」，将默认紫色改为青绿色等其他颜色。对照「互联网」、「WAN 流量」和 CPU：全部 12 张卡片应使用相同的基础填充，界面强调色应改变，告警仍通过文字和图标区分。列表模式下整张列表共用一层材质，行本身不另外叠加背景。移动端导航和个性化面板中，高亮随选中的标签页移动，而不是固定在前两个。
+
+在登录页打开齿轮，选择不同布局并移开焦点：不依赖颜色也应能识别所选选项。在窄屏上测试堆叠与翻页时钟，包括超大尺寸和十二小时制；日期不得遮挡表单，齿轮和登录按钮应能正常使用，必要时可滚动页面。在深色壁纸上检查浅色玻璃表单的字段标签。重置设置并确认默认时钟尺寸。在宽布局中分别将概览放在左边和右边并登录；请求执行期间，圆环本身应居于整个可见区域中央，而非表单所在的一栏。
+
+在桌面和手机上打开“个性化 → 外观 → 标签页样式”。先按方向键再按 Escape，原值不应改变。重新打开并选择“线条”，刷新后确认设置已保存，再恢复为跟随主题。滚动较长的白天主题列表，对比玻璃与 Android Material 菜单。 在“监视器 → 应用”中展开设备或时段列表并等待统计数据刷新；列表应保持展开，焦点和选项均不变。
 
 **请勿安装已撤回的本地测试包 test.1 和 test.2。** 如已安装，请先修复权限，再升级。受影响的 SHA-256 值见[事件报告](incident-tar-modes.ru.md)。
 

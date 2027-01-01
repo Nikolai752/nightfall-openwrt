@@ -1,0 +1,44 @@
+/* Only the actual native login request's pending view. The existing view
+ * submits first and appends its .spinning element 50ms later. A wide modal's
+ * normal columns must no longer place that progress in the form half. */
+html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) {
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ padding:0!important;gap:0!important;overflow:hidden!important;
+}
+html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) > .modal.login {
+ display:block!important;position:relative!important;flex:0 0 auto!important;box-sizing:border-box!important;
+ width:min(380px,calc(100vw - 24px))!important;max-width:min(380px,calc(100vw - 24px))!important;
+ height:180px!important;max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;min-height:0!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;transform:none!important;animation:none!important;
+}
+html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) > .modal.login::before {display:none!important}
+html body.nf-blank:has(#modal_overlay > .modal.login > .spinning) :is(.nf-lock,.nf-ls-gear) {display:none!important}
+html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {
+ position:absolute!important;inset:0!important;grid-column:1/-1!important;
+ display:flex!important;flex-direction:column!important;justify-content:flex-end!important;align-items:center!important;
+ width:100%!important;height:100%!important;min-height:0!important;box-sizing:border-box!important;
+ margin:0!important;padding:0 8px 18px!important;gap:0!important;text-align:center!important;overflow-wrap:anywhere;
+}
+html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {
+ position:absolute!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;margin:0!important;width:44px!important;height:44px!important;
+ flex:none!important;box-sizing:border-box!important;
+ /* A pending native navigation may defer rasterizing even a data-URI
+  * SVG mask. The ring must be visible from ordinary CSS paint alone. */
+ -webkit-mask:none!important;mask:none!important;background:transparent!important;
+ border:5px solid rgba(127,127,127,.55)!important;
+ border-color:color-mix(in srgb,currentColor 45%,transparent)!important;
+ border-top-color:currentColor!important;border-radius:50%!important;
+ rotate:0deg;animation:nf-login-progress-rotate 1s linear infinite!important;
+}
+@keyframes nf-login-progress-rotate {to{rotate:1turn}}
+@media (max-height:220px) {
+ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {padding-bottom:6px!important}
+ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {width:28px!important;height:28px!important}
+}
+/* With reduced motion or the theme's effects disabled, retain the
+ * visible ring but stop rotating it. No SVG/resource is required. */
+html[data-nf-motion="off"] body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {animation:none!important}
+@media (prefers-reduced-motion:reduce) {
+ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {animation:none!important}
+}

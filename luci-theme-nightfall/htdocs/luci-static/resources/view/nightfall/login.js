@@ -174,7 +174,10 @@ return view.extend({
 					node.style.display = 'none';
 				});
 				dlg.appendChild(E('div', {
-					class: 'spinning'
+					class: 'spinning',
+					role: 'status',
+					'aria-live': 'polite',
+					'aria-atomic': 'true'
 				}, _('Logging in…')));
 			}, 50);
 		});

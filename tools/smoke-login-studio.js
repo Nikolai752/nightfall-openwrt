@@ -129,7 +129,9 @@ async function verifyPresetStyles(b,engine) {
  console.log('PASS',engine,'explicit login materials, native geometry, gear and exact inherited reset:',count,'preset/viewport scenarios');
 }
 
-(async()=>{for(const engine of (process.env.NF_ENGINE?[process.env.NF_ENGINE]:['chromium','webkit'])){
+// Share the production login fixture with narrow visual regressions without launching the smoke suite.
+module.exports={native};
+if(require.main===module)(async()=>{for(const engine of (process.env.NF_ENGINE?[process.env.NF_ENGINE]:['chromium','webkit'])){
  const b=await (engine==='chromium'?chromium:webkit).launch(engine==='chromium'&&process.env.NF_CHROME?{executablePath:process.env.NF_CHROME,args:['--disable-gpu','--renderer-process-limit=1','--no-zygote']}:{});
  try{if(process.env.NF_LOGIN_ADVERSITY_ONLY){await verifyLoginAdversity(b,engine);await verifyClockBoundaries(b,engine);await verifyPolicyTransition(b,engine);continue;}if(process.env.NF_LOGIN_PRESETS_ONLY){await verifyPresetStyles(b,engine);continue;}for(const w of (process.env.NF_EXTRA_ONLY?[]:[1450,390,320]))for(const tone of ['light','dark']){
  const p=await b.newPage({viewport:{width:w,height:w===320?760:w<750?844:980},isMobile:w<750,hasTouch:w<750});let {errors,calls}=await native(p,'lan',tone,null);

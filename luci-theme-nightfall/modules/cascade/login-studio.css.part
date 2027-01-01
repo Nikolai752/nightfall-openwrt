@@ -54,13 +54,13 @@ html[data-darkmode=true][data-nf-ls-clockaccent=warm] .nf-lock{--nf-ls-clock-acc
 .nf-lock .nf-ls-face{container-type:inline-size;display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;width:min(380px,100%);max-width:100%;font-variant-numeric:tabular-nums}
 .nf-ls-summary .nf-lock .nf-ls-face{width:100%}
 .nf-lock .nf-ls-face :is(span,b){display:inline-block;font-size:inherit!important;font-weight:inherit!important;letter-spacing:inherit!important;color:inherit;margin:0!important;line-height:inherit;text-transform:none!important}
-.nf-lock .nf-ls-clock-value{font-size:min(calc(84px * var(--nf-fsz,1)),35cqw);font-weight:550;letter-spacing:-.05em;line-height:1.02;max-width:100%;display:flex;flex-direction:column;align-items:center;color:var(--nf-ls-clock-accent);gap:4px}
-html[data-nf-ls-clocksize=small] .nf-lock .nf-ls-clock-value{font-size:min(calc(59px * var(--nf-fsz,1)),27cqw)}
-html[data-nf-ls-clocksize=large] .nf-lock .nf-ls-clock-value{font-size:min(calc(104px * var(--nf-fsz,1)),33cqw)}
-html[data-nf-ls-clocksize=xl] .nf-lock .nf-ls-clock-value{font-size:min(calc(130px * var(--nf-fsz,1)),35cqw);font-weight:620}
+.nf-lock .nf-ls-clock-value{font-size:min(calc(84px * var(--nf-fsz,1)),35cqw,var(--nf-ls-clock-height-cap,999px));font-weight:550;letter-spacing:-.05em;line-height:1.02;max-width:100%;display:flex;flex-direction:column;align-items:center;color:var(--nf-ls-clock-accent);gap:4px}
+html[data-nf-ls-clocksize=small] .nf-lock .nf-ls-clock-value{font-size:min(calc(59px * var(--nf-fsz,1)),27cqw,var(--nf-ls-clock-height-cap,999px))}
+html[data-nf-ls-clocksize=large] .nf-lock .nf-ls-clock-value{font-size:min(calc(104px * var(--nf-fsz,1)),33cqw,var(--nf-ls-clock-height-cap,999px))}
+html[data-nf-ls-clocksize=xl] .nf-lock .nf-ls-clock-value{font-size:min(calc(130px * var(--nf-fsz,1)),35cqw,var(--nf-ls-clock-height-cap,999px));font-weight:620}
 .nf-lock .nf-ls-date{font-size:calc(19px * var(--nf-fsz,1));color:var(--nf-text-dim);max-width:100%;overflow-wrap:anywhere;text-align:center}
 .nf-ls-digits{white-space:nowrap;display:flex;justify-content:center;align-items:baseline}
-.nf-lock .nf-ls-period,.nf-lock .nf-ls-clock-secondary{letter-spacing:0!important;font-size:clamp(11px,4cqw,17px)!important;font-weight:600!important;padding:3px 6px;border-radius:20px;background:color-mix(in srgb,var(--nf-ls-clock-accent) 12%,transparent)}
+.nf-lock .nf-ls-face .nf-ls-period,.nf-lock .nf-ls-face .nf-ls-clock-secondary{letter-spacing:0!important;font-size:clamp(11px,4cqw,17px)!important;font-weight:600!important;padding:3px 6px;border-radius:20px;background:color-mix(in srgb,var(--nf-ls-clock-accent) 12%,transparent)}
 html[data-nf-ls-clockface=stack] .nf-ls-digits{flex-direction:column;align-items:center;line-height:.9}
 html[data-nf-ls-clockface=stack] .nf-ls-minutes,html[data-nf-ls-clockface=expressive] .nf-ls-minutes{color:var(--nf-ls-clock-accent)}
 html[data-nf-ls-clockface=expressive] .nf-ls-hours{color:var(--nf-text);font-weight:750!important}
@@ -69,7 +69,7 @@ html[data-nf-ls-clockface=minimal] .nf-ls-clock-value{font-weight:250}
 html[data-nf-ls-clockface=flip] .nf-ls-digits>span:not(.nf-ls-colon){background:linear-gradient(to bottom,var(--nf-card) 49%,var(--nf-stroke) 50%,var(--nf-card) 51%);border:1px solid var(--nf-stroke);border-radius:8px;padding:4px 2px}
 html[data-nf-ls-clockface=dual] .nf-ls-clock-value{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:100%;font-size:min(39px,12cqw);letter-spacing:-.03em}
 .nf-ls-zone{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--nf-stroke);border-radius:10px;background:var(--nf-card);padding:7px;min-width:0}
-.nf-lock .nf-ls-zone-label{font-size:11px!important;letter-spacing:0!important;overflow-wrap:anywhere}
+.nf-lock .nf-ls-face .nf-ls-zone-label{font-size:11px!important;letter-spacing:0!important;overflow-wrap:anywhere}
 .nf-ls-analog{width:min(156px,65cqw);height:auto;color:var(--nf-text)}
 html[data-nf-ls-clocksize=small] .nf-ls-analog{width:min(100px,48cqw)}
 html[data-nf-ls-clocksize=xl] .nf-ls-analog{width:min(200px,85cqw)}
@@ -216,3 +216,32 @@ html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=mater
 @media(forced-colors:active){
  html:is([data-nf-ls-style=fluent],[data-nf-ls-style=mac],[data-nf-ls-style=material],[data-nf-ls-style=gnome])[data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear){background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 }
+
+/* Optional non-wide clocks are real flow content, not a second fixed layer
+ * behind the native authentication dialog. Keep the clock and its date
+ * visible above the login card; the existing overlay scrolls as one column.
+ * Native stock clocks are intentionally not matched by this attribute. */
+html[data-nf-ls-clock-flow] body.nf-blank #modal_overlay {
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+ padding:max(58px,env(safe-area-inset-top,0px)) 24px max(24px,env(safe-area-inset-bottom,0px))!important;
+ gap:16px;overflow-y:auto;overscroll-behavior:contain;
+}
+html[data-nf-ls-clock-flow] body.nf-blank #modal_overlay > .nf-lock {
+ position:static!important;inset:auto!important;display:block;flex:none;order:-1;
+ width:min(380px,100%);max-width:100%;margin:0 auto;z-index:auto;text-align:center;
+}
+html[data-nf-ls-clock-flow] body.nf-blank #modal_overlay > .modal.login {
+ flex:none;min-width:0;max-height:none;overflow:visible;margin:0 auto;
+}
+html[data-nf-ls-clock-flow] body.nf-blank #modal_overlay > .nf-lock .nf-ls-face {margin-inline:auto}
+@media(min-width:900px){
+ html[data-nf-ls-clock-flow] body.nf-blank #modal_overlay{padding-top:24px!important}
+}
+@media(max-height:600px){
+ html:is([data-nf-ls-clock-flow],[data-nf-ls-layout=wide]) {--nf-ls-clock-height-cap:20dvh}
+ html:is([data-nf-ls-clock-flow],[data-nf-ls-layout=wide]) .nf-lock .nf-ls-analog {max-width:48dvh}
+ html:is([data-nf-ls-clock-flow],[data-nf-ls-layout=wide]) .nf-lock .nf-ls-segments svg {max-height:35dvh}
+}
+/* Wide summary is already part of the scrollable login card, so a short
+ * viewport need not hide optional clocks to avoid a fixed-overlay collision. */
+html[data-nf-ls-layout=wide]:not([data-nf-login-clock="off"]) body.nf-blank .nf-ls-summary .nf-lock {display:block}

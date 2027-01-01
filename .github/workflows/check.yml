@@ -321,6 +321,10 @@ jobs:
           node tools/test-chart-right-fit.cjs
           node tools/smoke-login-studio.js
           node tools/smoke-login-studio-admin.js
+          node tools/test-login-clock-clearance.cjs
+          node tools/test-login-submit-center.cjs
+          node tools/test-login-optics.cjs
+          node tools/test-choice-popovers.cjs
 
   native-apk:
     name: Native OpenWrt SDK · three installable APKs (build only)

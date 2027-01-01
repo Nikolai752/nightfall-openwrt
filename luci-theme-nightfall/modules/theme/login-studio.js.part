@@ -150,8 +150,14 @@ function loginStudioRender(){
  var title=modal.querySelector('h4');if(title)title.textContent=loginStudioGet('title')||loginStudioOrigTitle;
  loginStudioWelcome.textContent=loginStudioGet('welcome');loginStudioWelcome.hidden=!loginStudioGet('welcome');
  var stats=modal.querySelector('.nf-stats'),plate=modal.querySelector('.nf-plate');var wide=layout==='wide';
+ // Native stock clocks retain their original fixed box and exact geometry.
+ // Optional clocks can contain two digit rows, a dial, periods and a long
+ // localized date. Put those in the existing scrollable overlay instead of
+ // letting a fixed clock paint behind the login card at small heights.
+ var clockFlow=!wide&&loginStudioGet('loginClock')&&(loginStudioGet('clockFace')!=='stock'||loginStudioGet('clockSize')!=='stock'||loginStudioGet('clockAccent')!=='theme'||loginStudioGet('hourFormat')!=='locale');
+ root.toggleAttribute('data-nf-ls-clock-flow',clockFlow);
  if(wide){if(!loginStudioAside.isConnected)modal.appendChild(loginStudioAside);if(lock.parentNode!==loginStudioAside)loginStudioAside.prepend(lock);if(loginStudioCalendar.parentNode!==loginStudioAside)loginStudioAside.appendChild(loginStudioCalendar);if(stats&&stats.parentNode!==loginStudioAside)loginStudioAside.appendChild(stats);}
- else{if(lock.parentNode!==loginStudioOrigParent)loginStudioOrigParent.appendChild(lock);if(plate&&stats&&stats.parentNode!==modal)plate.after(stats);if(plate&&loginStudioCalendar.parentNode!==modal)plate.after(loginStudioCalendar);if(loginStudioAside.isConnected)loginStudioAside.remove();}
+ else{if(clockFlow){if(lock.parentNode!==modal.parentNode||lock.nextSibling!==modal)modal.parentNode.insertBefore(lock,modal);}else if(lock.parentNode!==loginStudioOrigParent)loginStudioOrigParent.appendChild(lock);if(plate&&stats&&stats.parentNode!==modal)plate.after(stats);if(plate&&loginStudioCalendar.parentNode!==modal)plate.after(loginStudioCalendar);if(loginStudioAside.isConnected)loginStudioAside.remove();}
  loginStudioCalendar.hidden=!loginStudioGet('calendar');
  if(stats){stats.hidden=!loginStudioSummaryAllowed()||!loginStudioGet('loginInfo');Array.from(stats.children).forEach(function(c){var key=c.dataset.metric;if((key==='cpu'||key==='mem')&&loginStudioGet('cardFace')==='gauge'){var value=Number(info.dataset[key]);if(info.dataset[key]!==''&&Number.isFinite(value)&&value>=0&&value<=100)c.style.setProperty('--nf-ls-gauge',value+'%');else c.style.removeProperty('--nf-ls-gauge');}else c.style.removeProperty('--nf-ls-gauge');});}
  lsVisibleClock();

@@ -13,6 +13,9 @@ return baseclass.extend({
 			E('option', { value: 'day' }, _('Сегодня')), E('option', { value: '7' }, _('7 дней')), E('option', { value: '30' }, _('30 дней'))
 		]);
 		const appDevice = E('select', { class: 'nfm-sel', 'aria-label': _('Устройство для статистики приложений'), change: ev => { S.appDevice = ev.target.value; renderAppTraffic(); } }, E('option', { value: '' }, _('Все устройства')));
+		// Keep toolbar/controls connected during archive and live refreshes:
+		// the native select (or its open Nightfall listbox) must retain focus.
+		const appToolbar = E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]);
 		let appRenderedData = null, appRenderedPeriod = null, appRenderedDevice = null;
 
 		// The archive changes at rollover. Share it across device selections and
@@ -70,9 +73,11 @@ return baseclass.extend({
 				const legacy = options.find(group => group.ips.has(normalizeMonitorIp(S.appDevice || '')));
 				S.appDevice = legacy ? legacy.key : '';
 			}
-			appDevice.replaceChildren(E('option', { value: '' }, _('Все устройства')), ...options.map(group =>
-				E('option', { value: group.key }, group.label + (group.ips.size > 1 ? ' · ' + group.ips.size + _(' адреса') : ' · ' + Array.from(group.ips)[0]))
-			));
+			const deviceOptions = [['', _('Все устройства')], ...options.map(group =>
+				[group.key, group.label + (group.ips.size > 1 ? ' · ' + group.ips.size + _(' адреса') : ' · ' + Array.from(group.ips)[0])]
+			)];
+			if (appDevice.options.length !== deviceOptions.length || deviceOptions.some(([value, label], i) => appDevice.options[i].value !== value || appDevice.options[i].textContent !== label))
+				appDevice.replaceChildren(...deviceOptions.map(([value, label]) => E('option', { value }, label)));
 			appDevice.value = S.appDevice;
 			appPeriod.value = S.appPeriod;
 			appRenderedData = d; appRenderedPeriod = S.appPeriod; appRenderedDevice = S.appDevice;
@@ -153,8 +158,11 @@ return baseclass.extend({
 				E('b', {}, fmtBytes(a.total)),
 				E('div', { class: 'nfm-bar' }, E('div', { class: 'nfm-bar-fill ' + (a.category === 'Не определено' ? 'gx' : 'c-cpu'), style: 'width:' + (a.total / Math.max(1, top[0].total) * 100).toFixed(1) + '%' }))
 			])) : [ E('div', { class: 'nfm-empty' }, _('За выбранный период трафик ещё не накоплен.')) ]);
-			appTrafficBody.replaceChildren(
-				E('div', { class: 'nfm-app-toolbar' }, [ appPeriod, appDevice ]),
+			// Keep the direct DOM hierarchy/layout unchanged while replacing only
+			// the rendered data siblings, never moving a live settings control.
+			if (appToolbar.parentNode !== appTrafficBody) appTrafficBody.replaceChildren(appToolbar);
+			while (appToolbar.nextSibling) appToolbar.nextSibling.remove();
+			appTrafficBody.append(
 				summary,
 				...(coverageNote ? [ coverageNote ] : []),
 				E('div', { class: 'nfm-grid' }, [

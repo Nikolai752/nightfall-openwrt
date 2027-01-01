@@ -1,5 +1,8 @@
 ## v1.34.0 · Новые темы, графики и приватность экрана входа
 
+- **Выбор настроек.** Списки Nightfall, например «Вид вкладок», открываются в стиле текущей темы. Выбранный вариант отмечен галочкой отдельно от фокуса. Стрелки перемещают фокус, Enter применяет выбор, Escape отменяет его. Если браузер не поддерживает такие списки, работают штатные. Повторное включение возраста замера больше не меняет порядок строк в карточке прибора. В Мониторе открытый список устройств или периодов больше не теряет фокус при обновлении статистики.
+
+- **Экран входа.** Пользовательские часы и дата больше не накладываются на форму; на низком экране до кнопки входа можно прокрутить. Исправлена читаемость светлой стеклянной формы на тёмных обоях. В шестерёнке выбранный вариант теперь отмечен отдельным контуром даже после ухода фокуса. Размер штатных часов и политика показа данных не менялись. При отправке формы кольцо ожидания теперь по центру всего экрана, независимо от стороны формы.
 - В Android · Material и Android 17 Glass все 12 показателей используют одну базовую поверхность: у «Интернета» и «Трафика WAN» больше нет обязательной отдельной заливки. Пользовательский акцент и цвета состояний сохраняются.
 - Стекло на карте устройств больше не перекрывают сплошные карточки. В Android 17 Glass это также касается групп каталога, блоков подробностей и вложенных карточек показателей Монитора ресурсов. Системное уменьшение прозрачности сохраняет сплошную поверхность у штатных и фигурных карточек «Сейчас». На узком экране у WAN-прибора в форме цветка переносится подпись, а у температуры в форме цветка, звезды или гальки помещаются название и метка состояния, в том числе рядом с возрастом замера. Подпись WAN не обрезается в звезде с широким шрифтом и в овальных приборах или капсулах Android на ПК.
 - В «Обзоре → Сейчас» фигурные плитки больше не закрывают фон белой или чёрной заливкой. «Список» рисует один слой материала вместо двух. Отчёт и всплывающая мини-панель используют оформление выбранной темы; отчёт открывается по центру. Подписи и кнопки в этих двух окнах остаются читаемыми на светлых и тёмных обоях, в том числе при принудительном тоне стекла. В настольном Android 17 Glass заголовок графика больше не накладывает второй слой стекла: при прокрутке текст графика остаётся ниже заголовка.
@@ -28,6 +31,9 @@
 
 ## v1.34.0 · New themes, charts and sign-in privacy
 
+- **Settings menus.** Nightfall selectors such as Tab style now open in the current theme. A check mark identifies the selected option independently of focus. Arrows move focus, Enter applies, and Escape cancels. Browsers without popover support retain native selects. Turning sample age back on no longer reorders the rows of an instrument tile. In the Monitor, an open device or period selector keeps its focus when the statistics refresh.
+
+- **Sign-in.** Custom clocks and dates no longer overlap the form, and the submit button stays reachable by scrolling on short screens. Light Glass labels remain readable against dark wallpaper. A separate outline marks the selected gear option after focus moves away. The stock clock size and data visibility policy are unchanged. The sign-in progress ring now centers on the viewport, regardless of which side holds the form.
 - All 12 Now metrics share a base surface in Android · Material and Android 17 Glass; Internet and WAN traffic no longer have a forced accent fill. User accents and status colors are preserved.
 - Device map cards no longer hide the glass surface. In Android 17 Glass this also covers catalog groups, detail cards and nested metric cards in Resource Monitor. The system’s reduced-transparency preference keeps both stock and shaped Now cards solid. On narrow screens the flower-shaped WAN instrument wraps its caption, and flower/star/pebble temperature cards fit their title and status badge, including when the measurement age is shown. The WAN caption also fits star instruments with wider fallback fonts and desktop Android ovals and capsules.
 - In Overview → Now, shaped tiles no longer cover the background with white or black. List view uses one material surface, and the diagnostic report and mini-panel flyout follow the active theme. The report opens in the center. Text and buttons in both panels remain readable over light and dark wallpapers, including when a glass tone is forced. In desktop Android 17 Glass the chart header no longer paints a second glass layer; chart content scrolls below the header.
@@ -56,6 +62,9 @@
 
 ## v1.34.0 · 新主题、图表与登录隐私
 
+- **设置菜单。** Nightfall 的单选列表（如标签页样式）现在沿用当前主题。勾号标识已选项，与焦点分开。方向键移动焦点，Enter 确认，Escape 取消。不支持弹出层的浏览器仍使用原生控件。重新显示采样时间后，仪表卡片不会改变行顺序。 在监视器中，统计数据刷新时，已展开的设备或时段列表不会丢失焦点。
+
+- **登录页。** 自定义时钟和日期不再与表单重叠；在较矮的屏幕上可以滚动至登录按钮。改善了深色壁纸上浅色玻璃表单的文字可读性。齿轮菜单中的已选项在移开焦点后仍保留独立轮廓。默认时钟尺寸和数据可见性策略不变。提交表单时，等待圆环始终位于整个可见区域的中心，不再偏向左侧或右侧表单。
 - Android · Material 与 Android 17 Glass 的 12 项指标使用相同的基础材质；「互联网」和「WAN 流量」不再强制使用单独的强调色背景。保留用户强调色和状态颜色。
 - 设备地图上的卡片不再遮挡玻璃材质；在 Android 17 Glass 中，设备目录分组、详情卡片和资源监控中的嵌套指标卡片也采用了这一处理。开启系统的“降低透明度”后，默认和异形「当前状态」卡片都保持不透明。窄屏下，花形 WAN 仪表的说明能正确换行，花形、星形和卵石形温度卡片不会再截断标题或状态标签，即使同时显示测量数据的新旧程度也是如此。采用较宽的备用字体时，星形 WAN 仪表也能显示完整说明；桌面上两种 Android 预设的椭圆和胶囊形仪表同样如此。
 - 在「概览 → 当前状态」中，异形卡片不再用白色或黑色遮住背景。列表只绘制一层背景材质，诊断报告和迷你面板弹窗使用当前主题样式；报告居中显示。两个面板中的文字和按钮在浅色或深色壁纸上均保持清晰，包括强制指定玻璃色调时。桌面 Android 17 Glass 的图表标题不再叠加第二层玻璃，图表内容在标题下方滚动。
