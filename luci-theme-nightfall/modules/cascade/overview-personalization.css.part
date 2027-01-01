@@ -70,9 +70,17 @@ dialog.nf-safe-report{position:fixed;inset:0;margin:auto;box-sizing:border-box;w
 .nf-live-grid[data-nf-form=star] .nf-tile[data-tile=temp]:has(.nf-tile-fan:not([hidden])){max-width:252px}
 @media(min-width:521px) and (max-width:899px){.nf-live-grid[data-nf-form=star] .nf-tile[data-tile=temp]:has(.nf-tile-fan:not([hidden])){grid-column:span 2;justify-self:center}}
 /* The WAN duplex caption must wrap before it reaches the narrow lower
- * shoulders of the pebble and flower contours. Other forms and stock tiles
+ * shoulders of the pebble, flower and star contours. Other forms and stock tiles
  * retain their existing typography and dimensions. */
-.nf-live-grid:is([data-nf-form=pebble],[data-nf-form=flower])[data-nf-face=instruments] .nf-tile[data-tile=wan] .nf-ov-meter-caption{max-width:76%;align-self:center;overflow-wrap:anywhere}
+.nf-live-grid:is([data-nf-form=pebble],[data-nf-form=flower],[data-nf-form=star])[data-nf-face=instruments] .nf-tile[data-tile=wan] .nf-ov-meter-caption{max-width:76%;align-self:center;overflow-wrap:anywhere}
+/* An Android desktop WAN instrument can have enough room across the
+ * bounding box but not across the lower curved edge. Let the full duplex
+ * caption wrap inside that edge without changing the numbers or the tile. */
+@media(min-width:900px) {
+ html[data-nf-material=on][data-nf-style=""] .nf-live-grid:is([data-nf-form=oval],[data-nf-form=capsule])[data-nf-face=instruments] .nf-tile[data-tile=wan] .nf-ov-meter-caption {
+  max-width:76%;align-self:center;overflow-wrap:anywhere;
+ }
+}
 /* At desktop widths the extra fan row may turn a narrow capsule into a
  * vertical pill whose heading intersects the rounded end. A two-column
  * fan-equipped capsule has enough horizontal room for the original title. */

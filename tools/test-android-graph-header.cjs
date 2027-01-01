@@ -24,7 +24,23 @@ async function geometry(p,dlg,engine,label){
  // Outer dimensions, height and position must match; WebKit may give an
  // additional scrollbar gutter to the previously scrollable outer box.
  assert(distance(fixed.panel,before.panel)<=2,label+' outer geometry changed');
- assert(Math.abs(fixed.head[3]-before.head[3])<=2,label+' header height changed');
+ // Moving the scroll container gives the header back a classic scrollbar
+ // gutter. On a threshold width that legitimately puts its actions on one
+ // fewer row. Compare layout at equal real widths rather than tolerating an
+ // arbitrary height difference. Separately test the natural header's hit
+ // targets, scroll position and overflow below.
+ if(Math.abs(fixed.head[3]-before.head[3])>2){
+  const gutter=fixed.panelCSS.clientWidth-before.panelCSS.clientWidth;
+  assert(gutter>0&&gutter<=14&&Math.abs(fixed.head[2]-before.head[2]-gutter)<=2&&fixed.head[3]<before.head[3],
+    label+' header changed independently of the measured scrollbar gutter: '+JSON.stringify({gutter,before:before.head,after:fixed.head}));
+  const widthControl=await p.addStyleTag({content:'.nf-chart-dialog .nf-dlg-h{box-sizing:border-box!important;inline-size:'+before.head[2]+'px!important;max-inline-size:none!important}'});
+  try{
+   await frame(p);
+   const equalWidth=await measure(dlg);
+   assert(Math.abs(equalWidth.head[2]-before.head[2])<=1&&Math.abs(equalWidth.head[3]-before.head[3])<=2,
+    label+' header changed at the same width: '+JSON.stringify({gutter,before:before.head,after:fixed.head,equalWidth:equalWidth.head}));
+  }finally{await widthControl.evaluate(e=>e.remove());await frame(p);}
+ }
  assert(Math.abs(fixed.plot[3]-before.plot[3])<=2,label+' plot height changed');
  assert(Math.abs(fixed.close[2]-before.close[2])<=1&&Math.abs(fixed.close[3]-before.close[3])<=1,label+' close size changed');
  assert(Math.abs(fixed.close[0]-before.close[0])<=14&&Math.abs(fixed.plot[2]-before.plot[2])<=14,label+' excessive scrollbar width change');
