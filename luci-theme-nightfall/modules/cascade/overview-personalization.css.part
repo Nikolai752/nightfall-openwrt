@@ -69,8 +69,10 @@ dialog.nf-safe-report{position:fixed;inset:0;margin:auto;box-sizing:border-box;w
  * only that card's diameter and allow a full row where two columns constrain it. */
 .nf-live-grid[data-nf-form=star] .nf-tile[data-tile=temp]:has(.nf-tile-fan:not([hidden])){max-width:252px}
 @media(min-width:521px) and (max-width:899px){.nf-live-grid[data-nf-form=star] .nf-tile[data-tile=temp]:has(.nf-tile-fan:not([hidden])){grid-column:span 2;justify-self:center}}
-/* A duplex caption must wrap before it reaches the pebble's lower shoulder. */
-.nf-live-grid[data-nf-form=pebble][data-nf-face=instruments] .nf-tile[data-tile=wan] .nf-ov-meter-caption{max-width:76%;align-self:center;overflow-wrap:anywhere}
+/* The WAN duplex caption must wrap before it reaches the narrow lower
+ * shoulders of the pebble and flower contours. Other forms and stock tiles
+ * retain their existing typography and dimensions. */
+.nf-live-grid:is([data-nf-form=pebble],[data-nf-form=flower])[data-nf-face=instruments] .nf-tile[data-tile=wan] .nf-ov-meter-caption{max-width:76%;align-self:center;overflow-wrap:anywhere}
 /* At desktop widths the extra fan row may turn a narrow capsule into a
  * vertical pill whose heading intersects the rounded end. A two-column
  * fan-equipped capsule has enough horizontal room for the original title. */
@@ -78,6 +80,10 @@ dialog.nf-safe-report{position:fixed;inset:0;margin:auto;box-sizing:border-box;w
 /* An instrument WAN tile contains a long duplex caption and a longer heading.
  * Like the network badge, it needs the full star diameter at narrow widths. */
 @media(min-width:351px) and (max-width:520px){.nf-live-grid[data-nf-form=star][data-nf-face=instruments] .nf-tile[data-tile=wan]{grid-column:span 2;justify-self:center}}
+/* With age/meter enabled, the temperature status pill needs the full
+ * diameter of the flower/star upper contour at two-column phone widths.
+ * Normal stock cards and other shapes retain their existing placement. */
+@media(min-width:351px) and (max-width:520px){.nf-live-grid:is([data-nf-form=flower],[data-nf-form=star]) .nf-tile[data-tile=temp]:has(.nf-ov-age,.nf-tile-instrument){grid-column:span 2;justify-self:center}}
 
 /* Forced-colors otherwise maps both meter fill and track backgrounds to Canvas.
  * Retain the operating system palette and the actual measured lengths. */

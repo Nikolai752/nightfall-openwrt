@@ -257,7 +257,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
-        suite: [overview, controls]
+        suite: [overview, controls, materials]
     permissions:
       contents: read
     steps:
@@ -277,10 +277,6 @@ jobs:
           NF_TEST_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-overview-studio.cjs
-          node tools/test-overview-material.cjs
-          node tools/test-overview-popup-material.cjs
-          node tools/test-overview-report-states.cjs
-          node tools/test-android-graph-header.cjs
           node tools/test-overview-card-adversity.cjs
           node tools/test-wifi-info-signal.cjs
           node tools/test-wan-stock-rate-fit.cjs
@@ -296,6 +292,21 @@ jobs:
           done
           NF_STUDIO_SEASONS_ONLY=1 NF_STUDIO_SEASON_MATRIX=1 NF_STUDIO_WIDTHS=390,1450 node tools/test-overview-studio.cjs
           node tools/test-winter-overview-contours.js
+      - name: Verify rendered materials, device cards and shape regressions
+        if: matrix.suite == 'materials'
+        env:
+          NF_TEST_ENGINE: ${{ matrix.engine }}
+        run: |
+          node tools/test-overview-material.cjs
+          node tools/test-overview-popup-material.cjs
+          node tools/test-overview-report-states.cjs
+          node tools/test-android-overview-accent.cjs
+          node tools/test-overview-card-preferences.cjs
+          node tools/test-device-card-glass.cjs
+          node tools/test-stock-monitor-card-glass.cjs
+          node tools/test-wan-flower-caption.cjs
+          node tools/test-temperature-contour-badge.cjs
+          node tools/test-android-graph-header.cjs
       - name: Verify optional controls, icons, charts and login
         if: matrix.suite == 'controls'
         env:

@@ -558,3 +558,44 @@ html[data-nf-style] #modal_overlay > .modal > .nfm-dc { min-width: 0; }
 		margin-left: 0; min-width: 44px; flex: 0 0 auto; border-radius: var(--nf-field-radius);
 	}
 }
+
+/* Device-map nodes are cards within the already blurred roster. A solid
+ * control fill used to erase its glass completely (also in stable Liquid
+ * light mode). Tint the cards once, preserving selected and new markers. */
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node:not(.sel),
+html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node:not(.sel) {
+ --nf-map-card-fill:clamp(42%,calc(76% - 34% * var(--nf-gk,1)),64%);
+ background:color-mix(in srgb,var(--nf-card) var(--nf-map-card-fill),transparent)!important;
+ --dv-dim:color-mix(in srgb,var(--nf-text) 93%,var(--nf-card));
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node:not(.sel):hover,
+html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node:not(.sel):hover {
+ background:color-mix(in srgb,var(--nf-card) calc(var(--nf-map-card-fill,42%) + 6%),transparent)!important;
+}
+html[data-nf-style="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node.sel,
+html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-dv .nf-dv-roster .nf-dv-map-node.sel {
+ --nf-map-card-fill:clamp(42%,calc(76% - 34% * var(--nf-gk,1)),64%);
+ background:color-mix(in srgb,var(--nf-card) var(--nf-map-card-fill),var(--dv-highlight))!important;
+ --dv-dim:color-mix(in srgb,var(--nf-text) 93%,var(--nf-card));
+}
+/* Android Glass formerly used opaque Material controls/cards inside the
+  * device catalog and the already blurred detail sheet. Keep their outlines
+  * and independent grouping, not a second solid sheet or backdrop filter. */
+html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-dv .nf-dv-catalog .nf-dv-grp {
+ background:color-mix(in srgb,var(--dv-card) 28%,transparent)!important;
+}
+html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-dv .nf-dv-panel :is(.nf-dv-pair,.nf-dv-kv > div,.nf-dv-devlive) {
+ background:color-mix(in srgb,var(--dv-ctrl) 24%,transparent)!important;
+}
+
+/* These are actual metric cards in the Resource Monitor, not inputs,
+ * warning rows, or labels. Android Glass's Material control palette made
+ * them solid (and nested app panels nearly solid), although their parent
+ * card already owns the optical layer. Share that glass with one tint. */
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] .nfm .nfm-card
+:is(.nfm-self-diag-tile,.nfm-self-disk,.nfm-tile,.nfm-flash-stat,.nfm-wk-t) {
+ background:color-mix(in srgb,var(--md-high) 28%,transparent)!important;
+}
+html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] .nfm .nfm-card .nfm-card {
+ background:color-mix(in srgb,var(--md-surface) 28%,transparent)!important;
+}

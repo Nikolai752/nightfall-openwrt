@@ -201,3 +201,15 @@ header .nav a.menu::after,
 .nf-blk-log-toggle::after,
 .nf-chart-compare-toggle::after {forced-color-adjust:none;color:CanvasText;background:CanvasText;}
 }
+
+/* A user who asks the OS for solid controls should not get transparent
+ * stock cards next to solid custom outlines. Give the list exactly one
+ * solid surface and retain its border/keyboard behavior. This applies only
+ * to a glass preset, including when independent card opacity was set. */
+@media (prefers-reduced-transparency:reduce) {
+ html[data-nf-style][data-nf-glass=on]:is([data-nf-style=glass],[data-nf-material=on][data-md-variant=glass])
+ :is(#maincontent .nf-live-grid:not([data-nf-list]) > .nf-tile,#maincontent .nf-live-grid[data-nf-list],#maincontent :is(.nf-fold,.nfm-card,.nf-dv-stat,.nf-dv-roster,.nf-dv-catalog,.nf-dv-side)) {
+  background:var(--nf-card)!important;
+  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;
+ }
+}
