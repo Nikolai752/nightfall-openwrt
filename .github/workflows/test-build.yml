@@ -85,8 +85,27 @@ jobs:
           trap 'rm -rf "$T"' EXIT
           . ./tools/test-signing.sh
           fixture_installer install-update.sh dist/install-update.sh
+          # Both files must be signed with this run's disposable key, never the release key.
+          test "$(tail -n1 "$T/test.pub")" != "$(tail -n1 luci-theme-nightfall/root/etc/nightfall-release.pub)"
           sign dist/nightfall-root.tar.gz
-          usign -V -p "$T/test.pub" -m dist/nightfall-root.tar.gz -x dist/nightfall-root.tar.gz.sig
+          sign dist/install-update.sh
+          cp "$T/test.pub" dist/test-signing.pub
+          (
+            cd dist
+            usign -V -p test-signing.pub -m nightfall-root.tar.gz -x nightfall-root.tar.gz.sig
+            usign -V -p test-signing.pub -m install-update.sh -x install-update.sh.sig
+            sha256sum nightfall-root.tar.gz nightfall-root.tar.gz.sig install-update.sh install-update.sh.sig test-signing.pub > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          # SHA256SUMS pins the public key as well as both payloads and signatures.
+          # Publish its digest independently of the ZIP for offline verification.
+          manifest_sha=$(sha256sum dist/SHA256SUMS | awk '{print $1}')
+          printf 'Offline preview: SHA-256 of `SHA256SUMS`: `%s`\n' "$manifest_sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp dist/install-update.sh "$T/changed-installer"
+          printf '\n# test-only changed bytes\n' >> "$T/changed-installer"
+          if usign -V -p dist/test-signing.pub -m "$T/changed-installer" -x dist/install-update.sh.sig >/dev/null 2>&1; then
+            echo "Modified installer accepted" >&2; exit 1
+          fi
           # Only the offline test installer uses the disposable public key.
           # The update client inside the archive still pins the release key.
           mkdir "$T/root"
@@ -288,5 +307,8 @@ jobs:
             dist/nightfall-root.tar.gz.sha256
             dist/nightfall-root.tar.gz.sig
             dist/install-update.sh
+            dist/install-update.sh.sig
+            dist/test-signing.pub
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7

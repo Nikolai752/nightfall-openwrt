@@ -8,7 +8,7 @@
 
 **Не устанавливайте отозванные локальные ZIP test.1 и test.2.** Для уже установленной копии сначала [восстановите права](test-1.34.0-test.2.ru.md). [Порядок проверки test.3](test-1.34.0-test.3.ru.md).
 
-Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR используйте четыре файла из одного тестового ZIP. Не заменяйте ими файлы стабильного релиза.
+Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR распакуйте в отдельный каталог весь ZIP одного запуска CI. Возьмите SHA-256 файла `SHA256SUMS` из сводки именно этого запуска GitHub Actions (не из распакованного архива) и задайте его в `MANIFEST_SHA` для команд ниже. Сначала проверяются пять записей манифеста и обе подписи: TAR и установщика. Ключ одноразовый, не релизный; встроенный обновлятор сохраняет штатный ключ.
 
 1. В отдельной папке на тестовом роутере проверьте архив и запустите установщик из того же ZIP по инструкции ниже. После повторного входа проверьте версию, историю, настройки и сопряжение ретранслятора.
 2. На телефоне и ПК переключите «Южный берег» → Android · Material → Android 17 Glass. Проверьте оба тона, отключение стекла, возврат к прежней теме и переключение по расписанию. У панорамы не должно быть внешних запросов.
@@ -24,7 +24,7 @@ The matrix compares stock tile dimensions before and after shape switching with 
 
 **Do not install the withdrawn local test.1 and test.2 archives.** If already installed, repair the affected permissions before upgrading. See [the incident report](incident-tar-modes.ru.md) for affected SHA-256 values.
 
-Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR use all four files from the same test ZIP in a separate directory on a test router.
+Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR, extract the complete ZIP from one CI run to a separate directory. Set `MANIFEST_SHA` below to the SHA-256 of `SHA256SUMS` shown in that exact GitHub Actions run summary, independently of the ZIP. Verify all five listed files and both signatures (TAR and installer). The key is disposable; the installed updater keeps its production key.
 
 1. Run the commands below, sign back in and verify the version, history, settings and relay pairing.
 2. On phone and desktop switch from Vice Coast to Android · Material and Android 17 Glass. Check both tones, glass off, restoring the original theme and scheduled transitions. The panorama should load locally.
@@ -40,7 +40,7 @@ Downgrading to a build without summary protection requires LAN-only mode. This e
 
 **请勿安装已撤回的本地测试包 test.1 和 test.2。** 如已安装，请先修复权限，再升级。受影响的 SHA-256 值见[事件报告](incident-tar-modes.ru.md)。
 
-测试版手动检查。先[备份](backup-restore.zh-CN.md)，记录机型、OpenWrt 和 Nightfall 版本。APK 用户请先阅读[迁移指南](PACKAGED-INSTALLS.zh-CN.md)。TAR 用户请将同一个测试 ZIP 中的四个文件放在测试路由器的独立目录。
+测试版手动检查。先[备份](backup-restore.zh-CN.md)，记录机型、OpenWrt 和 Nightfall 版本。APK 用户请先阅读[迁移指南](PACKAGED-INSTALLS.zh-CN.md)。TAR 用户请将同一次 CI 运行的完整 ZIP 解压到单独目录。从此次 GitHub Actions 运行的摘要中独立获取 `SHA256SUMS` 的 SHA-256 值，并将其设置为下方的 `MANIFEST_SHA`，不要从 ZIP 内取得该值。请核对清单中的五个文件，并同时验证 TAR 包与安装程序的签名。测试密钥仅限本次构建，已安装的更新器仍使用正式发布密钥。
 
 1. 运行下方命令，重新登录后核对版本、历史记录、设置和中继配对。
 2. 在手机和电脑上依次切换南部海岸、Android · Material 和 Android 17 Glass。检查浅色与深色、关闭玻璃效果、恢复原主题及定时切换。全景图应从本地加载。
@@ -53,6 +53,11 @@ Downgrading to a build without summary protection requires LAN-only mode. This e
 ## SSH · TAR
 
 ```sh
-sha256sum -c nightfall-root.tar.gz.sha256 &&
+[ -n "${MANIFEST_SHA:-}" ] &&
+  printf '%s  SHA256SUMS\n' "$MANIFEST_SHA" | sha256sum -c - &&
+  sha256sum -c SHA256SUMS &&
+  usign -V -p test-signing.pub -m install-update.sh -x install-update.sh.sig &&
+  usign -V -p test-signing.pub -m nightfall-root.tar.gz -x nightfall-root.tar.gz.sig &&
+  sha256sum -c nightfall-root.tar.gz.sha256 &&
   sh ./install-update.sh --file ./nightfall-root.tar.gz
 ```
