@@ -6,6 +6,8 @@
 
 Автотесты сравнивают штатные размеры плиток до и после переключения формы для каждого пресета с его собственным фоном. На обычной скорости WAN проверяется одна строка при широком запасном шрифте. Глубина январского сугроба проверяется отдельно от декабрьской и не зависит от даты запуска CI.
 
+Для проверки материала откройте «Обзор → Сейчас» на фоне с заметными деталями и переключите штатную плитку на круг, овал и список. В светлом и тёмном Glass фон должен просвечивать через плитки, а в Android Material и при выключенном стекле оставаться непрозрачным. На том же фоне откройте обезличенный отчёт и мини-панель: проверьте подписи и кнопки также при принудительно противоположном тоне стекла.
+
 **Не устанавливайте отозванные локальные ZIP test.1 и test.2.** Для уже установленной копии сначала [восстановите права](test-1.34.0-test.2.ru.md). [Порядок проверки test.3](test-1.34.0-test.3.ru.md).
 
 Это план ручной проверки тестовой сборки. Перед началом [сохраните резервную копию](backup-restore.md), запишите версию OpenWrt, модель и текущую версию Nightfall. Для установки из APK сначала прочитайте [инструкцию по миграции](PACKAGED-INSTALLS.md). Для TAR распакуйте в отдельный каталог весь ZIP одного запуска CI. Возьмите SHA-256 файла `SHA256SUMS` из сводки именно этого запуска GitHub Actions (не из распакованного архива) и задайте его в `MANIFEST_SHA` для команд ниже. Сначала проверяются пять записей манифеста и обе подписи: TAR и установщика. Ключ одноразовый, не релизный; встроенный обновлятор сохраняет штатный ключ.
@@ -22,6 +24,8 @@
 
 The matrix compares stock tile dimensions before and after shape switching with each preset’s own background. A normal WAN rate must fit on one line even with a wide fallback number face. The December and January snow depths are tested separately, independently of the CI runner’s calendar.
 
+To check the material, open Overview → Now on a detailed wallpaper and switch from the stock tile to circle, oval and list. The background should show through in light and dark Glass, but not in Android Material or with glass disabled. Open the redacted report and mini-panel on the same wallpaper; check the text and buttons with a forced opposite glass tone too.
+
 **Do not install the withdrawn local test.1 and test.2 archives.** If already installed, repair the affected permissions before upgrading. See [the incident report](incident-tar-modes.ru.md) for affected SHA-256 values.
 
 Manual checks for the test build. [Back up](backup-restore.en.md) and record the model, OpenWrt and Nightfall versions. For APK installs see [migration](PACKAGED-INSTALLS.en.md). For TAR, extract the complete ZIP from one CI run to a separate directory. Set `MANIFEST_SHA` below to the SHA-256 of `SHA256SUMS` shown in that exact GitHub Actions run summary, independently of the ZIP. Verify all five listed files and both signatures (TAR and installer). The key is disposable; the installed updater keeps its production key.
@@ -37,6 +41,8 @@ Downgrading to a build without summary protection requires LAN-only mode. This e
 ## 简体中文
 
 测试使用各预设自己的背景，比对切换卡片形状前后的默认尺寸。即使数字使用较宽的备用字体，正常 WAN 速率也应在一行内显示。十二月与一月的积雪深度分别验证，不依赖 CI 的运行日期。
+
+检查材质时，在细节明显的壁纸上打开「概览 → 当前状态」，将默认卡片依次切换为圆形、椭圆形和列表。浅色与深色玻璃模式应能透出背景，Android Material 或关闭玻璃时则应不透明。在同一壁纸上打开脱敏报告和迷你面板，强制指定相反的玻璃色调，检查文字和按钮是否仍然清晰。
 
 **请勿安装已撤回的本地测试包 test.1 和 test.2。** 如已安装，请先修复权限，再升级。受影响的 SHA-256 值见[事件报告](incident-tar-modes.ru.md)。
 

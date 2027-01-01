@@ -102,7 +102,34 @@ dialog.nf-safe-report{position:fixed;inset:0;margin:auto;box-sizing:border-box;w
   -webkit-backdrop-filter:blur(var(--nf-gblur)) saturate(190%);
   backdrop-filter:blur(var(--nf-gblur)) saturate(190%);
  }
+ /* Small help text needs its own legible ink on dark, light and photographic
+  * backdrops. Keep the report optically glass rather than giving it a solid
+  * panel. The existing popup fill preserves each preset's hue and any higher
+  * floor explicitly selected for overlays. */
+ html[data-nf-style=glass][data-nf-glass=on] :is(.nf-safe-report,.nf-watch-fly) {
+  --nf-popup-dim:color-mix(in srgb,var(--nf-text) 93%,var(--nf-card));
+ }
+ /* A forced surface tone overrides --nf-text-dim in the base theme.
+  * Rebind it to this surface's ink instead of inheriting page-mode gray. */
+ html[data-nf-style=glass][data-nf-glass=on][data-darkmode][data-nf-gtone] :is(.nf-safe-report,.nf-watch-fly) {
+  --nf-text-dim:var(--nf-popup-dim);
+ }
+ html[data-nf-style=glass][data-nf-glass=on] .nf-safe-report {
+  --nf-popup-surface:color-mix(in srgb,var(--nf-popup-fill) 60%,var(--nf-card));
+ }
 }
+/* User-selected accent colors can be much lighter/darker than the *surface*
+ * tone. Keep accent in the edge and tint, never as the only action ink. */
+html[data-nf-style=glass][data-nf-glass=on] :is(.nf-safe-report .nf-safe-foot .cbi-button-positive,.nf-watch-fly button) {
+ color:var(--nf-text)!important;
+ background:var(--nf-card)!important;
+ background:color-mix(in srgb,var(--nf-card) 88%,var(--nf-accent))!important;
+ border-color:var(--nf-material-accent,var(--nf-accent))!important;
+}
+html[data-nf-style=glass][data-nf-glass=on] :is(.nf-safe-report .nf-safe-foot .cbi-button-positive,.nf-watch-fly button):is(:hover,:focus-visible) {
+ background:color-mix(in srgb,var(--nf-card) 80%,var(--nf-accent))!important;
+}
+
 #view .nf-live-grid[data-nf-list] > .nf-tile {
  background:transparent!important; box-shadow:none!important;
  -webkit-backdrop-filter:none!important; backdrop-filter:none!important;

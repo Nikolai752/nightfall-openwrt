@@ -93,6 +93,23 @@ html[data-nf-compare-net="on"] .nf-chart-compare-toggle{display:inline-flex!impo
  .nf-chart-analysis-head .nf-linkbtn{white-space:normal}
  .nf-chart-net-legend{flex-wrap:wrap}
 }
+/* Android Glass desktop: the inherited sticky header previously painted the
+ * translucent dialog fill a second time (and blurred it again). Preserve
+ * the legacy outer box and header spacing, but move scrolling into the
+ * already existing content wrapper. The clear fixed header can never have
+ * scrolling text behind it, including on WebKit without scroll-state queries.
+ * Material, Glass OFF, mobile and the docked inspector retain their layouts. */
+@media(min-width:641px){
+ html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-chart-dialog-bg:not(.nf-chart-side) .nf-chart-dialog {
+  display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0;padding-bottom:0!important
+ }
+ html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-chart-dialog-bg:not(.nf-chart-side) .nf-chart-dialog .nf-dlg-h {
+  flex:none;position:relative;top:auto;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+ }
+ html[data-nf-material="on"][data-md-variant="glass"][data-nf-glass="on"] .nf-chart-dialog-bg:not(.nf-chart-side) .nf-chart-dialog-scroll {
+  display:block;flex:1 1 auto;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding-bottom:20px;scrollbar-width:thin
+ }
+}
 @media(min-width:1250px){
  html[data-nf-detail-open-right] #maincontent{margin-right:438px!important;width:auto!important;max-width:none!important}
  .nf-chart-dialog-bg.nf-chart-side{top:18px!important;left:auto!important;right:14px!important;bottom:18px!important;width:412px!important;padding:0!important;align-items:stretch!important;justify-content:flex-end!important;background:transparent!important;backdrop-filter:none!important;pointer-events:none}

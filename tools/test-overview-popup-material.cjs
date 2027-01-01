@@ -4,13 +4,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium,webkit}=require('playwright');
 const {lab,errors}=require('./test-overview-studio.cjs');
 const root=process.env.NF_TEST_REPO||path.join(__dirname,'..');
+const contrastFailures=[];
 const netbar=fs.readFileSync(root+'/luci-theme-nightfall/htdocs/luci-static/resources/nightfall-netbar.js','utf8');
 const set=(p,o)=>p.evaluate(o=>{for(const [k,v] of Object.entries(o))Nightfall.set(k,v)},o);
 const inspect=loc=>loc.evaluate(e=>{
  const css=getComputedStyle(e),r=e.getBoundingClientRect();
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});canvas.width=canvas.height=1;
  const rgba=v=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=v;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data]};
- return {fill:rgba(css.backgroundColor),ink:rgba(css.color),filter:css.backdropFilter||css.webkitBackdropFilter||'none',
+ const controls=[...e.querySelectorAll('button,textarea,.nf-safe-choices label')].filter(el=>el.getClientRects().length).map(el=>{const c=getComputedStyle(el),b=el.getBoundingClientRect();return {name:el.tagName+' '+(el.getAttribute('aria-label')||el.textContent||el.value||'').trim().slice(0,40),rect:[b.x,b.y,b.width,b.height],ink:rgba(c.color),fill:rgba(c.backgroundColor)}});
+ return {controls,fill:rgba(css.backgroundColor),ink:rgba(css.color),filter:css.backdropFilter||css.webkitBackdropFilter||'none',
   r:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight],client:[document.documentElement.clientWidth,document.documentElement.clientHeight],dim:rgba(getComputedStyle(e.querySelector('.nf-safe-note,small')||e).color)};
 });
 const lum=c=>c.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
@@ -64,6 +66,29 @@ async function optical(p,loc,name,preset,supported){
  assert(unfiltered>35,name+' '+preset+' has no pixel-level transparency '+JSON.stringify({filtered,unfiltered}));
  if(supported)assert(filtered<unfiltered/2,name+' '+preset+' '+JSON.stringify({filtered,unfiltered}));
 }
+// Sample a known blank strip inside the production surface, away from border and
+// glyphs. Uniform extremes plus alternating bands exercise the actual composited
+// panel/backdrop, not merely its declared RGB. Include both real opposite tones.
+async function actualContrast(p,loc,name,engine){
+ let minimum=Infinity;
+ for(const preset of ['glass','materialglass'])for(const [mode,glassTone,density=100] of [['light','auto'],['dark','auto'],['light','dark'],['dark','light'],['light','auto',40],['dark','auto',40],['light','dark',40],['dark','light',40]]){
+  await set(p,{style:preset==='glass'?'glass':'',materialMode:preset!=='glass',materialGlass:preset==='materialglass',bg:preset==='glass'?'mica':'material',mode,glass:'on',glassTone,glassBlur:28,glassAlpha:density,accent:'#6157a4'});
+  const inkState=await inspect(loc);
+  for(const background of (density===40?[(glassTone==='dark'||glassTone==='auto'&&mode==='dark')?'#fff':'#000']:['#000','#fff','repeating-linear-gradient(90deg,black 0 64px,white 64px 128px)'])){
+   await loc.evaluate((e,{name,background})=>{const s=document.createElement('div');s.id='nf-popup-contrast';s.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:'+(name==='watch'?219:1)+';background:'+background;e.before(s)}, {name,background});
+   let value,controlValues;
+   try{
+    const r=await loc.boundingBox(),png=(await p.screenshot()).toString('base64');
+    const measured=await p.evaluate(async ({r,png,controls})=>{const im=new Image();im.src='data:image/png;base64,'+png;await im.decode();const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);const x=Math.round(r.x+r.width/2-72),y=Math.floor(r.y+7);const data=ctx.getImageData(x,y,144,1).data;const strip=Array.from({length:144},(_,i)=>[...data.slice(i*4,i*4+4)]);const controlBg=controls.map(c=>{const [cx,cy,w,h]=c.rect;return [...ctx.getImageData(Math.round(cx+w/2),Math.floor(cy+Math.min(4,h/5)),1,1).data]});return {strip,controlBg}},{r,png,controls:inkState.controls});
+    value=Math.min(...measured.strip.flatMap(px=>[ratio(px,inkState.ink),ratio(px,inkState.dim)]));
+    controlValues=inkState.controls.map((c,i)=>[c.name,ratio(measured.controlBg[i],c.ink)]);
+   }finally{await p.locator('#nf-popup-contrast').evaluate(e=>e.remove())}
+   minimum=Math.min(minimum,value);console.log('actual contrast',engine,name,preset,mode,glassTone,density,background,value.toFixed(2),'controls',JSON.stringify(controlValues.map(([n,v])=>[n,v.toFixed(2)])));
+   if(value<4.5)contrastFailures.push({name,preset,mode,glassTone,density,background,value});for(const [control,v] of controlValues)if(v<4.5)contrastFailures.push({name,preset,mode,glassTone,density,background,control,value:v});
+  }
+ }
+ console.log('actual contrast minimum',engine,name,minimum.toFixed(2));
+}
 async function graph(p){
  await set(p,{style:'glass',materialMode:false,materialGlass:false,bg:'mica',mode:'light',glass:'on',glassTone:'auto',chartSelect:true,chartCompare:true,chartEvents:true});
  await p.locator('.nf-tile[data-tile=cpu]').click();
@@ -86,14 +111,14 @@ async function graph(p){
   await set(p,{ovQuickCustomize:true,ovQuickOrder:'copy,wifi,wake,reboot,qr,board',ovQuickHidden:'wake,qr,board',ovSafeDiag:true});
   const copy=p.locator('.nf-quick-b .nf-qa').first();await copy.click();await copy.click();const report=p.locator('dialog.nf-safe-report[open]');await report.waitFor();
   states+=await material(p,report,'report',width);
-  if(width===1450)for(const preset of ['glass','materialglass'])await optical(p,report,'report',preset,supported);
+  if(width===1450){for(const preset of ['glass','materialglass'])await optical(p,report,'report',preset,supported);await actualContrast(p,report,'report',engine);}
   await p.keyboard.press('Escape');await report.waitFor({state:'detached'});
   await p.evaluate(source=>{const f={exec:(c,a)=>window.__exec(c,a||[]).then(stdout=>({stdout}))};const m=new Function('baseclass','fs','E','_',source.replace(/^'require[^\n]*\n/gm,''))({extend:o=>o},f,window.E,window._);m.__init__();},netbar);
   await set(p,{ovWatch:true,ovWatchMobile:true});await p.locator('.nf-watch-chip').first().click();const watch=p.locator('.nf-watch-fly:not([hidden])');await watch.waitFor();
   states+=await material(p,watch,'watch',width);
-  if(width===1450)for(const preset of ['glass','materialglass'])await optical(p,watch,'watch',preset,supported);
+  if(width===1450){for(const preset of ['glass','materialglass'])await optical(p,watch,'watch',preset,supported);await actualContrast(p,watch,'watch',engine);}
   await p.keyboard.press('Escape');await watch.waitFor({state:'hidden'});await set(p,{ovWatch:false});
   await graph(p);await p.close();
  }}finally{await b.close()}
- assert.deepEqual(errors,[]);console.log('PASS',engine,states,'real popup material states');
+ assert.deepEqual(errors,[]);assert.deepEqual(contrastFailures,[],'actual screenshot contrast failures');console.log('PASS',engine,states,'real popup material states');
 })().catch(err=>{console.error(err);process.exit(1)});

@@ -1,6 +1,6 @@
 ## v1.34.0 · Новые темы, графики и приватность экрана входа
 
-- В «Обзоре → Сейчас» фигурные плитки больше не закрывают фон белой или чёрной заливкой. «Список» рисует один слой материала вместо двух. Отчёт и всплывающая мини-панель используют оформление выбранной темы; отчёт открывается по центру.
+- В «Обзоре → Сейчас» фигурные плитки больше не закрывают фон белой или чёрной заливкой. «Список» рисует один слой материала вместо двух. Отчёт и всплывающая мини-панель используют оформление выбранной темы; отчёт открывается по центру. Подписи и кнопки в этих двух окнах остаются читаемыми на светлых и тёмных обоях, в том числе при принудительном тоне стекла. В настольном Android 17 Glass заголовок графика больше не накладывает второй слой стекла: при прокрутке текст графика остаётся ниже заголовка.
 
 - 12 форм плиток «Сейчас», три представления (тренды, приборы, список) и независимый вид телефона. Новые формы включают круг, овал, капсулу и органические контуры; зимняя шапка следует форме. Группы показателей (сеть, ресурсы, система), карта долей только показанных клиентов за сутки, фильтр проблем и возраст образца, компактные индикаторы в заголовке (телефон отдельно), состав быстрых действий Обзора (4 штатных + QR/табло) и вертикального меню Монитора (8 штатных), безопасный отчёт с предпросмотром без имён, адресов и исходного JSON. Всё опционально; исходное отображение и подтверждения опасных команд сохранены.
 - Опциональные стили дня и ночи, акцент из палитры фона, отдельная непрозрачность меню и карточек, вид вкладок и контрастные метки состояния. Добавлены локальные избранные страницы, временная пауза декора и управление весенними лепестками/осенними листьями. Старые профили сохраняют привычный вид.
@@ -26,7 +26,7 @@
 
 ## v1.34.0 · New themes, charts and sign-in privacy
 
-- In Overview → Now, shaped tiles no longer cover the background with white or black. List view uses one material surface, and the diagnostic report and mini-panel flyout follow the active theme. The report opens in the center.
+- In Overview → Now, shaped tiles no longer cover the background with white or black. List view uses one material surface, and the diagnostic report and mini-panel flyout follow the active theme. The report opens in the center. Text and buttons in both panels remain readable over light and dark wallpapers, including when a glass tone is forced. In desktop Android 17 Glass the chart header no longer paints a second glass layer; chart content scrolls below the header.
 
 - 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, attention filter and sample age, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
 - Optional day/night styles, accents from built-in background palettes, separate menu/card opacity, tab styles and high-contrast status labels. Added browser-local favorite pages, temporary decoration pause and spring/autumn particle controls; existing profiles keep their original appearance.
@@ -52,7 +52,7 @@
 
 ## v1.34.0 · 新主题、图表与登录隐私
 
-- 在「概览 → 当前状态」中，异形卡片不再用白色或黑色遮住背景。列表只绘制一层背景材质，诊断报告和迷你面板弹窗使用当前主题样式；报告居中显示。
+- 在「概览 → 当前状态」中，异形卡片不再用白色或黑色遮住背景。列表只绘制一层背景材质，诊断报告和迷你面板弹窗使用当前主题样式；报告居中显示。两个面板中的文字和按钮在浅色或深色壁纸上均保持清晰，包括强制指定玻璃色调时。桌面 Android 17 Glass 的图表标题不再叠加第二层玻璃，图表内容在标题下方滚动。
 
 - 12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，关注筛选和样本时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
 - 新增可选的日夜样式、内置背景配色强调色、菜单与卡片独立不透明度、标签页样式和高对比度状态标签。新增浏览器本地收藏、临时暂停背景以及春季花瓣和秋季落叶控制。旧配置的默认外观保持不变。
