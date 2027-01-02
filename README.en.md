@@ -32,9 +32,13 @@
 [![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00a3b5?style=flat-square&logo=openwrt)](https://openwrt.org)
 [![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green?style=flat-square)](LICENSE)
 
-A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
+A LuCI theme with Windows 11, Liquid Glass and macOS styles and two Android variants, plus a **Resource Monitor** page with history, charts, traffic accounting by device and by application, Telegram notifications and one-click updates. For **OpenWrt 25.12**. The installer checks for `base64` and installs `coreutils-base64` if the BusyBox applet is missing; `curl` is required for Telegram and latency-under-load diagnostics; the updater can also use `uclient-fetch` or `wget`.
 
 > **Interface languages.** The theme, Overview and Resource Monitor support English, Russian and Simplified Chinese. Select a language under System → System → Language and Style. Installation preserves the language setting; on Auto, LuCI follows the browser language. Russian is available for Nightfall even without the system translation package. Install the corresponding LuCI language package for standard OpenWrt pages. Device names, free-form service messages, external logs and Telegram notification texts may remain in their original language.
+
+**New in v1.34.0.** Choose Vice Coast, Android · Material or Android 17 Glass under Personalization → Theme. Customize phone tiles independently and compare WAN and ping in charts. Telegram → Notifications lets you mute just the bot connection recovery notice.
+
+**Android 17.** Two independent presets: Android · Material with solid tonal surfaces, and Android 17 Glass with transparency and adjustable blur. All 30 existing presets are retained. [Compare real LuCI components](docs/SHOWCASE.en.md#android-17) · [What changed](CHANGELOG.md).
 
 **New in v1.33.7.** Select a router log entry to inspect its details; routine DNS Observer messages are now informational. Icons inherit the selected Windows 11, Liquid Glass or macOS style. The Monitor separates Kinopoisk, Yandex Music and shared Yandex streaming without rewriting history. [Traffic accounting](docs/traffic-accounting.en.md) · [Changelog](CHANGELOG.md).
 
@@ -48,11 +52,18 @@ A LuCI theme with Windows 11, Liquid Glass and macOS styles, plus a **Resource M
 
 **Interface updates in v1.33.4.** Wide tables scroll inside their cards. Startup actions and journal filters wrap when space is limited. Telegram buttons have better contrast and Liquid Glass panels use consistent styling. [Examples](docs/SHOWCASE.en.md#v1334-preview) · [Changelog](CHANGELOG.md)
 
+
+**Advanced personalization (v1.34.0).** 12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, a “Needs attention” filter and the time since the last reading, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved. Cards do not turn a missing measurement into zero or a healthy status. A measured zero is preserved, and historical chart samples show their observation time. Damaged local preferences no longer prevent the clock or native sign-in form from loading.
+
+Personalization can use separate day and night styles, derive the accent from the background’s built-in palette, and style tabs and surfaces independently. My shortcuts keeps up to five authorized LuCI pages within reach. All existing themes keep their usual appearance by default.
+
+**Nightfall sign-in screen.** The sign-in page gear lets you change its style, layout, clocks, cards and effects in the current browser. In Personalization → Login → Shared sign-in settings, an administrator can separately choose appearance and privacy defaults for all browsers. The original screen and clock sizes remain the defaults. [Learn more](docs/FEATURES.en.md).
+
 ## Nightfall at a glance
 
 | Feature | What Nightfall offers |
 | --- | --- |
-| **🎨 Design** | Light and dark modes, live backgrounds, LuCI personalization. |
+| **🎨 Design** | Light and dark modes, live backgrounds, LuCI personalization, [Vice Coast](docs/SHOWCASE.en.md#vice-coast--new-preset). |
 | **📊 Resource Monitor** | CPU, RAM, temperature, history and network health. |
 | **🌐 Application traffic** | Per-device statistics, VPN / Direct, DNS Observer. Classification has limitations. |
 | **🤖 Telegram** | Alerts, reports, router status and device management. |
@@ -82,12 +93,12 @@ Target platform: OpenWrt 25.12 with LuCI. Lite mode and external history storage
 
 ## Features
 
-- Three consistent visual styles, presets, custom colours, living backgrounds and four interactive seasons.
+- Windows 11, Liquid Glass, macOS and two Android variants; 33 presets, custom colours, living backgrounds and four interactive seasons.
 - Status → Overview: Internet, WAN, CPU/RAM, temperature, Wi-Fi/WDS, events and top clients.
 - Status → Devices: list/map, device details, traffic, speed history, groups and access rules.
 - Status → Resource Monitor: 13 tabs for diagnostics, programs, services, history, traffic and Telegram.
 - Application accounting, DNS Observer, VPN/Direct, persistent history and Lite mode; classification limits documented separately.
-- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions.
+- Telegram: alerts, reports, bot, widgets, management and confirmations for sensitive actions. Under Telegram → Notifications, command-reception recovery notices can be muted independently of reboot alerts.
 - Signed updates, backup and recovery, adaptive mobile interface.
 
 **[Complete feature reference](docs/FEATURES.en.md)** · **[Nightfall showcase](docs/SHOWCASE.en.md)**

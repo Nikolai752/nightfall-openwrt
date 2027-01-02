@@ -212,6 +212,9 @@ msg() {
 		ru:missing_theme) printf '%s' 'в архиве нет файлов темы Nightfall' ;;
 		zh-cn:missing_theme) printf '%s' '归档中没有 Nightfall 主题文件' ;;
 		*:missing_theme) printf '%s' 'The archive contains no Nightfall theme files' ;;
+		ru:login_policy_downgrade) printf '%s' 'Архив не поддерживает политику приватности экрана входа. Для намеренного отката сначала войдите в LuCI и сохраните правило «Только локальная сеть». Если файл повреждён, сначала восстановите его из копии sysupgrade.' ;;
+		zh-cn:login_policy_downgrade) printf '%s' '此软件包不支持登录前的隐私设置。如需降级，请先登录 LuCI，并将摘要规则保存为“仅限局域网”。如文件损坏，请先通过 sysupgrade 备份恢复。' ;;
+		*:login_policy_downgrade) printf '%s' 'The target archive cannot enforce login privacy. To downgrade intentionally, sign in to LuCI and save the LAN-only summary policy first. If the file is damaged, restore it from a sysupgrade backup.' ;;
 		ru:disable_lookup) printf '%s' 'Сначала отключите поиск имён: /usr/libexec/nightfall-relay-names-setup disable' ;;
 		zh-cn:disable_lookup) printf '%s' '请先禁用名称查询：/usr/libexec/nightfall-relay-names-setup disable' ;;
 		*:disable_lookup) printf '%s' 'Disable name lookup first: /usr/libexec/nightfall-relay-names-setup disable' ;;
@@ -221,6 +224,9 @@ msg() {
 		ru:archive_types) printf '%s' 'не удалось проверить типы записей архива' ;;
 		zh-cn:archive_types) printf '%s' '无法检查归档条目类型' ;;
 		*:archive_types) printf '%s' 'Could not inspect archive entry types' ;;
+		ru:unsafe_modes) printf '%s' 'небезопасные права каталогов в архиве, установка отменена' ;;
+		zh-cn:unsafe_modes) printf '%s' '归档中的目录权限不安全，已取消安装' ;;
+		*:unsafe_modes) printf '%s' 'Unsafe directory permissions in archive, installation cancelled' ;;
 		ru:unsafe_entries) printf '%s' 'в архиве обнаружены недопустимые ссылки или специальные файлы' ;;
 		zh-cn:unsafe_entries) printf '%s' '归档包含不支持的链接或特殊文件' ;;
 		*:unsafe_entries) printf '%s' 'The archive contains unsupported links or special files' ;;
@@ -1145,6 +1151,23 @@ validate_archive_types() {
   ' "$1"
 }
 validate_archive_types "$WORK/verbose.list" || die "$(msg unsafe_entries)"
+# Older signed archives can carry shared directory entries. BusyBox tar can
+# apply their permissions to the root filesystem before restarting services.
+awk '/^d/ && $1 != "drwxr-xr-x" {exit 1}' "$WORK/verbose.list" || die "$(msg unsafe_modes)"
+# Older sysauth templates cannot enforce a saved OFF policy. Abort before
+# stopping services, migration or writes. A current signed archive carries
+# the policy module. An absent policy keeps the historical install flow.
+if { [ -e "$ROOT/etc/nightfall-login-page.json" ] || [ -L "$ROOT/etc/nightfall-login-page.json" ]; } &&
+   ! grep -Eq '^(\./)?usr/share/ucode/luci/nightfall-login-policy\.uc$' "$WORK/all.list"; then
+	# Reuse the installed policy validator. Malformed files fail closed in
+	# sysauth, and must fail closed here as well. This call cannot write.
+	ucode -L "$ROOT/usr/share/ucode/*.uc" -e '
+		import { readPolicy } from "luci.nightfall-login-policy";
+		let p = readPolicy(ARGV[0]);
+		exit(p.ok && p.rev > 0 && p.summary == "lan" ? 0 : 1);
+	' "$ROOT/etc/nightfall-login-page.json" >/dev/null 2>&1 || die "$(msg login_policy_downgrade)"
+fi
+
 NEW=$(archive_ver "$ARCH")
 issue=$(version_policy "$NEW") || die "$issue"
 if [ -z "$FILE" ]; then
@@ -1580,7 +1603,7 @@ rollback() {
 
 { # Parse the rest before extraction replaces the running nightfall-update.
 state installing 75 "Устанавливаю версию $NEW"
-if ! tar -xzf "$ARCH" -C "${ROOT:-/}" || [ "$(installed)" != "$NEW" ]; then
+if ! (umask 022; tar -xzf "$ARCH" -C "${ROOT:-/}") || [ "$(installed)" != "$NEW" ]; then
 	[ -z "$MG_DIR" ] || die "$(msg extract_failed)"
 	if rollback && [ "$(installed)" = "$OLD" ]; then
 		[ -z "$ROOT" ] && /etc/init.d/nightfall-collector restart 2>/dev/null

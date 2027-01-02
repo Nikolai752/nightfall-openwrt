@@ -21,7 +21,7 @@ const APs=[
  {ssid:'Example-'+'long-network-name-'.repeat(4),bssid:'02:00:00:00:00:05',channel:36,mode:'Master',signal:-60,noise:-95,quality:50,quality_max:70,encryption:{enabled:true,wpa:[2],authentication:['psk'],ciphers:['ccmp']}},
  {ssid:'Guest lab',bssid:'02:00:00:00:00:06',channel:40,mode:'Master',signal:-75,noise:-95,quality:30,quality_max:70,encryption:{enabled:false}}
 ];
-const core=['preferences-sync','colors','login','backgrounds-animation','appearance-weather','backup'].map(n=>fs.readFileSync(path.join(repo,'luci-theme-nightfall/modules/theme',n+'.js.part'),'utf8')).join('\n');
+const core=require('./test-theme-core')();
 const html=`<!doctype html><html data-nf-motion="off" data-nf-style="" data-nf-glass="on"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="/theme/cascade.css"><link rel=stylesheet media="only screen and (max-device-width: 854px)" href="/theme/mobile.css"><script src="/luci/cbi.js"></script><script src="/luci/luci.js"></script><script>window._=s=>s;window.L=new LuCI({base_url:'/luci',scriptname:'/cgi-bin/luci',ubuspath:'/ubus/',sessionid:'test',token:'test',pollinterval:1,resource:'',nodespec:{satisfied:true,readonly:false},dispatchpath:['admin','network','wireless']});</script></head><body class="nf-app" data-page="admin-network-wireless"><header><a class=brand>OpenWrt</a></header><main id=maincontent class=container><div id=view></div></main></body></html>`;
 (async()=>{ const browser=await chromium.launch();try{
  for(const [width,mobile] of [[320,false],[390,true],[768,false],[1280,false]]){

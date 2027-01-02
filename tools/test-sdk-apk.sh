@@ -14,6 +14,8 @@ if [ "${1:-}" = --plan ]; then
 	printf '%s\n' "SDK: $base/$name" "SHA256: $sha" "Packages: $pkgs" "Build only: no installation, signing for release, upload or publication."
 	exit 0
 fi
+. "$src/tools/download-pinned-https.sh"
+
 source_only=0
 if [ "${1:-}" = --check-source ]; then source_only=1; shift; fi
 parent=${1:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}}
@@ -43,11 +45,26 @@ for p in $pkgs; do
 	done
 done
 echo 'TAR markers rejected by all package pre-install scripts.'
+sh "$src/tools/test-pinned-download.sh" "$work"
+python3 -B "$src/tools/test-sdk-ranges.py"
 [ "$source_only" = 0 ] || exit 0
 # Use the same HTTPS transport as the pinned Observer toolchain download.
-curl --http1.1 --proto '=https' --proto-redir '=https' -fsSL \
-  --retry 3 --retry-all-errors --connect-timeout 20 --max-time 1200 \
-  "$base/$name" -o "$work/$name"
+# The 252756332-byte release object supports byte ranges. Four bounded
+# HTTPS requests avoid long partial transfers monopolising the entire job.
+# The same release SHA256 is checked for cache hits, ranges and fallback.
+cached=${NF_SDK_CACHE_DIR:-}
+if [ -n "$cached" ] && [ -f "$cached/$name" ] && printf '%s  %s\n' "$sha" "$cached/$name" | sha256sum -c -; then
+	cp "$cached/$name" "$work/$name"
+else
+	if ! python3 "$src/tools/download-sdk-ranges.py" "$base/$name" "$work/$name" "$sha" 252756332; then
+		echo 'Verified ranges unavailable; using the original pinned HTTPS resume path.' >&2
+		pinned_https_download "$base/$name" "$work/$name" "$sha" 2100 1200
+	fi
+	printf '%s  %s\n' "$sha" "$work/$name" | sha256sum -c -
+	if [ -n "$cached" ]; then
+		mkdir -p "$cached"; cp "$work/$name" "$cached/$name.part"; mv -f "$cached/$name.part" "$cached/$name"
+	fi
+fi
 (cd "$work"; printf '%s  %s\n' "$sha" "$name" | sha256sum -c -; tar -I unzstd -xf "$name")
 sdk="$work/${name%.tar.zst}"; cd "$sdk"
 # SDK archive may include an outer directory named with a different case on some hosts.

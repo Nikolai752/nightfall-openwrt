@@ -2,6 +2,7 @@
 
 | Раздел · Topic · 主题 | Русский | English | 简体中文 |
 | --- | --- | --- | --- |
+| v1.34.0 | [План проверки](check-v1.34.0.md#русский) | [Manual checks](check-v1.34.0.md#english) | [手动检查](check-v1.34.0.md#简体中文) |
 | Установка · Setup · 安装 | [Начало работы](../README.md) | [Getting started](../README.en.md) | [入门](../README.zh-CN.md) |
 | Сезоны · Seasons · 四季 | [Все сезоны](SEASONS.md) | [All seasons](SEASONS.en.md) | [四季](SEASONS.zh-CN.md) |
 | Snow Workshop | [Зима](WINTER-BLUE.md) | [Winter](WINTER-BLUE.en.md) | [冬季](WINTER-BLUE.zh-CN.md) |

@@ -81,7 +81,7 @@ return baseclass.extend({
 		function ingest(d) {
 			const now = Date.now() / 1000;
 			const prev = S.last;
-			S.last = d;
+			S.last = d; S.lastReceived = now;
 
 			/* temperature, memory */
 			const tp = pickTemps(d.temps);

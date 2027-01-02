@@ -608,7 +608,9 @@ div.cbi-value var.cbi-tooltip-container,
 	max-width: none;
 }
 
-#view div[style] > svg {
+/* The Overview shape outline is not a chart canvas: it sits above the
+ * entire tile, and must never paint over the theme material underneath. */
+#view div[style] > svg:where(:not(.nf-tile-contour)) {
 	background-color: var(--background-color-high)!important;
 }
 

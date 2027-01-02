@@ -212,7 +212,7 @@
 	function exportPrefs() {
 		var out = {};
 		Object.keys(DEFAULTS).forEach(function (k) { out[k] = prefs[k]; });
-		var blob = new Blob([ JSON.stringify({ app: 'nightfall', v: 1, prefs: out }, null, 2) ], { type: 'application/json' });
+		var blob = new Blob([ JSON.stringify(systemExport({ app: 'nightfall', v: 1, prefs: out }), null, 2) ], { type: 'application/json' });
 		var a = h('a', { href: URL.createObjectURL(blob), download: 'nightfall-settings.json' });
 		a.addEventListener('click', function (ev) { ev.stopPropagation(); });   /* иначе панель решит, что кликнули снаружи, и закроется */
 		document.body.appendChild(a); a.click();
@@ -222,14 +222,15 @@
 	/* из файла берём только известные ключи с тем же типом значения, цвета и время проверяем по шаблону */
 	function cleanPrefs(src) {
 		if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
+		src = normalizeLegacyChart(Object.assign(Object.create(null),src));
 		var out = {}, own = Object.prototype.hasOwnProperty;
 		var enums = {
 			navOpenMode:'click hover', fontFam:' system rounded humanist serif mono', icStyle:'line duo big', mode:'auto light dark',
 			ovCols:'0 1 2 3', density:'normal compact', font:'sm md lg', radius:'sharp md round', glass:'on off',
-			loginBg:'mica flat aurora waves tod rain sunset mountains city space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn seasonal',
+			loginBg:'mica flat aurora waves tod rain sunset mountains city vicecoast space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn seasonal',
 			worldTime:'auto day night theme', worldQuality:'auto eco normal max', worldWeather:'random real clear',
-			style:' glass mac', constKind:'off net bubbles meteors rain sparks matrix petals ripples orbits confetti', ovSize:'sm md lg', glassTone:'auto light dark',
-			chart:'area line bars step', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula', chartW:'1 2 3',
+			style:' glass mac', mdIntensity:'natural soft bright bold', constKind:'off net bubbles meteors rain sparks matrix petals ripples orbits confetti', ovSize:'sm md lg', glassTone:'auto light dark',
+			chart:'area line bars step points line-points', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula contrast forest jewel solar ink terminal cmyk', chartW:'1 2 3',
 			cusFont:' system rounded humanist serif mono', cusShadow:' none soft deep'
 		};
 		var ranges={ovTv:[2,2],bgScale:[40,250],snowDensity:[0,100],snowWind:[0,100],snowPile:[10,200],glassBlur:[0,48],glassAlpha:[40,160],cusRadius:[0,28]};
@@ -237,7 +238,9 @@
 		Object.keys(DEFAULTS).forEach(function (k) {
 			if (!own.call(src,k)) return;
 			var v=src[k], d=DEFAULTS[k], list, cap;
-			if (k==='loginCells') {
+			if (Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,k)) { if (!validExtraPref(k,v)) return; out[k]=v; return; }
+			if (systemKey(k)) { if (!systemValid(k,v)) return; }
+			else if (k==='loginCells') {
 				if (!Array.isArray(v) || v.length!==3 || !v.every(function(x) { return cellIds.indexOf(x)>=0; })) return;
 				v=v.slice();
 			} else if (typeof v!==typeof d) return;
@@ -274,6 +277,7 @@
 			var src = d && typeof d === 'object' ? (d.prefs || d.p || d) : null;
 			var clean = src && typeof src === 'object' ? cleanPrefs(src) : null;
 			if (!clean) { ioNote(tr('Это не файл настроек Nightfall.'), true); return; }
+			systemImport(d);
 			if (typeof clean.worldInteract === 'boolean') clean.snowInteraction = clean.worldInteract;
             else if (typeof clean.snowInteraction === 'boolean') clean.worldInteract = clean.snowInteraction;
             prefs = Object.assign({}, DEFAULTS, prefs, clean); save(); applyAll(); refreshPanel();

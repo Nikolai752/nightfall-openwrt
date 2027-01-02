@@ -7,6 +7,7 @@ REPO=$(pwd)
 T=$(mktemp -d); PIDF=$T/srv.pid
 trap 'kill $(cat "$PIDF" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
 . ./tools/test-signing.sh
+umask 022  # legacy signed fixtures include 0755 directories
 fixture_installer install-update.sh "$T/install-update.sh"
 fixture_installer install.sh "$T/install.sh"
 sign "$T/install-update.sh"
@@ -238,7 +239,7 @@ echo "== install.sh (обёртка) =="
 R=$T/r9; out=$(NF_ROOT="$R" NF_TMP="$T/tmp" NF_API="$B/api.json" NF_RAW="$B" NF_DL="$B/dl" sh "$T/install.sh" 2>&1); [ "$(ver "$R")" = 2.0.0 ] && pass "install.sh вызывает install-update.sh" || fail "install.sh: $out"
 
 echo "== удаление: настоящий архив релиза =="
-rm -rf dist; VERSION=v9.9.9 sh build-release.sh >/dev/null 2>&1
+rm -rf dist; (umask 077; VERSION=v9.9.9 sh build-release.sh) >/dev/null 2>&1
 ARCH=$REPO/dist/nightfall-root.tar.gz
 [ -s "$ARCH" ] || fail "не собран реальный архив"
 tar -xOf "$ARCH" ./usr/share/nightfall/tar-managed | grep -qx nightfall-tar-v1 && pass "TAR ownership marker" || fail "no TAR ownership marker"
@@ -298,6 +299,14 @@ R=$T/u3; mkfs "$R"; un "$R" --theme-only >/dev/null
 R=$T/u4; mkfs "$R"; un "$R" --purge >/dev/null; [ -z "$(left "$R")" ] && pass "--purge (старое имя) работает как полное удаление" || fail "--purge"
 R=$T/u5; mkfs "$R"; un "$R" >/dev/null; un "$R" >/dev/null && pass "повторное удаление не падает" || fail "повторное удаление"
 un "$T/u5" --нет >/dev/null 2>&1; [ $? -eq 2 ] && pass "неизвестный параметр -> код 2" || fail "код при неизвестном параметре"
+echo "== фон «Южный берег»: упаковка и точечное удаление =="
+R=$T/u6-vice; mkfs "$R"
+vice_bg="$R/www/luci-static/nightfall/backgrounds"
+cmp "$vice_bg/vicecoast.webp" "$REPO/luci-theme-nightfall/htdocs/luci-static/nightfall/backgrounds/vicecoast.webp" && pass "Vice Coast asset packed intact" || fail "Vice Coast asset missing or changed"
+printf 'unmanaged background\n' > "$vice_bg/local-only.png"
+un "$R" >/dev/null
+[ ! -e "$vice_bg/vicecoast.webp" ] && pass "Vice Coast asset removed" || fail "Vice Coast asset remains"
+[ "$(cat "$vice_bg/local-only.png")" = "unmanaged background" ] && pass "Custom background preserved" || fail "Unmanaged background removed"
 echo "== безопасность архива: штатные ссылки разрешены, посторонние запрещены =="
 R=$T/r12; run "$R" --version v1.0.0 >/dev/null
 mkdir -p "$T/malicious/www/luci-static/nightfall"
@@ -311,6 +320,18 @@ if [ "$(ver "$R")" = 1.0.0 ] && echo "$out" | grep -q "недопустимые 
 else
   fail "архив с symlink не был отклонён: $out (версия $(ver "$R"))"
 fi
+
+# Regression: an authenticated but badly packaged TAR must not chmod /.
+chmod 700 "$T/stage.2.0.0/usr"
+tar -czf "$T/locked.tar.gz" -C "$T/stage.2.0.0" .
+sign "$T/locked.tar.gz"
+if run "$R" --file "$T/locked.tar.gz" >/dev/null 2>&1 || [ "$(ver "$R")" != 1.0.0 ]; then
+  fail "restricted parent directory accepted"
+else
+  pass "signed TAR with 0700 /usr rejected before extraction"
+fi
+tar -tvzf "$ARCH" | awk '/^d/ {bad=1} /^-/ && $1 != "-rw-r--r--" && $1 != "-rwxr-xr-x" {bad=1} END {exit (bad || !NR)}' &&
+  pass "umask 077: only public files, executables and links, no directory metadata" || fail "unsafe archive modes"
 
 rm -rf dist
 

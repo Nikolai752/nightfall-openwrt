@@ -805,11 +805,7 @@ html #view .nf-access-overview .nf-access-state.ok .nf-access-level::before { ba
 html #view .nf-access-overview .nf-access-link, html #view .nf-access-overview .nf-access-rule-sub {
 	min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--nf-text-dim); font-size:.83em;
 }
-html #view .nf-access-overview .nf-access-chevron {
-	grid-area:chevron; display:block; justify-self:center; width:7px; height:7px; border:solid currentColor;
-	border-width:0 1.5px 1.5px 0; transform:rotate(-45deg);
-}
-html #view .nf-access-overview .nf-access-summary[aria-expanded="true"] .nf-access-chevron { transform:rotate(45deg); }
+html #view .nf-access-overview .nf-access-chevron { grid-area:chevron; justify-self:center; }
 html #view .nf-access-overview .nf-access-details { min-width:0; padding:3px 8px 8px 12px; margin:1px 0 8px; border-inline-start:2px solid var(--nf-accent); }
 html #view .nf-access-overview .nf-access-facts { margin:2px 0 8px; display:grid; gap:5px 14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); }
 html #view .nf-access-overview .nf-access-facts :is(dt,dd) { margin:0; padding:0; overflow-wrap:anywhere; }

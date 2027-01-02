@@ -1,8 +1,21 @@
-# Nightfall 功能展示 · v1.33.6
+# Nightfall 功能展示 · v1.34.0
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md)
 
 > 主要的 v1.33.3 截图和更新版本的对比图均在隔离浏览器中使用真实主题、设备、资源监控及原生 LuCI 组件生成。所有名称、地址、读数、事件均为模拟数据；不使用真实路由器截图。这些图片演示界面，不代表硬件测试结果。
+
+## Android 17
+
+两个 Android 新预设的开发版截图。完整保留 Nightfall 的功能和结构，图片均在隔离浏览器中使用模拟数据生成，而非真实路由器。两种预设采用相同的本地强调色及浅色/深色模式，但材质不同。玻璃材质真正透出并模糊背景；关闭后恢复不透明表面。
+
+| 截图 | JPG |
+| --- | --- |
+| Android · Material — 浅色概览 | [JPG](media/android17-preview/material-overview-light.jpg) |
+| Android 17 Glass — 浅色概览 | [JPG](media/android17-preview/glass-overview-light.jpg) |
+| Android 17 Glass — 深色应用对话框 | [JPG](media/android17-preview/glass-apps-dark.jpg) |
+| 原生 LuCI 接口编辑 — 移动端、两种材质和两种色调 | [JPG](media/android17-preview/native-dialog-mobile.jpg) |
+
+[Sources · Источники · 来源](media/android17-preview/README.md)
 
 ## v1.33.6
 
@@ -133,7 +146,7 @@
 
 ## 四季与个性化
 
-Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
+Windows 11（Mica）、Liquid Glass、macOS 和两种 Android 方案、33 种预设、浅色与深色模式、编辑器、图表及五个个性化选项卡。四季风景、雪人工坊图库、构建器和第四个雪球的八种效果。
 
 从 v1.33.6 起，在 Liquid Glass 模式下，资源监控中的折叠、重启、唤醒和诊断按钮会模糊按钮正下方的背景。卡片内的控件仅着色，不叠加第二层模糊效果。关闭玻璃效果后，按钮恢复为不透明。低模糊设置 (0–8 px) 下，浮动面板使用不透明底色，便于阅读。
 
@@ -189,3 +202,19 @@ Windows 11（Mica）、Liquid Glass 与 macOS、30 种预设、浅色与深色�
 签名 TAR 安装与更新、兼容性检查和回滚、备份、Lite 模式及外置历史存储。APK→TAR 为单独迁移路径，并非更新全部 OpenWrt 软件包。
 
 [README.zh-CN.md](../README.zh-CN.md) · [完整功能参考](FEATURES.zh-CN.md) · [APK → TAR](PACKAGED-INSTALLS.zh-CN.md) · [Backup](backup-restore.zh-CN.md) · [Traffic / IPv6 / RAM](traffic-accounting.zh-CN.md) · [WDS](native-wds.md) · [FAQ](../FAQ.zh-CN.md)
+
+### 南部海岸 · 新预设
+
+隔离测试环境中的实际 Nightfall 前端，图景为原创，遥测数据均为模拟数据。
+
+[深色](media/vice-coast/overview-dark.jpg) · [浅色](media/vice-coast/overview-light.jpg) · [手机](media/vice-coast/mobile-dark.jpg)
+
+## 高级个性化（v1.34.0）
+
+12 种当前状态卡片形状、三种显示方式（趋势、仪表、列表）及独立手机外观。新增圆形、椭圆、胶囊和有机轮廓；冬季积雪沿卡片轮廓分布。网络、资源、系统指标分组，仅显示列出的客户端当日流量份额，“需要关注”筛选项和距上次测量的时间，紧凑标题指标（手机单独设置），概览快捷动作（四个原有动作及二维码/仪表板）和资源监控垂直菜单（八个原有动作）可分别定制，安全报告预览不包含名称、地址或原始 JSON。所有新功能均为可选，原有外观和危险操作确认保持不变。
+
+在同一页面将下划线标签切换为分段样式，然后恢复为“跟随主题”。要对比季节背景和静止画面，可在“更多”中暂停装饰效果。图表仍会更新，恢复时即可重新显示背景。
+
+**新的登录个性化。** 登录页齿轮按钮可打开当前浏览器的外观设置：五种样式、三种布局、十种时钟和卡片外观、日历、背景及特效。手机上宽屏概览显示在表单上方。原有布局仍为默认值。共享设置需管理员登录后才能修改，外观选项无法绕过服务器的仅本地网络/禁用概览策略。参见[功能参考](FEATURES.zh-CN.md)。
+
+概览、设备、资源监控和个性化使用统一的线框 SVG 状态及展开图标。状态可通过图形和文字区分，不仅依赖颜色；保留键盘操作和高对比度模式。

@@ -12,6 +12,7 @@
 	var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 	var random = function (a, b) { return a + Math.random() * (b - a); };
 	function seasonName() {
+		if (root.getAttribute('data-nf-decor') === 'off') return '';
 		var login = document.body && document.body.classList.contains('nf-blank');
 		var value = login ? (root.getAttribute('data-nf-login-season') || 'off') : (root.getAttribute('data-nf-bg') || '');
 		if (login && value === 'off') return '';
@@ -157,11 +158,12 @@
 			if (active && !document.hidden && !motionAllowed()) start();
 		}).observe(root, {attributes:true, attributeFilter:['data-darkmode']});
 	}
-	var quality = root.getAttribute('data-nf-world-quality');
+	var quality = root.getAttribute('data-nf-world-quality'), density = root.getAttribute('data-nf-ui-season-density');
 	document.addEventListener('nf-prefs', function () {
 		var next = root.getAttribute('data-nf-world-quality');
-		if (active && quality !== next) resize();
-		quality = next; start();
+		var d = root.getAttribute('data-nf-ui-season-density');
+		if (active && (quality !== next || (density !== d && /^(spring|autumn)$/.test(activeName)))) resize();
+		quality = next; density = d; start();
 	});
 	document.addEventListener('nf-season-ready', start);
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

@@ -113,6 +113,8 @@ def test(args):
             public = path in ('etc/nightfall-prefs.json', 'etc/nightfall-logo.json', 'etc/nightfall-bg.json')
             p.chmod(0o644 if public else 0o600)
         before = snapshot(target)
+        parent_modes = {d: stat.S_IMODE(d.stat().st_mode) for d in (target, *target.rglob('*'))
+                        if not d.is_symlink() and d.is_dir()}
         # Keep the real test signature but change the archive bytes: must fail closed.
         altered = sandbox / 'tampered.tar.gz'
         shutil.copyfile(sandbox / 'new.tar.gz', altered)
@@ -125,6 +127,10 @@ def test(args):
         install('new', 'new.tar.gz')
         assert version() == args.candidate_version, version()
         updated = snapshot(target)
+        for directory, mode in parent_modes.items():
+            assert not directory.is_symlink() and stat.S_IMODE(directory.stat().st_mode) == mode, (
+                'existing directory permissions changed', directory.relative_to(target))
+        print(f'PASS {len(parent_modes)} existing directory modes unchanged, including root')
         for path in FIXTURES:
             assert updated[path] == before[path], f'private data/mode changed: {path}'
         assert (target / 'usr/libexec/nightfall-update').read_bytes() == (SRC / 'install-update.sh').read_bytes()

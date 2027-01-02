@@ -9,7 +9,14 @@ const theme=path.join(repo,'luci-theme-nightfall'),assets=path.join(theme,'htdoc
 const menuSource=fs.readFileSync(path.join(theme,'htdocs/luci-static/resources/menu-nightfall.js'),'utf8').split(/\r?\n/).filter(l=>!l.startsWith("'require")).join('\n');
 const presetSource=fs.readFileSync(path.join(theme,'modules/theme/preferences-sync.js.part'),'utf8').match(/var PRESETS = (\[[\s\S]*?\n\s*\]);/)[1];
 const presets=vm.runInNewContext(presetSource);
-assert.equal(presets.length,30,'Update the search matrix when the supported preset list changes');
+assert.equal(presets.length,33,'Update the search matrix when the supported preset list changes');
+assert.equal(presets.filter(p=>p[0]==='vicecoast').length,1);
+assert.deepEqual(Array.from(presets.filter(p=>p[0]!=='vicecoast'),p=>p[0]),[
+ 'win11','glass','macos','night','aurora','graphite','sakura','nord','dracula','tokyo','gruvbox',
+ 'mocha','rosepine','oled','terminal','paper','newyear','autumn','solard','solarl','latte',
+ 'mountains','city','space','lava','synthwave','rainy','nightforest','fogpeaks','material','materialglass','deepsea'
+],'All original preset choices remain available in the original order');
+
 const labels={
  ru:['Статус','Обзор','Сеть','Интерфейсы','Службы','Монитор ресурсов','Диагностика'],
  en:['Status','Overview','Network','Interfaces','Services','Resource Monitor','Diagnostics'],
@@ -20,7 +27,7 @@ const widths=[320,360,390,540,768,899,900,1024,1280,1440,1920];
 function markup(lang){
  return `<!doctype html><html lang="${lang}"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="/nightfall/backgrounds/flat.css"><link rel="stylesheet" href="/nightfall/backgrounds/dots.css"><link rel="stylesheet" href="/nightfall/backgrounds/grid.css"><link rel="stylesheet" href="/nightfall/backgrounds/stars.css"><link rel="stylesheet" href="/nightfall/backgrounds/scenes.css"><link rel="stylesheet" href="/nightfall/backgrounds/aurora-waves.css"><link rel="stylesheet" href="/nightfall/backgrounds/mesh-drift-neon.css"><link rel="stylesheet" href="/nightfall/backgrounds/sunset-ocean.css"><link rel="stylesheet" href="/nightfall/backgrounds/rain-tod-weather.css"><link rel="stylesheet" href="/nightfall/backgrounds/garland-rainglass-forest.css"><link rel="stylesheet" href="/nightfall/backgrounds/fogmount-underwater-live.css"><link rel="stylesheet" href="/nightfall/cascade.css"><link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="/nightfall/mobile.css"><script src="/nightfall/nightfall.js"></script></head><body class="nf-app" data-page="admin-status-overview"><header><a class="brand" href="/">Demo OpenWrt</a><label class="nf-find"><input type="search" id="nf-find" placeholder="Найти страницу" autocomplete="off" aria-label="Найти страницу"></label><ul id="topmenu" class="nav" style="display:none"></ul><div id="indicators" class="pull-right"></div><button type="button" class="nf-pers" aria-expanded="false"><span>Персонализация</span></button><button type="button" class="nf-burger" aria-label="Menu" aria-expanded="false" onclick="var o=document.body.classList.toggle('nf-nav-open');this.setAttribute('aria-expanded',o)"></button></header><main id="maincontent" class="container"><div id="nf-crumb" class="nf-crumb"></div><div id="tabmenu"></div><div id="view"><h2>Demo</h2><button id="outside">Outside</button><input id="typing" aria-label="Typing"><div class="cbi-section" style="min-height:1100px">Synthetic data</div></div></main><footer><ul id="modemenu" style="display:none"></ul></footer></body></html>`;
 }
-async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false}={}){
+async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false,preservePrefsOnNavigation=false,storageStress=null,longLabels=false,favoriteTestPages=false}={}){
  const ctx=await browser.newContext({viewport:{width,height:800},isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
  const page=await ctx.newPage(),errors=[],destinations=[];
  page.setDefaultTimeout(5000);
@@ -35,26 +42,52 @@ async function fixture(browser,{width=1280,mini=false,lang='ru',touch=false}={})
   const file=path.join(assets,u.pathname.slice('/nightfall/'.length));
   return fs.existsSync(file)&&fs.statSync(file).isFile()?r.fulfill({path:file}):r.abort();
  });
- await page.addInitScript(({mini,dict})=>{
-  window._=x=>dict[x]||x;
+ await page.addInitScript(({mini,dict,preservePrefsOnNavigation,storageStress,longLabels})=>{
+  const stressLabels={
+   'Непрозрачность меню':'Independent opacity of the expanded navigation menu',
+   'Непрозрачность карточек':'Independent opacity of all information cards',
+   'Ширина развёрнутого меню':'Expanded navigation panel maximum horizontal dimensions',
+   'Вид вкладок':'Independent appearance of navigation and monitor tabs',
+   'Форма и подпись состояния':'Accessible non-colour shape and status description for all current resource indicators',
+   'Моя панель':'My carefully selected favourite administration pages',
+   'Дневной стиль':'Appearance for the selected daytime schedule',
+   'Ночной стиль':'Appearance for the selected nighttime schedule'
+  };
+  window._=x=>(longLabels&&stressLabels[x])||dict[x]||x;
   String.prototype.format=function(...a){let i=0;return this.replace(/%[sd]/g,()=>a[i++]??'');};
-  localStorage.setItem('nightfall-prefs-v1',JSON.stringify({style:'glass',mode:'light',bg:'flat',navMini:mini,glass:'on',motion:false,updCheck:false}));
-  localStorage.setItem('nightfall-prefs-t',String(Date.now()));
- },{mini,dict:translation[lang]||{}});
+  if(!preservePrefsOnNavigation||!localStorage.getItem('nightfall-prefs-v1')){
+   localStorage.setItem('nightfall-prefs-v1',JSON.stringify({style:'glass',mode:'light',bg:'flat',navMini:mini,glass:'on',motion:false,updCheck:false}));
+   localStorage.setItem('nightfall-prefs-t',String(Date.now()));
+  }
+  if(storageStress){
+   const proto=Storage.prototype,get=proto.getItem,put=proto.setItem,remove=proto.removeItem;
+   const telemetry=window.__nfStress={writes:[],reads:[],intervals:[],posts:[],storageEvents:[],rawRead:k=>get.call(localStorage,k)};
+   window.addEventListener('storage',e=>telemetry.storageEvents.push(e.key));
+   const fail=operation=>{if(storageStress==='denied')throw new DOMException('Storage unavailable','SecurityError');
+    if(operation!=='read'&&storageStress==='quota')throw new DOMException('Quota exhausted','QuotaExceededError');
+    if(storageStress==='throw')throw Error('Storage disabled');};
+   proto.getItem=function(k){telemetry.reads.push(k);fail('read');return get.call(this,k);};
+   proto.setItem=function(k,v){telemetry.writes.push(k);fail('write');return put.call(this,k,v);};
+   proto.removeItem=function(k){telemetry.writes.push(k);fail('write');return remove.call(this,k);};
+   const interval=window.setInterval.bind(window);window.setInterval=(cb,ms,...a)=>{telemetry.intervals.push(ms);return interval(cb,ms,...a);};
+   const fetch=window.fetch.bind(window);window.fetch=(url,options)=>{if(options?.method==='POST')telemetry.posts.push(String(url));return fetch(url,options);};
+  }
+ },{mini,dict:translation[lang]||{},preservePrefsOnNavigation,storageStress,longLabels});
  async function start(){
   await page.goto('http://search.test/');
   await page.waitForFunction(()=>window.Nightfall&&document.querySelector('.nf-navbtn'));
-  await page.evaluate(({source,titles})=>{
+  await page.evaluate(({source,titles,longLabels,favoriteTestPages})=>{
    const E=(tag,attrs,children)=>{if(Array.isArray(tag))return document.createDocumentFragment();let e=document.createElement(tag);for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,v);if(Array.isArray(children))e.append(...children);return e;};
    const node=(name,title,children=[])=>({name,title,children});
    // The LuCI ui.menu.getChildren API exposes only authorized pages. A denied
    // page deliberately does not exist in this tree, nor in generated links.
-   const tree=node('admin','LuCI',[node('status',titles[0],[node('overview',titles[1])]),node('network',titles[2],[node('interfaces',titles[3]),node('diagnostics',titles[6])]),node('services',titles[4],[node('monitor',titles[5]),...Array.from({length:28},(_,i)=>node('app'+i,'Demo '+String(i+1).padStart(2,'0'))),node('long','Demo '+('VeryLongPageName'.repeat(12)))])]);
+   const tree=node('admin','LuCI',[node('status',titles[0],[node('overview',titles[1])]),node('network',titles[2],[node('interfaces',titles[3]),node('diagnostics',titles[6])]),node('services',titles[4],[node('monitor',titles[5]),...Array.from({length:28},(_,i)=>node('app'+i,longLabels&&i===27?'AuthorizedLongPageName'.repeat(10):'Demo '+String(i+1).padStart(2,'0'))),node('long','Demo '+('VeryLongPageName'.repeat(12)))])]);
+   if(favoriteTestPages){tree.children[0].children.push(node('devices','Devices'));tree.children[1].children.push(node('routes','Routes'),node('firewall','Firewall'));}
    const L={env:{dispatchpath:['admin','status','overview']},url:(...a)=>'/cgi-bin/luci/'+a.join('/')};
    const menu=new Function('baseclass','ui','L','E','_',source)({extend:x=>x},{menu:{getChildren:t=>t.children||[]}},L,E,window._);
    const top=document.querySelector('#topmenu'),pill=top.querySelector('.nf-pill');top.replaceChildren(...(pill?[pill]:[]));
    menu.renderMainMenu(tree,'admin',0);menu.bindSearch();
-  },{source:menuSource,titles:labels[lang]});
+  },{source:menuSource,titles:labels[lang],longLabels,favoriteTestPages});
  }
  await start();
  return {ctx,page,errors,destinations,start};
@@ -138,6 +171,85 @@ async function run(browser){
    await open(p);await p.keyboard.press('Escape');await closed(p);assert.deepEqual(f.errors,[]);
   }finally{await f.ctx.close();}
  }
+ async function viceCoast(){
+  for(const [width,touch] of [[1280,false],[390,true]]){
+   const f=await fixture(browser,{width,touch,preservePrefsOnNavigation:true}),p=f.page;
+   try {
+    if(touch)await p.locator('.nf-burger').click();
+    await p.locator('header .nf-pers-main').click();await p.locator('.nf-pop.open').waitFor();
+    const preset=p.locator('.nf-presets[aria-label="Стиль"]').getByRole('button',{name:'Южный берег',exact:true});
+    assert.equal(await preset.count(),1);
+    await preset.click();
+    assert.deepEqual(await p.evaluate(()=>{const q=Nightfall.prefs();return [q.preset,q.style,q.bg];}),['vicecoast','glass','vicecoast']);
+    await p.waitForFunction(()=>getComputedStyle(document.body).backgroundImage.includes('vicecoast.webp'));
+    const img=await p.evaluate(async()=>{const im=new Image();im.src='/nightfall/backgrounds/vicecoast.webp';await im.decode();return [im.naturalWidth,im.naturalHeight]});
+    assert.deepEqual(img,[1488,840],'The bundled illustration decodes locally');
+    await p.keyboard.press('Escape');
+    await p.locator('.nf-pop.open').waitFor({state:'hidden'});
+    if(touch&&await p.locator('.nf-burger').getAttribute('aria-expanded')==='true')await p.locator('.nf-burger').click();
+    // A scheduled style must update the palette without replacing the saved theme or login.
+    const states=await p.evaluate(()=>{
+     const nf=window.Nightfall,root=document.documentElement;
+     nf.set('loginBg','vicecoast');
+     nf.set('schedule',true);
+     return ['materialglass','material','win11','vicecoast'].map(id=>{
+      nf.set('uiDayPreset',id);
+      nf.set('uiNightPreset',id);
+      return [root.dataset.nfBg,root.dataset.nfMaterial,root.dataset.mdVariant,
+       !!root.style.getPropertyValue('--md-primary'),root.dataset.nfLoginBg,nf.prefs().preset];
+     });
+    });
+    assert.deepEqual(states,[
+     ['material','on','glass',true,'vicecoast','vicecoast'],
+     ['material','on','solid',true,'vicecoast','vicecoast'],
+     ['mica','off','solid',false,'vicecoast','vicecoast'],
+     ['vicecoast','off','solid',false,'vicecoast','vicecoast']
+    ]);
+    await p.evaluate(()=>Nightfall.set('schedule',false));
+    assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'vicecoast');
+    for(const mode of ['dark','light'])for(const [glass,tone] of [['on','auto'],['on','light'],['on','dark'],['off','auto']]){
+     await p.evaluate(({mode,glass,tone})=>{Nightfall.set('mode',mode);Nightfall.set('glass',glass);Nightfall.set('glassTone',tone);},{mode,glass,tone});
+     const card=p.locator('#view .cbi-section').first();
+     const on=glass==='on';
+     await p.waitForFunction(({on})=>{
+      const s=getComputedStyle(document.querySelector('#view .cbi-section'));
+      return on?s.backdropFilter.includes('blur('): s.backdropFilter==='none'&&!/^rgba/.test(s.backgroundColor);
+     },{on});
+     const content=await card.evaluate(e=>{
+      const s=getComputedStyle(e),canvas=document.createElement('canvas'),g=canvas.getContext('2d',{willReadFrequently:true});
+      const rgba=c=>{g.clearRect(0,0,1,1);g.fillStyle=c;g.fillRect(0,0,1,1);return Array.from(g.getImageData(0,0,1,1).data);};
+      const lum=c=>c.slice(0,3).reduce((a,v,i)=>{const t=v/255;return a+[.2126,.7152,.0722][i]*(t<=.04045?t/12.92:((t+.055)/1.055)**2.4);},0);
+      const bg=rgba(s.backgroundColor),fg=rgba(s.color);const y=lum(bg.map((v,i)=>i===3?255:v*bg[3]/255+(lum(fg)>.5?255:0)*(1-bg[3]/255))),z=lum(fg);
+      return {alpha:bg[3],contrast:(Math.max(y,z)+.05)/(Math.min(y,z)+.05),width:document.documentElement.scrollWidth,viewport:innerWidth};
+     });
+     assert.equal(content.alpha===255,!on,JSON.stringify({width,mode,glass,tone,content}));
+     assert(content.width<=content.viewport+1,JSON.stringify({width,mode,glass,tone,content}));
+     // Forced tones have the existing contrast rules; the coastal automatic tone must remain readable.
+     if(tone==='auto')assert(content.contrast>=4.5,JSON.stringify({width,mode,glass,tone,content}));
+    }
+    await p.evaluate(()=>{Nightfall.set('glass','on');Nightfall.set('glassTone','auto');Nightfall.set('bg','snow');});
+    assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'snow');
+    assert(!(await p.evaluate(()=>getComputedStyle(document.body).backgroundImage)).includes('vicecoast.webp'));
+    await p.evaluate(()=>Nightfall.set('bg','summer'));
+    assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'summer');
+    assert(!(await p.evaluate(()=>getComputedStyle(document.body).backgroundImage)).includes('vicecoast.webp'));
+    if(!touch){
+     await p.locator('header .nf-pers-main').click();await p.locator('.nf-pop.open').waitFor();
+     await p.locator('.nf-pop .nf-tabs').getByRole('tab',{name:'Вид',exact:true}).click();
+     await p.locator('.nf-pop .nf-bg-search').fill('Южный берег');
+     await p.locator('.nf-bg-card[data-bg="vicecoast"]').click();
+     assert.equal(await p.evaluate(()=>Nightfall.prefs().bg),'vicecoast');
+     await p.keyboard.press('Escape');
+     await p.reload();await p.waitForFunction(()=>window.Nightfall);
+     assert.equal(await p.locator('html').getAttribute('data-nf-bg'),'vicecoast');
+    }
+    assert.deepEqual(f.errors,[]);
+   }finally{await f.ctx.close();}
+  }
+  console.log('Vice Coast: real preset selection, local wallpaper, 16 material/viewport states, tones, contrast, seasons and persistence passed');
+ }
+ if(process.env.NF_TEST_VICE_ONLY==='1'){await viceCoast();return;}
+ await viceCoast();
  if(process.env.NF_TEST_SEARCH_RESIZE_ONLY==='1'){await resizeChecks();console.log('Navigation search resize + focus handoff OK');return;}
  // Original expanded desktop affordance still filters real rendered category links.
  {const f=await fixture(browser);const p=f.page;try{
@@ -251,7 +363,7 @@ async function run(browser){
  }finally{await f.ctx.close();}}
  // State matrix: one real opening at every width, then production preference
  // reload as used for another browser tab, preserving actual preset semantics.
- // 30 presets x 11 widths (320–1920px) x two modes x material on/off = 1320 states.
+ // 33 presets x 11 widths (320–1920px) x two modes x material on/off = 1452 states.
  // The E2E cases are separate; a real open at every width is mandatory.
  let states=0;
  for(const width of widths){const f=await fixture(browser,{width,mini:true,touch:width<768});const p=f.page;try{
@@ -267,7 +379,9 @@ async function run(browser){
   assert.equal(await p.locator('html').getAttribute('data-nf-glass'),glass,'Production preference reload applies material');
   const cell=await checkGeometry(p,'preset '+id+' / '+mode+' / '+glass+' / '+width,overflow);
   assert.equal(cell.dark,String(mode==='dark'),'Production preference reload applies '+mode);
-  const usesBlur=glass==='on'&&['glass','mac'].includes(cell.styleName);
+  const usesBlur=glass==='on'&&(['glass','mac'].includes(cell.styleName)||config.materialGlass===true);
+  assert.equal(await p.locator('html').getAttribute('data-nf-material'),config.materialMode?'on':'off','Material family marker for '+id);
+  if(config.materialMode)assert.equal(await p.locator('html').getAttribute('data-md-variant'),config.materialGlass?'glass':'solid','Material variant for '+id);
   assert.equal(/blur\([1-9]/.test(cell.blur),usesBlur,'Panel blur for '+[id,mode,glass,width,cell.styleName,cell.blur].join(' / '));
   // A collapsed menu still identifies core categories when a preset changes.
   // Read the painted mask/tile of the rendered menu link, not just the root setting.
@@ -281,7 +395,8 @@ async function run(browser){
    if(cell.styleName==='mac')assert(icon.tile.includes('data:image/svg+xml')&&icon.mask==='none','macOS tile: '+id);
    else {
     assert(icon.mask.includes('data:image/svg+xml'),'Visible glyph mask: '+id);
-    assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
+    if(config.materialMode)assert(decodeURIComponent(icon.mask).includes('M3 12h18M12 3c3.4'),'Expected Material network glyph: '+id);
+    else assert(cell.styleName==='glass'?icon.outline:icon.fluent,'Expected icon family: '+id);
    }
   }
   states++;
@@ -323,3 +438,4 @@ async function run(browser){
 }
 if(require.main===module)(async()=>{const engine=process.env.NF_TEST_ENGINE||'chromium';assert(['chromium','webkit'].includes(engine),'Unknown navigation test engine');const browser=await ({chromium,webkit})[engine].launch(process.env.NF_TEST_BROWSER_EXEC?{executablePath:process.env.NF_TEST_BROWSER_EXEC}:{});try{await run(browser);}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 module.exports=run;
+module.exports.fixture=fixture; // Share the genuine ACL-filtered LuCI shell with additive preference regressions.

@@ -32,6 +32,19 @@
 		refs.color = h('input', { type: 'color', 'class': 'nf-color', 'aria-label': tr('Свой цвет'),
 			oninput: function (ev) { set('accent', ev.target.value); } });
 
+		refs.mdIntensity = {};
+		var mdModes = [['natural','Нейтральная'],['soft','Мягкая'],['bright','Яркая'],['bold','Насыщенная']];
+		var mdChoices=h('div',{'class':'nf-md-intensities',role:'group','aria-label':tr('Насыщенность палитры')},mdModes.map(function(m){return refs.mdIntensity[m[0]]=h('button',{type:'button','data-md-intensity':m[0],onclick:function(){set('mdIntensity',m[0]);}},[h('span',{'class':'nf-md-sample','aria-hidden':'true'}),h('span',{text:tr(m[1])})]);}));
+		refs.mdHue=h('input',{type:'range','class':'nf-md-hue',min:'0',max:'359',step:'1','aria-label':tr('Оттенок палитры'),oninput:function(ev){set('accent',hsl(Number(ev.target.value),49,42));}});
+		refs.mdHueVal=h('output',{'class':'nf-md-degree','aria-hidden':'true'});
+		refs.mdColors=h('section',{'class':'nf-md-colors',hidden:true},[
+			h('h3',{text:tr('Палитра Material')}),
+			h('div',{'class':'nf-md-preview','aria-hidden':'true'},[h('i',{}),h('i',{}),h('i',{}),h('i',{}),h('i',{})]),
+			h('label',{'class':'nf-md-label'},[h('span',{text:tr('Оттенок палитры')}),refs.mdHueVal,refs.mdHue]),
+			mdChoices,
+			h('p',{'class':'nf-md-hint',text:tr('Цвета создаются в браузере из выбранного оттенка. Настройки телефона не считываются.')})
+		]);
+
 		refs.bg = {};
 		refs.bgCatalog = h('div', { 'class': 'nf-bg-catalog' });
 		refs.bgSearch = h('input', { type: 'search', 'class': 'nf-bg-search', placeholder: tr('Поиск фона…'), 'aria-label': tr('Поиск фона'), oninput: function () { renderBgCatalog(); } });
@@ -184,22 +197,22 @@
 		var thumb=h('canvas',{width:240,height:136,'aria-hidden':'true'}),summary=h('span',{});
 		refs.worldLaunch=h('button',{type:'button','class':'nf-world-launch','aria-haspopup':'dialog',onclick:function(){
 			refs.worldPanel.showModal();
-			(refs.seasonCards[prefs.bg]||cards[0]).focus({preventScroll:true});
+			(refs.seasonCards[systemView().bg]||cards[0]).focus({preventScroll:true});
 			refs.worldBody.scrollTop=0;
 		}},[thumb,h('span',{text:tr('Сезоны')}),summary]);
 		var star=h('button',{type:'button','class':'nf-world-icon',onclick:function(){
-			var i=bgLibrary.favorites.indexOf(prefs.bg);
-			if(i<0)bgLibrary.favorites.unshift(prefs.bg);else bgLibrary.favorites.splice(i,1);
+			var bg=systemView().bg, i=bgLibrary.favorites.indexOf(bg);
+			if(i<0)bgLibrary.favorites.unshift(bg);else bgLibrary.favorites.splice(i,1);
 			saveBgLibrary();refreshPanel();
 		}});
 		refs.updateSeason=function(active){
-			var scene=calendarScene(prefs.bg), fav=bgLibrary.favorites.indexOf(prefs.bg)>=0;
-			Object.keys(names).forEach(function(k){refs.seasonCards[k].setAttribute('aria-pressed',String(prefs.bg===k));});
+			var bg=systemView().bg, scene=calendarScene(bg), fav=bgLibrary.favorites.indexOf(bg)>=0;
+			Object.keys(names).forEach(function(k){refs.seasonCards[k].setAttribute('aria-pressed',String(bg===k));});
 			var ctx=thumb.getContext('2d');
 			if(ctx)ctx.drawImage(thumbs[scene]||thumbs.seasonal,0,0);
-			summary.textContent=active?(prefs.bg==='seasonal'?names.seasonal+' · ':'')+names[scene]:tr('Выбрать');
+			summary.textContent=active?(bg==='seasonal'?names.seasonal+' · ':'')+names[scene]:tr('Выбрать');
 			star.hidden=!active;star.textContent=fav?'★':'☆';star.setAttribute('aria-pressed',String(fav));
-			star.title=active?names[prefs.bg]+' · '+tr(fav?'Убрать из избранного':'В избранное'):'';
+			star.title=active?names[bg]+' · '+tr(fav?'Убрать из избранного':'В избранное'):'';
 			star.setAttribute('aria-label',star.title);
 			refs.worldLaunch.classList.toggle('is-current',active);
 		};
@@ -238,7 +251,7 @@
 		refs.preset = {};
 		var presets = h('div', { 'class': 'nf-seg nf-presets', role: 'group', 'aria-label': tr('Стиль') }, PRESETS.map(function (pr) {
 			return refs.preset[pr[0]] = h('button', { type: 'button', text: tr(pr[1]), onclick: function () {
-				Object.assign(prefs, { cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
+				Object.assign(prefs, { materialMode: false, materialGlass: false, cusOn: false, cusBg: '', cusCard: '', cusText: '', cusFont: '', cusRadius: 0, cusShadow: '' }, pr[2], { preset: pr[0] }); save(); applyAll(); refreshPanel();
 			} });
 		}));
 		refs.schedule = h('input', { type: 'checkbox', onchange: function (ev) { set('schedule', ev.target.checked); } });
@@ -265,9 +278,16 @@
 			seg2('fontFam', tr('Шрифт'), [ [ '', tr('Как у темы') ], [ 'system', tr('Системный') ], [ 'rounded', tr('Округлый') ], [ 'humanist', tr('Гуманист') ], [ 'serif', tr('С засечками') ], [ 'mono', tr('Моно') ] ], true),
 			seg2('icStyle', tr('Значки'), [ [ 'line', tr('Линейные') ], [ 'duo', tr('Градиент') ], [ 'big', tr('Крупные') ] ]),
 			seg2('radius', tr('Скругление углов'), [ [ 'sharp', tr('Острые') ], [ 'md', tr('Средние') ], [ 'round', tr('Круглые') ] ]),
+			h('p', { 'class': 'nf-pop-note', text: tr('Настройка обычных элементов с изменяемыми углами. Фигурные плитки «Сейчас» сохраняют выбранную форму.') }),
 			seg2('glass', tr('Стекло и размытие'), [ [ 'on', tr('Включено') ], [ 'off', tr('Выключено') ] ]),
-			seg2('chart', tr('Графики'), [ [ 'area', tr('Заливка') ], [ 'line', tr('Линия') ], [ 'bars', tr('Столбики') ], [ 'step', tr('Ступени') ] ], true),
-			seg2('chartPal', tr('Цвета графиков'), [ [ 'accent', tr('Акцент') ], [ 'vivid', tr('Яркие') ], [ 'mono', tr('Моно') ], [ 'warm', tr('Тёплые') ], [ 'cool', tr('Холодные') ], [ 'sunset', tr('Закат') ], [ 'neon', tr('Неон') ], [ 'pastel', tr('Пастель') ], [ 'nord', tr('Nord') ], [ 'dracula', tr('Dracula') ] ], true),
+			seg2('chart', tr('Графики'), [ [ 'area', tr('Заливка') ], [ 'line', tr('Линия') ], [ 'bars', tr('Столбики') ], [ 'step', tr('Ступени') ], [ 'points', tr('Точки измерений') ], [ 'line-points', tr('Линия с точками') ] ], true),
+			h('p',{'class':'nf-pop-note', text:tr('Точки и линия с точками работают в штатных графиках.')}),
+			h('div',{'class':'nf-pop-l',text:tr('Дополнительные графики')}),
+			h('p',{'class':'nf-pop-note',text:tr('Включите дополнительные виды в подробностях Обзора для подходящих показателей. Основной график не меняется.')}),
+			[ sw('chartRange',tr('Диапазон min–max')), sw('chartHeat',tr('Тепловая лента')), sw('chartDistribution',tr('Распределение')),
+			  sw('chartZones',tr('Зоны загрузки')), sw('chartDuplex',tr('Два направления WAN')), sw('chartCorrelation',tr('Скорость ↔ задержка')) ],
+
+			seg2('chartPal', tr('Цвета графиков'), [ [ 'accent', tr('Акцент') ], [ 'vivid', tr('Яркие') ], [ 'mono', tr('Моно') ], [ 'warm', tr('Тёплые') ], [ 'cool', tr('Холодные') ], [ 'sunset', tr('Закат') ], [ 'neon', tr('Неон') ], [ 'pastel', tr('Пастель') ], [ 'nord', tr('Nord') ], [ 'dracula', tr('Dracula') ], [ 'contrast', tr('Контраст') ], [ 'forest', tr('Лес и камень') ], [ 'jewel', tr('Драгоценные') ], [ 'solar', tr('Solarized') ], [ 'ink', tr('Чернила и медь') ], [ 'terminal', tr('Терминал') ], [ 'cmyk', tr('CMYK') ] ], true),
 			[ sw('chartSmooth', tr('Сглаживать линии графиков')), sw('chartGrid', tr('Сетка на графиках')), sw('ovRing', tr('Кольца на плитках Обзора')), sw('chartThr', tr('Цвет линии по нагрузке (зелёный, жёлтый, красный)')), sw('chartShine', tr('Бегущий блик по линии')) ],
 			seg2('chartW', tr('Толщина линии'), [ [ '1', tr('Тонкая') ], [ '2', tr('Обычная') ], [ '3', tr('Толстая') ] ]),
 			seg2('glassTone', tr('Тон стекла'), [ [ 'auto', tr('Авто') ], [ 'light', tr('Светлое') ], [ 'dark', tr('Тёмное') ] ]),
@@ -338,7 +358,8 @@
 		var more = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Экран входа') }),
 			sw('loginClock', tr('Часы и дата')), sw('loginInfo', tr('Сводка о роутере')), sw('constLogin', tr('Анимированный фон'))
-		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'seasonal', tr('Авто') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true)).concat(loginExtras()));
+		].concat(seg2('constKind', tr('Вид анимации'), [ [ 'off', tr('Выключено') ], [ 'net', tr('Созвездия') ], [ 'bubbles', tr('Пузыри') ], [ 'meteors', tr('Звёзды') ], [ 'rain', tr('Дождь') ], [ 'sparks', tr('Искры') ], [ 'matrix', tr('Код') ], [ 'petals', tr('Лепестки') ], [ 'ripples', tr('Круги') ], [ 'orbits', tr('Орбиты') ], [ 'confetti', tr('Конфетти') ] ], true)).concat(seg2('loginBg', tr('Фон входа'), [ [ 'mica', tr('Как у темы') ], [ 'flat', tr('Однотонный') ], [ 'aurora', tr('Аврора') ], [ 'waves', tr('Волны') ], [ 'tod', tr('По времени') ], [ 'rain', tr('Дождь') ], [ 'sunset', tr('Закат') ], [ 'mountains', tr('Горы') ], [ 'city', tr('Город') ], [ 'vicecoast', tr('Южный берег') ], [ 'space', tr('Космос') ], [ 'lava', tr('Лава') ], [ 'cyber', tr('Синтвейв') ], [ 'rainglass', tr('Ливень') ], [ 'forest', tr('Лес') ], [ 'fogmount', tr('Туман') ], [ 'underwater', tr('Глубина') ], [ 'photo', tr('Своё фото') ] ], true)).concat(seg2('loginSeason', tr('Сезонный эффект входа'), [ [ 'off', tr('Выключено') ], [ 'seasonal', tr('Авто') ], [ 'winter', '❄️ ' + tr('Зима') ], [ 'spring', '🌸 ' + tr('Весна') ], [ 'summer', '☀️ ' + tr('Лето') ], [ 'autumn', '🍂 ' + tr('Осень') ] ], true)).concat(loginExtras()));
+		more.appendChild(loginStudioAdminPanel());
 		function desk(nodes) { nodes = [].concat(nodes); nodes.forEach(function (n) { if (n && n.classList) n.classList.add('nf-desk'); }); return nodes; }   /* пункты только для компьютера: на телефоне скрыты */
 		var ov = h('div', { 'class': 'nf-pop-sec' }, [
 			h('div', { 'class': 'nf-pop-l', text: tr('Что показывать на «Обзоре»') }),
@@ -416,10 +437,12 @@
 				h('div', { 'class': 'nf-pop-l', text: tr('Стиль') }), presets,
 				h('button', { type: 'button', 'class': 'nf-ed-open', text: tr('🎨 Редактор своей темы'), onclick: function () { openEditor(); } }),
 				h('div', { 'class': 'nf-pop-l', text: tr('Режим') }), seg, sched,
+				refs.mdColors,
 				h('div', { 'class': 'nf-pop-l', text: tr('Цвет акцента') }), grid,
 				h('label', { 'class': 'nf-pop-c' }, [ h('span', { text: tr('Свой цвет') }), refs.color ])
 			]),
 			pane('look', [
+				overviewWatchControls(),
 				h('div', { 'class': 'nf-pop-l', text: tr('Фон') }), refs.bgSearch, refs.worldLaunch, refs.bgCatalog,
 				refs.worldPanel, refs.wxHome = h('div',{}), refs.patternScale = rng(tr('Масштаб узора'), refs.scale, '%'),
 				refs.wxSec = h('div', { 'class': 'nf-pop-sec', hidden: true }, [
@@ -452,7 +475,7 @@
 				h('label', { 'class': 'nf-pop-row' }, [ h('span', { text: tr('Выключать анимации на слабых телефонах') }), h('span', { 'class': 'cbi-checkbox' }, [ refs.liteAuto ]) ])
 			]),
 			pane('login', [ more ]),
-			pane('ov', [ ov, ovLay, ordBox, thrBox ]),
+			pane('ov', [ ov, overviewPersonalizationControls(), ovLay, ordBox, thrBox ]),
 			pane('more', [
 				ui,
 				h('div', { 'class': 'nf-pop-sec' }, [
@@ -496,10 +519,11 @@
 					refs.updNote = h('div', { 'class': 'nf-pop-ionote', role: 'status' })
 				]),
 				h('button', { type: 'button', 'class': 'nf-pop-reset', text: tr('Сбросить всё'), onclick: function () {
-					prefs = Object.assign({}, DEFAULTS); save(); applyAll(); refreshPanel();
+					systemChangeFavs([],true); systemPause(false); prefs = Object.assign({}, DEFAULTS); save(); applyAll(); refreshPanel();
 				} })
 			])
 		]);
+		systemPanel();
 		showTab(tabNow);
 
 		pop.addEventListener('input', function (ev) { if (ev.target.type === 'range') paintRange(ev.target); });

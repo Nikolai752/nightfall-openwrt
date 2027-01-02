@@ -56,14 +56,28 @@ const detail=src(M+'view/nightfall/devices.js'), freshness=detail.match(/const s
 const fresh=(h)=>Function('S','h',freshness+';return S.history;')({},h);
 assert(fresh({now:900,ts:800,info:{step:60}}));assert(!fresh({now:900,ts:600}));assert(!fresh({now:900,ts:0}));assert(!fresh({now:899,ts:900}));
 const verdictSrc=section(M+'nightfall-monitor-overview.js','function updVerdict()','const cardsRow');
-const badge={},title={};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore:{toggleAttribute(){}},detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));
+const badge={},title={},vdMoreAttrs={},vdMore={toggleAttribute(){},setAttribute(k,v){vdMoreAttrs[k]=v;}};bind(verdictSrc,'updVerdict',{hotBox:{hasAttribute:()=>true},alertsBox:{hasAttribute:()=>true},S:{alerts:{active:[['mem',10,'crit','active']]}},T:{},verdictBox:badge,vdTitle:title,vdSub:{},vdMore,detailsWrap:{setAttribute(){}},_:x=>x})();assert(badge.className.endsWith('bad'));assert.equal(vdMoreAttrs['aria-expanded'],'false');assert.equal(vdMore.textContent,'Подробности');
 // Exported configurations must survive a round trip, including long CSVs, signed coordinates and cell arrays.
-const defs=Function(section(T+'theme/preferences-sync.js.part','var DEFAULTS =','var BG_CATEGORIES')+';return {DEFAULTS,PRESETS,BGS}')();
+const sysDef=section(T+'theme/system-personalization.js.part','function systemDefaults()', 'function systemScheduled()');
+const sysKey=section(T+'theme/system-personalization.js.part','function systemKey(', '/* Store only canonical');
+const defs=Function(sysDef+sysKey+section(T+'theme/preferences-sync.js.part','var EXTRA_PREF_SCHEMA =','var BG_CATEGORIES')+';return {DEFAULTS,PRESETS,BGS,systemKey,systemValid,EXTRA_PREF_SCHEMA,validExtraPref,normalizeLegacyChart,CHART_EXTRAS}')();
 const tileIds=Object.fromEntries(defs.DEFAULTS.ovOrder.split(',').map(k=>[k,k]));
 const clean=bind(section(T+'theme/backup.js.part','function cleanPrefs(','function importPrefs('),'cleanPrefs',{...defs,TILE_NAMES:tileIds,LAYOUTS:[['std'],['min']]});
 assert.deepStrictEqual(clean(defs.DEFAULTS),defs.DEFAULTS);
 let custom={...defs.DEFAULTS, wxLat:'-55.321',wxLon:'-119.19',ovThrTemp:'66.5,91',ovOrder:defs.DEFAULTS.ovOrder.split(',').reverse().join(','),loginCells:['none','cpu','clients']};
 assert.deepStrictEqual(clean(custom),custom);
+assert.strictEqual(clean({ovTileFace:'unsupported',ovWatchKeys:'net,net',ovQuickOrder:'wifi,rm',ovMonitorOrder:'update,check,wake,copy,save,wifi,net,ssh'}),null);
+assert.deepStrictEqual(clean({ovTileFace:'list',ovWatch:true,ovWatchKeys:'net,cpu'}),{ovTileFace:'list',ovWatch:true,ovWatchKeys:'net,cpu'});
+for(const form of defs.EXTRA_PREF_SCHEMA.ovTileForm[2].split(' ')) assert.deepStrictEqual(clean({ovTileForm:form}),{ovTileForm:form});
+for(const chart of ['area','line','bars','step','points','line-points']) for(const chartPal of ['accent','vivid','mono','warm','cool','sunset','neon','pastel','nord','dracula','contrast','forest','jewel','solar','ink','terminal','cmyk']) assert.deepStrictEqual(clean({chart,chartPal}),{chart,chartPal});
+for(const [chart,key] of Object.entries(defs.CHART_EXTRAS)){
+ assert.deepStrictEqual(clean({chart}),{chart:'area',[key]:true});
+ assert.deepStrictEqual(clean({chart,line:'invalid',[key]:false}),{chart:'area',[key]:false});
+ assert.deepStrictEqual(clean({chart:'line',[key]:true}),{chart:'line',[key]:true});
+ assert.deepStrictEqual(clean({chart:'line',[key]:'true'}),{chart:'line'});
+}
+assert.strictEqual(clean({chart:'unsupported',chartPal:'outside'}),null);
+assert.strictEqual(clean({summary:'off',rev:42,visual:{}}),null,'server policy does not travel in theme JSON');
 assert.strictEqual(clean({mode:'unsupported',loginCells:['x'],wxLon:'181',nightFrom:'25:00',ovOrder:'cpu,cpu',ovThrCpu:'99,10'}),null);
 const air=bind(section(M+'nightfall-monitor-wifi.js','const NODFS5','const airLv'),'airModel',{});
 const allowed=(mhz,channel,flags=[])=>({mhz,channel,flags,restricted:false});

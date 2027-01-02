@@ -1,4 +1,4 @@
-function quickCard() {
+function quickCard(strip) {
 	const note = E('div', { class: 'nf-qnote', role: 'status', 'aria-live': 'polite' });
 	const body = E('div', { class: 'nf-quick-b nf-quick-b-four' });
 	const el = xcard('nf-quick', tr('Быстрые действия'), body);
@@ -10,10 +10,10 @@ function quickCard() {
 		return svg;
 	}
 
-	function action(label, confirmText, run, path) {
+	function action(key, label, confirmText, run, path) {
 		let timer = null;
 		const caption = E('span', {}, label);
-		const b = E('button', { type: 'button', class: 'nf-qa' }, [ icon(path), caption ]);
+		const b = E('button', { type: 'button', class: 'nf-qa', 'data-nf-action': key }, [ icon(path), caption ]);
 		b.addEventListener('click', () => {
 			if (!b.classList.contains('arm')) {
 				b.classList.add('arm'); caption.textContent = confirmText;
@@ -25,11 +25,12 @@ function quickCard() {
 			// Keep the native prompt in the user's click handler. A failed
 			// synchronous validation must take the same path as an RPC rejection.
 			let pending;
-			try { pending = run(); } catch (err) { pending = Promise.reject(err); }
+			try { pending = run(b); } catch (err) { pending = Promise.reject(err); }
 			Promise.resolve(pending).catch(err => {
 				note.textContent = tr('Не получилось выполнить действие: ') + (err && err.message ? err.message : err || tr('нет прав'));
 			}).then(() => { caption.textContent = label; b.disabled = false; });
 		});
+		b.nfDisarm=function(){window.clearTimeout(timer);b.classList.remove('arm');caption.textContent=label;};
 		return b;
 	}
 
@@ -58,7 +59,7 @@ function quickCard() {
 		note.textContent = tr('Не удалось подтвердить перезагрузку. Обновите страницу вручную.');
 	}
 
-	const wifi = action(tr('Перезапустить Wi‑Fi'), tr('Нажмите ещё раз'), () => {
+	const wifi = action('wifi', tr('Перезапустить Wi‑Fi'), tr('Нажмите ещё раз'), () => {
 		note.textContent = tr('Перезапускаю Wi‑Fi… устройства переподключатся сами.');
 		return fs.exec('/sbin/wifi', [ 'reload' ]).then(r => {
 			note.textContent = r.code === 0 ? tr('Wi‑Fi перезапущен.') : tr('Команда вернула ошибку ') + r.code;
@@ -66,12 +67,12 @@ function quickCard() {
 		});
 	}, '<path d="M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r=".8"/>');
 
-	const reboot = action(tr('Перезагрузить роутер'), tr('Точно перезагрузить?'), () => {
+	const reboot = action('reboot', tr('Перезагрузить роутер'), tr('Точно перезагрузить?'), () => {
 		note.textContent = tr('Роутер перезагружается… страница обновится сама, когда он вернётся.');
 		return callReboot().then(waitBack);
 	}, '<path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/>');
 
-	const wake = action(tr('Разбудить устройство'), tr('Введите MAC в окне'), () => {
+	const wake = action('wake', tr('Разбудить устройство'), tr('Введите MAC в окне'), () => {
 		const mac = (window.prompt(tr('Введите MAC-адрес устройства (AA:BB:CC:DD:EE:FF):')) || '').trim().toUpperCase();
 		if (!mac) { note.textContent = tr('Пробуждение отменено.'); return Promise.resolve(); }
 		if (!/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac)) throw new Error(tr('некорректный MAC-адрес'));
@@ -82,7 +83,13 @@ function quickCard() {
 		});
 	}, '<path d="M3 8h13v10H3z"/><path d="M16 11h3l2 2v5h-5"/><circle cx="7" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/>');
 
-	const copy = action(tr('Скопировать диагностику'), tr('Нажмите ещё раз'), () => {
+	const copy = action('copy', tr('Скопировать диагностику'), tr('Нажмите ещё раз'), opener => {
+		const nf=window.Nightfall;
+		if(nf?.prefs?.().ovSafeDiag===true&&typeof nf.openSafeReport==='function'){
+			const s=strip?.currentSnapshot?.()||{},fresh=k=>{const a=s[k];return a&&Number.isFinite(a.v)&&Number.isFinite(a.ts)&&Date.now()/1000-a.ts<=(a.limit||15)?a.v:null;};
+			if(!nf.openSafeReport({cpu:fresh('cpu'),mem:fresh('mem'),temp:fresh('temp'),ping:fresh('net'),online:fresh('net')===null?null:s.net?.online},{opener}))throw new Error(tr('Не удалось открыть предпросмотр отчёта'));
+			return Promise.resolve();
+		}
 		note.textContent = tr('Собираю диагностику…');
 		return Promise.all([ callBoard(), callIfaces(), callWireless() ]).then(data => {
 			const report = tr('Nightfall — диагностика') + '\n' + JSON.stringify({ board: data[0], interfaces: data[1], wireless: data[2] }, null, 2);
@@ -91,6 +98,10 @@ function quickCard() {
 		}).then(() => { note.textContent = tr('Диагностика скопирована в буфер обмена.'); });
 	}, '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h4M10 13h6M10 17h6"/>');
 
-	body.append(wifi, reboot, wake, copy, note);
+	const shortcut=(label,path,run)=>{const a=E('button',{type:'button',class:'nf-qa',click:()=>run(a)},[icon(path),E('span',{},label)]);return a;};
+	const buttons={wifi,reboot,wake,copy};if(strip){buttons.qr=shortcut('QR Wi-Fi','<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z"/>',strip.openQr);buttons.board=shortcut(tr('Табло'),'<path d="M3 4h18v13H3zM8 21h8M12 17v4"/>',strip.openBoard);}
+	body.append(wifi,reboot,wake,copy,note);
+	let prior='';function sync(){const p=window.Nightfall?.prefs?.()||{},on=p.ovQuickCustomize===true,base=['wifi','reboot','wake','copy'],order=on?String(p.ovQuickOrder||'').split(',').filter(k=>Object.prototype.hasOwnProperty.call(buttons,k)):base,hide=on?String(p.ovQuickHidden||'').split(','):[],keys=order.filter(k=>!hide.includes(k));const sig=String(on)+'|'+keys.join(',');if(sig===prior)return;prior=sig;Object.values(buttons).forEach(b=>b.nfDisarm?.());const focus=document.activeElement;syncChildren(body,keys.map(k=>buttons[k]).concat(note));if(!keys.length)note.textContent=tr('Действия скрыты в персонализации.');else if(note.textContent===tr('Действия скрыты в персонализации.'))note.textContent='';if(focus&&body.contains(focus))focus.focus({preventScroll:true});}
+	document.addEventListener('nf-prefs',sync);sync();
 	return { el, contains: n => el.contains(n), start() {} };
 }

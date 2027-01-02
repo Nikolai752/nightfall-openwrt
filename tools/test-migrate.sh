@@ -9,6 +9,7 @@ REPO=$(pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT HUP INT TERM
 . ./tools/test-signing.sh
+umask 022  # legacy signed fixtures include 0755 directories
 PASS=0; FAIL=0
 ok() { PASS=$((PASS + 1)); echo "ok: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }

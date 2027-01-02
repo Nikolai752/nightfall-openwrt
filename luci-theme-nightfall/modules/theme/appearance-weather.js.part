@@ -72,10 +72,12 @@
 		return request;
 	}
 	function skyUpdate() {
+		var effectiveBg=systemView().bg;
 		root.setAttribute('data-nf-tod', todPhase());
+		if(systemPaused) { if(wxTimer) clearInterval(wxTimer); wxTimer=0; return; }
 		var realScene = prefs.worldWeather === 'real' &&
-			(/^(seasonal|snow|leaves|spring|summer)$/.test(prefs.bg) || (prefs.loginSeason && prefs.loginSeason !== 'off'));
-		if (prefs.bg === 'weather' || realScene) {
+			(/^(seasonal|snow|leaves|spring|summer)$/.test(effectiveBg) || (prefs.loginSeason && prefs.loginSeason !== 'off'));
+		if (effectiveBg === 'weather' || realScene) {
 			var site = wxLocation();
 			if (site !== wxSite) { wxCode = ''; wxAt = 0; wxWind = 0; wxSite = site; }
 			if (!wxCode) {
@@ -91,60 +93,65 @@
 			if (!wxCode || Date.now() < wxAt || Date.now() - wxAt >= 1800000) wxFetch();
 		}
 		else { root.removeAttribute('data-nf-wx'); root.removeAttribute('data-nf-wx-wind'); }
-		if (!wxTimer && (realScene || prefs.bg === 'weather' || prefs.bg === 'tod')) wxTimer = setInterval(function () { skyUpdate(); }, 300000);
+		if (!wxTimer && (realScene || effectiveBg === 'weather' || effectiveBg === 'tod')) wxTimer = setInterval(function () { skyUpdate(); }, 300000);
 	}
 	function applyLook() {
-		var d = pick(prefs.density, [ 'normal', 'compact' ], 'normal'), f = pick(prefs.font, [ 'sm', 'md', 'lg' ], 'md');
-		var r = pick(prefs.radius, [ 'sharp', 'md', 'round' ], 'md'), g = pick(prefs.glass, [ 'on', 'off' ], 'on');
+		var v=systemView();
+		var d = pick(v.density, [ 'normal', 'compact' ], 'normal'), f = pick(v.font, [ 'sm', 'md', 'lg' ], 'md');
+		var r = pick(v.radius, [ 'sharp', 'md', 'round' ], 'md'), g = pick(v.glass, [ 'on', 'off' ], 'on');
 		var on = function (v) { return v === false ? 'off' : 'on'; };
 
 		root.setAttribute('data-nf-density', d);
 		root.setAttribute('data-nf-radius', r);
 		root.setAttribute('data-nf-glass', g);
-		root.setAttribute('data-nf-world-time', pick(prefs.worldTime,['auto','day','night','theme'],'auto'));
-		root.setAttribute('data-nf-world-weather', pick(prefs.worldWeather,['random','real','clear'],'random'));
-		root.setAttribute('data-nf-world-quality', pick(prefs.worldQuality,['auto','eco','normal','max'],'auto'));
-		root.setAttribute('data-nf-world-animals', on(prefs.worldAnimals));
-		root.setAttribute('data-nf-world-interact', on(prefs.worldInteract));
-		root.setAttribute('data-nf-login-clock', on(prefs.loginClock));
-		root.setAttribute('data-nf-login-info', on(prefs.loginInfo));
-		root.setAttribute('data-nf-login-bg', pick(prefs.loginBg, [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
-		root.setAttribute('data-nf-login-season', pick(calendarScene(prefs.loginSeason, true), [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
+		root.setAttribute('data-nf-world-time', pick(v.worldTime,['auto','day','night','theme'],'auto'));
+		root.setAttribute('data-nf-world-weather', pick(v.worldWeather,['random','real','clear'],'random'));
+		root.setAttribute('data-nf-world-quality', pick(v.worldQuality,['auto','eco','normal','max'],'auto'));
+		root.setAttribute('data-nf-world-animals', on(v.worldAnimals));
+		root.setAttribute('data-nf-world-interact', on(v.worldInteract));
+		root.setAttribute('data-nf-login-clock', on(loginStudioValue('loginClock',prefs.loginClock)));
+		root.setAttribute('data-nf-login-info', on(loginStudioValue('loginInfo',prefs.loginInfo)));
+		root.setAttribute('data-nf-login-bg', pick(loginStudioValue('loginBg',prefs.loginBg), [ 'mica', 'flat', 'aurora', 'waves', 'tod', 'rain', 'sunset', 'mountains', 'city', 'vicecoast', 'space', 'lava', 'cyber', 'rainglass', 'forest', 'fogmount', 'underwater', 'photo' ], 'mica'));
+		root.setAttribute('data-nf-login-season', pick(calendarScene(loginStudioValue('noEffects',false)||mqMotion.matches?'off':loginStudioValue('loginSeason',prefs.loginSeason), true), [ 'off', 'winter', 'spring', 'summer', 'autumn' ], 'off'));
 		root.setAttribute('data-nf-tod', todPart());
-		root.setAttribute('data-nf-ov-wide', prefs.ovWide ? 'on' : 'off');
-		root.setAttribute('data-nf-ov-cols', pick(String(prefs.ovCols), [ '0', '1', '2', '3' ], '0'));
+		root.setAttribute('data-nf-ov-wide', v.ovWide ? 'on' : 'off');
+		root.setAttribute('data-nf-ov-cols', pick(String(v.ovCols), [ '0', '1', '2', '3' ], '0'));
 		applyLogo();
-		root.setAttribute('data-nf-ov-live', on(prefs.ovLive));
-		root.setAttribute('data-nf-ov-badges', on(prefs.ovBadges));
-		root.setAttribute('data-nf-ov-size', pick(prefs.ovSize, [ 'sm', 'md', 'lg' ], 'md'));
-		[ 'Top', 'Apps', 'Block', 'Wifi', 'Events', 'Health', 'Quick' ].forEach(function (k) { root.setAttribute('data-nf-ov-' + k.toLowerCase(), on(prefs['ov' + k])); });
-		root.setAttribute('data-nf-hints', on(prefs.hints));
-		root.setAttribute('data-nf-gtone', pick(prefs.glassTone, [ 'auto', 'light', 'dark' ], 'auto'));
-		var blur = Math.max(0, Math.min(60, +prefs.glassBlur || 0));
+		root.setAttribute('data-nf-ov-live', on(v.ovLive));
+		root.setAttribute('data-nf-ov-badges', on(v.ovBadges));
+		root.setAttribute('data-nf-ov-size', pick(v.ovSize, [ 'sm', 'md', 'lg' ], 'md'));
+		[ 'Top', 'Apps', 'Block', 'Wifi', 'Events', 'Health', 'Quick' ].forEach(function (k) { root.setAttribute('data-nf-ov-' + k.toLowerCase(), on(v['ov' + k])); });
+		root.setAttribute('data-nf-hints', on(v.hints));
+		root.setAttribute('data-nf-gtone', pick(v.glassTone, [ 'auto', 'light', 'dark' ], 'auto'));
+		var blur = Math.max(0, Math.min(60, +v.glassBlur || 0));
 		root.style.setProperty('--nf-gblur', blur + 'px');
 		/* Avoid legible background text under floating panels at low blur.
 		 * Fade the opacity floor out as the user's blur increases. */
 		root.style.setProperty('--nf-overlay-floor', String(Math.max(0, Math.min(1, (20 - blur) / 12))));
-		root.style.setProperty('--nf-gk', String(Math.max(30, Math.min(170, +prefs.glassAlpha || 100)) / 100));
-		root.setAttribute('data-nf-style', pick(prefs.style, [ '', 'glass', 'mac' ], ''));
-		root.setAttribute('data-nf-chart', pick(prefs.chart, [ 'area', 'line', 'bars', 'step' ], 'area'));
-		root.setAttribute('data-nf-lw', pick(String(prefs.chartW), [ '1', '2', '3' ], '2'));
-		root.setAttribute('data-nf-grid', prefs.chartGrid === false ? 'off' : 'on');
-		root.setAttribute('data-nf-thr', prefs.chartThr ? 'on' : 'off');
-		root.setAttribute('data-nf-shine', prefs.chartShine === false ? 'off' : 'on');
-		[ 'Cpu', 'Temp', 'Mem' ].forEach(function (k) { root.setAttribute('data-nf-thr-' + k.toLowerCase(), String(prefs['ovThr' + k] || DEFAULTS['ovThr' + k])); });
-		var ord = String(prefs.ovOrder || DEFAULTS.ovOrder).split(',').filter(function (k) { return TILE_NAMES[k]; });
+		root.style.setProperty('--nf-gk', String(Math.max(30, Math.min(170, +v.glassAlpha || 100)) / 100));
+		root.setAttribute('data-nf-style', pick(v.style, [ '', 'glass', 'mac' ], ''));
+		root.setAttribute('data-nf-material', v.style === '' && (v.materialMode || v.bg === 'material') ? 'on' : 'off');
+		root.setAttribute('data-md-intensity', pick(v.mdIntensity,['natural','soft','bright','bold'],'soft'));
+		root.setAttribute('data-md-variant', v.materialMode && v.materialGlass ? 'glass' : 'solid');
+		root.setAttribute('data-nf-chart', pick(v.chart, [ 'area', 'line', 'bars', 'step', 'points', 'line-points' ], 'area'));
+		Object.keys(CHART_EXTRAS).forEach(function(k) { root.setAttribute('data-nf-chart-'+k, prefs[CHART_EXTRAS[k]] === true ? 'on' : 'off'); });
+		root.setAttribute('data-nf-lw', pick(String(v.chartW), [ '1', '2', '3' ], '2'));
+		root.setAttribute('data-nf-grid', v.chartGrid === false ? 'off' : 'on');
+		root.setAttribute('data-nf-thr', v.chartThr ? 'on' : 'off');
+		root.setAttribute('data-nf-shine', v.chartShine === false ? 'off' : 'on');
+		[ 'Cpu', 'Temp', 'Mem' ].forEach(function (k) { root.setAttribute('data-nf-thr-' + k.toLowerCase(), String(v['ovThr' + k] || DEFAULTS['ovThr' + k])); });
+		var ord = String(v.ovOrder || DEFAULTS.ovOrder).split(',').filter(function (k) { return TILE_NAMES[k]; });
 		Object.keys(TILE_NAMES).forEach(function (k) { if (ord.indexOf(k) < 0) ord.push(k); });
 		ord.forEach(function (k, i) { root.style.setProperty('--nf-ord-' + k, String(i)); });
-		root.setAttribute('data-nf-hide', ' ' + String(prefs.ovHide == null ? DEFAULTS.ovHide : prefs.ovHide).split(',').filter(function (k) { return TILE_NAMES[k]; }).join(' ') + ' ');
-		root.setAttribute('data-nf-lay', prefs.ovLay || '');
-		root.setAttribute('data-nf-ring', prefs.ovRing === false ? 'off' : 'on');
+		root.setAttribute('data-nf-hide', ' ' + String(v.ovHide == null ? DEFAULTS.ovHide : v.ovHide).split(',').filter(function (k) { return TILE_NAMES[k]; }).join(' ') + ' ');
+		root.setAttribute('data-nf-lay', v.ovLay || '');
+		root.setAttribute('data-nf-ring', v.ovRing === false ? 'off' : 'on');
 		skyUpdate();
-		root.setAttribute('data-nf-chart-smooth', prefs.chartSmooth === false ? 'off' : 'on');
-		root.setAttribute('data-nf-gpal', pick(prefs.chartPal, [ 'accent', 'vivid', 'mono', 'warm', 'cool', 'sunset', 'neon', 'pastel', 'nord', 'dracula' ], 'accent'));
-		root.setAttribute('data-nf-nav', prefs.navMini ? 'mini' : 'full');
-		root.setAttribute('data-nf-netbar', on(prefs.netBar));
-		root.setAttribute('data-nf-const', prefs.constApp ? 'app' : 'login');
+		root.setAttribute('data-nf-chart-smooth', v.chartSmooth === false ? 'off' : 'on');
+		root.setAttribute('data-nf-gpal', pick(v.chartPal, [ 'accent', 'vivid', 'mono', 'warm', 'cool', 'sunset', 'neon', 'pastel', 'nord', 'dracula', 'contrast', 'forest', 'jewel', 'solar', 'ink', 'terminal', 'cmyk' ], 'accent'));
+		root.setAttribute('data-nf-nav', v.navMini ? 'mini' : 'full');
+		root.setAttribute('data-nf-netbar', on(v.netBar));
+		root.setAttribute('data-nf-const', v.constApp ? 'app' : 'login');
 		root.style.setProperty('--nf-fsz', String(FONT[f]));
 	}
 
@@ -162,17 +169,20 @@
 	function hex6(v) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }
 	/* шрифт и вид значков — отдельные настройки, работают с любой темой */
 	function applyFont() {
-		var f = prefs.fontFam;
+		var v=systemView();
+		var f = v.fontFam;
 		if (f && CUS_FONTS[f]) root.style.setProperty('--font-sans', CUS_FONTS[f]);
-		else if (!(prefs.cusOn && CUS_FONTS[prefs.cusFont]) && !CUS_FONTS[prefs.cusFont]) root.style.removeProperty('--font-sans');
-		root.setAttribute('data-nf-ic', pick(prefs.icStyle, [ 'line', 'duo', 'big' ], 'line'));
+		else if (!(v.cusOn && CUS_FONTS[v.cusFont]) && !CUS_FONTS[v.cusFont]) root.style.removeProperty('--font-sans');
+		root.setAttribute('data-nf-ic', pick(v.icStyle, [ 'line', 'duo', 'big' ], 'line'));
 	}
 	function applyCustom() {
+		var v=systemView();
 		var st = root.style;
 		CUS_VARS.forEach(function (n) { st.removeProperty(n); });
 		root.removeAttribute('data-nf-cus');
-		if (!prefs.cusOn) return;
-		var bg = hex6(prefs.cusBg), card = hex6(prefs.cusCard), tx = hex6(prefs.cusText), mix = function (a, pc, b) { return 'color-mix(in srgb, ' + a + ' ' + pc + '%, ' + b + ')'; };
+		root.removeAttribute('data-nf-custom-radius');
+		if (!v.cusOn) return;
+		var bg = hex6(v.cusBg), card = hex6(v.cusCard), tx = hex6(v.cusText), mix = function (a, pc, b) { return 'color-mix(in srgb, ' + a + ' ' + pc + '%, ' + b + ')'; };
 		if (bg) {
 			st.setProperty('--nf-bg', bg); st.setProperty('--nf-bg-glow', mix('var(--nf-accent)', 14, bg)); st.setProperty('--nf-bg-glow2', mix('var(--nf-accent)', 7, bg));
 			st.setProperty('--nf-header-bg', mix(bg, 78, 'transparent')); st.setProperty('--background-color-medium', bg);
@@ -196,10 +206,10 @@
 			st.setProperty('--nf-stroke-strong', mix(tx, 24, 'transparent')); st.setProperty('--nf-hover', mix(tx, 7, 'transparent')); st.setProperty('--nf-input-line', mix(tx, 50, 'transparent'));
 			st.setProperty('--text-color-highest', tx); st.setProperty('--text-color-high', tx); st.setProperty('--text-color-medium', mix(tx, muted, base)); st.setProperty('--text-color-low', mix(tx, 40, base));
 		}
-		var r = Math.max(0, Math.min(28, +prefs.cusRadius || 0));
-		if (r) { st.setProperty('--nf-radius', r + 'px'); st.setProperty('--nf-radius-sm', Math.max(2, Math.round(r / 2)) + 'px'); st.setProperty('--nf-radius-in', Math.round(r * .65) + 'px'); root.setAttribute('data-nf-radius', 'md'); }
-		if (CUS_FONTS[prefs.cusFont]) st.setProperty('--font-sans', CUS_FONTS[prefs.cusFont]);
-		if (CUS_SHADOWS[prefs.cusShadow]) st.setProperty('--nf-shadow-card', CUS_SHADOWS[prefs.cusShadow]);
+		var r = Math.max(0, Math.min(28, +v.cusRadius || 0));
+		if (r) { st.setProperty('--nf-radius', r + 'px'); st.setProperty('--nf-radius-sm', Math.max(2, Math.round(r / 2)) + 'px'); st.setProperty('--nf-radius-in', Math.round(r * .65) + 'px'); root.setAttribute('data-nf-radius', 'md'); root.setAttribute('data-nf-custom-radius', ''); }
+		if (CUS_FONTS[v.cusFont]) st.setProperty('--font-sans', CUS_FONTS[v.cusFont]);
+		if (CUS_SHADOWS[v.cusShadow]) st.setProperty('--nf-shadow-card', CUS_SHADOWS[v.cusShadow]);
 		root.setAttribute('data-nf-cus', '1');
 	}
 
@@ -208,7 +218,7 @@
 	function applyPhoto() {
 		var d = null;
 		try { d = window.localStorage.getItem(PHOTOKEY); } catch (e) { /* ignore */ }
-		if (prefs.loginBg === 'photo' && d && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(d)) root.style.setProperty('--nf-photo', 'url("' + d + '")');
+		if (loginStudioValue('loginBg',prefs.loginBg) === 'photo' && d && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(d)) root.style.setProperty('--nf-photo', 'url("' + d + '")');
 		else root.style.removeProperty('--nf-photo');
 	}
 	function readPhoto(file, done) {
@@ -232,7 +242,7 @@
 		img.src = url;
 	}
 
-	function applyAll() { root.setAttribute('data-nf-nav-open', prefs.navOpenMode === 'hover' ? 'hover' : 'click'); applyMode(); applyMotion(); applyBg(); applyLook(); applyCustom(); applyFont(); applyPhoto(); syncConst(); try { document.dispatchEvent(new CustomEvent('nf-prefs')); } catch (e) { /* старый браузер */ } }
+	function applyAll() { systemApply(); systemBadges(); root.setAttribute('data-nf-nav-open', prefs.navOpenMode === 'hover' ? 'hover' : 'click'); applyMode(); applyMotion(); applyBg(); applyLook(); applyCustom(); applyFont(); applyPhoto(); applyExtraOverviewPrefs(); syncConst(); try { document.dispatchEvent(new CustomEvent('nf-prefs')); } catch (e) { /* старый браузер */ } }
 
 	var txTimer;
 	function themeFade() {
@@ -243,13 +253,39 @@
 	}
 
 	function set(key, value) {
+		if (key === 'chart') {
+			if (typeof value !== 'string') return;
+			// A stale caller may still request one of the former special modes.
+			if (Object.prototype.hasOwnProperty.call(CHART_EXTRAS,value)) {
+				prefs[CHART_EXTRAS[value]] = true;
+				value = 'area';
+			}
+			else if (['area','line','bars','step','points','line-points'].indexOf(value) < 0) return;
+		}
+		if (Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,key)) { if (!validExtraPref(key,value) || prefs[key] === value) return; }
+		if(key === 'favoritePages' || key === 'uiFavorites') return;
+		if (systemKey(key)) {
+			if (!systemValid(key,value) || prefs[key] === value) return;
+			prefs[key] = value; save();
+			if (key === 'uiDayPreset' || key === 'uiNightPreset') { if (prefs.schedule) applyAll(); }
+			else if (key === 'uiAutoAccent') { applyMode(); applyCustom(); }
+			else {
+				systemApply(key);
+				if (key === 'uiStateMarks') systemBadges();
+				if (key === 'uiSeasonDensity' || key === 'uiSeasonWind') document.dispatchEvent(new Event('nf-prefs'));
+			}
+			if (typeof refs !== 'undefined' && refs && refs.systemRefresh) refs.systemRefresh();
+			return;
+		}
+		if (key === 'accent' && prefs.uiAutoAccent === 'background') prefs.uiAutoAccent = 'off';
 		if (key !== 'wxLat' && key !== 'wxLon') themeFade();
 		if (key === 'bg') rememberBg(value);
 		if (key === 'worldInteract') prefs.snowInteraction = value;
 		prefs[key] = value;
+		if (key === 'chartSelect' && !value) prefs.chartCompare = false;
 		if (key === 'radius') prefs.cusRadius = 0;
 		if (key === 'ovOrder' || key === 'ovHide') prefs.ovLay = '';
-		if (key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0) prefs.preset = '';
+		if (!(prefs.materialMode && (['accent','mdIntensity','glass','glassTone','glassBlur','glassAlpha'].indexOf(key) >= 0)) && key !== 'preset' && key !== 'schedule' && key !== 'nightFrom' && key !== 'dayFrom' && key !== 'mode' && key !== 'navMini' && key !== 'navOpenMode' && key !== 'netBar' && key !== 'swipe' && key !== 'fontFam' && key !== 'icStyle' && key.indexOf('login') !== 0 && key.indexOf('const') !== 0 && key.indexOf('ov') !== 0 && !Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,key)) prefs.preset = '';
 		save();
 		applyAll();
 		refreshPanel();
@@ -264,7 +300,7 @@
 	}
 
 	if (mq.addEventListener) mq.addEventListener('change', applyMode);
-	if (mqMotion.addEventListener) mqMotion.addEventListener('change', applyMotion);
+	if (mqMotion.addEventListener) mqMotion.addEventListener('change', function(){applyMotion();applyLook();syncConst();document.dispatchEvent(new CustomEvent('nf-prefs'));});
 
 	/* changes made in another tab */
 	window.addEventListener('storage', function (ev) {
@@ -276,15 +312,15 @@
 	applyAll();
 	var lastSeason = calendarScene('seasonal');
 	function checkSeason() {
-		if (prefs.bg !== 'seasonal' && prefs.loginSeason !== 'seasonal') return;
+		if (systemView().bg !== 'seasonal' && loginStudioValue('loginSeason',prefs.loginSeason) !== 'seasonal') return;
 		var current = calendarScene('seasonal');
 		if (current === lastSeason) return;
 		lastSeason = current;
 		applyAll();
 		refreshPanel();
 	}
-	document.addEventListener('visibilitychange', checkSeason);
-	window.setInterval(function () { if (prefs.schedule) applyMode(); checkSeason(); }, 30000);
+	document.addEventListener('visibilitychange', function(){ if(!document.hidden){ systemClockTick(); checkSeason(); } });
+	window.setInterval(function () { systemClockTick(); checkSeason(); }, 30000);
 
 	/* ---------- personalisation panel ---------- */
 	var pop = null, btn = null;

@@ -20,7 +20,7 @@ function originalDepth(width, pile) {
 async function test(browser, width, height, touch) {
     const page=await browser.newPage({viewport:{width,height},hasTouch:touch,reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(String(e)));
-    await page.setContent(`<html data-darkmode="true" data-nf-bg="snow"><body class="nf-app" style="margin:0">
+    await page.setContent(`<html data-darkmode="true" data-nf-bg="snow" data-nf-demo-month="12"><body class="nf-app" style="margin:0">
       <main id="maincontent" style="position:relative;z-index:1"><div class="cbi-section" style="position:fixed;left:8%;width:84%;top:160px;height:80px">Demo</div>
       <div class="cbi-section" style="position:fixed;bottom:2px;left:8%;width:max(120px,24%);height:44px;background:#224467"><span id="native-text" style="position:absolute;bottom:4px;left:5px" onclick="window.textClicked=(window.textClicked||0)+1">Port information</span></div>
       <div class="cbi-page-actions" style="position:fixed;bottom:15px;left:40%;width:20%;height:34px"><button id="native" style="width:100%;height:100%" onclick="window.clicked=(window.clicked||0)+1">Apply</button></div></main>
@@ -53,6 +53,21 @@ async function test(browser, width, height, touch) {
     }
     for(const pile of [25,100,175,200])states[pile].cards[0].forEach((v,i)=>close(v,states[150].cards[0][i]*pile/150));
     for(let i=0;i<states[200].cap.length;i++)assert(states[200].cap[i]>=states[175].cap[i]&&states[175].cap[i]>=states[150].cap[i]);
+    // Exercise the real January enrichment independently of the runner's date.
+    // The >150% foreground boost follows the requested slider, not the
+    // climate-adjusted pile; card ledges only scale up to the 200% cap.
+    await page.evaluate(()=>document.documentElement.dataset.nfDemoMonth='1');
+    for(const pile of [25,100,150,175,200]){
+        await page.evaluate(p=>stepBank(p),pile);
+        const january=await page.evaluate(()=>bankState()),effective=Math.min(200,pile*1.18);
+        const t=Math.max(0,(pile-150)/50),high=t*t*(3-2*t);
+        const expected=originalDepth(width,effective).map(d=>high?Math.min(Math.max(d,height*.22),d+high*((width<=767?30:32)+d*(width<=767?2.60:1.50))):d);
+        january.cap.forEach((v,i)=>close(v,expected[i]));
+        january.cards.forEach((card,j)=>card.forEach((v,i)=>close(v,states[150].cards[j][i]*effective/150)));
+        assert.deepEqual(january.cur,states[25].cur,'calendar switch must not deposit snow');
+    }
+    await page.evaluate(()=>{document.documentElement.dataset.nfDemoMonth='12';stepBank(200);});
+    assert.deepEqual(await page.evaluate(()=>bankState()),states[200],'calendar switch back must restore caps without changing loose snow');
     const previousMax=originalDepth(width,200).map(d=>Math.min(Math.max(d,height*.16),d+(width<=767?12:15)+d*(width<=767?.94:.60)));
     assert(avg(states[200].cap)>=avg(previousMax)*(touch?2:1.6));
     assert(Math.max(...states[200].cap)<=height*.22+1e-8);

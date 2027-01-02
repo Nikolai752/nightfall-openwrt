@@ -1,8 +1,21 @@
-# Nightfall showcase · v1.33.6
+# Nightfall showcase · v1.34.0
 
 [Русский](SHOWCASE.md) · [English](SHOWCASE.en.md) · [简体中文](SHOWCASE.zh-CN.md) · [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md)
 
 > The main v1.33.3 screenshots and later comparisons were captured in an isolated browser using real Nightfall theme, Devices, Resource Monitor and stock LuCI components. All names, addresses, metrics and events are demo data; no real-router screenshots are used. The images illustrate the interface, not hardware-test results.
+
+## Android 17
+
+Development screenshots of the two new Android presets. They preserve Nightfall’s features and structure; images were captured in isolated browsers using demonstration data, not on a physical router. Both variants share a local accent palette and light/dark modes but use different materials. Glass genuinely transmits and blurs the wallpaper; switching it off restores opaque surfaces.
+
+| Screenshot | JPG |
+| --- | --- |
+| Android · Material — light Overview | [JPG](media/android17-preview/material-overview-light.jpg) |
+| Android 17 Glass — light Overview | [JPG](media/android17-preview/glass-overview-light.jpg) |
+| Android 17 Glass — dark application dialog | [JPG](media/android17-preview/glass-apps-dark.jpg) |
+| Stock LuCI interface editor — mobile, both materials and tones | [JPG](media/android17-preview/native-dialog-mobile.jpg) |
+
+[Sources · Источники · 来源](media/android17-preview/README.md)
 
 ## v1.33.6
 
@@ -133,7 +146,7 @@ Bot status, Telegram API checks, availability and error history, alerts, routing
 
 ## Seasons and personalization
 
-Windows 11 (Mica), Liquid Glass and macOS, 30 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
+Windows 11 (Mica), Liquid Glass, macOS and two Android variants, 33 presets, light/dark mode, editor, charts and five personalization tabs. Four seasonal scenes and Snow Workshop with gallery, constructor and eight fourth-snowball effects.
 
 In v1.33.6 Liquid Glass, the Monitor’s collapse, restart, wake and diagnostics buttons blur the background directly behind them. Controls inside cards are tinted without a second blur layer. Turning glass off restores solid buttons. At low blur settings (0–8 px), floating panels use a solid surface for readability.
 
@@ -189,3 +202,19 @@ Standard pages use Nightfall styling and retain LuCI’s original logic. Example
 Signed TAR installation and updates, compatibility checks and rollback, backup, Lite mode and external history storage. APK-to-TAR is a separate migration path, not an upgrade of all OpenWrt packages.
 
 [README.en.md](../README.en.md) · [Complete feature reference](FEATURES.en.md) · [APK → TAR](PACKAGED-INSTALLS.en.md) · [Backup](backup-restore.en.md) · [Traffic / IPv6 / RAM](traffic-accounting.en.md) · [WDS](native-wds.md) · [FAQ](../FAQ.en.md)
+
+### Vice Coast · new preset
+
+Actual Nightfall frontend on an isolated fixture with synthetic telemetry and original scenery.
+
+[Dark](media/vice-coast/overview-dark.jpg) · [Light](media/vice-coast/overview-light.jpg) · [Mobile](media/vice-coast/mobile-dark.jpg)
+
+## Advanced personalization (v1.34.0)
+
+12 Current tile shapes, three presentations (trends, instruments, list), and an independent phone appearance. New shapes include circles, ovals, capsules and organic outlines; winter snow caps follow their outlines. Metric groups (network, resources, system), shares among displayed clients only for the day, a “Needs attention” filter and the time since the last reading, compact header indicators (phone separately), customization of Overview actions (four standard plus QR/board) and the separate vertical Monitor menu (eight standard actions), safe report preview without names, addresses or raw JSON. All optional; original display and dangerous-action confirmations are preserved.
+
+On the same page, switch tabs from an underline to segments, then restore the theme setting. To compare a seasonal background with a quiet view, pause it under More: charts keep updating, and resuming immediately restores the background.
+
+**New sign-in customization.** The gear on the sign-in screen opens local appearance controls: five style choices, three layouts, ten clock and card appearances, calendar, backgrounds and effects. On phones, the wide summary appears above the form. The original layout remains the default. Shared settings require administrator sign-in; appearance options cannot bypass the server-side LAN-only/disabled summary policy. See [the feature reference](FEATURES.en.md).
+
+Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.

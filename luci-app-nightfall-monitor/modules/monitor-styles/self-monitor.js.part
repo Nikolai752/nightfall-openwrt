@@ -6,11 +6,9 @@
 .nfm-self-heading > svg { display: block; width: 16px; height: 16px; min-width: 16px; max-width: 16px; flex: 0 0 16px; color: var(--nfm-accent); }
 .nfm-self-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 9px; border: 1px solid var(--nfm-border); border-radius: 7px; background: var(--nfm-card); color: var(--nfm-text); font-size: 12px; font-weight: 500; line-height: 1.3; }
 .nfm-self-summary:hover .nfm-self-toggle { background: var(--nfm-card2); border-color: color-mix(in srgb, var(--nfm-accent) 45%, var(--nfm-border)); }
-.nfm-self-chevron { width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); flex: none; }
 .nfm-self-label-open { display: none; }
 .nfm-self-details[open] > summary .nfm-self-label-open { display: inline; }
 .nfm-self-details[open] > summary .nfm-self-label-closed { display: none; }
-.nfm-self-details[open] > summary .nfm-self-chevron { transform: rotate(225deg); }
 .nfm-self-summary:focus-visible { outline: 2px solid var(--nfm-accent); outline-offset: 3px; border-radius: 7px; }
 .nfm-self-grid { margin-top: 2px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
 .nfm-self-stat { display: flex; flex-direction: column; justify-content: center; gap: 3px; }

@@ -16,7 +16,8 @@ async function test(initial, expected) {
         },
         MutationObserver: class { observe() {} },
         callIfaces: async () => ({}), ingest() {}, render() {},
-        strip: {}, R: { tgRow: {} }, S: {}, SHARED: {},
+        strip: {}, R: { tgRow: {} }, S: {stamps:{}}, SHARED: {},
+        studio:{get(){},refreshAge(){},destroy(){}}, openQr(){},openBoard(){},
         EVERY: 3000, ALERTS_EVERY: 5, STATS: 'stats', HIST: 'history', NOTIFYBIN: 'telegram',
         fs: { async exec(cmd, args) {
             calls.push(args[0] || cmd);

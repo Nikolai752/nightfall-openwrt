@@ -1,0 +1,46 @@
+/* During native form navigation let the layout continue sizing the existing
+ * login panel (including selected clock and summary). Only hide their paint;
+ * display:none or a hard-coded progress card loses the user's geometry. */
+html body.nf-blank #modal_overlay > .modal.login.nf-login-pending > *,
+html body.nf-blank #modal_overlay > .modal.login.nf-login-pending::before,
+html body.nf-blank:has(#modal_overlay > .nf-login-progress) :is(.nf-lock,.nf-ls-gear) {
+ visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+}
+html body.nf-blank #modal_overlay > .nf-login-progress {
+ --nf-login-progress-size:44px;
+ position:fixed!important;inset:0!important;z-index:911; /* immediately above the login panel (910) */
+pointer-events:none;
+ display:block!important;width:auto!important;height:auto!important;min-height:0!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;text-align:center!important;
+ color:var(--nf-text);background:transparent!important;
+}
+html body.nf-blank #modal_overlay > .nf-login-progress > span {
+ position:absolute;inset-inline:8px;top:calc(50% + var(--nf-login-progress-size)/2 + 10px);
+ text-align:center;overflow-wrap:anywhere;
+}
+html body.nf-blank #modal_overlay > .nf-login-progress::before {
+
+ position:absolute!important;top:calc(50% - var(--nf-login-progress-size) / 2)!important;left:calc(50% - var(--nf-login-progress-size) / 2)!important;right:auto!important;bottom:auto!important;
+ /* Position with layout coordinates. An individual rotate must never
+  * rotate a translate(-50%,-50%) vector and make the circle orbit. */
+ transform:none!important;transform-origin:center!important;margin:0!important;
+ width:var(--nf-login-progress-size)!important;height:var(--nf-login-progress-size)!important;
+ flex:none!important;box-sizing:border-box!important;
+ /* A pending native navigation may defer rasterizing even a data-URI
+  * SVG mask. The ring must be visible from ordinary CSS paint alone. */
+ -webkit-mask:none!important;mask:none!important;background:transparent!important;
+ border:5px solid rgba(127,127,127,.55)!important;
+ border-color:color-mix(in srgb,currentColor 45%,transparent)!important;
+ border-top-color:currentColor!important;border-radius:50%!important;
+ rotate:0deg;animation:nf-login-progress-rotate 1s linear infinite!important;
+}
+@keyframes nf-login-progress-rotate {to{rotate:1turn}}
+@media (max-height:220px) {
+ html body.nf-blank #modal_overlay > .nf-login-progress {--nf-login-progress-size:28px}
+}
+/* With reduced motion or the theme's effects disabled, retain the
+ * visible ring but stop rotating it. No SVG/resource is required. */
+html[data-nf-motion="off"] body.nf-blank #modal_overlay > .nf-login-progress::before {animation:none!important}
+@media (prefers-reduced-motion:reduce) {
+ html body.nf-blank #modal_overlay > .nf-login-progress::before {animation:none!important}
+}

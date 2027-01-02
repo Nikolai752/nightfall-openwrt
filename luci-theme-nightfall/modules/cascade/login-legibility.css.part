@@ -1,0 +1,104 @@
+/* The unauthenticated form sits directly on user-chosen wallpaper.
+ * A low-opacity dashboard tile is not a suitable credential surface.
+ * Preserve the current Glass tint, user-adjustable density and true blur,
+ * but keep a separate minimum for the native sign-in panel only. */
+@supports (color: rgb(from red r g b / .7)) {
+ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-ls-style="stock"] body.nf-blank #modal_overlay > .modal.login {
+  background:rgb(from var(--nf-glass-fill) r g b / clamp(.68,calc(.58 + .14 * var(--nf-gk,1)),.86))!important;
+ }
+ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-ls-style="stock"]:is([data-nf-gtone="dark"],[data-darkmode="true"]:not([data-nf-gtone="light"])) body.nf-blank #modal_overlay > .modal.login {
+  background:rgb(from var(--nf-glass-fill) r g b / clamp(.72,calc(.63 + .12 * var(--nf-gk,1)),.87))!important;
+ }
+}
+
+/* Older engines can support real backdrop blur without relative RGB.
+ * Use neutral material fills with the same legibility floor there rather than
+ * falling back to the overly thin dashboard alpha. */
+@supports not (color: rgb(from red r g b / .7)) {
+ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-ls-style="stock"] body.nf-blank #modal_overlay > .modal.login {
+  background:rgb(255 255 255 / clamp(.68,calc(.58 + .14 * var(--nf-gk,1)),.86))!important;
+ }
+ html[data-nf-style="glass"][data-nf-glass="on"][data-nf-ls-style="stock"]:is([data-nf-gtone="dark"],[data-darkmode="true"]:not([data-nf-gtone="light"])) body.nf-blank #modal_overlay > .modal.login {
+  background:rgb(30 34 52 / clamp(.72,calc(.63 + .12 * var(--nf-gk,1)),.87))!important;
+ }
+}
+/* Form labels are required instructions, not decorative secondary copy.
+ * Their inherited surface ink remains legible even when macOS explicitly
+ * selects its own translucent material over a globally disabled glass. */
+html[data-nf-ls-style] body.nf-blank #modal_overlay > .modal.login label.cbi-value-title {
+ color:inherit!important;
+}
+
+/* The generic button palette tolerates decorative 3.6:1 ink. Sign-in is
+ * an essential text action. Keep the actual user accent, use its AA ink
+ * pair, and distinguish hover/press without breaking that contrast pair. */
+html[data-nf-ls-style]:not([data-nf-material="on"]) body.nf-blank #modal_overlay > .modal.login > button.important {
+ background:var(--nf-accent)!important;color:var(--nf-on-accent-aa,var(--nf-on-accent))!important;
+ --on-color:var(--nf-on-accent-aa,var(--nf-on-accent));
+}
+html[data-nf-ls-style]:not([data-nf-material="on"]) body.nf-blank #modal_overlay > .modal.login > button.important:enabled:hover {
+ box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--nf-on-accent-aa,var(--nf-on-accent)) 40%,transparent)!important;
+}
+html[data-nf-ls-style]:not([data-nf-material="on"]) body.nf-blank #modal_overlay > .modal.login > button.important:enabled:active {
+ box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--nf-on-accent-aa,var(--nf-on-accent)) 65%,transparent)!important;
+}
+html[data-nf-material="on"][data-nf-style=""][data-nf-ls-style] body.nf-blank #modal_overlay > .modal.login > button.important:enabled:hover {
+ background:var(--md-highest)!important;color:var(--md-text)!important;--on-color:var(--md-text);
+}
+html[data-nf-material="on"][data-nf-style=""][data-nf-ls-style] body.nf-blank #modal_overlay > .modal.login > button.important:enabled:active {
+ background:var(--md-cont)!important;color:var(--md-on-cont)!important;--on-color:var(--md-on-cont);
+}
+
+/* The native Material button family may otherwise replace the selected
+ * option's color and border with the same paint as every other option.
+ * Add an independent, geometry-neutral inner shape to the pressed option.
+ * Leave the outer keyboard focus outline available, and do not inject
+ * generated text into the accessible button name. */
+html[data-nf-ls-style] body.nf-blank .nf-ls-dialog :is(.nf-ls-options > button[aria-pressed],.nf-ls-list > [role="option"][aria-selected]) {position:relative}
+html[data-nf-ls-style] body.nf-blank .nf-ls-dialog :is(.nf-ls-options > button[aria-pressed="true"],.nf-ls-list > [role="option"][aria-selected="true"])::after {
+ content:"";position:absolute;inset:2px;border:2px solid var(--nf-text);border-radius:inherit;pointer-events:none;
+}
+html[data-nf-ls-style] body.nf-blank :is(.nf-ls-dialog .nf-ls-options > button,.nf-ls-dialog .nf-ls-list > [role="option"],#modal_overlay > .modal.login > button.important):focus-visible {
+ outline:2px solid var(--nf-text)!important;outline-offset:2px;
+}
+
+
+/* A browser without CSS backdrop support must still get a readable, solid
+ * credential surface, not a sharp transparent imitation of Glass. */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+ html[data-nf-ls-style="mac"][data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear),
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-glass="on"] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear) {
+  background:var(--nf-card)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-style="glass"][data-nf-glass="on"] body.nf-blank #modal_overlay > .modal.login {background:#fff!important}
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"],[data-darkmode="true"]:not([data-nf-gtone="light"])) body.nf-blank #modal_overlay > .modal.login {background:#1e2234!important}
+}
+/* Explicit local macOS remains its own glass material even if the global
+ * theme has Glass OFF; the OS accessibility setting takes precedence over
+ * either choice. Explicit solid styles never acquire a backdrop filter. */
+@media (prefers-reduced-transparency:reduce) {
+ html[data-nf-ls-style="mac"][data-nf-ls-layout][data-nf-ls-position] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear),
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-glass="on"] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear) {
+  background:var(--nf-card)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-style="glass"][data-nf-glass="on"] body.nf-blank #modal_overlay > .modal.login {
+  background:#fff!important;
+  background:rgb(from var(--nf-glass-fill) r g b / 1)!important;
+ }
+ html[data-nf-ls-style="stock"][data-nf-ls-layout][data-nf-ls-position][data-nf-style="glass"][data-nf-glass="on"]:is([data-nf-gtone="dark"],[data-darkmode="true"]:not([data-nf-gtone="light"])) body.nf-blank #modal_overlay > .modal.login {
+  background:#1e2234!important;
+  background:rgb(from var(--nf-glass-fill) r g b / 1)!important;
+ }
+ html body.nf-blank .nf-ls-dialog::backdrop {-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}
+@media (forced-colors:active) {
+ html[data-nf-ls-style][data-nf-ls-layout][data-nf-ls-position][data-nf-glass][data-nf-style] body.nf-blank :is(#modal_overlay > .modal.login,.nf-ls-dialog,.nf-ls-gear) {
+  background:Canvas!important;color:CanvasText!important;border-color:CanvasText!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+ }
+ html[data-nf-ls-style] body.nf-blank .nf-ls-dialog :is(.nf-ls-options > button[aria-pressed="true"],.nf-ls-list > [role="option"][aria-selected="true"])::after {border-color:ButtonText!important}
+ html[data-nf-ls-style] body.nf-blank :is(.nf-ls-dialog .nf-ls-options > button,.nf-ls-dialog .nf-ls-list > [role="option"],#modal_overlay > .modal.login > button.important):focus-visible {outline-color:CanvasText!important}
+ html body.nf-blank .nf-ls-dialog::backdrop {-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+}

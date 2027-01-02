@@ -72,7 +72,13 @@ case "$1 $2" in
 	case "$2" in
 		*"связь с Telegram восстановлена"*)
 			echo recovery >> "$T/events"
-			[ -f "$T/retry" ] || { touch "$T/retry"; exit 1; } ;;
+			[ -f "$T/retry" ] || {
+				touch "$T/retry"
+				if [ "$RECOVERY_MODE" = mute-retry ]; then
+					printf '\nTG_RECOVERY_NOTICE=0\n' >> "$NF_CONF"
+				fi
+				exit 1
+			} ;;
 		*) echo command >> "$T/events" ;;
 	esac
 	exit 0 ;;
@@ -91,13 +97,38 @@ case "$(wc -l < "$T/offsets")" in
 6) echo '{"ok":true,"result":[{}]}' ;; # failed synchronization
 7) command_msg 99 ;; # last queued update must also be discarded
 8) command_msg 100 ;;
-*) touch "$T/stop"; echo '{"ok":true,"result":[]}' ;;
+9) # Re-enable after the muted iteration. It must not resend a stale notice.
+    if [ "$RECOVERY_MODE" = mute-retry ]; then
+      sed -i 's/^TG_RECOVERY_NOTICE=.*/TG_RECOVERY_NOTICE=1/' "$NF_CONF"
+    fi
+    touch "$T/stop"; echo '{"ok":true,"result":[]}' ;;
+*) exit 1 ;;
 esac
 SH
-timeout 20 sh "$T/bot"
-printf 'offset=%s\n' -1 0 0 11 11 -1 -1 100 101 > "$T/expected"
-diff -u "$T/expected" "$T/offsets"
-printf '%s\n' command recovery recovery command > "$T/expected"
-diff -u "$T/expected" "$T/events"
-echo "ok: reconnect at 60s and 60.01s, queue skip, notification retry and fresh commands"
+for RECOVERY_MODE in legacy enabled disabled mute-retry; do
+  export RECOVERY_MODE
+  printf 'TG_CHAT=123456\nTG_UPDATES=0\nTG_ALERTS=0\n' > "$NF_CONF"
+  case "$RECOVERY_MODE" in
+    enabled) echo 'TG_RECOVERY_NOTICE=1' >> "$NF_CONF" ;;
+    disabled) printf 'TG_RECOVERY_NOTICE=0\nTG_ALERTS=1\n' > "$T/flags"
+      sed -i '/^TG_ALERTS=/d' "$NF_CONF"; cat "$T/flags" >> "$NF_CONF" ;;
+  esac
+  rm -f "$T/stop" "$T/retry" "$T/events" "$T/bot.health"
+  echo '100.00 0' > "$T/uptime"
+  : > "$T/offsets"
+  timeout 20 sh "$T/bot"
+  printf 'offset=%s\n' -1 0 0 11 11 -1 -1 100 101 > "$T/expected"
+  diff -u "$T/expected" "$T/offsets"
+  case "$RECOVERY_MODE" in
+    disabled) printf '%s\n' command command ;;
+    mute-retry) printf '%s\n' command recovery command ;;
+    *) printf '%s\n' command recovery recovery command ;;
+  esac > "$T/expected"
+  diff -u "$T/expected" "$T/events"
+  # A missed or muted message cannot interrupt heartbeat or fresh commands.
+  awk '{print $2}' "$T/bot.health" > "$T/heartbeat"
+  printf '%s\n' 0 1 0 0 1 1 1 > "$T/expected-heartbeat"
+  diff -u "$T/expected-heartbeat" "$T/heartbeat"
+  echo "ok: $RECOVERY_MODE, reconnect at 60s and 60.01s, queue skip, notification policy and fresh commands"
+done
 sh tools/test-widget-live.sh

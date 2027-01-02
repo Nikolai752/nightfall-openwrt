@@ -38,20 +38,20 @@
 				water:['#a4574c','#653d52','#241e39'],bank:['#492539','#20192a'],bud:'#e18c46'},
 			resize:function (s) {
 				pile.length = next = 0;s.pile=pile;
-				for(var i=0;i<s.count;i++)pile.push({x:i*s.w/s.count,y:s.h-5-i%8,rot:i,size:.73,color:i%5});next=pile.length;
+				for(var i=0;i<s.particles.length;i++)pile.push({x:i*s.w/s.particles.length,y:s.h-5-i%8,rot:i,size:.73,color:i%5});next=pile.length;
 				s.particles.forEach(function (p, i) { p.color = i%colors.length; });
 			},
 			decorate:grove,
 			draw:function (c, s, dt, pointer) {
 				pile.forEach(function(p){
-					if(dt>0&&s.wind>1&&p.y>s.h-15&&Math.random()<dt*.55){p.vy=-80-Math.random()*130;p.vx=40+Math.random()*65;}
+					if(dt>0&&s.wind*s.particleWind>1&&p.y>s.h-15&&Math.random()<dt*.55){p.vy=-80-Math.random()*130;p.vx=40+Math.random()*65;}
 					if(!p.vy)return;
 					p.vy+=dt*180;p.y+=dt*p.vy;p.x=(p.x+s.w+dt*(p.vx+40*Math.sin(p.rot)))%s.w;p.rot+=dt*5;
 					if(p.y>=s.h-4){p.vy=0;p.y=s.h-4-Math.random()*9;}
 				});
 				art.falling(s, dt, pointer, function (p) {
 					pile[next] = {x:p.x, y:s.h-3-Math.random()*8, rot:p.rot, color:p.color, size:p.size};
-					next = (next+1)%(s.count*2);
+					next = (next+1)%Math.max(1,s.particles.length*2);
 				});
 				pile.forEach(function (p) { leaf(c, p, 1); });
 				s.particles.forEach(function (p) { leaf(c, p, .27+.73*Math.abs(sin(s.t+p.phase))); });

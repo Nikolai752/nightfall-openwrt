@@ -2,7 +2,7 @@
 	 * Окно с цветами, скруглением, шрифтом и тенями. Страница вокруг и есть предпросмотр: всё применяется сразу.
 	 * Тему можно отправить другому текстом-кодом (одна строка) и применить у него. */
 	var ed = null, edRefs = {};
-	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'worldTime', 'worldWeather', 'worldQuality', 'worldAnimals', 'worldInteract', 'snowDensity', 'snowWind', 'snowPile', 'snowInteraction', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
+	var CODE_KEYS = [ 'mode', 'accent', 'style', 'bg', 'bgScale', 'worldTime', 'worldWeather', 'worldQuality', 'worldAnimals', 'worldInteract', 'snowDensity', 'snowWind', 'snowPile', 'snowInteraction', 'radius', 'density', 'font', 'glass', 'glassTone', 'glassBlur', 'glassAlpha', 'chart', 'chartSmooth', 'chartPal', 'chartW', 'chartGrid', 'chartThr', 'chartShine', 'chartRange', 'chartHeat', 'chartDistribution', 'chartZones', 'chartDuplex', 'chartCorrelation', 'cusOn', 'cusBg', 'cusCard', 'cusText', 'cusRadius', 'cusFont', 'cusShadow' ];
 	function themeCode() {
 		var o = {}; CODE_KEYS.forEach(function (k) { o[k] = prefs[k]; });
 		var js = JSON.stringify(o), b;
@@ -75,7 +75,9 @@
 			h('div', { 'class': 'nf-ed-body' }, [
 				color('cusBg', tr('Фон страницы')), color('cusCard', tr('Карточки')), color('cusText', tr('Текст')),
 				h('div', { 'class': 'nf-ed-c' }, [ h('span', { text: tr('Акцент') }), edRefs.color ]),
-				rngRow
+				rngRow,
+				h('p', { 'class': 'nf-pop-note', text: tr('Настройка обычных элементов с изменяемыми углами. Фигурные плитки «Сейчас» сохраняют выбранную форму.') }),
+				h('p', { 'class': 'nf-pop-note', text: tr('0 — скругление как в теме.') })
 			].concat(seg('cusFont', tr('Шрифт'), [ [ '_', tr('Как в теме') ], [ 'system', tr('Системный') ], [ 'rounded', tr('Округлый') ], [ 'humanist', tr('Мягкий') ], [ 'serif', tr('Засечки') ], [ 'mono', tr('Моно') ] ]),
 				seg('cusShadow', tr('Тени карточек'), [ [ '_', tr('Как в теме') ], [ 'none', tr('Без теней') ], [ 'soft', tr('Мягкие') ], [ 'deep', tr('Глубокие') ] ]),
 				[ h('div', { 'class': 'nf-ed-prev' }, [ h('b', { text: tr('Так выглядит карточка') }), h('span', { text: tr('Текст, ссылки и кнопки в выбранных цветах.') }), h('button', { type: 'button', 'class': 'cbi-button cbi-button-action', text: tr('Кнопка') }) ]) ])),

@@ -58,7 +58,13 @@ while :; do
 	if poll_updates; then
 		fails=0; hb 1
 		if [ "$recovery_pending" = 1 ]; then
-			"$NOTIFY" reply "✅ $HOST: связь с Telegram восстановлена. Команды и нажатия кнопок за время сбоя пропущены. Если действие ещё нужно, повторите его." >/dev/null 2>&1 && recovery_pending=0
+			# A missing setting preserves legacy behavior. Muting the notice never bypasses
+			# the queue synchronization above or the processing of fresh commands below.
+			if [ "$(cfg TG_RECOVERY_NOTICE)" = 0 ]; then
+				recovery_pending=0
+			else
+				"$NOTIFY" reply "✅ $HOST: связь с Telegram восстановлена. Команды и нажатия кнопок за время сбоя пропущены. Если действие ещё нужно, повторите его." >/dev/null 2>&1 && recovery_pending=0
+			fi
 		fi
 		printf '%s' "$r" | parse > "$DIR/bot.upd"
 		while IFS='|' read -r id chat frm cb dt mid wq txt; do

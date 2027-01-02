@@ -39,12 +39,25 @@ let uid = 0;
 /* time series chart: series = [{ key, cls, axis }], axes: left/right max */
 
 /* стиль графиков из настроек темы (Персонализация → Графики): заливка, линия, столбики, ступени; сглаживание */
+function nfPointMode() {
+	const k=document.documentElement.getAttribute('data-nf-chart');return k==='points'||k==='line-points';
+}
+function nfPointGap(times) {
+	if(!nfPointMode())return Infinity;
+	const d=[];for(let i=1;i<times.length;i++){const x=times[i]-times[i-1];if(Number.isFinite(x)&&x>0)d.push(x)}
+	d.sort((a,b)=>a-b);return d.length?d[Math.floor(d.length/2)]*1.5:Infinity;
+}
+
 function nfPlot(segs, H) {
-	const root = document.documentElement, kind = root.getAttribute('data-nf-chart') || 'area', smooth = root.getAttribute('data-nf-chart-smooth') !== 'off';
+	const root = document.documentElement, kind0 = root.getAttribute('data-nf-chart') || 'area', kind = ['area','line','bars','step','points','line-points'].includes(kind0) ? kind0 : 'area', smooth = kind !== 'line-points' && root.getAttribute('data-nf-chart-smooth') !== 'off';
 	const f = n => n.toFixed(1);
-	let line = '', area = '';
+	let line = '', area = '', points = '';
 	segs.forEach(p => {
 		if (!p.length) return;
+		if (kind === 'points' || kind === 'line-points') {
+			points += p.map(q => 'M'+f(q[0])+' '+f(q[1])+'h0.01').join('');
+			if(kind === 'points') return;
+		}
 		let d = 'M' + f(p[0][0]) + ' ' + f(p[0][1]);
 		if (kind === 'bars') {   /* столбики: вертикальные штрихи цвета ряда (без заливки) */
 			p.forEach(q => { line += 'M' + f(q[0]) + ' ' + f(q[1]) + 'V' + H; });
@@ -71,9 +84,9 @@ function nfPlot(segs, H) {
 		}
 		else for (let i = 1; i < p.length; i++) d += 'L' + f(p[i][0]) + ' ' + f(p[i][1]);
 		line += d;
-		if (kind !== 'line') area += d + 'L' + f(p[p.length - 1][0]) + ' ' + H + 'L' + f(p[0][0]) + ' ' + H + 'Z';
+		if (kind !== 'line' && kind !== 'line-points') area += d + 'L' + f(p[p.length - 1][0]) + ' ' + H + 'L' + f(p[0][0]) + ' ' + H + 'Z';
 	});
-	return { line, area };
+	return { line, area, points };
 }
 
 function chart(opts) {
@@ -95,8 +108,9 @@ function chart(opts) {
 		const area = SVG('path', { fill: `url(#${gid})`, stroke: 'none' });
 		const line = SVG('path', { fill: 'none', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke',
 			'stroke-linejoin': 'round', class: 'nfm-line ' + s.cls });
-		layers.appendChild(area); layers.appendChild(line);
-		return { area, line, s };
+		const points=SVG('path',{fill:'none','stroke-width':4,'vector-effect':'non-scaling-stroke','stroke-linecap':'round',class:'nfm-line nf-chart-dots '+s.cls});
+		layers.appendChild(area); layers.appendChild(line);layers.appendChild(points);
+		return { area, line, points, s };
 	});
 
 	const xh = SVG('line', { class: 'nfm-xh', x1: 0, x2: 0, y1: 0, y2: H, 'vector-effect': 'non-scaling-stroke', visibility: 'hidden' });
@@ -194,14 +208,15 @@ function chart(opts) {
 				const vals = data[s.key] || [];
 				const m = (s.axis === 'right' ? max.right : max.left) || 1;
 				const segs = [];
-				let cur0 = null;
+				let cur0 = null,last=null;const gap=nfPointGap(times);
 				for (let k = 0; k < times.length; k++) {
-					if (vals[k] == null) { if (s.gaps) cur0 = null; continue; }
+					if (vals[k] == null) { if (s.gaps||nfPointMode()) cur0 = null; continue; }
+					if(nfPointMode()&&last!=null&&times[k]-last>gap)cur0=null;
 					if (now - times[k] > win) continue;
 					const x = Math.max(0, W - (now - times[k]) / win * W);
 					const y = H - Math.min(1, vals[k] / m) * (H - 1) - .5;
 					if (!cur0) { cur0 = []; segs.push(cur0); }
-					cur0.push([ x, y ]);
+					cur0.push([ x, y ]);last=times[k];
 				}
 				const pl = nfPlot(segs, H);
 				if (s.markSingles) {
@@ -214,6 +229,7 @@ function chart(opts) {
 					}
 				}
 				parts[i].line.setAttribute('d', pl.line);
+				parts[i].points.setAttribute('d',pl.points);
 				parts[i].area.setAttribute('d', s.fill !== 0 ? pl.area : '');
 			});
 			setLabels(yl, max.left, opts.fmtLeft);
@@ -227,16 +243,19 @@ function chart(opts) {
 function sparkline(cls) {
 	const W = 100, H = 30;
 	const area = SVG('path', { class: 'nfm-spark-a ' + cls });
+	const points=SVG('path',{fill:'none','stroke-width':4,'vector-effect':'non-scaling-stroke','stroke-linecap':'round',class:'nfm-line nf-chart-dots '+cls});
 	const line = SVG('path', { fill: 'none', 'stroke-width': 1.6, 'vector-effect': 'non-scaling-stroke', class: 'nfm-line ' + cls });
 	return {
-		el: SVG('svg', { class: 'nfm-spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }, [ area, line ]),
+		el: SVG('svg', { class: 'nfm-spark', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' }, [ area, line,points ]),
 		update(times, vals, max) {
-			const now = times[times.length - 1] || 0, pts = [];
+			const now = times[times.length - 1] || 0, pts = [], segs=[pts];let current=pts,last=null;const gap=nfPointGap(times);
 			for (let k = 0; k < times.length; k++) {
-				if (vals[k] == null) continue;
-				pts.push([ Math.max(0, W - (now - times[k]) / WINDOW * W), H - Math.min(1, vals[k] / max) * (H - 2) - 1 ]);
+				if (vals[k] == null){if(nfPointMode())current=null;continue;}
+				if(nfPointMode()&&last!=null&&times[k]-last>gap)current=null;
+				if(!current){current=[];segs.push(current)}last=times[k];current.push([ Math.max(0, W - (now - times[k]) / WINDOW * W), H - Math.min(1, vals[k] / max) * (H - 2) - 1 ]);
 			}
-			const pl = nfPlot([ pts ], H);
+			const pl = nfPlot(segs, H);
+			points.setAttribute('d',pl.points);
 			line.setAttribute('d', pl.line);
 			area.setAttribute('d', pl.area);
 		}

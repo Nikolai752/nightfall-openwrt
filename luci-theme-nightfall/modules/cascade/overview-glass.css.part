@@ -17,6 +17,27 @@
 .nf-tile-k { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--nf-text-dim); font-size: calc(12px * var(--nf-fsz, 1)); min-height: 20px; }
 .nf-tile-v { font-size: calc(22px * var(--nf-fsz, 1)); font-weight: 600; line-height: 1.25; color: var(--nf-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nf-tile-s { font-size: calc(12px * var(--nf-fsz, 1)); color: var(--nf-text-dim); min-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Keep both WAN rates and their units legible in the original narrow tile.
+   Wrap only stock (not custom contours or list) and only when needed. */
+.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] { container: nf-wan-rate / inline-size; }
+.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > :is(.nf-tile-v,.nf-tile-s) {
+	white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+	font-variant-numeric: tabular-nums; text-wrap: balance;
+}
+/* Keep the original value size: only the unit is smaller in narrow
+   stock tiles. An unbreakable unit may move to the next line. */
+.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] .nf-wan-unit { display: inline-block; white-space: nowrap; }
+@container nf-wan-rate (max-width: 180px) {
+	/* Keep the theme-sized number. A glyph-width space at 29px could push
+	   the unit to line two with Ubuntu fallback fonts. A small explicit gap
+	   and a width-aware unit also work when either font is wider. The literal
+	   space between spans still belongs to textContent / the accessible name. */
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v:has(.nf-wan-unit) {
+		display:flex; flex-flow:row wrap; align-items:baseline; gap:0 .10em;
+	}
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v .nf-wan-number { min-width:0; max-width:100%; }
+	.nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile="wan"] > .nf-tile-v .nf-wan-unit { font-size:clamp(.75rem,8.5cqi,.56em); font-weight:500; }
+}
 .nf-tile-fan:not([hidden]) { display: flex; align-items: center; gap: 6px; }
 .nf-tile-fan[hidden] { display: none !important; }
 .nf-tile-fan-icon { display: inline-block; flex: none; color: var(--nf-accent); font-size: 18px; line-height: 1; transform-origin: 50% 50%; animation: nf-fan-spin 1.5s linear infinite; }

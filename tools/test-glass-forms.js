@@ -210,12 +210,10 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 		}
 		// Exercise the real preset definitions, including custom card/text colours
 		// and radii. Keep the fixture local and skip persistence and RPC calls.
-		const core = ['preferences-sync', 'colors', 'login', 'backgrounds-animation', 'appearance-weather', 'backup']
-			.map(name => fs.readFileSync(path.join(__dirname, '../luci-theme-nightfall/modules/theme', name + '.js.part'), 'utf8'))
-			.join('\n');
+		const core = require('./test-theme-core')();
 		await p.addScriptTag({content: core + `
-			window.setPanelBlur = function (mode, glassTone, glassBlur) {
-				prefs = Object.assign({}, DEFAULTS, { style:'glass', glass:'on', glassAlpha:40, mode, glassTone, glassBlur, motion:false });
+			window.setPanelBlur = function (mode, glassTone, glassBlur, android) {
+				prefs = Object.assign({}, DEFAULTS, { style:android?'':'glass', materialMode:!!android, materialGlass:!!android, glass:'on', glassAlpha:40, mode, glassTone, glassBlur, motion:false });
 				applyMode(); applyLook(); applyCustom();
 			};
 			window.checkPresets = function (check) {
@@ -234,9 +232,9 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 			const bad = [];
 			const panels = document.querySelectorAll('.modal, .nf-dlg, dialog, .nf-pop, .nf-community-pop, .nf-qr-box, .nf-upd-box, .nf-sheet-p, .nf-viewlist, .nf-quick-menu, #nf-tip, .nfm-tip, .cbi-tooltip, ul.dropdown');
 			const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
-			for (const mode of ['light', 'dark']) for (const tone of ['auto', 'light', 'dark']) {
+			for (const android of [false,true]) for (const mode of ['light', 'dark']) for (const tone of ['auto', 'light', 'dark']) {
 				for (const blur of [0, 8, 28]) {
-					window.setPanelBlur(mode, tone, blur);
+					window.setPanelBlur(mode, tone, blur, android);
 					for (const panel of panels) {
 						ctx.clearRect(0,0,1,1);
 						ctx.fillStyle = getComputedStyle(panel).backgroundColor;
@@ -258,9 +256,12 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 				probe.style.color = 'var(--nf-text)';
 				probe.style.borderTopLeftRadius = 'var(--nf-dialog-radius)';
 				const menus = '.nf-viewlist, .nf-quick-menu, #nf-tip, .nf-dtip, .nfm-tip, .nf-dv-toast, .cbi-tooltip, ul.dropdown';
+				const alphaCtx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
 				window.checkPresets((id, mode, glass, style) => {
 					const activeGlass = style === 'glass' && glass === 'on';
-					const blur = glass === 'on' && (style === 'mac' || style === 'glass');
+					const androidGlass = id === 'materialglass' && glass === 'on';
+					const blur = glass === 'on' && (style === 'mac' || style === 'glass' || androidGlass);
+					probe.style.color = androidGlass ? 'var(--md-g-text)' : 'var(--nf-text)';
 					const base = style === '' || (style === 'mac' && glass === 'on') ? '--nf-flyout' : '--nf-card';
 					const expected = getComputedStyle(probe);
 					if (glass === 'off') {
@@ -285,7 +286,12 @@ const assets = path.join(__dirname, '../luci-theme-nightfall/htdocs/luci-static/
 					for (const el of panels) {
 						const s = getComputedStyle(el);
 						const token = activeGlass ? (el.matches(menus) ? '--nf-menu-fill' : '--nf-popup-fill') : base;
-						probe.style.backgroundColor = 'var(' + token + ')';
+						probe.style.backgroundColor = androidGlass ? 'color-mix(in srgb,var(--md-g-surface) var(--md-fill-popup),transparent)' : 'var(' + token + ')';
+						if (androidGlass) {
+								alphaCtx.clearRect(0,0,1,1); alphaCtx.fillStyle=s.backgroundColor; alphaCtx.fillRect(0,0,1,1);
+								const alpha=alphaCtx.getImageData(0,0,1,1).data[3];
+								if(alpha===0 || alpha===255)bad.push([id,mode,glass,el.className,'expected genuine alpha material',alpha]);
+							}
 						if (s.backgroundColor !== expected.backgroundColor || s.color !== expected.color ||
 							s.backdropFilter.includes('blur(') !== blur ||
 							(el.matches('dialog') && s.borderTopLeftRadius !== expected.borderTopLeftRadius))

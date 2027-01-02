@@ -1,21 +1,25 @@
 	function refreshPanel() {
 		refreshQuick();
 		if (!pop) return;
+		var displayBg = systemView().bg;
+		if (refs.systemRefresh) refs.systemRefresh();
 		if (refs.renderOv) refs.renderOv();
+		if (refs.refreshOverviewStudio) refs.refreshOverviewStudio();
+		if (refs.refreshWatchStudio) refs.refreshWatchStudio();
 
 		Object.keys(refs.mode).forEach(function (k) {
 			refs.mode[k].setAttribute('aria-pressed', String(prefs.mode === k));
 		});
 
 		refs.sw.forEach(function (p) { p[1].setAttribute('aria-pressed', String(prefs.accent === p[0])); });
-		Object.keys(refs.bg).forEach(function (k) { refs.bg[k].setAttribute('aria-pressed', String(prefs.bg === k)); });
+		Object.keys(refs.bg).forEach(function (k) { refs.bg[k].setAttribute('aria-pressed', String(displayBg === k)); });
 		if (refs.bgCatalog && refs.renderBgCatalog) {
 			refs.renderBgCatalog();
-			Array.prototype.forEach.call(refs.bgCatalog.querySelectorAll('.nf-bg-card'), function (b) { b.setAttribute('aria-pressed', String(prefs.bg === b.getAttribute('data-bg'))); });
+			Array.prototype.forEach.call(refs.bgCatalog.querySelectorAll('.nf-bg-card'), function (b) { b.setAttribute('aria-pressed', String(displayBg === b.getAttribute('data-bg'))); });
 		}
 		refs.scale.value = String(prefs.bgScale);
-		refs.scale.disabled = prefs.bg === 'mica' || prefs.bg === 'flat' || prefs.bg === 'aurora' || prefs.bg === 'waves' || prefs.bg === 'mesh' || prefs.bg === 'sunset' || prefs.bg === 'ocean' || prefs.bg === 'tod' || prefs.bg === 'weather';
-		var seasonal = /^(seasonal|snow|spring|summer|leaves)$/.test(prefs.bg);
+		refs.scale.disabled = displayBg === 'mica' || displayBg === 'flat' || displayBg === 'aurora' || displayBg === 'waves' || displayBg === 'mesh' || displayBg === 'sunset' || displayBg === 'ocean' || displayBg === 'tod' || displayBg === 'weather';
+		var seasonal = /^(seasonal|snow|spring|summer|leaves)$/.test(displayBg);
 		refs.updateSeason(seasonal);
 		refs.patternScale.hidden = seasonal;
 		Object.keys(refs.worldFields).forEach(function(k){ refs.worldFields[k].value = prefs[k]; });
@@ -24,13 +28,20 @@
 		var realWeather = seasonal && prefs.worldWeather === 'real';
 		var weatherHost = realWeather ? refs.wxSlot : refs.wxHome;
 		if (refs.wxSec.parentNode !== weatherHost) weatherHost.appendChild(refs.wxSec);
-		refs.wxSec.hidden = prefs.bg !== 'weather' && !realWeather;
-		if (refs.snowSec) refs.snowSec.hidden = !seasonal || calendarScene(prefs.bg) !== 'snow';
+		refs.wxSec.hidden = displayBg !== 'weather' && !realWeather;
+		if (refs.snowSec) refs.snowSec.hidden = !seasonal || calendarScene(displayBg) !== 'snow';
 		refs.snowDensity.value = String(prefs.snowDensity == null ? 55 : prefs.snowDensity);
 		refs.snowWind.value = String(prefs.snowWind == null ? 30 : prefs.snowWind);
 		refs.snowPile.value = String(prefs.snowPile == null ? 150 : prefs.snowPile);
 		if (refs.wxLat) { refs.wxLat.value = prefs.wxLat || ''; refs.wxLon.value = prefs.wxLon || ''; }
 		refs.color.value = hexToRgb(prefs.accent) ? prefs.accent : '#0067c0';
+		if (refs.mdColors) {
+			refs.mdColors.hidden = !(prefs.style === '' && (prefs.materialMode || prefs.bg === 'material'));
+			var mh=Math.round(rgbToHsl(hexToRgb(prefs.accent)||[97,87,164])[0])%360;
+			if(document.activeElement!==refs.mdHue)refs.mdHue.value=String(mh);
+			refs.mdHueVal.textContent=String(mh)+'°';
+			Object.keys(refs.mdIntensity).forEach(function(k){refs.mdIntensity[k].setAttribute('aria-pressed',String((prefs.mdIntensity||'soft')===k));});
+		}
 		[ [ 'density', 'normal' ], [ 'font', 'md' ], [ 'fontFam', '' ], [ 'icStyle', 'line' ], [ 'radius', 'md' ], [ 'glass', 'on' ], [ 'chart', 'area' ], [ 'chartPal', 'accent' ], [ 'chartW', '2' ], [ 'loginBg', 'mica' ], [ 'loginSeason', 'off' ], [ 'constKind', 'net' ], [ 'glassTone', 'auto' ], [ 'ovSize', 'md' ] ].forEach(function (k) {
 			Object.keys(refs[k[0]]).forEach(function (v) { refs[k[0]][v].setAttribute('aria-pressed', String((prefs[k[0]] || k[1]) === v)); });
 		});
@@ -43,6 +54,7 @@
 		refs.dayFrom.value = prefs.dayFrom || '07:00';
 		pop.querySelector('.nf-pop-times').toggleAttribute('data-on', !!prefs.schedule);
 		[ 'chartSmooth', 'chartGrid', 'chartShine', 'ovRing', 'chartThr', 'loginClock', 'loginInfo', 'ovLive', 'ovBadges', 'navMini', 'netBar', 'constLogin', 'constApp', 'hints', 'ovTop', 'ovApps', 'ovBlock', 'ovWifi', 'ovEvents', 'ovHealth', 'ovQuick' ].forEach(function (k) { refs[k].checked = k === 'constApp' || k === 'chartThr' ? !!prefs[k] : prefs[k] !== false; });
+		Object.keys(CHART_EXTRAS).forEach(function(k) { refs[CHART_EXTRAS[k]].checked = prefs[CHART_EXTRAS[k]] === true; });
 		refs.motion.checked = !!prefs.motion;
 		refs.liteAuto.checked = prefs.liteAuto !== false;
 		refs.ovWide.checked = !!prefs.ovWide;
@@ -50,7 +62,7 @@
 		refs.cells.forEach(function (sel, i) { sel.value = cc[i] || 'none'; });
 		refs.gblur.value = String(prefs.glassBlur == null ? 28 : prefs.glassBlur);
 		refs.galpha.value = String(prefs.glassAlpha || 100);
-		refs.gblur.disabled = refs.galpha.disabled = prefs.style !== 'glass';
+		refs.gblur.disabled = refs.galpha.disabled = prefs.style !== 'glass' && !(prefs.materialMode && prefs.materialGlass);
 		refs.motion.disabled = !!mqMotion.matches;
 		Array.prototype.forEach.call(pop.querySelectorAll('input[type="range"]'), paintRange);
 		pop.querySelector('.nf-seg[aria-label="' + tr('Режим') + '"]').toggleAttribute('data-fixed', root.hasAttribute('data-nf-fixed') || !!prefs.schedule);
@@ -95,6 +107,37 @@
 
 		initTabbar();
 		initMobile();
+		/* Native LuCI focuses the modal overlay, then blurs it on close without
+		 * retaining the opener. For the new Material family, restore keyboard focus
+		 * without intercepting native clicks, Escape or submission. */
+		(function () {
+			var opener = null, lastOutside = null, opened = false, modalSeq = 0;
+			function material() { return root.getAttribute('data-nf-material') === 'on'; }
+			function outside(el) { return el && el !== document.body && el !== root && !(el.closest && el.closest('#modal_overlay')); }
+			function remember(ev) {
+				if (!material() || opened || document.body.classList.contains('modal-overlay-active')) return;
+				var el = ev.target.closest && ev.target.closest('button:not([disabled]),a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+				if (outside(el)) lastOutside = el;
+			}
+			document.addEventListener('focusin', remember, true);
+			document.addEventListener('pointerdown', remember, true);
+			new MutationObserver(function () {
+				var visible = document.body.classList.contains('modal-overlay-active');
+				if (visible && !opened) { modalSeq++; opener = material() && outside(lastOutside) ? lastOutside : null; }
+				if (!visible && opened) {
+					var target = opener, seq = modalSeq, tries = 0; opener = null;
+					function restore() {
+						if (!material() || seq !== modalSeq || document.body.classList.contains('modal-overlay-active') || !target || !target.isConnected || !target.getClientRects().length || outside(document.activeElement)) return;
+						/* Native upload actions may remain disabled while the closing
+						 * promise completes. Never steal focus if another action started. */
+						if (target.disabled) { if (++tries <= 10) setTimeout(restore,50); return; }
+						try { target.focus({preventScroll:true}); } catch (e) { /* detached native view */ }
+					}
+					requestAnimationFrame(restore);
+				}
+				opened = visible;
+			}).observe(document.body,{attributes:true,attributeFilter:['class']});
+		})();
 		initHashAction();
 		initPill();
 		scheduleIcons();
@@ -130,7 +173,7 @@
 		setTimeout(function () { b.classList.remove('nf-rp'); }, 650);
 	}, true);
 
-	window.Nightfall = { prefs: function () { return Object.assign({}, prefs); }, set: set, layout: applyLayout, layouts: LAYOUTS.map(function (l) { return [ l[0], l[1] ]; }), accents: ACCENTS };
+	window.Nightfall = { prefs: function () { return Object.assign({}, prefs); }, set: set, layout: applyLayout, layouts: LAYOUTS.map(function (l) { return [ l[0], l[1] ]; }), accents: ACCENTS, openSafeReport: openSafeReport };
 })();
 
 /* v1.10.4: скользящая «пилюля» под активным пунктом меню и вкладкой Монитора, заливка дорожки ползунков */

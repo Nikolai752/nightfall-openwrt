@@ -30,7 +30,7 @@
 				}).catch(function () { /* keep the cached image */ });
 		}
 		if (prefs.loginLogo) read(LOGOKEY, 'logo.json', applyLogo);
-		if (prefs.loginBg === 'photo') read(PHOTOKEY, 'bg.json', applyPhoto);
+		if (loginStudioValue('loginBg',prefs.loginBg) === 'photo') read(PHOTOKEY, 'bg.json', applyPhoto);
 	}
 	function routerExec(args) {
 		var env = sid();
@@ -82,7 +82,7 @@
 		var mbit = function (bps) { return fmt(parseFloat(bps) * 8 / 1e6); };
 		var box = function (cls, label, val, kids, title) {
 			var b = h('b', {}, kids || []); if (!kids) b.textContent = val;
-			var a = { 'class': 'nf-st' + (cls ? ' ' + cls : '') }; if (title) a.title = title;
+			var a = { 'class': 'nf-st' + (cls ? ' ' + cls : ''), 'data-metric':key }; if (title) a.title = title;
 			return h('div', a, [ h('span', { text: label }), b ]);
 		};
 		var v;
@@ -119,8 +119,9 @@
 	}
 	function renderLoginStats() {
 		var info = document.getElementById('view'), plate = document.querySelector('.modal.login .nf-plate');
-		if (!info || !plate || info.dataset.local !== '1') return;
-		var keys = Array.isArray(prefs.loginCells) ? prefs.loginCells.slice(0, 3) : [ 'net', 'up', 'fw' ];
+		if (!info || !plate || !loginStudioSummaryAllowed()) return;
+		var selected = loginStudioValue('loginCells', prefs.loginCells);
+		var keys = Array.isArray(selected) ? selected.slice(0, 3) : [ 'net', 'up', 'fw' ];
 		var lg = document.documentElement.lang || ''; var T = /^zh/i.test(lg) ? LTXT.zh : /^ru|^uk|^be/i.test(lg) ? LTXT.ru : LTXT.en;
 		var cells = keys.map(function (k) { return loginCell(k, info.dataset, T); }).filter(Boolean);
 		var sig = keys.join(',') + '|' + Object.keys(info.dataset).map(function (k) { return info.dataset[k]; }).join(',');
@@ -130,6 +131,7 @@
 		if (!cells.length) return;
 		var box = h('div', { 'class': 'nf-stats', 'data-n': String(cells.length), 'data-sig': sig }, cells);
 		plate.parentNode.insertBefore(box, plate.nextSibling);
+		loginStudioRender();
 	}
 	document.addEventListener('DOMContentLoaded', function () {
 		if (!document.body || !document.body.classList.contains('nf-blank')) return;
@@ -150,7 +152,7 @@
 	}
 
 	function applyMotion() {
-		var off = !prefs.motion || mqMotion.matches || (prefs.liteAuto !== false && weakDevice());
+		var off = !prefs.motion || mqMotion.matches || loginStudioValue('noEffects',false) || (prefs.liteAuto !== false && weakDevice());
 
 		if (off) root.setAttribute('data-nf-motion', 'off');
 		else root.removeAttribute('data-nf-motion');

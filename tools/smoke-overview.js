@@ -21,6 +21,16 @@ fs.writeFileSync(path.join(FAN_HW, 'fan1_input'), '1200\n');
 let fail = 0, statsExecError = ''; const bad = m => { console.log('ОШИБКА: ' + m); fail = 1; };
 const initialAppsFixture = () => ({ enabled: true, lite: false, observer_supported: true, dnsmap: 1, today: '20261212', day: [[ '192.168.1.10', 'YouTube', 'VPN', 100, 200 ], [ '192.168.1.10', 'Прочее · media.test', 'Direct', 300, 400 ]], hist: [], icons: [], localDns: [[5054, false]] });
 let appFixture = initialAppsFixture();
+// Geometry requires 14 known days (including explicit zero counters), not
+// missing rows presented as false zero traffic. The router calendar is fixed
+// to the New Year in Moscow while the browser is west of UTC.
+const dayFixture = (today, now, amounts) => {
+	const start = Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6));
+	const key = d => String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0');
+	return { today, now, rows: amounts.flatMap((gb, i) => gb == null ? [] : [[key(new Date(start - i * 86400000)), gb * 1024 ** 3, gb ? 256 * 1024 ** 2 : 0]]) };
+};
+const initialTrafficFixture = () => dayFixture('20270101', Date.UTC(2026, 11, 31, 21, 1) / 1000, [15, 34, 104, 185, 23, 0, 0, 9, 0, 42, 4, 0, 16, 1]);
+let trafficFixture = initialTrafficFixture();
 const EXEC = (cmd, args) => {
 	const n = path.basename(cmd);
 	if (n === 'nightfall-stats') {
@@ -54,15 +64,7 @@ const EXEC = (cmd, args) => {
 	}
 	if (n === 'nightfall-block' && args[0] === 'list') return JSON.stringify({ ok: true, devices: [] });
 	if (n === 'nightfall-block' && args[0] === 'log') return JSON.stringify({ ok: true, log: [] });
-	if (n === 'nightfall-history' && args[0] === 'traffic') {
-		const now = new Date();
-		const rows = [15, 34, 104, 185, 23, 0, 0].map((gb, i) => {
-			const d = new Date(now.getTime() - i * 86400000);
-			const key = String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-			return [ key, gb * 1024 ** 3, gb ? 256 * 1024 ** 2 : 0 ];
-		});
-		return JSON.stringify({ rows });
-	}
+	if (n === 'nightfall-history' && args[0] === 'traffic') return JSON.stringify(trafficFixture);
 	if (n === 'nightfall-apps' && args[0] === 'rules')
 		return JSON.stringify({ ok: true, revision: 'sample', rules: [[ 3, 'Video', 'stream.test', '192.0.2.1/tcp/80', 'play', 1, 1 ]], catalog: [ 'YouTube' ] });
 	if (n === 'nightfall-history' && args[0] === 'apps') return JSON.stringify(appFixture);
@@ -98,6 +100,7 @@ window.__mod = mod; mod.__init__();
 	const b = await (process.env.NF_ACCESS_ONLY && process.env.NF_ACCESS_BROWSER === 'webkit' ? require('playwright').webkit : chromium).launch(process.env.NF_TEST_BROWSER_EXEC ? {executablePath:process.env.NF_TEST_BROWSER_EXEC} : {});
 	for (const [vn, vp] of [ [ 'desktop', { width: 1280, height: 1000 } ], [ 'mobile', { width: 390, height: 900 } ] ]) {
 		appFixture = initialAppsFixture();
+		trafficFixture = initialTrafficFixture();
 		fs.writeFileSync(path.join(FAN_HW, 'pwm1'), '115\n');
 		const p = await b.newPage({ viewport: vp, isMobile: vn === 'mobile', hasTouch: vn === 'mobile', timezoneId: 'America/Los_Angeles' });
 		const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -247,6 +250,22 @@ window.__mod = mod; mod.__init__();
 		await viewToggle.click();
 		await checkKeys(p.locator('.nf-viewmenu').getByRole('button',{name:'QR Wi-Fi'}), '.nf-qr-box', viewToggle);
 		await checkKeys(p.getByRole('button',{name:'Табло',exact:true}), '.nf-board');
+		// Removing a fullscreen element queues the native window transition.
+		// Playwright resizes the window next, so require actual restoration,
+		// not merely a detached modal/focus return; never force the state.
+		const boardCdp = await p.context().newCDPSession(p);
+		try {
+			const { windowId } = await boardCdp.send('Browser.getWindowForTarget');
+			let windowState, full;
+			const deadline = Date.now() + 3000;
+			do {
+				windowState = (await boardCdp.send('Browser.getWindowBounds', {windowId})).bounds.windowState;
+				full = await p.evaluate(() => !!document.fullscreenElement);
+				if (windowState === 'normal' && !full) break;
+				await p.waitForTimeout(50);
+			} while (Date.now() < deadline);
+			if (windowState !== 'normal' || full) throw Error(vn + ': fullscreen board window did not restore: ' + windowState + ', ' + full);
+		} finally { await boardCdp.detach(); }
 		// 701–899px uses a left-aligned action row but (unlike phones) an absolute menu.
 		if (vn === 'desktop') {
 			for (const width of [701,768,899]) {
@@ -324,6 +343,45 @@ window.__mod = mod; mod.__init__();
 			await dialog.locator('.nf-dlg-x').click();
 			await dialog.waitFor({ state: 'detached' });
 		}
+		// Actual router day takes precedence over the browser's day; absent
+		// records stay unknown and are not given a zero-valued bar. Test the
+		// New Year, a UTC day, and both leap/non-leap month boundaries.
+		for (const [today, now, d0, d1] of [
+			['20270101', Date.UTC(2026, 11, 31, 21, 1) / 1000, /1\s+янв/, /31\s+дек/],
+			['20261231', Date.UTC(2026, 11, 31, 0, 1) / 1000, /31\s+дек/, /30\s+дек/],
+			['20260501', Date.UTC(2026, 3, 30, 21, 1) / 1000, /1\s+ма[йя]/, /30\s+апр/],
+			['20240301', Date.UTC(2024, 1, 29, 21, 1) / 1000, /1\s+мар/, /29\s+фев/]
+		]) {
+			trafficFixture = dayFixture(today, now, [0, null, 2]);
+			const invalidDay = dayFixture(today, now, [null, 1]).rows[0][0];
+			trafficFixture.rows.push([invalidDay, '1073741824', 0], [invalidDay, -1, 0], ['not-a-day', 1, 1], null);
+			await p.locator('.nf-tile[data-tile="day"]').click();
+			const dlg = p.locator('.nf-dlg-day'), rows = dlg.locator('.nf-info-row');
+			await rows.last().waitFor({ state: 'visible' });
+			const data = await rows.evaluateAll(rr => rr.map(r => [r.querySelector('span').textContent, r.querySelector('b').textContent, !!r.querySelector('.nf-info-bar')]));
+			if (data.length !== 18 || !d0.test(data[4]?.[0]) || !d1.test(data[5]?.[0])) bad(vn + ': traffic calendar ' + today + ': ' + JSON.stringify(data));
+			if (data[4]?.[1] !== '0 Б' || !data[4]?.[2] || data[5]?.[1] !== '–' || data[5]?.[2] || !data[6]?.[2] || !/2\/7/.test(data[2]?.[1]) || !/2\/14/.test(data[3]?.[1]) || await dlg.locator('.nf-info-bar').count() !== 2)
+				bad(vn + ': traffic zero/missing/sparse ' + today + ': ' + JSON.stringify(data));
+			await dlg.locator('.nf-dlg-x').click(); await dlg.waitFor({ state: 'detached' });
+		}
+		// Mixed-version backend without a router-day key: the UI falls back
+		// to the browser's own calendar, not Node's clock or UTC by accident.
+		const browserToday = await p.evaluate(() => {
+			const d = new Date(); return String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+		});
+		trafficFixture = { rows: dayFixture(browserToday, 0, [15, 34, 104, 185, 23, 0, 0]).rows };
+		await p.locator('.nf-tile[data-tile="day"]').click();
+		const legacyTraffic = p.locator('.nf-dlg-day');
+		await legacyTraffic.locator('.nf-info-bar').first().waitFor({ state: 'visible' });
+		if (await legacyTraffic.locator('.nf-info-bar').count() !== 7 || await legacyTraffic.locator('.nf-info-row').count() !== 18) bad(vn + ': legacy traffic day fallback');
+		await legacyTraffic.locator('.nf-dlg-x').click(); await legacyTraffic.waitFor({ state: 'detached' });
+		trafficFixture = dayFixture('20270101', Date.UTC(2026, 11, 31, 21, 1) / 1000, []);
+		await p.locator('.nf-tile[data-tile="day"]').click();
+		const emptyTraffic = p.locator('.nf-dlg-day');
+		await emptyTraffic.getByText('Счётчики пока не накопились.', {exact:true}).waitFor();
+		if (await emptyTraffic.locator('.nf-info-bar').count() !== 0) bad(vn + ': empty traffic fabricated a bar');
+		await emptyTraffic.locator('.nf-dlg-x').click(); await emptyTraffic.waitFor({ state: 'detached' });
+		trafficFixture = initialTrafficFixture();
 		await p.evaluate(original => {
 			if (original === null) document.documentElement.removeAttribute('data-nf-hide');
 			else document.documentElement.setAttribute('data-nf-hide', original);

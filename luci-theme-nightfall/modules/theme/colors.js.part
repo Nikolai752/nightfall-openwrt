@@ -69,13 +69,17 @@
 		if (root.hasAttribute('data-nf-fixed'))
 			return root.getAttribute('data-darkmode') === 'true';
 
-		if (prefs.schedule) return scheduleDark();
+		if (prefs.schedule) {
+			var scheduled=systemScheduled();
+			if(scheduled && /^(light|dark)$/.test(scheduled[2].mode)) return scheduled[2].mode==='dark';
+			return scheduleDark();
+		}
 
 		return prefs.mode === 'dark' || (prefs.mode !== 'light' && !!mq.matches);
 	}
 
 	function applyAccent() {
-		var st = root.style, rgb = hexToRgb(prefs.accent);
+		var st = root.style, rgb = hexToRgb(systemAccent());
 
 		if (!rgb) {
 			VARS.forEach(function (n) { st.removeProperty(n); });
@@ -108,10 +112,55 @@
 		root.setAttribute('data-nf-accent', '1');
 	}
 
+
+	/* Android-inspired tonal roles, derived only from the user's local accent. No wallpaper access,
+	 * external fonts, animation, or collection. Run once on actual theme changes, not on polling ticks. */
+	var MD_KEYS=['primary','on-primary','canvas','low','surface','high','highest','cont','on-cont','secondary','tertiary','text','dim','outline','icon-two','green','green-bg','warm','error','error-cont','on-error-cont','direct-ink','vpn-ink'];
+	var mdPaletteKey='';
+	function mdHue(rgb) {
+		var linear=rgb.map(function(v){v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);});
+		var r=linear[0],g=linear[1],b=linear[2],l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+		return Math.atan2(.0259040371*l+.7827717662*m-.808675766*s,1.9779984951*l-2.428592205*m+.4505937099*s)*180/Math.PI;
+	}
+	function mdColor(L,C,H) {
+		var h=H*Math.PI/180, i=0, rgb=[];
+		for(;i<22;i++){
+			var A=C*Math.cos(h),B=C*Math.sin(h), l=Math.pow(L+.3963377774*A+.2158037573*B,3),m=Math.pow(L-.1055613458*A-.0638541728*B,3),s=Math.pow(L-.0894841775*A-1.291485548*B,3);
+			rgb=[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s];
+			if(rgb.every(function(v){return v>=-1e-5&&v<=1.00001;})) break; C*=.88;
+		}
+		return rgbToHex(rgb.map(function(v){v=Math.max(0,Math.min(1,v));return 255*(v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055);}));
+	}
+	function mdTokens(h,k,dark){
+		function tone(l,c,delta){return mdColor(l,c*k,h+(delta||0));}
+		var v=dark?{
+			'primary':tone(.84,.13),'on-primary':tone(.23,.08),'canvas':tone(.17,.021),'low':tone(.2,.033),'surface':tone(.249,.024),'high':tone(.30,.048),'highest':tone(.34,.051),'cont':tone(.42,.135),'on-cont':tone(.95,.045),'secondary':tone(.30,.044,-12),'tertiary':tone(.30,.06,28),'text':tone(.94,.025),'dim':tone(.865,.025),'outline':tone(.48,.045),'icon-two':tone(.83,.16,46),'green':'#b2e5c4','green-bg':'#293e31','warm':'#edb4cf','error':'#ffb4ab','error-cont':'#4b2527','on-error-cont':'#ffdad6','direct-ink':'#e0ffec','vpn-ink':'#f0e5ff'
+		}:{
+			'primary':tone(.45,.15),'on-primary':'#ffffff','canvas':tone(.962,.024),'low':tone(.942,.036),'surface':tone(.99,.006),'high':tone(.914,.042),'highest':tone(.88,.054),'cont':tone(.86,.115),'on-cont':tone(.26,.11),'secondary':tone(.92,.042,-12),'tertiary':tone(.92,.058,28),'text':tone(.22,.019),'dim':tone(.34,.027),'outline':tone(.70,.045),'icon-two':tone(.46,.19,46),'green':'#235a42','green-bg':'#d5eddf','warm':'#8a4164','error':'#b3261e','error-cont':'#f9dedc','on-error-cont':'#410e0b','direct-ink':'#103b26','vpn-ink':'#2d1f58'
+		};return v;
+	}
+	/* Independently contrast-correct the glass ink for an opposite-tone
+	 * backdrop. Do not modify the ordinary tonal Material palette. */
+	function mdGlassTokens(h,k,dark){
+		var g=mdTokens(h,k,dark);
+		g.dim=mdColor(dark?.92:.28,.028*k,h);
+		g.primary=mdColor(dark?.92:.30,.15*k,h);
+		return g;
+	}
+	function applyMaterialPalette(){
+		var view=systemView(), enabled=view.style===''&&(view.materialMode||view.bg==='material'), st=root.style, shade=isDark(), level=({natural:.24,soft:.58,bright:.89,bold:1.16})[view.mdIntensity]||.58, forced=view.glassTone==='dark'||(view.glassTone!=='light'&&shade);
+		var seed=hexToRgb(systemAccent())||[97,87,164], key=enabled?[seed.join(','),level,shade,forced].join(':'):'';
+		if(key===mdPaletteKey)return;mdPaletteKey=key;
+		if(!enabled){MD_KEYS.forEach(function(k){st.removeProperty('--md-'+k);st.removeProperty('--md-g-'+k);});return;}
+		var h=mdHue(seed),v=mdTokens(h,level,shade),g=mdGlassTokens(h,level,forced);
+		MD_KEYS.forEach(function(k){st.setProperty('--md-'+k,v[k]);st.setProperty('--md-g-'+k,g[k]);});
+	}
+
 	function applyMode() {
 		if (!root.hasAttribute('data-nf-fixed'))
 			root.setAttribute('data-darkmode', String(isDark()));
 
 		applyAccent();
+		applyMaterialPalette();
 	}
 
