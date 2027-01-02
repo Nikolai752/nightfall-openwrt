@@ -46,7 +46,7 @@ return baseclass.extend({
 			if (d === undefined) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, _('Загружаю статистику приложений…'))); return; }
 			if (!d || typeof d.enabled === 'undefined') { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, _('Не удалось получить статистику. Проверьте, что сборщик Nightfall запущен.'))); return; }
 			if (d.lite) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт приложений недоступен в режиме Lite')), E('span', {}, _('Для экономии ресурсов режим Lite отключает DNS-журнал и разбор трафика по приложениям. Переключите монитор в режим «Мощный», если роутер справляется с нагрузкой.')) ])); return; }
-			if (!d.enabled) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт трафика по приложениям выключен')), E('span', {}, _('Включите его в настройках монитора: История → Настройки → «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления.')) ])); return; }
+			if (!d.enabled) { appTrafficBody.replaceChildren(E('div', { class: 'nfm-empty' }, [ E('b', {}, _('Учёт трафика по приложениям выключен')), E('span', {}, _('Включите его во вкладке «Настройки»: «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления.')) ])); return; }
 			if (d === appRenderedData && S.appPeriod === appRenderedPeriod && S.appDevice === appRenderedDevice) return;
 			const periodDays = S.appPeriod === '30' ? 30 : S.appPeriod === '7' ? 7 : 1;
 			const ips = Array.from(new Set([ ...(d.day || []).map(r => r[0]), ...(d.hist || []).map(r => r[1]) ])).filter(Boolean).sort();

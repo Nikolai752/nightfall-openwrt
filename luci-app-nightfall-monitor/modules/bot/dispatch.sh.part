@@ -1,7 +1,7 @@
 run() {  # run КОМАНДА (из текста «/status» или из кнопки «status»)
 	case "$1" in
 	block|wk|wake|wk:*|gr|gt:*|bk|backup|bk:*|ok:*|ub:*|tb:*|rb|reboot|rb:*|sp:run|up:go|up:skip|gs|guest|gs:*|svc|restart|rs:*|cl|clear)
-		[ "$ADM" = 1 ] || { reply "🔒 Управление доступно только администраторам. Ваш id: ${FROM:-неизвестен}. Владелец может добавить его в настройку TG_USERS (Монитор → История → Настройки)." ""; return; } ;;
+		[ "$ADM" = 1 ] || { reply "🔒 Управление доступно только администраторам. Ваш id: ${FROM:-неизвестен}. Владелец может добавить его в настройку TG_USERS (Монитор → Настройки)." ""; return; } ;;
 	esac
 	case "$1" in
 		start|menu|help) if [ "$1" = help ]; then cmd_help; else cmd_menu; fi ;;

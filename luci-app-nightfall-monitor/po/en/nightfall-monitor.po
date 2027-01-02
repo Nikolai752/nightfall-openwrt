@@ -674,8 +674,8 @@ msgstr "Virtual machine"
 msgid "Включать в"
 msgstr "Turn on at"
 
-msgid "Включите его в настройках монитора: История → Настройки → «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления."
-msgstr "Enable it under Monitor → History → Settings → Traffic by app. Allow time for DNS mappings to accumulate."
+msgid "Включите его во вкладке «Настройки»: «Учёт трафика по приложениям». После включения потребуется время, чтобы накопить DNS-сопоставления."
+msgstr "Enable it in the Settings tab: Traffic by app. Allow time for DNS mappings to accumulate."
 
 msgid "Включить автозапуск"
 msgstr "Enable autostart "
