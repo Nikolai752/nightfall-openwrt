@@ -54,7 +54,7 @@ window.__mod.render();`;
 	if (await p.evaluate(() => window.__submits) !== 1) bad('форма не отправлена');
 	if (!await p.evaluate(() => window.__submitVisible)) bad('поля скрыты в момент отправки формы (менеджер паролей не увидит вход)');
 	await p.waitForTimeout(150);
-	if (!await p.evaluate(() => !!document.querySelector('.modal .spinning'))) bad('после отправки не показан индикатор входа');
+	if (!await p.evaluate(() => !!document.querySelector('#modal_overlay > .nf-login-progress[role=status]'))) bad('после отправки не показан индикатор входа');
 	const ls = await p.evaluate(() => JSON.stringify(Object.entries(localStorage)));
 	if (!ls.includes('"admin"')) bad('имя не сохранено: ' + ls);
 	if (ls.includes('secret')) bad('пароль попал в localStorage');

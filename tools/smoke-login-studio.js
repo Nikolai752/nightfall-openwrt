@@ -52,6 +52,72 @@ async function verifyLoginAdversity(b,engine){
 }
 
 
+// Both stock and custom clocks show their own date when the optional
+// calendar tile is off. When enabled, the date belongs only to the tile.
+async function verifyCalendarDate(b,engine) {
+ const update=(p,value)=>p.evaluate(value=>{const key='nightfall-login-local-v1',v=JSON.stringify(value);localStorage.setItem(key,v);window.dispatchEvent(new StorageEvent('storage',{key,newValue:v}));},value);
+ let count=0,monthCount=0;
+ const monthsRu=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+ const monthsEn=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ for(const lang of ['ru-RU','en-US','zh-CN'])for(const width of [1450,390,320]) {
+  const p=await b.newPage({viewport:{width,height:width===1450?980:844},isMobile:width<750,hasTouch:width<750,locale:lang,timezoneId:'Europe/Moscow',reducedMotion:'reduce'});
+  try {
+   await p.clock.setFixedTime(new Date('2027-01-02T10:00:00Z'));
+   const {errors,calls}=await native(p,'off','light',{calendar:false}, {}, {constLogin:false}, {lang});
+   const state=()=>p.evaluate(()=>{
+    const visible=x=>!!x&&!!x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden';
+    const lock=document.querySelector('.nf-lock'),native=!lock.classList.contains('nf-ls-custom-clock');
+    const date=native?lock.querySelector(':scope > span'):lock.querySelector('.nf-ls-date');
+    const clock=native?lock.querySelector(':scope > b'):lock.querySelector('.nf-ls-clock-value');
+    const tile=document.querySelector('.nf-ls-calendar'), box=clock.getBoundingClientRect();
+    return {date:visible(date),clock:visible(clock),calendar:visible(tile),dateText:date.textContent,tileText:tile.textContent,height:box.height,font:getComputedStyle(clock).fontSize,overflow:document.documentElement.scrollWidth-innerWidth,clockTop:box.top};
+   });
+   for(const layout of ['stock','compact','wide'])for(const clockFace of ['stock','analog','flip','expressive','minimal','stack','segment','seconds','dual','outline']) {
+    const opts={layout,clockFace,clockSize:'stock',loginClock:true,loginInfo:false,calendar:false};
+    await update(p,opts);await p.locator('.nf-lock').waitFor();
+    const off=await state();
+    await update(p,{...opts,calendar:true});
+    const on=await state();
+    assert(off.clock&&off.date&&!off.calendar,JSON.stringify({engine,lang,width,opts,off}));
+    assert(on.clock&&!on.date&&on.calendar,JSON.stringify({engine,lang,width,opts,on}));
+    assert(on.tileText.includes('2')&&on.tileText.includes('2027'),JSON.stringify(on));
+    if(lang==='ru-RU')assert.match(on.tileText,/2января /,JSON.stringify(on));
+    assert.equal(on.font,off.font,JSON.stringify({engine,lang,width,opts,off,on}));
+    assert(Math.abs(on.height-off.height)<=1,JSON.stringify({engine,lang,width,opts,off,on}));
+    assert(on.overflow<=1&&off.overflow<=1,JSON.stringify({engine,lang,width,opts,off,on}));
+    if(process.env.NF_CAPTURE_DIR&&lang==='ru-RU'&&width===1450&&layout==='wide'&&clockFace==='stock')await p.screenshot({path:process.env.NF_CAPTURE_DIR+'/calendar-'+engine+'.png'});
+    await update(p,{...opts,loginClock:false,calendar:true});const clockOff=await state();assert(!clockOff.date&&!clockOff.clock&&clockOff.calendar,JSON.stringify({engine,lang,width,opts,clockOff}));
+    await update(p,opts);const restored=await state();assert(restored.clock&&restored.date&&!restored.calendar,JSON.stringify(restored));count++;
+   }
+   // 21:00 UTC on the first is midnight on the second in Moscow. Use
+   // literal expected month names, independent of the implementation's Intl
+   // formatter, so a nominative Russian month cannot pass the test.
+   for(let i=0;i<12;i++){
+    const iso='2027-'+String(i+1).padStart(2,'0')+'-01T21:00:00Z';
+    await p.clock.setFixedTime(new Date(iso));await update(p,{layout:'wide',calendar:true});
+    const day=await p.locator('.nf-ls-calendar strong').textContent(),caption=await p.locator('.nf-ls-calendar span').textContent();
+    assert.equal(day,'2',JSON.stringify({engine,lang,width,iso,day,caption}));
+    const full=day+' '+caption,weekday=await p.evaluate(()=>new Date().toLocaleDateString(document.documentElement.lang,{weekday:'long'}));
+    assert(caption.includes(weekday),JSON.stringify({engine,lang,width,iso,caption,weekday}));
+    if(lang==='ru-RU'){assert(full.startsWith('2 '+monthsRu[i]+' 2027'),JSON.stringify({engine,lang,width,iso,full}));}
+    else if(lang==='en-US'){assert(caption.startsWith(monthsEn[i]+' 2027'),JSON.stringify({engine,lang,width,iso,caption}));}
+    else {assert(caption.startsWith('2027年'+(i+1)+'月'),JSON.stringify({engine,lang,width,iso,caption}));}
+    monthCount++;
+   }
+   for(const [iso,day,ruMonth] of [['2027-01-02T20:59:00Z','2','января'],['2027-01-02T21:00:00Z','3','января'],['2027-03-05T05:00:00Z','5','марта']]){
+    await p.clock.setFixedTime(new Date(iso));await update(p,{layout:'wide',calendar:true});
+    const label=await p.locator('.nf-ls-calendar span').textContent();
+    assert.equal(await p.locator('.nf-ls-calendar strong').textContent(),day);
+    if(lang==='ru-RU')assert(label.includes(ruMonth),label);
+    const expected=await p.evaluate(()=>new Intl.DateTimeFormat(document.documentElement.lang,{day:'numeric',month:'long'}).formatToParts(new Date()).find(x=>x.type==='month').value);
+    assert(label.includes(expected),label);
+   }
+   assert.deepEqual(errors,[]);assert(!calls.some(c=>c[0]==='POST'));
+  }finally{await p.close();}
+ }
+ console.log('PASS',engine,count,'calendar/clock cases;',monthCount,'calendar/month cases (all 12 months × 3 locales × 3 widths; local midnight); RU/EN/ZH, 10 faces, 3 layouts, 3 widths, clock/date toggle and stock sizing');
+}
+
 // Deterministic browser clocks: real Intl rules, local browser time and IANA
 // DST boundaries. These fixtures never alter the host or router clock.
 async function verifyClockBoundaries(b,engine){
@@ -133,7 +199,7 @@ async function verifyPresetStyles(b,engine) {
 module.exports={native};
 if(require.main===module)(async()=>{for(const engine of (process.env.NF_ENGINE?[process.env.NF_ENGINE]:['chromium','webkit'])){
  const b=await (engine==='chromium'?chromium:webkit).launch(engine==='chromium'&&process.env.NF_CHROME?{executablePath:process.env.NF_CHROME,args:['--disable-gpu','--renderer-process-limit=1','--no-zygote']}:{});
- try{if(process.env.NF_LOGIN_ADVERSITY_ONLY){await verifyLoginAdversity(b,engine);await verifyClockBoundaries(b,engine);await verifyPolicyTransition(b,engine);continue;}if(process.env.NF_LOGIN_PRESETS_ONLY){await verifyPresetStyles(b,engine);continue;}for(const w of (process.env.NF_EXTRA_ONLY?[]:[1450,390,320]))for(const tone of ['light','dark']){
+ try{if(process.env.NF_LOGIN_CALENDAR_ONLY){await verifyCalendarDate(b,engine);continue;}if(process.env.NF_LOGIN_ADVERSITY_ONLY){await verifyLoginAdversity(b,engine);await verifyClockBoundaries(b,engine);await verifyPolicyTransition(b,engine);continue;}if(process.env.NF_LOGIN_PRESETS_ONLY){await verifyPresetStyles(b,engine);continue;}for(const w of (process.env.NF_EXTRA_ONLY?[]:[1450,390,320]))for(const tone of ['light','dark']){
  const p=await b.newPage({viewport:{width:w,height:w===320?760:w<750?844:980},isMobile:w<750,hasTouch:w<750});let {errors,calls}=await native(p,'lan',tone,null);
  const old=await p.evaluate(()=>localStorage.getItem('nightfall-prefs-v1'));assert.equal(await p.locator('.nf-lock>b').evaluate(x=>getComputedStyle(x).fontSize),w===320?'56px':'84px');assert.equal(await p.locator('.nf-stats .nf-st').count(),3);assert.equal(await p.evaluate(()=>localStorage.getItem('nightfall-login-local-v1')),null);
  const gear=()=>p.locator('.nf-ls-gear').click(),close=()=>p.locator('.nf-ls-close').click(),pick=(group,label)=>p.getByRole('group',{name:group,exact:true}).getByRole('button',{name:label,exact:true}).click();
@@ -171,7 +237,7 @@ if(require.main===module)(async()=>{for(const engine of (process.env.NF_ENGINE?[
  await ap.getByRole('checkbox',{name:'Календарная плитка'}).check();await ap.locator('.nf-ls-close').click();assert(await ap.locator('.nf-ls-calendar').isVisible());const photo=await ap.evaluate(()=>{const css=getComputedStyle(document.body,'::before');return {bg:css.backgroundImage,filter:css.filter}});assert(photo.bg.includes('data:image/jpeg')&&photo.filter.includes('blur(12px)'),JSON.stringify(photo));
 assert(!ar.calls.some(c=>c[0]==='POST'));assert.deepEqual(ar.errors,[]);await ap.close();
  console.log('PASS',engine,'live clock native tick, persistence, no-effects, intensity, real native form');
- if(!process.env.NF_EXTRA_ONLY){await verifyLoginAdversity(b,engine);await verifyClockBoundaries(b,engine);await verifyPolicyTransition(b,engine);await verifyPresetStyles(b,engine);}
+ if(!process.env.NF_EXTRA_ONLY){await verifyCalendarDate(b,engine);await verifyLoginAdversity(b,engine);await verifyClockBoundaries(b,engine);await verifyPolicyTransition(b,engine);await verifyPresetStyles(b,engine);}
 
  }finally{await b.close()}
 }})().catch(e=>{console.error(e);process.exit(1)});

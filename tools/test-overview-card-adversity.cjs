@@ -49,7 +49,7 @@ const widths=(process.env.NF_CARD_WIDTHS||'320,390,1450').split(',').map(Number)
    });
    const read=()=>p.evaluate(()=>Object.fromEntries([...document.querySelectorAll('.nf-tile')].map(e=>[e.dataset.tile,{v:e.querySelector('.nf-tile-v').textContent,lvl:e.dataset.lvl||'',age:e.querySelector('.nf-ov-age')?.textContent||'',sub:e.querySelector('.nf-tile-s').textContent,instrument:e.querySelector('.nf-tile-instrument')?.innerText||''}])));
    const select=async name=>{const n=await p.evaluate(n=>{window.__scenario=n;return window.__fixtureCount;},name);await p.waitForFunction(n=>window.__fixtureCount>n,n,{timeout:12000});await p.waitForTimeout(600);};
-   const invalid=(r,k)=>{assert.equal(r[k].v,'–',k);assert.notEqual(r[k].lvl,'ok',k);assert.match(r[k].age,/Нет достоверного образца/,k);};
+   const invalid=(r,k)=>{assert.equal(r[k].v,'–',k);assert.notEqual(r[k].lvl,'ok',k);assert.match(r[k].age,/Нет достоверных данных/,k);};
    const notBogus=/не\s*число|NaN|∞|Infinity|-1,00|undefined|Invalid Date/;
    const tile=k=>p.locator('.nf-tile[data-tile="'+k+'"]');
    async function open(k,key){

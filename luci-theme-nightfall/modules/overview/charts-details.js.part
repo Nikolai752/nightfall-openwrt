@@ -253,7 +253,7 @@ function openDetail(key, from) {
 	if (!cfg || document.querySelector('.nf-dlg-bg')) return;
 	const two = v => String(v).padStart(2, '0');
 	const clock = (ts, long) => { const d = new Date(ts * 1000); return (long ? two(d.getDate()) + '.' + two(d.getMonth() + 1) + ' ' : '') + two(d.getHours()) + ':' + two(d.getMinutes()); };
-	let range = 'h', data = null, loadSeq = 0, closed = false;
+	let range = 'h', data = null, loadSeq = 0, closed = false, extraMode = '', lastModeList = '';
 
 	const W = 600, H = 220;
 	const svg = SVG('svg', { class: 'nf-dchart', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none' });
@@ -261,6 +261,21 @@ function openDetail(key, from) {
 	const tip = E('div', { class: 'nf-dtip', hidden: '' });
 	const wrap = E('div', { class: 'nf-dplot' }, [ svg, tip ]);
 	const stats = E('div', { class: 'nf-dstats' });
+ const extraModes = E('div',{class:'nf-dseg nf-chart-mode-switch',role:'group','aria-label':tr('Дополнительные графики'),hidden:''});
+ function syncModeButtons() {
+  const available=nfExtraChartModes(key);
+  if (!available.includes(extraMode)) extraMode='';
+  const next=available.join(',');
+  if(next!==lastModeList){
+   lastModeList=next;
+   extraModes.replaceChildren(...(available.length?['',...available].map(k=>E('button',{
+    type:'button','data-mode':k||'base','aria-pressed':String(extraMode===k),
+    click:()=>{if(extraMode===k)return;extraMode=k;draw();}
+   },tr(k?NF_DETAIL_EXTRA[k]:'Основной график'))):[]));
+  }
+  extraModes.hidden=!available.length;
+  extraModes.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String((extraMode||'base')===b.dataset.mode)));
+ }
 	const note = E('div', { class: 'nf-dnote' });
 	const tabs = {};
 	const seg = E('div', { class: 'nf-dseg', role: 'tablist' }, Object.keys(DRANGE).map(k =>
@@ -297,12 +312,12 @@ function openDetail(key, from) {
 	const dlg = E('div', { class: 'nf-dlg nf-chart-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr(cfg.title) }, [
 		E('div', { class: 'nf-dlg-h' }, [ E('h4', {}, [ E('i', { class: 'nf-ci', 'data-i': cfg.icon || (key === 'wan' || key === 'net' ? 'net' : key === 'cpu' ? 'system' : key) }), tr(cfg.title) ]), seg,
 			E('button', { type: 'button', class: 'nf-dlg-x', 'aria-label': tr('Закрыть'), click: () => close() }, '×') ]),
-		E('div',{class:'nf-chart-dialog-scroll'},[stats, legend, wrap, xl, note]) ]);
+		E('div',{class:'nf-chart-dialog-scroll'},[stats, extraModes, legend, wrap, xl, note]) ]);
 	bg.appendChild(dlg);
 	bg.addEventListener('mousedown', ev => { if (ev.target === bg && !isSide()) close(); });
 	let analysis=nfChartAnalysis(dlg,wrap,svg,note,key,cfg);
 	const analysisPrefs=()=>[nfChartOn('chart-select'),nfChartOn('chart-select')&&nfChartOn('chart-compare'),nfChartOn('chart-events')].join(':');
-	const renderPrefs=()=>[nfChartAttr('chart'),nfChartAttr('thr-'+key)].join(':');
+	const renderPrefs=()=>[nfChartAttr('chart'),nfChartAttr('thr-'+key),...nfExtraChartModes(key)].join(':');
 	let analysisKey=analysisPrefs(),renderKey=renderPrefs();
 	const onPrefs=()=>{
 		if(closed)return;
@@ -327,6 +342,7 @@ function openDetail(key, from) {
 	const closeBtn = dlg.querySelector('.nf-dlg-x'); closeBtn.focus();
 
 	function draw() {
+        syncModeButtons();
 		const R = DRANGE[range];
 		Object.keys(tabs).forEach(k => tabs[k].setAttribute('aria-pressed', String(k === range)));
 		svg.replaceChildren(); xl.replaceChildren(); tip.hidden = true;wrap.onpointermove=null;wrap.onpointerleave=null;
@@ -358,7 +374,7 @@ function openDetail(key, from) {
 			svg.appendChild(SVG('path', { class: 'l ' + cfg.cols[si][2], d, pathLength: 1 }));
 		});
 		const chartCtx={key,cfg,svg,xl,rows,series,W,H,X,Y,hi,lo,t0,win,end,range,data};
-		const advanced=nfChartRenderMode(chartCtx);
+		const advanced=nfChartRenderMode(chartCtx,extraMode);
 		note.textContent=advanced.description||'';
 		if(advanced.legend)note.append(E('div',{class:'nf-chart-mode-legend'},advanced.legend.map(([cl,label])=>E('span',{},[E('i',{class:'nf-chart-heat-'+cl}),label]))));
 		const cur = SVG('line', { class: 'cur', y1: 0, y2: H, x1: 0, x2: 0, visibility: 'hidden' });

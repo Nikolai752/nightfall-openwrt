@@ -133,6 +133,28 @@ const scenarioData=()=>{const info={started:now-8640000,step:15,mode:'full'};con
    const base=await p.evaluate(()=>window.__intervals);
    assert.equal((await dlg.locator('.nf-dchart .nf-chart-dots.nf-c-down').getAttribute('d')).match(/M/g).length,240);
    console.log(engine,'PASS exact fine maximum 240');
+   // Extras are exclusively a local selection in the same detail, never a
+   // change to the graph preference or the state of another tile.
+   await set(p,{'chart-duplex':'on','chart-correlation':'on'});
+   await p.evaluate(()=>document.dispatchEvent(new Event('nf-prefs')));
+   await dlg.locator('.nf-chart-mode-switch [data-mode=duplex]').click();
+   assert(await dlg.locator('.nf-chart-zero').count());
+   scenario='pending';
+   await dlg.locator('.nf-dseg button').filter({hasText:'Сутки'}).click();
+   await dlg.locator('.nf-chart-mode-switch [data-mode=correlation]').click();
+   assert.match(await note.innerText(),/Загружаю/);
+   await p.waitForFunction(()=>document.querySelector('.nf-chart-dialog .nf-dnote')?.textContent.includes('Пока мало данных'));
+   assert.equal(await stats.count(),0);assert.equal(await dlg.locator('.nf-dchart').count(),1);
+   scenario='mixed';await dlg.locator('.nf-dseg button').filter({hasText:'Сутки'}).click();
+   await p.waitForFunction(()=>document.querySelector('.nf-chart-dialog .nf-dnote')?.textContent.includes('Пар измерений'));
+   assert((await dlg.locator('.nf-dchart .nf-chart-dots').getAttribute('d')).includes('M'));
+   assert.equal(await p.locator('html').getAttribute('data-nf-chart'),'line-points');
+   await dlg.locator('.nf-chart-mode-switch [data-mode=base]').click();
+   await set(p,{'chart-duplex':'off','chart-correlation':'off'});await p.evaluate(()=>document.dispatchEvent(new Event('nf-prefs')));
+   await dlg.locator('.nf-dseg button').filter({hasText:'Час'}).click();await stats.first().waitFor();
+   assert.equal(await dlg.locator('.nf-chart-mode-switch').isVisible(),false);
+   console.log(engine,'PASS optional graph pending/empty/recovery without global style change');
+
    const cdp=engine==='chromium'?await p.context().newCDPSession(p):null;
    const heap=async()=>{if(!cdp)return null;await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Runtime.getHeapUsage')).usedSize};
    const heapBefore=await heap();

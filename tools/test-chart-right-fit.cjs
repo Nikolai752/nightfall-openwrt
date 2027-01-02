@@ -52,9 +52,9 @@ const set=async(p,obj)=>p.evaluate(o=>Object.entries(o).forEach(([k,v])=>documen
  });
  try{
  for(const width of [1249,1250,1280,1450,1920])for(const mode of ['light','dark']){
-  const p=await page(width,mode); await set(p,{chart:'heat',gpal:'solar','details-place':'center'});
-  await open(p,'cpu'); const center=await measure(p);assert.equal(center.margin,false);await close(p,'cpu');
-  await set(p,{'details-place':'right'});await open(p,'cpu');const side=await measure(p);
+  const p=await page(width,mode); await set(p,{chart:'area','chart-heat':'on',gpal:'solar','details-place':'center'});
+  await open(p,'cpu');await p.locator('.nf-chart-mode-switch [data-mode=heat]').click(); const center=await measure(p);assert.equal(center.margin,false);await close(p,'cpu');
+  await set(p,{'details-place':'right'});await open(p,'cpu');await p.locator('.nf-chart-mode-switch [data-mode=heat]').click();const side=await measure(p);
   console.log('Viewport',width,await p.evaluate(()=>({inner:innerWidth,client:document.documentElement.clientWidth,mq:matchMedia('(min-width: 1250px)').matches,attr:document.documentElement.getAttribute('data-nf-details-place')})));const eligible=await p.evaluate(()=>matchMedia('(min-width: 1250px)').matches);assert.equal(await p.locator('.nf-chart-side').count(),eligible?1:0);
   assert.equal(side.text,center.text);
   if(eligible){assert.equal(side.margin,true);assert.equal(side.whiteSpace,'normal');assert.equal(side.textOverflow,'clip');assert(side.contentRight<=1,JSON.stringify(side));assert(side.contentBottom<=1,JSON.stringify(side));}

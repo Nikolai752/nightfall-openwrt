@@ -16,7 +16,7 @@ const original = palette.filter(p=>stockIds.includes(p[0]));
 assert.equal(original.length,30);
 assert.equal(crypto.createHash('sha256').update(JSON.stringify(original)).digest('hex'), '5fcc65eee1fdda8b70471603ca242e4faa36900d1b3de2eca0c1fd49e5bd520d','Intentional stock preset changes require an updated fixture');
 assert.equal(new Set(palette.map(x=>x[0])).size,palette.length,'Preset identifiers must stay unique');
-for (const id of ['material','materialglass']) {let p=palette.find(x=>x[0]===id)[2];assert.equal(p.materialMode,true);assert.equal(p.materialGlass,id==='materialglass');assert.equal(p.glass,id==='materialglass'?'on':'off');assert(!Object.hasOwn(p,'icStyle'),'Do not overwrite user icon mode');}
+for (const id of ['material','materialglass']) {let p=palette.find(x=>x[0]===id)[2];assert.equal(p.materialMode,true);assert.equal(p.materialGlass,id==='materialglass');assert.equal(p.glass,id==='materialglass'?'on':'off');assert(!Object.hasOwn(p,'icStyle'),'Do not overwrite user icon mode');assert(!Object.hasOwn(p,'motion'),'Do not overwrite the user motion preference');}
 const rgb=h=>h.slice(1).match(/../g).map(a=>parseInt(a,16));
 const lum=c=>c.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
 const cr=(a,b)=>{let x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};

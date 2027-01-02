@@ -104,9 +104,11 @@ async function testContext(b,width,mode){
   assert(oldStatus.color,'status must have a computed color before changing the chart palette');
   assert.equal(await p.locator('.nf-chart-compare-toggle').isVisible(),false);
   let oldPath=null;
+  const extras=kinds.slice(6), switches=on=>Object.fromEntries(extras.map(k=>['chart-'+k,on.includes(k)?'on':'off']));
   for(const kind of kinds){
    const key=kind==='duplex'?'wan':kind==='correlation'?'net':'cpu';
-   await set(p,{chart:kind});await open(key);
+   const extra=extras.includes(kind);await set(p,{chart:extra?'area':kind,...switches(extra?[kind]:[])});await open(key);
+   if(extra){const modes=p.locator('.nf-chart-mode-switch');assert(await modes.isVisible());assert.equal(await modes.locator('[aria-pressed=true]').getAttribute('data-mode'),'base');await modes.locator('[data-mode='+kind+']').click();}
    const detail=p.locator('.nf-chart-dialog');
    assert.equal(await detail.getAttribute('role'),'dialog');
    assert.equal(await p.locator('.nf-chart-analysis').count(),0);
@@ -129,7 +131,33 @@ async function testContext(b,width,mode){
    assert(overflow<=1,'dialog overflow '+[width,mode,kind,overflow]);
    await close(p,key);
   }
-  await set(p,{chart:'duplex'});await open('cpu');assert.match(await p.locator('.nf-dnote').textContent(),/штатный/);await close(p,'cpu');
+  await set(p,{chart:'line-points',...switches(extras)});
+  const expected={cpu:['range','heat','distribution','zones'],mem:['range','heat','distribution','zones'],temp:['range','zones'],wan:['duplex','correlation'],net:['correlation']};
+  for(const key of Object.keys(expected)){
+   await open(key);
+   const modes=p.locator('.nf-chart-mode-switch'),svg=p.locator('.nf-dchart');
+   assert.deepEqual(await modes.locator('button').evaluateAll(bs=>bs.map(b=>b.dataset.mode)),['base',...expected[key]]);
+   const base=await svg.innerHTML(),stats=await p.locator('.nf-dstats').innerText(),reads=longReads;
+   for(const kind of expected[key]){
+    await modes.locator('[data-mode='+kind+']').focus();
+    await modes.locator('[data-mode='+kind+']').press('Enter');
+    assert.equal(await modes.locator('[aria-pressed=true]').getAttribute('data-mode'),kind);
+    assert.equal(await p.locator('.nf-dstats').innerText(),stats);
+    assert.equal(await p.locator('html').getAttribute('data-nf-chart'),'line-points');
+    assert.equal(await p.locator('.nf-dchart').count(),1);
+    assert(await modes.evaluate(e=>e.scrollWidth-e.clientWidth<=1));
+    await modes.locator('[data-mode=base]').click();assert.equal(await svg.innerHTML(),base);
+   }
+   assert.equal(longReads,reads);
+   const first=expected[key][0];
+   await modes.locator('[data-mode='+first+']').click();
+   await set(p,switches([]));await p.evaluate(()=>document.dispatchEvent(new Event('nf-prefs')));
+   assert.equal(await modes.isVisible(),false);assert.equal(await svg.innerHTML(),base);
+   await close(p,key);await set(p,switches(extras));
+  }
+  await set(p,{chart:'line-points',...switches(['duplex'])});await open('cpu');
+  assert.equal(await p.locator('.nf-chart-mode-switch').isVisible(),false);
+  assert(await p.locator('.nf-dchart .nf-chart-dots').count());await close(p,'cpu');await set(p,switches([]));
   await set(p,{chart:'area','chart-select':'on','chart-compare':'on','chart-events':'on','compare-net':'on'});
   await open('net');
   const analysis=p.locator('.nf-chart-analysis');assert(await analysis.isVisible());assert(await p.locator('.nf-chart-selection').isVisible());
@@ -273,7 +301,7 @@ async function testContext(b,width,mode){
   assert(monitor.points.marks&&monitor['line-points'].marks);assert.equal(monitor.points.line,'');assert(monitor['line-points'].line.includes('M'));assert(!monitor.range.marks);assert.equal(monitor.area.line,monitor.range.line);
   assert.equal(await p.evaluate(()=>window.__intervals),baseCount,'new tools must not add polling');
   assert.deepEqual(errors,[]);
-  console.log('PASS',width,mode,'12 graph kinds, opt-ins, events, compare, palette scope and detail focus');
+  console.log('PASS',width,mode,'6 normal + 6 optional graphs; independent switches, events, compare, palette scope and detail focus');
  }finally{await p.close()}
 }
 (async()=>{

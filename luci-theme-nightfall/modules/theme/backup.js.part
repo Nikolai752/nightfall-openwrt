@@ -222,6 +222,7 @@
 	/* из файла берём только известные ключи с тем же типом значения, цвета и время проверяем по шаблону */
 	function cleanPrefs(src) {
 		if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
+		src = normalizeLegacyChart(Object.assign(Object.create(null),src));
 		var out = {}, own = Object.prototype.hasOwnProperty;
 		var enums = {
 			navOpenMode:'click hover', fontFam:' system rounded humanist serif mono', icStyle:'line duo big', mode:'auto light dark',
@@ -229,7 +230,7 @@
 			loginBg:'mica flat aurora waves tod rain sunset mountains city vicecoast space lava cyber rainglass forest fogmount underwater photo', loginSeason:'off winter spring summer autumn seasonal',
 			worldTime:'auto day night theme', worldQuality:'auto eco normal max', worldWeather:'random real clear',
 			style:' glass mac', mdIntensity:'natural soft bright bold', constKind:'off net bubbles meteors rain sparks matrix petals ripples orbits confetti', ovSize:'sm md lg', glassTone:'auto light dark',
-			chart:'area line bars step points line-points range heat distribution duplex zones correlation', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula contrast forest jewel solar ink terminal cmyk', chartW:'1 2 3',
+			chart:'area line bars step points line-points', chartPal:'accent vivid mono warm cool sunset neon pastel nord dracula contrast forest jewel solar ink terminal cmyk', chartW:'1 2 3',
 			cusFont:' system rounded humanist serif mono', cusShadow:' none soft deep'
 		};
 		var ranges={ovTv:[2,2],bgScale:[40,250],snowDensity:[0,100],snowWind:[0,100],snowPile:[10,200],glassBlur:[0,48],glassAlpha:[40,160],cusRadius:[0,28]};

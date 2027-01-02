@@ -109,10 +109,36 @@
 		}
 		systemRenderFavs();
 	}
+	// Stable, ACL-filtered page IDs survive translation. Reuse themed card
+	// icons (including the icon-mode setting); the fallback is a page glyph.
+	function systemFavoriteIcon(id) {
+		var parts=id.toLowerCase().split('/'),group=parts[1],page=parts.slice(2).join('/');
+		if (page==='overview' || group==='status'&&!page) return 'fav-overview';
+		if (/monitor|statistics|bandwidth|traffic|realtime|graphs/.test(page)) return 'top';
+		if (/firewall|security|acl|zone|filtering/.test(page)) return 'fav-firewall';
+		if (/rout(e|es|ing)|pbr|policy-routing/.test(page)) return 'network';
+		if (/devices|clients|host|leases/.test(page)) return 'fav-devices';
+		if (/wireless|wifi|radio/.test(page)) return 'wifi';
+		if (/interfaces|switch|ports/.test(page)) return 'ports';
+		if (/dhcp|dns/.test(page)) return 'dhcp';
+		if (/log|event|history/.test(page)) return 'events';
+		if (/disk|storage|mount|backup/.test(page)) return 'disk';
+		if (/telegram/.test(page)) return 'telegram';
+		if (/diagnostic|health|test/.test(page)) return 'health';
+		if (/software|package|configuration|setting/.test(page)) return 'settings';
+		if (group==='network') return 'network';
+		if (group==='system') return 'system';
+		if (group==='status') return 'fav-overview';
+		if (group==='vpn') return 'fav-firewall';
+		return 'generic';
+	}
 	function systemFavoriteLinks() {
-		return systemFilterIds(systemFavoriteIds).map(function (id, index) {
+		return systemFilterIds(systemFavoriteIds).map(function (id) {
 			var r = systemPages.find(function (r) { return r.id === id; });
-			return h('a',{href:r.anchor.getAttribute('href'),text:r.title,title:r.title,'aria-label':r.title,'data-ui-index':String(index+1),'aria-current':r.anchor.pathname === location.pathname ? 'page' : null});
+			return h('a',{href:r.anchor.getAttribute('href'),title:r.title,'aria-label':r.title,'aria-current':r.anchor.pathname === location.pathname ? 'page' : null},[
+				h('span',{'class':'nf-ci nf-ui-fav-icon','data-i':systemFavoriteIcon(id),'aria-hidden':'true'}),
+				r.title
+			]);
 		});
 	}
 	function systemRenderFavs() {

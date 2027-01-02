@@ -205,7 +205,20 @@ function topCard() {
 		if(mapActive&&mode==='day'){
 			const visible=list.filter(r=>r.k!=='router'&&Number.isFinite(r.dd+r.du)&&r.dd+r.du>0),total=visible.reduce((a,r)=>a+r.dd+r.du,0);
 			if(total>0){const items=visible.map(r=>({name:rowsEl.get(r.k)?.nbox.querySelector('.nf-dv-t')?.textContent||r.name,bytes:r.dd+r.du}));const sig=JSON.stringify(items);if(!shareMap){shareMap=E('section',{class:'nf-top-share'});shareSignature='';}
-				if(sig!==shareSignature){shareSignature=sig;const track=E('div',{class:'nf-top-share-map',role:'img','aria-label':tr('Распределение среди показанных устройств')});const key=E('div',{class:'nf-top-share-key'});track.setAttribute('aria-label',items.map(r=>r.name+' '+nf1.format(100*r.bytes/total)+'%').join(', '));items.forEach((r,i)=>{const pct=nf1.format(100*r.bytes/total)+'%',part=E('div',{'data-color':String(i%8),title:r.name+' · '+fmtBytes(r.bytes)+' · '+pct},E('span',{},pct));part.style.flexBasis=(100*r.bytes/total)+'%';track.append(part);key.append(E('span',{},[E('i',{'data-color':String(i%8)}),E('b',{},r.name),E('small',{},pct)]));});shareMap.replaceChildren(E('strong',{},tr('Распределение среди показанных устройств')),track,key,E('small',{},tr('Доли за сутки среди показанных устройств, без трафика роутера.')));}
+				if(sig!==shareSignature){
+					shareSignature=sig;
+					const track=E('div',{class:'nf-top-share-map',role:'img'}), key=E('ul',{class:'nf-top-share-key'});
+					const access=[];
+					items.forEach((r,i)=>{
+						const pct=nf1.format(100*r.bytes/total)+'%', amount=fmtBytes(r.bytes), title=r.name+' · '+amount+' · '+pct, color=String(i%8);
+						const part=E('div',{'data-color':color,title},E('span',{'aria-hidden':'true'},pct));
+						part.style.flexBasis=(100*r.bytes/total)+'%';track.appendChild(part);
+						access.push(r.name+' '+pct);
+						key.appendChild(E('li',{title},[E('i',{'data-color':color,'aria-hidden':'true'}),E('b',{},r.name),E('small',{},pct)]));
+					});
+					track.setAttribute('aria-label',access.join(', '));
+					shareMap.replaceChildren(E('strong',{},tr('Распределение среди показанных устройств')),track,key,E('small',{},tr('Доли за сутки среди показанных устройств, без трафика роутера.')));
+				}
 				nodes.unshift(shareMap);
 			}
 		}

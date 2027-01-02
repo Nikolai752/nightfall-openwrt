@@ -133,7 +133,8 @@
 		root.setAttribute('data-nf-material', v.style === '' && (v.materialMode || v.bg === 'material') ? 'on' : 'off');
 		root.setAttribute('data-md-intensity', pick(v.mdIntensity,['natural','soft','bright','bold'],'soft'));
 		root.setAttribute('data-md-variant', v.materialMode && v.materialGlass ? 'glass' : 'solid');
-		root.setAttribute('data-nf-chart', pick(v.chart, [ 'area', 'line', 'bars', 'step', 'points', 'line-points', 'range', 'heat', 'distribution', 'duplex', 'zones', 'correlation' ], 'area'));
+		root.setAttribute('data-nf-chart', pick(v.chart, [ 'area', 'line', 'bars', 'step', 'points', 'line-points' ], 'area'));
+		Object.keys(CHART_EXTRAS).forEach(function(k) { root.setAttribute('data-nf-chart-'+k, prefs[CHART_EXTRAS[k]] === true ? 'on' : 'off'); });
 		root.setAttribute('data-nf-lw', pick(String(v.chartW), [ '1', '2', '3' ], '2'));
 		root.setAttribute('data-nf-grid', v.chartGrid === false ? 'off' : 'on');
 		root.setAttribute('data-nf-thr', v.chartThr ? 'on' : 'off');
@@ -179,6 +180,7 @@
 		var st = root.style;
 		CUS_VARS.forEach(function (n) { st.removeProperty(n); });
 		root.removeAttribute('data-nf-cus');
+		root.removeAttribute('data-nf-custom-radius');
 		if (!v.cusOn) return;
 		var bg = hex6(v.cusBg), card = hex6(v.cusCard), tx = hex6(v.cusText), mix = function (a, pc, b) { return 'color-mix(in srgb, ' + a + ' ' + pc + '%, ' + b + ')'; };
 		if (bg) {
@@ -205,7 +207,7 @@
 			st.setProperty('--text-color-highest', tx); st.setProperty('--text-color-high', tx); st.setProperty('--text-color-medium', mix(tx, muted, base)); st.setProperty('--text-color-low', mix(tx, 40, base));
 		}
 		var r = Math.max(0, Math.min(28, +v.cusRadius || 0));
-		if (r) { st.setProperty('--nf-radius', r + 'px'); st.setProperty('--nf-radius-sm', Math.max(2, Math.round(r / 2)) + 'px'); st.setProperty('--nf-radius-in', Math.round(r * .65) + 'px'); root.setAttribute('data-nf-radius', 'md'); }
+		if (r) { st.setProperty('--nf-radius', r + 'px'); st.setProperty('--nf-radius-sm', Math.max(2, Math.round(r / 2)) + 'px'); st.setProperty('--nf-radius-in', Math.round(r * .65) + 'px'); root.setAttribute('data-nf-radius', 'md'); root.setAttribute('data-nf-custom-radius', ''); }
 		if (CUS_FONTS[v.cusFont]) st.setProperty('--font-sans', CUS_FONTS[v.cusFont]);
 		if (CUS_SHADOWS[v.cusShadow]) st.setProperty('--nf-shadow-card', CUS_SHADOWS[v.cusShadow]);
 		root.setAttribute('data-nf-cus', '1');
@@ -251,6 +253,15 @@
 	}
 
 	function set(key, value) {
+		if (key === 'chart') {
+			if (typeof value !== 'string') return;
+			// A stale caller may still request one of the former special modes.
+			if (Object.prototype.hasOwnProperty.call(CHART_EXTRAS,value)) {
+				prefs[CHART_EXTRAS[value]] = true;
+				value = 'area';
+			}
+			else if (['area','line','bars','step','points','line-points'].indexOf(value) < 0) return;
+		}
 		if (Object.prototype.hasOwnProperty.call(EXTRA_PREF_SCHEMA,key)) { if (!validExtraPref(key,value) || prefs[key] === value) return; }
 		if(key === 'favoritePages' || key === 'uiFavorites') return;
 		if (systemKey(key)) {

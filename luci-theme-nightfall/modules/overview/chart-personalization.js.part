@@ -11,10 +11,17 @@ const NF_CHART_CONTEXT = {
 	zones: key => ['cpu', 'mem', 'temp'].includes(key),
 	correlation: key => ['wan', 'net'].includes(key)
 };
+const NF_DETAIL_EXTRA = {
+ range: 'Диапазон min–max', heat: 'Тепловая лента', distribution: 'Распределение',
+ duplex: 'Два направления WAN', zones: 'Зоны загрузки', correlation: 'Скорость ↔ задержка'
+};
+function nfExtraChartModes(key) {
+ return Object.keys(NF_DETAIL_EXTRA).filter(k => nfChartOn('chart-'+k) && NF_CHART_CONTEXT[k](key));
+}
 function nfChartAttr(name) { return document.documentElement.getAttribute('data-nf-' + name); }
 function nfChartOn(name) { return nfChartAttr(name) === 'on'; }
-function nfChartKind(key) {
-	const k = nfChartAttr('chart') || 'area', valid = Object.prototype.hasOwnProperty.call(NF_CHART_CONTEXT,k) && NF_CHART_CONTEXT[k];
+function nfChartKind(key, extra) {
+ const base=nfChartAttr('chart'), k=extra && nfExtraChartModes(key).includes(extra) ? extra : ['points','line-points'].includes(base) ? base : '', valid = Object.prototype.hasOwnProperty.call(NF_CHART_CONTEXT,k) && NF_CHART_CONTEXT[k];
 	return valid && valid(key) ? k : '';
 }
 function nfChartValue(v, neg = false) { return typeof v === 'number' && Number.isFinite(v) && (neg || v >= 0) ? v : null; }
@@ -98,10 +105,10 @@ function nfChartColorLane(svg, x1,x2,y1,y2,cls) {
 }
 /* Render only explicitly new modes. Unsupported combinations retain the
  * established graph and tooltip; non-time plots disable time-based selection. */
-function nfChartRenderMode(ctx) {
+function nfChartRenderMode(ctx, extra) {
 	const { key,cfg,svg,xl,rows,series,W,H,X,Y,hi,lo,t0,win,end,range,data }=ctx;
-	const kind=nfChartKind(key);
-	if (!kind) return { time:true, description: Object.prototype.hasOwnProperty.call(NF_CHART_CONTEXT,nfChartAttr('chart')) ? tr('Этот вид графика не подходит для показателя; сохранён штатный график.') : '' };
+	const kind=nfChartKind(key, extra);
+	if (!kind) return { time:true, description:'' };
 	const step=nfChartStep(data,range,key); svg.replaceChildren();
 	const grid=()=>nfChartGrid(svg,W,Y,[lo,lo+(hi-lo)*.25,lo+(hi-lo)*.5,lo+(hi-lo)*.75,hi]);
 	if(kind==='points'||kind==='line-points') {
@@ -333,28 +340,56 @@ function nfChartCompareNet(strip, button) {
 		if(!data){pane.append(E('p',{},tr('История недоступна.')));return}
 		const end=Number(data?.now), win=600,t0=end-win, rows=nfChartRows(data,t0,end+1).filter(r=>r[0]<=end);
 		if(!Number.isFinite(end)||rows.length<2){pane.append(E('p',{},tr('Недостаточно данных за выбранный период.')));return}
-		const W=600,H=205,L=58,R=12,plotW=W-L-R,step=nfChartStep(data,'h'),X=t=>L+(t-t0)*plotW/win,
-			wanMax=niceCeil(Math.max(12500,...rows.flatMap(r=>[nfChartValue(r[4])??0,nfChartValue(r[5])??0]))),pingMax=niceCeil(Math.max(20,...rows.map(r=>nfChartValue(r[7])??0))),
-			downY=v=>87-v*65/wanMax,pingY=v=>194-v*65/pingMax;
-		const vals=E('div',{class:'nf-dstats nf-chart-compare-values'}), graph=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none',class:'nf-chart-net-svg','aria-hidden':'true'}),
-			labels=E('div',{class:'nf-dx'}),slider=E('input',{type:'range',min:0,max:rows.length-1,step:1,'aria-label':tr('Выбранный момент сравнения')});
-		pane.append(vals,graph,labels,slider,E('p',{class:'nf-chart-analysis-note'},tr('Приём / отдача и пинг используют отдельные шкалы; пропуски не заменяются нулями. Совпадение не доказывает причинность.')));
+		const W=600,H=80,step=nfChartStep(data,'h'),X=t=>(t-t0)*W/win,
+			wanMax=niceCeil(Math.max(12500,...rows.flatMap(r=>[nfChartValue(r[4])??0,nfChartValue(r[5])??0]))),pingMax=niceCeil(Math.max(20,...rows.map(r=>nfChartValue(r[7])??0)));
 		const bits=wanMax*8,unit=bits>=1e9?tr('Гбит/с'):bits>=1e6?tr('Мбит/с'):bits>=1e3?tr('Кбит/с'):tr('бит/с'),div=bits>=1e9?1e9:bits>=1e6?1e6:bits>=1e3?1e3:1;
-		for(let f=0;f<=4;f++){const x=L+plotW*f/4;graph.append(SVG('line',{class:'g',x1:x,x2:x,y1:22,y2:194}));}
-		const lane=(Y,arr,fmt)=>arr.forEach(v=>{graph.append(SVG('line',{class:'g',x1:L,x2:W-R,y1:Y(v),y2:Y(v)}));nfChartText(graph,L-6,Y(v)+4,fmt(v),'end')});
-		nfChartText(graph,L,12,tr('WAN')+' · '+unit);nfChartText(graph,L,116,tr('Пинг')+' · '+tr('мс'));
-		lane(downY,[0,wanMax*.5,wanMax],v=>nf1.format(v*8/div));lane(pingY,[0,pingMax*.5,pingMax],v=>nf0.format(v));
-		[[4,'nf-c-down',downY],[5,'nf-c-up',downY],[7,'nf-c-temp',pingY]].forEach(([col,cls,Y])=>nfChartPath(graph,nfChartSeriesPath(rows,r=>nfChartValue(r[col]),X,Y,step),'l '+cls));
-		const cur=SVG('line',{class:'nf-chart-zero',x1:0,x2:0,y1:0,y2:H});graph.append(cur);
-		const fshort=t=>nfChartLocalTime(t);
-		nfChartLabel(labels,[fshort(t0),fshort(t0+300),fshort(end)]);
+		const fshort=t=>nfChartLocalTime(t),vals=E('div',{class:'nf-dstats nf-chart-compare-values'}), graph=E('div',{class:'nf-chart-net-svg'}),
+			labels=E('div',{class:'nf-dx nf-net-times'}),slider=E('input',{type:'range',min:0,max:rows.length-1,step:1,'aria-label':tr('Выбранный момент сравнения')});
+		const cursors=[],plots=[];
+		// Text stays in HTML at the font size of the active theme. Only the data
+		// geometry scales with the plot. A shared grid keeps both lanes/time in sync.
+		function lane(name,max,format,series) {
+			const title=E('div',{class:'nf-net-lane-title'},name),axis=E('div',{class:'nf-net-axis','aria-hidden':'true'},[max,max/2,0].map(v=>E('span',{},format(v)))),
+				plot=E('div',{class:'nf-net-plot'}),svg=SVG('svg',{viewBox:'0 0 '+W+' '+H,preserveAspectRatio:'none','aria-hidden':'true'}),Y=v=>H-2-v*(H-4)/max;
+			plot.appendChild(svg);graph.append(title,axis,plot);plots.push(plot);
+			for(let f=0;f<=4;f++)svg.append(SVG('line',{class:'g',x1:W*f/4,x2:W*f/4,y1:2,y2:H-2}));
+			nfChartGrid(svg,W,Y,[0,max/2,max]);
+			let count=0;
+			for(const [col,cls] of series){
+				// Single points (including unknown cadence) are observations, not
+				// zero or a line across a gap. Round zero-length segments draw dots
+				// in CSS pixels even on a very broad desktop or narrow mobile chart.
+				let d='',prev=null;
+				for(const r of rows){
+					const v=nfChartValue(r[col]);if(v===null){prev=null;continue}
+					const join=prev!==null&&step!==null&&r[0]-prev<=step*1.5;
+					d+=(join?'L':'M')+X(r[0]).toFixed(2)+' '+Y(v).toFixed(2)+(join?'':'h0');
+					prev=r[0];count++;
+				}
+				nfChartPath(svg,d,'l '+cls);
+			}
+			const cur=SVG('line',{class:'nf-chart-zero',x1:0,x2:0,y1:0,y2:H});svg.append(cur);cursors.push(cur);
+			if(!count)plot.appendChild(E('span',{class:'nf-net-empty'},tr('Нет данных')));
+		}
+		lane(tr('WAN')+' · '+unit,wanMax,v=>nf1.format(v*8/div),[[4,'nf-c-down'],[5,'nf-c-up']]);
+		lane(tr('Пинг')+' · '+tr('мс'),pingMax,v=>nf0.format(v),[[7,'nf-c-temp']]);
+		nfChartLabel(labels,[fshort(t0),fshort(t0+300),fshort(end)]);graph.appendChild(labels);
+		pane.append(vals,graph,slider,E('p',{class:'nf-chart-analysis-note'},tr('Приём / отдача и пинг используют отдельные шкалы; пропуски не заменяются нулями. Совпадение не доказывает причинность.')));
 		function move(i){
-			const r=rows[i];if(!r)return;slider.value=i;cur.setAttribute('x1',X(r[0]));cur.setAttribute('x2',X(r[0]));
+			const r=rows[i];if(!r)return;slider.value=i;for(const cur of cursors){cur.setAttribute('x1',X(r[0]));cur.setAttribute('x2',X(r[0]))}
 			const fmt=(v,f)=>v==null?'—':f(v);
-			vals.replaceChildren(...[[tr('Выбрано'),fshort(r[0])],[tr('WAN · Приём'),fmt(nfChartValue(r[4]),v=>fmtRate(v).join(' '))],[tr('WAN · Отдача'),fmt(nfChartValue(r[5]),v=>fmtRate(v).join(' '))],[tr('Пинг'),fmt(nfChartValue(r[7]),v=>nf0.format(v)+' '+tr('мс'))]].map(([k,v])=>E('div',{class:'nf-ds'},[E('span',{},k),E('b',{},v)])));
+			const cells=[[tr('Выбрано'),fshort(r[0])],[tr('WAN · Приём'),fmt(nfChartValue(r[4]),v=>fmtRate(v).join(' '))],[tr('WAN · Отдача'),fmt(nfChartValue(r[5]),v=>fmtRate(v).join(' '))],[tr('Пинг'),fmt(nfChartValue(r[7]),v=>nf0.format(v)+' '+tr('мс'))]];
+			slider.setAttribute('aria-valuetext',cells.map(([k,v])=>k+': '+v).join(', '));
+			vals.replaceChildren(...cells.map(([k,v])=>E('div',{class:'nf-ds'},[E('span',{},k),E('b',{},v)])));
 		}
 		slider.addEventListener('input',()=>move(+slider.value));
-		graph.addEventListener('pointermove',ev=>{const r=graph.getBoundingClientRect();if(!r.width)return;const t=t0+Math.max(0,Math.min(1,((ev.clientX-r.left)/r.width*W-L)/plotW))*win;let i=0;for(let j=1;j<rows.length;j++)if(Math.abs(rows[j][0]-t)<Math.abs(rows[i][0]-t))i=j;move(i)});
+		function pick(ev){
+			const rect=ev.currentTarget.getBoundingClientRect();if(!rect.width)return;
+			const t=t0+Math.max(0,Math.min(1,(ev.clientX-rect.left)/rect.width))*win;
+			let i=0;for(let j=1;j<rows.length;j++)if(Math.abs(rows[j][0]-t)<Math.abs(rows[i][0]-t))i=j;
+			move(i);
+		}
+		for(const plot of plots){plot.addEventListener('pointermove',pick);plot.addEventListener('pointerdown',pick);}
 		move(rows.length-1);
 	}
 	button.addEventListener('click',()=>{

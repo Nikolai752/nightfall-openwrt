@@ -1,26 +1,25 @@
-/* Only the actual native login request's pending view. The existing view
- * submits first and appends its .spinning element 50ms later. A wide modal's
- * normal columns must no longer place that progress in the form half. */
-html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) {
- display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
- padding:0!important;gap:0!important;overflow:hidden!important;
+/* During native form navigation let the layout continue sizing the existing
+ * login panel (including selected clock and summary). Only hide their paint;
+ * display:none or a hard-coded progress card loses the user's geometry. */
+html body.nf-blank #modal_overlay > .modal.login.nf-login-pending > *,
+html body.nf-blank #modal_overlay > .modal.login.nf-login-pending::before,
+html body.nf-blank:has(#modal_overlay > .nf-login-progress) :is(.nf-lock,.nf-ls-gear) {
+ visibility:hidden!important;opacity:0!important;pointer-events:none!important;
 }
-html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) > .modal.login {
- display:block!important;position:relative!important;flex:0 0 auto!important;box-sizing:border-box!important;
- width:min(380px,calc(100vw - 24px))!important;max-width:min(380px,calc(100vw - 24px))!important;
- height:180px!important;max-height:calc(100vh - 24px)!important;max-height:calc(100dvh - 24px)!important;min-height:0!important;
- margin:0!important;padding:0!important;overflow:hidden!important;transform:none!important;animation:none!important;
-}
-html body.nf-blank #modal_overlay:has(> .modal.login > .spinning) > .modal.login::before {display:none!important}
-html body.nf-blank:has(#modal_overlay > .modal.login > .spinning) :is(.nf-lock,.nf-ls-gear) {display:none!important}
-html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {
- position:absolute!important;inset:0!important;grid-column:1/-1!important;
- display:flex!important;flex-direction:column!important;justify-content:flex-end!important;align-items:center!important;
- width:100%!important;height:100%!important;min-height:0!important;box-sizing:border-box!important;
- margin:0!important;padding:0 8px 18px!important;gap:0!important;text-align:center!important;overflow-wrap:anywhere;
-}
-html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {
+html body.nf-blank #modal_overlay > .nf-login-progress {
  --nf-login-progress-size:44px;
+ position:fixed!important;inset:0!important;z-index:911; /* immediately above the login panel (910) */
+pointer-events:none;
+ display:block!important;width:auto!important;height:auto!important;min-height:0!important;
+ margin:0!important;padding:0!important;box-sizing:border-box!important;text-align:center!important;
+ color:var(--nf-text);background:transparent!important;
+}
+html body.nf-blank #modal_overlay > .nf-login-progress > span {
+ position:absolute;inset-inline:8px;top:calc(50% + var(--nf-login-progress-size)/2 + 10px);
+ text-align:center;overflow-wrap:anywhere;
+}
+html body.nf-blank #modal_overlay > .nf-login-progress::before {
+
  position:absolute!important;top:calc(50% - var(--nf-login-progress-size) / 2)!important;left:calc(50% - var(--nf-login-progress-size) / 2)!important;right:auto!important;bottom:auto!important;
  /* Position with layout coordinates. An individual rotate must never
   * rotate a translate(-50%,-50%) vector and make the circle orbit. */
@@ -37,12 +36,11 @@ html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::b
 }
 @keyframes nf-login-progress-rotate {to{rotate:1turn}}
 @media (max-height:220px) {
- html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning {padding-bottom:6px!important}
- html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {--nf-login-progress-size:28px}
+ html body.nf-blank #modal_overlay > .nf-login-progress {--nf-login-progress-size:28px}
 }
 /* With reduced motion or the theme's effects disabled, retain the
  * visible ring but stop rotating it. No SVG/resource is required. */
-html[data-nf-motion="off"] body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {animation:none!important}
+html[data-nf-motion="off"] body.nf-blank #modal_overlay > .nf-login-progress::before {animation:none!important}
 @media (prefers-reduced-motion:reduce) {
- html body.nf-blank #modal_overlay > .modal.login:has(> .spinning) > .spinning::before {animation:none!important}
+ html body.nf-blank #modal_overlay > .nf-login-progress::before {animation:none!important}
 }

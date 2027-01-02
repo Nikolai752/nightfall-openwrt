@@ -14,6 +14,12 @@ html[data-nf-glass=on] body.nf-blank .nf-ls-dialog{background:color-mix(in srgb,
 .nf-ls-label input[type=text]{min-width:0;width:58%;font-size:13px}
 .nf-ls-options{display:flex;gap:5px;flex-wrap:wrap}
 .nf-ls-options .cbi-button{flex:1 0 auto;min-height:34px;max-width:100%;font-size:12px;white-space:normal}
+/* Six equal seasonal choices: keep the final option from stretching across
+ * the dialog on a line by itself. At narrow widths use three complete rows. */
+.nf-ls-options.nf-ls-season-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr}
+.nf-ls-season-options>.cbi-button{width:100%;min-width:0;min-height:44px;padding-inline:8px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:360px){.nf-ls-options.nf-ls-season-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .nf-ls-options [aria-pressed=true]{color:var(--nf-accent);background:color-mix(in srgb,var(--nf-accent) 13%,var(--nf-card));border-color:var(--nf-accent)}
 .nf-ls-cell{display:grid;grid-template-columns:1fr minmax(0,55%);align-items:center;gap:6px;font-size:13px;margin:6px 0}
 .nf-ls-cell>button{text-align:left;white-space:normal;min-height:36px}
@@ -28,6 +34,10 @@ html[data-nf-glass=on] body.nf-blank .nf-ls-dialog{background:color-mix(in srgb,
 .nf-ls-calendar{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;background:var(--nf-card);border:1px solid var(--nf-stroke);border-radius:var(--nf-radius-sm);padding:8px;color:var(--nf-text);font-size:12px;margin:0 0 8px}
 .nf-ls-calendar strong{font-size:24px;color:var(--nf-accent)}
 .nf-ls-calendar[hidden],.nf-ls-face[hidden],.nf-ls-welcome[hidden],.nf-stats[hidden]{display:none!important}
+/* The visible calendar tile supplies the date; keep the date under the
+ * clock in both native and custom faces when the tile is switched off. */
+body.nf-blank:has(.modal.login .nf-ls-calendar:not([hidden])) .nf-lock > span,
+body.nf-blank:has(.modal.login .nf-ls-calendar:not([hidden])) .nf-lock .nf-ls-date{display:none!important}
 html[data-nf-ls-layout=wide] body.nf-blank #modal_overlay{align-items:center;padding:12px!important}
 html[data-nf-ls-layout=wide] body.nf-blank #modal_overlay > .modal.login{--nf-mw:880px;width:min(880px,100%);max-width:880px;padding:96px 29px 24px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);grid-auto-rows:auto;column-gap:28px;align-items:start;max-height:calc(100dvh - 24px);overflow:auto}
 html[data-nf-ls-layout=wide] body.nf-blank .modal.login::before{left:calc((100% - 28px)/4);top:20px;width:54px;height:54px;margin-left:-27px}
@@ -79,6 +89,32 @@ html[data-nf-ls-clocksize=xl] .nf-ls-segments svg{width:min(58px,19cqw)}
 html[data-nf-ls-clocksize=small] .nf-ls-segments svg{width:min(29px,13cqw)}
 .nf-ls-second-ring{font-size:12px;letter-spacing:0;width:40px;height:40px;display:grid;place-items:center;position:relative;border-radius:50%;color:var(--nf-text)}
 .nf-ls-second-ring::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--nf-ls-clock-accent) var(--seconds),var(--nf-stroke) 0);mask:radial-gradient(circle closest-side,transparent calc(100% - 4px),#000 calc(100% - 3px))}
+/* Small seconds indicators never shrink the original hours or move the login
+ * form. The stock native glyphs keep their own weight, size and coordinates. */
+.nf-lock>b[data-nf-ls-sec]::after{content:attr(data-nf-ls-sec);position:absolute;display:inline-grid;place-items:center;vertical-align:baseline;margin-inline-start:.35em;top:.52em;font:600 clamp(12px,.23em,21px)/1.1 system-ui,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--nf-text-dim);min-width:2ch}
+.nf-lock>b[data-nf-ls-sec-kind=ring]::after{width:1.75em;height:1.75em;top:.25em;border-radius:50%;background:radial-gradient(closest-side,var(--nf-bg) 77%,transparent 80%),conic-gradient(var(--nf-accent) var(--seconds),var(--nf-stroke) 0)}
+.nf-ls-second-readout{font:600 clamp(12px,4cqw,17px)/1.2 system-ui,sans-serif;letter-spacing:0;display:inline-flex;align-items:baseline;justify-content:center;gap:.22em;font-variant-numeric:tabular-nums;color:var(--nf-ls-clock-accent,var(--nf-text));min-width:2ch}
+.nf-lock .nf-ls-second-readout .nf-ls-second-unit{font-size:.67em!important}
+.nf-ls-second-readout.nf-ls-second-ring{display:grid;font-size:12px;width:32px;height:32px}
+.nf-ls-second-flip{background:linear-gradient(to bottom,var(--nf-card) 48%,var(--nf-stroke) 50%,var(--nf-card) 52%);border:1px solid var(--nf-stroke);border-radius:5px;padding:2px 6px}
+.nf-ls-second-segment{--nf-ls-seg-on:#b8f5de;--nf-ls-seg-off:#304747;background:#152a33;padding:3px 4px;gap:2px;border-radius:4px}
+.nf-ls-second-segment svg{width:9px;height:16px}
+html[data-nf-ls-clockaccent=cool] .nf-ls-second-segment{--nf-ls-seg-on:#9edbff}
+html[data-nf-ls-clockaccent=warm] .nf-ls-second-segment{--nf-ls-seg-on:#ffc6a5}
+.nf-ls-dial{position:relative;display:grid;place-items:center;line-height:0}
+.nf-ls-dial>.nf-ls-second-readout{position:absolute;left:50%;top:70%;transform:translate(-50%,-50%);background:var(--nf-bg);border-radius:8px;padding:1px 3px}
+.nf-ls-dial>.nf-ls-second-ring{width:26px;height:26px;padding:0;border-radius:50%}
+html[data-nf-ls-clockface=stack] .nf-ls-digits{position:relative}
+html[data-nf-ls-clockface=stack] .nf-ls-digits>.nf-ls-second-readout{position:absolute;inset-inline-start:calc(100% + 5px);bottom:.2em}
+html[data-nf-ls-clockface=dual] .nf-ls-clock-value>.nf-ls-second-readout{grid-column:1/-1;justify-self:center}
+.nf-ls-label.nf-ls-sec-label{min-height:32px;cursor:pointer}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]{appearance:none;-webkit-appearance:none;display:inline-block;position:relative;width:38px;height:22px;padding:0;border:1px solid var(--nf-stroke-strong);border-radius:20px;background:var(--nf-stroke);cursor:pointer}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]::before{content:'';position:absolute;inset-inline-start:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--nf-text)}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]:checked{background:var(--nf-accent)}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]:checked::before{inset-inline-start:19px;background:white}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]:focus-visible{outline:2px solid var(--nf-accent);outline-offset:3px}
+.nf-ls-label.nf-ls-sec-label>input[role=switch]:disabled{opacity:.55;cursor:default}
+@media(forced-colors:active){.nf-ls-label.nf-ls-sec-label>input[role=switch]{appearance:auto}.nf-ls-label.nf-ls-sec-label>input[role=switch]::before{display:none}}
 html[data-nf-ls-cardface=capsule] body.nf-blank .nf-stats .nf-st{border-radius:99px;text-align:center;padding:9px 5px}
 html[data-nf-ls-cardface=circle] body.nf-blank .nf-stats .nf-st{aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4px}
 html[data-nf-ls-cardface=gauge] body.nf-blank .nf-stats .nf-st[data-metric=cpu],html[data-nf-ls-cardface=gauge] body.nf-blank .nf-stats .nf-st[data-metric=mem]{background:linear-gradient(to top,color-mix(in srgb,var(--nf-accent) 22%,transparent) var(--nf-ls-gauge,0%),transparent 0),var(--nf-card)}

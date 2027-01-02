@@ -23,6 +23,13 @@
 .nf-ui-favorites a[aria-current=page],.nf-ui-sheet-favorites a[aria-current=page] { font-weight:650; color:var(--nf-accent); }
 .nf-ui-sheet-favorites { border-bottom:1px solid var(--nf-stroke); padding-bottom:6px; margin-bottom:6px; }
 .nf-ui-sheet-favorites > div { display:flex; flex-wrap:wrap; gap:4px; }
+.nf-ui-favorites .nf-ui-fav-icon,.nf-ui-sheet-favorites .nf-ui-fav-icon { display:none; }
+.nf-ci[data-i="fav-overview"] { --m:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='3'%20y='3'%20width='7'%20height='7'%20rx='1.5'/%3E%3Crect%20x='14'%20y='3'%20width='7'%20height='7'%20rx='1.5'/%3E%3Crect%20x='3'%20y='14'%20width='7'%20height='7'%20rx='1.5'/%3E%3Crect%20x='14'%20y='14'%20width='7'%20height='7'%20rx='1.5'/%3E%3C/svg%3E"); --c1:#387de0; --c2:#7e8ef7; }
+.nf-ci[data-i="fav-firewall"] { --m:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M12%202.5%2020%206v5c0%205-3.5%208.3-8%2010.5C7.5%2019.3%204%2016%204%2011V6Z'/%3E%3Cpath%20d='m8.5%2012%202.2%202.3%204.8-4.9'/%3E%3C/svg%3E"); --c1:#179660; --c2:#41bba7; }
+.nf-ci[data-i="fav-devices"] { --m:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='1.8'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Crect%20x='2.5'%20y='4'%20width='15'%20height='12'%20rx='1.8'/%3E%3Cpath%20d='M7%2020h6m-3-4v4'/%3E%3Crect%20x='16'%20y='11'%20width='5.5'%20height='9'%20rx='1.2'/%3E%3Cpath%20d='M18%2018h1.5'/%3E%3C/svg%3E"); --c1:#159bac; --c2:#5ab9f0; }
+html[data-nf-material="on"][data-nf-style=""] .nf-ci[data-i="fav-overview"] { --m:var(--md-i-status); background:var(--md-primary)!important; }
+html[data-nf-material="on"][data-nf-style=""] .nf-ci[data-i="fav-firewall"] { --m:var(--md-i-shield); background:var(--md-primary)!important; }
+html[data-nf-material="on"][data-nf-style=""] .nf-ci[data-i="fav-devices"] { --m:var(--md-i-devices); background:var(--md-primary)!important; }
 html[data-nf-ui-menu-width="344"] { --nf-ui-menu-width:344px; }
 html[data-nf-ui-menu-width="240"] { --nf-ui-menu-width:240px; }
 html[data-nf-ui-menu-alpha="70"] { --nf-ui-menu-alpha:70%; }
@@ -37,8 +44,19 @@ html[data-nf-ui-card-alpha="100"] { --nf-ui-card-alpha:100%; }
 	html[data-nf-nav=mini] .nf-ui-favorites { padding:0; text-align:center; }
 	html[data-nf-nav=mini] .nf-ui-favorites > strong { font-size:0; }
 	html[data-nf-nav=mini] .nf-ui-favorites > strong::before { content:'★'; font-size:14px; }
-	html[data-nf-nav=mini] .nf-ui-favorites a { font-size:0; }
-	html[data-nf-nav=mini] .nf-ui-favorites a::before { content:attr(data-ui-index); font-size:14px; }
+	html[data-nf-nav=mini] .nf-ui-favorites a { font-size:0; min-height:32px; display:flex; justify-content:center; align-items:center; }
+	html[data-nf-nav=mini] .nf-ui-favorites .nf-ui-fav-icon { display:inline-block; margin:0; vertical-align:0; }
+	html[data-nf-nav=mini] .nf-ui-favorites a[aria-current=page] {
+		background:var(--nf-hover); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nf-accent) 50%,transparent);
+	}
+	@media (forced-colors:active) {
+		html[data-nf-style][data-nf-nav=mini] body.nf-app .nf-ui-favorites .nf-ui-fav-icon {
+			forced-color-adjust:none; background:ButtonText!important; border-radius:0;
+			-webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat;
+		}
+		html[data-nf-nav=mini] .nf-ui-favorites .nf-ui-fav-icon::before { content:none!important; }
+		html[data-nf-nav=mini] .nf-ui-favorites a[aria-current=page] { outline:1px solid Highlight; outline-offset:-2px; }
+	}
 }
 @media (max-width:899px) {
 	/* An inner backdrop cannot reliably sample the original page through an
@@ -102,18 +120,47 @@ html[data-nf-ui-marks=true] .nf-badge[data-nf-ui-state] {
 }
 html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { min-width:0; }
 html[data-nf-ui-tabs] #maincontent .nfm-tabs:not(.nfm-diag-chips) > .nf-pill { display:none !important; }
-html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) { background:transparent !important; box-shadow:none !important; border-radius:0; border-bottom:1px solid var(--nf-stroke); }
-html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:0; background:transparent !important; box-shadow:none !important; color:var(--nf-text);}
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	background:transparent !important; box-shadow:none !important; border:0 !important; border-radius:0 !important;
+	border-bottom:1px solid var(--nf-stroke) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:0 !important; background:transparent !important; box-shadow:none !important; color:var(--nf-text);}
 html[data-nf-ui-tabs=line] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
 	box-shadow:inset 0 -3px var(--nf-accent) !important; color:var(--nf-text) !important; font-weight:650;
 }
-html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu) > :is(.active,.cbi-tab)::after {content:none;}
+/* The optional navigation modes own the entire active indicator. Keep the
+   native marker in theme mode and the independent diagnostic filter chips. */
+html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on)::after {content:none;}
 html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
-	background:var(--nf-card-alt) !important; border:1px solid var(--nf-stroke) !important; border-radius:var(--nf-radius); padding:3px; gap:3px;
+	--nf-tab-group:var(--nf-card-alt); --nf-tab-fill:color-mix(in srgb,var(--nf-accent) 10%,var(--nf-card)); --nf-tab-ink:var(--nf-text);
+	background:var(--nf-tab-group) !important; border:1px solid var(--nf-stroke) !important; border-radius:var(--nf-radius) !important; padding:3px; gap:3px;
+}
+html[data-nf-ui-tabs=segments][data-nf-style="glass"][data-nf-glass="on"] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	--nf-tab-group:var(--nf-glass-fill);
+	--nf-tab-fill:color-mix(in srgb,var(--nf-accent) 22%,var(--nf-glass-fill));
+	border-color:var(--nf-glass-bd) !important;
+}
+html[data-nf-ui-tabs=segments][data-nf-material="on"][data-nf-style=""] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	--nf-tab-group:var(--md-high); --nf-tab-fill:var(--md-cont); --nf-tab-ink:var(--md-on-cont);
+}
+html[data-nf-ui-tabs=segments][data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) {
+	--nf-tab-group:color-mix(in srgb,var(--md-high) var(--md-fill-card),transparent);
+	border-color:var(--md-glass-edge) !important;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+	html[data-nf-ui-tabs=segments][data-nf-glass="on"]:is([data-nf-style="glass"],[data-nf-material="on"][data-md-variant="glass"][data-nf-style=""]) #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)):not(.cbi-section *,.nfm-card *) {
+		-webkit-backdrop-filter:blur(var(--nf-gblur,28px)) saturate(160%) !important;
+		backdrop-filter:blur(var(--nf-gblur,28px)) saturate(160%) !important;
+	}
 }
 html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(li,.nfm-tab) {border:0; border-radius:var(--nf-radius-sm); box-shadow:none !important; background:transparent !important; color:var(--nf-text);}
 html[data-nf-ui-tabs=segments] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {
-	color:var(--nf-text) !important; background:var(--nf-card) !important; box-shadow:inset 0 0 0 1px var(--nf-accent) !important; font-weight:650;
+	color:var(--nf-tab-ink) !important; background:var(--nf-tab-fill) !important; box-shadow:inset 0 0 0 1px var(--nf-accent) !important; font-weight:650;
+}
+/* The Material active icon normally assumes a filled tonal container. In
+   line mode it is on the unfilled page, so use the page's foreground. */
+html[data-nf-ui-tabs=line][data-nf-material="on"][data-nf-style=""] #maincontent .nfm-tabs:not(.nfm-diag-chips) > .nfm-tab.nfm-ti.on::before {
+	background:var(--nf-text) !important;
 }
 @media(forced-colors:active) {
 	html[data-nf-ui-tabs] #maincontent :is(.tabs,.cbi-tabmenu,.nfm-tabs:not(.nfm-diag-chips)) > :is(.active,.cbi-tab,.nfm-tab.on) {outline:1px solid Highlight;outline-offset:-2px;}

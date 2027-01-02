@@ -186,6 +186,14 @@ html[data-nf-material="on"][data-nf-style=""] .nf-tile:is([data-tile="cpu"],[dat
 html[data-nf-material="on"][data-nf-style=""] .nf-tile[data-tile]:active {transform:scale(.982);border-radius:16px!important;}
 html[data-nf-material="on"][data-nf-style=""] .nf-tile[data-tile]:hover {outline:1px solid var(--md-outline);outline-offset:-1px;}
 html[data-nf-material="on"][data-nf-style=""] .nf-verdict {background:var(--md-surface);border-radius:28px;}
+/* Round is this preset's original Material geometry. Explicit choices and
+ * the custom editor control ordinary surfaces, not independent SVG tiles. */
+html[data-nf-material="on"][data-nf-style=""][data-nf-radius="sharp"] {--nf-md-radius-choice:2px;}
+html[data-nf-material="on"][data-nf-style=""][data-nf-radius="md"] {--nf-md-radius-choice:14px;}
+html[data-nf-material="on"][data-nf-style=""][data-nf-custom-radius] {--nf-md-radius-choice:var(--nf-radius);}
+html[data-nf-material="on"][data-nf-style=""]:is([data-nf-radius="sharp"],[data-nf-radius="md"],[data-nf-custom-radius]) :is(.cbi-section,fieldset.cbi-section,.nfm .nfm-card,.nf-dv-stat,.nf-dv-roster,.nf-dv-catalog,.nf-pop) {border-radius:var(--nf-md-radius-choice)!important;}
+html[data-nf-material="on"][data-nf-style=""]:is([data-nf-radius="sharp"],[data-nf-radius="md"],[data-nf-custom-radius]) .nf-live-grid:not([data-nf-form]):not([data-nf-face="list"]) .nf-tile[data-tile] {border-radius:var(--nf-md-radius-choice)!important;}
+
 html[data-nf-material="on"][data-nf-style=""] .nf-verdict[data-k="ok"] {background:var(--md-green-bg);}
 html[data-nf-material="on"][data-nf-style=""] .nf-live-h,html[data-nf-material="on"][data-nf-style=""] .nf-md-label {font-size:15px;}
 html[data-nf-material="on"][data-nf-style=""] .nf-fold.svelte,html[data-nf-material="on"][data-nf-style=""] .nf-fold {border-radius:22px!important;}
@@ -580,4 +588,61 @@ html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-g
 html[data-nf-style="glass"][data-nf-glass="on"] :is(.nf-safe-report,.nf-watch-fly) :focus-visible,
 html[data-nf-material="on"][data-nf-style=""][data-md-variant="glass"][data-nf-glass="on"] :is(.nf-safe-report,.nf-watch-fly) :focus-visible {
  outline:2px solid var(--nf-text)!important;outline-offset:2px!important;
+}
+
+/* Android Glass uses an accent-aware, tonal frosted surface, without two backdrop filters on the native WAN box. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+@media not (forced-colors:active) {
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] {
+ --md-fill-card:clamp(52%,calc(23% + 30% * var(--nf-gk,1)),82%);--md-popup-base:clamp(62%,calc(34% + 29% * var(--nf-gk,1)),89%);--md-fill-rail:clamp(59%,calc(29% + 31% * var(--nf-gk,1)),88%);
+ --nf-shape-edge:color-mix(in srgb,var(--md-outline) 58%,transparent);--md-glass-edge:rgb(255 255 255 /.39);--md-glass-shine:rgb(255 255 255 /.02);
+}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on]:is([data-nf-gtone=dark],[data-nf-gtone=auto][data-darkmode=true]) {
+ --md-fill-card:clamp(66%,calc(34% + 33% * var(--nf-gk,1)),87%);--md-popup-base:clamp(74%,calc(40% + 35% * var(--nf-gk,1)),95%);--md-fill-rail:clamp(63%,calc(31% + 33% * var(--nf-gk,1)),91%);--md-glass-edge:rgb(255 255 255 /.19);
+}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox {background:color-mix(in srgb,var(--md-surface) 12%,transparent)!important;border-color:color-mix(in srgb,var(--md-outline) 52%,transparent)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox-body {background:transparent!important}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox-head.active {background:color-mix(in srgb,var(--md-primary) 16%,transparent)!important;color:var(--md-text)!important}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view :is(.nf-tile,.cbi-section,.nf-fold) {
+--md-dim:color-mix(in srgb,var(--md-g-text) 67%,black);--md-text:color-mix(in srgb,var(--md-g-text) 68%,black);
+}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on]:is([data-nf-gtone=dark],[data-nf-gtone=auto][data-darkmode=true]) #view :is(.nf-tile,.cbi-section,.nf-fold) {
+--md-dim:color-mix(in srgb,var(--md-g-text) 43%,white);--md-text:color-mix(in srgb,var(--md-g-text) 25%,white);
+}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .nf-verdict[data-k] {
+background:color-mix(in srgb,color-mix(in srgb,var(--md-surface) 86%,var(--nf-vd,var(--md-primary))) var(--md-fill-card),transparent)!important;
+backdrop-filter:blur(var(--nf-gblur,26px)) saturate(140%);-webkit-backdrop-filter:blur(var(--nf-gblur,26px)) saturate(140%);
+box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nf-vd,var(--md-primary)) 28%,transparent)!important;
+}
+}
+}
+
+@media (prefers-reduced-transparency:reduce) {
+ html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] {
+  --md-fill-card:100%!important;--md-fill-popup:100%!important;--md-fill-rail:100%!important;
+ }
+ html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view :is(.nf-verdict[data-k],.cbi-section .ifacebox) {
+   background:var(--md-surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+}
+
+/* Optional ambient planes on the default Material backdrop ONLY. Photographs and live seasons are never covered. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+@media not (forced-colors:active) {
+/* Tonal plane only underneath the ANDROID default wallpaper. Seasonal/custom images are untouched. */
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on][data-nf-bg=material] body:not(.nf-blank) {
+background-image:
+ radial-gradient(ellipse 52vw 52vw at 83% -35%,transparent 73%,color-mix(in srgb,var(--md-primary) 18%,transparent) 74%,color-mix(in srgb,var(--md-primary) 18%,transparent) 85%,transparent 86%),
+ radial-gradient(ellipse 86vw 64vw at -8% 101%,color-mix(in srgb,var(--md-icon-two) 14%,transparent) 50%,transparent 51%),
+ radial-gradient(ellipse at 91% -12%,color-mix(in srgb,var(--md-primary) 52%,transparent),transparent 58%),
+ linear-gradient(128deg,var(--md-highest),var(--md-canvas) 43%,var(--md-cont) 100%)!important;
+}
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on][data-nf-bg=material][data-darkmode=true] body:not(.nf-blank) {
+background-image:
+ radial-gradient(ellipse 52vw 52vw at 83% -35%,transparent 73%,color-mix(in srgb,var(--md-primary) 14%,transparent) 74%,color-mix(in srgb,var(--md-primary) 14%,transparent) 85%,transparent 86%),
+ radial-gradient(ellipse 86vw 64vw at -8% 101%,color-mix(in srgb,var(--md-icon-two) 13%,transparent) 50%,transparent 51%),
+ radial-gradient(ellipse at 91% -12%,color-mix(in srgb,var(--md-primary) 29%,transparent),transparent 58%),
+ linear-gradient(128deg,var(--md-highest),var(--md-canvas) 43%,var(--md-cont) 100%)!important;
+}
+}
 }

@@ -51,6 +51,11 @@ async function refreshSyntheticHistory(p){
   };
  });
  await p.waitForFunction(()=>window.__nfFreshHistoryReplies>0&&
-  ['net','loss'].every(k=>{const t=document.querySelector('[data-tile='+k+']'),age=t?.querySelector('.nf-ov-age');return age?.textContent.includes('Образец')&&!t.hasAttribute('data-nf-stale')}),null,{timeout:35000});
+  ['net','loss'].every(k=>{
+   const t=document.querySelector('[data-tile='+k+']'),age=t?.querySelector('.nf-ov-age');
+   // A valid elapsed-time label contains a number. The separate stale markers
+   // exclude a cached reading; lack of a measurement has no elapsed value.
+   return age&&/\d/.test(age.textContent)&&!age.hasAttribute('data-stale')&&!t.hasAttribute('data-nf-stale');
+  }),null,{timeout:35000});
 }
 module.exports={stockGeometry,assertStockRestored,refreshSyntheticHistory};

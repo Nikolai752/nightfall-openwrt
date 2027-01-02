@@ -60,7 +60,7 @@ const badge={},title={},vdMoreAttrs={},vdMore={toggleAttribute(){},setAttribute(
 // Exported configurations must survive a round trip, including long CSVs, signed coordinates and cell arrays.
 const sysDef=section(T+'theme/system-personalization.js.part','function systemDefaults()', 'function systemScheduled()');
 const sysKey=section(T+'theme/system-personalization.js.part','function systemKey(', '/* Store only canonical');
-const defs=Function(sysDef+sysKey+section(T+'theme/preferences-sync.js.part','var EXTRA_PREF_SCHEMA =','var BG_CATEGORIES')+';return {DEFAULTS,PRESETS,BGS,systemKey,systemValid,EXTRA_PREF_SCHEMA,validExtraPref}')();
+const defs=Function(sysDef+sysKey+section(T+'theme/preferences-sync.js.part','var EXTRA_PREF_SCHEMA =','var BG_CATEGORIES')+';return {DEFAULTS,PRESETS,BGS,systemKey,systemValid,EXTRA_PREF_SCHEMA,validExtraPref,normalizeLegacyChart,CHART_EXTRAS}')();
 const tileIds=Object.fromEntries(defs.DEFAULTS.ovOrder.split(',').map(k=>[k,k]));
 const clean=bind(section(T+'theme/backup.js.part','function cleanPrefs(','function importPrefs('),'cleanPrefs',{...defs,TILE_NAMES:tileIds,LAYOUTS:[['std'],['min']]});
 assert.deepStrictEqual(clean(defs.DEFAULTS),defs.DEFAULTS);
@@ -69,7 +69,13 @@ assert.deepStrictEqual(clean(custom),custom);
 assert.strictEqual(clean({ovTileFace:'unsupported',ovWatchKeys:'net,net',ovQuickOrder:'wifi,rm',ovMonitorOrder:'update,check,wake,copy,save,wifi,net,ssh'}),null);
 assert.deepStrictEqual(clean({ovTileFace:'list',ovWatch:true,ovWatchKeys:'net,cpu'}),{ovTileFace:'list',ovWatch:true,ovWatchKeys:'net,cpu'});
 for(const form of defs.EXTRA_PREF_SCHEMA.ovTileForm[2].split(' ')) assert.deepStrictEqual(clean({ovTileForm:form}),{ovTileForm:form});
-for(const chart of ['area','line','bars','step','points','line-points','range','heat','distribution','duplex','zones','correlation']) for(const chartPal of ['accent','vivid','mono','warm','cool','sunset','neon','pastel','nord','dracula','contrast','forest','jewel','solar','ink','terminal','cmyk']) assert.deepStrictEqual(clean({chart,chartPal}),{chart,chartPal});
+for(const chart of ['area','line','bars','step','points','line-points']) for(const chartPal of ['accent','vivid','mono','warm','cool','sunset','neon','pastel','nord','dracula','contrast','forest','jewel','solar','ink','terminal','cmyk']) assert.deepStrictEqual(clean({chart,chartPal}),{chart,chartPal});
+for(const [chart,key] of Object.entries(defs.CHART_EXTRAS)){
+ assert.deepStrictEqual(clean({chart}),{chart:'area',[key]:true});
+ assert.deepStrictEqual(clean({chart,line:'invalid',[key]:false}),{chart:'area',[key]:false});
+ assert.deepStrictEqual(clean({chart:'line',[key]:true}),{chart:'line',[key]:true});
+ assert.deepStrictEqual(clean({chart:'line',[key]:'true'}),{chart:'line'});
+}
 assert.strictEqual(clean({chart:'unsupported',chartPal:'outside'}),null);
 assert.strictEqual(clean({summary:'off',rev:42,visual:{}}),null,'server policy does not travel in theme JSON');
 assert.strictEqual(clean({mode:'unsupported',loginCells:['x'],wxLon:'181',nightFrom:'25:00',ovOrder:'cpu,cpu',ovThrCpu:'99,10'}),null);

@@ -170,15 +170,20 @@ return view.extend({
 				form.submit();
 
 			window.setTimeout(() => {
-				dlg.querySelectorAll('*').forEach((node) => {
-					node.style.display = 'none';
-				});
-				dlg.appendChild(E('div', {
-					class: 'spinning',
+				/* Keep the selected panel in normal flow. Hiding or removing its
+				 * children from layout changes its intrinsic height while authenticating. */
+				dlg.classList.add('nf-login-pending');
+				dlg.inert = true;
+				const progress = E('div', {
+					class: 'spinning nf-login-progress',
 					role: 'status',
 					'aria-live': 'polite',
 					'aria-atomic': 'true'
-				}, _('Logging in…')));
+				}, [ E('span', {}, _('Logging in…')) ]);
+				/* A glass card can create a containing block for fixed descendants.
+				 * Make status a sibling so it stays centered in the viewport, including
+				 * when the actual form scrolls, changes columns or resizes. */
+				dlg.parentNode.insertBefore(progress, dlg.nextSibling);
 			}, 50);
 		});
 

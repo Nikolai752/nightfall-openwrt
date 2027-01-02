@@ -335,9 +335,17 @@ html[data-nf-style="mac"][data-nf-radius="round"] { --nf-radius: 22px; --nf-radi
 html[data-nf-radius="sharp"] .nf-tile, html[data-nf-radius="sharp"] .nf-newdev, html[data-nf-radius="sharp"] .nfm .nfm-card, html[data-nf-radius="sharp"] .nfm .nfm-tile, html[data-nf-radius="sharp"] .nf-pop { border-radius: var(--nf-radius); }
 html[data-nf-radius="sharp"] .nf-linkbtn, html[data-nf-radius="sharp"] .nf-live-acts .nf-linkbtn { border-radius: 2px; }
 
-/* названия тем в панели «Персонализация» переносятся на вторую строку, а не обрезаются */
-.nf-pop .nf-seg.nf-presets button, .nf-pop .nf-seg.nf-seg-grid button { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; height: auto; min-height: 34px; padding: 5px 4px; overflow-wrap: break-word; word-break: normal; }
-.nf-pop .nf-seg.nf-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Size the choices to the panel, not the viewport. One or two full words
+ * are more useful than squeezing a third button in and splitting its name. */
+.nf-pop .nf-seg { flex-wrap:wrap; }
+.nf-pop .nf-seg > button { flex:1 1 auto; min-width:min-content; text-wrap:wrap; white-space:normal; overflow-wrap:normal; word-break:normal; }
+.nf-pop .nf-seg:is(.nf-presets,.nf-seg-grid) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(120px * var(--nf-fsz, 1))),1fr)); gap:4px; }
+.nf-pop .nf-seg:is(.nf-presets,.nf-seg-grid) > button { min-width:0; height:auto; min-height:34px; padding:5px 4px; line-height:1.2; white-space:normal; overflow-wrap:normal; word-break:normal; overflow:visible; text-overflow:clip; }
+
+/* A long preference label wraps as words beside, never under, its own switch. */
+.nf-pop .nf-ov-studio .nf-pop-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:9px; }
+.nf-pop .nf-ov-studio .nf-pop-row > span:first-child { min-width:0; white-space:normal; overflow-wrap:normal; word-break:normal; line-height:1.35; }
+.nf-pop .nf-ov-studio .nf-pop-row > .cbi-checkbox { justify-self:end; }
 
 /* плашка «Новое устройство»: кнопки — мягкие «таблетки», без серого прямоугольника при наведении */
 html .nf-newdev .nf-linkbtn {

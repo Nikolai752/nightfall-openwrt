@@ -90,6 +90,14 @@ try {
 		for (const key of keys) assert(!conflicts.has(ctx.sfh(ctx.trimws(key))), `${lang}: conflicting translation for ${key}`);
 		assert.deepEqual(keys.map(trKey => tr(trKey)), expected[lang]);
 		assert.equal(tr("Южный берег"), {en:"Vice Coast","zh-cn":"南部海岸",ru:"Южный берег"}[lang]);
+		const overviewCopy=[
+			['Время с последнего замера','Time since the last reading','距上次测量的时间'],
+			['Последний замер: %s с назад','Last reading: %s s ago','上次测量：%s 秒前'],
+			['Последний замер: %s с назад · данные устарели','Last reading: %s s ago · out of date','上次测量：%s 秒前 · 数据已过时'],
+			['Нет достоверных данных','No reliable data','无可靠数据'],
+			['Как на ПК','Same as PC','同桌面端']
+		];
+		for(const row of overviewCopy){assert(!conflicts.has(ctx.sfh(ctx.trimws(row[0]))));assert.equal(tr(row[0]),row[{ru:0,en:1,'zh-cn':2}[lang]]);}
 		for (const [a,b] of [[0,1],[2,3],[4,5]]) {
 			const newline = a === 4 ? '\n' : '\n\n';
 			const msg = tr(keys[a]) + newline + tr(keys[b]);
@@ -106,6 +114,6 @@ try {
 			assert.equal(header.match(/\n/g).length,1);
 			assert(!header.includes('\\n'));
 		}
-		console.log(`Compiled LuCI catalogs ${lang}: confirmation, gallery, backup, CSV, community menu and page search passed`);
+		console.log(`Compiled LuCI catalogs ${lang}: confirmation, gallery, backup, CSV, community menu, page search and Overview reading labels passed`);
 	}
 } finally { fs.rmSync(temp, {recursive:true, force:true}); }

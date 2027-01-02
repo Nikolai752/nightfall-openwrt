@@ -43,6 +43,22 @@ const probe=winter.replace('startGallery();','startGallery(); window.ledgeProbe=
    }
    // A changing shape whose geometry has not been measured yet must not
    // temporarily acquire a floating rectangular cap; stock returns normally.
+   // Native rounded cards must also support their snow at the actual
+   // corner shoulder. The floor, interaction and custom contour stay intact.
+   {
+    grid.removeAttribute('data-nf-form');delete el.nfContour;el.style.removeProperty('clip-path');
+    for(const radius of [12,26,38]){
+      el.style.borderRadius=radius+'px';
+      const native=NFSeasonModules.winter(api);native.update(0,0,false,pointer,cfg);
+      const q=ledgeProbe(),s=q.surfaces.find(s=>s!==q.floor),r=el.getBoundingClientRect();
+      fail(s?.profile?.key.startsWith('rounded:'),'native rounded cap missing');
+      const dx=s.x-r.left,actual=q.baseY(s,s.x)-r.top,expected=radius*(1-Math.sqrt(1-Math.pow(1-dx/radius,2)));
+      fail(Math.abs(actual-expected)<1,'unsupported native card snow');
+      fail(Math.abs(q.top(s,s.x)-q.baseY(s,s.x))<.05&&Math.abs(q.top(s,s.x+s.w)-q.baseY(s,s.x+s.w))<.05,'abrupt native card snow ends');
+      native.destroy();n++;
+    }
+    el.style.removeProperty('border-radius');grid.dataset.nfForm='flower';
+   }
    delete el.nfContour;const scene=NFSeasonModules.winter(api);scene.update(0,0,false,pointer,cfg);fail(!ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor),'unmeasured tile floating cap');grid.removeAttribute('data-nf-form');el.style.removeProperty('clip-path');ledgeProbe().layout(999);fail(ledgeProbe().surfaces.some(s=>s!==ledgeProbe().floor&&!s.profile),'stock ledge not restored');scene.destroy();return n+2;
   },{w,h});checked+=res;assert.deepEqual(errors,[]);await page.close();
  }}finally{await browser.close();}console.log('PASS',engine,checked,'contour snow, lane, dig and fallback cases');

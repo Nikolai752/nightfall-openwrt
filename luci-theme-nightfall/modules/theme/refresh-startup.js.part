@@ -54,6 +54,7 @@
 		refs.dayFrom.value = prefs.dayFrom || '07:00';
 		pop.querySelector('.nf-pop-times').toggleAttribute('data-on', !!prefs.schedule);
 		[ 'chartSmooth', 'chartGrid', 'chartShine', 'ovRing', 'chartThr', 'loginClock', 'loginInfo', 'ovLive', 'ovBadges', 'navMini', 'netBar', 'constLogin', 'constApp', 'hints', 'ovTop', 'ovApps', 'ovBlock', 'ovWifi', 'ovEvents', 'ovHealth', 'ovQuick' ].forEach(function (k) { refs[k].checked = k === 'constApp' || k === 'chartThr' ? !!prefs[k] : prefs[k] !== false; });
+		Object.keys(CHART_EXTRAS).forEach(function(k) { refs[CHART_EXTRAS[k]].checked = prefs[CHART_EXTRAS[k]] === true; });
 		refs.motion.checked = !!prefs.motion;
 		refs.liteAuto.checked = prefs.liteAuto !== false;
 		refs.ovWide.checked = !!prefs.ovWide;

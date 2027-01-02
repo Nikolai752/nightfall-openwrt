@@ -20,6 +20,9 @@ async function safeFixture(c,a=[]){
  const n=path.basename(c);
  if(n==='nightfall-stats'){if(studioFixture.statsFailures>0){studioFixture.statsFailures--;return '{';}if(!studioFixture.seedAdversity)j++;return JSON.stringify({up:521000+j*8,load:[.32,.42,.29],cpu:[[2000+j*90,0,500+j*40,9000+j*670,0,0,0,0],[1000+j*43,0,200+j*20,4500+j*337,0,0,0,0]],mem:{total:524288,free:172000,avail:351000,buffers:15000,cached:140000,shmem:2000,sreclaim:6000,swap:0,swapfree:0},flash:[190000,35200],tmp:[250000,6500],temps:[['cpu-thermal',studioFixture.temperature]],fans:[],net:[['wan',900e6+j*48e6,900000,0,0,120e6+j*7.4e6,300000,0,0],['br-lan',.5e9+j*44e6,800000,0,0,430e6+j*5e6,700000,0,0]],ct:[324,32768],procs:[[100,'collector',2048,100],[101,'observer',1024,30]],self:[[100,'collector',2048,100,1],[101,'observer',1024,30,1]],selfMeta:{lite:0,observer:1,bot:0,step:15,dnsRecords:42,timing:[now,2,0],persistState:0}})}
  if(n==='nightfall-history'){
+ // Optional synthetic responses for focused snapshot/keyboard/missing-data tests.
+ if(a[0]==='devices'&&studioFixture.panelDevices)return JSON.stringify(studioFixture.panelDevices);
+ if(a[0]==='series'&&a[1]==='fine'&&studioFixture.panelHistory)return JSON.stringify(studioFixture.panelHistory);
  if(studioFixture.seedAdversity&&a[0]==='series'&&a[1]==='fine'){
   const clock=now+3600, row=(t,cpu)=>[t,cpu,32,57,6e6,8e5,4,12,0,96];
   return JSON.stringify({now:clock,info:{started:clock-600,mode:'full'},rows:[row(clock-1,75),row(clock+20,99),null,row(clock-700,44),row(clock-8,20),row(clock-1,null),row(clock-15,15)]});
@@ -163,7 +166,8 @@ async function main(){
       }
       set('ovTileForm','stock');const restored=await stockGeometry();
       pass(JSON.stringify(restored)===JSON.stringify(baseShape),'stock geometry not restored; before '+JSON.stringify(baseShape)+'; after '+JSON.stringify(restored));
-      for(const face of ['instruments','list']){set('ovTileFace',face);await frame();pass(grid.dataset.nfFace===face&&tiles().length===baseline.length,'face '+face+' lost data');for(const t of tiles()){const r=t.getBoundingClientRect();pass(face==='instruments'||r.left>=-1&&r.right<=width+1,'face overflow '+face);}states++;}
+      for(const face of ['instruments','list']){set('ovTileFace',face);await frame();pass(grid.dataset.nfFace===face&&tiles().length===baseline.length,'face '+face+' lost data');for(const t of tiles()){const r=t.getBoundingClientRect();pass(face==='instruments'||r.left>=-1&&r.right<=width+1,'face overflow '+face);
+       if(face==='list'){const c=getComputedStyle(t);if(parseFloat(c.borderTopWidth)>0)pass([c.borderTopLeftRadius,c.borderTopRightRadius,c.borderBottomLeftRadius,c.borderBottomRightRadius].every(n=>parseFloat(n)===0),'rounded inner divider '+t.dataset.tile);}}states++;}
       set('ovTileFace','trends');set('ovGroup',true);await frame();pass(grid.querySelectorAll('.nf-ov-group-label').length===3,'group headings');set('ovGroup',false);await frame();pass(!grid.querySelector('.nf-ov-group-label'),'group restoration');
      }return states;
     },{i,shapes,width});count+=result;
@@ -179,13 +183,44 @@ async function main(){
      await set(p,{bg:'mica',ovTileForm:'stock'});
     }
    }
+   // Use real authored buttons (Range reports a second rectangle when a word splits).
+   await p.locator('.nf-pop button[data-t=ov]').evaluate(b=>b.click());
+   const broken=await p.locator('.nf-ov-options[data-ov-choice]').evaluateAll(groups=>groups.flatMap(g=>Array.from(g.querySelectorAll('button')).flatMap(b=>{
+    const t=b.firstChild;if(!t||t.nodeType!==3)return [];
+    return Array.from(t.textContent.matchAll(/[^\s]+/gu)).filter(m=>{
+     const range=new Range();range.setStart(t,m.index);range.setEnd(t,m.index+m[0].length);
+     const rects=Array.from(range.getClientRects()).filter(r=>r.width>0&&r.height>0),box=b.getBoundingClientRect();
+     return new Set(rects.map(r=>Math.round(r.top*8))).size>1||rects.some(r=>r.left<box.left-1.25||r.right>box.right+1.25);
+    }).map(m=>m[0]);})));
+   assert.deepEqual(broken,[],'personalization choices must not cut or split words');
    await p.evaluate(()=>document.querySelector('.nf-pop.open .nf-pop-x')?.click());
    await set(p,{ovClientsView:'share',ovAge:true,ovAttention:true,ovCompareNet:true,ovQuickCustomize:true,ovQuickHidden:'qr,board'});
    await p.locator('.nf-top-share').waitFor({timeout:12000});
    assert(await p.locator('.nf-ov-filter').count()===1);
+   if(width>=900){
+    const original=await p.evaluate(()=>{const v=Nightfall.prefs();return {ovThrTemp:v.ovThrTemp,ovHide:v.ovHide,ovTileFace:v.ovTileFace,ovTileForm:v.ovTileForm,ovGroup:v.ovGroup};});
+    await set(p,{ovTileFace:'trends',ovTileForm:'stock',ovGroup:false,ovThrTemp:'20,25',ovHide:'net,wan,cpu,mem,ct,up,cli,loss,sig,day,stor'});
+    const filter=p.locator('.nf-ov-filter [data-mode=issues]');await filter.click();
+    await p.waitForFunction(()=>document.querySelector('.nf-ov-filter [data-mode=issues]').textContent.includes('(1)'));
+    const rect=await p.locator('.nf-live-grid').evaluate(g=>({grid:g.clientWidth,tile:g.querySelector('[data-tile=temp]').getBoundingClientRect().width}));
+    if(rect.grid>=650)assert(rect.tile>0&&rect.tile<=295,'a single issue stretched across '+rect.grid+'px');
+    await p.locator('.nf-ov-filter [data-mode=all]').click();await set(p,original);
+   }
    await set(p,{ovClientsView:'bars',ovAge:false,ovAttention:false,ovCompareNet:false,ovQuickCustomize:false});
    assert(await p.locator('.nf-top-share').count()===0);
    assert(await p.locator('.nf-ov-filter').count()===0);
+   // List presents the existing tiles as rows, even with mobile grouping. Keyboard
+   // details and live spark-lines must keep the original elements and handlers.
+   const listOriginal=await p.evaluate(()=>{const v=Nightfall.prefs();window.__nfListTiles=[...document.querySelectorAll('.nf-live-grid>.nf-tile')];window.__nfListSparks=window.__nfListTiles.map(t=>t.querySelector('.nf-spark'));return {ovTileFace:v.ovTileFace,ovTilePhoneFace:v.ovTilePhoneFace,ovTileForm:v.ovTileForm,ovGroup:v.ovGroup,ovHide:v.ovHide};});
+   await set(p,{ovTileFace:'list',ovTilePhoneFace:'same',ovGroup:true,ovHide:''});
+   const list=p.locator('.nf-live-grid[data-nf-list]');assert.equal(await list.locator(':scope > .nf-tile').count(),12);
+   assert(await list.evaluate(g=>getComputedStyle(g).gridTemplateColumns.split(' ').length===1&&window.__nfListTiles.every(t=>g.contains(t)&&t.querySelectorAll('.nf-list-icon[aria-hidden=true]').length===1&&t.querySelectorAll('.nf-list-more[aria-hidden=true]').length===1&&t.querySelector('.nf-spark')===window.__nfListSparks[window.__nfListTiles.indexOf(t)])),'list must keep one column and 12 real interactive tiles');
+   const cpu=list.locator('[data-tile="cpu"]');await cpu.focus();await cpu.press('Enter');await p.locator('.nf-chart-dialog').waitFor();
+   await p.keyboard.press('Escape');await p.locator('.nf-chart-dialog').waitFor({state:'detached'});
+   await p.waitForFunction(()=>document.activeElement?.dataset.tile==='cpu');
+   await set(p,{ovTileFace:'trends',ovTilePhoneFace:'same',ovGroup:false});assert.equal(await p.locator('.nf-list-icon,.nf-list-more,.nf-list-status').count(),0);
+   assert(await p.locator('.nf-live-grid').evaluate(g=>window.__nfListTiles.every(t=>g.contains(t))));
+   await set(p,listOriginal);
    // Use real Overview and Monitor actions, rather than a parallel mock UI.
    const stock=await p.locator('.nf-quick-b .nf-qa').allTextContents();assert.equal(stock.length,4);
    await p.locator('.nf-quick-b .nf-qa').first().click();assert.equal(await p.locator('.nf-quick-b .nf-qa.arm').count(),1);

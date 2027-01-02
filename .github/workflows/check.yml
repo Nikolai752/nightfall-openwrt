@@ -277,6 +277,7 @@ jobs:
           NF_TEST_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-overview-studio.cjs
+          node tools/test-season-preset-motion.cjs
           node tools/test-overview-stock-fixture.cjs
           node tools/test-overview-card-adversity.cjs
           node tools/test-wifi-info-signal.cjs
@@ -299,8 +300,12 @@ jobs:
           NF_TEST_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-overview-material.cjs
+          node tools/test-figure-material.cjs
+          node tools/test-radius-scope.cjs
           node tools/test-overview-popup-material.cjs
           node tools/test-overview-report-states.cjs
+          node tools/test-measurement-age-label.cjs
+          node tools/test-overview-settings-copy.cjs
           node tools/test-android-overview-accent.cjs
           node tools/test-overview-card-preferences.cjs
           node tools/test-device-card-glass.cjs
@@ -316,13 +321,20 @@ jobs:
           NF_ENGINE: ${{ matrix.engine }}
         run: |
           node tools/test-system-personalization.cjs
+          node tools/test-tab-presentation.cjs
+          node tools/test-favorite-page-icons.cjs
           node tools/test-disclosure-icons.cjs
           node tools/test-chart-personalization.js
+          node tools/test-chart-switch-preferences.cjs
           node tools/test-chart-adversity.cjs
           node tools/test-chart-right-fit.cjs
+          node tools/test-overview-network-panels.cjs
           node tools/smoke-login-studio.js
           node tools/smoke-login-studio-admin.js
           node tools/test-login-clock-clearance.cjs
+          node tools/test-login-clock-seconds.cjs
+          node tools/test-login-season-options.cjs
+          node tools/test-login-snow-cap.cjs
           node tools/test-login-submit-center.cjs
           node tools/test-login-optics.cjs
           node tools/test-choice-popovers.cjs

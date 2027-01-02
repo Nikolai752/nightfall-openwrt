@@ -99,12 +99,32 @@
 							Math.min(1, Math.sqrt(Math.min(u, 1 - u) * 22));
 					}
 				}
-				if (!page) v *= s === floor ? clamp(viewH() / 670, 1, 1.55) : clamp(s.w / 320, 1, 2);
+				if (!page) {
+					if(s===floor)v*=clamp(viewH()/670,1,1.55);
+					else {
+						// A wide login shares the same snow thickness as a normal
+						// form. A wider surface must not turn its cap into mountains.
+						var edge=Math.min(1,Math.min(u,1-u)*s.w/32);
+						v*=clamp(s.w/320,1,1.12)*edge*edge*(3-2*edge);
+					}
+				}
 				var depth=Math.max(0,v*k*small);
 				if(high)depth=Math.min(Math.max(depth,deepLimit),depth+high*((small<1?30:32)+depth*(small<1?2.60:1.50)));
 				cap[i]=depth;
 			}
+			if(s.login)fitLoginCap(s,cap);
 			return cap;
+		}
+		function fitLoginCap(s,depths) {
+			if(!depths.length)return;
+			depths[0]=depths[depths.length-1]=0;
+			var peak=Math.max.apply(Math,depths);
+			// Scale the whole silhouette to the available space above a short
+			// or scrolled form, instead of cutting the peak off at the viewport.
+			if(peak>s.loginHeadroom){
+				var scale=s.loginHeadroom/peak;
+				for(var i=1;i<depths.length-1;i++)depths[i]*=scale;
+			}
 		}
 		// Floor depth is a physical field, not a fraction of the configured cap.
 		// Keep dug tracks and deposited mounds when cap/viewport changes; only
@@ -161,7 +181,15 @@
 			}
 		}
 		function height(s, x) {
-			var f = clamp((x - s.x) / CELL, 0, s.cur.length - 1), i = Math.floor(f), j = Math.min(i + 1, s.cur.length - 1);
+			var f = clamp((x - s.x) / CELL, 0, s.cur.length - 1);
+			if(s.profile){
+				var offset=clamp(x-s.x,0,s.w),last=s.cur.length-1,tail=(last-1)*CELL;
+				if(offset<=0||offset>=s.w)return 0;
+				// The final cell may be shorter than CELL; its endpoint is
+				// the corner of the actual supported ledge, not one cell later.
+				if(offset>=tail&&s.w>tail)f=last-1+(offset-tail)/(s.w-tail);
+			}
+			var i = Math.floor(f), j = Math.min(i + 1, s.cur.length - 1);
 			return (s.cur[i] || 0) * (1 - (f - i)) + (s.cur[j] || 0) * (f - i);
 		}
 		function inside(s, x) { return s.on && x >= s.x && x <= s.x + s.w; }
@@ -187,6 +215,38 @@
 			for(i=0;i<n;i++){u=(first+i*step)/r.width;y=c.top(u);ys.push(clamp(y===null?.38:y,0,1)*r.height);}
 			c.snowLedge={offset:first,w:span,step:step,y:ys,key:c.shape+':'+r.width.toFixed(2)+':'+r.height.toFixed(2)+':'+first+':'+last};
 			return Object.assign({x:r.left+first},c.snowLedge);
+		}
+
+		// Ordinary LuCI cards and the login form have rounded corners.
+		// Resolve their actual top radii, rather than drawing a rectangular
+		// snow strip over unsupported space. Custom polygon tiles still use
+		// their established contourLedge without any change to their shape.
+		function roundedLedge(el,r,login,previous) {
+			var style=window.getComputedStyle(el);
+			function radius(value){
+				var pair=value.split(/\s+/),x=pair[0],y=pair[1]||x;
+				function px(v,n){return Math.max(0,parseFloat(v)||0)*(v.indexOf('%')>=0?n/100:1);}
+				return [Math.min(px(x,r.width),r.width*.45),Math.min(px(y,r.height),r.height*.5)];
+			}
+			var l=radius(style.borderTopLeftRadius),rr=radius(style.borderTopRightRadius);
+			if(!login&&Math.max(l[0],rr[0])<=4)return null;
+			var insetL=Math.max(4,l[0]*.44),insetR=Math.max(4,rr[0]*.44),span=r.width-insetL-insetR;
+			if(span<24)return null;
+			var key='rounded:'+span.toFixed(2)+':'+l.join(',')+':'+rr.join(',');
+			// Geometry is unchanged on most polling/scroll frames. Reuse its
+			// sampled envelope rather than allocating hundreds of points again.
+			if(previous&&previous.key===key){previous.x=r.left+insetL;return previous;}
+			function shoulder(x,rx,ry){
+				if(!rx||x>=rx)return 0;
+				return ry*(1-Math.sqrt(Math.max(0,1-Math.pow(1-x/rx,2))));
+			}
+			var n=Math.ceil(span/2)+1,step=span/(n-1),ys=[];
+			for(var i=0;i<n;i++){
+				var x=insetL+i*step;
+				ys.push(Math.max(shoulder(x,l[0],l[1]),shoulder(r.width-x,rr[0],rr[1])));
+			}
+			return {x:r.left+insetL,w:span,step:step,y:ys,
+				key:key};
 		}
 
 		/* У каждой карточки своя поверхность. При прокрутке сохраняем следы по элементу. */
@@ -275,11 +335,14 @@
 					s = { cur: [], cap: [], tile: el.matches('.nf-tile'), peak: index % 2 ? .18 + (index * 3 % 16) / 100 : .68 + (index * 7 % 17) / 100, phase: index * 2.37 };
 					cache.set(el, s);
 				}
-				var profile=contour?contourLedge(el,r):null;
+				var profile=contour?contourLedge(el,r):roundedLedge(el,r,login,s.profile);
+				s.rounded=!!profile&&!contour;
+				var room=login?clamp(Math.floor(r.top)-4,0,120):0;
+				s.login=login;s.loginHeadroom=room;
 				// A clipped card with no valid upper ledge must never get a floating rectangular cap.
 				if(contour&&!profile)return;
-				var width=profile?profile.w:r.width-8, key=profile?profile.key:'';
-				s.on = true; s.x = profile?profile.x:r.left+4; s.y = r.top + (login ? 2 : 0); s.profile=profile;
+				var width=profile?profile.w:r.width-8, key=profile?profile.key+(login?':'+room:''):'';
+				s.on = true; s.x = profile?profile.x:r.left+4; s.y = r.top + (login&&!profile ? 2 : 0); s.profile=profile;
 				if (s.w !== width || s.pile !== pile || s.profileKey !== key) {
 					s.w = width; s.pile = pile; s.profileKey=key; rebuild(s, pile);
 				}
@@ -1615,6 +1678,17 @@ function ornaments(ctx){
 			for(i=0;i<n;i++){x=s.x+Math.min(span,i*CELL);ctx.lineTo(x,baseY(s,x)-s.cur[i]*(.45+.15*Math.sin(i*CELL*.029+1)));}
 			for(i=s.profile.y.length-1;i>=0;i--){x=s.x+i*s.profile.step;ctx.lineTo(x,baseY(s,x)+1);}
 			ctx.closePath();ctx.fillStyle='rgba(255,255,255,.33)';ctx.fill();
+			// Native cards retain the original light ridges on deposited heaps.
+			if(s.rounded)for(i=2;i<n-2;i++){
+				var excess=s.cur[i]-s.cap[i];
+				if(excess<7||s.cur[i]<s.cur[i-1]||s.cur[i]<=s.cur[i+1])continue;
+				x=s.x+i*CELL;y=top(s,x);
+				var reach=Math.min(42,excess*.94),base=baseY(s,x);
+				var ice=ctx.createLinearGradient(0,y,0,base);
+				ice.addColorStop(0,'#ffffff');ice.addColorStop(.42,'rgba(255,255,255,.92)');ice.addColorStop(1,'rgba(195,219,248,0)');
+				ctx.fillStyle=ice;ctx.beginPath();ctx.moveTo(x-reach,baseY(s,x-reach));
+				ctx.bezierCurveTo(x-reach*.52,y+excess*.25,x+reach*.43,y+excess*.11,x+reach*1.35,baseY(s,x+reach*1.35));ctx.fill();
+			}
 			ctx.fillStyle='#fff';for(i=2;i<n-2;i+=5){if(s.cur[i]<6)continue;x=s.x+i*CELL;ctx.globalAlpha=.45+.35*Math.sin(i*7);ctx.beginPath();ctx.arc(x,baseY(s,x)-s.cur[i]*(.55+.3*Math.cos(i*1.7)),.85,0,TAU);ctx.fill();}
 			ctx.restore();
 		}
@@ -1801,6 +1875,7 @@ layout(dt);if(animate)winterTick(dt,cfg);
                     }else delete b.snowAge;
 
 				}
+				if(loginPage)surfaces.forEach(function(s){if(s.login)fitLoginCap(s,s.cur);});
 			},
 			// Keep simulating at display cadence. Leave the last painted frame intact
 			// between draws instead of copying a second full-size canvas each refresh.

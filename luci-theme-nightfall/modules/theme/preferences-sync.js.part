@@ -20,6 +20,8 @@
 		ovGroup: [false, 'bool'], ovClientsView: ['bars', 'enum', 'bars share'],
 		ovDetailsPlace: ['center', 'enum', 'center right'], ovCompareNet: [false, 'bool'],
 		chartSelect: [false, 'bool'], chartCompare: [false, 'bool'], chartEvents: [false, 'bool'],
+		chartRange: [false, 'bool'], chartHeat: [false, 'bool'], chartDistribution: [false, 'bool'],
+		chartZones: [false, 'bool'], chartDuplex: [false, 'bool'], chartCorrelation: [false, 'bool'],
 		ovWatch: [false, 'bool'], ovWatchMobile: [false, 'bool'],
 		ovWatchKeys: ['net,cpu,mem', 'csv', 'net cpu mem temp wan', 3, false],
 		ovAttention: [false, 'bool'], ovAge: [false, 'bool'], ovSafeDiag: [false, 'bool'],
@@ -42,6 +44,17 @@
 			return a.length <= s[3] && (!s[4] || a.length === allow.length) && a.every(function(x,i) { return allow.indexOf(x) >= 0 && a.indexOf(x) === i; });
 		}
 		return false;
+	}
+	/* Migrate the former exclusive analysis mode into an opt-in detail chart.
+	 * Explicit new Boolean flags win if a mixed-format profile contains both. */
+	var CHART_EXTRAS = {range:'chartRange',heat:'chartHeat',distribution:'chartDistribution',zones:'chartZones',duplex:'chartDuplex',correlation:'chartCorrelation'};
+	function normalizeLegacyChart(p) {
+		if (p && typeof p.chart === 'string' && Object.prototype.hasOwnProperty.call(CHART_EXTRAS,p.chart)) {
+			var key = CHART_EXTRAS[p.chart];
+			if (typeof p[key] !== 'boolean') p[key] = true;
+			p.chart = 'area';
+		}
+		return p;
 	}
 	function normalizeExtraPrefs(p) {
 		Object.keys(EXTRA_PREF_SCHEMA).forEach(function(k) { if (Object.prototype.hasOwnProperty.call(p,k) && !validExtraPref(k,p[k])) delete p[k]; });
@@ -88,8 +101,8 @@
 		[ 'nightforest', 'Ночной лес', { style: '', mode: 'dark', accent: '#9be15d', bg: 'forest', loginBg: 'forest', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 		[ 'fogpeaks', 'Туманные горы', { style: '', mode: 'dark', accent: '#c58bd6', bg: 'fogmount', loginBg: 'fogmount', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 		[ 'vicecoast', 'Южный берег', { style: 'glass', mode: 'dark', accent: '#a43e76', bg: 'vicecoast', density: 'normal', font: 'md', radius: 'round', glass: 'on', motion: true } ],
-		[ 'material', 'Android · Material', {"materialMode":true,"materialGlass":false,"mdIntensity":"soft","style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "off", "motion": false, "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
-		[ 'materialglass', 'Android 17 Glass', {"materialMode": true, "materialGlass": true, "mdIntensity": "soft", "style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "on", "glassTone": "auto", "glassBlur": 26, "glassAlpha": 100, "motion": false, "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
+		[ 'material', 'Android · Material', {"materialMode":true,"materialGlass":false,"mdIntensity":"soft","style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "off", "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
+		[ 'materialglass', 'Android 17 Glass', {"materialMode": true, "materialGlass": true, "mdIntensity": "soft", "style": "", "mode": "light", "accent": "#6157a4", "bg": "material", "loginBg": "mica", "density": "normal", "font": "md", "radius": "round", "glass": "on", "glassTone": "auto", "glassBlur": 26, "glassAlpha": 100, "schedule": false, "cusOn": false, "chart": "line", "chartPal": "accent", "chartShine": false, "chartGrid": true} ],
 		[ 'deepsea', 'Подводный мир', { style: '', mode: 'dark', accent: '#4fd1e8', bg: 'underwater', loginBg: 'underwater', density: 'normal', font: 'md', radius: 'md', glass: 'on', motion: true } ],
 	];
 	var BGS = [ [ 'seasonal', 'Авто' ], [ 'snow', '❄️ Зима' ], [ 'leaves', '🍂 Осень' ], [ 'spring', '🌸 Весна' ], [ 'summer', '☀️ Лето' ], [ 'mica', 'Mica' ], [ 'flat', 'Плоский' ], [ 'dots', 'Точки' ], [ 'grid', 'Сетка' ], [ 'stars', 'Звёзды' ], [ 'aurora', 'Аврора' ], [ 'waves', 'Волны' ], [ 'mesh', 'Перелив' ], [ 'drift', 'Частицы' ], [ 'neon', 'Неон' ], [ 'sunset', 'Закат' ], [ 'ocean', 'Океан' ], [ 'rain', 'Дождь' ], [ 'tod', 'День/ночь' ], [ 'weather', 'Погода' ], [ 'garland', 'Гирлянда' ], [ 'mountains', 'Горы' ], [ 'city', 'Город' ], [ 'material', 'Material' ], [ 'vicecoast', 'Южный берег' ], [ 'space', 'Космос' ], [ 'lava', 'Лава' ], [ 'cyber', 'Синтвейв' ], [ 'rainglass', 'Ливень' ], [ 'forest', 'Лес' ], [ 'fogmount', 'Туман' ], [ 'underwater', 'Глубина' ], [ 'live', 'Живой' ] ];
@@ -147,7 +160,7 @@
 
 	function restorePrefs(p) {
 		if (!p || typeof p !== 'object' || Array.isArray(p)) return Object.assign({}, DEFAULTS);
-		normalizeLegacyAnimation(tilesV2(p));
+		normalizeLegacyChart(normalizeLegacyAnimation(tilesV2(p)));
 		normalizeExtraPrefs(p);
 		delete p.favoritePages; delete p.uiFavorites; // never synchronize local authorized navigation
 		Object.keys(systemDefaults()).forEach(function(k){ if (k in p && !systemValid(k,p[k])) delete p[k]; });

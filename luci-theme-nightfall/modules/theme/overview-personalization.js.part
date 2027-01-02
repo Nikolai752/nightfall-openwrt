@@ -13,7 +13,11 @@
 	function overviewPersonalizationControls() {
 		var syncs = [], box = h('div', { 'class':'nf-pop-sec nf-ov-studio' });
 		function heading(text) { box.append(h('div', { 'class':'nf-pop-l', text:tr(text) })); }
-		function note(text) { box.append(h('p', { 'class':'nf-pop-note', text:tr(text) })); }
+		function note(text, control) {
+			var id=control?'nf-ov-help-'+control.getAttribute('data-ov-toggle'):null;
+			if(id)control.setAttribute('aria-describedby',id);
+			box.append(h('p', { 'class':'nf-pop-note', id:id, text:tr(text) }));
+		}
 		function choice(k, title, opts) {
 			box.append(h('div', { 'class':'nf-pop-l', text:tr(title) }));
 			var row = h('div', { 'class':'nf-seg nf-presets nf-ov-options', 'data-ov-choice':k, role:'group', 'aria-label':tr(title) });
@@ -21,7 +25,7 @@
 			box.append(row); syncs.push(function() { row.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed',String(b.getAttribute('data-value')===prefs[k])); }); });
 		}
 		function swx(k, label, dep) {
-			var a = h('input', { type:'checkbox', 'aria-label':tr(label), onchange:function() { set(k,a.checked); } });
+			var a = h('input', { type:'checkbox', 'data-ov-toggle':k, 'aria-label':tr(label), onchange:function() { set(k,a.checked); } });
 			box.append(h('label', { 'class':'nf-pop-row' }, [ h('span',{text:tr(label)}), h('span',{'class':'cbi-checkbox'},[a]) ]));
 			syncs.push(function() { a.checked = !!prefs[k]; a.disabled = !!dep && !prefs[dep]; }); return a;
 		}
@@ -43,30 +47,32 @@
 			}
 			syncs.push(function(){render(false);});render(true);
 		}
-		heading('Настройка плиток «Сейчас»');
-		choice('ovTileFace','Оформление плиток на компьютере',OV_FACES);
-		choice('ovTilePhoneFace','Оформление плиток на телефоне',[['same','Как на компьютере']].concat(OV_FACES));
+		heading('Плитки «Сейчас»');
+		choice('ovTileFace','Вид плиток на компьютере',OV_FACES);
+		choice('ovTilePhoneFace','Вид плиток на телефоне',[['same','Как на ПК']].concat(OV_FACES));
 		choice('ovTileForm','Форма плиток «Сейчас»',OV_FORMS);
-		note('В виде «Список» применяется форма строки. Значения и окна подробностей не меняются.');
-		swx('ovGroup','Группы плиток: сеть, ресурсы, система');
-		choice('ovClientsView','Вид топа клиентов',[['bars','Полосы'],['share','Карта долей']]);
-		note('Доли рассчитываются по трафику за сутки только среди показанных устройств.');
-		var right=h('input',{type:'checkbox','aria-label':tr('Подробности справа'),onchange:function(){set('ovDetailsPlace',right.checked?'right':'center');}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr('Подробности справа')}),h('span',{'class':'cbi-checkbox'},[right])]));syncs.push(function(){right.checked=prefs.ovDetailsPlace==='right';});note('По умолчанию — окно по центру. Работает на широком экране; на телефоне окно всегда по центру.');
-		swx('ovCompareNet','Сравнение WAN и пинга');
-		heading('Работа с показателями');swx('ovAttention','Фильтр проблемных метрик');swx('ovAge','Показывать возраст образца');
-		heading('Быстрые действия Обзора');swx('ovQuickCustomize','Настроить состав быстрых действий');actionConfig('ovQuick',OV_ACTIONS,[]);
-		heading('Меню действий Монитора');swx('ovMonitorCustomize','Настроить меню действий Монитора');actionConfig('ovMonitor',NFM_ACTIONS,[['update','check','wake'],['copy','save'],['wifi','net','reboot']]);
-		swx('ovSafeDiag','Безопасная диагностика с предпросмотром');note('Безопасный отчёт использует только выбранные показатели. Имена, адреса и исходный JSON не включаются.');
-		heading('Дополнительные функции графиков');swx('chartSelect','Выделение интервала');swx('chartCompare','Сравнение с предыдущим равным интервалом','chartSelect');swx('chartEvents','Отметки событий');
+		note('В списке плитки становятся строками. Значения и подробности остаются теми же.');
+		swx('ovGroup','Сгруппировать плитки по разделам');
+		choice('ovClientsView','Как показать трафик клиентов',[['bars','Полосы'],['share','Карта долей']]);
+		note('Доля устройства считается от общего трафика показанных клиентов за сутки.');
+		heading('Окна и сравнение');
+		var right=h('input',{type:'checkbox','data-ov-toggle':'ovDetailsPlace','aria-label':tr('Открывать подробности справа'),onchange:function(){set('ovDetailsPlace',right.checked?'right':'center');}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr('Открывать подробности справа')}),h('span',{'class':'cbi-checkbox'},[right])]));syncs.push(function(){right.checked=prefs.ovDetailsPlace==='right';});note('На широком экране окно можно сдвинуть вправо. На телефоне оно всегда по центру.',right);
+		swx('ovCompareNet','Сравнивать скорость WAN и пинг');
+		heading('Показатели на плитках');swx('ovAttention','Показывать фильтр «Требует внимания»');var age=swx('ovAge','Время с последнего замера');
+		note('На плитках «Сейчас» появится подпись, например «Последний замер: 24 с назад».',age);
+		heading('Быстрые действия в Обзоре');swx('ovQuickCustomize','Выбирать и переставлять быстрые действия');actionConfig('ovQuick',OV_ACTIONS,[]);
+		heading('Действия в Мониторе ресурсов');swx('ovMonitorCustomize','Выбирать и переставлять команды меню');actionConfig('ovMonitor',NFM_ACTIONS,[['update','check','wake'],['copy','save'],['wifi','net','reboot']]);
+		heading('Диагностический отчёт');var safe=swx('ovSafeDiag','Предпросмотр обезличенного отчёта');note('Перед копированием или сохранением можно выбрать показатели. Имен устройств и адресов в этом отчёте нет.',safe);
+		heading('Инструменты графиков');swx('chartSelect','Выделять интервал на графике');var compare=swx('chartCompare','Сравнивать с предыдущим периодом','chartSelect');note('Сравниваются два соседних интервала одинаковой длины. Сначала включите выделение интервала.',compare);swx('chartEvents','Отмечать события из журнала');
 		refs.refreshOverviewStudio=function(){syncs.forEach(function(f){f();});};refs.refreshOverviewStudio();return box;
 	}
 
 	function overviewWatchControls() {
 		var box=h('section',{'class':'nf-pop-sec nf-watch-settings','data-nf-watch-settings':''});var sync=[];
-		box.append(h('div',{'class':'nf-pop-l',text:tr('Мини-показатели в заголовке')}));
-		[['ovWatch','Показывать мини-показатели'],['ovWatchMobile','Показывать на телефоне']].forEach(function(o){var a=h('input',{type:'checkbox','aria-label':tr(o[1]),onchange:function(){set(o[0],a.checked);}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr(o[1])}),h('span',{'class':'cbi-checkbox'},[a])]));sync.push(function(){a.checked=!!prefs[o[0]];a.disabled=o[0]==='ovWatchMobile'&&!prefs.ovWatch;});});
-		box.append(h('p',{'class':'nf-pop-note',text:tr('До трёх показателей рядом с навигацией, на телефоне 1–2. Используется существующий опрос Collector.')}));
-		var row=h('div',{'class':'nf-seg nf-presets nf-ov-options',role:'group','aria-label':tr('Показатели наблюдения')});
+		box.append(h('div',{'class':'nf-pop-l',text:tr('Показатели в заголовке')}));
+		[['ovWatch','Показывать показатели в заголовке'],['ovWatchMobile','Показывать на телефоне']].forEach(function(o){var a=h('input',{type:'checkbox','aria-label':tr(o[1]),onchange:function(){set(o[0],a.checked);}});box.append(h('label',{'class':'nf-pop-row'},[h('span',{text:tr(o[1])}),h('span',{'class':'cbi-checkbox'},[a])]));sync.push(function(){a.checked=!!prefs[o[0]];a.disabled=o[0]==='ovWatchMobile'&&!prefs.ovWatch;});});
+		box.append(h('p',{'class':'nf-pop-note',text:tr('Выберите до трёх показателей. В заголовке телефона поместится один или два.')}));
+		var row=h('div',{'class':'nf-seg nf-presets nf-ov-options',role:'group','aria-label':tr('Выбор показателей для заголовка')});
 		OV_WATCH.forEach(function(o){row.append(h('button',{type:'button','data-value':o[0],text:tr(o[1]),onclick:function(){var a=String(prefs.ovWatchKeys||'').split(',').filter(Boolean),i=a.indexOf(o[0]);if(i>=0)a.splice(i,1);else if(a.length<3)a.push(o[0]);set('ovWatchKeys',a.join(','));}}));});box.append(row);
 		sync.push(function(){var a=String(prefs.ovWatchKeys||'').split(',').filter(Boolean);row.querySelectorAll('button').forEach(function(b){var on=a.indexOf(b.getAttribute('data-value'))>=0;b.setAttribute('aria-pressed',String(on));b.disabled=!prefs.ovWatch||(!on&&a.length>=3);});});
 		refs.refreshWatchStudio=function(){sync.forEach(function(f){f();});};refs.refreshWatchStudio();return box;

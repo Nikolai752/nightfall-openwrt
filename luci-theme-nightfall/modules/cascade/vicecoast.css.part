@@ -37,3 +37,24 @@ html[data-nf-bg="vicecoast"][data-nf-style="glass"][data-nf-glass="off"]:not([da
 @media (forced-colors: active) {
 	html[data-nf-bg="vicecoast"] body:not(.nf-blank), html[data-nf-login-bg="vicecoast"] body.nf-blank { background:Canvas !important; }
 }
+
+/* Coordinate pale Vice Coast panels with the actual sunset. Dark, OFF and forced colors stay unchanged. */
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+@media not (forced-colors:active) {
+html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) {
+--nf-glass-fill:rgb(244 212 226 / clamp(.60,calc(.62 * var(--nf-gk,1)),.9));--nf-glass-bd:rgb(127 82 110 / .38);--nf-glass-in:rgb(255 232 234 / .20);--nf-shape-edge:var(--nf-glass-bd);
+}
+html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) body:not(.nf-blank) {
+background-image:linear-gradient(180deg,rgba(251,228,235,.61),rgba(251,226,228,.48) 58%,rgba(246,227,233,.72)),url('backgrounds/vicecoast.webp');
+}
+html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) #view .cbi-section .ifacebox {background:color-mix(in srgb,var(--nf-accent) 7%,transparent)!important;border-color:var(--nf-glass-bd)!important;}
+html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) #view :is(.nf-tile-k,.nf-tile-s,.nf-fold-sum,.nf-dim){color:#291c29!important}
+}
+}
+
+@media (prefers-reduced-transparency:reduce) {
+ html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) {
+  --nf-glass-fill:#f4d4e2!important;--nf-popup-fill:#fff3f9!important;--nf-menu-fill:#fff3f9!important;
+ }
+ html[data-nf-bg=vicecoast][data-nf-style=glass][data-nf-glass=on][data-nf-gtone=auto]:not([data-darkmode=true]) #view .cbi-section .ifacebox {background:var(--nf-glass-fill)!important;}
+}
