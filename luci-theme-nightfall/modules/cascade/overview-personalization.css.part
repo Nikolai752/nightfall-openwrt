@@ -24,7 +24,10 @@
  display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
 }
 .nf-live-grid:not([data-nf-form]):not([data-nf-list]) .nf-tile>.nf-ov-age[data-nf-age-space]::before {
- content:attr(data-nf-age-space);grid-area:1/1;visibility:hidden;pointer-events:none;
+ /* Match the heaviest visible state even when the real reading is fresh.
+  * Otherwise a bold stale warning can create another wrapped line with
+  * Linux system fonts, shifting the whole grid. */
+ content:attr(data-nf-age-space);grid-area:1/1;visibility:hidden;pointer-events:none;font-weight:650;
 }
 .nf-live-grid:not([data-nf-form]):not([data-nf-list]) .nf-tile>.nf-ov-age>.nf-ov-age-text {
  grid-area:1/1;min-width:0;align-self:start;

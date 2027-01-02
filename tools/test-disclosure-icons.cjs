@@ -41,6 +41,40 @@ async function presets(p){
 async function theme(p,i,tone){
  await p.evaluate(([i,tone])=>{document.querySelector('[data-pane=theme] .nf-presets').children[i].click();Nightfall.set('motion',false);Nightfall.set('mode',tone);Nightfall.set('uiStateMarks',true)},[i,tone]);
 }
+// Observe trusted native input from the start, without a layout read,
+// delay, forced click or JavaScript fallback before the actual action.
+const closeCounts=new WeakMap();
+async function observePanelClose(p){
+ closeCounts.set(p,0);
+ await p.evaluate(()=>{
+  const proof=window.__nfPanelCloseProof={count:0,events:[]};
+  for(const name of ['pointerdown','pointerup','click'])document.addEventListener(name,ev=>{
+   const pop=document.querySelector('.nf-pop.open');
+   if(!pop||!ev.isTrusted)return;
+   const target=ev.target instanceof Element?ev.target:null;
+   const owner=target?.closest('.nf-pop-x'),onClose=!!owner&&pop.contains(owner);
+   proof.events.push({type:ev.type,tag:target?.tagName,cls:target?.getAttribute('class'),onClose,x:ev.clientX,y:ev.clientY,scroll:Math.round(pop.scrollTop)});
+   if(proof.events.length>9)proof.events.shift();
+   if(ev.type==='click'&&onClose)proof.count++;
+  },{capture:true,passive:true});
+ });
+}
+async function closePanel(p){
+ const popup=p.locator('.nf-pop.open'),before=closeCounts.get(p);
+ // One genuine Playwright click, no retry that could hide a missed input.
+ // Do not start testing obscured page controls until the popup is absent.
+ try{
+  await popup.locator('.nf-pop-x').click();
+  await popup.waitFor({state:'hidden'});
+  assert.equal(await p.locator('.nf-pers-main').getAttribute('aria-expanded'),'false');
+  const proof=await p.evaluate(()=>window.__nfPanelCloseProof);
+  assert.equal(proof.count,before+1,'a trusted click reached the current personalization close button');
+  closeCounts.set(p,proof.count);
+ }catch(e){
+  const proof=await p.evaluate(()=>({open:!!document.querySelector('.nf-pop.open'),expanded:document.querySelector('.nf-pers-main')?.getAttribute('aria-expanded'),pageScroll:scrollY,...window.__nfPanelCloseProof}));
+  throw new Error('Personalization close did not complete: '+JSON.stringify(proof),{cause:e});
+ }
+}
 async function main(){
  let count=0,opens=0;
  const widths=(process.env.NF_ICON_WIDTHS||'390,1450').split(',').map(Number);
@@ -57,14 +91,14 @@ async function main(){
   try {
    const ov=await lab(b,'overview',{width,height:900}),wifi=ov.locator('.nf-wifi'),wds=wifi.locator('.nf-wifi-name-toggle').last(),fold=wifi.locator(':scope > .cbi-title'),badge=ov.locator('[data-tile="temp"] .nf-badge.warn');
    await wds.waitFor({state:'visible'});await badge.waitFor();
-   const n=await presets(ov);assert.equal(n,33);
+   const n=await presets(ov);assert.equal(n,33);await observePanelClose(ov);
    for(let i=start;i<Math.min(n,stop);i++)for(const tone of ['light','dark']){
     await theme(ov,i,tone);
     // All settings sections have a native summary; use the open pane's menu/card section.
     await ov.evaluate(()=>document.querySelector('.nf-pop.open [data-t=look]').click());
     const summary=ov.locator('[data-pane=look] .nf-ui-settings > summary:visible').first();
     opens+=await flip(summary,summary,'::before',true);
-    await ov.locator('.nf-pop.open .nf-pop-x').click();
+    await closePanel(ov);
     // A normal status poll can replace this badge between locator resolution
     // and getComputedStyle(). A detached node has an empty computed style.
     // Require the complete, CURRENT observable accessibility state instead.
@@ -80,7 +114,7 @@ async function main(){
     await ov.evaluate(()=>document.querySelector('.nf-pers-main').click());await ov.locator('.nf-pop.open').waitFor();
     count++;
    }
-   await ov.locator('.nf-pop.open .nf-pop-x').click();
+   await closePanel(ov);
    await set(ov,{uiStateMarks:false});
    // The temperature badge is replaced by each live poll. A detached badge
    // is not evidence that the option was disabled on the current render.
@@ -90,9 +124,9 @@ async function main(){
    }),true,'current warning badge exists and marks are disabled');
    await ov.close();
    const mon=await lab(b,'monitor',{width,height:900});
-   await presets(mon);
+   await presets(mon);await observePanelClose(mon);
    for(let i=start;i<Math.min(n,stop);i++)for(const tone of ['light','dark']){
-    await theme(mon,i,tone);await mon.locator('.nf-pop.open .nf-pop-x').click();
+    await theme(mon,i,tone);await closePanel(mon);
     await mon.locator('.nfm-ti[data-ic="settings"]').click();
     const cfg=mon.locator('.nfm-cfg-g:visible').first().locator(':scope > summary');
     opens+=await flip(cfg,cfg.locator('.nfm-cfg-chevron'),null,true);
