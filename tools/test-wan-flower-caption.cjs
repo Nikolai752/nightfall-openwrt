@@ -53,20 +53,33 @@ async function verifyAgeOrder(p,context){
     // separate taller shaped-reading fixture reproduces the CI's lower
     // contour collision without replacing any of the original font cases.
     const shapedRatePressure = width>=900 && id.startsWith('material');
-    for(const mode of ['light','dark'])for(const font of (shapedRatePressure?[...fonts,'fallback-tall']:fonts)){
+    for(const mode of ['light','dark'])for(const font of (shapedRatePressure?[...fonts,'fallback-tall','fallback-tall-wide']:fonts)){
      await set(p,{mode,font:font==='normal'?'md':'lg',ovTileForm:'stock'});
-     const pressure = font==='fallback-tall' ? '.nf-live-grid:is([data-nf-form=pebble],[data-nf-form=flower],[data-nf-form=star])[data-nf-face=instruments] .nf-tile[data-tile="wan"] .nf-tile-v {max-width:120px;line-height:1.4!important}' : '';
+     const tallRate = font.startsWith('fallback-tall') ? '.nf-live-grid:is([data-nf-form=pebble],[data-nf-form=flower],[data-nf-form=star])[data-nf-face=instruments] .nf-tile[data-tile="wan"] .nf-tile-v {max-width:120px;line-height:1.4!important}' : '';
+     // Wider installed system fonts can clip the heading at the opposite
+     // petal even when the lower duplex legend fits. Reproduce the exact
+     // CI-like heading width with DejaVu Sans, including age/subtitle metrics.
+     const widerFlower = font==='fallback-tall-wide' ? '.nf-live-grid[data-nf-form=flower][data-nf-face=instruments] .nf-tile[data-tile="wan"] :is(.nf-tile-k,.nf-tile-s,.nf-ov-age,.nf-tile-v,.nf-ov-meter-caption){font-family:"DejaVu Sans","Liberation Sans",sans-serif!important;letter-spacing:0!important;} .nf-live-grid[data-nf-form=flower][data-nf-face=instruments] .nf-tile[data-tile="wan"] .nf-ov-age {line-height:1.35!important}' : '';
+     const pressure=tallRate+widerFlower;
      const fallback=font.startsWith('fallback')?await p.addStyleTag({content:'.nf-live-grid .nf-tile[data-tile="wan"] .nf-ov-meter-caption {font-family:"DejaVu Sans","Liberation Sans",sans-serif!important;letter-spacing:.5px;line-height:1.3}'+pressure}):null;
      try{
       await frame(p);
       const stock=await stockGeometry(p,'wan','.nf-ov-meter-caption');assert(!stock.contour);
       if(fallback){const family=await p.locator('.nf-tile[data-tile=wan] .nf-ov-meter-caption').evaluate(e=>getComputedStyle(e).fontFamily);assert(family.includes('DejaVu Sans'));}
-      const shapes=['flower','pebble','star'];if(id==='material'||id==='materialglass')shapes.push('oval','capsule');
-      for(const shape of shapes)for(const age of (shape==='oval'||shape==='capsule'?[false,true]:[true])){
+      const shapes=font==='fallback-tall-wide'?['flower']:['flower','pebble','star'];if(font!=='fallback-tall-wide'&&(id==='material'||id==='materialglass'))shapes.push('oval','capsule');
+      let wideFlowerOff=null;
+      for(const shape of shapes)for(const age of (shape==='oval'||shape==='capsule'||font==='fallback-tall-wide'?[false,true]:[true])){
        await set(p,{ovAge:age,ovTileForm:shape});await p.waitForFunction(shape=>{const t=document.querySelector('.nf-tile[data-tile=wan]'),r=t?.getBoundingClientRect();return t?.nfContour?.shape===shape&&Math.abs(t.nfContour.width-r.width)<1&&Math.abs(t.nfContour.height-r.height)<1},shape,{timeout:5000});await frame(p);
        const check=await p.locator('.nf-tile[data-tile=wan]').evaluate(t=>{const r=t.getBoundingClientRect(),c=t.nfContour,e=t.querySelector('.nf-ov-meter-caption');if(!e||!e.textContent.trim()||!e.getClientRects().length)return{bad:['caption missing']};function inside(x,y){let v=false;for(let i=0,j=c.points.length-1;i<c.points.length;j=i++){const a=c.points[i],b=c.points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])v=!v;}return v}const range=document.createRange();range.selectNodeContents(e);const bad=[];let lines=0;for(const q of range.getClientRects()){if(q.width<2||q.height<2)continue;lines++;const x=(q.left+q.width/2-r.left)/r.width,y=(q.top+q.height/2-r.top)/r.height;const pts=[[q.left+2,q.top+2],[q.right-2,q.top+2],[q.left+2,q.bottom-2],[q.right-2,q.bottom-2]].map(([a,b])=>[(a-r.left)/r.width,(b-r.top)/r.height]);if(!inside(x,y)||pts.filter(([a,b])=>!inside(a,b)).length>=2)bad.push([q.left-r.left,q.top-r.top,q.width,q.height]);}return{bad,lines,text:e.textContent.trim(),font:getComputedStyle(e).fontFamily,rect:[r.width,r.height]}});
        assert(check.text&&check.lines>0&&!check.bad.length,JSON.stringify({engine,width,id,mode,font,shape,age,check}));count++;
-       if(font==='fallback-tall'&&['flower','star','pebble'].includes(shape)){
+       if(font==='fallback-tall-wide'){
+        const diameter=await p.locator('.nf-tile[data-tile=wan]').evaluate(t=>({width:t.getBoundingClientRect().width,height:t.getBoundingClientRect().height,span:getComputedStyle(t).gridColumnStart,headingFont:getComputedStyle(t.querySelector('.nf-tile-k>span:first-child')).fontFamily}));
+        assert(diameter.headingFont.includes('DejaVu Sans'),'actual alternate heading font required');
+        assert(diameter.width<=214.5&&diameter.span!=='span 2','flower must keep its original column/width '+JSON.stringify(diameter));
+        if(!age){wideFlowerOff=diameter;assert(Math.abs(diameter.width-diameter.height)<=.5,'age-off flower remains square');}
+        else {assert(wideFlowerOff&&Math.abs(diameter.width-wideFlowerOff.width)<=.5,'age-on flower retains age-off width');assert(diameter.height>=240-.5&&diameter.height<=240+.5,'only age-on flower receives the bounded vertical reserve '+JSON.stringify(diameter));}
+       }
+       if(font.startsWith('fallback-tall')&&['flower','star','pebble'].includes(shape)){
         const clipped=await p.locator('.nf-tile[data-tile=wan]').evaluate(t=>{const r=t.getBoundingClientRect(),c=t.nfContour;
          function inside(x,y){let v=false;for(let i=0,j=c.points.length-1;i<c.points.length;j=i++){const a=c.points[i],b=c.points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])v=!v;}return v}
          const bad=[];for(const e of t.querySelectorAll('.nf-tile-k>span:first-child,.nf-tile-v,.nf-tile-s,.nf-ov-age,.nf-ov-meter-caption')){const range=document.createRange();range.selectNodeContents(e);
@@ -82,7 +95,7 @@ async function verifyAgeOrder(p,context){
       await set(p,{ovAge:true,ovTileForm:'stock'});await frame(p);const restored=await stockGeometry(p,'wan','.nf-ov-meter-caption');assertStockRestored(stock,restored,JSON.stringify({engine,width,id,mode,font}));
      }finally{if(fallback)await fallback.evaluate(e=>e.remove());await set(p,{font:'md',ovTileForm:'stock'});await frame(p);}
     }
-    console.log('PASS',engine,width,id,'WAN contours × 2 tones × '+(shapedRatePressure?4:3)+' font setups');
+    console.log('PASS',engine,width,id,'WAN contours × 2 tones × '+(shapedRatePressure?5:3)+' font setups');
    }
    await p.close();
   }finally{await b.close()}

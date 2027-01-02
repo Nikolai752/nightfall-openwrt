@@ -182,6 +182,18 @@ html[data-nf-material=on][data-nf-style=""] .nf-live-grid:is([data-nf-form=pebbl
  html[data-nf-material=on][data-nf-style=""] .nf-live-grid:is([data-nf-form=flower],[data-nf-form=star])[data-nf-face=instruments] .nf-tile[data-tile=wan]>.nf-ov-age{margin-top:0}
  html[data-nf-material=on][data-nf-style=""] .nf-live-grid:is([data-nf-form=flower],[data-nf-form=star])[data-nf-face=instruments] .nf-tile[data-tile=wan]>.nf-tile-instrument{gap:2px}
 }
+/* A desktop Android WAN flower with an optional reading-age line needs
+ * a little more vertical room for the larger number and wider fallback
+ * fonts. Keep its original width and column, rather than leaving a gap
+ * or forcing another row. Reserve the same height as traffic fluctuates.
+ * Age-off, other forms, phone widths and other themes retain their layout. */
+@media(min-width:900px){
+ html[data-nf-material=on][data-nf-style=""] .nf-live-grid[data-nf-form=flower][data-nf-face=instruments] .nf-tile[data-tile=wan]:has(>.nf-ov-age){
+  min-height:240px!important;aspect-ratio:auto!important;
+ }
+ html[data-nf-material=on][data-nf-style=""] .nf-live-grid[data-nf-form=flower][data-nf-face=instruments] .nf-tile[data-tile=wan]:has(>.nf-ov-age)>.nf-tile-k{margin-top:14px}
+ html[data-nf-material=on][data-nf-style=""] .nf-live-grid[data-nf-form=flower][data-nf-face=instruments] .nf-tile[data-tile=wan]:has(>.nf-ov-age)>.nf-tile-instrument{gap:0;margin-bottom:17px}
+}
 /* An Android WAN instrument can have enough room across the bounding
  * box but not across the lower curved edge. Let the full duplex caption
  * wrap inside that edge without changing the numbers or the tile. */
