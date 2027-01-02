@@ -16,7 +16,7 @@ command -v readelf >/dev/null 2>&1 || { echo "readelf is required" >&2; exit 1; 
 
 # Resume interrupted transfers; the official digest and compiler are unchanged.
 . "$ROOT/tools/download-pinned-https.sh"
-pinned_https_download "$TOOLCHAIN_URL" "$TMP/$TOOLCHAIN_FILE" "$TOOLCHAIN_SHA256" 2100 600
+pinned_https_download "$TOOLCHAIN_URL" "$TMP/$TOOLCHAIN_FILE" "$TOOLCHAIN_SHA256" 2100 600 10
 echo "$TOOLCHAIN_SHA256  $TMP/$TOOLCHAIN_FILE" | sha256sum --check
 mkdir -p "$TMP/toolchain"
 tar --use-compress-program=unzstd -xf "$TMP/$TOOLCHAIN_FILE" -C "$TMP/toolchain"

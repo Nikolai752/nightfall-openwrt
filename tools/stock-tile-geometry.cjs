@@ -58,4 +58,16 @@ async function refreshSyntheticHistory(p){
    return age&&/\d/.test(age.textContent)&&!age.hasAttribute('data-stale')&&!t.hasAttribute('data-nf-stale');
   }),null,{timeout:35000});
 }
-module.exports={stockGeometry,assertStockRestored,refreshSyntheticHistory};
+// A geometry comparison must compare the same synthetic reading age. E.g.
+// at narrow widths the second digit in "10 seconds ago" legitimately adds
+// a line to the reading and therefore changes every tile in the grid row.
+// Freeze ONLY the browser wall clock in this deterministic rendering lab.
+// Real timers, requestAnimationFrame, RPC updates and all strict contour
+// and stock invariance assertions still execute normally. Dedicated age and
+// invalid/stale state suites continue to exercise a changing clock.
+async function stabilizeSyntheticLayoutClock(p){
+ const now=await p.evaluate(()=>Date.now());
+ await p.clock.setFixedTime(new Date(now));
+ assert.equal(await p.evaluate(()=>Date.now()),now,'synthetic layout clock must remain fixed');
+}
+module.exports={stockGeometry,assertStockRestored,refreshSyntheticHistory,stabilizeSyntheticLayoutClock};

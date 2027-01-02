@@ -2,13 +2,13 @@
 // Regression: the live temperature status pill must remain inside flower/star/pebble
 // contours when the optional sample-age or instrument rows consume height.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {stockGeometry,assertStockRestored,refreshSyntheticHistory}=require('./stock-tile-geometry.cjs');
+const {stockGeometry,assertStockRestored,refreshSyntheticHistory,stabilizeSyntheticLayoutClock}=require('./stock-tile-geometry.cjs');
 const {chromium,webkit}=require('playwright');const {lab,errors}=require('./test-overview-studio.cjs');
 const engine=process.env.NF_TEST_ENGINE||'chromium',launch=engine==='chromium'?{args:['--disable-gpu','--renderer-process-limit=1'],...(process.env.NF_TEST_BROWSER_EXEC?{executablePath:process.env.NF_TEST_BROWSER_EXEC}:{})}:{};
 const presets=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../luci-theme-nightfall/modules/theme/preferences-sync.js.part'),'utf8').match(/var PRESETS = (\[[\s\S]*?\n\s*\]);/)[1]);
 const set=(p,o)=>p.evaluate(o=>Object.entries(o).forEach(([k,v])=>Nightfall.set(k,v)),o),frame=p=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 (async()=>{let count=0;for(const width of [320,390,725,1450]){const b=await (engine==='chromium'?chromium:webkit).launch(launch);try{const p=await lab(b,'overview',{width,height:900});await p.emulateMedia({reducedMotion:'reduce'});await p.waitForFunction(()=>document.querySelector('[data-tile=temp] .nf-badge')?.textContent==='Норма',null,{timeout:20000});
- await set(p,{ovAge:true});await refreshSyntheticHistory(p);
+ await set(p,{ovAge:true});await refreshSyntheticHistory(p);await stabilizeSyntheticLayoutClock(p);
  for(const id of ['win11','glass','macos','terminal','material','materialglass']){const i=presets.findIndex(v=>v[0]===id);assert(i>=0);await p.evaluate(i=>{document.querySelector('.nf-pers-main').click();document.querySelector('[data-pane=theme] .nf-presets').children[i].click();document.querySelector('.nf-pop.open .nf-pop-x').click()},i);await set(p,{ovTilePhoneFace:'same',ovGroup:false,ovHide:'',ovAge:true,ovBadges:true});
   for(const tone of ['light','dark'])for(const font of ['normal','large','fallback']){await set(p,{mode:tone,font:font==='normal'?'md':'lg'});const alt=font==='fallback'?await p.addStyleTag({content:'.nf-live-grid .nf-tile[data-tile="temp"] :is(.nf-tile-k,.nf-badge,.nf-ov-age,.nf-tile-s,.nf-tile-instrument small){font-family:"DejaVu Sans","Liberation Sans",sans-serif!important;letter-spacing:.5px;line-height:1.3}'}):null;
    try{for(const face of ['trends','instruments']){await set(p,{ovTileFace:face,ovTileForm:'stock'});await frame(p);const stock=await stockGeometry(p,'temp','.nf-tile-v');

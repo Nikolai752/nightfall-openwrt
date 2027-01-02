@@ -111,6 +111,42 @@ const fixture = [
 				if (r.name.startsWith('forced-')) assert.ok(r.nativeContrast.every(x => x >= 4.5), width + '/' + r.name + ' native Add/Delete contrast ' + r.nativeContrast);
 			}
 		}
+		// The native section, monitor and device surfaces share the same stronger
+		// text tokens in Android Glass, including adverse underlying colors.
+		const androidText = await p.evaluate(() => {
+			const buttons = [...document.querySelectorAll('.nf-presets[aria-label="Стиль"] button')];
+			const previous = {...Nightfall.prefs()};
+			buttons.find(button => button.textContent.includes('Android 17 Glass')).click();
+			const canvas = document.createElement('canvas');canvas.width = canvas.height = 1;
+			const ctx = canvas.getContext('2d',{willReadFrequently:true});
+			const rgba = value => {ctx.clearRect(0,0,1,1);ctx.fillStyle = value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+			const lum = v => v.slice(0,3).map(x => x/255).reduce((n,x,i)=>n+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4),0);
+			const failures = [], selectors = ['.cbi-section','.nfm-card','.nf-dv-stat','.nf-dv-roster'];
+			let min = Infinity, count = 0;
+			for (const mode of ['light','dark']) for (const glassTone of ['auto','light','dark'])
+			for (const glassAlpha of [40,100,150]) for (const accent of ['#6157a4','#008877','#c65336']) {
+				Nightfall.set('mode',mode);Nightfall.set('glassTone',glassTone);Nightfall.set('glassAlpha',glassAlpha);Nightfall.set('accent',accent);
+				document.documentElement.classList.remove('nf-tx');
+				const expected = getComputedStyle(document.querySelector(selectors[0]));
+				for (const selector of selectors) {
+					const el = document.querySelector(selector), cs = getComputedStyle(el);
+					if (cs.color !== expected.color || cs.backgroundColor !== expected.backgroundColor) failures.push({mode,glassTone,glassAlpha,accent,selector,reason:'material mismatch'});
+					const probe = document.createElement('span');probe.style.color = 'var(--md-dim)';el.append(probe);
+					const fg = [rgba(cs.color),rgba(getComputedStyle(probe).color)], bg = rgba(cs.backgroundColor);probe.remove();
+					for (const text of fg) for (const backdrop of [0,255]) {
+						const b = bg.slice(0,3).map(x=>bg[3]/255*x+(1-bg[3]/255)*backdrop), a = lum(text), l = lum(b), contrast = (Math.max(a,l)+.05)/(Math.min(a,l)+.05);
+						if (contrast<4.5) failures.push({mode,glassTone,glassAlpha,accent,selector,contrast});
+						min = Math.min(min,contrast);count++;
+					}
+				}
+			}
+			buttons.find(button => button.textContent.includes('Liquid Glass')).click();
+			for (const key of ['mode','glass','glassTone','glassAlpha','accent']) Nightfall.set(key,previous[key]);
+			return {failures,count,min};
+		});
+		assert.deepEqual(androidText.failures, [], 'Android Glass card text and contrast');
+		assert.equal(androidText.count,864);
+		console.log('Android Glass shared card text: ' + androidText.count + ' backdrop contrasts, minimum ' + androidText.min.toFixed(2));
 		// Open a real glossary hint, not a pre-positioned tooltip fixture. Resizing
 		// while the tooltip is visible must not leave it anchored off-screen.
 		await p.setViewportSize({width:1280,height:800});

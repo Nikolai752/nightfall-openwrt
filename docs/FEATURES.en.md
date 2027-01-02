@@ -201,7 +201,7 @@ Shared sign-in settings have four groups: Appearance, Clocks, Cards, Background 
 
 Consistent outline SVG icons indicate status and disclosure in Overview, Devices, Resource Monitor and Personalization. Status remains distinguishable by glyph and text, not color alone; keyboard operation and high-contrast mode are retained.
 
-**Overview → Tile readings.** “Time since the last reading” adds a label such as “Last reading: 24 s ago” under the value. It refers to the measurement, not the last page refresh. Old readings are marked “out of date”; missing readings show “No reliable data”. Enabling the filter adds a “Needs attention” button. Tiles stay visible until you select it.
+**Overview → Tile readings.** “Time since the last reading” adds a label such as “Last reading: 24 s ago” under the value. It refers to the measurement, not the last page refresh. Old readings are marked “out of date”; missing readings show “No reliable data”. Stock tiles reserve the space needed for the label so changes in reading time do not shift cards. Turning it off restores the original layout. Enabling the filter adds a “Needs attention” button. Tiles stay visible until you select it.
 
 In List view, each reading gets a row with a theme icon. Only readings with existing history show a mini chart. Click a row, or press Enter or Space, to open the same details as the ordinary tile.
 

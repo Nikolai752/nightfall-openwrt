@@ -603,10 +603,10 @@ html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass
 html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox {background:color-mix(in srgb,var(--md-surface) 12%,transparent)!important;border-color:color-mix(in srgb,var(--md-outline) 52%,transparent)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox-body {background:transparent!important}
 html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .cbi-section .ifacebox-head.active {background:color-mix(in srgb,var(--md-primary) 16%,transparent)!important;color:var(--md-text)!important}
-html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view :is(.nf-tile,.cbi-section,.nf-fold) {
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view :is(.nf-tile,.cbi-section,.nf-fold,.nfm .nfm-card,.nf-dv-stat,.nf-dv-roster,.nf-dv-catalog,.nf-dv-side,.nf-live-grid:where([data-nf-list]),.nfm-tg-strip,.nfm-tg-metric) {
 --md-dim:color-mix(in srgb,var(--md-g-text) 67%,black);--md-text:color-mix(in srgb,var(--md-g-text) 68%,black);
 }
-html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on]:is([data-nf-gtone=dark],[data-nf-gtone=auto][data-darkmode=true]) #view :is(.nf-tile,.cbi-section,.nf-fold) {
+html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on]:is([data-nf-gtone=dark],[data-nf-gtone=auto][data-darkmode=true]) #view :is(.nf-tile,.cbi-section,.nf-fold,.nfm .nfm-card,.nf-dv-stat,.nf-dv-roster,.nf-dv-catalog,.nf-dv-side,.nf-live-grid:where([data-nf-list]),.nfm-tg-strip,.nfm-tg-metric) {
 --md-dim:color-mix(in srgb,var(--md-g-text) 43%,white);--md-text:color-mix(in srgb,var(--md-g-text) 25%,white);
 }
 html[data-nf-material=on][data-nf-style=""][data-md-variant=glass][data-nf-glass=on] #view .nf-verdict[data-k] {

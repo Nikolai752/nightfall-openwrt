@@ -305,6 +305,7 @@ jobs:
           node tools/test-overview-popup-material.cjs
           node tools/test-overview-report-states.cjs
           node tools/test-measurement-age-label.cjs
+          node tools/test-stock-age-stability.cjs
           node tools/test-overview-settings-copy.cjs
           node tools/test-android-overview-accent.cjs
           node tools/test-overview-card-preferences.cjs
